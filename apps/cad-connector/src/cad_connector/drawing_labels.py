@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import Field
 
@@ -62,6 +62,7 @@ class RewrittenLabels:
     rows: list[ChangeRow]
     unchanged: int
     seen: dict[str, dict]
+    given: ClassVar[type[Wire]] = LabelTexts
     command: str = "elements_modify_labels"
     undo_step: str = "ModifyLabels"
     creates: bool = False
@@ -114,6 +115,7 @@ class PlacedLabels:
     rows: list[ChangeRow]
     seen: dict[str, dict]
     unchanged: int = 0
+    given: ClassVar[type[Wire]] = NewLabels
     command: str = "elements_create_labels"
     undo_step: str = "Create Label"
     creates: bool = True

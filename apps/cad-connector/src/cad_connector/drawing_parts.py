@@ -120,8 +120,7 @@ def _given[Given: Wire](model: type[Given], number: int, step: Step) -> Given:
     except ValidationError as error:
         found = error.errors(include_input=False, include_url=False)[:5]
         said = "; ".join(f"{'.'.join(map(str, one['loc'])) or 'params'}: {one['msg']}" for one in found)
-        shown = "Only what a preview can show and a second look can check is accepted here."
-        raise CallFailed("invalid", f"Step {number}, {step.command}: {said}. {shown}") from error
+        raise CallFailed("invalid", f"Step {number}, {step.command}: {said}.") from error
 
 
 async def read_details(instance: Instance, guids: Sequence[str]) -> dict[str, dict]:

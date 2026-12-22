@@ -1,15 +1,13 @@
 import itertools
 import math
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID
 
 from cad_simulator.attributes import (
     BRICK,
-    COMPOSITE_SKINS,
     CONCRETE,
-    CORE_MATERIALS,
     OPENING_LAYER,
     SLAB_LAYER,
     WALL_LAYER,
@@ -107,9 +105,8 @@ def _rectangle(x: float, y: float, width: float, depth: float) -> list[dict]:
     return [_point(x, y), _point(x + width, y), _point(x + width, y + depth), _point(x, y + depth)]
 
 
-def offset_from_outside(place: str, thickness: float, composite: int | None = None) -> float:
-    skins = COMPOSITE_SKINS.get(composite, ())
-    before_core = itertools.takewhile(lambda skin: skin[0] not in CORE_MATERIALS, skins)
+def offset_from_outside(place: str, thickness: float, skins: Sequence[tuple[bool, float]] = ()) -> float:
+    before_core = itertools.takewhile(lambda skin: not skin[0], skins)
     outside = {"Outside": 0.0, "Center": thickness / 2, "CoreOutside": sum(one for _, one in before_core)}
     return round(outside[place], 6)
 

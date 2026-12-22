@@ -1,16 +1,23 @@
 import time
 
-from cad_simulator import drawing, layout_book, model_facts, reading, viewing, zones
+from cad_simulator import alone, composites, drawing, layout_book, model_facts, reading, viewing, zones
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
 
 TAPIR: dict[str, Handler] = {
     **BATCHABLE,
+    "ActivateLayerCombination": alone.activate_layers,
     "CaptureElementState": viewing.capture_state,
     "ChangeSelectionOfElements": viewing.change_selection,
     "ChangeWindow": viewing.change_window,
     "CreateAssociativeDimensions": drawing.create_dimensions,
+    "CreateComposites": composites.create_composites,
+    "DeleteAttributes": composites.delete_attributes,
+    "CopyElements": alone.copy_elements,
+    "ModifyDoors": alone.modify_doors,
+    "SetGDLParametersOfElements": alone.set_gdl_parameters,
+    "SetProjectInfoField": alone.set_project_info,
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
     "ExecuteCommands": execute_commands,
@@ -76,7 +83,8 @@ OFFICIAL: dict[str, Handler] = {
         "buildNumber": 4000 + archicad.version,
         "languageCode": "AUT",
     },
-    "API.GetCompositeAttributes": reading.composite_attributes,
+    "API.CreateViewMapFolder": alone.create_view_folder,
+    "API.GetCompositeAttributes": composites.composite_attributes,
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }

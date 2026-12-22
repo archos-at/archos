@@ -223,6 +223,7 @@ class PropertyValue(Wire):
 class Step(Wire):
     command: str
     params: dict[str, Any] = {}
+    note: str | None = Field(None, min_length=1, max_length=300)
 
 
 class ChangeInput(Wire):
@@ -277,7 +278,7 @@ class SaysWhatItKnows(Wire):
 
 
 class ChangeRow(SaysWhatItKnows):
-    silent = frozenset({"before_status", "before_calculated", "after_status", "section"})
+    silent = frozenset({"before_status", "before_calculated", "after_status", "section", "kept"})
 
     guid: str | None
     type: str | None
@@ -291,14 +292,28 @@ class ChangeRow(SaysWhatItKnows):
     before_calculated: bool | None = None
     after_status: ValueStatus | None = None
     section: dict[str, dict[str, float]] | None = None
+    kept: bool | None = None
 
 
 class NotConfirmed(ChangeRow):
     found: Any = None
 
 
+class Missed(Wire):
+    guid: str | None
+    field: str | None
+    message: str
+
+
+class Unrehearsed(Wire):
+    step: int
+    command: str
+    note: str | None
+    reason: str
+
+
 class Applied(SaysWhatItKnows):
-    silent = frozenset({"outdated_zones", "zones_follow"})
+    silent = frozenset({"outdated_zones", "zones_follow", "answered", "missed", "rehearsed"})
 
     changes: list[ChangeRow]
     verified: int
@@ -310,3 +325,6 @@ class Applied(SaysWhatItKnows):
     not_confirmed: list[NotConfirmed] = []
     outdated_zones: list[dict[str, Any]] | None = None
     zones_follow: bool | None = None
+    answered: int | None = None
+    missed: list[Missed] | None = None
+    rehearsed: bool | None = None

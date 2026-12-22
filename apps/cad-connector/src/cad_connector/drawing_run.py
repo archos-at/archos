@@ -6,13 +6,14 @@ from hashlib import sha256
 from typing import Any
 
 from cad_connector.archicad_port import ConnectionLost, NoAnswer, WrongMoment, canonical, waiting_for_the_person
-from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, Remaining
+from cad_connector.change_run import DRIFTED
+from cad_connector.change_stages import OUTCOME_UNKNOWN, Remaining
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.drawing_dimensions import PlacedDimensions, RewrittenDimensions
 from cad_connector.drawing_labels import PlacedLabels, RewrittenLabels
 from cad_connector.drawing_layouts import RenamedLayouts
-from cad_connector.drawing_parts import DrawingChange, Measured, Sent, StoryCall
+from cad_connector.drawing_parts import DrawingChange, Measured, Sent, StoryCall, given_params
 from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.phases import phase
 from cad_connector.visible_story import StoryView, story_view
@@ -23,10 +24,6 @@ CHANGES = {
     one.command: one for one in (RewrittenLabels, PlacedLabels, RewrittenDimensions, PlacedDimensions, RenamedLayouts)
 }
 SPARE_SECONDS = 5.0
-MIXED = (
-    "Archicad cannot rehearse {} together with other changes. "
-    "Prepare the changes of the model and each kind of drawing change on their own."
-)
 NOT_TRIED = "Too little time was left, so this was not tried."
 NO_FLOOR_PLAN = "Archicad did not open the floor plan, where this is drawn. Open it, then try again."
 
@@ -46,14 +43,19 @@ class Preview:
 
 
 def is_drawing_change(wanted: ChangeInput) -> bool:
-    return any(one.command in CHANGES for one in wanted.steps)
+    """Whether the change is one kind of drawing change that this module can foretell and read back in full."""
+    commands = {one.command for one in wanted.steps}
+    if len(commands) != 1 or wanted.properties or not commands <= CHANGES.keys():
+        return False
+    try:
+        given_params(CHANGES[commands.pop()].given, wanted.steps)
+    except CallFailed:
+        return False
+    return True
 
 
 async def preview(instance: Instance, wanted: ChangeInput) -> Preview:
-    commands = {one.command for one in wanted.steps}
-    if len(commands) > 1 or wanted.properties:
-        raise CallFailed("invalid", MIXED.format(min(commands & CHANGES.keys())))
-    command = commands.pop()
+    command = wanted.steps[0].command
     command_policy().allowed(command, ("change",), instance.version)
     await reviewed_schema(instance, command)
     change = await CHANGES[command].plan(instance, wanted.steps)

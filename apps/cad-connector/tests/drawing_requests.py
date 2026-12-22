@@ -4,7 +4,6 @@ REWRITE_LABELS, PLACE_LABELS = "elements_modify_labels", "elements_create_labels
 REWRITE_DIMENSIONS = "elements_modify_associative_dimensions"
 PLACE_DIMENSIONS = "elements_create_associative_dimensions"
 RENAME, DELETE = "navigator_rename_navigator_item", "elements_delete_elements"
-UNREHEARSED = {REWRITE_LABELS, PLACE_LABELS, REWRITE_DIMENSIONS, PLACE_DIMENSIONS, RENAME}
 
 
 def one_step(command: str, params: dict) -> dict:

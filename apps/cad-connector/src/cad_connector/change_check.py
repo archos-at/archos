@@ -1,10 +1,12 @@
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.change_plan import Plan, answered_items
-from cad_connector.change_rows import AnnouncedRow, element_row
+from cad_connector.change_plan import Plan
+from cad_connector.change_rows import AnnouncedRow, element_row, elements_in
+from cad_connector.change_stages import Ran
+from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.element_reads import as_elements
@@ -12,7 +14,7 @@ from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.wall_sections import section_of
-from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, NotConfirmed
+from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, Missed, NotConfirmed
 
 log = logging.getLogger(__name__)
 HOSTED = {"Wall": ("Door", "Window"), "Roof": ("Skylight",), "Shell": ("Skylight",)}
@@ -41,16 +43,33 @@ class Measured:
     confirmed_elements: int = 0
     also_changed: list[ChangeRow] = field(default_factory=list)
 
+    missed: list[Missed] = field(default_factory=list)
+    answered: int = 0
+
+    @property
+    def unverified(self) -> int:
+        return len(self.not_confirmed) + len(self.missed)
+
     @property
     def verified(self) -> int:
-        return len(self.rows) - len(self.not_confirmed)
+        return len(self.rows) - self.unverified
 
 
-def elements_in(rows: Sequence[AnnouncedRow]) -> dict[str | int, list[int]]:
-    found: dict[str | int, list[int]] = {}
-    for at, one in enumerate(rows):
-        found.setdefault(one.row.guid or at, []).append(at)
-    return found
+@dataclass(frozen=True)
+class Changes:
+    new: list[str]
+    modified: list[str]
+    deleted: list[str]
+
+
+@dataclass(frozen=True)
+class Now:
+    details: dict[str, dict]
+    states: dict[tuple[str, str], PropertyState]
+    attributes: frozenset[str]
+
+    def leaves(self, guid: str | None) -> dict[str, Any]:
+        return leaves_of(self.details.get(guid))
 
 
 async def take_baseline(instance: Instance, plan: Plan) -> Baseline:
@@ -95,58 +114,106 @@ async def _connected(instance: Instance, asked: dict) -> list[str]:
 
 
 async def measure(
-    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], results: Sequence[dict], baseline: Baseline
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], ran: Ran, baseline: Baseline
 ) -> Measured:
-    """Reads the model again: which announced rows came true, and what changed besides."""
-    guids = _created_guids(plan, rows, results)
+    guids = _created_guids(rows, ran)
     try:
-        return await _measured(instance, plan, rows, guids, baseline)
+        return await _measured(instance, plan, rows, ran, guids, baseline)
     except Exception as error:
         log.warning("The change ran, but it could not be read back: %s", type(error).__name__)
         named = [_named(one.row, guids.get(at)) for at, one in enumerate(rows)]
         return Measured(named, [_not_confirmed(one, None) for one in named])
 
 
-def _created_guids(plan: Plan, rows: Sequence[AnnouncedRow], results: Sequence[dict]) -> dict[int, str]:
-    left = {
-        at: [
-            item.get("elementId", {}).get("guid")
-            for _, item in answered_items({"elements": response.get("elements", [])})
-        ]
-        for at, response in enumerate(results[: len(plan.steps)])
-        if plan.steps[at].action == "create"
-    }
-    found: dict[int, str] = {}
-    for at, one in enumerate(rows):
-        if one.creation and left.get(one.creation.step) and (guid := left[one.creation.step].pop(0)):
-            found[at] = guid.upper()
-    return found
+def _created_guids(rows: Sequence[AnnouncedRow], ran: Ran) -> dict[int, str]:
+    made = {at: _made_by(ran, one.creation) for at, one in enumerate(rows) if one.creation}
+    return {at: guids[0] for at, guids in made.items() if guids}
+
+
+def _made_by(ran: Ran, creation: Creation) -> list[str]:
+    lists = (one for one in ran.answers.get(creation.step, {}).values() if isinstance(one, list))
+    items = next(lists, [])
+    return list(_elements_in(items[creation.item])) if creation.item < len(items) else []
+
+
+def _elements_in(answered: Any) -> Iterator[str]:
+    if isinstance(answered, dict):
+        if isinstance(answered.get("elementId"), dict) and "guid" in answered["elementId"]:
+            yield answered["elementId"]["guid"].upper()
+        answered = list(answered.values())
+    for one in answered if isinstance(answered, list) else ():
+        yield from _elements_in(one)
 
 
 async def _measured(
-    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], guids: dict[int, str], baseline: Baseline
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], ran: Ran, guids: dict[int, str], baseline: Baseline
 ) -> Measured:
     states = await read_states(instance, [(one.guid, one.prop) for one in plan.changing])
-    new, deleted = await _new_and_deleted(instance, baseline)
-    new = [guid for guid in new if guid not in baseline.watched]
-    now = await read_details(instance, [*baseline.watched, *guids.values(), *new])
-    unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(now.get(guid))]
-    _claim_copies(rows, guids, unclaimed, now)
-    measured = Measured([])
-    measured.rows = [_measured_row(one, guids.get(at), now, states) for at, one in enumerate(rows)]
-    failed = {at for at, one in enumerate(rows) if not _came_true(one, plan, now, states, guids.get(at))}
-    found = await _found_instead(instance, plan, {at: rows[at] for at in failed}, now, states, guids)
-    measured.not_confirmed = [_not_confirmed(measured.rows[at], found.get(at)) for at in sorted(failed)]
-    measured.confirmed_elements = sum(not failed & set(places) for places in elements_in(rows).values())
-    gone = [guid for guid in baseline.watched if not exists(now.get(guid))]
+    changes = await changes_since(instance, baseline)
+    new = [guid for guid in changes.new if guid not in baseline.watched]
+    besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
+    details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
+    now = Now(details, states, await _attributes_there(instance, plan))
+    unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
+    _claim_copies(rows, guids, unclaimed, details)
+    measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
+    failed = _judge(measured, plan, rows, ran, guids, now)
+    otherwise = {at: rows[at] for at, why in failed.items() if why is None}
+    found = await _found_instead(instance, plan, otherwise, now, guids)
+    measured.not_confirmed = [_not_confirmed(measured.rows[at], found.get(at)) for at in otherwise]
+    measured.confirmed_elements = sum(not failed.keys() & set(places) for places in elements_in(rows).values())
+    gone = [guid for guid in baseline.watched if not exists(details.get(guid))]
     told = {one.row.guid for one in rows if one.row.action == "delete"}
-    lost = [guid for guid in dict.fromkeys([*deleted, *gone]) if guid not in told]
+    lost = [guid for guid in dict.fromkeys([*changes.deleted, *gone]) if guid not in told]
+    surprises = await _surprises(instance, plan, rows, baseline, details)
+    made = [element_row(row_of(guid, details[guid]), guid, "create") for guid in unclaimed]
+    facts = _tell_in_detail(measured, rows, failed, [*(made if ran.alone else ()), *surprises])
     measured.also_changed = [
-        *(element_row(row_of(guid, now[guid]), guid, "create") for guid in unclaimed),
+        *(one for one in (*made, *surprises) if one not in facts),
         *(_lost_row(guid, baseline) for guid in lost),
-        *await _surprises(instance, plan, baseline, now),
+        *(element_row(row_of(one, details[one]), one, "modify") for one in besides if _is_whole(details.get(one))),
     ][:CHANGE_ROWS]
     return measured
+
+
+def _judge(
+    measured: Measured, plan: Plan, rows: Sequence[AnnouncedRow], ran: Ran, guids: Mapping[int, str], now: Now
+) -> dict[int, str | None]:
+    failed: dict[int, str | None] = {}
+    for at, one in enumerate(rows):
+        came_true = _came_true(one, plan, now, guids.get(at))
+        why_not = next(filter(None, (ran.why_not(*place) for place in one.places)), None)
+        if came_true is None and why_not is None:
+            measured.answered += 1
+        elif not came_true:
+            failed[at] = why_not
+    measured.missed = [_missed(measured.rows[at], why) for at, why in failed.items() if why]
+    return failed
+
+
+def _tell_in_detail(
+    measured: Measured, rows: Sequence[AnnouncedRow], failed: Mapping[int, Any], found: Sequence[ChangeRow]
+) -> list[ChangeRow]:
+    open_places: dict[str, list[int]] = {}
+    for at, one in enumerate(rows):
+        if one.row.guid and one.certain != "wholly" and at not in failed:
+            open_places.setdefault(one.row.guid, []).append(at)
+    facts = [one for one in found if one.action == "create" or one.guid in open_places]
+    vague = {places[0] for places in open_places.values() if len(places) == 1 and rows[places[0]].certain == "not"}
+    told = {at for at in vague if rows[at].row.guid in {one.guid for one in facts}}
+    measured.answered -= len(told)
+    measured.rows = [one for at, one in enumerate(measured.rows) if at not in told] + facts
+    return facts
+
+
+def _missed(row: ChangeRow, why: str) -> Missed:
+    return Missed(guid=row.guid, field=row.field, message=why)
+
+
+async def _attributes_there(instance: Instance, plan: Plan) -> frozenset[str]:
+    kinds = {one.kind for one in plan.made}
+    lists = [await instance.attributes(one, renewed=True) for one in kinds]
+    return frozenset(one.guid for some in lists for one in some.attributes)
 
 
 async def forget(instance: Instance, baseline: Baseline) -> None:
@@ -158,16 +225,14 @@ async def forget(instance: Instance, baseline: Baseline) -> None:
         log.info("A mark of the model was not released: %s", error.code)
 
 
-async def _new_and_deleted(instance: Instance, baseline: Baseline) -> tuple[list[str], list[str]]:
+async def changes_since(instance: Instance, baseline: Baseline) -> Changes:
     if baseline.state_id is None:
-        return [], []
+        return Changes([], [], [])
     asked = {"stateId": baseline.state_id}
     changes = await instance.archicad.call(CHANGES, asked)
     await instance.archicad.call(RELEASE, asked)
-    new, deleted = (
-        [one["elementId"]["guid"].upper() for one in changes[name]] for name in ("newElements", "deletedElements")
-    )
-    return new, deleted
+    lists = (changes[name] for name in ("newElements", "modifiedElements", "deletedElements"))
+    return Changes(*([one["elementId"]["guid"].upper() for one in some] for some in lists))
 
 
 def _is_whole(detail: dict | None) -> bool:
@@ -190,45 +255,42 @@ def _claim_copies(
             guids[at] = copy
 
 
-def _came_true(
-    one: AnnouncedRow,
-    plan: Plan,
-    now: dict[str, dict],
-    states: dict[tuple[str, str], PropertyState],
-    created: str | None,
-) -> bool:
+def _came_true(one: AnnouncedRow, plan: Plan, now: Now, created: str | None) -> bool | None:
+    """Whether the model shows it. None where only the answer of Archicad can say so."""
     if one.setting:
-        return one.setting.came_true(states.get((one.setting.guid, one.setting.prop.key)))
+        return one.setting.came_true(now.states.get((one.setting.guid, one.setting.prop.key)))
     if one.change:
-        return plan.drafts[one.change.guid].took(one.change.path, leaves_of(now.get(one.change.guid)))
+        draft, leaves = plan.drafts[one.change.guid], now.leaves(one.change.guid)
+        if draft.took(one.change.path, leaves):
+            return True
+        return False if draft.is_shown(one.change.path, leaves) else None
     if one.creation:
-        return exists(now.get(created)) and one.creation.took(leaves_of(now[created]))
-    return one.row.action == "delete" and not exists(now.get(one.row.guid))
+        return (exists(now.details.get(created)) and one.creation.took(now.leaves(created))) if created else None
+    if one.made:
+        return one.made.guid in now.attributes
+    if one.certain != "wholly":
+        return None
+    return one.row.action == "delete" and not exists(now.details.get(one.row.guid))
 
 
 async def _found_instead(
-    instance: Instance,
-    plan: Plan,
-    failed: dict[int, AnnouncedRow],
-    now: dict[str, dict],
-    states: dict[tuple[str, str], PropertyState],
-    created: Mapping[int, str],
+    instance: Instance, plan: Plan, failed: Mapping[int, AnnouncedRow], now: Now, created: Mapping[int, str]
 ) -> dict[int, Any]:
     fields = {
-        at: replace(
-            one.change, after=plan.drafts[one.change.guid].found(one.change.path, leaves_of(now.get(one.change.guid)))
-        )
+        at: replace(one.change, after=plan.drafts[one.change.guid].found(one.change.path, now.leaves(one.change.guid)))
         for at, one in failed.items()
         if one.change
     }
     different = {
-        at: one.creation.differing(leaves_of(now[created[at]]))
+        at: one.creation.differing(now.leaves(created[at]))
         for at, one in failed.items()
-        if one.creation and exists(now.get(created.get(at)))
+        if one.creation and exists(now.details.get(created.get(at)))
     }
     kinds = {kind for one in different.values() for kind, _, _ in attributes_in(one)}
     shown = await ShownFields.reading(instance, kinds_of(fields.values()) | kinds)
-    settings = {at: states.get((one.setting.guid, one.setting.prop.key)) for at, one in failed.items() if one.setting}
+    settings = {
+        at: now.states.get((one.setting.guid, one.setting.prop.key)) for at, one in failed.items() if one.setting
+    }
     values = {at: state.value for at, state in settings.items() if state}
     made = {
         at: {shown.name(name): shown.value(name, value) for name, value in one.items()}
@@ -242,19 +304,16 @@ def _not_confirmed(row: ChangeRow, found: Any) -> NotConfirmed:
     return NotConfirmed(**{name: getattr(row, name) for name in ChangeRow.model_fields}, found=found)
 
 
-def _measured_row(
-    one: AnnouncedRow, guid: str | None, now: dict[str, dict], states: dict[tuple[str, str], PropertyState]
-) -> ChangeRow:
+def _measured_row(one: AnnouncedRow, guid: str | None, now: Now) -> ChangeRow:
     if one.setting and one.setting.use_default:
-        state = states.get((one.setting.guid, one.setting.prop.key))
+        state = now.states.get((one.setting.guid, one.setting.prop.key))
         return one.row.model_copy(update={"after": state.value if state else None})
     if one.row.section:
-        section = {**one.row.section, "after": section_of(leaves_of(now.get(one.row.guid)))}
+        section = {**one.row.section, "after": section_of(now.leaves(one.row.guid))}
         return one.row.model_copy(update={"section": section})
-    if one.creation is None or not exists(now.get(guid)):
+    if one.creation is None or not exists(now.details.get(guid)):
         return _named(one.row, guid)
-    found = row_of(guid, now[guid])
-    return element_row(found, guid, "create", after=one.row.after)
+    return element_row(row_of(guid, now.details[guid]), guid, "create", after=one.row.after)
 
 
 def _named(row: ChangeRow, guid: str | None) -> ChangeRow:
@@ -267,15 +326,18 @@ def _lost_row(guid: str, baseline: Baseline) -> ChangeRow:
     return element_row(row, guid, "delete")
 
 
-async def _surprises(instance: Instance, plan: Plan, baseline: Baseline, now: dict[str, dict]) -> list[ChangeRow]:
+async def _surprises(
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], baseline: Baseline, details: Mapping[str, dict]
+) -> list[ChangeRow]:
     announced: dict[str, list[tuple[Any, Any]]] = {}
-    for one in plan.changing:
-        announced.setdefault(one.guid, []).append((one.before, one.after))
+    for one in rows:
+        if one.row.guid and (one.setting or one.certain == "partly"):
+            announced.setdefault(one.row.guid, []).append((one.row.before, one.row.after))
     found = [
         change
         for guid, draft in baseline.watched.items()
-        if exists(now.get(guid))
-        for change in draft.surprises(leaves_of(now[guid]), tuple(announced.get(guid, ())))
+        if exists(details.get(guid))
+        for change in draft.surprises(leaves_of(details[guid]), tuple(announced.get(guid, ())))
     ]
     shown = await ShownFields.reading(instance, kinds_of(found))
-    return [shown.row(one, row_of(one.guid, now[one.guid])) for one in found]
+    return [shown.row(one, row_of(one.guid, details[one.guid])) for one in found]

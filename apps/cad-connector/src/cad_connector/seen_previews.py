@@ -25,6 +25,7 @@ class SeenPreview:
     seconds: float = 0.0
     revision: int = 0
     zones: Mapping[str, dict] | None = None
+    tried: Any = None
 
     @property
     def basis(self) -> str:

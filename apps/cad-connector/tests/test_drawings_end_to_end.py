@@ -167,11 +167,18 @@ def test_one_new_label_that_failed_does_not_hide_the_other(drawn):
         ({}, "needs a text or a favorite"),
         ({"favoriteName": "Fenster"}, "There are: Türschild"),
         ({"text": "T", "layerIndex": 99}, "no layer with the index 99"),
-        ({"text": "T", "leaderLine": {"framed": True}}, "leaderLine"),
     ],
 )
 def test_a_new_label_whose_look_is_a_guess_is_refused(drawn, given, said):
     assert said in drawn.refused(placing(FIRST_DOOR, **given))
+
+
+def test_a_label_with_a_look_of_its_own_is_placed_as_any_other_step(drawn):
+    wanted = placing(FIRST_DOOR, text="T", leaderLine={"framed": True})
+    wanted["steps"][0]["note"] = "Ein gerahmtes Etikett an der Tür."
+    found = drawn.apply(wanted)
+    assert (found["verified"], found["unverified"]) == (1, 0)
+    assert drawn.raw(found["changes"][0]["guid"]) == "T"
 
 
 def test_a_typed_dimension_measures_again_and_can_be_taken_back(drawn):
@@ -244,14 +251,19 @@ def test_only_a_number_given_by_hand_can_be_changed(drawn):
 
 
 @pytest.mark.parametrize("extra", ["property", "model step", "other drawing step"])
-def test_what_archicad_cannot_rehearse_is_never_mixed(drawn, extra):
-    wanted = rewriting((drawn.drawn["typed label"], "EI2 60-C"))
+def test_a_drawing_change_together_with_another_runs_step_by_step(drawn, extra):
+    label = drawn.drawn["typed label"]
+    wanted = rewriting((label, "EI2 60-C"))
     if extra == "property":
         wanted["properties"] = [setting()]
     else:
         step = moving() if extra == "model step" else placing(FIRST_DOOR, text="T")["steps"][0]
         wanted["steps"].append(step)
-    assert "on their own" in drawn.refused(wanted)
+    assert "Add `note`" in drawn.refused(wanted)
+    wanted["steps"] = [{**one, "note": "Die Beschriftung der Tür."} for one in wanted["steps"]]
+    found = drawn.apply(wanted)
+    assert (found["unverified"], found["rehearsed"]) == (0, False)
+    assert drawn.raw(label) == "EI2 60-C"
 
 
 def test_an_autotext_label_takes_a_fixed_text_only_when_told_to_stop_following(drawn):

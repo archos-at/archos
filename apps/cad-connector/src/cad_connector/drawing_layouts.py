@@ -1,5 +1,6 @@
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from typing import ClassVar
 
 from pydantic import Field
 
@@ -57,6 +58,7 @@ class RenamedLayouts:
     unchanged: int
     seen: dict[str, Layout]
     book: dict[str, Layout]
+    given: ClassVar[type[Wire]] = RenamedLayout
     command: str = "navigator_rename_navigator_item"
     undo_step: None = None
     creates: bool = False

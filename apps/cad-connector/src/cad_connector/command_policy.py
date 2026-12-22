@@ -9,7 +9,12 @@ from typing import Literal
 from cad_connector.archicad_port import canonical
 from cad_connector.wire import CallFailed
 
-Access = Literal["read", "change", "refused"]
+Access = Literal["read", "screen", "change", "refused"]
+WHERE = {
+    "read": "Read with it instead.",
+    "screen": "It changes only what the person sees: run it by itself.",
+    "change": "Put it into the steps of a change.",
+}
 
 
 @dataclass(frozen=True)
@@ -23,6 +28,7 @@ class Command:
     since: int = 25
     until: int = 30
     rehearsed: bool = True
+    makes: str | None = None
 
     def runs_in(self, version: int) -> bool:
         return self.since <= version <= self.until
@@ -47,7 +53,9 @@ class Policy:
         if command.access == "refused":
             raise CallFailed("refused", self.why_not_offered(name, version))
         if command.access not in access:
-            raise CallFailed("refused", f"{name} has access {command.access}, which this call does not run.")
+            raise CallFailed(
+                "refused", f"{name} has access {command.access}, which this call does not run. {WHERE[command.access]}"
+            )
         if not command.runs_in(version):
             raise CallFailed("refused", _wrong_version(command, version))
         return command

@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Any
 
 from cad_simulator.attributes import LAYERS, NAME_OF, named_guid
 
+MADE_NAME = "name of a made composite"
+
 if TYPE_CHECKING:
     from cad_simulator.building import Element
 
@@ -49,7 +51,8 @@ class Property:
 
 
 def _composite_name(element: "Element") -> Any:
-    return NAME_OF.get(element.details.get("compositeId", {}).get("guid", "").upper(), NOT_AVAILABLE)
+    guid = element.details.get("compositeId", {}).get("guid", "").upper()
+    return NAME_OF.get(guid) or element.values.get(MADE_NAME, NOT_AVAILABLE)
 
 
 def _layer_name(element: "Element") -> str:

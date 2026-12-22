@@ -1,7 +1,7 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY, PARTS
-from cad_connector.composite_builds import CompositeBuild
+from cad_connector.composite_builds import CompositeBuild, Layer
 from cad_connector.element_details import exists, leaves_of, read_details
 from cad_connector.element_reads import named_properties
 from cad_connector.instances import Instance
@@ -16,6 +16,7 @@ BY_COMPOSITE = (
     f"{THICKNESS_KEY} cannot be typed on an element with a composite: it is the sum of the layers. "
     f"Set {COMPOSITE_KEY} instead, and tell the person the thickness it really gets, never the one they asked for."
 )
+EXACTLY = "A step of attributes_create_composites makes one that is. {name!r} has, from the outside in:"
 BY_STEP = f"{THICKNESS_KEY} cannot be typed as a property. Give `thickness` in a step of elements_modify_walls."
 
 
@@ -49,10 +50,15 @@ def _offer(kind: str, now: CompositeBuild, target: float, builds: Mapping[str, C
     fits.sort(key=lambda one: (round(abs(one.thickness - target), 3), -len(words & _words(one.name)), one.name))
     exact = any(abs(one.thickness - target) < SAME_THICKNESS for one in fits)
     named = ", ".join(f"{one.name!r} {one.thickness:g} m" for one in fits[:OFFERED])
+    made = "" if exact else f" {EXACTLY.format(name=now.name)} {_said(now.layers)}."
     return (
         f"{now.name!r} is {now.thickness:g} m thick; {target:g} m "
-        f"{'has a composite' if exact else 'has no composite'}. The closest for a {kind}: {named or 'none'}."
+        f"{'has a composite' if exact else 'has no composite'}. The closest for a {kind}: {named or 'none'}.{made}"
     )
+
+
+def _said(layers: Iterable[Layer]) -> str:
+    return ", ".join(f"{one.name!r} {one.thickness:g} m" for one in layers)
 
 
 def _words(name: str) -> set[str]:

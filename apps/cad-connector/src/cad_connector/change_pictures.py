@@ -60,7 +60,7 @@ async def pictures_of(
 ) -> dict[str, Any]:
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
     drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations))
-    composites = await unless_it_fails("the composites", _named_composites(instance, rows))
+    composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
     found = {
         "plan": drawn,
         "composites": composites or None,
@@ -69,16 +69,20 @@ async def pictures_of(
     return {name: value for name, value in found.items() if value is not None}
 
 
-async def _named_composites(instance: Instance, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
+async def _named_composites(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
     named: set[Any] = set()
     for row in (one.row for one in rows):
         if row.field == COMPOSITE_KEY:
             named |= {row.before, row.after}
         elif row.action == "create" and isinstance(row.after, dict):
             named.add(row.after.get(COMPOSITE_KEY))
+        elif row.kept and row.type == COMPOSITE:
+            named.add(row.element_id)
     names = sorted(one for one in named if isinstance(one, str))
     if not names:
         return {}
     known = (await instance.attributes(COMPOSITE)).by_name
     builds = await read_builds(instance, [known[name].guid for name in names if name in known])
-    return {name: builds[known[name].guid].drawn() for name in names if name in known and known[name].guid in builds}
+    found = {name: known[name].guid for name in names if name in known and known[name].guid in builds}
+    new = {one.guid for one in plan.made}
+    return {name: builds[guid].drawn() | ({"isNew": True} if guid in new else {}) for name, guid in found.items()}

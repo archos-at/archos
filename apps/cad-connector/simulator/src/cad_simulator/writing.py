@@ -1,8 +1,9 @@
 import math
+from collections.abc import Sequence
 from dataclasses import replace
 from uuid import uuid4
 
-from cad_simulator import properties
+from cad_simulator import composites, properties
 from cad_simulator.archicad import BAD_PARAMETERS, Archicad, CommandError, WallTool
 from cad_simulator.attributes import (
     ATTRIBUTES,
@@ -249,14 +250,15 @@ def _modify_wall(archicad: Archicad, given: dict) -> dict:
     if element.kind != "Wall":
         raise CommandError("The element is not a wall.")
     changes = {name: given[name] for name in WALL_FIELDS if name in given}
-    index, thickness = None, given.get("thickness")
+    skins: Sequence[tuple[bool, float]] = ()
+    thickness = given.get("thickness")
     if "compositeId" in given:
-        index = _attribute_index("Composite", given["compositeId"])
-        thickness = COMPOSITE_THICKNESS[index]
+        skins = composites.skins_of(archicad, given["compositeId"]["guid"])
+        thickness = round(sum(one for _, one in skins), 6)
     if thickness is not None:
-        outside = offset_from_outside(element.details["referenceLineLocation"], thickness, index)
+        outside = offset_from_outside(element.details["referenceLineLocation"], thickness, skins)
         changes |= {"begThickness": thickness, "endThickness": thickness, "offsetFromOutside": outside}
-    archicad.put(_restructured(element, given).with_details(**changes))
+    archicad.put(_restructured(archicad, element, given).with_details(**changes))
     return SUCCESS
 
 
@@ -267,11 +269,13 @@ def _attribute_index(kind: str, given: dict) -> int:
     raise CommandError(f"The {kind} does not exist.")
 
 
-def _restructured(element: Element, given: dict) -> Element:
+def _restructured(archicad: Archicad, element: Element, given: dict) -> Element:
     if "compositeId" not in given:
         return element
     details = {key: value for key, value in element.details.items() if key != "buildingMaterialId"}
-    return replace(element, details={**details, "structureType": "Composite", "compositeId": given["compositeId"]})
+    details |= {"structureType": "Composite", "compositeId": given["compositeId"]}
+    name = composites.of(archicad, given["compositeId"]["guid"])["name"]
+    return replace(element, details=details, values={**element.values, properties.MADE_NAME: name})
 
 
 def modify_slabs(archicad: Archicad, given: dict) -> dict:
@@ -284,7 +288,7 @@ def modify_slabs(archicad: Archicad, given: dict) -> dict:
 def _modify_slab(archicad: Archicad, given: dict) -> dict:
     element = archicad.element(given["elementId"]["guid"])
     changes = {name: given[name] for name in ("thickness", "polygonOutline") if name in given}
-    archicad.put(_restructured(element, given).with_details(**changes))
+    archicad.put(_restructured(archicad, element, given).with_details(**changes))
     return SUCCESS
 
 

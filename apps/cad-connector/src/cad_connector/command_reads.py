@@ -32,7 +32,9 @@ def _listed(policy: Policy, match: dict, version: int) -> dict:
     reason = policy.why_not_offered(name, version)
     if reason is not None:
         return {"name": name, "access": "refused", "description": reason}
-    return {"name": name, "access": policy.commands[name].access, "description": in_short(match["description"])}
+    command, description = policy.commands[name], in_short(match["description"])
+    unrehearsed = {"rehearsed": False} if command.access == "change" and not command.rehearsed else {}
+    return {"name": name, "access": command.access, "description": description, **unrehearsed}
 
 
 def in_short(description: str) -> str:
@@ -58,7 +60,7 @@ async def reviewed_schema(instance: Instance, name: str) -> dict:
 
 
 async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
-    command = command_policy().allowed(wanted.name, ("read", "change"), instance.version)
+    command = command_policy().allowed(wanted.name, ("read", "screen", "change"), instance.version)
     whole = await reviewed_schema(instance, wanted.name)
     params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
     schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
@@ -71,7 +73,7 @@ def _resolved(params: dict, whole: dict) -> dict:
 
 
 async def call_command(instance: Instance, wanted: CallInput) -> dict:
-    command_policy().allowed(wanted.name, ("read",), instance.version)
+    command_policy().allowed(wanted.name, ("read", "screen"), instance.version)
     schema = await reviewed_schema(instance, wanted.name)
     params = wanted.params if "params" in schema["properties"] else None
     if params is None and wanted.params:

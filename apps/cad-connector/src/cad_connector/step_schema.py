@@ -27,6 +27,11 @@ def holds_reference(value: Any) -> bool:
     return any(map(holds_reference, inner))
 
 
+def params_of(schema: Mapping) -> Mapping:
+    """The parameters a command takes, by name."""
+    return _resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {})).get("properties", {})
+
+
 def params_problem(schema: Mapping, params: dict) -> str | None:
     """The first way in which a step's params do not fit the whole schema of its command."""
     wanted = schema.get("properties", {}).get("params")

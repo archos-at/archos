@@ -2,6 +2,24 @@
  "source": "https://github.com/ENZYME-APD/tapir-archicad-automation, MIT License, Copyright (c) 2024 Enzyme APD",
  "tapirVersion": "3.0.0",
  "commands": {
+  "ActivateLayerCombination": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "attributeId": {
+      "$ref": "#/AttributeId"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributeId"
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "CaptureElementState": {
    "since": 25,
    "input": {
@@ -70,6 +88,57 @@
    },
    "output": {
     "$ref": "#/ExecutionResult"
+   }
+  },
+  "CopyElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "offset": {
+      "$ref": "#/Coordinate3D"
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements",
+     "offset"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "copies": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elements": {
+         "$ref": "#/Elements"
+        },
+        "error": {
+         "$ref": "#/Error"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elements"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "copies"
+    ]
    }
   },
   "CreateAssociativeDimensions": {
@@ -207,6 +276,107 @@
     "additionalProperties": false,
     "required": [
      "elements"
+    ]
+   }
+  },
+  "CreateComposites": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "compositeDataArray": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "attributeId": {
+         "$ref": "#/AttributeId"
+        },
+        "index": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string",
+         "minLength": 1
+        },
+        "useWith": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "skins": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string"
+           },
+           "buildingMaterialId": {
+            "$ref": "#/AttributeIdArrayItem"
+           },
+           "framePen": {
+            "type": "integer"
+           },
+           "thickness": {
+            "type": "number"
+           }
+          },
+          "additionalProperties": false,
+          "required": [
+           "type",
+           "buildingMaterialId",
+           "framePen",
+           "thickness"
+          ]
+         }
+        },
+        "separators": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "lineTypeId": {
+            "$ref": "#/AttributeIdArrayItem"
+           },
+           "linePen": {
+            "type": "integer"
+           }
+          },
+          "additionalProperties": false,
+          "required": [
+           "lineTypeId",
+           "linePen"
+          ]
+         }
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "name"
+       ]
+      }
+     },
+     "overwriteExisting": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "compositeDataArray"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "attributeIds": {
+      "$ref": "#/AttributeIdsOrErrors"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributeIds"
     ]
    }
   },
@@ -1007,6 +1177,55 @@
     "additionalProperties": false,
     "required": [
      "elements"
+    ]
+   }
+  },
+  "DeleteAttributes": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "attributesToDelete": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "attributeType": {
+         "$ref": "#/AttributeType"
+        },
+        "attributeId": {
+         "$ref": "#/AttributeIdArrayItem"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "attributeType",
+        "attributeId"
+       ]
+      }
+     },
+     "dryRun": {
+      "$ref": "#/DryRun"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "attributesToDelete"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "dryRun": {
+      "$ref": "#/DryRunFlag"
+     },
+     "executionResults": {
+      "$ref": "#/DeletionExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
     ]
    }
   },
@@ -2869,6 +3088,182 @@
     ]
    }
   },
+  "ModifyDoors": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "doorsWithDetails": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elementId": {
+         "$ref": "#/ElementId"
+        },
+        "width": {
+         "type": "number",
+         "minimum": 0.0,
+         "not": {
+          "enum": [
+           0.0
+          ]
+         }
+        },
+        "height": {
+         "type": "number",
+         "minimum": 0.0,
+         "not": {
+          "enum": [
+           0.0
+          ]
+         }
+        },
+        "sillHeight": {
+         "type": "number"
+        },
+        "centerOffset": {
+         "type": "number",
+         "minimum": 0.0
+        },
+        "reflected": {
+         "type": "boolean"
+        },
+        "refSide": {
+         "type": "boolean"
+        },
+        "oSide": {
+         "type": "boolean"
+        },
+        "reveal": {
+         "type": "boolean"
+        },
+        "revealDepthOffset": {
+         "type": "number"
+        },
+        "displayOption": {
+         "$ref": "#/DisplayOption"
+        },
+        "pen": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 255
+        },
+        "lineTypeId": {
+         "$ref": "#/AttributeId"
+        },
+        "cutLineTypeId": {
+         "$ref": "#/AttributeId"
+        },
+        "sectionFillId": {
+         "$ref": "#/AttributeId"
+        },
+        "sectionFillPen": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 255
+        },
+        "sectionFillBackgroundPen": {
+         "type": "integer",
+         "minimum": -1,
+         "maximum": 255
+        },
+        "sectionContourPen": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 255
+        },
+        "aboveViewLinePen": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 255
+        },
+        "aboveViewLineTypeId": {
+         "$ref": "#/AttributeId"
+        },
+        "belowViewLinePen": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 255
+        },
+        "belowViewLineTypeId": {
+         "$ref": "#/AttributeId"
+        },
+        "useObjectPens": {
+         "type": "boolean"
+        },
+        "useObjectLineTypes": {
+         "type": "boolean"
+        },
+        "useObjectSectionAttributes": {
+         "type": "boolean"
+        },
+        "verticalLink": {
+         "$ref": "#/WindowDoorVerticalLink"
+        },
+        "verticalLinkStoryIndex": {
+         "type": "integer"
+        },
+        "subFloorThickness": {
+         "type": "number",
+         "minimum": 0.0
+        },
+        "revealDepthLocation": {
+         "$ref": "#/WindowDoorRevealDepthLocation"
+        },
+        "surfaceId": {
+         "$ref": "#/AttributeId"
+        },
+        "useObjectMaterials": {
+         "type": "boolean"
+        },
+        "directionType": {
+         "$ref": "#/WindowDoorDirectionType"
+        },
+        "fixPoint": {
+         "$ref": "#/WindowDoorFixPoint"
+        },
+        "jambDepthLeft": {
+         "type": "number"
+        },
+        "jambDepthRight": {
+         "type": "number"
+        },
+        "jambDepthHead": {
+         "type": "number"
+        },
+        "jambDepthSill": {
+         "type": "number"
+        },
+        "wallCutUsing": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elementId"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "doorsWithDetails"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "executionResults": {
+      "$ref": "#/ExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
+   }
+  },
   "ModifyLabels": {
    "since": 25,
    "input": {
@@ -3712,6 +4107,39 @@
     "$ref": "#/ExecutionResult"
    }
   },
+  "SetClassificationsOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elementClassifications": {
+      "$ref": "#/ElementClassifications"
+     },
+     "dryRun": {
+      "$ref": "#/DryRun"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementClassifications"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "dryRun": {
+      "$ref": "#/DryRunFlag"
+     },
+     "executionResults": {
+      "$ref": "#/ChangeExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
+   }
+  },
   "SetDetailsOfElements": {
    "since": 25,
    "input": {
@@ -3776,6 +4204,76 @@
      "executionResults"
     ]
    }
+  },
+  "SetGDLParametersOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elementsWithGDLParameters": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "elementId": {
+         "$ref": "#/ElementId"
+        },
+        "gdlParameters": {
+         "$ref": "#/SetGDLParameterArray"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "elementId",
+        "gdlParameters"
+       ]
+      }
+     },
+     "dryRun": {
+      "$ref": "#/DryRun"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elementsWithGDLParameters"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "dryRun": {
+      "$ref": "#/DryRunFlag"
+     },
+     "executionResults": {
+      "$ref": "#/ChangeExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
+   }
+  },
+  "SetProjectInfoField": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "projectInfoId": {
+      "type": "string",
+      "minLength": 1
+     },
+     "projectInfoValue": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "projectInfoId",
+     "projectInfoValue"
+    ]
+   },
+   "output": null
   },
   "SetPropertyValuesOfElements": {
    "since": 25,
@@ -4250,10 +4748,27 @@
     "attributeId"
    ]
   },
+  "AttributeIdOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/AttributeIdArrayItem"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
   "AttributeIds": {
    "type": "array",
    "items": {
     "$ref": "#/AttributeIdArrayItem"
+   }
+  },
+  "AttributeIdsOrErrors": {
+   "type": "array",
+   "items": {
+    "$ref": "#/AttributeIdOrError"
    }
   },
   "AttributeType": {
@@ -8289,6 +8804,28 @@
    "required": [
     "bodies"
    ]
+  },
+  "ElementClassification": {
+   "type": "object",
+   "properties": {
+    "elementId": {
+     "$ref": "#/ElementId"
+    },
+    "classificationId": {
+     "$ref": "#/ClassificationId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elementId",
+    "classificationId"
+   ]
+  },
+  "ElementClassifications": {
+   "type": "array",
+   "items": {
+    "$ref": "#/ElementClassification"
+   }
   },
   "ElementComponentQuantities": {
    "type": "object",
@@ -15004,6 +15541,62 @@
    "enum": [
     "Basic",
     "Profile"
+   ]
+  },
+  "SetGDLParameterArray": {
+   "type": "array",
+   "items": {
+    "$ref": "#/SetGDLParameterDetails"
+   }
+  },
+  "SetGDLParameterByIndexDetails": {
+   "type": "object",
+   "properties": {
+    "index": {
+     "type": "integer"
+    },
+    "index1": {
+     "type": "integer"
+    },
+    "index2": {
+     "type": "integer"
+    },
+    "value": {}
+   },
+   "additionalProperties": false,
+   "required": [
+    "index",
+    "value"
+   ]
+  },
+  "SetGDLParameterByNameDetails": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "index1": {
+     "type": "integer"
+    },
+    "index2": {
+     "type": "integer"
+    },
+    "value": {}
+   },
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "value"
+   ]
+  },
+  "SetGDLParameterDetails": {
+   "oneOf": [
+    {
+     "$ref": "#/SetGDLParameterByNameDetails"
+    },
+    {
+     "$ref": "#/SetGDLParameterByIndexDetails"
+    }
    ]
   },
   "ShellBaseCutBodyType": {

@@ -95,6 +95,11 @@ class Archicad:
     drawing: bool = False
     question_open: bool = False
     questions_asked: int = 0
+    made_composites: dict[str, dict] = field(default_factory=dict)
+    gdl_parameters: dict[str, dict] = field(default_factory=dict)
+    project_info: dict[str, str] = field(default_factory=dict)
+    view_folders: dict[str, str] = field(default_factory=dict)
+    layer_combination: str | None = None
     undo_steps: list[UndoStep] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)

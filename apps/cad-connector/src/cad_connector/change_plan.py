@@ -1,9 +1,12 @@
+import json
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any
 
 from cad_connector import created_elements
+from cad_connector.archicad_port import canonical
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
 from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
 from cad_connector.command_policy import command_policy
@@ -13,15 +16,23 @@ from cad_connector.element_details import exists, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.element_reads import named_properties, read_rows
 from cad_connector.instances import Instance
+from cad_connector.new_attributes import OVERWRITES, Made, NewAttributes
 from cad_connector.property_catalogue import Property
 from cad_connector.property_states import PropertyState, read_states, with_calculated
 from cad_connector.shown_fields import refuse_unknown_attributes
-from cad_connector.step_schema import holds_reference, params_problem
+from cad_connector.step_references import at_path, refuse_wrong_references, with_references
+from cad_connector.step_schema import REFERENCE, holds_reference, params_of, params_problem
 from cad_connector.typed_thickness import refuse_typed_thickness
 from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, ValueStatus
 
 SET_PROPERTIES = "SetPropertyValuesOfElements"
-BATCH_ONLY_PARAMETERS = ("dryRun", "databaseId")
+DRY_RUN, DATABASE = "dryRun", "databaseId"
+COPIES = ("Copy", "RotateCopy", "Duplicate", "Clone")
+CREATES = ("Create", "Insert", "Place", *COPIES)
+NOTE_NEEDED = (
+    "Archicad cannot rehearse this command, so its preview cannot show what it does. Add `note`: one sentence in the "
+    "person's language that says what this step does to which things. They decide on that sentence."
+)
 SET_DETAILS = "elements_set_details_of_elements"
 WITH_COMPOSITE = {
     "Wall": ("elements_modify_walls", "wallsWithDetails"),
@@ -74,19 +85,31 @@ class Setting:
 
 @dataclass(frozen=True)
 class PlannedStep:
+    """A step of the change. Its number is its place in the change, counted from 0, which other steps name it by."""
+
+    number: int
     command: str
     title: str
     params: dict
     key: str | None = None
     fields: Fields = field(default_factory=dict)
+    note: str | None = None
+    rehearsed: bool = True
+    runs_dry: bool = False
+    bare: bool = False
 
     @property
-    def items(self) -> list:
-        return next((value for value in self.params.values() if isinstance(value, list)), [])
+    def said(self) -> str:
+        return f"Step {self.number + 1}, {self.command}"
+
+    @cached_property
+    def items(self) -> list[dict]:
+        lists = [one for one in self.params.values() if isinstance(one, list)]
+        return next((one for one in lists if one and all(isinstance(item, dict) for item in one)), [])
 
     @property
     def action(self) -> str:
-        if self.title.startswith("Create"):
+        if self.title.startswith(CREATES):
             return "create"
         return "delete" if self.title.startswith("Delete") else "modify"
 
@@ -94,15 +117,21 @@ class PlannedStep:
     def is_drafted(self) -> bool:
         return self.title in EDITS or self.title == "SetDetailsOfElements" or self.title.startswith("Modify")
 
+    @property
+    def makes_copies(self) -> bool:
+        return self.title.startswith(COPIES)
+
     def touched(self) -> list[str]:
-        return [guid for guid in map(own_guid, self.items) if guid]
+        own = [guid for guid in map(own_guid, self.items) if guid]
+        return own if self.rehearsed else [*own, *_guids_in(self.params)]
 
 
 @dataclass(frozen=True)
 class Untold:
-    """An item of a step whose outcome the connector cannot foretell field by field."""
+    """An item of a step whose outcome the connector cannot foretell field by field, or the step as a whole."""
 
     step: PlannedStep
+    item: int
     guid: str | None
 
 
@@ -131,6 +160,7 @@ class Plan:
     creations: tuple[Creation, ...] = ()
     untold: tuple["Untold", ...] = ()
     already: int = 0
+    new: NewAttributes = field(default_factory=NewAttributes)
 
     @property
     def changing(self) -> tuple[Setting, ...]:
@@ -141,12 +171,27 @@ class Plan:
         kept = sum(len(one.told) - len(list(one.changes())) for one in self.drafts.values())
         return self.already + kept + len(self.settings) - len(self.changing)
 
-    def commands(self) -> list[dict]:
-        batch = [{"command": one.title, "parameters": one.params} for one in self.steps]
-        if self.changing:
-            values = [one.as_parameter() for one in self.changing]
-            batch.append({"command": SET_PROPERTIES, "parameters": {"elementPropertyValues": values}})
-        return batch
+    @cached_property
+    def run(self) -> tuple[PlannedStep, ...]:
+        if not self.changing:
+            return self.steps
+        number = max((one.number for one in self.steps), default=-1) + 1
+        values = {"elementPropertyValues": [one.as_parameter() for one in self.changing]}
+        return *self.steps, PlannedStep(number, SET_PROPERTIES, SET_PROPERTIES, values)
+
+    @property
+    def rehearsable(self) -> bool:
+        return all(one.rehearsed for one in self.run)
+
+    @property
+    def made(self) -> list[Made]:
+        return self.new.made
+
+    def commands_to_compare(self) -> list[dict]:
+        text = canonical([{"command": one.title, "parameters": one.params} for one in self.run])
+        for guid, stand_in in self.new.stand_ins.items():
+            text = text.replace(guid, stand_in)
+        return [*json.loads(text), *({"new": one} for one in self.new.stand_ins.values())]
 
 
 def own_guid(item: Any) -> str | None:
@@ -156,77 +201,121 @@ def own_guid(item: Any) -> str | None:
     return guid.upper() if isinstance(guid, str) else None
 
 
-async def make_plan(instance: Instance, wanted: ChangeInput) -> Plan:
+def _guids_in(value: Any) -> Iterator[str]:
+    if isinstance(value, dict):
+        if isinstance(value.get("guid"), str):
+            yield value["guid"].upper()
+        value = list(value.values())
+    for one in value if isinstance(value, list) else ():
+        yield from _guids_in(one)
+
+
+async def make_plan(instance: Instance, wanted: ChangeInput, new: NewAttributes) -> Plan:
     if not wanted.properties and not wanted.steps:
         raise CallFailed("invalid", "The change names no property value and no step.")
-    steps = tuple([await _planned(instance, at, one) for at, one in enumerate(wanted.steps, start=1)])
+    left = [(number, one) for number, one in enumerate(wanted.steps) if number not in new.answers]
+    steps = tuple([await _planned(instance, number, one, new) for number, one in left])
     await refuse_typed_thickness(instance, wanted.properties)
     named, values = await _named_values(instance, wanted.properties)
-    items = ((step.title, item) for step in steps for item in step.items if isinstance(item, dict))
-    hosts = created_elements.host_guids(items)
+    hosts = created_elements.host_guids((step.title, item) for step in steps for item in step.items)
     touched = [guid for step in steps for guid in step.touched()]
-    details = await read_details(instance, [*touched, *hosts, *(one.guid for one in named)])
+    read = await read_details(instance, [*touched, *hosts, *(one.guid for one in named)])
+    known = {*(guid for step in steps for guid in map(own_guid, step.items)), *hosts, *(one.guid for one in named)}
+    details = {guid: one for guid, one in read.items() if guid in known or exists(one)}
     drafts = {guid: ElementDraft.of(guid, one) for guid, one in details.items() if exists(one)}
     creations, untold = _followed(steps, drafts, details)
-    own, already = await _attribute_steps(instance, named, drafts)
+    own, already = await _attribute_steps(instance, named, drafts, len(wanted.steps))
     settings = await _settings(instance, values)
     others = await read_rows(
         instance, [guid for guid in dict.fromkeys(one.guid for one in settings) if guid not in drafts]
     )
     elements = {guid: row_of(guid, details[guid]) for guid in drafts} | {one.guid: one for one in others}
-    return Plan((*steps, *own), settings, elements, details, drafts, creations, untold, already)
+    return Plan((*steps, *own), settings, elements, details, drafts, creations, untold, already, new)
 
 
-async def _planned(instance: Instance, number: int, step: Step) -> PlannedStep:
+async def _planned(instance: Instance, number: int, step: Step, new: NewAttributes) -> PlannedStep:
     command = command_policy().allowed(step.command, ("change",), instance.version)
     schema = await reviewed_schema(instance, step.command)
-    said = f"Step {number}, {step.command}"
-    for name in BATCH_ONLY_PARAMETERS:
-        if name in step.params:
-            raise CallFailed("invalid", f"{said}: leave out {name}.")
+    said = f"Step {number + 1}, {step.command}"
+    if DRY_RUN in step.params:
+        raise CallFailed("invalid", f"{said}: leave out {DRY_RUN}, the preview does that.")
+    refuse_wrong_references(said, number, step.params)
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
+    allowed = params_of(schema)
     lists = item_fields(schema)
-    fields = next((lists[name] for name in step.params if name in lists), {})
-    planned = PlannedStep(step.command, command.title, step.params, fields=fields)
+    planned = PlannedStep(
+        number,
+        step.command,
+        command.title,
+        with_references(step.params, _made_before(new)),
+        fields=next((lists[name] for name in step.params if name in lists), {}),
+        note=step.note,
+        rehearsed=command.rehearsed and DATABASE not in step.params,
+        runs_dry=DRY_RUN in allowed,
+        bare="params" not in schema.get("properties", {}),
+    )
+    if not planned.rehearsed and not planned.runs_dry and not step.note:
+        raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")
     if planned.action == "create":
-        items = {at: one for at, one in enumerate(planned.items) if isinstance(one, dict)}
-        refuse_unnamed_build_up(said, items, planned.fields)
+        refuse_unnamed_build_up(said, dict(enumerate(planned.items)), planned.fields)
     if command.title == SET_PROPERTIES and any("valueStatus" not in one for one in planned.items):
         raise CallFailed("invalid", f"{said}: name the values in `properties`, where each is shown and checked.")
-    await refuse_unknown_attributes(instance, step.params, said)
+    if not step.params.get(OVERWRITES):
+        await refuse_unknown_attributes(instance, planned.params, said)
     return planned
+
+
+def _made_before(new: NewAttributes) -> Any:
+    def found(number: int, path: str) -> Any:
+        if number in new.answers:
+            return at_path(new.answers, number, path)
+        return {REFERENCE: {"commandIndex": number, "path": path}}
+
+    return found
 
 
 def _followed(
     steps: Sequence[PlannedStep], drafts: Mapping[str, ElementDraft], details: Mapping[str, dict]
 ) -> tuple[tuple[Creation, ...], tuple[Untold, ...]]:
-    """Plays the steps through on the drafts, and answers what they make and what stays open."""
-    made = [step.items for step in steps]
+    made = {step.number: step.items for step in steps}
     creations: list[Creation] = []
     untold: list[Untold] = []
-    for at, step in enumerate(steps):
-        for item in step.items:
+    for step in steps:
+        if not step.items:
+            untold.append(Untold(step, 0, None))
+        for at, item in enumerate(step.items):
             guid = own_guid(item)
-            if step.action == "create":
-                given = item if isinstance(item, dict) else {}
-                host = created_elements.host_of(given, details, made) if step.title in OPENINGS else {}
-                if step.title in OPENINGS:
-                    said = f"Step {at + 1}, {step.command}"
-                    created_elements.refuse_opening_outside(said, step.title, given, host, drafts)
-                left = from_tool_settings(given, step.fields)
-                creations.append(Creation(at, created_type(step.title), given, host, from_tool=left))
-            elif step.action == "delete":
+            if step.makes_copies and guid in drafts:
+                creations.append(created_elements.copy_of(step.number, at, details[guid], drafts[guid].after))
+            elif step.action == "create":
+                creations.append(_creation(step, at, item, details, made, drafts))
+            elif step.action == "delete" and guid:
                 continue
             elif guid not in drafts or not step.is_drafted or (step.title in EDITS and holds_reference(item)):
-                untold.append(Untold(step, guid))
+                untold.append(Untold(step, at, guid))
             elif item.get("copy") is True:
                 copy = drafts[guid].copied()
                 EDITS.get(step.title, _set_fields)(copy, item)
-                creations.append(created_elements.copy_of(at, details[guid], copy.after))
+                creations.append(created_elements.copy_of(step.number, at, details[guid], copy.after))
             else:
                 EDITS.get(step.title, _set_fields)(drafts[guid], item)
     return tuple(creations), tuple(untold)
+
+
+def _creation(
+    step: PlannedStep,
+    at: int,
+    item: dict,
+    details: Mapping[str, dict],
+    made: Mapping[int, Sequence[dict]],
+    drafts: Mapping[str, ElementDraft],
+) -> Creation:
+    host = created_elements.host_of(item, details, made) if step.title in OPENINGS else {}
+    if step.title in OPENINGS:
+        created_elements.refuse_opening_outside(step.said, step.title, item, host, drafts)
+    left = from_tool_settings(item, step.fields)
+    return Creation(step.number, at, created_type(step.title), item, host, from_tool=left)
 
 
 def _set_fields(draft: ElementDraft, item: dict) -> None:
@@ -285,7 +374,7 @@ def _refuse_twice(wanted: Sequence[PropertyValue]) -> None:
 
 
 async def _attribute_steps(
-    instance: Instance, named: Sequence[NamedValue], drafts: Mapping[str, ElementDraft]
+    instance: Instance, named: Sequence[NamedValue], drafts: Mapping[str, ElementDraft], first: int
 ) -> tuple[list[PlannedStep], int]:
     items: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
     already = 0
@@ -303,10 +392,10 @@ async def _attribute_steps(
         draft.set(given, "set")
         items[command, list_name, prop.key].append({"elementId": {"guid": guid}, **given})
     steps = []
-    for (command, list_name, key), given in items.items():
+    for number, ((command, list_name, key), given) in enumerate(items.items(), start=first):
         title = command_policy().allowed(command, ("change",), instance.version).title
         await reviewed_schema(instance, command)
-        steps.append(PlannedStep(command, title, {list_name: given}, key))
+        steps.append(PlannedStep(number, command, title, {list_name: given}, key))
     return steps, already
 
 
@@ -339,14 +428,13 @@ async def _settings(instance: Instance, wanted: Sequence[WantedValue]) -> tuple[
     return tuple(replace(one, calculated=one.prop.guid in calculated) for one in settings)
 
 
-def item_label(plan: Plan, step: int, at: int) -> str:
-    if step >= len(plan.steps):
+def item_label(plan: Plan, step: PlannedStep, at: int) -> str:
+    if step not in plan.steps:
         setting = plan.changing[at]
         return f"{element_label(plan, setting.guid)}, {setting.prop.key}"
-    planned = plan.steps[step]
-    guid = own_guid(planned.items[at]) if at < len(planned.items) else None
+    guid = own_guid(step.items[at]) if at < len(step.items) else None
     name = element_label(plan, guid) if guid else f"item {at + 1}"
-    return f"{name}, {planned.key}" if planned.key else f"step {step + 1} ({planned.command}), {name}"
+    return f"{name}, {step.key}" if step.key else f"step {step.number + 1} ({step.command}), {name}"
 
 
 def element_label(plan: Plan, guid: str) -> str:

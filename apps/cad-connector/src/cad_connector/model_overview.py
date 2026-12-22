@@ -1,3 +1,4 @@
+from cad_connector.composite_builds import CompositeBuild
 from cad_connector.element_reads import FLOOR_PLAN, read_rows
 from cad_connector.instances import Instance
 from cad_connector.story_plans import read_builds, unless_it_fails
@@ -12,13 +13,18 @@ async def read_overview(instance: Instance) -> dict:
     count, guids = await instance.read_selection()
     rows = await read_rows(instance, guids)
     elements_on = {one["name"]: one["count"] for one in summary["byLayer"] if "name" in one}
+    builds = await unless_it_fails("the layers of the composites", _builds(instance)) or []
     return {
         "projectName": instance.project.name,
         "stories": [{"index": one.index, "name": one.name, "elevation": one.elevation} for one in stories],
         "elementCounts": {one["elementType"]: one["count"] for one in summary["byType"]},
         "selection": {"count": count, "rows": [one.model_dump(by_alias=True) for one in rows]},
         "composites": await _attribute_names(instance, "Composite"),
-        "compositeThicknesses": await unless_it_fails("the thickness of the composites", _thicknesses(instance)) or {},
+        "compositeThicknesses": {one.name: round(one.thickness, 4) for one in builds},
+        "compositeLayers": {
+            one.name: [{"name": layer.name, "thickness": round(layer.thickness, 5)} for layer in one.layers]
+            for one in builds
+        },
         "layers": [
             {"name": name, "elements": elements_on.get(name, 0)} for name in await _attribute_names(instance, "Layer")
         ],
@@ -36,10 +42,9 @@ async def _attribute_names(instance: Instance, kind: str) -> list[str]:
         raise
 
 
-async def _thicknesses(instance: Instance) -> dict[str, float]:
+async def _builds(instance: Instance) -> list[CompositeBuild]:
     guids = [one.guid for one in (await instance.attributes("Composite")).attributes]
-    builds = await read_builds(instance, guids)
-    return {one.name: round(one.thickness, 4) for one in sorted(builds.values(), key=lambda one: one.name)}
+    return sorted((await read_builds(instance, guids)).values(), key=lambda one: one.name)
 
 
 async def _choices(instance: Instance) -> dict[str, list[str]]:

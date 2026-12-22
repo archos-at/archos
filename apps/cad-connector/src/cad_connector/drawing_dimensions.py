@@ -1,7 +1,7 @@
 import itertools
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field
 
@@ -91,6 +91,7 @@ class RewrittenDimensions:
     points: list[WitnessText]
     unchanged: int
     seen: dict[str, dict]
+    given: ClassVar[type[Wire]] = RewrittenTexts
     command: str = "elements_modify_associative_dimensions"
     undo_step: str = "Modify Associative Dimensions"
     creates: bool = False
@@ -154,6 +155,7 @@ class PlacedDimensions:
     wanted: list[NewDimension]
     seen: list[dict]
     unchanged: int = 0
+    given: ClassVar[type[Wire]] = NewDimensions
     command: str = "elements_create_associative_dimensions"
     undo_step: str = "Create Associative Dimensions"
     creates: bool = True

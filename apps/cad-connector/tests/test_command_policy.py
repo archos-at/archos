@@ -1,4 +1,5 @@
 import asyncio
+import json
 import re
 from collections.abc import AsyncIterator
 
@@ -10,7 +11,6 @@ from cad_connector.command_policy import Command, Policy, command_policy, schema
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.wire import CallFailed
 from cad_simulator.schema_check import DEFINITIONS
-from drawing_requests import UNREHEARSED
 
 CATALOGUE = """
 import json, sys
@@ -20,6 +20,7 @@ rows = {name: [one["title"], one["description"], TOOL_CALLABLE_REGISTRY[name].pa
         for name, one in TOOL_DISCOVERY_CATALOG.items()}
 json.dump(rows, sys.stdout)
 """
+FAVORITE_FOLDERS = {"favorites_delete_favorites_with_manager", "favorites_get_favorite_contents"}
 SINCE = (
     r"Available from Archicad (\d\d)",
     r"Needs Archicad (\d\d) or later",
@@ -37,7 +38,6 @@ async def server() -> AsyncIterator[OfficialServer]:
 
 @pytest.fixture(scope="module")
 def catalogue(tmp_path_factory) -> dict[str, list]:
-    import json
     import os
     import subprocess
     import sys
@@ -86,10 +86,39 @@ def test_exactly_the_commands_a_batch_can_roll_back_may_change_the_model():
     assert {one.title for one in changing if one.rehearsed} == set(DEFINITIONS["BatchCommandName"]["enum"])
 
 
-def test_exactly_the_drawing_changes_are_written_without_a_rehearsal():
-    unrehearsed = {one.name for one in command_policy().commands.values() if not one.rehearsed}
-    assert unrehearsed == UNREHEARSED == drawing_run.CHANGES.keys()
-    assert all(command_policy().commands[one].access == "change" for one in unrehearsed)
+def test_what_a_drawing_change_foretells_itself_is_a_change_no_batch_takes():
+    commands = [command_policy().commands[one] for one in drawing_run.CHANGES]
+    assert all(one.access == "change" and not one.rehearsed for one in commands)
+
+
+def test_exactly_the_creators_of_attributes_that_can_be_deleted_again_make_something():
+    making = {one.title: one.makes for one in command_policy().commands.values() if one.makes}
+    assert all(title.startswith("Create") and title.endswith("s") for title in making)
+    assert set(making.values()) <= set(DEFINITIONS["AttributeType"]["enum"])
+    assert not any(command_policy().commands[name].rehearsed for name in named(making))
+
+
+def named(titles) -> list[str]:
+    return [name for name, one in command_policy().commands.items() if one.title in titles]
+
+
+def test_what_runs_at_once_for_the_screen_makes_and_deletes_nothing():
+    writers = re.compile(r"^(Create|Modify|Delete|Move|Import|Export|Publish|Save|Remove|Add|Insert)")
+    screen = [one for one in command_policy().commands.values() if one.access == "screen"]
+    assert screen
+    assert [one.name for one in screen if writers.match(one.title)] == []
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_no_offered_command_takes_a_file_of_the_machine(server):
+    takes_a_file = re.compile(r'"\w*([fF]ilePath|[fF]ileName|[fF]olderPath|[dD]irectory)": \{')
+
+    async def found(name: str) -> str | None:
+        answer = await server.call_tool("archicad_get_command_schema", {"command_name": name})
+        return name if takes_a_file.search(json.dumps(answer.content["input_schema"])) else None
+
+    offered = [name for name, one in command_policy().commands.items() if one.access != "refused"]
+    assert {one for one in await asyncio.gather(*map(found, offered)) if one} == FAVORITE_FOLDERS
 
 
 def test_no_readable_command_sounds_like_a_writer():
@@ -104,7 +133,7 @@ def test_no_readable_command_sounds_like_a_writer():
 def test_every_refusal_gives_a_reason():
     policy = command_policy()
     refused = [one for one in policy.commands.values() if one.access == "refused"]
-    assert [one.name for one in refused if one.reason not in policy.reasons] == []
+    assert {one.reason for one in refused} == policy.reasons.keys()
 
 
 @pytest.mark.parametrize(

@@ -141,6 +141,11 @@ class ElementDraft:
         wanted = self._value(path, self.after, True)
         return wanted is not UNKNOWN and same(wanted, self._value(path, now, False))
 
+    def is_shown(self, path: str, now: Mapping[str, Any]) -> bool:
+        if path.split(".")[0] in (POSITION, SHIFT, ROTATION, MIRRORED, *STRUCTURE):
+            return True
+        return any(one in self.before or one in now for one in _real_paths(path, self.before))
+
     def found(self, path: str, now: Mapping[str, Any]) -> Any:
         return self._value(path, now, False)
 

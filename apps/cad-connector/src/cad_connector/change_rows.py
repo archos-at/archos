@@ -1,14 +1,20 @@
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
-from cad_connector.change_plan import Plan, Setting
+from cad_connector.change_plan import Plan, Setting, Untold, own_guid
+from cad_connector.change_stages import Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, read_details, row_of
 from cad_connector.element_drafts import FieldChange
 from cad_connector.instances import Instance
+from cad_connector.new_attributes import Made
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.wire import ChangeRow, ElementRow
+
+WOULD_CHANGE, WOULD_DELETE = "wouldChange", "wouldDelete"
+Place = tuple[int, int]
+Certainty = Literal["wholly", "partly", "not"]
 
 
 @dataclass(frozen=True)
@@ -19,25 +25,28 @@ class AnnouncedRow:
     change: FieldChange | None = None
     setting: Setting | None = None
     creation: Creation | None = None
+    made: Made | None = None
+    places: tuple[Place, ...] = ()
+    certain: Certainty = "wholly"
 
 
-async def announced_rows(
-    instance: Instance, plan: Plan, results: Sequence[dict]
-) -> tuple[list[AnnouncedRow], dict[str, dict]]:
+async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[list[AnnouncedRow], dict[str, dict]]:
     """The rows of a preview, and the details of what is deleted along with what the steps delete."""
     changes = [change for draft in plan.drafts.values() for change in draft.changes()]
     kinds = kinds_of(changes) | {kind for one in plan.creations for kind, _, _ in attributes_in(dict(one.given))}
     shown = await ShownFields.reading(instance, kinds)
-    deleted = dict.fromkeys(guid for step in plan.steps if step.action == "delete" for guid in step.touched())
-    dependents = [guid for guid in _dependents(results) if guid not in deleted]
+    places = _places(plan)
+    deleted = dict.fromkeys(guid for step in plan.steps if step.action == "delete" for guid in _own(step.items))
+    dependents = [guid for guid in _dependents(tried.answers.values()) if guid not in deleted]
     gone = await read_details(instance, dependents)
     rows = [
-        *(AnnouncedRow(one.row(shown), creation=one) for one in plan.creations),
-        *(AnnouncedRow(element_row(plan.elements.get(guid), guid, "delete")) for guid in deleted),
+        *(AnnouncedRow(_made_row(one), made=one) for one in plan.made),
+        *(AnnouncedRow(one.row(shown), creation=one, places=((one.step, one.item),)) for one in plan.creations),
+        *(AnnouncedRow(element_row(plan.elements.get(one), one, "delete"), places=places[one]) for one in deleted),
         *(AnnouncedRow(element_row(row_of(guid, one), guid, "delete")) for guid, one in gone.items() if exists(one)),
-        *_untold_rows(plan),
+        *_untold_rows(plan, tried),
         *(
-            AnnouncedRow(shown.row(one, plan.elements[one.guid]), change=one)
+            AnnouncedRow(shown.row(one, plan.elements[one.guid]), change=one, places=places.get(one.guid, ()))
             for one in changes
             if one.guid not in deleted
         ),
@@ -46,21 +55,77 @@ async def announced_rows(
     return rows, gone
 
 
+def _own(items: Iterable[dict]) -> Iterator[str]:
+    return (guid for guid in map(own_guid, items) if guid)
+
+
+def _places(plan: Plan) -> dict[str, tuple[Place, ...]]:
+    found: dict[str, tuple[Place, ...]] = {}
+    for step in plan.steps:
+        for at, item in enumerate(step.items):
+            if guid := own_guid(item):
+                found[guid] = (*found.get(guid, ()), (step.number, at))
+    return found
+
+
 def _dependents(results: Iterable[dict]) -> list[str]:
     found = (one for response in results for one in response.get("deletedDependentElements", []))
     return list(dict.fromkeys(one["elementId"]["guid"].upper() for one in found))
 
 
-def _untold_rows(plan: Plan) -> list[AnnouncedRow]:
-    named = dict.fromkeys(one.guid for one in plan.untold if one.guid)
-    unnamed = [one for one in plan.untold if not one.guid]
-    return [
-        *(AnnouncedRow(element_row(plan.elements.get(guid), guid, "modify")) for guid in named),
-        *(AnnouncedRow(element_row(None, None, "modify", field=one.step.title)) for one in unnamed),
-    ]
+def _made_row(made: Made) -> ChangeRow:
+    return ChangeRow(guid=None, type=made.kind, element_id=made.name, story=None, action="create", kept=True)
+
+
+def _untold_rows(plan: Plan, tried: Tried) -> Iterator[AnnouncedRow]:
+    for one in plan.untold:
+        would = _would(tried.checked.get(one.step.number), one.item)
+        known = plan.elements.get(one.guid) or _named(one)
+        places = ((one.step.number, one.item),)
+        told = _differences(would[WOULD_CHANGE]) if WOULD_CHANGE in would else None
+        for name, before, after in told or ():
+            field = name or one.step.note or one.step.title
+            row = element_row(known, one.guid, "modify", field=field, before=before, after=after)
+            yield AnnouncedRow(row, places=places, certain="partly")
+        if told is None:
+            row = element_row(known, one.guid, one.step.action, field=one.step.note or one.step.title)
+            yield AnnouncedRow(row, places=places, certain="not")
+
+
+def _named(one: Untold) -> ElementRow | None:
+    item = one.step.items[one.item] if one.item < len(one.step.items) else one.step.params
+    name = next((item[key] for key in ("name", "newName", "title", "id") if isinstance(item.get(key), str)), None)
+    return None if name is None else ElementRow(guid="", type="", element_id=name, story=None)
+
+
+def _would(answer: Mapping[str, Any] | None, at: int) -> Mapping[str, Any]:
+    results = (answer or {}).get("executionResults", ())
+    return results[at] if at < len(results) else answer or {}
+
+
+def _differences(would: Mapping[str, Any]) -> list[tuple[str | None, Any, Any]] | None:
+    """What a dry run says would change, by name. None where it says so only by GUIDs, which tell a person nothing."""
+    old, new = _by_name(would.get("oldValue")), _by_name(would.get("newValue"))
+    found = [(name, old.get(name), value) for name, value in new.items() if old.get(name) != value]
+    unreadable = any(isinstance(value, dict | list) for _, *values in found for value in values)
+    return None if unreadable else found
+
+
+def _by_name(value: Any) -> dict[str | None, Any]:
+    if isinstance(value, list):
+        return {one["name"]: _plain(one) for one in value if isinstance(one, dict) and "name" in one}
+    plain = _plain(value)
+    return {name: _plain(one) for name, one in plain.items()} if isinstance(plain, dict) else {None: plain}
+
+
+def _plain(value: Any) -> Any:
+    if not isinstance(value, dict):
+        return value
+    return value.get("value", value.get("name", value))
 
 
 def _property_rows(plan: Plan) -> list[AnnouncedRow]:
+    number = plan.run[-1].number if plan.changing else 0
     return [
         AnnouncedRow(
             element_row(
@@ -73,8 +138,9 @@ def _property_rows(plan: Plan) -> list[AnnouncedRow]:
                 **one.statuses,
             ),
             setting=one,
+            places=((number, at),),
         )
-        for one in plan.changing
+        for at, one in enumerate(plan.changing)
     ]
 
 
@@ -82,5 +148,13 @@ def element_row(known: ElementRow | None, guid: str | None, action: str, **field
     if known is None:
         return ChangeRow(guid=guid, type=None, element_id=None, story=None, action=action, **fields)
     return ChangeRow(
-        guid=guid, type=known.type, element_id=known.element_id, story=known.story, action=action, **fields
+        guid=guid, type=known.type or None, element_id=known.element_id, story=known.story, action=action, **fields
     )
+
+
+def elements_in(rows: Sequence[AnnouncedRow]) -> dict[str | int, list[int]]:
+    found: dict[str | int, list[int]] = {}
+    for at, one in enumerate(rows):
+        if one.made is None:
+            found.setdefault(one.row.guid or at, []).append(at)
+    return found

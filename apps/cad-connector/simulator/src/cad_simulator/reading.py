@@ -1,14 +1,10 @@
 from collections import Counter
 from collections.abc import Callable, Iterable
 
-from cad_simulator import properties
+from cad_simulator import composites, properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
 from cad_simulator.attributes import (
     ATTRIBUTES,
-    COMPOSITE_SKINS,
-    COMPOSITE_THICKNESS,
-    COMPOSITES,
-    CORE_MATERIALS,
     LAYERS,
     attribute_guid,
 )
@@ -244,48 +240,21 @@ def attributes_by_type(archicad: Archicad, given: dict) -> dict:
     return {
         "attributes": [
             {
-                "attributeId": {"guid": attribute_guid(kind, index)},
+                "attributeId": {"guid": guid},
                 "index": index,
                 "name": name,
                 "folderPath": [],
                 "modificationTime": 1746691197,
             }
-            for index, name in ATTRIBUTES.get(kind, {}).items()
+            for guid, (index, name) in _attributes(archicad, kind).items()
         ]
     }
 
 
-def composite_attributes(archicad: Archicad, given: dict) -> dict:
-    by_guid = {attribute_guid("Composite", index): index for index in COMPOSITES}
-    wanted = [by_guid.get(one["attributeId"]["guid"].upper()) for one in given["attributeIds"]]
-    missing = CommandError("The attribute does not exist.").as_item()
-    return {"attributes": [_composite(index) if index else missing for index in wanted]}
-
-
-def _composite(index: int) -> dict:
-    line = {"compositeLine": {"lineId": {"attributeId": {"guid": attribute_guid("Line", 1)}}, "linePenIndex": 1}}
-    skins = [
-        {
-            "compositeSkin": {
-                "buildingMaterialId": {"attributeId": {"guid": attribute_guid("BuildingMaterial", material)}},
-                "framePenIndex": 1,
-                "thickness": thickness,
-                "isCore": material in CORE_MATERIALS,
-                "isFinish": False,
-            }
-        }
-        for material, thickness in COMPOSITE_SKINS[index]
-    ]
-    return {
-        "compositeAttribute": {
-            "attributeId": {"guid": attribute_guid("Composite", index)},
-            "name": COMPOSITES[index],
-            "totalThickness": COMPOSITE_THICKNESS[index],
-            "useWith": ["Wall"],
-            "compositeSkins": skins,
-            "compositeLines": [line] * (len(skins) + 1),
-        }
-    }
+def _attributes(archicad: Archicad, kind: str) -> dict[str, tuple[int, str]]:
+    if kind == "Composite":
+        return composites.listed(archicad)
+    return {attribute_guid(kind, index): (index, name) for index, name in ATTRIBUTES.get(kind, {}).items()}
 
 
 def connected_elements(archicad: Archicad, given: dict) -> dict:

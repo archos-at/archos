@@ -1,31 +1,27 @@
-from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from cad_connector.archicad_port import ConnectionLost, NoAnswer, waiting_for_the_person
-from cad_connector.change_check import elements_in, forget, measure, take_baseline
+from cad_connector.change_check import Baseline, changes_since, forget, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
-from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
-from cad_connector.change_rows import AnnouncedRow, announced_rows
+from cad_connector.change_plan import Plan, element_label, make_plan
+from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
+from cad_connector.change_stages import SPARE_SECONDS, Remaining, Tried, rehearse_steps, run_steps
 from cad_connector.instances import BeforeWriting, Instance, as_the_preview_read_it
+from cad_connector.new_attributes import NewAttributes, new_attributes
 from cad_connector.phases import phase
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones
 from cad_connector.visible_story import StoryView, show_changing_story, story_view
-from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
+from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Unrehearsed
 from cad_connector.zone_updates import Zones
 
-EXECUTE = "app_execute_commands"
-SPARE_SECONDS = 2.0
 ANSWERED = ("archicad", "invalid", "refused", "drawing")
 NAMED_IN_A_CONFLICT = 10
 AGAIN = "Nothing was written. Preview the change again."
 DRIFTED = f"The model changed in Archicad since the preview. {AGAIN}"
 OTHER_CHANGE = f"This is not the change that was previewed. {AGAIN}"
-OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
-Remaining = Callable[[], float]
 
 
 @dataclass(frozen=True)
@@ -33,10 +29,21 @@ class Rehearsal:
     plan: Plan
     rows: tuple[AnnouncedRow, ...]
     seen: SeenPreview
+    tried: Tried
     pictures: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def unrehearsed(self) -> list[Unrehearsed]:
+        steps = {one.number: one for one in self.plan.run}
+        return [
+            Unrehearsed(step=number, command=steps[number].command, note=steps[number].note, reason=why)
+            for number, why in sorted(self.tried.left_out.items())
+        ]
+
     def as_result(self) -> dict:
+        unrehearsed = [one.model_dump(by_alias=True) for one in self.unrehearsed]
         return {
+            **({"rehearsed": False, "unrehearsed": unrehearsed} if unrehearsed else {}),
             "basis": self.seen.basis,
             "changes": [one.row.model_dump(by_alias=True) for one in self.rows],
             "unchanged": self.plan.unchanged,
@@ -50,13 +57,18 @@ def undo_name(title: str) -> str:
 
 
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
-    with phase("plan"):
-        plan = await make_plan(instance, wanted)
+    async with new_attributes(instance, wanted.steps) as new:
+        with phase("plan"):
+            plan = await make_plan(instance, wanted, new)
+        return await _previewed(instance, plan, wanted.title, remaining)
+
+
+async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
     began, held_up, revision = remaining(), instance.archicad.seconds_held_up, instance.revision
     async with story_view(instance) as view:
         await show_changing_story(view, plan)
         view.may_stay = False
-        rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
+        rehearsal = await _rehearsed(instance, plan, title, remaining)
     seconds = began - remaining() - (instance.archicad.seconds_held_up - held_up)
     with phase("zones"):
         zones = await zones_left_behind(instance, plan, rehearsal.rows)
@@ -67,21 +79,17 @@ async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining
 
 async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
     with phase("rehearsal"):
-        results = await _dry_run(instance, plan, title, remaining) if plan.commands() else []
-    return await _announced(instance, plan, results)
+        tried = await rehearse_steps(instance, plan, undo_name(title), remaining)
+    return await _announced(instance, plan, tried)
 
 
-async def _announced(instance: Instance, plan: Plan, results: list[dict]) -> Rehearsal:
+async def _announced(instance: Instance, plan: Plan, tried: Tried) -> Rehearsal:
     with phase("rows"):
-        return await _told(instance, plan, results)
-
-
-async def _told(instance: Instance, plan: Plan, results: list[dict]) -> Rehearsal:
-    rows, gone = await announced_rows(instance, plan, results)
-    if len(rows) > CHANGE_ROWS:
-        raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
-    rows = await with_sections(instance, plan, rows)
-    return Rehearsal(plan, tuple(rows), _seen(instance, plan, gone))
+        rows, gone = await announced_rows(instance, plan, tried)
+        if len(rows) > CHANGE_ROWS:
+            raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
+        rows = await with_sections(instance, plan, rows)
+        return Rehearsal(plan, tuple(rows), replace(_seen(instance, plan, gone), tried=tried), tried)
 
 
 def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
@@ -93,38 +101,7 @@ def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
         read.setdefault(one.guid, []).append([one.prop.key, one.before, one.state is not None and one.state.is_default])
     states = {guid: digest(found) for guid, found in read.items()}
     labels = {guid: element_label(plan, guid) for guid in read}
-    return SeenPreview(instance.project_key, plan.commands(), states, labels)
-
-
-async def _dry_run(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> list[dict]:
-    asked = {"commands": plan.commands(), "undoName": undo_name(title), "dryRun": True}
-    try:
-        answer = await instance.archicad.send(EXECUTE, {**asked}, None, remaining())
-    except NoAnswer as error:
-        raise CallFailed("timeout", "Archicad did not finish the rehearsal in time.") from error
-    return _batch_results(plan, dict(answer.content))
-
-
-def _batch_results(plan: Plan, answer: dict) -> list[dict]:
-    results = answer["results"]
-    if answer["success"]:
-        return [one["response"] for one in results]
-    failure = answer["failure"]
-    if not answer.get("rolledBack"):
-        raise CallFailed("invalid", failure["message"])
-    at = failure["commandIndex"]
-    refused = _refused_item(results[at]["response"]) if at < len(results) else None
-    if refused is None:
-        raise CallFailed("archicad", failure["message"])
-    position, reason = refused
-    raise CallFailed("archicad", f"Archicad refused {item_label(plan, at, position)}: {reason}")
-
-
-def _refused_item(response: dict) -> tuple[int, str] | None:
-    for at, item in answered_items(response):
-        if "error" in item:
-            return at, item["error"]["message"]
-    return None
+    return SeenPreview(instance.project_key, plan.commands_to_compare(), states, labels)
 
 
 def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
@@ -146,10 +123,17 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining, be
 
 
 async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
+    async with new_attributes(view.instance, wanted.steps) as new:
+        return await _written(view, wanted, new, remaining, before_writing)
+
+
+async def _written(
+    view: StoryView, wanted: ApplyInput, new: NewAttributes, remaining: Remaining, before_writing: BeforeWriting
+) -> dict:
     instance = view.instance
     previewed = instance.previews.get(wanted.basis)
     with phase("plan"):
-        plan = await make_plan(instance, wanted)
+        plan = await make_plan(instance, wanted, new)
     rehearsal, seconds = await _still_as_previewed(view, plan, wanted, previewed, remaining)
     name = undo_name(wanted.title)
     if not rehearsal.rows:
@@ -164,26 +148,33 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining, be
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     try:
         await before_writing()
-        with waiting_for_the_person(None), phase("run"):
-            results = await _run_once(instance, plan, name, remaining)
+        new.stay = True
+        with phase("run"):
+            ran = await run_steps(instance, plan, name, remaining, before_writing)
     except CallFailed as error:
-        if error.code in ANSWERED:
+        if error.code == "archicad" and not plan.rehearsable:
+            error.changed = await _changed_anyway(instance, baseline)
+        elif error.code in ANSWERED:
             await forget(instance, baseline)
+        new.stay = new.stay and not (error.code in ANSWERED and error.changed == "none")
         raise
     instance.changed()
     with phase("read back"):
-        measured = await measure(instance, plan, rehearsal.rows, results, baseline)
+        measured = await measure(instance, plan, rehearsal.rows, ran, baseline)
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
-        unverified=len(measured.not_confirmed),
-        undo_name=name,
+        unverified=measured.unverified,
+        undo_name=name if ran.is_one_undo_step else "",
         also_changed=measured.also_changed,
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,
         not_confirmed=measured.not_confirmed,
         outdated_zones=None if zones is None else named_zones(zones),
         zones_follow=True if zones else None,
+        answered=measured.answered or None,
+        missed=measured.missed or None,
+        rehearsed=False if rehearsal.tried.left_out else None,
     ).model_dump(by_alias=True)
 
 
@@ -194,7 +185,7 @@ async def _still_as_previewed(
     instance, seen = view.instance, _seen(view.instance, plan, {})
     _refuse_drift(previewed, seen)
     if previewed and seen.basis == wanted.basis and not any(one.action == "delete" for one in plan.steps):
-        return await _announced(instance, plan, []), previewed.seconds
+        return await _announced(instance, plan, previewed.tried), previewed.seconds
     await show_changing_story(view, plan)
     began, held_up = remaining(), instance.archicad.seconds_held_up
     rehearsal = await _rehearsed(instance, plan, wanted.title, remaining)
@@ -212,16 +203,10 @@ async def _zones_beside(instance: Instance, now: Rehearsal, previewed: SeenPrevi
     return await zones_left_behind(instance, now.plan, now.rows)
 
 
-async def _run_once(instance: Instance, plan: Plan, name: str, remaining: Remaining) -> list[dict]:
-    asked = {"commands": plan.commands(), "undoName": name}
+async def _changed_anyway(instance: Instance, baseline: Baseline) -> Changed:
+    """Whether a step Archicad refused left something behind all the same."""
     try:
-        answer = await instance.archicad.send(EXECUTE, asked, None, remaining())
-    except NoAnswer as error:
-        raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
-    except ConnectionLost as error:
-        raise CallFailed("unavailable", OUTCOME_UNKNOWN, "unknown") from error
-    except CallFailed as error:
-        if error.code == "archicad":
-            raise CallFailed("archicad", error.message, "unknown") from error
-        raise
-    return _batch_results(plan, dict(answer.content))
+        found = await changes_since(instance, baseline)
+    except CallFailed:
+        return "unknown"
+    return "unknown" if baseline.state_id is None or found.new or found.modified or found.deleted else "none"

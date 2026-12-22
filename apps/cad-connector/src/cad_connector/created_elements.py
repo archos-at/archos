@@ -24,6 +24,7 @@ NAMED = {
 OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 OTHER_NAMES = {"thickness": "begThickness"}
 FROM_TOOL = "fromToolSettings"
+VERB = re.compile(r"^(Create|Insert|Place|RotateCopy|Copy|Duplicate|Clone)")
 CREATED_ITEM = re.compile(r"^elements\[(\d+)\]\.elementId$")
 FIT = 0.001
 
@@ -33,6 +34,7 @@ class Creation:
     """One element a step makes: from what the step gives, or as a copy of an element there is."""
 
     step: int
+    item: int
     type: str
     given: Mapping[str, Any]
     host: Mapping[str, Any] = field(default_factory=dict)
@@ -122,7 +124,7 @@ def _first_number(given: Mapping[str, Any], *names: str) -> float | None:
 
 
 def created_type(title: str) -> str:
-    made = title.removeprefix("Create")
+    made = VERB.sub("", title)
     return TYPES.get(made, made.removesuffix("s"))
 
 
@@ -131,7 +133,7 @@ def host_guids(titles_and_items: Iterator[tuple[str, dict]]) -> list[str]:
     return [guid for guid in map(_plain, hosts) if guid]
 
 
-def host_of(item: Mapping, details: Mapping[str, dict], made: Sequence[Sequence[Any]]) -> dict[str, Any]:
+def host_of(item: Mapping, details: Mapping[str, dict], made: Mapping[int, Sequence[Any]]) -> dict[str, Any]:
     """The wall an opening goes into: one of the model, or one an earlier step makes."""
     owner = item.get("ownerWallId")
     if not is_reference(owner):
@@ -177,6 +179,6 @@ def _wall_length(host: Mapping[str, Any], draft: ElementDraft | None) -> float |
     return line_length(*ends, arc if is_number(arc) else 0.0) if all(map(_is_point, ends)) else None
 
 
-def copy_of(step: int, detail: Mapping, place: Mapping[str, Any]) -> Creation:
+def copy_of(step: int, item: int, detail: Mapping, place: Mapping[str, Any]) -> Creation:
     row = row_of("", detail)
-    return Creation(step, row.type, {}, original=detail, place=place)
+    return Creation(step, item, row.type, {}, original=detail, place=place)
