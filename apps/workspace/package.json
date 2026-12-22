@@ -185,7 +185,6 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.15",
-    "@types/fontkit": "2.0.9",
     "@types/json-logic-js": "2.0.8",
     "@types/mdast": "^4.0.4",
     "@types/node": "^22.20.8",
