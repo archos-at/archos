@@ -624,12 +624,13 @@ describe('buildFolderUploadPlan — upload screening', () => {
 function offer(
   name: string,
   candidates: Array<{ id: string; filename: string; label?: string; displayName?: string | null }>,
-  overrides: { newer?: boolean; unambiguous?: boolean } = {},
+  overrides: { newer?: boolean; higherIndex?: boolean; unambiguous?: boolean } = {},
 ) {
   return {
     name,
     candidates: candidates.map((candidate) => ({ label: '', displayName: null, ...candidate })),
     newer: overrides.newer ?? true,
+    higherIndex: overrides.higherIndex ?? overrides.newer ?? true,
     unambiguous: overrides.unambiguous ?? candidates.length === 1,
   }
 }

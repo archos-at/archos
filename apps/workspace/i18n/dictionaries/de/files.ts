@@ -1016,12 +1016,14 @@ export const files: typeof en.files = {
       updateExplain:
         '„{name}“ liegt in diesem Ordner bereits unter diesem Namen. Als neue Fassung abgelegt, wird die Datei die aktuelle; die bisherige bleibt unter „Fassungen und Freigabe“ lesbar. „Beide behalten“ legt sie als „{keepBothAs}“ daneben.',
       revisionExplain:
-        '„{file}“ setzt „{name}“ fort: Index oder Datum im Namen sind neuer. Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; die Verknüpfung lässt sich später lösen.',
+        '„{file}“ setzt „{name}“ fort: Der Index im Namen ist höher. Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; die Verknüpfung lässt sich später lösen.',
       unclearTitle: 'Ist „{file}“ eine neue Fassung?',
       unclearExplain:
         'Nach dem Namen kommen mehrere Dokumente in Frage. Wählen Sie das, das diese Datei fortsetzt, oder laden Sie sie als eigenes Dokument hoch.',
       notNewerExplain:
         '„{file}“ ist nach seinem Namen nicht neuer als „{name}“. Als neue Fassung abgelegt, würde die Datei trotzdem zur aktuellen.',
+      noHigherIndexExplain:
+        '„{file}“ trägt im Namen keinen höheren Index als „{name}“, das Datum allein sagt es nicht. Ein geänderter Grundriss wäre eine neue Fassung, ein weiteres Protokoll ein eigenes Dokument.',
       unchangedTitle: 'Unverändert – bereits vorhanden',
       unchangedExplain: '„{name}“ ist mit dieser Datei identisch. Es wird nichts hochgeladen.',
       archived: 'Das Dokument ist archiviert. Die neue Fassung wird ihm hinzugefügt und erscheint erst wieder in der Liste, wenn es wiederhergestellt wird.',
@@ -1065,18 +1067,20 @@ export const files: typeof en.files = {
     },
     revision: {
       title: '{count, plural, one {# neue Fassung} other {# neue Fassungen}}',
+      possibleTitle: '{count, plural, one {# mögliche neue Fassung} other {# mögliche neue Fassungen}}',
       consequence:
         'Die ältere Fassung bleibt lesbar, {productName} antwortet aus der neuen und hält fest, was sich geändert hat; abgewählte Dateien kommen als eigene Dokumente hinein, und jede Verknüpfung lässt sich später lösen.',
       masterAll: '{count, plural, one {Als neue Fassung} other {Alle # als neue Fassung}}',
       masterSome: '{ticked} von {count} als neue Fassung',
       masterNone: '{count, plural, one {Nicht als neue Fassung} other {Keine der # als neue Fassung}}',
-      seriesReason: 'Namensreihe: Index oder Datum im Namen setzen ein Dokument hier fort.',
+      seriesReason: 'Namensreihe: Der höhere Index im Namen setzt ein Dokument hier fort.',
       ofPrefix: 'Fassung von',
       offer: 'Als neue Fassung von „{name}“ ablegen',
       unclearTitle: '{count, plural, one {# Datei braucht Ihre Auswahl} other {# Dateien brauchen Ihre Auswahl}}',
       unclearHint:
         'Nichts ist vorausgewählt. Wählen Sie ein Dokument oder haken Sie die Datei an, dann wird sie als neue Fassung abgelegt.',
       reasonNotNewer: 'Nicht neuer als die aktuelle Fassung „{name}“',
+      reasonNoHigherIndex: 'Kein höherer Index im Namen als bei „{name}“',
       reasonSeveral: 'Mehrere Dokumente kommen in Frage',
       pick: 'Dokument wählen…',
     },

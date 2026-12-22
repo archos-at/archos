@@ -1003,12 +1003,14 @@ export const files = {
       updateExplain:
         '“{name}” is already in this folder under this name. Filed as a new revision, the file becomes the current one and the previous revision stays readable under “Revisions and approval”; “Keep both” adds it beside it as “{keepBothAs}”.',
       revisionExplain:
-        '“{file}” continues “{name}”: the index or date in its name is newer. The older revision stays readable, {productName} answers from the new one and notes what changed; the link can be undone later.',
+        '“{file}” continues “{name}”: the index in its name is higher. The older revision stays readable, {productName} answers from the new one and notes what changed; the link can be undone later.',
       unclearTitle: 'Is “{file}” a new revision?',
       unclearExplain:
         'By its name, several documents could be meant. Choose the one this file continues, or upload it as a separate document.',
       notNewerExplain:
         'By its name, “{file}” is not newer than “{name}”. Filed as a new revision, it would still become the current one.',
+      noHigherIndexExplain:
+        'The name of “{file}” has no higher index than “{name}”, and the date alone does not settle it. A changed floor plan would be a new revision; the minutes of another meeting a separate document.',
       unchangedTitle: 'Unchanged – already here',
       unchangedExplain: '“{name}” is identical to this file. Nothing is uploaded.',
       archived: 'The document is archived. The new revision is added to it and only shows in the list again once the document is restored.',
@@ -1052,17 +1054,19 @@ export const files = {
     },
     revision: {
       title: '{count, plural, one {# new revision} other {# new revisions}}',
+      possibleTitle: '{count, plural, one {# possible new revision} other {# possible new revisions}}',
       consequence:
         'The older revision stays readable, {productName} answers from the new one and notes what changed; unticked files come in as separate documents, and any link can be undone later.',
       masterAll: '{count, plural, one {As a new revision} other {All # as new revisions}}',
       masterSome: '{ticked} of {count} as new revisions',
       masterNone: '{count, plural, one {Not as a new revision} other {None of # as new revisions}}',
-      seriesReason: 'Name series: an index or date in the name continues a document here.',
+      seriesReason: 'Name series: the higher index in the name continues a document here.',
       ofPrefix: 'Revision of',
       offer: 'File as a new revision of “{name}”',
       unclearTitle: '{count, plural, one {# file needs your choice} other {# files need your choice}}',
       unclearHint: 'Nothing is ticked for you. Choose a document or tick the file, and it is filed as a new revision.',
       reasonNotNewer: 'Not newer than the current revision “{name}”',
+      reasonNoHigherIndex: 'No higher index in the name than “{name}”',
       reasonSeveral: 'Several documents could be meant',
       pick: 'Choose the document…',
     },
