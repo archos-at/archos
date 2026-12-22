@@ -6,7 +6,8 @@ import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { isUuid } from '@/lib/ids'
 import type { DueRange } from '@/lib/annotations/project-repository'
-import { MAX_OPEN_PROJECT_ISSUES, type HandedAnswer, type ProjectIssueStatus } from './wire'
+import { MAX_OPEN_PROJECT_ISSUES, type ProjectIssueStatus } from './vocabulary'
+import type { HandedAnswer } from './wire'
 
 export class TooManyOpenIssuesError extends Error {}
 

@@ -172,7 +172,7 @@ export const issueGet = mergeOperations({
     '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
     'open points across its documents (`id`, a project id; filter by status, assignee, due; paged by ' +
     '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
-    '(offener Punkt aus einem Chat; `id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
+    '(`id`, a project id; `issueId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
     'to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',

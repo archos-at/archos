@@ -28,15 +28,14 @@ import {
   updateProjectIssue,
   type ProjectIssueChanges,
 } from './repository'
-import {
-  ISSUE_REFUSAL,
-  MAX_OPEN_PROJECT_ISSUES,
-  type CreateProjectIssueRequest,
-  type HandedAnswer,
-  type IssueAssignee,
-  type ProjectIssueDetail,
-  type ProjectIssueView,
-  type UpdateProjectIssueRequest,
+import { ISSUE_REFUSAL, MAX_OPEN_PROJECT_ISSUES } from './vocabulary'
+import type {
+  CreateProjectIssueRequest,
+  HandedAnswer,
+  IssueAssignee,
+  ProjectIssueDetail,
+  ProjectIssueView,
+  UpdateProjectIssueRequest,
 } from './wire'
 
 type Directory = ReadonlyMap<string, DirectoryPerson>

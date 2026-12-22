@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, date, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES, type HandedAnswer, type ProjectIssueStatus } from '@/lib/project-issues/wire'
+import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from '@/lib/project-issues/vocabulary'
+import type { HandedAnswer } from '@/lib/project-issues/wire'
 import { conversations } from './conversations'
 import { messages } from './messages'
 import { projects } from './projects'

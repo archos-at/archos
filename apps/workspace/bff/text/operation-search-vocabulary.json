@@ -8,6 +8,8 @@
     "what is new": ["overview", "activity"],
     "what s new": ["overview", "activity"],
     "whats new": ["overview", "activity"],
+    "offenen punkt": ["open", "point"],
+    "offener punkt": ["open", "point"],
     "dokument lesen": ["read", "document", "file"]
   },
   "terms": {
@@ -119,7 +121,7 @@
     "modell": ["model", "bim"],
     "gebaeudemodell": ["building", "model"],
     "zuweis": ["assignment"],
-    "zustaendig": ["assignment"],
+    "zustaendig": ["assignment", "settle"],
     "verantwortlich": ["assignment"],
     "vorschlag": ["proposal"],
     "vorschlaeg": ["proposal"],

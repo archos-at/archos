@@ -84,7 +84,7 @@ export const peopleList = mergeOperations({
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
     'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
-    '`review-guests` the guest links of people outside the office on a drawing’s review; `issue-assignees` who can settle an open point (Zuständige) ' +
+    '`review-guests` the guest links of people outside the office on a drawing’s review; `issue-assignees` who can settle an open point ' +
     'of a project (`id`, a project id). Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',

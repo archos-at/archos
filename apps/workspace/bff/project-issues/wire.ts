@@ -1,19 +1,7 @@
 import { z } from 'zod'
+import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES } from './vocabulary'
 
-export const PROJECT_ISSUE_STATUSES = ['open', 'resolved', 'dismissed'] as const
-export type ProjectIssueStatus = (typeof PROJECT_ISSUE_STATUSES)[number]
-
-export const MAX_ISSUE_BODY = 2000
-export const MAX_OPEN_PROJECT_ISSUES = 200
-
-export const ISSUE_REFUSAL = {
-  notForTheProject: 'answer-not-for-the-project',
-  assigneeCannotAnswer: 'assignee-cannot-answer',
-  moved: 'issue-moved-on',
-  readsOnly: 'chat-read-only',
-  tooMany: 'too-many-open',
-  noText: 'no-text',
-} as const
+export { ISSUE_REFUSAL, MAX_ISSUE_BODY, MAX_OPEN_PROJECT_ISSUES, PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from './vocabulary'
 
 const calendarDay = z
   .string()
