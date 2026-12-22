@@ -185,6 +185,15 @@ export const MERGED_ROUTES = {
     confirm: 'bim-check-confirm',
     withdraw: 'bim-check-withdraw',
   },
+  'cad-change': {
+    preview: 'cad-change-preview',
+    apply: 'cad-change-apply',
+    check: 'cad-check',
+    show: 'cad-show',
+    publish: 'cad-publish',
+    link: 'cad-link',
+    unlink: 'cad-unlink',
+  },
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',

@@ -1,0 +1,213 @@
+import itertools
+import time
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from cad_connector.instances import Instance, Story
+from cad_connector.property_catalogue import Property
+from cad_connector.wire import CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput
+
+FLOOR_PLAN = [{"databaseId": {"guid": "d5d16dd4-093f-4674-895d-410d634d8c7e"}}]
+HEAD_COLUMNS = [{"field": "ElementID"}, {"field": "ElementType"}, {"field": "Story"}]
+OPERATORS = {
+    "eq": "equals",
+    "ne": "notEquals",
+    "lt": "lessThan",
+    "lte": "lessOrEqual",
+    "gt": "greaterThan",
+    "gte": "greaterOrEqual",
+    "contains": "contains",
+}
+ORDERED = ("lt", "lte", "gt", "gte")
+BLANK_CONDITIONS = 2
+TABLE_ROWS = 5000
+
+
+@dataclass(frozen=True)
+class Page:
+    rows: tuple[ElementRow, ...]
+    total: int
+
+
+def as_elements(guids: Iterable[str]) -> list[dict]:
+    return [{"elementId": {"guid": guid}} for guid in guids]
+
+
+async def read_overview(instance: Instance) -> dict:
+    summary = await instance.archicad.call("elements_get_model_summary", {"databases": FLOOR_PLAN})
+    stories = await instance.stories()
+    count, guids = await instance.read_selection()
+    rows = await read_rows(instance, guids)
+    return {
+        "projectName": instance.project.name,
+        "stories": [{"index": one.index, "name": one.name, "elevation": one.elevation} for one in stories],
+        "elementCounts": {one["elementType"]: one["count"] for one in summary["byType"]},
+        "selection": {"count": count, "rows": [one.model_dump(by_alias=True) for one in rows]},
+    }
+
+
+async def read_properties(instance: Instance, wanted: PropertiesInput) -> dict:
+    found = (await instance.catalogue()).search(wanted.search)
+    return {"properties": [one.described() for one in found[: wanted.limit]], "total": len(found)}
+
+
+async def named_properties(instance: Instance, keys: Iterable[str]) -> dict[str, Property]:
+    wanted = tuple(dict.fromkeys(keys))
+    if not wanted:
+        return {}
+    asked_at = time.monotonic()
+    catalogue = await instance.catalogue()
+    if any(catalogue.get(key) is None for key in wanted):
+        catalogue = await instance.catalogue(newer_than=asked_at)
+    for key in wanted:
+        if catalogue.get(key) is None:
+            raise catalogue.unknown(key)
+    return {key: catalogue.get(key) for key in wanted}
+
+
+async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
+    properties = await named_properties(instance, [*wanted.columns, *(one.property for one in wanted.where)])
+    columns = [properties[key] for key in dict.fromkeys(wanted.columns)]
+    chosen = await _chosen_guids(instance, wanted)
+    page = await _find(instance, wanted, properties, chosen)
+    rows = await with_values(instance, page.rows, columns)
+    return {
+        "rows": [one.model_dump(by_alias=True) for one in rows],
+        "total": page.total,
+        "columns": [one.column() for one in columns],
+        "unknownColumns": [],
+    }
+
+
+async def _chosen_guids(instance: Instance, wanted: ElementsInput) -> list[str] | None:
+    chosen: list[str] | None = None
+    if wanted.guids or wanted.ifc_global_ids:
+        by_ifc_id = await guids_by_ifc_id(instance, wanted.ifc_global_ids)
+        chosen = list(dict.fromkeys([*wanted.guids, *itertools.chain(*by_ifc_id.values())]))
+    if not wanted.selected:
+        return chosen
+    answer = await instance.archicad.everything("elements_get_selected_elements", None, "elements")
+    selected = [one["elementId"]["guid"].upper() for one in answer["elements"]]
+    return selected if chosen is None else [one for one in chosen if one in set(selected)]
+
+
+async def guids_by_ifc_id(instance: Instance, ifc_ids: Sequence[str]) -> dict[str, list[str]]:
+    if not ifc_ids:
+        return {}
+    unique = list(dict.fromkeys(ifc_ids))
+    answer = await instance.archicad.everything("ifc_get_elements_by_ifc_ids", {"ifcIds": unique}, "elementsByIFCIds")
+    return {
+        one["ifcId"]: [item["elementId"]["guid"].upper() for item in one["elements"]]
+        for one in answer["elementsByIFCIds"]
+    }
+
+
+async def _find(
+    instance: Instance, wanted: ElementsInput, properties: dict[str, Property], chosen: list[str] | None
+) -> Page:
+    if chosen is not None and not chosen:
+        return Page((), 0)
+    source = {"databases": FLOOR_PLAN} if chosen is None else {"elements": as_elements(chosen)}
+    narrowed = {"types": wanted.types, "floorIndices": wanted.stories}
+    source["filter"] = {key: value for key, value in narrowed.items() if value}
+    rows: list[ElementRow] = []
+    total = 0
+    for criteria in _criteria_sets(wanted.where, properties):
+        offset, room = max(0, wanted.offset - total), wanted.limit - len(rows)
+        asked = {**source, "offset": offset, "limit": max(1, room)}
+        page = await _table(instance, asked | ({"propertyCriteria": criteria} if criteria else {}))
+        rows.extend(page.rows[: max(0, room)])
+        total += page.total
+    return Page(tuple(rows), total)
+
+
+def _criteria_sets(where: Sequence[Condition], properties: dict[str, Property]) -> list[list[dict]]:
+    choices = [_alternatives(one, properties[one.property]) for one in where]
+    if sum(len(one) > 1 for one in choices) > BLANK_CONDITIONS:
+        raise CallFailed("invalid", f"At most {BLANK_CONDITIONS} conditions can ask for empty values at once.")
+    return [list(itertools.chain(*one)) for one in itertools.product(*choices)]
+
+
+def _alternatives(condition: Condition, prop: Property) -> list[list[dict]]:
+    blank_text = [_criterion(prop, "equals", "")] if not prop.is_numeric and not prop.options else []
+    if condition.operator == "empty":
+        states = [_criterion(prop, "isNotAvailable"), _criterion(prop, "isUserUndefined"), *blank_text]
+        return [[one] for one in states]
+    if condition.operator == "notEmpty":
+        filled = [_criterion(prop, "notEquals", "")] if blank_text else []
+        return [[_criterion(prop, "hasValue"), *filled]]
+    if condition.value is None:
+        raise CallFailed("invalid", f"{condition.property}: {condition.operator} needs a value; use empty for none.")
+    if condition.operator in ORDERED and not prop.is_numeric:
+        raise CallFailed("invalid", f"{condition.property} is not a number, so {condition.operator} cannot compare it.")
+    if condition.operator == "contains" and prop.is_numeric:
+        raise CallFailed("invalid", f"{condition.property} is a number, so contains cannot search it.")
+    return [[_criterion(prop, OPERATORS[condition.operator], prop.criterion_text(condition.value))]]
+
+
+def _criterion(prop: Property, operator: str, value: str | None = None) -> dict:
+    criterion = {"propertyId": {"guid": prop.guid}, "operator": operator}
+    return criterion if value is None else {**criterion, "value": value}
+
+
+async def _table(instance: Instance, asked: dict) -> Page:
+    answer = await instance.archicad.everything(
+        "elements_get_element_table", {"columns": HEAD_COLUMNS, **asked}, "rows"
+    )
+    stories = await instance.stories() if answer["rows"] else ()
+    rows = await _with_story_indexes(instance, answer["rows"], stories)
+    return Page(rows, answer["totalRowCount"])
+
+
+async def _with_story_indexes(
+    instance: Instance, cells: list[list[str]], stories: Sequence[Story]
+) -> tuple[ElementRow, ...]:
+    counted = Counter(one.name for one in stories)
+    index_of = {one.name: one.index for one in stories if counted[one.name] == 1}
+    index_of |= {str(one.index): one.index for one in stories if not one.name}
+    unclear = [row[0] for row in cells if row[3] not in index_of]
+    found = await _story_indexes(instance, unclear) if unclear else {}
+    return tuple(
+        ElementRow(
+            guid=guid.upper(), type=kind, element_id=element_id or None, story=index_of.get(story, found.get(guid))
+        )
+        for guid, element_id, kind, story in cells
+    )
+
+
+async def _story_indexes(instance: Instance, guids: list[str]) -> dict[str, int]:
+    asked = {"elements": as_elements(guids), "fields": ["floorIndex"]}
+    answer = await instance.archicad.everything("elements_get_details_of_elements", asked, "detailsOfElements")
+    details = zip(guids, answer["detailsOfElements"], strict=True)
+    return {guid: int(one["floorIndex"]) for guid, one in details if "floorIndex" in one}
+
+
+async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRow, ...]:
+    if not guids:
+        return ()
+    page = await _table(instance, {"elements": as_elements(guids), "filter": {}, "limit": TABLE_ROWS})
+    return page.rows
+
+
+async def with_values(
+    instance: Instance, rows: Sequence[ElementRow], columns: Sequence[Property]
+) -> tuple[ElementRow, ...]:
+    if not rows or not columns:
+        return tuple(rows)
+    asked = {
+        "elements": as_elements(one.guid for one in rows),
+        "properties": [{"propertyId": {"guid": one.guid}} for one in columns],
+    }
+    answer = await instance.archicad.everything(
+        "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
+    )
+    return tuple(
+        row.model_copy(update={"values": _shown(columns, found)})
+        for row, found in zip(rows, answer["propertyValuesForElements"], strict=True)
+    )
+
+
+def _shown(columns: Sequence[Property], found: dict) -> dict:
+    items = found.get("propertyValues") or [{}] * len(columns)
+    return {column.key: column.shown(item) for column, item in zip(columns, items, strict=True)}

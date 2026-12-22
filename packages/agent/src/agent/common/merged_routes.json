@@ -93,6 +93,19 @@
         "source": "bim-model-source-get"
       }
     },
+    "cad-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "preview": "cad-change-preview",
+        "apply": "cad-change-apply",
+        "check": "cad-check",
+        "show": "cad-show",
+        "publish": "cad-publish",
+        "link": "cad-link",
+        "unlink": "cad-unlink"
+      }
+    },
     "control-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -3286,6 +3299,54 @@
       "params": [
         "modelId"
       ]
+    },
+    "cad-change-apply": {
+      "params": [
+        "id",
+        "changeId"
+      ]
+    },
+    "cad-change-preview": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-check": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-link": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-publish": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-read": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-show": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "cad-unlink": {
+      "params": [
+        "id"
+      ],
+      "body": true
     },
     "diagram-file": {
       "params": [

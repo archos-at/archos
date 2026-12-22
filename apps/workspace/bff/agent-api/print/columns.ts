@@ -1,6 +1,7 @@
 import { buildProjectBriefView } from '@/lib/project-profile/brief-view'
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
+import { cadChange, cadCheck, cadRead, cadShow } from './cad'
 import { type Row, day, isEmpty, oneLine, quotedWord } from './cell'
 import type { Section } from './page'
 import { moreFollow, words } from './shape'
@@ -403,6 +404,10 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
   'project-list': projects,
+  'cad-read': cadRead,
+  'cad-change-preview': cadChange,
+  'cad-check': cadCheck,
+  'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
     factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),

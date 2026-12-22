@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cad-connector"
+version = "0.1.0"
+description = "Lets the workspace read, show, rehearse and change the model open in Archicad on this machine."
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+license = "LicenseRef-Proprietary"
+dependencies = [
+    "tapir-archicad-mcp==0.8.0",
+    "mcp>=2.2,<3",
+    "httpx>=0.28.1,<1",
+    "pydantic>=2.11,<3",
+    "keyring>=25.6,<26",
+    "pillow>=12,<13",
+    "certifi>=2025.1.31",
+    "truststore>=0.10.4,<1",
+]
+
+[project.scripts]
+cad-connector = "cad_connector.cli:main"
+
+[dependency-groups]
+dev = [
+    "cad-simulator",
+    "ifcopenshell>=0.8.4",
+    "jsonschema>=4.25",
+    "psutil>=7",
+    "pytest>=9.0",
+    "pytest-asyncio>=1.3",
+    "pytest-timeout>=2.4",
+    "ruff>=0.14",
+]
+package = [
+    "pyinstaller>=6.16",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.sources]
+cad-simulator = { path = "simulator", editable = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cad_connector"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+timeout = 180
+addopts = "-ra"
+markers = [
+    "e2e: runs the official MCP server as a child process against the simulator",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "simulator/src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "PLR0915", "RET", "PTH"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true

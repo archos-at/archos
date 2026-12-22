@@ -1,0 +1,228 @@
+name: Archicad add-on
+
+on:
+  pull_request:
+    branches: [develop, "claude/**"]
+    paths: &paths
+      - .github/workflows/archicad-addon.yml
+      - apps/archicad-addon/**
+      - apps/cad-connector/**
+      - contracts/cad-addon-pipe.json
+      - contracts/cad-connector.json
+  push:
+    branches: [develop]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archicad-addon-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/archicad-addon
+
+env:
+  DEVELOPER_ID: ${{ vars.GRAPHISOFT_DEVELOPER_ID }}
+  LOCAL_ID: ${{ vars.GRAPHISOFT_ADDON_ID }}
+
+jobs:
+  core:
+    name: Add-on core (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with the address and undefined-behaviour sanitizers
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
+          cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  addon:
+    name: Add-on for Archicad ${{ matrix.archicad }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { archicad: 25, toolset: "14.29" }
+          - { archicad: 26, toolset: "14.29" }
+          - { archicad: 27, toolset: "14.29" }
+          - { archicad: 28, toolset: "14.29" }
+          - { archicad: 29, toolset: "14.4" }
+          - { archicad: 30, toolset: "14.4" }
+    env:
+      ARCHICAD: ${{ matrix.archicad }}
+      TOOLSET: ${{ matrix.toolset }}
+      VCVARSALL: C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Fetch the pinned Archicad API DevKit
+        run: python tools/fetch.py devkit $env:ARCHICAD --out build/kit
+      - name: Build
+        shell: cmd
+        run: |
+          call "%VCVARSALL%" x64 -vcvars_ver=%TOOLSET% || exit /b 1
+          cmake -S . -B build/out -G Ninja -DCMAKE_BUILD_TYPE=Release -DAC_VERSION=%ARCHICAD% "-DAC_API_DEVKIT_DIR=%CD:\=/%/build/kit/devkit-%ARCHICAD%/Support" "-DADDON_DEVELOPER_ID=%DEVELOPER_ID%" "-DADDON_LOCAL_ID=%LOCAL_ID%" || exit /b 1
+          cmake --build build/out || exit /b 1
+      - name: Test
+        run: ctest --test-dir build/out --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archicad-addon-${{ matrix.archicad }}
+          path: apps/archicad-addon/build/out/out/*.apx
+          retention-days: 14
+          if-no-files-found: error
+
+  connector-tests:
+    name: Connector tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/cad-connector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Lint
+        run: uv run --locked ruff check . && uv run --locked ruff format --check .
+      - name: Test against the official Archicad MCP server and a simulated Archicad
+        run: uv run --locked pytest
+
+  connector:
+    name: Connector
+    runs-on: windows-2022
+    timeout-minutes: 30
+    outputs:
+      built: ${{ steps.spec.outputs.found }}
+    defaults:
+      run:
+        working-directory: apps/cad-connector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for the PyInstaller spec
+        id: spec
+        shell: bash
+        run: |
+          spec="$(git ls-files '*.spec' | head -n 1)"
+          echo "path=${spec}" >> "$GITHUB_OUTPUT"
+          if [ -n "$spec" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::apps/cad-connector has no PyInstaller spec, so the installer is built without the connector"
+          fi
+      - if: steps.spec.outputs.found == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Freeze the connector
+        if: steps.spec.outputs.found == 'true'
+        env:
+          SPEC: ${{ steps.spec.outputs.path }}
+        run: uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector $env:SPEC
+      - name: Start and stop it as the add-on does
+        if: steps.spec.outputs.found == 'true'
+        run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector.exe
+      - name: Run the frozen connector against a simulated Archicad
+        if: steps.spec.outputs.found == 'true'
+        env:
+          CAD_CONNECTOR_BUILD: ${{ github.workspace }}/apps/archicad-addon/build/connector/cad-connector
+        run: uv run --locked pytest tests/test_frozen_end_to_end.py
+      - if: steps.spec.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cad-connector
+          path: apps/archicad-addon/build/connector
+          retention-days: 14
+          if-no-files-found: error
+
+  installer:
+    name: Installer
+    needs: [core, addon, connector, connector-tests]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      CONNECTOR_BUILT: ${{ needs.connector.outputs.built }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archicad-addon-*
+          path: apps/archicad-addon/build/panels
+          merge-multiple: true
+      - if: needs.connector.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cad-connector
+          path: apps/archicad-addon/build/connector
+      - name: Fetch the pinned Tapir add-ons
+        run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
+      - name: Import the signing certificate, when there is one
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          CERTIFICATE: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: |
+          if (-not $env:CERTIFICATE) { Write-Host '::notice::No signing certificate, so nothing is signed'; exit 0 }
+          $file = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($file, [Convert]::FromBase64String($env:CERTIFICATE))
+          $password = ConvertTo-SecureString $env:PASSWORD -AsPlainText -Force
+          $certificate = Import-PfxCertificate -FilePath $file -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $file
+          "thumbprint=$($certificate.Thumbprint)" >> $env:GITHUB_OUTPUT
+      - name: Sign the add-ons and the connector
+        if: steps.signing.outputs.thumbprint != ''
+        env:
+          SIGNING_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
+        run: |
+          $files = @(Get-ChildItem build/panels/*.apx) + @(Get-ChildItem build/connector/cad-connector/cad-connector.exe -ErrorAction SilentlyContinue)
+          ./tools/sign.ps1 $files.FullName
+      - name: Build the installer
+        env:
+          SIGNING_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
+        run: |
+          $arguments = @('--panels', 'build/panels', '--tapir', 'build/tapir', '--out', 'build/installer')
+          $arguments += @('--compiler', "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
+          if ($env:CONNECTOR_BUILT -eq 'true') { $arguments += @('--connector', 'build/connector/cad-connector') }
+          if ($env:DEVELOPER_ID -and $env:LOCAL_ID) { $arguments += '--registered' }
+          if ($env:SIGNING_THUMBPRINT) { $arguments += @('--sign-command', "pwsh -NoProfile -File `$q$PWD\tools\sign.ps1`$q `$f") }
+          python tools/build_installer.py @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item -Recurse build/installer/stage
+          Get-FileHash build/installer/*.exe | Format-List
+      - name: Install, update and remove it silently beside a stand-in Archicad
+        run: |
+          $setup = (Get-ChildItem build/installer/*.exe).FullName
+          ./tests/installer_smoke.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archicad-addon-installer
+          path: apps/archicad-addon/build/installer/*.exe
+          retention-days: 30
+          if-no-files-found: error

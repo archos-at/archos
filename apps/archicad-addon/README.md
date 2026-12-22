@@ -1,0 +1,61 @@
+# archicad-addon
+
+A small Archicad add-on for Windows, for Archicad 25 to 30. It shows the
+workspace in a dockable palette, starts and supervises the connector
+([`apps/cad-connector`](../cad-connector)), and carries the messages of
+[`contracts/cad-addon-pipe.json`](../../contracts/cad-addon-pipe.json) between
+the two. It adds no Archicad JSON commands, opens no port and holds no
+credential. Reading and changing the model is the job of the official
+[Tapir add-on](https://github.com/ENZYME-APD/tapir-archicad-automation), which
+the installer puts beside it unmodified.
+
+| Folder | What is in it |
+|---|---|
+| `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |
+| `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` implements it |
+| `palette/` | The only code that uses the Archicad API |
+| `installer/` | The Inno Setup installer |
+| `addon.json` | Version, default workspace address, and the pinned DevKits and Tapir release |
+
+## Build and test
+
+```bash
+cmake -S . -B build && cmake --build build && ctest --test-dir build   # the core, anywhere
+```
+
+The add-on itself needs MSVC and one DevKit per Archicad version, so
+[`archicad-addon.yml`](../../.github/workflows/archicad-addon.yml) builds it,
+the connector and the installer, and installs the result silently beside a
+stand-in Archicad. The core is C++14 because the DevKits of 25 and 26 are.
+
+## Identity and signing
+
+| Setting in the repository | Without it |
+|---|---|
+| Variables `GRAPHISOFT_DEVELOPER_ID`, `GRAPHISOFT_ADDON_ID`: registered with Graphisoft | The add-on carries the development id 1/1, says so in its description and in the installer's file name, and loads only in Archicad's demo mode. Not for release |
+| Secrets `WINDOWS_SIGNING_PFX_BASE64`, `WINDOWS_SIGNING_PFX_PASSWORD` | Nothing is signed. A certificate kept in a cloud service needs another `tools/sign.ps1` |
+
+## Installing silently
+
+```
+workspace-panel-setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /WORKSPACE=https://office.example.com /LOG=setup.log
+```
+
+`/WORKSPACE` is an https address without a path. Left out, an update keeps the
+address it finds and a first installation uses the default in `addon.json`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Installed |
+| 7 | Nothing was changed: Archicad is running, no Archicad 25 to 30 was found, or `/WORKSPACE` is not valid. The log says which |
+| 20 | Installed, but a Tapir that is not version 3 was already there. It was left alone and must be updated before the connection works |
+| other | [Inno Setup's own codes](https://jrsoftware.org/ishelp/topic_setupexitcodes.htm) |
+
+The uninstaller takes the same switches, and ends with 1 while Archicad runs.
+
+A Tapir that is already installed, for everyone or for one person, is never
+replaced or removed. Where the installer adds Tapir, it also sets Tapir's
+`onlineChecks` to `onRequest`, so that Tapir does not update itself. That
+setting belongs to a person (`Documents\Tapir\config.json`): the installer sets
+it for whoever started it. For everyone else, run `set_tapir_online_checks.ps1`
+from the installation folder at sign-in.

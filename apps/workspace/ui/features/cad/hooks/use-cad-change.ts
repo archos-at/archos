@@ -1,0 +1,37 @@
+'use client'
+
+import { useEffect } from 'react'
+import type { CadChangeView } from '@/lib/cad/wire'
+import type { CadProblem } from '../lib/client'
+import { useCadClient } from './client-context'
+import { useCadEvents } from './use-cad-events'
+import { useLiveResource } from './use-live-resource'
+
+const SETTLE_POLL_MS = 5_000
+
+export interface CadChangeState {
+  change: CadChangeView | null
+  problem: CadProblem | null
+  reload: () => Promise<void>
+}
+
+export function useCadChange(projectId: string | null, changeId: string | null): CadChangeState {
+  const client = useCadClient()
+  const key = projectId && changeId ? `${projectId}:${changeId}` : null
+  const { data, problem, reload } = useLiveResource(key, (signal) =>
+    client.change(projectId ?? '', changeId ?? '', signal)
+  )
+  useCadEvents(
+    (event) => {
+      if (event.kind === 'cad.change' && event.changeId === changeId) void reload()
+    },
+    () => void reload()
+  )
+  const applying = data?.status === 'applying'
+  useEffect(() => {
+    if (!applying) return
+    const timer = setInterval(() => void reload(), SETTLE_POLL_MS)
+    return () => clearInterval(timer)
+  }, [applying, reload])
+  return { change: data, problem, reload }
+}

@@ -530,7 +530,43 @@ const GUEST_REQUEST_LIMIT = {
   burst: { limit: 60, windowMs: 10 * 1000 },
 }
 
+/** @type {LimitRule} */
+const CAD_ENROLL_CLIENT_LIMIT = {
+  name: 'cad-enroll-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_ENROLL_LIMIT = {
+  name: 'cad-enroll',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CONNECTOR_LIMIT = {
+  name: 'cad-connector',
+  limit: 2400,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CALL_LIMIT = {
+  name: 'cad-call',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 40, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  CAD_ENROLL_CLIENT_LIMIT,
+  CAD_ENROLL_LIMIT,
+  CAD_CONNECTOR_LIMIT,
+  CAD_CALL_LIMIT,
   GUEST_LINK_CLIENT_LIMIT,
   GUEST_LINK_LIMIT,
   GUEST_REQUEST_LIMIT,

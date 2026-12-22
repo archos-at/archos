@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-22
+operators:
+  - >
+    ARCHOS can be opened inside Archicad on Windows, where the agent reads, shows, checks and
+    changes the open model. Nobody sees it until the WorkOS flag cad-connector is created and
+    switched on for an organization.

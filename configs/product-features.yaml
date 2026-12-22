@@ -321,6 +321,11 @@ features:
     uses:
       - event: bim_query_executed
     agent_tools: [bim_model_query, ifc_measure, ops__bim_model_query, ifc_query]
+  - id: model.cad
+    capability: The building model
+    label: Modell in Archicad
+    visits: ['/app/cad']
+    clicks: [cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-paste, cad-highlight-clear, cad-machine-connect, cad-machine-disconnect, cad-model-link, cad-model-unlink, cad-projects-open]
 
   - id: knowledge.office_norms
     capability: Knowledge and law

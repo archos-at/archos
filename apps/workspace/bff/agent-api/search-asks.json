@@ -234,6 +234,70 @@
         "Geschoße und Räume im IFC-Modell abfragen"
       ]
     },
+    "cad-read": {
+      "en": [
+        "elements selected in Archicad now"
+      ],
+      "de": [
+        "Was ist in Archicad ausgewählt"
+      ]
+    },
+    "cad-change#preview": {
+      "en": [
+        "preview a change to the Archicad model"
+      ],
+      "de": [
+        "Änderung am Archicad-Modell vorbereiten"
+      ]
+    },
+    "cad-change#apply": {
+      "en": [
+        "apply the change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad anwenden"
+      ]
+    },
+    "cad-change#check": {
+      "en": [
+        "check the open Archicad model"
+      ],
+      "de": [
+        "offenes Archicad-Modell prüfen"
+      ]
+    },
+    "cad-change#show": {
+      "en": [
+        "highlight elements in Archicad"
+      ],
+      "de": [
+        "Bauteile in Archicad hervorheben"
+      ]
+    },
+    "cad-change#publish": {
+      "en": [
+        "file the open Archicad model as IFC"
+      ],
+      "de": [
+        "Archicad-Modell als IFC ablegen"
+      ]
+    },
+    "cad-change#link": {
+      "en": [
+        "link the Archicad model to this project"
+      ],
+      "de": [
+        "Archicad-Modell mit dem Projekt verknüpfen"
+      ]
+    },
+    "cad-change#unlink": {
+      "en": [
+        "unlink the Archicad model from this project"
+      ],
+      "de": [
+        "Archicad-Modell vom Projekt lösen"
+      ]
+    },
     "conversation-change#create": {
       "en": [
         "start a new conversation"

@@ -1,0 +1,63 @@
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import psutil
+import pytest
+
+from cad_simulator.archicad import Archicad
+from cad_simulator.server import start_server
+from change_requests import RATED, change, fire_of, rehearsed, setting
+from conftest import Office
+from fake_workspace import OFFICE, PERSON, TOKEN
+from running_connector import RunningConnector, run_cli
+
+BUILD = os.environ.get("CAD_CONNECTOR_BUILD")
+pytestmark = [
+    pytest.mark.e2e,
+    pytest.mark.skipif(BUILD is None, reason="CAD_CONNECTOR_BUILD names no folder built by PyInstaller"),
+]
+NAME = "cad-connector.exe" if sys.platform == "win32" else "cad-connector"
+
+
+@pytest.fixture(scope="module")
+def program(tmp_path_factory) -> tuple[str, ...]:
+    copy = tmp_path_factory.mktemp("installed") / "cad-connector"
+    shutil.copytree(BUILD, copy)
+    shutil.copy(Path(__file__).parent / "file_keyring.py", copy / "_internal")
+    return (str(copy / NAME),)
+
+
+@pytest.mark.parametrize("version", [25, 30])
+def test_the_frozen_program_reads_changes_and_publishes(tmp_path, workspace, program, version):
+    archicad = Archicad(version=version)
+    server = start_server(archicad)
+    connector = RunningConnector(tmp_path, workspace, program)
+    office = Office(archicad, server, workspace, connector)
+    try:
+        connector.enroll()
+        assert workspace.result("overview")["elementCounts"]["Door"] == 16
+        assert workspace.result("commands", {"keywords": ["stairs"]})["commands"]
+        assert workspace.result("image", {"width": 200})["width"] == 200
+        assert workspace.result("apply", rehearsed(office, change(setting())))["verified"] == 1
+        assert fire_of(office) == RATED
+        assert workspace.result("publish", {"fileName": "x.ifc"})["bytes"] > 1000
+        children = [psutil.Process(one) for one in connector.children()]
+        assert [Path(one.exe()).name for one in children] == [NAME]
+        connector.process.stdin.close()
+        assert connector.process.wait(10) == 0
+        assert psutil.wait_procs(children, 5)[1] == []
+    finally:
+        connector.stop()
+        server.stop()
+
+
+def test_the_frozen_command_line_connects_and_leaves(tmp_path, workspace, program):
+    code = next(iter(workspace.codes))
+    connected = run_cli(tmp_path, "connect", code, "--yes", "--workspace", workspace.url, program=program)
+    assert f"Connected with {PERSON}, {OFFICE}" in connected.stdout, connected.stderr
+    assert TOKEN in (tmp_path / "keyring.json").read_text()
+    assert "Connected with" in run_cli(tmp_path, "status", program=program).stdout
+    assert run_cli(tmp_path, "disconnect", program=program).stdout == "Disconnected.\n"
+    assert workspace.tokens == set()

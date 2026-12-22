@@ -1,0 +1,32 @@
+#include "resource_ids.hpp"
+
+'STR#' ADDON_INFO "Add-on Name and Description" {
+/* [  1] */ "{productName}"
+/* [  2] */ "Shows {productName} in a palette and connects this Archicad to it when you ask for it.{englishMark}"
+}
+
+'STR#' ADDON_INFO_GERMAN "Add-on Name and Description" {
+/* [  1] */ "{productName}"
+/* [  2] */ "Zeigt {productName} in einer Palette und verbindet dieses Archicad damit, wenn Sie es möchten.{germanMark}"
+}
+
+'STR#' MENU_ENGLISH "Menu" {
+/* [  1] */ "{productName}^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' MENU_GERMAN "Menu" {
+/* [  1] */ "{productName}^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'GDLG' PALETTE Palette | topCaption | close | grow 0 0 400 640 "{productName}" {
+/* [  1] */ Browser 0 0 400 640
+}
+
+'DLGH' PALETTE WorkspacePalette {
+1 "" WorkspaceBrowser
+}
+
+'MDID' 32500 "Add-On Identifier" {
+    {developerId}
+    {localId}
+}

@@ -17,6 +17,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
 import { bimOperations } from './bim'
+import { cadOperations } from './cad'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
@@ -79,6 +80,7 @@ export type OperationName = (
   | typeof baseKnowledgeTimeOperations
   | typeof knowledgeContextOperations
   | typeof bimOperations
+  | typeof cadOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
   | typeof designSystemOperations
@@ -118,6 +120,7 @@ const unordered: readonly AgentOperation[] = [
   ...baseKnowledgeTimeOperations,
   ...knowledgeContextOperations,
   ...bimOperations,
+  ...cadOperations,
   ...modelMarkOperations,
   ...organizationOperations,
   ...designSystemOperations,

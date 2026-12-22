@@ -32,6 +32,7 @@ describe('the scheduling tasks', () => {
       'inbound-mail-sweep': '* * * * *',
       'upload-sweep': '* * * * *',
       'upload-link-sweep': '*/10 * * * *',
+      'cad-call-sweep': '* * * * *',
       'folder-placement-sweep': '* * * * *',
       'conversation-trace-erasure': '* * * * *',
       'source-monitor': '*/15 * * * *',

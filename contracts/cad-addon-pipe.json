@@ -1,0 +1,21 @@
+{
+  "about": "JSON lines between the Archicad add-on (apps/archicad-addon, the parent) and the connector it starts (apps/cad-connector, `--parent addon`): one object per line, UTF-8, no byte order mark. stdin carries `toConnector`, stdout carries `toAddon`; the connector logs to a file and never to stdout. End of stdin means Archicad closed: the connector stops.",
+  "toConnector": {
+    "enroll": { "type": "enroll", "code": "the one-time code, opaque", "note": "The connector redeems the code, then asks with `confirm`; nothing is stored and no model data leaves before `confirmed`." },
+    "confirmed": { "type": "confirmed", "yes": true },
+    "leave": { "type": "leave" },
+    "quit": { "type": "quit" }
+  },
+  "toAddon": {
+    "status": { "type": "status", "state": "connected", "personName": "Anna Berger", "organizationName": "Berger Architekten", "projectName": "Lindengasse 12", "message": null },
+    "confirm": { "type": "confirm", "personName": "Anna Berger", "organizationName": "Berger Architekten" }
+  },
+  "states": ["starting", "not-connected", "connecting", "connected", "offline", "problem"],
+  "bridge": {
+    "about": "The object the palette gives the page, on whatever origin is loaded: so it holds no credential and every function is harmless there. `window.CadHost`, each function returning a promise.",
+    "getStatus": "the last `status` line, as a JSON string",
+    "connect": "takes the one-time code; Archicad itself asks the person before the connection is kept",
+    "disconnect": "Archicad itself asks the person first",
+    "openInBrowser": "takes a path under the workspace's own origin and opens it in the system browser"
+  }
+}

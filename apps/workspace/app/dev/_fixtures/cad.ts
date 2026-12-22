@@ -1,0 +1,272 @@
+import type { CadClient } from '@/features/cad'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import type {
+  CadChangeRow,
+  CadChangeState,
+  CadChangeView,
+  CadCheckRule,
+  CadCheckView,
+  CadConnectionView,
+  CadDeviceView,
+  CadModelView,
+} from '@/lib/cad/wire'
+
+export const PROJECT_ID = '3f6b1c1e-5a0e-4a44-9a51-0d6f2f1f7a01'
+const NOW = Date.now()
+const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
+const guid = (index: number): string =>
+  `${index.toString(16).padStart(8, '0')}-1111-4111-8111-111111111111`
+const ifcId = (index: number): string => `2O2Fr$t4X7Zf8NOew3${index.toString().padStart(4, '0')}`
+
+export const device = (over: Partial<CadDeviceView> = {}): CadDeviceView => ({
+  id: 'device-1',
+  name: 'Studio-PC 04',
+  platform: 'windows',
+  connectorVersion: '1.0.0',
+  connectedAt: ago(60 * 24 * 12),
+  lastSeenAt: ago(0),
+  live: true,
+  problem: null,
+  ...over,
+})
+
+const guids = (count: number): string[] =>
+  Array.from({ length: Math.min(count, 50) }, (_, index) => guid(index + 1))
+
+export const model = (over: Partial<CadModelView> = {}): CadModelView => ({
+  deviceId: 'device-1',
+  instanceId: guid(900),
+  deviceName: 'Studio-PC 04',
+  projectKey: 'a'.repeat(64),
+  projectName: 'Lindengasse 12, Einreichung',
+  projectKind: 'teamwork',
+  cadVersion: '28',
+  warning: null,
+  selection: { count: 17, guids: guids(17) },
+  linkedProjectId: PROJECT_ID,
+  linkedProjectName: 'Wohnbau Lindengasse',
+  ...over,
+})
+
+const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
+  guid: guid(index),
+  type: 'Wall',
+  elementId: `IW-${String(index).padStart(3, '0')}`,
+  story: Math.floor(index / 8),
+  action: 'set',
+  field: 'Feuerwiderstand',
+  before: null,
+  after: 'EI 90',
+  ...over,
+})
+
+export const SHORT_ROWS: CadChangeRow[] = [
+  row(1, { before: 'EI 60' }),
+  row(2, { before: 'EI 60' }),
+  row(3, { before: null }),
+  row(4, { type: 'Door', elementId: 'T-014', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
+  row(5, { type: 'Door', elementId: 'T-015', field: 'Lichte Breite', before: 0.8, after: 0.9 }),
+]
+
+export const MIXED_ROWS: CadChangeRow[] = [
+  ...Array.from({ length: 214 }, (_, index) =>
+    row(index + 1, { before: index % 3 === 0 ? null : 'EI 60' })
+  ),
+  ...Array.from({ length: 96 }, (_, index) =>
+    row(300 + index, {
+      type: 'Door',
+      elementId: `T-${index + 1}`,
+      field: 'Schallschutz',
+      before: index % 2 ? 'Rw 32 dB' : null,
+      after: `Rw ${37 + (index % 3) * 5} dB`,
+    })
+  ),
+  row(500, {
+    type: 'Object',
+    elementId: 'M-002',
+    action: 'delete',
+    field: null,
+    before: null,
+    after: null,
+  }),
+  row(501, {
+    type: 'Zone',
+    elementId: 'R-1.04',
+    field: 'Raumname',
+    before: 'Abstellraum im Erdgeschoss neben dem Stiegenhaus',
+    after: 'Kinderwagen- und Fahrradabstellraum',
+  }),
+  row(502, { guid: null, type: 'Column', elementId: null, action: 'create', field: null }),
+]
+
+export const change = (
+  status: CadChangeState,
+  over: Partial<CadChangeView> = {}
+): CadChangeView => ({
+  id: `change-${status}`,
+  projectId: PROJECT_ID,
+  cadProjectName: 'Lindengasse 12, Einreichung',
+  title: 'Feuerwiderstand der Trennwände auf EI 90 setzen',
+  status,
+  changes: SHORT_ROWS,
+  outcome:
+    status === 'applied'
+      ? {
+          verified: SHORT_ROWS.length,
+          unverified: 0,
+          undoName: 'Feuerwiderstand der Trennwände auf EI 90 setzen',
+        }
+      : status === 'refused'
+        ? { error: { code: 'drift', message: 'changed', changed: 'none' } }
+        : null,
+  createdAt: ago(6),
+  finishedAt: status === 'previewed' || status === 'applying' ? null : ago(4),
+  ...over,
+})
+
+const finding = (
+  index: number,
+  reading: string,
+  name: string | null = `T-${String(index).padStart(3, '0')}`
+) => ({ globalId: ifcId(index), name, storeyName: index % 2 ? 'EG' : '1. OG', reading })
+
+const rule = (ruleId: string, over: Partial<CadCheckRule>): CadCheckRule => ({
+  ruleId,
+  source: 'OIB-RL 4',
+  clause: '2.9.1',
+  title: 'Lichte Durchgangsbreite von Türen',
+  threshold: 'mindestens 0,80 m',
+  hint: null,
+  passed: 12,
+  failed: 0,
+  undecidable: 0,
+  failures: [],
+  unknowns: [],
+  ...over,
+})
+
+export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
+  cadProjectName: 'Lindengasse 12, Einreichung',
+  checkedAt: ago(38),
+  changedSince: false,
+  report: {
+    buildingClass: 4,
+    mainUse: 'Wohnen',
+    elementCount: 1284,
+    truncated: false,
+    rulesNotApplicable: 7,
+    rules: [
+      rule('door-width', {
+        failed: 9,
+        failures: Array.from({ length: 9 }, (_, index) => finding(index + 1, `0,7${index % 5} m`)),
+      }),
+      rule('wall-fire', {
+        source: 'OIB-RL 2',
+        clause: '3.1',
+        title: 'Feuerwiderstand von Trennwänden',
+        threshold: 'REI 60',
+        failed: 2,
+        failures: [finding(21, 'EI 30', 'IW-021'), finding(22, 'EI 30', null)],
+      }),
+      rule('stair', {
+        clause: '3.2.1',
+        title: 'Steigungsverhältnis der Haupttreppe',
+        threshold: 'höchstens 18 cm',
+        undecidable: 1,
+        passed: 0,
+        unknowns: [finding(31, 'keine Angabe', 'TR-01')],
+      }),
+      rule('height', {
+        source: 'OIB-RL 3',
+        clause: '11.2',
+        title: 'Raumhöhe von Aufenthaltsräumen',
+        threshold: 'mindestens 2,50 m',
+      }),
+      rule('ramp', {
+        clause: '2.1',
+        title: 'Neigung von Rampen',
+        threshold: 'höchstens 6 %',
+        passed: 0,
+        hint: 'Im Modell ist keine Rampe erfasst.',
+      }),
+    ],
+    missing: [{ path: 'Pset_StairCommon.RiserHeight', elements: 1 }],
+  },
+  ...over,
+})
+
+const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({
+  devices: [device()],
+  models: [model()],
+  ...over,
+})
+
+export interface CadScene {
+  connection: CadConnectionView | 'loading' | 'failed'
+  host?: string
+  show?: 'missing' | 'failed'
+}
+
+const unlinked = model({
+  linkedProjectId: null,
+  linkedProjectName: null,
+  projectName: 'Lindengasse_12_Wohnbau.pln',
+})
+
+export const SCENES = {
+  linked: { connection: connection() },
+  unlinked: { connection: connection({ models: [unlinked] }) },
+  loading: { connection: 'loading' },
+  failed: { connection: 'failed' },
+  'not-connected': { connection: { devices: [], models: [] } },
+  'not-connected-inside': { connection: { devices: [], models: [] }, host: 'not-connected' },
+  connecting: { connection: { devices: [], models: [] }, host: 'connecting' },
+  away: { connection: { devices: [device({ live: false, lastSeenAt: ago(190) })], models: [] } },
+  'no-model': { connection: { devices: [device()], models: [] } },
+  trouble: { connection: { devices: [device({ problem: 'x' })], models: [] } },
+} satisfies Record<string, CadScene>
+
+export type SceneName = keyof typeof SCENES
+export const isSceneName = (value: string | null): value is SceneName =>
+  value !== null && Object.hasOwn(SCENES, value)
+
+const forever = <T>(): Promise<T> => new Promise<T>(() => undefined)
+const soon = <T>(value: T, wait = 60): Promise<T> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), wait))
+const refuse = (reason: string): Promise<never> =>
+  Promise.reject(new ApiRequestError('dev', 503, reason))
+
+export function fakeCadClient(scene: CadScene, changes: readonly CadChangeView[] = []): CadClient {
+  let linked = scene.connection
+  return {
+    live: false,
+    connection: () =>
+      linked === 'loading' ? forever() : linked === 'failed' ? refuse('network') : soon(linked),
+    createCode: () =>
+      soon({
+        code: 'one-time-code-for-the-preview-only',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      }),
+    removeDevice: (id) => {
+      if (linked !== 'loading' && linked !== 'failed')
+        linked = { ...linked, devices: linked.devices.filter((entry) => entry.id !== id) }
+      return soon(undefined)
+    },
+    link: () => {
+      linked = connection()
+      return soon(undefined, 500)
+    },
+    unlink: () => {
+      linked = connection({ models: [unlinked] })
+      return soon(undefined)
+    },
+    show: () =>
+      scene.show === 'failed'
+        ? refuse('unavailable')
+        : soon({ shown: scene.show === 'missing' ? 0 : 1, notFound: 0 }, 250),
+    change: (_project, id) => {
+      const found = changes.find((entry) => entry.id === id)
+      return found ? soon(found) : refuse('gone')
+    },
+  }
+}

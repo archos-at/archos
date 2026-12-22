@@ -1,0 +1,85 @@
+from collections.abc import Callable
+
+from cad_simulator.archicad import Archicad, Interruption, Project
+from cad_simulator.building import FIRST_DOOR
+
+
+def _guid(archicad: Archicad, name: str) -> str:
+    if name.upper() in archicad.elements:
+        return name.upper()
+    named = [one.guid for one in archicad.elements.values() if one.element_id == name]
+    if not named:
+        raise ValueError(f"No element has the guid or Element ID {name}.")
+    return named[0]
+
+
+def _select(archicad: Archicad, *names: str) -> None:
+    archicad.person_selects(*(_guid(archicad, one) for one in names))
+
+
+def _edit(archicad: Archicad, name: str = FIRST_DOOR, height: str = "2.4") -> None:
+    archicad.person_edits(_guid(archicad, name), height=float(height))
+
+
+def _hide(archicad: Archicad, name: str) -> None:
+    archicad.person_hides(_guid(archicad, name))
+
+
+def _undo(archicad: Archicad) -> None:
+    archicad.undo()
+
+
+def _dialog(archicad: Archicad, state: str) -> None:
+    archicad.open_dialog() if state == "on" else archicad.close_dialog()
+
+
+def _interrupt(archicad: Archicad, kind: str, command: str = "ExecuteCommands", moment: str = "after") -> None:
+    if kind not in ("quit", "dialog") or moment not in ("before", "after"):
+        raise ValueError("Say quit or dialog, the command, then before or after.")
+    archicad.interruption = Interruption(command, kind, after_running=moment == "after")
+
+
+def _window(archicad: Archicad, kind: str) -> None:
+    archicad.window = kind
+
+
+def _tapir(archicad: Archicad, version: str) -> None:
+    archicad.tapir_version = None if version == "none" else version
+
+
+def _open(archicad: Archicad, name: str, kind: str = "solo") -> None:
+    archicad.person_opens(Project(name, f"C:\\Projekte\\{name}.pln", kind))
+
+
+SWITCHES: dict[str, Callable[..., None]] = {
+    "dialog": _dialog,
+    "edit": _edit,
+    "hide": _hide,
+    "interrupt": _interrupt,
+    "open": _open,
+    "quit": lambda archicad: archicad.quit(),
+    "select": _select,
+    "tapir": _tapir,
+    "undo": _undo,
+    "window": _window,
+}
+
+
+def turn(archicad: Archicad, name: str, arguments: list[str]) -> dict:
+    if name != "state":
+        if name not in SWITCHES:
+            raise ValueError(f"There is no switch {name}. Known: state, {', '.join(SWITCHES)}.")
+        SWITCHES[name](archicad, *arguments)
+    return {
+        "version": archicad.version,
+        "tapirVersion": archicad.tapir_version,
+        "project": archicad.project.name,
+        "elements": len(archicad.elements),
+        "selection": list(archicad.selection),
+        "highlighted": len(archicad.highlight.colors),
+        "undoSteps": [step.name for step in archicad.undo_steps],
+        "dialogOpen": not archicad.no_dialog.is_set(),
+        "window": archicad.window,
+        "busySeconds": archicad.busy_seconds,
+        "schemaProblems": archicad.schema_problems[:20],
+    }

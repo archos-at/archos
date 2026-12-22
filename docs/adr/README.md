@@ -297,6 +297,7 @@ Consequences, where a reader looks for them.
 | [0225](0225-our-agent-is-one-client-of-the-door.md) | Our agent is one client of the door: every call is answered by what it carries, never by which agent makes it | Accepted |
 | [0226](0226-the-estate-is-read-at-the-door.md) | The office's documents are read at the door: `files-browse` lists, finds, greps and reads them for every agent | Accepted |
 | [0227](0227-object-storage-grows-as-a-pool-never-a-disk-per-organization.md) | Object storage grows as a shared pool of volume servers, never as a disk per organization | Proposed |
+| [0228](0228-the-cad-program-is-reached-through-a-connector-that-dials-out.md) | The CAD program is reached through a connector that dials out, and the database is the queue between them | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

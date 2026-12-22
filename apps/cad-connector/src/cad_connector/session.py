@@ -1,0 +1,197 @@
+import asyncio
+import logging
+import random
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Literal
+
+from cad_connector.calls import run_call
+from cad_connector.credentials import Credential, CredentialStore, NoCredentialStore
+from cad_connector.model_watch import ModelWatch
+from cad_connector.product import CONNECTOR_VERSION
+from cad_connector.wire import WAIT_SECONDS, Binding, CallError, CallFailed, Completed, Failed, SyncRequest
+from cad_connector.workspace import Rejected, Synced, Unauthorized, Unreachable, Workspace, backoff_seconds
+
+log = logging.getLogger(__name__)
+State = Literal["starting", "not-connected", "connecting", "connected", "offline", "problem"]
+HEARTBEAT_SECONDS = 10.0
+CREDENTIAL_SECONDS = 2.0
+WRONG_REQUEST = "The workspace did not accept this connector's request ({}). The connector may need an update."
+
+
+@dataclass(frozen=True)
+class Status:
+    state: State
+    person_name: str | None = None
+    organization_name: str | None = None
+    project_name: str | None = None
+    message: str | None = None
+
+
+@dataclass
+class Session:
+    workspace: Workspace
+    credentials: CredentialStore
+    watch: ModelWatch
+    tell: Callable[[Status], None]
+    status: Status = Status("starting")
+    bindings: tuple[Binding, ...] = ()
+    calls: asyncio.Queue[tuple[Synced, Credential]] = field(default_factory=asyncio.Queue)
+    open_calls: int = 0
+    received: set[str] = field(default_factory=set)
+    wake: asyncio.Event = field(default_factory=asyncio.Event)
+    failures: int = 0
+    refused_token: str | None = None
+
+    @property
+    def busy(self) -> bool:
+        return self.open_calls > 0
+
+    async def run(self) -> None:
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(self._work())
+            tasks.create_task(self._stay_connected())
+
+    async def _stay_connected(self) -> None:
+        while True:
+            try:
+                credential = await asyncio.to_thread(self.credentials.read)
+            except NoCredentialStore as error:
+                self._show(Status("problem", message=str(error)))
+                await self._rest(CREDENTIAL_SECONDS)
+                continue
+            if credential is None or credential.token == self.refused_token:
+                self.bindings = ()
+                if self.status.state != "not-connected":
+                    self._show(Status("not-connected"))
+                await self._rest(CREDENTIAL_SECONDS)
+                continue
+            if self.status.state in ("starting", "not-connected", "problem"):
+                self._show(self._status("connecting", credential))
+                await self.watch.first_look.wait()
+            await self._sync_once(credential)
+
+    async def _sync_once(self, credential: Credential) -> None:
+        try:
+            synced = await self._sync(credential)
+        except Unauthorized:
+            await self._forget(credential)
+        except Unreachable as error:
+            self.failures += 1
+            self._show(self._status("offline", credential, str(error)))
+            await self._rest(backoff_seconds(self.failures, random.random()))
+        except (Rejected, ValueError) as error:
+            self.failures += 1
+            detail = str(getattr(error, "status", "unreadable answer"))
+            self._show(self._status("problem", credential, WRONG_REQUEST.format(detail)))
+            await self._rest(backoff_seconds(self.failures, random.random()))
+        else:
+            self.failures = 0
+            await self._take(synced, credential)
+
+    async def _sync(self, credential: Credential) -> Synced | None:
+        self.wake.clear()
+        self.watch.news.clear()
+        request = SyncRequest(
+            connector_version=CONNECTOR_VERSION,
+            busy=self.busy,
+            wait_seconds=0 if self.busy or self.status.state != "connected" else WAIT_SECONDS,
+            instances=self.watch.open_instances.reports(),
+            problems=self.watch.open_instances.problems(),
+        )
+        self.watch.reported_problems = request.problems
+        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
+        news = [asyncio.create_task(one.wait()) for one in (self.watch.news, self.wake)]
+        try:
+            await asyncio.wait({asking} if request.busy else {asking, *news}, return_when=asyncio.FIRST_COMPLETED)
+            return await asking if asking.done() else None
+        finally:
+            for one in (asking, *news):
+                one.cancel()
+            await asyncio.wait({asking, *news})
+
+    async def _take(self, synced: Synced | None, credential: Credential) -> None:
+        if synced is None:
+            return
+        self.bindings = tuple(synced.response.bindings)
+        self._show(self._status("connected", credential))
+        call = synced.response.call
+        if call is not None and call.id not in self.received:
+            self.received.add(call.id)
+            self.open_calls += 1
+            self.calls.put_nowait((synced, credential))
+        if self.busy:
+            await self._rest(HEARTBEAT_SECONDS)
+
+    async def _work(self) -> None:
+        while True:
+            synced, credential = await self.calls.get()
+            call = synced.response.call
+            token = credential.token
+
+            async def send_file(data: bytes, token: str = token, call_id: str = call.id) -> None:
+                await self._send_file(token, call_id, data)
+
+            outcome = await run_call(call, synced.call_seconds, self.watch.open_instances, send_file)
+            await self._answer(token, call.id, outcome)
+            self.open_calls -= 1
+            self.wake.set()
+
+    async def _send_file(self, token: str, call_id: str, data: bytes) -> None:
+        try:
+            await self._until_accepted(lambda: self.workspace.send_file(token, call_id, data))
+        except Rejected as error:
+            raise CallFailed("internal", f"The workspace did not take the file ({error.status}).") from error
+
+    async def _answer(self, token: str, call_id: str, outcome: Completed | Failed) -> None:
+        try:
+            await self._until_accepted(lambda: self.workspace.send_result(token, call_id, outcome))
+        except Rejected as error:
+            log.error("The workspace did not take the answer to call %s: %d", call_id, error.status)
+            changed = outcome.error.changed if isinstance(outcome, Failed) else "all"
+            message = f"The workspace did not take the connector's answer ({error.status})."
+            await self._answer_plainly(token, call_id, CallError(code="internal", message=message, changed=changed))
+        except Unauthorized:
+            log.info("The answer to call %s was not sent: the connection ended.", call_id)
+
+    async def _answer_plainly(self, token: str, call_id: str, error: CallError) -> None:
+        try:
+            await self._until_accepted(lambda: self.workspace.send_result(token, call_id, Failed(error=error)))
+        except (Rejected, Unauthorized):
+            log.error("The workspace did not take the failure of call %s either.", call_id)
+
+    async def _until_accepted(self, send: Callable[[], Awaitable[None]]) -> None:
+        failures = 0
+        while True:
+            try:
+                return await send()
+            except Unreachable:
+                failures += 1
+                await asyncio.sleep(backoff_seconds(failures - 1, random.random()))
+
+    async def _forget(self, credential: Credential) -> None:
+        log.info("The workspace ended this connection.")
+        self.refused_token = credential.token
+        stored = await asyncio.to_thread(self.credentials.read)
+        if stored is not None and stored.token == credential.token:
+            await asyncio.to_thread(self.credentials.forget)
+        self._show(Status("not-connected", message="The connection was ended in the workspace."))
+
+    async def _rest(self, seconds: float) -> None:
+        try:
+            async with asyncio.timeout(seconds):
+                await self.wake.wait()
+        except TimeoutError:
+            return
+        self.wake.clear()
+
+    def _status(self, state: State, credential: Credential, message: str | None = None) -> Status:
+        names = {one.project_key: one.project_name for one in self.bindings}
+        keys = [one.project_key for one in self.watch.open_instances.reports()]
+        project = next((names[key] for key in keys if key in names), None)
+        return Status(state, credential.person_name, credential.organization_name, project, message)
+
+    def _show(self, status: Status) -> None:
+        if status != self.status:
+            self.status = status
+            self.tell(status)

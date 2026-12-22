@@ -1,0 +1,71 @@
+from cad_connector.command_policy import command_policy, schema_hash
+from cad_connector.instances import Instance
+from cad_connector.official_server import ToolRefused
+from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
+
+SEARCH_PAGES = 4
+ENOUGH_COMMANDS = 12
+schemas: dict[str, dict] = {}
+
+
+async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
+    policy, server = command_policy(), await instance.archicad.server()
+    found: dict[str, dict] = {}
+    query_id = ""
+    for _ in range(SEARCH_PAGES):
+        asked = {"keywords": wanted.keywords, "query_id": query_id}
+        page = (await server.call_tool("archicad_list_commands", asked)).content["result"]
+        query_id = page["query_id"]
+        for one in page["matches"]:
+            if policy.is_offered(one["name"], instance.version):
+                access = policy.commands[one["name"]].access
+                found[one["name"]] = {"name": one["name"], "access": access, "description": one["description"]}
+        if len(found) >= ENOUGH_COMMANDS or not page["remaining"]:
+            break
+    return {"commands": list(found.values())}
+
+
+async def reviewed_schema(instance: Instance, name: str) -> dict:
+    if name not in schemas:
+        server = await instance.archicad.server()
+        try:
+            answer = await server.call_tool("archicad_get_command_schema", {"command_name": name})
+        except ToolRefused as error:
+            raise CallFailed("refused", str(error)) from error
+        schemas[name] = answer.content["input_schema"]
+    if schema_hash(schemas[name]) != command_policy().commands[name].reviewed:
+        raise CallFailed("refused", f"{name} is refused: its parameters changed since it was reviewed.")
+    return schemas[name]
+
+
+async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
+    command = command_policy().allowed(wanted.name, ("read", "change"), instance.version)
+    whole = await reviewed_schema(instance, wanted.name)
+    params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
+    schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
+    return {"name": command.name, "access": command.access, "schema": schema}
+
+
+def _resolved(params: dict, whole: dict) -> dict:
+    reference = params.get("$ref", "")
+    return whole["$defs"][reference.removeprefix("#/$defs/")] if reference else params
+
+
+async def call_command(instance: Instance, wanted: CallInput) -> dict:
+    command_policy().allowed(wanted.name, ("read",), instance.version)
+    schema = await reviewed_schema(instance, wanted.name)
+    params = wanted.params if "params" in schema["properties"] else None
+    if params is None and wanted.params:
+        raise CallFailed("invalid", f"{wanted.name} takes no parameters.")
+    found = await instance.archicad.answer(wanted.name, params, wanted.page_token)
+    answer = {key: value for key, value in found.content.items() if key != "next_page_token"}
+    if found.images:
+        answer["images"] = [dict(one) for one in found.images]
+    return {"answer": answer, "nextPageToken": found.content.get("next_page_token")}
+
+
+def too_large(size: int) -> CallFailed:
+    megabytes = size / 1_000_000
+    return CallFailed(
+        "invalid", f"The answer has {megabytes:.1f} MB, more than {RESULT_BYTES // 1_000_000} MB. Ask for less."
+    )

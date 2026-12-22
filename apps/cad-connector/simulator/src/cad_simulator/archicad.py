@@ -1,0 +1,135 @@
+import threading
+from collections import deque
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal
+
+from cad_simulator.building import Element, apartment_building
+from cad_simulator.schema_check import TAPIR_VERSION
+
+FIRST_VERSION, LAST_VERSION = 25, 30
+FLOOR_PLAN = "D5D16DD4-093F-4674-895D-410D634D8C7E"
+MODEL_3D = "F6A45617-C97C-44C8-9B98-25DBF98C35F3"
+BAD_PARAMETERS, BAD_ELEMENT = -2130313215, -2130313114
+
+
+class CommandError(Exception):
+    def __init__(self, message: str, code: int = BAD_PARAMETERS) -> None:
+        super().__init__(message)
+        self.message = message
+        self.code = code
+
+    def as_item(self) -> dict:
+        return {"error": {"code": self.code, "message": self.message}}
+
+
+class ArchicadQuit(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Project:
+    name: str = "Wohnhaus Lindengasse"
+    path: str = "C:\\Projekte\\Lindengasse\\Wohnhaus Lindengasse.pln"
+    kind: str = "solo"
+
+
+@dataclass(frozen=True)
+class UndoStep:
+    name: str
+    before: dict[str, Element]
+
+
+@dataclass(frozen=True)
+class Highlight:
+    colors: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    others: tuple[int, ...] | None = None
+
+
+@dataclass(frozen=True)
+class Interruption:
+    command: str
+    kind: Literal["quit", "dialog"]
+    after_running: bool
+
+
+@dataclass
+class Archicad:
+    version: int = LAST_VERSION
+    tapir_version: str | None = TAPIR_VERSION
+    project: Project = field(default_factory=Project)
+    elements: dict[str, Element] = field(default_factory=apartment_building)
+    selection: tuple[str, ...] = ()
+    highlight: Highlight = field(default_factory=Highlight)
+    window: str = "3DModel"
+    undo_steps: list[UndoStep] = field(default_factory=list)
+    captured: dict[str, dict[str, int]] = field(default_factory=dict)
+    zoomed_to: tuple[str, ...] = ()
+    checks_schemas: bool = True
+    running: bool = True
+    interruption: Interruption | None = None
+    commands_run: deque[str] = field(default_factory=lambda: deque(maxlen=5000))
+    busy_seconds: float = 0.0
+    schema_problems: list[str] = field(default_factory=list)
+    main_thread: Any = field(default_factory=threading.RLock)
+    no_dialog: threading.Event = field(default_factory=threading.Event)
+
+    def __post_init__(self) -> None:
+        self.no_dialog.set()
+
+    def element(self, guid: str) -> Element:
+        found = self.elements.get(guid.upper())
+        if found is None:
+            raise CommandError("The element does not exist in the project.", BAD_ELEMENT)
+        return found
+
+    def put(self, element: Element) -> None:
+        self.elements = {**self.elements, element.guid: element}
+
+    def remove_all(self, guids: set[str]) -> None:
+        self.elements = {guid: one for guid, one in self.elements.items() if guid not in guids}
+        self.selection = tuple(guid for guid in self.selection if guid not in guids)
+
+    def undoable(self, name: str, before: dict[str, Element]) -> None:
+        if before is not self.elements:
+            self.undo_steps.append(UndoStep(name, before))
+
+    def undo(self) -> str:
+        step = self.undo_steps.pop()
+        self.elements = step.before
+        return step.name
+
+    def person_edits(self, guid: str, **details: Any) -> None:
+        with self.main_thread:
+            before = self.elements
+            self.put(self.element(guid).with_details(**details))
+            self.undoable("Person", before)
+
+    def person_sets(self, guid: str, property_guid: str, value: Any) -> None:
+        with self.main_thread:
+            before = self.elements
+            self.put(self.element(guid).with_value(property_guid, value))
+            self.undoable("Person", before)
+
+    def person_selects(self, *guids: str) -> None:
+        with self.main_thread:
+            self.selection = tuple(guid.upper() for guid in guids if guid.upper() in self.elements)
+
+    def person_hides(self, guid: str) -> None:
+        with self.main_thread:
+            self.put(replace(self.element(guid), hidden=True))
+
+    def person_opens(self, project: Project) -> None:
+        with self.main_thread:
+            self.project = project
+            self.elements = apartment_building()
+            self.selection, self.captured, self.undo_steps = (), {}, []
+
+    def open_dialog(self) -> None:
+        self.no_dialog.clear()
+
+    def close_dialog(self) -> None:
+        self.no_dialog.set()
+
+    def quit(self) -> None:
+        self.running = False
+        self.no_dialog.set()

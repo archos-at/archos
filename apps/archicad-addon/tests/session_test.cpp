@@ -1,0 +1,256 @@
+#include "check.hpp"
+#include "connector_session.hpp"
+#include "pages.hpp"
+
+#include <vector>
+
+using namespace workspace_panel;
+
+namespace {
+
+const std::string Confirm = "{\"type\":\"confirm\",\"personName\":\"Anna\\nBerger\",\"organizationName\":\"Berger\"}";
+const std::string Connected = "{\"type\":\"status\",\"state\":\"connected\",\"personName\":\"Anna\"}";
+
+class FakeHost final : public SessionHost {
+public:
+    bool installed = true;
+    bool launches = true;
+    bool answer = true;
+    int launchCount = 0;
+    std::int64_t now = 0;
+    std::vector<std::string> written;
+    std::vector<Question> asked;
+    std::vector<std::pair<std::int64_t, std::function<void ()>>> later;
+    std::function<void ()> whileAsking;
+
+    bool connectorInstalled () override { return installed; }
+    bool launchConnector () override
+    {
+        ++launchCount;
+        return launches;
+    }
+    void writeToConnector (const std::string& line) override { written.push_back (line); }
+    bool ask (const Question& question) override
+    {
+        asked.push_back (question);
+        if (whileAsking) {
+            whileAsking ();
+        }
+        return answer;
+    }
+    void runLater (std::int64_t delayMs, std::function<void ()> task) override { later.emplace_back (delayMs, task); }
+    std::int64_t nowMs () override { return now; }
+
+    std::int64_t runNext ()
+    {
+        const auto next = later.front ();
+        later.erase (later.begin ());
+        now += next.first;
+        next.second ();
+        return next.first;
+    }
+};
+
+struct Fixture {
+    FakeHost host;
+    ConnectorSession session { host, textsIn (Language::English) };
+
+    Fixture () { session.start (); }
+    bool shows (const std::string& part) const { return session.status ().find (part) != std::string::npos; }
+};
+
+void connectsOnlyAfterTheDialog ()
+{
+    Fixture f;
+    CHECK (f.shows ("\"state\":\"starting\""));
+    CHECK (f.session.connect ("code-1"));
+    CHECK_EQUAL (f.host.written.back (), "{\"type\":\"enroll\",\"code\":\"code-1\"}");
+    CHECK (f.host.asked.empty ());
+    f.session.connectorSaid (Confirm);
+    CHECK_EQUAL (f.host.asked.size (), 1u);
+    CHECK_EQUAL (f.host.asked[0].question, "Connect Archicad to Berger as Anna Berger?");
+    CHECK_EQUAL (f.host.written.back (), confirmedLine (true));
+    f.session.connectorSaid (Connected);
+    CHECK (f.shows ("\"state\":\"connected\""));
+}
+
+void refusesAConfirmNobodyAskedFor ()
+{
+    Fixture f;
+    f.session.connectorSaid (Confirm);
+    CHECK (f.host.asked.empty ());
+    CHECK_EQUAL (f.host.written.back (), confirmedLine (false));
+}
+
+void tellsTheConnectorAboutANo ()
+{
+    Fixture f;
+    f.host.answer = false;
+    f.session.connect ("code");
+    f.session.connectorSaid (Confirm);
+    CHECK_EQUAL (f.host.written.back (), confirmedLine (false));
+    CHECK (!f.session.connect ("code-2"));
+    f.host.now += ConnectorSession::QuietMs;
+    CHECK (f.session.connect ("code-2"));
+}
+
+void holdsBackRepeatedCodes ()
+{
+    Fixture f;
+    CHECK (f.session.connect ("code"));
+    CHECK (!f.session.connect ("code"));
+    f.host.now += ConnectorSession::QuietMs;
+    CHECK (f.session.connect ("code"));
+    CHECK (!f.session.connect ("bad code"));
+}
+
+void asksOneQuestionAtATime ()
+{
+    Fixture f;
+    f.session.connectorSaid (Connected);
+    f.host.whileAsking = [&f] {
+        CHECK (!f.session.connect ("code"));
+        CHECK (!f.session.disconnect ());
+        f.session.connectorSaid (Confirm);
+        CHECK_EQUAL (f.host.written.back (), confirmedLine (false));
+    };
+    CHECK (f.session.disconnect ());
+    CHECK (f.session.disconnect ());
+    f.host.runNext ();
+    CHECK_EQUAL (f.host.asked.size (), 1u);
+    CHECK_EQUAL (f.host.written.back (), leaveLine ());
+}
+
+void disconnectsOnlyAfterTheDialog ()
+{
+    Fixture f;
+    CHECK (!f.session.disconnect ());
+    f.session.connectorSaid (Connected);
+    CHECK (f.session.disconnect ());
+    CHECK (f.host.written.empty ());
+    f.host.answer = false;
+    f.host.runNext ();
+    CHECK (f.host.written.empty ());
+    CHECK (!f.session.disconnect ());
+}
+
+void forgetsAnAnswerForAConnectorThatStopped ()
+{
+    Fixture f;
+    f.session.connect ("code");
+    f.host.whileAsking = [&f] {
+        f.session.connectorExited ();
+        f.host.runNext ();
+    };
+    const std::size_t before = f.host.written.size ();
+    f.session.connectorSaid (Confirm);
+    CHECK_EQUAL (f.host.written.size (), before);
+    CHECK_EQUAL (f.host.launchCount, 2);
+}
+
+void restartsWithGrowingDelaysAndGivesUp ()
+{
+    Fixture f;
+    for (std::int64_t expected = 1000; expected <= 16000; expected *= 2) {
+        f.session.connectorExited ();
+        CHECK (f.shows ("\"state\":\"starting\""));
+        CHECK_EQUAL (f.host.runNext (), expected);
+    }
+    f.session.connectorExited ();
+    CHECK (f.host.later.empty ());
+    CHECK (f.shows ("\"state\":\"problem\""));
+    CHECK (f.shows ("stopped several times"));
+    CHECK_EQUAL (f.host.launchCount, 6);
+    CHECK (!f.session.connect ("code"));
+
+    f.session.retryAfterProblem ();
+    CHECK_EQUAL (f.host.launchCount, 7);
+    f.session.connectorExited ();
+    CHECK_EQUAL (f.host.runNext (), 1000);
+}
+
+void forgivesOldCrashesAfterAStableRun ()
+{
+    Fixture f;
+    f.session.connectorExited ();
+    f.host.runNext ();
+    f.session.connectorExited ();
+    f.host.runNext ();
+    f.host.now += RestartPolicy::StableRunMs;
+    f.session.connectorExited ();
+    CHECK_EQUAL (f.host.runNext (), 1000);
+}
+
+void reportsAMissingOrUnstartableConnector ()
+{
+    FakeHost missing;
+    missing.installed = false;
+    ConnectorSession session (missing, textsIn (Language::German));
+    session.start ();
+    CHECK_EQUAL (missing.launchCount, 0);
+    CHECK (session.status ().find ("Ein Teil der Installation fehlt") != std::string::npos);
+
+    FakeHost broken;
+    broken.launches = false;
+    ConnectorSession other (broken, textsIn (Language::English));
+    other.start ();
+    while (!broken.later.empty ()) {
+        broken.runNext ();
+    }
+    CHECK_EQUAL (broken.launchCount, 6);
+    CHECK (other.status ().find ("problem") != std::string::npos);
+}
+
+void choosesTheLanguageOfArchicad ()
+{
+    CHECK (languageOfArchicad ("GER") == Language::German);
+    CHECK (languageOfArchicad ("AUT") == Language::German);
+    CHECK (languageOfArchicad ("CHE") == Language::German);
+    CHECK (languageOfArchicad ("INT") == Language::English);
+    CHECK (languageOfArchicad ("") == Language::English);
+}
+
+void leavesNoPlaceholderInATextOrPage ()
+{
+    for (const Language language : { Language::English, Language::German }) {
+        const Texts& texts = textsIn (language);
+        for (const Theme theme : { Theme::Light, Theme::Dark }) {
+            const std::string pages = loadingPage (texts, theme, language) + badAddressPage (texts, theme, language) +
+                unreachablePage (texts, theme, language, "https://app.example.com");
+            for (const char* const placeholder : { "{productName}", "{surface}", "{ink}", "{quiet}", "{line}", "{scheme}" }) {
+                CHECK (pages.find (placeholder) == std::string::npos);
+            }
+            CHECK (pages.find ("href=\"https://app.example.com/app/cad\"") != std::string::npos);
+            CHECK (pages.find (theme == Theme::Dark ? "color-scheme:dark" : "color-scheme:light") != std::string::npos);
+        }
+        CHECK ((texts.disconnectQuestion + texts.disconnectExplanation + texts.connectExplanation).find ('{') == std::string::npos);
+    }
+}
+
+void showsNamesOnOneLine ()
+{
+    CHECK_EQUAL (singleLineName ("Anna\r\nBerger"), "Anna  Berger");
+    CHECK_EQUAL (singleLineName ("a\xE2\x80\xAE" "b\xE2\x80\x8B" "c"), "abc");
+    CHECK_EQUAL (singleLineName ("J\xC3\xB6rg \xE2\x80\x93 B\xC3\xBCro"), "J\xC3\xB6rg \xE2\x80\x93 B\xC3\xBCro");
+    CHECK_EQUAL (singleLineName (std::string (200, 'x')), std::string (80, 'x') + "\xE2\x80\xA6");
+}
+
+}
+
+int main ()
+{
+    connectsOnlyAfterTheDialog ();
+    refusesAConfirmNobodyAskedFor ();
+    tellsTheConnectorAboutANo ();
+    holdsBackRepeatedCodes ();
+    asksOneQuestionAtATime ();
+    disconnectsOnlyAfterTheDialog ();
+    forgetsAnAnswerForAConnectorThatStopped ();
+    restartsWithGrowingDelaysAndGivesUp ();
+    forgivesOldCrashesAfterAStableRun ();
+    reportsAMissingOrUnstartableConnector ();
+    choosesTheLanguageOfArchicad ();
+    leavesNoPlaceholderInATextOrPage ();
+    showsNamesOnOneLine ();
+    return checks::report ("session");
+}

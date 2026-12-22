@@ -79,6 +79,17 @@
    "withheld": null,
    "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
   },
+  "cad-read": {
+   "kind": "catalog",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat"
+  },
   "platform-answer-feedback-digest-get": {
    "kind": "catalog",
    "domain": "platform",
@@ -5512,6 +5523,104 @@
    "reason": null,
    "routes": [
     "bim-model-source-get"
+   ]
+  },
+  "cad-change#preview": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-preview"
+   ]
+  },
+  "cad-change#apply": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-change-apply"
+   ]
+  },
+  "cad-change#check": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-check"
+   ]
+  },
+  "cad-change#show": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-show"
+   ]
+  },
+  "cad-change#publish": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-publish"
+   ]
+  },
+  "cad-change#link": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-link"
+   ]
+  },
+  "cad-change#unlink": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-unlink"
    ]
   },
   "mail-get#address": {

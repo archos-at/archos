@@ -1,0 +1,118 @@
+import re
+from pathlib import Path
+from uuid import uuid4
+
+from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError, Highlight
+from cad_simulator.ifc_export import building_ifc
+from cad_simulator.picture import facade_base64, facade_png
+from cad_simulator.reading import element_ids, given_guids
+
+WINDOW_SIZE = (1600, 1000)
+TRANSLATORS = ("Allgemeiner Austausch", "Reference View IFC4")
+SUCCESS = {"success": True}
+
+
+def _failure(message: str) -> dict:
+    return {"success": False, **CommandError(message).as_item()}
+
+
+def selected_elements(archicad: Archicad, given: dict) -> dict:
+    return {"elements": element_ids(archicad.selection)}
+
+
+def change_selection(archicad: Archicad, given: dict) -> dict:
+    added, removed = given.get("addElementsToSelection", []), given.get("removeElementsFromSelection", [])
+    answers = []
+    for guid in given_guids(added):
+        element = archicad.elements.get(guid)
+        if element is None or element.hidden:
+            answers.append(_failure("The element cannot be selected."))
+            continue
+        archicad.selection = tuple(dict.fromkeys((*archicad.selection, guid)))
+        answers.append(SUCCESS)
+    gone = set(given_guids(removed))
+    archicad.selection = tuple(guid for guid in archicad.selection if guid not in gone)
+    return {
+        "executionResultsOfAddToSelection": answers,
+        "executionResultsOfRemoveFromSelection": [SUCCESS for _ in removed],
+    }
+
+
+def deselect_all(archicad: Archicad, given: dict) -> dict:
+    archicad.selection = ()
+    return SUCCESS
+
+
+def highlight(archicad: Archicad, given: dict) -> dict:
+    guids = given_guids(given["elements"])
+    if len(guids) != len(given["highlightedColors"]):
+        return _failure("The number of colors does not match the number of elements.")
+    others = given.get("nonHighlightedColor") if archicad.version > 25 else None
+    colors = {guid: tuple(color) for guid, color in zip(guids, given["highlightedColors"], strict=True)}
+    archicad.highlight = Highlight(colors, tuple(others) if others and guids else None)
+    return SUCCESS
+
+
+def zoom(archicad: Archicad, given: dict) -> dict:
+    visible = [guid for guid in given_guids(given["elements"]) if guid in archicad.elements]
+    if not any(not archicad.elements[guid].hidden for guid in visible):
+        return _failure("None of the elements could be selected.")
+    archicad.zoomed_to = tuple(visible)
+    return SUCCESS
+
+
+def current_window(archicad: Archicad, given: dict) -> dict:
+    database = MODEL_3D if archicad.window == "3DModel" else FLOOR_PLAN
+    return {"currentWindowType": archicad.window, "databaseId": {"guid": database}}
+
+
+def save_window(archicad: Archicad, given: dict) -> dict:
+    Path(given["imageFilePath"]).write_bytes(facade_png(*WINDOW_SIZE))
+    return {"imageFilePath": given["imageFilePath"]}
+
+
+def view_image(archicad: Archicad, given: dict) -> dict:
+    return {"image": facade_base64(*WINDOW_SIZE), "width": WINDOW_SIZE[0], "height": WINDOW_SIZE[1]}
+
+
+def element_preview(archicad: Archicad, given: dict) -> dict:
+    archicad.element(given["elementId"]["guid"])
+    return {"previewImage": facade_base64(given.get("width", 128), given.get("height", 128))}
+
+
+def translators(archicad: Archicad, given: dict) -> dict:
+    return {"translators": [{"name": name, "preview": at == 0} for at, name in enumerate(TRANSLATORS)]}
+
+
+def ifc_file(archicad: Archicad, given: dict) -> dict:
+    if given["method"] != "save":
+        return _failure("The simulator only saves IFC files.")
+    if given.get("translatorName", TRANSLATORS[0]) not in TRANSLATORS:
+        return _failure("There is no IFC export translator with this name.")
+    path = Path(given["ifcFilePath"])
+    path.write_text(building_ifc(re.split(r"[\\/]", given["ifcFilePath"])[-1], archicad.elements), encoding="ascii")
+    return SUCCESS
+
+
+def capture_state(archicad: Archicad, given: dict) -> dict:
+    guid = str(uuid4()).upper()
+    archicad.captured[guid] = {one.guid: one.stamp for one in archicad.elements.values()}
+    return {"stateId": {"guid": guid}, "type": given.get("type", "ModificationStamp")}
+
+
+def release_state(archicad: Archicad, given: dict) -> dict:
+    if archicad.captured.pop(given["stateId"]["guid"].upper(), None) is None:
+        return _failure("The state is unknown.")
+    return SUCCESS
+
+
+def changes_since(archicad: Archicad, given: dict) -> dict:
+    then = archicad.captured.get(given["stateId"]["guid"].upper())
+    if then is None:
+        raise CommandError("The state is unknown.")
+    now = {one.guid: one.stamp for one in archicad.elements.values()}
+    return {
+        "newElements": element_ids(now.keys() - then.keys()),
+        "modifiedElements": element_ids(guid for guid in now.keys() & then.keys() if now[guid] != then[guid]),
+        "deletedElements": element_ids(then.keys() - now.keys()),
+    }

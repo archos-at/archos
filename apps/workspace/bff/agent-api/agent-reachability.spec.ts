@@ -30,6 +30,22 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'GET /api/cad/connection': {
+    category: 'other',
+    reason: 'the person’s own machines, for their settings; an agent reads what is open on them through cad-read `view: status`',
+  },
+  'POST /api/cad/connection': {
+    category: 'other',
+    reason: 'makes the one-time code that connects a machine: a credential the person carries to it themselves',
+  },
+  'DELETE /api/cad/devices/[deviceId]': {
+    category: 'other',
+    reason: 'cuts one of the person’s machines off; the person does it in their settings or at the machine',
+  },
+  'GET /api/projects/[id]/cad/changes/[changeId]': {
+    category: 'ui-state',
+    reason: 'one change on its card; an agent reads the same through cad-read `view: change`',
+  },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',
     reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',

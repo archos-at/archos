@@ -1,0 +1,67 @@
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import cache
+from hashlib import sha256
+from importlib.resources import files
+from typing import Literal
+
+from cad_connector.archicad_port import canonical
+from cad_connector.wire import CallFailed
+
+Access = Literal["read", "change", "refused"]
+
+
+@dataclass(frozen=True)
+class Command:
+    name: str
+    access: Access
+    title: str
+    reviewed: str
+    pages: str | None = None
+    reason: str | None = None
+    since: int = 25
+    until: int = 30
+
+    def runs_in(self, version: int) -> bool:
+        return self.since <= version <= self.until
+
+
+@dataclass(frozen=True)
+class Policy:
+    server: str
+    reasons: Mapping[str, str]
+    commands: Mapping[str, Command]
+
+    def is_offered(self, name: str, version: int) -> bool:
+        command = self.commands.get(name)
+        return command is not None and command.access != "refused" and command.runs_in(version)
+
+    def allowed(self, name: str, access: tuple[Access, ...], version: int) -> Command:
+        command = self.commands.get(name)
+        if command is None:
+            raise CallFailed("refused", f"{name} is not a reviewed Archicad command.")
+        if command.access == "refused":
+            raise CallFailed("refused", f"{name} is refused: it {self.reasons[command.reason]}.")
+        if command.access not in access:
+            raise CallFailed("refused", f"{name} has access {command.access}, which this call does not run.")
+        if not command.runs_in(version):
+            raise CallFailed("refused", _wrong_version(command, version))
+        return command
+
+
+def _wrong_version(command: Command, version: int) -> str:
+    if version < command.since:
+        return f"{command.name} needs Archicad {command.since} or later; this is Archicad {version}."
+    return f"{command.name} exists only up to Archicad {command.until}; this is Archicad {version}."
+
+
+def schema_hash(schema: Mapping) -> str:
+    return sha256(canonical(schema).encode()).hexdigest()[:16]
+
+
+@cache
+def command_policy() -> Policy:
+    document = json.loads((files("cad_connector") / "command_policy.json").read_text(encoding="utf-8"))
+    commands = {name: Command(name, **fields) for name, fields in document["commands"].items()}
+    return Policy(document["server"], document["reasons"], commands)

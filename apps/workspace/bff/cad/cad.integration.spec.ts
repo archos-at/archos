@@ -1,0 +1,343 @@
+/**
+ * @vitest-environment node
+ *
+ * The connection to a person's CAD program against a REAL Postgres (migration 0353), through the
+ * restricted runtime role:
+ *
+ *   scripts/rls-test-db.sh --only bff/cad/cad.integration.spec.ts
+ *
+ * The machine is played by calling the connector's own service, as its routes do.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
+
+vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
+vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
+const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
+vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn(async () => ({ documentId: 'doc_1', status: 'uploaded', filename: 'Haus.ifc' })) }))
+
+const url = process.env.TEST_DATABASE_URL
+const ORG = `org_cad_${Date.now()}`
+const KEY = 'a'.repeat(64)
+const BASIS = 'b'.repeat(64)
+const DOOR = '11111111-1111-4111-8111-111111111111'
+
+const sessionOf = (userId: string, organizationId = ORG) =>
+  ({ userId, organizationId, featureFlags: ['cad-connector'], permissions: [] }) as Partial<AuthorizedSession> as AuthorizedSession
+const ANNA = sessionOf('user_cad_anna')
+const BEN = sessionOf('user_cad_ben')
+
+describe.skipIf(!url)('a CAD program connected to the workspace, against Postgres', () => {
+  let connection: typeof import('./connection-service')
+  let connector: typeof import('./connector-service')
+  let model: typeof import('./model-service')
+  let exports: typeof import('./export-service')
+  let sweep: typeof import('./sweep')
+  let calls: typeof import('./call-repository')
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+  let projectId = ''
+
+  const execute = async <T>(session: AuthorizedSession, query: ReturnType<typeof sql>): Promise<T[]> =>
+    (await withTenant({ organizationId: session.organizationId, userId: session.userId }, () => db.execute(query))) as unknown as T[]
+
+  const report = (instanceId: string, over: Partial<CadSyncRequest> = {}): CadSyncRequest => ({
+    protocol: 1,
+    connectorVersion: '0.1.0',
+    busy: false,
+    waitSeconds: 0,
+    problems: [],
+    instances: [
+      {
+        instanceId,
+        projectName: 'Haus',
+        projectKey: KEY,
+        projectKind: 'solo',
+        archicadVersion: '29',
+        tapirVersion: '3.0.0',
+        warning: null,
+        modelRevision: '1',
+        selection: { count: 1, guids: [DOOR] },
+      },
+    ],
+    ...over,
+  })
+
+  async function machineOf(session: AuthorizedSession) {
+    const { code } = await connection.createCode(session)
+    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', connectorVersion: '0.1.0' })
+    const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
+    const instanceId = randomUUID()
+    const sync = async (over: Partial<CadSyncRequest> = {}) =>
+      connector.sync(await connector.requireDevice(request), report(instanceId, over), new AbortController().signal)
+    const answer = async (callId: string, result: CadResult) => connector.acceptResult(await connector.requireDevice(request), callId, result)
+    const work = async (respond: (kind: CadCallKind, input: Record<string, unknown>) => CadResult) => {
+      const { call } = await sync({ waitSeconds: 10 })
+      if (!call) throw new Error('no call came')
+      await answer(call.id, respond(call.kind as CadCallKind, call.input as Record<string, unknown>))
+      return call
+    }
+    await sync()
+    return { code, token, request, sync, answer, work }
+  }
+
+  const completed = (result: Record<string, unknown>): CadResult => ({ outcome: 'completed', result })
+  const change = { title: 'Türen EG auf EI2 30-C', properties: [{ guid: DOOR, property: 'Brandschutz/Feuerwiderstand', value: 'EI2 30-C' }], steps: [] }
+  const row = { guid: DOOR, type: 'Door', elementId: 'T-01', story: 0, action: 'set', field: 'Brandschutz/Feuerwiderstand', before: null, after: 'EI2 30-C' }
+
+  async function previewed(machine: Awaited<ReturnType<typeof machineOf>>) {
+    const [preview] = await Promise.all([
+      model.previewChange(ANNA, projectId, change),
+      machine.work(() => completed({ basis: BASIS, changes: [row], unchanged: 0 })),
+    ])
+    return preview
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    vi.stubEnv('REDIS_URL', '')
+    withTenant = (await import('@/lib/db/tenant-context')).withTenant
+    db = (await import('@/lib/db')).getDb()
+    connection = await import('./connection-service')
+    connector = await import('./connector-service')
+    model = await import('./model-service')
+    exports = await import('./export-service')
+    sweep = await import('./sweep')
+    calls = await import('./call-repository')
+    const [project] = await execute<{ id: string }>(
+      ANNA,
+      sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Lindengasse', ${ANNA.userId}, ${`c_${randomUUID()}`}) RETURNING id`
+    )
+    projectId = project.id
+  })
+  beforeEach(async () => {
+    for (const session of [ANNA, BEN]) await execute(session, sql`DELETE FROM cad_devices`)
+    await execute(ANNA, sql`DELETE FROM cad_changes`)
+    await execute(ANNA, sql`DELETE FROM cad_calls`)
+    forgetBlobs.mockReset().mockResolvedValue([])
+  })
+  afterAll(() => vi.unstubAllEnvs())
+
+  it('trades a code for a token once, and the code is dead after', async () => {
+    const { code, request } = await machineOf(ANNA)
+    await expect(connector.enroll({ code, deviceName: 'X', platform: 'windows', connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    expect((await connector.requireDevice(request)).name).toBe('PC-07')
+  })
+
+  it('lets only one of two machines use the same code', async () => {
+    const { code } = await connection.createCode(ANNA)
+    const tries = await Promise.allSettled(
+      ['A', 'B'].map((deviceName) => connector.enroll({ code, deviceName, platform: 'windows', connectorVersion: '1' }))
+    )
+    expect(tries.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected'])
+  })
+
+  it('refuses a code that is too old, and a code sent as a token', async () => {
+    const old = await connection.createCode(ANNA, new Date(Date.now() - 11 * 60_000))
+    await expect(connector.enroll({ code: old.code, deviceName: 'X', platform: 'windows', connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    const { code } = await connection.createCode(ANNA)
+    const request = new Request('https://office.test', { headers: { authorization: `Bearer ${code}` } })
+    await expect(connector.requireDevice(request)).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('shows a machine and its model to its own person only', async () => {
+    await machineOf(ANNA)
+    expect(await connection.getConnection(ANNA)).toMatchObject({ devices: [{ name: 'PC-07', live: true }], models: [{ projectName: 'Haus' }] })
+    expect(await connection.getConnection(BEN)).toEqual({ devices: [], models: [] })
+    expect(await execute(BEN, sql`SELECT id FROM cad_instances`)).toHaveLength(0)
+  })
+
+  it('cuts a machine off at once', async () => {
+    const { request } = await machineOf(ANNA)
+    const { devices } = await connection.getConnection(ANNA)
+    await expect(connection.disconnectDevice(BEN, devices[0].id)).rejects.toMatchObject({ status: 404 })
+    await connection.disconnectDevice(ANNA, devices[0].id)
+    await expect(connector.requireDevice(request)).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('reads the linked model through the machine, and leaves no copy behind', async () => {
+    const machine = await machineOf(ANNA)
+    await expect(model.readModel(ANNA, projectId, { view: 'overview' })).rejects.toMatchObject({ status: 409, details: { reason: 'no_model' } })
+    await connection.linkModel(ANNA, projectId, KEY)
+    const [answer, call] = await Promise.all([
+      model.readModel(ANNA, projectId, { view: 'overview' }),
+      machine.work(() => completed({ projectName: 'Haus', stories: [], elementCounts: { Door: 1 } })),
+    ])
+    expect(answer).toMatchObject({ elementCounts: { Door: 1 } })
+    expect(call).toMatchObject({ kind: 'overview', input: {} })
+    expect(await execute(ANNA, sql`SELECT id FROM cad_calls`)).toHaveLength(0)
+  })
+
+  it('gives a call to the machine it was asked of, never to another person’s', async () => {
+    const anna = await machineOf(ANNA)
+    const ben = await machineOf(BEN)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    const { call } = await anna.sync({ waitSeconds: 10 })
+    expect((await ben.sync()).call).toBeNull()
+    await expect(ben.answer(call?.id ?? '', completed({ forged: true }))).rejects.toMatchObject({ status: 404 })
+    await anna.answer(call?.id ?? '', completed({ genuine: true }))
+    expect(await reading).toEqual({ genuine: true })
+  })
+
+  it('previews a change, applies it once, and keeps what the machine read back', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    expect(preview).toMatchObject({ status: 'previewed', changes: [{ after: 'EI2 30-C' }] })
+
+    const [first, second, call] = await Promise.all([
+      model.applyChange(ANNA, projectId, preview.id),
+      model.applyChange(ANNA, projectId, preview.id),
+      machine.work(() => completed({ changes: [row], verified: 1, unverified: 0, undoName: 'Türen' })),
+    ])
+    expect(call).toMatchObject({ kind: 'apply', input: { basis: BASIS, title: change.title } })
+    expect([first.status, second.status].sort()).toContain('applied')
+    expect((await machine.sync()).call).toBeNull()
+    expect(await model.applyChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applied', outcome: { verified: 1, undoName: 'Türen' } })
+  })
+
+  it('says a drifted change was refused and wrote nothing', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const [settled] = await Promise.all([
+      model.applyChange(ANNA, projectId, preview.id),
+      machine.work(() => ({ outcome: 'failed', error: { code: 'drift', message: '1 value changed.', changed: 'none' } })),
+    ])
+    expect(settled).toMatchObject({ status: 'refused', outcome: { error: { code: 'drift' } } })
+  })
+
+  it('calls an apply unknown when the machine lost it, and never sends it again', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const applying = model.applyChange(ANNA, projectId, preview.id)
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    expect(call?.kind).toBe('apply')
+    await execute(ANNA, sql`UPDATE cad_calls SET started_at = now() - interval '1 minute'`)
+    expect((await machine.sync()).call).toBeNull()
+    expect(await applying).toMatchObject({ status: 'unknown', outcome: { error: { changed: 'unknown' } } })
+  })
+
+  it('hands a call back when the machine hung up before it could read it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const reading = model.readModel(ANNA, projectId, { view: 'overview' })
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    await calls.returnUndelivered(await connector.requireDevice(machine.request), call?.id ?? '')
+    const again = await machine.work(() => completed({ second: true }))
+    expect(again.id).toBe(call?.id)
+    expect(await reading).toEqual({ second: true })
+  })
+
+  it('leaves a change open for another try when its machine is cut off before it took it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const applying = model.applyChange(ANNA, projectId, preview.id)
+    await vi.waitFor(async () => expect(await execute(ANNA, sql`SELECT id FROM cad_calls`)).toHaveLength(1))
+    const { devices } = await connection.getConnection(ANNA)
+    await connection.disconnectDevice(ANNA, devices[0].id)
+    expect(await model.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'previewed' })
+    await applying
+  })
+
+  it('files an exported model as the person, and says so when asked later', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const request = new Request('https://office.test')
+    const filing = exports.exportModel(ANNA, projectId, 'file', {}, request)
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    expect(call).toMatchObject({ kind: 'publish', input: { fileName: 'Haus.ifc' } })
+    expect(await calls.attachFile(await connector.requireDevice(machine.request), call?.id ?? '', { fileId: randomUUID(), fileBytes: 10 })).toBe(true)
+    await machine.answer(call?.id ?? '', completed({ bytes: 10, sha256: BASIS }))
+    expect(await filing).toEqual({ status: 'filed', document: { documentId: 'doc_1', filename: 'Haus.ifc' } })
+    expect(await exports.getWork(ANNA, projectId, call?.id ?? '')).toMatchObject({ status: 'filed' })
+    await expect(exports.getWork(BEN, projectId, call?.id ?? '')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('does not call an export done when no file came with it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const filing = exports.exportModel(ANNA, projectId, 'file', {}, new Request('https://office.test'))
+    const failing = expect(filing).rejects.toMatchObject({ status: 503 })
+    await machine.work(() => completed({ bytes: 10, sha256: BASIS }))
+    await failing
+  })
+
+  const age = (seconds: number) =>
+    execute(ANNA, sql`UPDATE cad_calls SET created_at = created_at - make_interval(secs => ${seconds}), deadline_at = deadline_at - make_interval(secs => ${seconds}), finished_at = finished_at - make_interval(secs => ${seconds})`)
+  const waiting = () => execute<{ id: string; device_id: string | null }>(ANNA, sql`SELECT id, device_id FROM cad_calls`)
+
+  it('calls an apply unknown by itself when its machine never comes back', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const applying = model.applyChange(ANNA, projectId, preview.id)
+    expect((await machine.sync({ waitSeconds: 10 })).call?.kind).toBe('apply')
+    await sweep.sweepCadCalls()
+    expect(await model.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applying' })
+    await age(600)
+    await sweep.sweepCadCalls()
+    expect(await applying).toMatchObject({ status: 'unknown' })
+    expect(await waiting()).toHaveLength(0)
+  })
+
+  it('leaves no change applying when a machine is cut off while its change is accepted', async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const machine = await machineOf(ANNA)
+      await connection.linkModel(ANNA, projectId, KEY)
+      const preview = await previewed(machine)
+      const { devices } = await connection.getConnection(ANNA)
+      await Promise.allSettled([model.applyChange(ANNA, projectId, preview.id), connection.disconnectDevice(ANNA, devices[0].id)])
+      expect((await model.getChange(ANNA, projectId, preview.id)).status).toBe('previewed')
+    }
+  })
+
+  it('takes no late answer to a question whose asker is gone', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const leaving = new AbortController()
+    const reading = expect(model.readModel(ANNA, projectId, { view: 'overview' }, leaving.signal)).rejects.toBeTruthy()
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    leaving.abort()
+    await reading
+    await expect(machine.answer(call?.id ?? '', completed({ secret: true }))).rejects.toMatchObject({ status: 404 })
+    expect(await waiting()).toHaveLength(0)
+  })
+
+  it('keeps the row of an exported model until its file is deleted, even without its machine', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const filing = expect(exports.exportModel(ANNA, projectId, 'file', {}, new Request('https://office.test'))).rejects.toBeTruthy()
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    const fileId = randomUUID()
+    await calls.attachFile(await connector.requireDevice(machine.request), call?.id ?? '', { fileId, fileBytes: 10 })
+    forgetBlobs.mockResolvedValueOnce([fileId])
+    const { devices } = await connection.getConnection(ANNA)
+    await connection.disconnectDevice(ANNA, devices[0].id)
+    expect(await waiting()).toEqual([{ id: call?.id, device_id: null }])
+    await sweep.sweepCadCalls()
+    expect(forgetBlobs).toHaveBeenLastCalledWith(ORG, [fileId])
+    expect(await waiting()).toHaveLength(0)
+    await filing
+  })
+
+  it('forgets the exported model whatever came of it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const checking = expect(exports.exportModel(ANNA, projectId, 'check', {}, new Request('https://office.test'))).rejects.toMatchObject({ status: 503 })
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    const fileId = randomUUID()
+    await calls.attachFile(await connector.requireDevice(machine.request), call?.id ?? '', { fileId, fileBytes: 10 })
+    await machine.answer(call?.id ?? '', completed({}))
+    await checking
+    expect(forgetBlobs).toHaveBeenCalledWith(ORG, [fileId])
+  })
+})

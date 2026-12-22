@@ -13,6 +13,7 @@ import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
+import { cad } from './cad'
 import { knowledge } from './knowledge'
 import { research } from './research'
 import { skills } from './skills'
@@ -76,6 +77,7 @@ export const de: Dictionary = {
   baseKnowledge,
   lawMap,
   bim,
+  cad,
   knowledge,
   research,
   skills,

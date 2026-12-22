@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "defaultWorkspaceUrl": "https://app.archos.tech",
+  "devkits": {
+    "25": { "release": "25.3002", "sha256": "7ff2badc7a81961803357dd5d5edc54b830a878ee5c05955705e795d51cb39c5" },
+    "26": { "release": "26.3000", "sha256": "d1e96b647596a0976e337b085059e1b2708ea6ee477409de67ef74ca302c5d61" },
+    "27": { "release": "27.3001", "sha256": "32dddacd2255c01759e80a7430176afc1d9cc6f327436cbacb1aecf175567686" },
+    "28": { "release": "28.3001", "sha256": "1f3a6c84e64c570ae3b84b9b5b286719a29d47380049a91852dbd25618c89970" },
+    "29": { "release": "29.3000", "sha256": "f1265fb6dd00da7236091902d8809fcca1fa4d4e92773d55282f9dba06c18f9b" },
+    "30": { "release": "30.3000", "sha256": "4bff20da39614970426e5a88fb49bb74c742abd56592c94ca76406ed1d831b73" }
+  },
+  "tapir": {
+    "version": "3.0.0",
+    "sha256": {
+      "25": "52dd90ba7bbdd0b9601def6143d56585faee69728e445eff4a3a05d81a1c3968",
+      "26": "db5ff29da00aa3c8c6bc0e77e29adfb844f103fc2df492a14c8390c1ad9650d0",
+      "27": "42d9b3f38f1c98c39b6b3c67a82a975ba6c588930baa3779a4a3e150648ef6ad",
+      "28": "d0d915620d098ae6f1bffcb61f17dd4465db8f9a82bdda15d9d55dd1c570a8e5",
+      "29": "11c39a417175045f71a39f401718fd8cbe93bce63102d50b94bafd14d1d79a21",
+      "30": "43fccab5d0f7b9b75bac281795998dc2b67654778ad83c93fe929af6a5b9dae6"
+    }
+  }
+}

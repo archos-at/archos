@@ -1,0 +1,52 @@
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import pytest
+
+from cad_simulator.archicad import Archicad
+from cad_simulator.server import ArchicadServer, start_server
+from fake_workspace import FakeWorkspace
+from running_connector import RunningConnector
+
+
+@dataclass
+class Office:
+    archicad: Archicad
+    server: ArchicadServer
+    workspace: FakeWorkspace
+    connector: RunningConnector
+
+
+@pytest.fixture
+def workspace() -> Iterator[FakeWorkspace]:
+    fake = FakeWorkspace()
+    yield fake
+    fake.close()
+    assert fake.faults == []
+
+
+def _open_office(folder, workspace: FakeWorkspace, version: int) -> Iterator[Office]:
+    archicad = Archicad(version=version)
+    server = start_server(archicad)
+    connector = RunningConnector(folder, workspace)
+    try:
+        connector.enroll()
+        yield Office(archicad, server, workspace, connector)
+    finally:
+        archicad.close_dialog()
+        connector.stop()
+        server.stop()
+    assert archicad.schema_problems == []
+
+
+@pytest.fixture
+def office(tmp_path, workspace) -> Iterator[Office]:
+    yield from _open_office(tmp_path, workspace, 30)
+
+
+@pytest.fixture(scope="module", params=[25, 30], ids=lambda version: f"archicad-{version}")
+def shared_office(request, tmp_path_factory) -> Iterator[Office]:
+    fake = FakeWorkspace()
+    yield from _open_office(tmp_path_factory.mktemp("office"), fake, request.param)
+    fake.close()
+    assert fake.faults == []

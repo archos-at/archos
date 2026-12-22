@@ -1,0 +1,182 @@
+import asyncio
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from hashlib import sha256
+from uuid import uuid4
+
+from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
+from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
+from cad_connector.wire import SELECTION_GUIDS, CallFailed, InstanceReport, Problem, Selection
+
+FIRST_VERSION, LAST_VERSION = 25, 30
+CACHE_SECONDS = 60.0
+SWITCHED: dict = {}
+BLOCKED_REASON, VERSION_REASON = "not_answering", "unsupported_version"
+SUPPORTED = f"Archicad {FIRST_VERSION} to {LAST_VERSION} are supported."
+PROJECT_CHANGED = "Another project was opened in this Archicad. Read the open projects again."
+
+
+class ProjectSwitched(CallFailed):
+    def __init__(self) -> None:
+        super().__init__("unavailable", PROJECT_CHANGED)
+
+
+@dataclass(frozen=True)
+class Project:
+    name: str
+    kind: str
+    location: str | None
+
+    def key(self, instance_id: str) -> str:
+        if self.location is None or self.kind == "untitled":
+            return sha256(f"untitled:{instance_id}".encode()).hexdigest()
+        normal = re.sub(r"[\\/]+", "/", self.location).casefold()
+        return sha256(f"{self.kind}:{normal}".encode()).hexdigest()
+
+    def is_shown_by(self, info: dict) -> bool:
+        kind = "untitled" if info["isUntitled"] else "teamwork" if info["isTeamwork"] else "solo"
+        return kind == self.kind and (kind == "untitled" or info.get("projectName") == self.name)
+
+
+@dataclass(frozen=True)
+class Story:
+    index: int
+    name: str
+    elevation: float
+
+
+@dataclass
+class Cached[Value]:
+    value: Value
+    revision: int
+    read_at: float = field(default_factory=time.monotonic)
+
+    def is_fresh(self, revision: int) -> bool:
+        return self.revision == revision and time.monotonic() - self.read_at < CACHE_SECONDS
+
+
+@dataclass
+class Instance:
+    archicad: ArchicadPort
+    project: Project
+    tapir_version: str | None
+    warning: str | None
+    instance_id: str = field(default_factory=lambda: str(uuid4()))
+    project_info: dict | None = None
+    revision: int = 1
+    revision_known: bool = False
+    selection: tuple[int, tuple[str, ...]] | None = None
+    stories_cache: Cached[tuple[Story, ...]] | None = None
+    catalogue_cache: Cached[PropertyCatalogue] | None = None
+    catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    @property
+    def version(self) -> int:
+        return self.archicad.version
+
+    @property
+    def project_key(self) -> str:
+        return self.project.key(self.instance_id)
+
+    async def confirm_project(self) -> None:
+        info = await self.archicad.call("project_get_project_info", seconds=GATE_SECONDS)
+        if self.project_info is None and self.project.is_shown_by(info):
+            self.project_info = info
+        if info != self.project_info:
+            self.project_info = SWITCHED
+            raise ProjectSwitched
+
+    async def stories(self) -> tuple[Story, ...]:
+        if self.stories_cache is None or not self.stories_cache.is_fresh(self.revision):
+            revision = self.revision
+            answer = await self.archicad.call("project_get_stories")
+            found = tuple(Story(one["index"], one["name"], one["level"]) for one in answer["stories"])
+            self.stories_cache = Cached(found, revision)
+        return self.stories_cache.value
+
+    async def catalogue(self, newer_than: float = 0.0) -> PropertyCatalogue:
+        async with self.catalogue_reading:
+            cached = self.catalogue_cache
+            if cached is None or cached.read_at <= newer_than or not cached.is_fresh(cached.revision):
+                cached = Cached(await read_catalogue(self.archicad), self.revision)
+                self.catalogue_cache = cached
+            return cached.value
+
+    async def read_selection(self) -> tuple[int, tuple[str, ...]]:
+        answer = await self.archicad.call("elements_get_selected_elements", seconds=GATE_SECONDS)
+        guids = tuple(one["elementId"]["guid"].upper() for one in answer["elements"])
+        return answer["pagination"]["total"], guids[:SELECTION_GUIDS]
+
+    def changed(self) -> None:
+        self.revision += 1
+
+    def report(self) -> InstanceReport:
+        selection = self.selection
+        return InstanceReport(
+            instance_id=self.instance_id,
+            project_name=self.project.name[:300],
+            project_key=self.project_key,
+            project_kind=self.project.kind,
+            archicad_version=str(self.version),
+            tapir_version=self.tapir_version,
+            warning=self.warning[:1000] if self.warning else None,
+            model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
+            selection=Selection(count=selection[0], guids=list(selection[1])) if selection else None,
+        )
+
+    def problem(self) -> Problem | None:
+        if not self.archicad.blocked:
+            return None
+        message = f"Archicad with {self.project.name} is not answering. A dialog is probably open in it."
+        return Problem(reason=BLOCKED_REASON, message=message)
+
+
+@dataclass
+class OpenInstances:
+    by_port: dict[int, Instance] = field(default_factory=dict)
+    unavailable: tuple[Problem, ...] = ()
+
+    def find(self, instance_id: str) -> Instance:
+        for one in self.by_port.values():
+            if one.instance_id.lower() == instance_id.lower():
+                return one
+        raise CallFailed("unavailable", "This Archicad project is no longer open on the machine.")
+
+    def reports(self) -> list[InstanceReport]:
+        return [one.report() for one in self.by_port.values()][:10]
+
+    def problems(self) -> list[Problem]:
+        blocked = [one.problem() for one in self.by_port.values()]
+        return [*self.unavailable, *(one for one in blocked if one)][:10]
+
+    def take(self, discovered: dict, port_for: Callable[[int, int], ArchicadPort]) -> bool:
+        problems = [
+            Problem(reason=one["reason"], message=f"{one['message'][:900]} {SUPPORTED}")
+            for one in discovered["unavailableInstances"]
+        ]
+        found: dict[int, Instance] = {}
+        for one in discovered["activeInstances"]:
+            version = int(one["archicadVersion"])
+            if not FIRST_VERSION <= version <= LAST_VERSION:
+                problems.append(_unsupported(version))
+                continue
+            found[one["port"]] = self._instance(one, version, port_for)
+        changed = found != self.by_port or tuple(problems) != self.unavailable
+        self.by_port, self.unavailable = found, tuple(problems)
+        return changed
+
+    def _instance(self, one: dict, version: int, port_for: Callable[[int, int], ArchicadPort]) -> Instance:
+        project = Project(one["projectName"], one["projectType"], one["projectPath"])
+        known = self.by_port.get(one["port"])
+        same_program = known is not None and known.version == version
+        if same_program and known.project == project and known.project_info != SWITCHED:
+            known.tapir_version, known.warning = one["tapirVersion"], one["warning"]
+            return known
+        archicad = known.archicad if same_program else port_for(one["port"], version)
+        return Instance(archicad, project, one["tapirVersion"], one["warning"])
+
+
+def _unsupported(version: int) -> Problem:
+    return Problem(reason=VERSION_REASON, message=f"Archicad {version} is not supported. {SUPPORTED}")

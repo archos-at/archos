@@ -1,0 +1,81 @@
+#include "pages.hpp"
+
+#include "workspace_address.hpp"
+
+namespace workspace_panel {
+
+namespace {
+
+struct Colors {
+    const char* scheme;
+    const char* surface;
+    const char* ink;
+    const char* quiet;
+    const char* line;
+};
+
+const Colors light = { "light", "#fafaf9", "#0f0e0d", "#66635e", "#dad8d5" };
+const Colors dark = { "dark", "#0f0e0d", "#f5f4f2", "#a6a39e", "#2c2a27" };
+
+const char* const style =
+    "html{color-scheme:{scheme};background:{surface}}"
+    "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+    "background:{surface};color:{ink};font:14px/1.5 'Segoe UI',sans-serif}"
+    "main{box-sizing:border-box;width:100%;max-width:360px;padding:24px;text-align:center}"
+    "h1{margin:0 0 8px;font-size:16px;font-weight:600}"
+    "p{margin:0;color:{quiet}}"
+    "a{display:inline-block;margin-top:20px;padding:8px 16px;border-radius:6px;background:{ink};color:{surface};"
+    "font-weight:600;text-decoration:none}"
+    "a:focus-visible{outline:2px solid {ink};outline-offset:2px}"
+    ".track{width:96px;height:2px;margin:16px auto 0;overflow:hidden;background:{line}}"
+    ".track i{display:block;width:32px;height:2px;background:{ink};animation:run 1.4s ease-in-out infinite}"
+    "@keyframes run{from{transform:translateX(-32px)}to{transform:translateX(96px)}}"
+    "@media (prefers-reduced-motion:reduce){.track i{width:96px;animation:none;opacity:.4}}";
+
+std::string escaped (const std::string& text)
+{
+    std::string safe = fillIn (text, "&", "&amp;");
+    safe = fillIn (safe, "<", "&lt;");
+    safe = fillIn (safe, ">", "&gt;");
+    return fillIn (safe, "\"", "&quot;");
+}
+
+std::string page (Theme theme, Language language, const std::string& title, const std::string& body)
+{
+    const Colors& colors = theme == Theme::Dark ? dark : light;
+    std::string css = fillIn (style, "{scheme}", colors.scheme);
+    css = fillIn (css, "{surface}", colors.surface);
+    css = fillIn (css, "{ink}", colors.ink);
+    css = fillIn (css, "{quiet}", colors.quiet);
+    css = fillIn (css, "{line}", colors.line);
+    return "<!doctype html><html lang=\"" + std::string (language == Language::German ? "de" : "en") +
+        "\"><head><meta charset=\"utf-8\"><title>" + escaped (title) + "</title><style>" + css +
+        "</style></head><body><main>" + body + "</main></body></html>";
+}
+
+std::string messageBody (const std::string& title, const std::string& text)
+{
+    return "<h1>" + escaped (title) + "</h1><p>" + escaped (text) + "</p>";
+}
+
+}
+
+std::string loadingPage (const Texts& texts, Theme theme, Language language)
+{
+    return page (theme, language, texts.loading,
+        "<p role=\"status\">" + escaped (texts.loading) + "</p><div class=\"track\"><i></i></div>");
+}
+
+std::string unreachablePage (const Texts& texts, Theme theme, Language language, const std::string& origin)
+{
+    return page (theme, language, texts.unreachableTitle,
+        messageBody (texts.unreachableTitle, texts.unreachableText) +
+        "<a href=\"" + escaped (startAddress (origin)) + "\">" + escaped (texts.retry) + "</a>");
+}
+
+std::string badAddressPage (const Texts& texts, Theme theme, Language language)
+{
+    return page (theme, language, texts.badAddressTitle, messageBody (texts.badAddressTitle, texts.badAddressText));
+}
+
+}

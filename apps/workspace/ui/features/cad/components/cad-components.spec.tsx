@@ -1,0 +1,201 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ProjectListItem } from '@/adapters/api/projects-client'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { I18nProvider } from '@/i18n'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
+import type { CadChangeRow, CadChangeView, CadModelView } from '@/lib/cad/wire'
+import { CadClientProvider } from '../hooks/client-context'
+import { useShownStore } from '../hooks/shown-element'
+import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { ChangeBody } from './change-body'
+import { CadDoorway } from './doorway'
+
+const rows = (count: number): CadChangeRow[] =>
+  Array.from({ length: count }, (_, index) => ({
+    guid: `guid-${index + 1}`,
+    type: 'Wall',
+    elementId: `IW-${index + 1}`,
+    story: 0,
+    action: 'set',
+    field: 'Feuerwiderstand',
+    before: 'EI 60',
+    after: 'EI 90',
+  }))
+
+const change = (over: Partial<CadChangeView> = {}): CadChangeView => ({
+  id: 'c1',
+  projectId: 'p1',
+  cadProjectName: 'Lindengasse',
+  title: 'Trennwände auf EI 90',
+  status: 'previewed',
+  changes: rows(3),
+  outcome: null,
+  createdAt: '2026-12-22T10:00:00Z',
+  finishedAt: null,
+  ...over,
+})
+
+const client = (over: Partial<CadClient> = {}): CadClient => ({
+  ...HTTP_CAD_CLIENT,
+  live: false,
+  show: vi.fn(() => Promise.resolve({ shown: 1, notFound: 0 })),
+  ...over,
+})
+
+const draw = (children: ReactNode, own: CadClient = client()) =>
+  render(
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CadClientProvider value={own}>{children}</CadClientProvider>
+      </I18nProvider>
+    </AppConfigProvider>
+  )
+
+const showing = (name: string) => screen.getByTitle(`${name} in Archicad zeigen`)
+
+beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
+
+describe('a change', () => {
+  it('marks the pressed row before Archicad has answered, and clears it on a second press', async () => {
+    let answer: (value: { shown: number; notFound: number }) => void = () => undefined
+    const show = vi.fn<CadClient['show']>(() => new Promise((resolve) => (answer = resolve)))
+    draw(<ChangeBody change={change()} />, client({ show }))
+    fireEvent.click(showing('IW-2'))
+    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
+    expect(show.mock.calls[0][0]).toBe('p1')
+    expect(show.mock.calls[0][1]).toMatchObject({
+      mode: 'highlight',
+      groups: [{ guids: ['guid-2'] }],
+    })
+    await act(async () => answer({ shown: 1, notFound: 0 }))
+    fireEvent.click(showing('IW-2'))
+    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('false')
+    await waitFor(() => expect(show.mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
+  })
+
+  it('walks the rows with the arrow keys and asks only for the one it rests on', async () => {
+    const own = client()
+    draw(<ChangeBody change={change()} />, own)
+    fireEvent.click(showing('IW-1'))
+    fireEvent.keyDown(showing('IW-1'), { key: 'ArrowDown' })
+    fireEvent.keyDown(showing('IW-2'), { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(showing('IW-3'))
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(['guid-3'])
+  })
+
+  it('says quietly when the element is not in the open model, or Archicad is busy', async () => {
+    draw(
+      <ChangeBody change={change()} />,
+      client({ show: () => Promise.resolve({ shown: 0, notFound: 1 }) })
+    )
+    fireEvent.click(showing('IW-1'))
+    expect(await screen.findByText('Im geöffneten Modell nicht gefunden')).toBeTruthy()
+  })
+
+  it('keeps the reason when the highlight was refused', async () => {
+    draw(
+      <ChangeBody change={change()} />,
+      client({ show: () => Promise.reject(new ApiRequestError('raw text', 503, 'unavailable')) })
+    )
+    fireEvent.click(showing('IW-1'))
+    expect(await screen.findByText(/Archicad ist beschäftigt/)).toBeTruthy()
+    expect(screen.queryByText(/raw text/)).toBeNull()
+  })
+
+  it('folds a long change and draws only part of it when unfolded', () => {
+    draw(<ChangeBody change={change({ changes: rows(900) })} />)
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(10)
+    fireEvent.click(screen.getByRole('button', { name: 'Alle 900 Zeilen anzeigen' }))
+    const items = screen.getAllByRole('listitem')
+    expect(items.length).toBeLessThan(40)
+    expect(items[0].getAttribute('aria-setsize')).toBe('900')
+  })
+
+  it('counts what was confirmed and names the undo step', () => {
+    draw(
+      <ChangeBody
+        change={change({
+          status: 'applied',
+          outcome: { verified: 2, unverified: 1, undoName: 'Schritt X' },
+        })}
+      />
+    )
+    expect(screen.getByText('2 von 3 Werten im Modell bestätigt.')).toBeTruthy()
+    expect(screen.getByText(/1 Wert ließ sich nicht bestätigen/)).toBeTruthy()
+    expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
+  })
+
+  it('claims neither success nor failure when the outcome is unknown, and offers no retry', () => {
+    const onAsk = vi.fn()
+    draw(<ChangeBody change={change({ status: 'unknown' })} onAsk={onAsk} />)
+    expect(screen.getByText('Unklar, ob die Änderung übernommen wurde')).toBeTruthy()
+    expect(screen.queryByText('In Archicad übernommen')).toBeNull()
+    expect(screen.queryByRole('button', { name: /übernehmen|erneut|Neu vorschlagen/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Nachsehen lassen' }))
+    expect(onAsk.mock.calls[0][0]).toContain('Ändere dabei nichts')
+  })
+
+  it('says nothing was changed only when Archicad said so', () => {
+    const refused = (changed: 'none' | 'unknown') =>
+      change({ status: 'refused', outcome: { error: { code: 'refused', message: 'x', changed } } })
+    const { unmount } = draw(<ChangeBody change={refused('none')} />)
+    expect(screen.getByText('Am Modell wurde nichts geändert.')).toBeTruthy()
+    unmount()
+    draw(<ChangeBody change={refused('unknown')} />)
+    expect(screen.queryByText('Am Modell wurde nichts geändert.')).toBeNull()
+  })
+})
+
+describe('the doorway', () => {
+  const model: CadModelView = {
+    deviceId: 'd',
+    instanceId: 'i',
+    deviceName: null,
+    projectKey: 'k',
+    projectName: 'Lindengasse_12_Wohnbau.pln',
+    projectKind: 'solo',
+    cadVersion: '28',
+    warning: null,
+    selection: null,
+    linkedProjectId: null,
+    linkedProjectName: null,
+  }
+  const showing = (models: CadModelView[]) => Promise.resolve({ devices: [], models })
+
+  it('goes straight to the project a linked model belongs to', async () => {
+    const onProject = vi.fn()
+    draw(
+      <CadDoorway onProject={onProject} />,
+      client({ connection: () => showing([{ ...model, linkedProjectId: 'p1' }]) })
+    )
+    await waitFor(() => expect(onProject).toHaveBeenCalledWith('p1'))
+    expect(onProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks once which project the model belongs to, then goes there', async () => {
+    const onProject = vi.fn()
+    let linkedTo: string | null = null
+    const link = vi.fn<CadClient['link']>((projectId) => {
+      linkedTo = projectId
+      return Promise.resolve()
+    })
+    draw(
+      <CadDoorway
+        onProject={onProject}
+        loadProjects={() =>
+          Promise.resolve([{ id: 'p7', name: 'Wohnbau Lindengasse' }] as ProjectListItem[])
+        }
+      />,
+      client({ link, connection: () => showing([{ ...model, linkedProjectId: linkedTo }]) })
+    )
+    expect(onProject).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: /Wohnbau Lindengasse/ }))
+    await waitFor(() => expect(onProject).toHaveBeenCalledWith('p7'))
+    expect(link).toHaveBeenCalledWith('p7', 'k')
+  })
+})

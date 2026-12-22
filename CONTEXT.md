@@ -239,6 +239,16 @@ say „{productName} antwortet aus dieser Fassung“, never „Grundlage für An
 _Avoid_: „freigeben“ for a held upload (see **Held back**) or for sharing
 (see **Share**); „Änderungen erbeten“; “Superseded”.
 
+**Open model** („Modell in Archicad“):
+The building model a person has open in their CAD program, as it stands this
+moment, saved or not. It belongs to that person: nobody else sees it, and a
+filed IFC file is a copy of it at one time. The agent reads it, checks it and
+shows elements in it. It works out a **model change** without writing it, and
+only the person's yes writes it, as one step they can undo.
+_From_: Revit and Archicad, whose word for the file being worked on is the open
+project or model.
+_Avoid_: live model, in copy; BIM model for the open one, which is the filed file.
+
 **Issue** („Anmerkung“; the project's list of them is „Offene Punkte“):
 One matter on a project that someone has to settle: what it says, a kind (hint,
 question or defect), a running number („Nummer 4“, what a meeting and its

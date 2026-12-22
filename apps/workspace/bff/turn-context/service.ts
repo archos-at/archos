@@ -32,6 +32,7 @@ import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/o
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
+import { openModelsForTurn } from '@/lib/cad/connection-service'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
@@ -76,7 +77,7 @@ async function loadWorkspaceBlock(
   decided: PromptFacts,
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, openModels] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', () => countPendingInboxItems(organizationId, userId, EVERY_INBOX_TYPE)),
     projectId
@@ -88,6 +89,9 @@ async function loadWorkspaceBlock(
         )
       : Promise.resolve(null),
     advisory('load the office conventions', () => officeConventionsForTurn(organizationId, query)),
+    projectId && decided.workspaceRead === 'all'
+      ? advisory('list the open CAD models', () => openModelsForTurn(session, projectId))
+      : Promise.resolve(null),
   ])
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
@@ -105,6 +109,7 @@ async function loadWorkspaceBlock(
     })),
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
+    openModels,
   }
   return renderWorkspaceBlock(facts)
 }

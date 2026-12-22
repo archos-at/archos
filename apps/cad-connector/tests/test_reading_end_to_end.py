@@ -1,0 +1,207 @@
+import base64
+import hashlib
+import io
+
+import pytest
+from PIL import Image
+
+from cad_connector.wire import RESULT_BYTES
+from cad_simulator.building import FIRST_DOOR, PROPERTY
+
+pytestmark = pytest.mark.e2e
+FIRE, ANGLE, WIDTH = "Brandschutz/Feuerwiderstand", "Türen/Öffnungswinkel", "General_Width"
+NARROW = {"property": WIDTH, "operator": "lt", "value": 0.85}
+NOWHERE = "FFFFFFFF-0000-4000-8000-000000000001"
+
+
+def doors(office) -> list:
+    return [one for one in office.archicad.elements.values() if one.kind == "Door"]
+
+
+def guids(result: dict) -> set[str]:
+    return {one["guid"] for one in result["rows"]}
+
+
+def test_an_overview_shows_the_open_project(shared_office):
+    shared_office.archicad.person_selects(FIRST_DOOR)
+    found = shared_office.workspace.result("overview")
+    assert found["projectName"] == "Wohnhaus Lindengasse"
+    assert found["stories"][1] == {"index": 0, "name": "Erdgeschoss", "elevation": 0.0}
+    assert found["elementCounts"]["Door"] == len(doors(shared_office))
+    selected = {"guid": FIRST_DOOR, "type": "Door", "elementId": "T-21", "story": 0, "values": {}}
+    assert found["selection"] == {"count": 1, "rows": [selected]}
+
+
+def test_a_filtered_read_answers_the_columns_asked_for(shared_office):
+    asked = {"types": ["Door"], "stories": [0], "where": [NARROW], "columns": [WIDTH, FIRE, ANGLE], "limit": 200}
+    found = shared_office.workspace.result("elements", asked)
+    expected = {one.guid for one in doors(shared_office) if one.story == 0 and one.details["width"] < 0.85}
+    assert guids(found) == expected != set()
+    assert found["total"] == len(expected)
+    assert found["unknownColumns"] == []
+    assert found["columns"] == [
+        {"key": WIDTH, "type": "length", "unit": "m", "editable": found["columns"][0]["editable"]},
+        {"key": FIRE, "type": "string", "unit": None, "editable": True},
+        {"key": ANGLE, "type": "angle", "unit": "deg", "editable": True},
+    ]
+    row = next(one for one in found["rows"] if one["guid"] == FIRST_DOOR)
+    assert row["values"] == {WIDTH: 0.8, FIRE: None, ANGLE: 90.0}
+
+
+def test_pages_cover_everything_once(shared_office):
+    everything = shared_office.workspace.result("elements", {"limit": 500})
+    pages = [shared_office.workspace.result("elements", {"limit": 30, "offset": at}) for at in range(0, 90, 30)]
+    assert [one["guid"] for page in pages for one in page["rows"]] == [one["guid"] for one in everything["rows"]]
+    assert {page["total"] for page in pages} == {len(shared_office.archicad.elements)}
+
+
+@pytest.mark.parametrize(
+    ("operator", "value", "holds"),
+    [
+        ("empty", None, lambda value: not value),
+        ("notEmpty", None, bool),
+        ("eq", "EI2 30-C", lambda value: value == "EI2 30-C"),
+        ("contains", "30", lambda value: value and "30" in value),
+    ],
+)
+def test_a_text_condition_selects(shared_office, operator, value, holds):
+    condition = {"property": FIRE, "operator": operator, "value": value}
+    found = shared_office.workspace.result("elements", {"types": ["Door"], "where": [condition], "limit": 500})
+    kept = {one.guid for one in doors(shared_office) if holds(one.values.get(PROPERTY[FIRE]))}
+    assert guids(found) == kept != set()
+
+
+def test_elements_are_found_by_ifc_id_guid_and_selection(shared_office):
+    first, second = doors(shared_office)[:2]
+    ask = shared_office.workspace.result
+    assert guids(ask("elements", {"ifcGlobalIds": [first.ifc_global_id], "guids": [second.guid]})) == {
+        first.guid,
+        second.guid,
+    }
+    shared_office.archicad.person_selects(second.guid)
+    assert guids(ask("elements", {"selected": True})) == {second.guid}
+    shared_office.archicad.person_selects()
+    assert ask("elements", {"selected": True})["rows"] == []
+
+
+def test_properties_are_searched(shared_office):
+    found = shared_office.workspace.result("properties", {"search": "fluchtweg"})
+    assert found["total"] == 1
+    assert found["properties"][0]["key"] == "Brandschutz/Fluchtweg"
+    assert found["properties"][0]["type"] == "singleEnum"
+    assert len(found["properties"][0]["options"]) > 1
+
+
+def test_commands_are_listed_without_the_refused(shared_office):
+    found = shared_office.workspace.result("commands", {"keywords": ["stairs"]})["commands"]
+    assert {one["access"] for one in found} <= {"read", "change"}
+    assert all(one["description"] for one in found) and found
+
+
+def test_a_command_shows_the_schema_of_one_step(shared_office):
+    found = shared_office.workspace.result("command", {"name": "elements_move_elements"})
+    assert found["access"] == "change"
+    assert "elementsWithMoveVectors" in found["schema"]["properties"]
+
+
+def test_a_read_command_runs_and_pages(shared_office):
+    ask = shared_office.workspace.result
+    assert len(ask("call", {"name": "project_get_stories"})["answer"]["stories"]) == 4
+    twice = [{"elementId": {"guid": one}} for one in shared_office.archicad.elements] * 2
+    asked = {"name": "elements_get_details_of_elements", "params": {"elements": twice, "fields": ["id"]}}
+    first = ask("call", asked)
+    second = ask("call", {**asked, "pageToken": first["nextPageToken"]})
+    assert len(first["answer"]["detailsOfElements"]) == 100
+    assert len(second["answer"]["detailsOfElements"]) == len(twice) - 100
+    assert second["nextPageToken"] is None
+    assert "next_page_token" not in first["answer"]
+
+
+@pytest.mark.parametrize("asked", [{"width": 320}, {"guid": FIRST_DOOR, "width": 200}])
+def test_an_image_is_one_that_opens(shared_office, asked):
+    found = shared_office.workspace.result("image", asked)
+    with Image.open(io.BytesIO(base64.b64decode(found["base64"]))) as image:
+        assert (image.width, image.height) == (found["width"], found["height"])
+    assert found["width"] == asked["width"]
+    assert found["mimeType"] == "image/png"
+
+
+def test_below_archicad_30_the_3d_window_must_be_in_front(shared_office):
+    shared_office.archicad.window = "FloorPlan"
+    outcome = shared_office.workspace.ask("image", {"width": 300})
+    shared_office.archicad.window = "3DModel"
+    if shared_office.archicad.version == 30:
+        assert outcome["outcome"] == "completed"
+        return
+    assert outcome["error"]["code"] == "archicad"
+    assert "Open the 3D window" in outcome["error"]["message"]
+
+
+def test_showing_highlights_selects_and_clears(shared_office):
+    archicad, ask = shared_office.archicad, shared_office.workspace.result
+    second = doors(shared_office)[1]
+    groups = [{"color": "#d92d20", "guids": [FIRST_DOOR, NOWHERE]}, {"ifcGlobalIds": [second.ifc_global_id]}]
+    steps_before = list(archicad.undo_steps)
+    assert ask("show", {"groups": groups}) == {"shown": 2, "notFound": [NOWHERE]}
+    assert archicad.highlight.colors[FIRST_DOOR][:3] == (217, 45, 32)
+    assert set(archicad.zoomed_to) == {FIRST_DOOR, second.guid}
+    assert ask("show", {"mode": "select", "groups": groups, "zoom": False})["shown"] == 2
+    assert set(archicad.selection) == {FIRST_DOOR, second.guid}
+    assert ask("show", {"mode": "clear"}) == {"shown": 0, "notFound": []}
+    assert archicad.highlight.colors == {}
+    assert archicad.undo_steps == steps_before
+
+
+def test_publishing_sends_the_ifc_and_keeps_no_file(shared_office):
+    call = shared_office.workspace.place("publish", {"fileName": "Wohnhaus Lindengasse.ifc", "translator": None})
+    assert call.done.wait(60)
+    assert call.file.startswith(b"ISO-10303-21;")
+    assert call.file_type == "application/x-step"
+    assert call.outcome["result"] == {"bytes": len(call.file), "sha256": hashlib.sha256(call.file).hexdigest()}
+    assert list(shared_office.connector.folder.rglob("*.ifc")) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "asked", "code", "said"),
+    [
+        ("elements", {"columns": ["Brandschutz/Feuerwiederstand"]}, "invalid", FIRE),
+        ("elements", {"where": [{"property": "Breite", "operator": "lt", "value": 1}]}, "invalid", "Breite"),
+        ("elements", {"where": [{**NARROW, "operator": "less"}]}, "invalid", "where.0.operator"),
+        ("elements", {"where": [{"property": FIRE, "operator": "lt", "value": 1}]}, "invalid", "not a number"),
+        ("elements", {"limit": 501}, "invalid", "limit"),
+        ("elements", {"kolumns": []}, "invalid", "kolumns"),
+        ("fly", {}, "invalid", "fly"),
+        ("publish", {"fileName": "x.ifc", "translator": "Keiner"}, "invalid", "Keiner"),
+        ("call", {"name": "elements_get_details_of_elements", "params": {"elements": 7}}, "invalid", "elements"),
+        ("call", {"name": "elements_move_elements"}, "refused", "access change"),
+        ("call", {"name": "app_quit_archicad"}, "refused", "app_quit_archicad"),
+        ("call", {"name": "archicad_call_tool"}, "refused", "not a reviewed"),
+        ("command", {"name": "app_execute_commands"}, "refused", "runs batches"),
+        ("image", {"guid": NOWHERE}, "archicad", "does not exist"),
+    ],
+)
+def test_what_does_not_fit_is_said_plainly(shared_office, kind, asked, code, said):
+    error = shared_office.workspace.error(kind, asked)
+    assert error["code"] == code, error
+    assert said in error["message"]
+    assert error["changed"] == "none"
+
+
+def test_a_command_newer_than_this_archicad_is_refused(shared_office):
+    asked = {"name": "project_get_current_view_image", "params": {"source": "3DWindow"}}
+    outcome = shared_office.workspace.ask("call", asked)
+    if shared_office.archicad.version == 30:
+        assert outcome["result"]["answer"]["images"][0]["mimeType"] == "image/png"
+        return
+    assert outcome["error"]["code"] == "refused"
+    assert "needs Archicad 30 or later; this is Archicad 25" in outcome["error"]["message"]
+
+
+def test_an_answer_over_the_limit_is_refused_not_cut(shared_office):
+    archicad = shared_office.archicad
+    whole = archicad.elements
+    archicad.person_sets(FIRST_DOOR, PROPERTY[FIRE], "x" * (RESULT_BYTES + 1))
+    error = shared_office.workspace.error("elements", {"guids": [FIRST_DOOR], "columns": [FIRE]})
+    archicad.elements = whole
+    assert error["code"] == "invalid"
+    assert "Ask for less" in error["message"]

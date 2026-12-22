@@ -25,6 +25,13 @@ export interface WorkspaceFacts {
   proposals: WorkspaceProposalFact[]
   proposalsTruncated: boolean
   officeConventions?: readonly string[] | null
+  openModels?: readonly OpenModelFact[] | null
+}
+
+export interface OpenModelFact {
+  name: string
+  linked: boolean
+  selected: number
 }
 
 const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
@@ -58,6 +65,13 @@ function audienceLine(conversation: WorkspaceFacts['conversation']): string {
   return `conversation: ${conversation.id} · ${audience}`
 }
 
+function openModelLine({ name, linked, selected }: OpenModelFact): string {
+  const named = `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}"`
+  if (!linked) return `open in the asker's Archicad: ${named}, linked to no project (cad-change \`act: link\` makes it this one's when the asker says so)`
+  const chosen = selected === 0 ? 'nothing selected' : `${selected} element(s) selected, which "this" and "here" mean (cad-read, \`selected: true\`)`
+  return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
+}
+
 export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   const lines = [
     `${WORKSPACE_BLOCK_HEADER} (the workspace as of this turn; the proposal list is the newest ${MAX_WORKSPACE_PROPOSALS})`,
@@ -80,6 +94,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
       )
     }
   }
+  lines.push(...(facts.openModels ?? []).map(openModelLine))
   if (facts.officeConventions && facts.officeConventions.length > 0) lines.push(...facts.officeConventions)
   return lines.join('\n')
 }

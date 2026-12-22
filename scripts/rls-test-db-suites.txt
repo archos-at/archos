@@ -66,6 +66,7 @@ batch              bff/drawing-reviews/repository.integration.spec.ts
 batch              bff/drawing-reviews/revision-changes-repository.integration.spec.ts
 batch              bff/review-meetings/repository.integration.spec.ts
 batch              bff/annotation-photos/repository.integration.spec.ts
+batch              bff/cad/cad.integration.spec.ts
 batch              bff/guest-review/guest-api.integration.spec.ts
 batch              bff/proposals/repository.integration.spec.ts
 batch              bff/agent-api/operation-proposals.integration.spec.ts

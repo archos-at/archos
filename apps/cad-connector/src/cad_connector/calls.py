@@ -1,0 +1,109 @@
+import asyncio
+import json
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import ValidationError
+
+from cad_connector import change_run, command_reads, element_reads, model_image, model_publish, model_show, wire
+from cad_connector.instances import Instance, OpenInstances
+from cad_connector.wire import RESULT_BYTES, CallFailed
+
+log = logging.getLogger(__name__)
+ANSWER_SPARE_SECONDS = 2.0
+
+
+@dataclass(frozen=True)
+class CallContext:
+    instance: Instance
+    ends_at: float
+    send_file: model_publish.SendFile
+
+    def remaining(self) -> float:
+        return max(0.0, self.ends_at - time.monotonic())
+
+
+Handler = Callable[[CallContext, Any], Awaitable[dict]]
+
+
+async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
+    return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
+
+
+KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
+    "overview": (wire.OverviewInput, lambda at, _: element_reads.read_overview(at.instance)),
+    "elements": (wire.ElementsInput, lambda at, wanted: element_reads.read_elements(at.instance, wanted)),
+    "properties": (wire.PropertiesInput, lambda at, wanted: element_reads.read_properties(at.instance, wanted)),
+    "commands": (wire.CommandsInput, lambda at, wanted: command_reads.list_commands(at.instance, wanted)),
+    "command": (wire.CommandInput, lambda at, wanted: command_reads.describe_command(at.instance, wanted)),
+    "call": (wire.CallInput, lambda at, wanted: command_reads.call_command(at.instance, wanted)),
+    "image": (wire.ImageInput, lambda at, wanted: model_image.read_image(at.instance, wanted)),
+    "rehearse": (wire.ChangeInput, _rehearse),
+    "apply": (wire.ApplyInput, lambda at, wanted: change_run.apply(at.instance, wanted, at.remaining)),
+    "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
+    "publish": (
+        wire.PublishInput,
+        lambda at, wanted: model_publish.publish(at.instance, wanted, at.remaining(), at.send_file),
+    ),
+}
+
+
+async def run_call(
+    call: wire.Call, seconds: float, open_instances: OpenInstances, send_file: model_publish.SendFile
+) -> wire.Completed | wire.Failed:
+    started = time.monotonic()
+    try:
+        result = await _run(call, started + seconds - ANSWER_SPARE_SECONDS, open_instances, send_file)
+        outcome: wire.Completed | wire.Failed = wire.Completed(result=result)
+        ended = "completed"
+    except CallFailed as error:
+        outcome, ended = _failed(error), error.code
+    except Exception as error:
+        log.error("A %s call failed in the connector: %s", call.kind, type(error).__name__)
+        changed = "unknown" if call.kind == "apply" else "none"
+        fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
+        outcome, ended = _failed(fault), "internal"
+    log.info("Call %s %s: %s in %.0f ms", call.id, call.kind, ended, (time.monotonic() - started) * 1000)
+    return outcome
+
+
+async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, send_file) -> dict:
+    if ends_at <= time.monotonic():
+        raise CallFailed("timeout", "The deadline had passed when the call arrived. Nothing ran.")
+    if call.kind not in KINDS:
+        raise CallFailed("invalid", f"This connector does not know the call {call.kind}. It may need an update.")
+    model, handler = KINDS[call.kind]
+    try:
+        wanted = model.model_validate(call.input)
+    except ValidationError as error:
+        raise CallFailed("invalid", _explained(error)) from error
+    context = CallContext(open_instances.find(call.instance_id), ends_at, send_file)
+    if call.kind == "apply":
+        await context.instance.confirm_project()
+        return await handler(context, wanted)
+    try:
+        async with asyncio.timeout_at(asyncio.get_running_loop().time() + context.remaining()):
+            await context.instance.confirm_project()
+            return _small_enough(await handler(context, wanted))
+    except TimeoutError as error:
+        raise CallFailed("timeout", "The deadline passed before Archicad was done.") from error
+
+
+def _small_enough(result: dict) -> dict:
+    size = len(json.dumps(result, ensure_ascii=False).encode())
+    if size > RESULT_BYTES:
+        raise command_reads.too_large(size)
+    return result
+
+
+def _explained(error: ValidationError) -> str:
+    found = error.errors(include_input=False, include_url=False)[:5]
+    return "; ".join(f"{'.'.join(map(str, one['loc'])) or 'input'}: {one['msg']}" for one in found)
+
+
+def _failed(error: CallFailed) -> wire.Failed:
+    message = error.message[: wire.MESSAGE_CHARACTERS]
+    return wire.Failed(error=wire.CallError(code=error.code, message=message, changed=error.changed))

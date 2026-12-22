@@ -1,0 +1,25 @@
+import 'server-only'
+import type { output } from 'zod'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { getProjectCad } from './connection-service'
+import { getWork } from './export-service'
+import { getChange, readModel } from './model-service'
+import type { cadReadInputSchema } from './wire'
+
+export function readCad(
+  session: AuthorizedSession,
+  projectId: string,
+  input: output<typeof cadReadInputSchema>,
+  signal: AbortSignal
+): Promise<unknown> {
+  switch (input.view) {
+    case 'status':
+      return getProjectCad(session, projectId)
+    case 'change':
+      return getChange(session, projectId, input.changeId)
+    case 'work':
+      return getWork(session, projectId, input.callId)
+    default:
+      return readModel(session, projectId, input, signal)
+  }
+}

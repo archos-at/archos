@@ -1,0 +1,129 @@
+#include "devkit.hpp"
+
+namespace workspace_panel {
+
+GS::UniString uniText (const std::string& text)
+{
+    return GS::UniString (text.c_str (), CC_UTF8);
+}
+
+std::string utf8Text (const GS::UniString& text)
+{
+    return std::string (text.ToCStr (CC_UTF8).Get ());
+}
+
+#if defined (ServerMainVers_2700)
+
+GSErrCode registerMenu (short menu)
+{
+    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+}
+
+GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
+{
+    return ACAPI_MenuItem_InstallMenuHandler (menu, handler);
+}
+
+static GSErrCode installProjectEventHandler (GSFlags events, APIProjectEventHandlerProc* handler)
+{
+    return ACAPI_ProjectOperation_CatchProjectEvent (events, handler);
+}
+
+static GSErrCode readProject (API_ProjectInfo& project)
+{
+    return ACAPI_ProjectOperation_Project (&project);
+}
+
+static void readFlags (API_MenuItemRef& item, GSFlags& flags)
+{
+    ACAPI_MenuItem_GetMenuItemFlags (&item, &flags);
+}
+
+static void writeFlags (API_MenuItemRef& item, GSFlags& flags)
+{
+    ACAPI_MenuItem_SetMenuItemFlags (&item, &flags);
+}
+
+void turnOffContextMenu (DG::Browser& browser)
+{
+    browser.SetContextMenuMode (DG::BrowserBase::ContextMenuMode::Disabled);
+}
+
+#else
+
+GSErrCode registerMenu (short menu)
+{
+    return ACAPI_Register_Menu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+}
+
+GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
+{
+    return ACAPI_Install_MenuHandler (menu, handler);
+}
+
+static GSErrCode installProjectEventHandler (GSFlags events, APIProjectEventHandlerProc* handler)
+{
+    return ACAPI_Notify_CatchProjectEvent (events, handler);
+}
+
+static GSErrCode readProject (API_ProjectInfo& project)
+{
+    return ACAPI_Environment (APIEnv_ProjectID, &project);
+}
+
+static void readFlags (API_MenuItemRef& item, GSFlags& flags)
+{
+    ACAPI_Interface (APIIo_GetMenuItemFlagsID, &item, &flags);
+}
+
+static void writeFlags (API_MenuItemRef& item, GSFlags& flags)
+{
+    ACAPI_Interface (APIIo_SetMenuItemFlagsID, &item, &flags);
+}
+
+void turnOffContextMenu (DG::Browser& browser)
+{
+    browser.DisableContextMenu ();
+}
+
+#endif
+
+void checkMenuItem (short menu, bool checked)
+{
+    API_MenuItemRef item = {};
+    item.menuResID = menu;
+    item.itemIndex = 1;
+    GSFlags flags = 0;
+    readFlags (item, flags);
+    if (checked) {
+        flags |= API_MenuItemChecked;
+    } else {
+        flags &= ~static_cast<GSFlags> (API_MenuItemChecked);
+    }
+    writeFlags (item, flags);
+}
+
+GSErrCode catchProjectEvents (APIProjectEventHandlerProc* handler)
+{
+    return installProjectEventHandler (APINotify_New | APINotify_NewAndReset | APINotify_Open | APINotify_Save, handler);
+}
+
+std::string currentProject ()
+{
+    API_ProjectInfo project;
+    if (readProject (project) != NoError || project.untitled || project.projectPath == nullptr) {
+        return std::string ();
+    }
+    return utf8Text (*project.projectPath);
+}
+
+bool isDarkMode ()
+{
+#if defined (ServerMainVers_2900)
+    return DG::IsDarkMode ();
+#else
+    return false;
+#endif
+}
+
+}

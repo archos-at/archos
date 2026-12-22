@@ -4,6 +4,7 @@ const PEOPLE = 'people-list `of: organization`'
 const SOURCES: Readonly<Record<string, string>> = {
   annotationId: 'issue-get `view: list`',
   annotationIds: 'issue-get `view: list`',
+  changeId: 'cad-change `act: preview`',
   captureId: 'platform-knowledge-citation-capture',
   conversationId: 'conversation-get `view: list`',
   countryId: 'knowledge-get `view: coverage`',

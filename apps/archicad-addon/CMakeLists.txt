@@ -1,0 +1,73 @@
+cmake_minimum_required (VERSION 3.24)
+project (WorkspacePanel LANGUAGES CXX)
+
+set (AC_VERSION "" CACHE STRING "Archicad version to build the add-on for; empty builds the core and its tests only")
+set (AC_API_DEVKIT_DIR "" CACHE PATH "Support folder of the matching Archicad API DevKit")
+set (ADDON_DEVELOPER_ID "" CACHE STRING "Developer id registered with Graphisoft")
+set (ADDON_LOCAL_ID "" CACHE STRING "Add-on id registered with Graphisoft")
+
+set (CMAKE_CXX_STANDARD 14)
+set (CMAKE_CXX_STANDARD_REQUIRED ON)
+set (CMAKE_CXX_EXTENSIONS OFF)
+set (CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+
+set (REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set (IDENTITY ${REPOSITORY}/packages/brand/identity.json)
+set (CONTRACT ${REPOSITORY}/contracts/cad-addon-pipe.json)
+set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS addon.json ${IDENTITY} ${CONTRACT})
+file (READ addon.json addonJson)
+file (READ ${IDENTITY} identityJson)
+string (JSON PRODUCT_NAME GET "${identityJson}" name)
+string (JSON ADDON_VERSION GET "${addonJson}" version)
+string (JSON DEFAULT_WORKSPACE_URL GET "${addonJson}" defaultWorkspaceUrl)
+
+if (MSVC)
+    add_compile_options (/utf-8 /EHsc /MP)
+    set (STRICT_WARNINGS /W4 /WX /wd4458)
+else ()
+    set (STRICT_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+endif ()
+
+add_library (core STATIC
+    core/connector_messages.cpp
+    core/connector_session.cpp
+    core/json_object.cpp
+    core/line_reader.cpp
+    core/page_watch.cpp
+    core/pages.cpp
+    core/project_watch.cpp
+    core/restart_policy.cpp
+    core/texts.cpp
+    core/workspace_address.cpp
+)
+target_include_directories (core PUBLIC core)
+target_compile_options (core PRIVATE ${STRICT_WARNINGS})
+target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"")
+
+if (WIN32)
+    add_library (platform STATIC
+        platform/windows/child_process.cpp
+        platform/windows/main_thread.cpp
+        platform/windows/system.cpp
+        platform/windows/wide_text.cpp
+    )
+    target_include_directories (platform PUBLIC platform)
+    target_link_libraries (platform PUBLIC core PRIVATE shell32 user32)
+    target_compile_definitions (platform PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+    target_compile_options (platform PRIVATE ${STRICT_WARNINGS})
+endif ()
+
+if (MSVC)
+    foreach (library core platform)
+        target_compile_definitions (${library} PUBLIC _ITERATOR_DEBUG_LEVEL=0)
+    endforeach ()
+endif ()
+
+include (CTest)
+if (BUILD_TESTING)
+    add_subdirectory (tests)
+endif ()
+
+if (AC_VERSION)
+    include (cmake/palette.cmake)
+endif ()

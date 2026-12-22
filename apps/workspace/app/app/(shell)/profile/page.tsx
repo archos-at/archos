@@ -15,9 +15,10 @@ import { getOrgSettings, getOrganizationOverview } from '@/lib/organizations/ser
 import { ProfileControls } from './profile-controls'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
+import { CadConnectionCard } from '@/features/cad'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
-import { isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isCadConnectorEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
@@ -171,6 +172,8 @@ export default async function ProfilePage(): Promise<JSX.Element> {
               guideHref={CONNECT_AGENT_GUIDE_URL}
             />
           )}
+
+          {session.organizationId && isCadConnectorEnabled(session) && <CadConnectionCard />}
 
           <ProfileControls
             authRequired={isAuthRequired()}
