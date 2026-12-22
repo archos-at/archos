@@ -8,7 +8,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import {
   MAX_BUILDING_NAME_LENGTH,
@@ -197,6 +197,7 @@ function ProposalRow({
 
 function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview | null; onAnswer?: () => void }): JSX.Element | null {
   const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
   if (!derivation) return null
   const escapeLevel = derivation.inputs.find((input) => input.key.startsWith('escape_level_m@'))
   const open = derivation.value === null && !derivation.highRise
@@ -204,7 +205,7 @@ function BuildingFacts({ derivation, onAnswer }: { derivation: DerivationReview 
     <span className="flex flex-wrap items-center gap-1.5">
       {escapeLevel && (
         <Badge variant="outline">
-          {t('class.reason.escapeLevel', { value: displayValue(escapeLevel.key, escapeLevel.value) })}
+          {t('class.reason.escapeLevel', { value: displayValue(escapeLevel.key, escapeLevel.value, locale) })}
         </Badge>
       )}
       {derivation.highRise && <Badge variant="secondary">{t('class.highRise')}</Badge>}

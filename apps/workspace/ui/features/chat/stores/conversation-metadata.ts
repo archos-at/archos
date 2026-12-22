@@ -48,7 +48,7 @@ export const createConversationMetadataSlice: StateCreator<
   },
 
   updateConversationTitle: (conversationId: string, title: string) => {
-    changeConversation(conversationId, (conversation) => ({ ...named(conversation, title), updatedAt: new Date() }), 'updateConversationTitle')
+    changeConversation(conversationId, (conversation) => named(conversation, title), 'updateConversationTitle')
     syncTitle(conversationId, title)
   },
 

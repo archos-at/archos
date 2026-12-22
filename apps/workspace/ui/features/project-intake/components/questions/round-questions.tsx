@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { QuestionControl } from '@/features/projects/components/intake-question-field'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations, type Locale } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
 import { isIntakeAnswerProvided } from '@/lib/project-profile/intake-conditions'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
@@ -101,6 +101,7 @@ function UnreadableSources({ sources }: { sources: NonNullable<Need['unreadable'
 
 export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Need }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const documentsOf = useSourceDocuments()
   const documents = documentsOf(need)
   const ask = documents ? t('handIn.ask', { documents, purpose: props.position.why }) : null
@@ -124,7 +125,7 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
         submitting,
         onSubmit: () =>
           submit(async () => {
-            if (await onDecide([{ key: need.key, action: 'answer', value: draft }])) onDone(displayValue(need.key, draft))
+            if (await onDecide([{ key: need.key, action: 'answer', value: draft }])) onDone(displayValue(need.key, draft, locale))
           }),
         skipLabel: t('card.unknown'),
         skipBusyLabel: t('card.unknownBusy'),
@@ -163,6 +164,7 @@ export function RequestQuestion({
   ...props
 }: RoundQuestionProps & { request: DocumentRequest }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const [drafts, setDrafts] = useState<Readonly<Record<string, ProjectPrimitiveValue>>>({})
   const [submitting, submit] = usePressed()
   const [skipping, skip] = usePressed()
@@ -189,7 +191,7 @@ export function RequestQuestion({
           submit(async () => {
             const ok = await onDecide(given.map((need) => ({ key: need.key, action: 'answer', value: draftOf(need) })))
             if (ok && given.length === needs.length) {
-              onDone(given.map((need) => displayValue(need.key, draftOf(need))).join(' · '))
+              onDone(given.map((need) => displayValue(need.key, draftOf(need), locale)).join(' · '))
             }
           }),
         skipLabel: t('card.unknown'),
@@ -241,12 +243,12 @@ interface ContradictionOption {
   alternativeIndex?: number
 }
 
-function optionsOf(item: Suggestion): ContradictionOption[] {
+function optionsOf(item: Suggestion, locale: Locale): ContradictionOption[] {
   return [
     { id: 'current', display: item.display, evidence: item.evidence },
     ...item.alternatives.map((alternative, alternativeIndex) => ({
       id: String(alternativeIndex),
-      display: displayValue(item.key, alternative.value),
+      display: displayValue(item.key, alternative.value, locale),
       evidence: alternative.evidence,
       alternativeIndex,
     })),
@@ -255,8 +257,9 @@ function optionsOf(item: Suggestion): ContradictionOption[] {
 
 export function useContradictionTitle(): (item: Suggestion) => string {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   return (item) => {
-    const values = optionsOf(item).map((option) => option.display)
+    const values = optionsOf(item, locale).map((option) => option.display)
     const last = values.pop() ?? ''
     const choice = values.length > 0 ? `${values.join(', ')} ${t('or')} ${last}` : last
     return t('contradiction.title', { label: item.label, values: choice })
@@ -268,8 +271,9 @@ export function ContradictionQuestion({
   ...props
 }: RoundQuestionProps & { item: Suggestion }): JSX.Element {
   const t = useTranslations(intakeQuestionsStepCopy)
+  const { locale } = useLocale()
   const title = useContradictionTitle()
-  const options = optionsOf(item)
+  const options = optionsOf(item, locale)
   const [picked, setPicked] = useState<string>('')
   const [submitting, submit] = usePressed()
   const { onDecide, onDone, onPutOff } = props

@@ -114,6 +114,7 @@ describe('useUploadDecision — Fassungen across names', () => {
     name,
     candidates: ids.map((id) => ({ id, filename: `${id}.pdf`, displayName: null, label: `Index ${id.toUpperCase()}` })),
     newer: true,
+    higherIndex: true,
     unambiguous: ids.length === 1,
   })
   const base = { documents: [] as never[], folders: [], currentFolderId: null }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
-import type { FileItem, FolderItem } from '../file-types'
+import type { FolderItem } from '../file-types'
 import { useFolderTree } from './use-folder-tree'
 
 const toastSuccess = vi.fn()
@@ -24,9 +24,9 @@ describe.each([
   const onSelectFolder = vi.fn()
   const calls: Array<{ method: string; path: string; body: unknown }> = []
 
-  const render = (files: readonly FileItem[] = []) =>
+  const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files, selectedFolderId: null, onSelectFolder, reloadFiles })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder, reloadFiles })
     )
 
   const record = async (request: Request) => {
@@ -253,8 +253,7 @@ describe.each([
   })
 
   it('asks before deleting, and says the documents are re-filed rather than deleted', async () => {
-    const inside = { id: 'd-1', folderId: 'f-1' } as FileItem
-    const { result } = render([inside])
+    const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
     const { question, removed } = await removeAnswering(result, 'f-1', true)
@@ -298,7 +297,7 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
   const reloadFiles = vi.fn().mockResolvedValue(undefined)
   const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files: [], selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
     )
 
   beforeEach(() => {

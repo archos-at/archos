@@ -12,6 +12,9 @@ import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
 import { withUnreadableSources } from './source-documents'
+import { getLocale } from '@/i18n/server'
+import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -109,7 +112,7 @@ export function unreadDocuments(documents: readonly ExtractableDocument[], read:
   return documents.filter((document) => !seen.has(`${document.documentId}\u0000${contentKeyOf(document)}`))
 }
 
-const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>): Need[] => computeNeeds(profile, definition, { mode: row.mode, dismissed: row.dismissed, records })
+const needsOf = (profile: ProjectProfile, row: ProjectIntakeRow, records: Awaited<ReturnType<typeof readSetupRecords>>, asked: ProjectIntakeDefinition = definition): Need[] => computeNeeds(profile, asked, { mode: row.mode, dismissed: row.dismissed, records })
 
 async function holds(
   session: AuthorizedSession,
@@ -177,9 +180,10 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
   ])
   const unread = unreadDocuments(documents, row.documentsRead)
+  const shown = intakeDefinitionIn(await getLocale())
   return buildIntakeView({
-    row, profile, definition, applicableLaw,
-    needs: withUnreadableSources(needsOf(profile, row, records), documents), records,
+    row, profile, definition: shown, applicableLaw,
+    needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
     readingDocuments: { readable: documents, unread },
     canDecide,

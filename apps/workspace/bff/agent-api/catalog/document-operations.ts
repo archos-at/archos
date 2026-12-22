@@ -131,7 +131,7 @@ export const documentFind = mergeOperations({
     'Read-only lookups beside workspace-search. With `names` on one `shelf`, `mode`: `name` resolves exact file names to listing rows (a name without a ' +
     'match is absent); `name-match` says which names the shelf already holds, with id, size and content hash, before ' +
     'files are added; `revision-candidates` lists the documents each new file could be the next revision of (link one ' +
-    'with document-revision-change). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
+    'with document-revision-change; ask the person first unless it is `unambiguous`). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
     'project the person may read, grouped by project and document. `suggest` completes one workspace-search filter ' +
     'from the values the documents hold; `export` gives the documents a workspace-search question finds as a drawing ' +
     'register file (`format`: csv or xlsx). Search by meaning or content with workspace-search.',

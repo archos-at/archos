@@ -118,6 +118,17 @@ describe('FileBrowserPane — folder drill-down', () => {
     onDeleteFolder: vi.fn(async () => true),
   })
 
+  it.each(['cards', 'list'] as const)('shows no count in the %s view of a paged shelf before it has been counted, then the counted one', (view) => {
+    const paged = { view, folderNav: folderNav(null), paging: { hasMore: false, loading: false, failed: false, onLoadMore: vi.fn() } }
+    const { rerender } = renderPane(paged)
+    expect(screen.getByRole('button', { name: 'Open folder “Pläne”' })).toBeInTheDocument()
+    expect(screen.queryByText(/\d+ items?/)).not.toBeInTheDocument()
+
+    rerender(<Harness {...paged} folderStats={{ counts: new Map([['root-1', 7]]), tallies: new Map() }} />)
+    expect(screen.getAllByText(/7 items/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/0 items/).length).toBeGreaterThan(0)
+  })
+
   it('renders the current level’s folders as cards (only), and clicking one drills in', async () => {
     const user = userEvent.setup()
     const onNavigate = vi.fn()

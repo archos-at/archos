@@ -59,7 +59,8 @@ export function SearchWorkspace({ surface, leading, currentUserId, autoFocus = f
   const results = useSearchResults(scope, body, onAnswered)
   useOpenedHitCapture(tracker, results.sections)
   const onRemoveFailed = useCallback(() => toast.error(t('saved.deleteFailed')), [t])
-  const saved = useSavedSearches({ onRemoveFailed })
+  const onUndoFailed = useCallback(() => toast.error(t('saved.undoFailed')), [t])
+  const saved = useSavedSearches({ onRemoveFailed, onUndoFailed })
   const facets = results.response?.facets
   const projectName = useCallback((id: string) => facets?.project?.find((facet) => facet.value === id)?.label ?? null, [facets])
   const suggestedName = useSuggestedSearchName(state, projectName)

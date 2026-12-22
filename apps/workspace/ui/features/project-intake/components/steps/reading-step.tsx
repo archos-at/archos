@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowRight, RefreshCw } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -112,17 +112,17 @@ export function ReadingStep({
       {phase === 'waiting' ? (
         <StepFooter
           primary={
-            <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={() => onGoTo('filing')}>
-              <ArrowLeft aria-hidden />
-              {t('toFiling')}
-            </Button>
+            onNext && (
+              <Button data-attr="intake-next" type="button" className={PRIMARY_ACTION_CLASS} onClick={onNext}>
+                {t('withoutDocuments')}
+                <ArrowRight aria-hidden />
+              </Button>
+            )
           }
           aside={
-            onNext && (
-              <button data-attr="intake-next" type="button" className={ASIDE_ACTION_CLASS} onClick={onNext}>
-                {t('withoutDocuments')}
-              </button>
-            )
+            <button type="button" className={ASIDE_ACTION_CLASS} onClick={() => onGoTo('filing')}>
+              {t('toFiling')}
+            </button>
           }
         />
       ) : phase === 'failed' && canDecide ? (

@@ -748,6 +748,10 @@
     "de": "Eine aus einem Projektdokument erstellte Datei kann mit einer kurzen Notiz zu den Änderungen als nächste Fassung abgelegt werden. Einen Entwurf, den Sie nicht mehr benötigen, können Sie aus dem Chat löschen."
   },
   {
+    "en": "A file name keeps enough room in the list to tell two plans apart, also on a phone, in search and beside open marks or a filing suggestion.",
+    "de": "In der Liste bleibt genug Platz für den Dateinamen, damit Sie zwei Pläne unterscheiden können – auch am Handy, in der Suche und neben offenen Markierungen oder einem Ablagevorschlag."
+  },
+  {
     "en": "A file named with a split term („Gehalts-Abrechnung“) or with invisible characters is now stopped by the name check too.",
     "de": "Eine Datei mit einem durch Bindestrich getrennten Begriff („Gehalts-Abrechnung“) oder unsichtbaren Zeichen im Namen wird jetzt ebenfalls von der Namensprüfung blockiert."
   },
@@ -774,6 +778,10 @@
   {
     "en": "A file that Piloti cannot load now fails, with a reason that says so.",
     "de": "Eine Datei, die Piloti nicht laden kann, schlägt jetzt mit einer Begründung fehl, die genau das benennt."
+  },
+  {
+    "en": "A file that already lies in the suggested folder no longer shows the suggestion to file it there.",
+    "de": "Für eine Datei, die bereits im vorgeschlagenen Ordner liegt, wird der Ablagevorschlag nicht mehr angezeigt."
   },
   {
     "en": "A file that cannot be read for a lasting reason, such as an encrypted or empty PDF, is no longer read again on every „Erneut lesen“ or rescan, only once its bytes change or Piloti's reader improves. A failure of the moment, like a timeout, can still be retried right away.",
@@ -978,6 +986,10 @@
   {
     "en": "A folder now has „Link kopieren“ and „In neuem Tab öffnen“ in its menu, as a file does, and a middle click on a folder or a step of the folder path opens it in a new tab.",
     "de": "Ein Ordner bietet im Menü jetzt wie eine Datei „Link kopieren“ und „In neuem Tab öffnen“. Mit einem Mittelklick auf einen Ordner oder einen Eintrag im Ordnerpfad öffnen Sie ihn in einem neuen Tab."
+  },
+  {
+    "en": "A folder shows its number only once it has been counted, not 0 before that.",
+    "de": "Ein Ordner zeigt seine Nummer erst an, wenn er gezählt wurde, und nicht schon vorher als 0."
   },
   {
     "en": "A folder spelled once with an umlaut and once without, such as Pläne and Plaene, is now listed and searched with all its files.",
@@ -3508,6 +3520,10 @@
     "de": "Beim Schließen der Prüfansicht bleibt Ihre Position erhalten: Die Vorschau öffnet sich auf der zuletzt gelesenen Seite, und die Prüfung läuft auch mit vielen Kolleginnen und Kollegen und Hunderten von Anmerkungen reibungslos weiter."
   },
   {
+    "en": "Closing the annotation brings back the view you had before, unless you moved the plan yourself. The reply field has a line of its own on a phone.",
+    "de": "Beim Schließen der Anmerkung wird die vorherige Ansicht wiederhergestellt, es sei denn, Sie haben den Plan selbst verschoben. Das Antwortfeld hat auf dem Smartphone eine eigene Zeile."
+  },
+  {
     "en": "Closing the file preview beside the chat no longer makes the chat jump sideways: the preview glides out and the chat widens with it, just as it narrows when the preview opens.",
     "de": "Wenn Sie die Dateivorschau neben dem Chat schließen, verschiebt sich der Chat nicht mehr seitlich: Die Vorschau gleitet heraus und der Chat wird dabei breiter – genauso, wie er beim Öffnen der Vorschau schmaler wird."
   },
@@ -4174,6 +4190,10 @@
   {
     "en": "Every folder shows its subfolders first and its files after them. The list view keeps the size and date columns on a laptop screen, and on a phone each row shows them under the name.",
     "de": "Jeder Ordner zeigt zuerst seine Unterordner und danach seine Dateien. In der Listenansicht bleiben die Spalten für Größe und Datum auch auf einem Laptop-Bildschirm sichtbar. Auf dem Smartphone werden sie in jeder Zeile unter dem Namen angezeigt."
+  },
+  {
+    "en": "Every message that offers to undo something now stays for ten seconds, and longer while you point at it or have it in focus.",
+    "de": "Jede Meldung, mit der Sie etwas rückgängig machen können, bleibt jetzt zehn Sekunden lang sichtbar – und länger, solange Sie mit dem Mauszeiger darauf zeigen oder sie im Fokus ist."
   },
   {
     "en": "Every note the assistant saves while answering now appears under that answer, with who can read it and \"Entfernen\" to take it back on the spot. Notes on your own shelf are shown there to you alone.",
@@ -5432,6 +5452,10 @@
     "de": "Auf dem Smartphone passen die Orte in Files in eine Zeile, und E-Mail-Adresse und Export befinden sich in einem Menü neben dem Projektnamen."
   },
   {
+    "en": "On a phone the plan keeps its size while you read or answer an annotation, and the pin stays in view above the card. Before, the keyboard could shrink the plan to a few millimetres.",
+    "de": "Auf dem Smartphone behält der Plan seine Größe, während Sie eine Anmerkung lesen oder beantworten, und der Pin bleibt oberhalb der Karte im Blick. Bisher konnte die Tastatur den Plan auf wenige Millimeter verkleinern."
+  },
+  {
     "en": "On a phone the project list opens as a launcher with recent projects to swipe through, search also finds a project by its address, municipality or client, and the project wizard starts with its first question.",
     "de": "Auf dem Smartphone öffnet sich die Projektliste als Startansicht mit zuletzt verwendeten Projekten zum Durchwischen; die Suche findet Projekte auch über Adresse, Gemeinde oder Auftraggeber, und der Projektassistent beginnt mit seiner ersten Frage."
   },
@@ -6550,6 +6574,10 @@
   {
     "en": "Search inside a project puts that project's hits first and still finds everything in the office.",
     "de": "Die Suche innerhalb eines Projekts zeigt dessen Treffer zuerst an und findet weiterhin alles im Büro."
+  },
+  {
+    "en": "Search now also finds a chat by what was written in it and shows the line that matched. Renaming a chat no longer moves it to the top of the list.",
+    "de": "Die Suche findet jetzt auch Chats anhand ihres Inhalts und zeigt die passende Zeile an. Beim Umbenennen eines Chats wird dieser nicht mehr an den Anfang der Liste verschoben."
   },
   {
     "en": "Search reported documents as not read although they were. It now says which details are still missing.",
@@ -7992,6 +8020,10 @@
     "de": "Der Hinweis unter dem Nachrichtenfeld zeigt jetzt, welche anderen Projekte einen Chat gerade einschränken. Bisher wurde ein Projekt auch nach dem Schließen weiterhin angezeigt, und ein eingeschränkter Ordner eines geschlossenen Projekts wurde nicht berücksichtigt."
   },
   {
+    "en": "The number at a folder no longer counts older versions that the list hides.",
+    "de": "Die Zahl bei einem Ordner zählt ältere Versionen, die in der Liste ausgeblendet sind, nicht mehr mit."
+  },
+  {
     "en": "The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so you can go through a folder's plans one after the other.",
     "de": "Die geöffnete Datei zeigt in der Kopfzeile „Vorherige Datei“ und „Nächste Datei“ an, sodass Sie die Pläne eines Ordners nacheinander durchgehen können."
   },
@@ -8588,6 +8620,10 @@
     "de": "Unter „Belegt durch“ erscheint jede Quelle jetzt genau einmal, mit ihrer Fundstelle. Bisher konnte dieselbe Quelle zweimal auftauchen, einmal davon als Chip ohne Ziel."
   },
   {
+    "en": "Undo also works after you switched to another tab or left the page: an archived entry, a resolved point and a deleted saved search come back. Where a decision cannot be taken back any more, the message goes away.",
+    "de": "Rückgängig funktioniert auch, nachdem Sie zu einem anderen Tab gewechselt oder die Seite verlassen haben: Ein archivierter Eintrag, ein erledigter Punkt und eine gelöschte gespeicherte Suche werden wiederhergestellt. Wenn eine Entscheidung nicht mehr rückgängig gemacht werden kann, verschwindet die Meldung."
+  },
+  {
     "en": "Undoing a move no longer takes a file away from the folder a colleague has moved it to in the meantime. It stays there, and a message says so.",
     "de": "Wenn Sie eine Verschiebung rückgängig machen, wird eine Datei nicht mehr aus dem Ordner entfernt, in den ein Kollege sie inzwischen verschoben hat. Sie bleibt dort, und eine Meldung informiert Sie darüber."
   },
@@ -8986,6 +9022,10 @@
   {
     "en": "When a reference's page number differs from the page in the PDF, as it often does after a cover sheet, the quoted passage is now also searched for on the neighbouring pages. If it cannot be found, the window says so.",
     "de": "Wenn die Seitenzahl einer Fundstelle von der Seite in der PDF abweicht, wie es oft nach einem Deckblatt vorkommt, wird die zitierte Passage jetzt auch auf den Nachbarseiten gesucht. Lässt sie sich nicht finden, zeigt das Fenster einen Hinweis."
+  },
+  {
+    "en": "When a resolved point is reopened, it returns to the inbox of those it was waiting on.",
+    "de": "Wird ein erledigter Punkt wieder geöffnet, erscheint er wieder im Posteingang der Personen, auf deren Rückmeldung er gewartet hat."
   },
   {
     "en": "When a rule exists in more than one edition, the assistant now finds the passage of the edition that applies at your project's site first, so its answer cites that edition. An older or newer edition is still found when you ask about it.",
@@ -9560,6 +9600,10 @@
     "de": "Wenn Sie eine Datei hochladen, die in einen anderen Ordner gehört, schlägt Piloti diesen Ordner mit einem kleinen Chip auf der Datei vor. Über eine Leiste oberhalb des Ordners können Sie mehrere Dateien gemeinsam in einen Ordner verschieben. Es wird nichts verschoben, bevor Sie bestätigen. Der Vorschlag zeigt zuerst an, wohin die Dateien verschoben werden und warum."
   },
   {
+    "en": "When you upload a file whose name differs from an existing one only by its date, such as the minutes of the next meeting, ARCHOS no longer ticks it as a new revision. It still offers it, and you decide.",
+    "de": "Wenn Sie eine Datei hochladen, deren Name sich von einer bestehenden Datei nur durch das Datum unterscheidet, etwa das Protokoll der nächsten Sitzung, kennzeichnet ARCHOS sie nicht mehr automatisch als neue Revision. ARCHOS bietet sie weiterhin an, und Sie entscheiden."
+  },
+  {
     "en": "When you upload a new revision of a file, the document now says that Piloti still answers from the previous revision until the new one has been read, and keeps saying so if reading it fails. Before, it claimed the new revision answered as soon as it was uploaded.",
     "de": "Wenn Sie eine neue Revision einer Datei hochladen, weist das Dokument jetzt darauf hin, dass Piloti weiterhin auf Grundlage der vorherigen Revision antwortet, bis die neue eingelesen wurde, und zeigt diesen Hinweis auch an, wenn das Einlesen fehlschlägt. Zuvor hieß es, Piloti antworte direkt nach dem Upload bereits auf Grundlage der neuen Revision."
   },
@@ -9802,6 +9846,10 @@
   {
     "en": "Why \"Wie vorgeschlagen ablegen\" is unavailable for a selection is written out under the selection, instead of behind a small info icon.",
     "de": "Der Grund, warum „Wie vorgeschlagen ablegen“ für eine Auswahl nicht verfügbar ist, wird unter der Auswahl ausgeschrieben statt hinter einem kleinen Info-Symbol angezeigt."
+  },
+  {
+    "en": "With English as your language, the project setup now asks its questions in English. A new project starts with your office’s country, and you can continue the setup without documents in one click.",
+    "de": "Wenn Englisch als Sprache eingestellt ist, stellt die Projekteinrichtung ihre Fragen jetzt auf Englisch. Bei einem neuen Projekt ist zunächst das Land Ihres Büros ausgewählt, und Sie können die Einrichtung mit einem Klick ohne Dokumente fortsetzen."
   },
   {
     "en": "With a file open beside the list, the up and down arrow keys show the next or previous file.",

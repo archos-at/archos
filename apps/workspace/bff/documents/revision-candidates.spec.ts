@@ -72,6 +72,7 @@ describe('revisionCandidatesOnShelf', () => {
           },
         ],
         newer: true,
+        higherIndex: true,
         unambiguous: true,
       },
     ])
@@ -122,6 +123,16 @@ describe('revisionCandidatesOnShelf', () => {
       ['EG_Grundriss_Index_D.pdf', 'b'],
       ['Schnitt_AA_Index_2.pdf', 's'],
     ])
+  })
+})
+
+describe('a name that differs by its date only', () => {
+  it('is offered to the dialog and to the agent, never as the unambiguous successor', async () => {
+    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('july', 'Protokoll_2026-07-08.pdf')])
+
+    const [offer] = await ask(['Protokoll_2026-08-12.pdf'])
+    expect(offer).toMatchObject({ newer: true, higherIndex: false, unambiguous: false })
+    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['july'])
   })
 })
 

@@ -7,7 +7,7 @@ import type { AnnotationView, MarkMention } from '@/lib/annotations/types'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import type { ComposerSend } from '@/features/documents/review-links'
-import { useUndoableArchive } from './use-undoable-archive'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
 
 export interface InboxMarkClient {
   reply: typeof replyToAnnotation

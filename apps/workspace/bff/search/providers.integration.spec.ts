@@ -183,6 +183,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     )
   }
 
+  const message = async (conversationId: string, role: string, content: string, writer = READER) => {
+    await withTenant({ organizationId: ORG, userId: writer }, () =>
+      db.execute(sql`
+        insert into messages (conversation_id, organization_id, role, content)
+        values (${conversationId}, ${ORG}, ${role}, ${content})`)
+    )
+  }
+
   const titles = (hits: ReadonlyArray<{ title: string }>) => hits.map((hit) => hit.title).sort()
 
   beforeAll(async () => {
@@ -272,8 +280,12 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     })
     await conversation(`s_sp_legacy_${STAMP}`, { title: 'Fluchtweg alte Startseite', projectId: null })
     await conversation(`s_sp_tagged_${STAMP}`, { title: 'Stiegenhaus', tags: ['fire_safety'] })
+    await message(`s_sp_tagged_${STAMP}`, 'user', 'Wie hoch ist die Parapethöhe?')
+    await message(`s_sp_tagged_${STAMP}`, 'assistant', 'Die Parapethöhe beträgt 85 cm.')
+    await message(`s_sp_private_${STAMP}`, 'user', 'Parapethöhe im Bad', OTHER)
     const withheld = `s_sp_withheld_${STAMP}`
     await conversation(withheld, { title: 'Fluchtweg Personalakte' })
+    await message(withheld, 'user', 'Parapethöhe laut Akte')
     await inOrg(() =>
       db.execute(sql`
         insert into conversation_restricted_folders (organization_id, conversation_id, folder_id)
@@ -403,6 +415,14 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       expect(found.total).toBe(3)
       const tagged = await providers.searchConversations(session, reach, 'Brandschutz', page)
       expect(titles(tagged.hits)).toEqual(['Stiegenhaus'])
+    })
+
+    it('finds a chat by what was written in it, and quotes the message', async () => {
+      const found = await providers.searchConversations(session, reach, 'Parapethöhe', page)
+      expect(found.hits.map((hit) => [hit.title, hit.excerpt])).toEqual([
+        ['Stiegenhaus', 'Die Parapethöhe beträgt 85 cm.'],
+      ])
+      expect((await providers.searchConversations(session, reach, 'Pa', page)).hits).toEqual([])
     })
 
     it('does not find another person’s private conversation', async () => {

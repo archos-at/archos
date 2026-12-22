@@ -357,6 +357,41 @@ describe('InboxWorkspace', () => {
     expect(marks.update).not.toHaveBeenCalled()
   })
 
+  const pressUndo = (): void => {
+    const { action } = vi.mocked(toast).mock.calls.at(-1)?.[1] ?? {}
+    if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('the toast offers no undo')
+    act(() => action.onClick(new MouseEvent('click') as never))
+  }
+  const hideTab = async (): Promise<void> => {
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+    hidden.mockRestore()
+  }
+
+  test('„Undo“ reopens a mark already resolved because the tab was hidden, though its entry has left the list', async () => {
+    const marks = markClient()
+    serve('requests', [onDocument('x', 'doc-1')])
+    const view = render(<InboxWorkspace markClient={marks} />)
+    await userEvent.click(await screen.findByTestId('inbox-opened-done'))
+    await hideTab()
+    expect(marks.update).toHaveBeenCalledTimes(1)
+    serve('requests', [])
+    view.rerender(<InboxWorkspace markClient={marks} />)
+    pressUndo()
+    await waitFor(() => expect(marks.update).toHaveBeenLastCalledWith('doc-1', 'mark-x', { status: 'open', expectedStatus: 'resolved' }))
+  })
+
+  test('„Undo“ takes an entry out of the archive again after the page was left', async () => {
+    const list = serve('requests', [onDocument('x', 'doc-1')])
+    const view = render(<InboxWorkspace markClient={markClient()} />)
+    await screen.findByTestId('inbox-opened-done')
+    await userEvent.keyboard('e')
+    view.unmount()
+    expect(list.archive).toHaveBeenCalledWith('x')
+    pressUndo()
+    await waitFor(() => expect(list.unarchive).toHaveBeenCalledWith('x'))
+  })
+
   test('an answered question of the agent leaves „Waiting on you“, and the next entry opens', async () => {
     followTheUrl()
     page.search = 'item=ask'

@@ -113,6 +113,7 @@ export async function revisionCandidatesOnShelf(
           label,
         })),
         newer: candidate.newer,
+        higherIndex: candidate.higherIndex,
         unambiguous: candidate.unambiguous,
       })
     }

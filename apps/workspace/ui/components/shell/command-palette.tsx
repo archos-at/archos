@@ -354,6 +354,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             onKeyDown={onFieldKeyDown}
             busy={searching || heldEnter !== null}
             placeholder={t('placeholder')}
+            aria-label={t('placeholder')}
             className="pointer-coarse:text-base outline-none!"
             enterKeyHint="search"
             autoCapitalize="off"

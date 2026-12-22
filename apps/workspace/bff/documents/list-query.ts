@@ -58,7 +58,12 @@ export const documentListQuerySchema = documentListFilterSchema.extend({
     .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-get `view: list`.'),
 })
 
-export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true })
+export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true }).extend({
+  includeOlder: z
+    .literal('true')
+    .optional()
+    .describe('Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.'),
+})
 
 export type DocumentSummaryFilter = z.infer<typeof documentSummaryFilterSchema>
 

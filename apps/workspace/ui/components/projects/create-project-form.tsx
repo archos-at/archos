@@ -14,7 +14,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { MonthInput } from '@/components/ui/month-input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
-import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf, type SitePlace } from './site-place-fields'
+import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
 import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
 import { createProject } from '@/app/app/(shell)/projects/actions'
@@ -48,7 +48,7 @@ type AbschlussProblem = ReturnType<typeof closingProblem>
 export interface CreateProjectFormProps {
   onCancel?: () => void
   addressClients?: Pick<AddressFieldProps, 'client' | 'sameAddressClient' | 'siteClient'>
-  initial?: { name?: string; address?: string; description?: string }
+  initial?: { name?: string; address?: string; description?: string; country?: string | null }
 }
 
 const SERVER_REASONS: Readonly<Record<string, Exclude<AbschlussProblem, null>>> = {
@@ -104,7 +104,7 @@ export function CreateProjectForm({
     defaultValues: {
       name: initial?.name ?? '',
       address: { text: initial?.address ?? '', place: null, site: null } as AddressValue,
-      site: EMPTY_SITE_PLACE as SitePlace,
+      site: initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE,
       description: initial?.description ?? '',
       state: 'active' as CreateProjectState,
       outcome: '' as ProjectOutcome | '',

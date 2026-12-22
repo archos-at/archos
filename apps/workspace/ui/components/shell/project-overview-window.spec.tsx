@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { makeProject } from '@/test-utils/db-fixtures'
 import { toOverviewProject } from '@/lib/projects/overview-project'
 import { AppShellChrome } from './app-shell-chrome'
+import { FIRST_PLACE } from './landing'
 import { openProjectOverview, overviewLinkClick, useProjectOverview } from './project-overview-entry'
 
 let pathname = '/app/projects/p1/files'
@@ -70,6 +71,7 @@ beforeEach(() => {
   mounts = 0
   push.mockClear()
   replace.mockClear()
+  document.cookie = 'last_place=; path=/app; max-age=0'
   window.history.replaceState(null, '', '/app/projects/p1/files')
 })
 
@@ -153,6 +155,15 @@ describe('the project overview is a window of the shell, as search is', () => {
     render(shell())
     await screen.findByTestId('project-overview')
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/app'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(FIRST_PLACE))
+  })
+
+  test('closing it on its own page goes back to the project last worked in', async () => {
+    document.cookie = `last_place=${encodeURIComponent('/app/projects/p1/files')}; path=/app`
+    pathname = '/app/projects'
+    render(shell())
+    await screen.findByTestId('project-overview')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects/p1/chat?new=1'))
   })
 })

@@ -8137,6 +8137,16 @@
             }
           },
           {
+            "name": "includeOlder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.",
+              "const": "true"
+            },
+            "description": "Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one."
+          },
+          {
             "name": "scope",
             "in": "query",
             "required": false,
@@ -12537,10 +12547,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Project folders only: adds `documentCount` (filed directly in it) per folder.",
+              "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder.",
               "const": "true"
             },
-            "description": "Project folders only: adds `documentCount` (filed directly in it) per folder."
+            "description": "Project folders only: adds `documentCount` per folder: the documents filed directly in it, without versions replaced by another in the same folder."
           },
           {
             "name": "limit",
@@ -18123,7 +18133,7 @@
       "post": {
         "operationId": "document-revision-candidates",
         "summary": "Find documents a new file could replace",
-        "description": "For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.",
+        "description": "For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. `unambiguous` is true only for a higher index in the name and one candidate; otherwise, as with a newer date alone, ask the person before linking. Read-only; feeds document-revision-change `act: link`.",
         "tags": [
           "review"
         ],

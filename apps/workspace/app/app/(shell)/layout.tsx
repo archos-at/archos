@@ -39,6 +39,7 @@ export default async function AppShellLayout({
       phoneMenuMark={<PhoneMenuMark canAccessInbox={chrome.navFlags.canAccessInbox} />}
       user={chrome.user}
       organizationName={chrome.organizationName}
+      officeCountry={chrome.officeCountry}
       authRequired={chrome.authRequired}
       organizations={chrome.organizations}
       canManageOrganization={chrome.navFlags.canManageOrganization}

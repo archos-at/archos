@@ -481,6 +481,7 @@ describe('OfficeShelfWorkspace — a file the Archiv already holds', () => {
               name,
               candidates: [{ id: OLDER, filename: 'Gutachten_Index_B.pdf', displayName: null, label: 'Index B' }],
               newer: true,
+              higherIndex: true,
               unambiguous: true,
             })),
           })

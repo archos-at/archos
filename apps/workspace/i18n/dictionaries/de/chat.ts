@@ -1716,7 +1716,7 @@ export const chat: typeof en.chat = {
           officeShelf: 'Sichtet Unterlagen aus der Bürobibliothek …',
           project: 'Sichtet Unterlagen aus dem Projekt …',
           session: 'Sichtet Unterlagen aus diesem Chat …',
-          several: 'Sichtet Ihre Unterlagen …',
+          several: 'Durchsucht Ihre Unterlagen …',
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {
@@ -2101,7 +2101,7 @@ export const chat: typeof en.chat = {
     },
   },
   connection: {
-    restoring: 'Verbindung wird wiederhergestellt …',
+    restoring: 'Verbindung wird hergestellt …',
     unsaved: 'Noch nicht gespeichert, nur hier zu sehen.',
     chatDeleted: 'Dieser Chat wurde gelöscht.',
     messageLost: 'Eine Nachricht konnte nicht gespeichert werden.',
@@ -2151,7 +2151,7 @@ export const chat: typeof en.chat = {
     },
     responseFailed: {
       title: 'Antwort fehlgeschlagen',
-      message: 'Beim Erstellen einer Antwort ist beim Assistenten ein Fehler aufgetreten.',
+      message: '{productName} konnte die Antwort wegen eines Fehlers nicht fertig schreiben. Bitte senden Sie die Frage erneut.',
     },
     responseInterrupted: {
       title: 'Antwort unterbrochen',
@@ -2170,7 +2170,7 @@ export const chat: typeof en.chat = {
     workflowError: {
       title: 'Anfrage fehlgeschlagen',
       message:
-        'Beim Bearbeiten Ihrer Anfrage ist beim Assistenten ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut.',
+        'Beim Bearbeiten Ihrer Frage ist bei {productName} ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut.',
     },
     unknown: {
       title: 'Etwas ist schiefgelaufen',

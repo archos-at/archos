@@ -25,6 +25,7 @@ export interface ProjectOverviewProps {
   projects: OverviewProject[]
   viewerActivity?: Record<string, string>
   autoOpenCreate?: boolean
+  officeCountry?: string | null
   closeAction?: ReactNode
   /** What scrolls with the projects under the standing title and search (the office's „Kürzlich gelöscht“). */
   after?: ReactNode
@@ -36,6 +37,7 @@ export function ProjectOverview({
   projects,
   viewerActivity = {},
   autoOpenCreate = false,
+  officeCountry,
   closeAction,
   after,
 }: ProjectOverviewProps): JSX.Element {
@@ -64,7 +66,7 @@ export function ProjectOverview({
         >
           <h1 className={cn('grow text-balance', PAGE_TITLE_CLASS)}>{t('portfolio.title')}</h1>
           <div className="order-last shrink-0 sm:order-none">
-            <CreateProjectDialog defaultOpen={autoOpenCreate} />
+            <CreateProjectDialog defaultOpen={autoOpenCreate} initial={{ country: officeCountry }} />
           </div>
           {closeAction}
         </header>
