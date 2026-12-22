@@ -32,6 +32,33 @@ function compareRows(a: CadChangeRow, b: CadChangeRow): number {
   return byName.compare(a.elementId, b.elementId)
 }
 
+export interface ValueStep {
+  key: string
+  before: unknown
+  after: unknown
+  rows: CadChangeRow[]
+}
+
+const LISTED_STEPS = 6
+
+/** Rows with the same values before and after, the rarest first: those are what a person has to judge. Null when nearly every row differs. */
+export function valueSteps(rows: readonly CadChangeRow[]): ValueStep[] | null {
+  const steps = new Map<string, ValueStep>()
+  for (const row of rows) {
+    const key = JSON.stringify([row.before ?? null, row.after ?? null])
+    const step = steps.get(key)
+    if (step) step.rows.push(row)
+    else steps.set(key, { key, before: row.before, after: row.after, rows: [row] })
+  }
+  if (steps.size > LISTED_STEPS) return null
+  return [...steps.values()].sort((a, b) => a.rows.length - b.rows.length)
+}
+
+function oddFirst(rows: readonly CadChangeRow[]): CadChangeRow[] {
+  const sorted = [...rows].sort(compareRows)
+  return valueSteps(sorted)?.flatMap((step) => step.rows) ?? sorted
+}
+
 export function groupChanges(changes: readonly CadChangeRow[]): ChangeGroup[] {
   const groups = new Map<string, CadChangeRow[]>()
   for (const row of changes) {
@@ -46,7 +73,7 @@ export function groupChanges(changes: readonly CadChangeRow[]): ChangeGroup[] {
       key,
       action: rows[0].action,
       field: rows[0].field,
-      rows: [...rows].sort(compareRows),
+      rows: oddFirst(rows),
     }))
     .sort((a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action])
 }
@@ -70,14 +97,19 @@ export const guidsOf = (rows: readonly CadChangeRow[]): string[] => [
 ]
 
 /** The type every element of the group has, or null when it holds several. */
-export function typeOfGroup({ rows }: ChangeGroup): string | null {
+export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(rows)
+
+export function commonType(rows: readonly CadChangeRow[]): string | null {
   const type = rows[0]?.type ?? null
   return rows.every((row) => row.type === type) ? type : null
 }
 
+/** A change the CAD program reports without saying what it was and what it becomes. */
+export const saysNothing = ({ before, after }: CadChangeRow): boolean =>
+  (before ?? null) === null && (after ?? null) === null
+
 const NAMED_VALUES = 2
 
-/** The most frequent values first; what is left out is counted, never dropped. */
 export function commonest(values: readonly string[]): { named: string[]; more: number } {
   const counts = new Map<string, number>()
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)

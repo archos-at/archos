@@ -4,11 +4,98 @@ import { useMemo, type JSX, type ReactNode } from 'react'
 import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { OperationProposalReceipt } from '@/features/cards/components/operation-receipts'
 import { CadClientProvider } from '@/features/cad'
-import { change, fakeCadClient, MIXED_ROWS, PROJECT_ID, SCENES } from '../_fixtures/cad'
+import {
+  change,
+  CONFLICTS,
+  drawn,
+  fakeCadClient,
+  MIXED_ROWS,
+  PROJECT_ID,
+  SCENES,
+} from '../_fixtures/cad'
+import {
+  DEMOLITION_SCENE,
+  DOOR_SCENE,
+  ROOM_SCENE,
+  STORIES_SCENE,
+  WALL_SCENE,
+} from '../_fixtures/cad-plan'
 import { proposalIdOf, transportFor, type DecidedChange } from '../_fixtures/cad-proposals'
 import { CadFrame } from '../_fixtures/cad-frame'
 
 const SHOWN: (DecidedChange & { name: string })[] = [
+  { name: 'walls', change: drawn(WALL_SCENE, 'previewed', { id: 'walls' }), decided: 'proposed' },
+  { name: 'doors', change: drawn(DOOR_SCENE, 'previewed', { id: 'doors' }), decided: 'proposed' },
+  { name: 'rooms', change: drawn(ROOM_SCENE, 'previewed', { id: 'rooms' }), decided: 'proposed' },
+  {
+    name: 'demolition',
+    change: drawn(DEMOLITION_SCENE, 'previewed', { id: 'demolition' }),
+    decided: 'proposed',
+  },
+  {
+    name: 'stories',
+    change: change('previewed', { id: 'stories', ...STORIES_SCENE }),
+    decided: 'proposed',
+  },
+  { name: 'walls-applied', change: drawn(WALL_SCENE, 'applied', { id: 'done' }), decided: 'applied' },
+  {
+    name: 'doors-one-missing',
+    change: drawn(DOOR_SCENE, 'applied', {
+      id: 'missing',
+      outcome: {
+        verified: DOOR_SCENE.changes.length - 1,
+        unverified: 1,
+        undoName: 'Türen',
+        unconfirmed: [DOOR_SCENE.changes[2].guid ?? ''],
+      },
+    }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-also-changed',
+    change: drawn(WALL_SCENE, 'applied', {
+      id: 'also',
+      revertible: false,
+      outcome: {
+        verified: 10,
+        unverified: 0,
+        undoName: 'Außenwände',
+        alsoChanged: WALL_SCENE.changes.slice(0, 3).map((row, index) => ({
+          ...row,
+          guid: `also-${index}`,
+          type: 'Window',
+          elementId: `F-0${index + 1}`,
+          field: 'Leibungstiefe',
+          before: 0.12,
+          after: 0.16,
+        })),
+      },
+    }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-edited-since',
+    change: drawn(WALL_SCENE, 'applied', { id: 'edited-since' }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-taken-back',
+    change: drawn(WALL_SCENE, 'applied', { id: 'back', revertible: false, revertedBy: 'later' }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-conflict',
+    change: drawn(WALL_SCENE, 'refused', {
+      id: 'conflict',
+      outcome: { error: { code: 'drift', message: 'x', changed: 'none' }, conflicts: CONFLICTS },
+    }),
+    decided: 'applied',
+  },
+  {
+    name: 'walls-replaced',
+    change: drawn(WALL_SCENE, 'previewed', { id: 'replaced', supersededBy: 'newer' }),
+    decided: 'proposed',
+  },
   { name: 'proposed', change: change('previewed'), decided: 'proposed' },
   {
     name: 'proposed-large',
@@ -53,15 +140,10 @@ const SHOWN: (DecidedChange & { name: string })[] = [
 ]
 
 export function CadChangePreview(): JSX.Element {
-  const client = useMemo(
-    () =>
-      fakeCadClient(
-        SCENES.linked,
-        SHOWN.map((entry) => entry.change)
-      ),
-    []
-  )
-  const transport = useMemo(() => transportFor(SHOWN), [])
+  const { client, transport } = useMemo(() => {
+    const changes = SHOWN.map((entry) => entry.change)
+    return { client: fakeCadClient(SCENES.linked, changes), transport: transportFor(SHOWN, changes) }
+  }, [])
   return (
     <CadFrame>
       <CadClientProvider value={client}>

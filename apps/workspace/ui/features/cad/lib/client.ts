@@ -1,13 +1,13 @@
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { cadEventSchema, type CadEvent } from '@/lib/cad/live-events'
 import type {
-  CadChangeView,
   CadCode,
   CadConnectionView,
   CadErrorCode,
   CadShowRequest,
   CadShownView,
 } from '@/lib/cad/wire'
+import type { ChangeOnCard } from './change-decision'
 
 export interface CadShown {
   shown: number
@@ -23,7 +23,8 @@ export interface CadClient {
   unlink(projectId: string, projectKey: string): Promise<void>
   show(projectId: string, input: ShowRequest, signal?: AbortSignal): Promise<CadShown>
   shown(projectId: string, answerId: string, signal?: AbortSignal): Promise<CadShownView>
-  change(projectId: string, changeId: string, signal?: AbortSignal): Promise<CadChangeView>
+  change(projectId: string, changeId: string, signal?: AbortSignal): Promise<ChangeOnCard>
+  revert(projectId: string, changeId: string): Promise<ChangeOnCard>
 }
 
 export type ShowRequest = CadShowRequest
@@ -124,6 +125,8 @@ export const HTTP_CAD_CLIENT: CadClient = {
     json(`${ofProject(projectId)}/read`, { method: 'POST', body: { view: 'shown', answerId }, signal }),
   change: (projectId, changeId, signal) =>
     json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
+  revert: (projectId, changeId) =>
+    json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}/revert`, { method: 'POST' }),
 }
 
 export function parseCadEvent(event: unknown): CadEvent | null {

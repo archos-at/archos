@@ -5,7 +5,15 @@ import { FolderInput } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ChangeBody, useCadChange } from '@/features/cad'
+import {
+  ChangeBody,
+  ChangeDetails,
+  commonType,
+  decisionOf,
+  useCadChange,
+  useChangeSelection,
+  useElementWords,
+} from '@/features/cad'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -19,6 +27,8 @@ import { ProposalReceipt } from './ProposalReceipt'
 import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
+const CARD_WIDTH = 'max-w-[29rem]'
+
 export function CadChangeReceipt(props: OperationReceiptProps): JSX.Element {
   const change = proposedChangeOf(props.input)
   return change ? <ChangeProposal {...props} {...change} /> : <OperationReceipt {...props} />
@@ -30,60 +40,98 @@ function ChangeProposal({
   changeId,
 }: OperationReceiptProps & { projectId: string; changeId: string }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const server = useServerProposal(proposalId, 'operation')
-  const { change, problem } = useCadChange(projectId, changeId)
+  const words = useElementWords()
+  const { change, problem, reload } = useCadChange(projectId, changeId)
+  const server = useServerProposal(proposalId, 'operation', () => void reload())
+  const selection = useChangeSelection(changeId, change)
   const askInChat = useHtmlViewAsk()
   const onAsk = askInChat ? (text: string) => void askInChat(text) : undefined
-  const eyebrow = (
-    <SectionLabel className="[overflow-wrap:anywhere]">
-      {t('change.eyebrow')}
-      {change?.cadProjectName ? `${CLAUSE_JOIN}${change.cadProjectName}` : ''}
-    </SectionLabel>
-  )
+  const superseded = change ? decisionOf(change).supersededBy !== null : false
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
+  if (change?.status === 'previewed' && !decided) {
+    const closed = superseded
+      ? 'change.superseded'
+      : status === 'dismissed' || decisionOf(change).dismissed
+        ? 'change.dismissed'
+        : null
+    if (closed)
+      return (
+        <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
+          {t(closed)}
+        </p>
+      )
+  }
+
   if (change && (decided || change.status !== 'previewed')) {
+    const told =
+      change.status === 'previewed'
+        ? { ...change, status: 'applying' as const, changes: selection.kept }
+        : change
     return (
-      <ProposalShell tone="pending">
-        {eyebrow}
-        {status === 'failed' && change.status === 'previewed' ? (
-          <NotStarted title={change.title} />
-        ) : (
-          <ChangeBody change={change} onAsk={onAsk} />
-        )}
-      </ProposalShell>
+      <div className={CARD_WIDTH}>
+        <ProposalShell tone="pending">
+          {status === 'failed' && change.status === 'previewed' ? (
+            <NotStarted title={change.title} />
+          ) : (
+            <>
+              <ChangeBody change={told} onAsk={onAsk} onChanged={reload} />
+              <ChangeDetails change={told} />
+            </>
+          )}
+        </ProposalShell>
+      </div>
     )
   }
   const unreadable = change === null && problem !== null
   const empty = change?.changes.length === 0
+  const applying = server.busy?.action === 'apply'
+  const chosen =
+    server.proposal?.canDecide && !applying && !empty ? selection : undefined
+  const elements = words.count(commonType(selection.kept), selection.elements)
+  const deletes =
+    selection.kept.length > 0 && selection.kept.every((row) => row.action === 'delete')
   return (
-    <ProposalReceipt
-      server={server}
-      eyebrow={eyebrow}
-      open={
-        change ? (
-          <ChangeBody
-            change={server.busy?.action === 'apply' ? { ...change, status: 'applying' } : change}
-          />
-        ) : unreadable ? (
-          <p className="text-sm">{t(`problems.${problem}`)}</p>
-        ) : (
-          <div role="status" aria-label={t('change.loading')} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        )
-      }
-      accept={
-        unreadable || empty ? null : { label: t('change.accept'), working: t('change.accepting') }
-      }
-      acceptBlocked={change || unreadable ? undefined : t('change.loading')}
-      prompt={null}
-      headline={(proposal) =>
-        t(proposal.status === 'dismissed' ? 'change.dismissed' : 'change.decided')
-      }
-    />
+    <div className={CARD_WIDTH}>
+      <ProposalReceipt
+        server={server}
+        oneButton
+        open={
+          change ? (
+            <ChangeBody change={change} selection={applying ? selection : chosen} />
+          ) : unreadable ? (
+            <p className="text-sm">{t(`problems.${problem}`)}</p>
+          ) : (
+            <div role="status" aria-label={t('change.loading')} className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-56 w-full" />
+            </div>
+          )
+        }
+        accept={
+          unreadable || empty
+            ? null
+            : {
+                label: t(deletes ? 'change.acceptDelete' : 'change.accept', { elements }),
+                working: t('change.accepting'),
+                body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
+              }
+        }
+        acceptBlocked={
+          !change && !unreadable
+            ? t('change.loading')
+            : change && !empty && selection.kept.length === 0
+              ? t('change.nothingLeft')
+              : undefined
+        }
+        prompt={null}
+        headline={(proposal) =>
+          t(proposal.status === 'dismissed' ? 'change.dismissed' : 'change.decided')
+        }
+        after={change && <ChangeDetails change={change} selection={chosen} />}
+      />
+    </div>
   )
 }
 

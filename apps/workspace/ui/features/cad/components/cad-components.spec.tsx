@@ -1,16 +1,17 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
-import type { CadChangeRow, CadChangeView, CadModelView } from '@/lib/cad/wire'
+import type { CadChangeRow, CadModelView } from '@/lib/cad/wire'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
+import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
-import { ChangeBody } from './change-body'
+import { ChangeBody, ChangeDetails, type ChangeBodyProps } from './change-body'
 import { CadDoorway } from './doorway'
 import { ShownByAnswer } from './shown-by-answer'
 
@@ -26,7 +27,7 @@ const rows = (count: number): CadChangeRow[] =>
     after: 'EI 90',
   }))
 
-const change = (over: Partial<CadChangeView> = {}): CadChangeView => ({
+const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
   id: 'c1',
   projectId: 'p1',
   cadProjectName: 'Lindengasse',
@@ -46,6 +47,20 @@ const client = (over: Partial<CadClient> = {}): CadClient => ({
   ...over,
 })
 
+const Opened = (props: ChangeBodyProps) => {
+  const opened = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const details = opened.current?.querySelector('[data-attr="cad-change-details"]')
+    if (details) fireEvent.click(details)
+  }, [])
+  return (
+    <div ref={opened}>
+      <ChangeBody {...props} />
+      <ChangeDetails change={props.change} />
+    </div>
+  )
+}
+
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -63,19 +78,21 @@ beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: nu
 describe('a change', () => {
   it('says how many elements change, from what to what, before any row is opened', () => {
     const mixed = [...rows(2), { ...rows(3)[2], before: null }]
-    draw(<ChangeBody change={change({ changes: mixed })} />)
-    expect(screen.getAllByRole('status')[0].textContent).toContain('3 Elemente')
+    draw(<Opened change={change({ changes: mixed })} />)
     const groups = screen.getByTestId('cad-change-groups')
     expect(groups.textContent).toContain('Feuerwiderstand3 Wände')
-    expect(groups.textContent).toContain('EI 60, leer')
     expect(groups.textContent).toContain('EI 90')
+    expect(within(groups).getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      '1 ×bisherleer',
+      '2 ×bisherEI 60',
+    ])
     expect(screen.queryByTestId('cad-change-table')).toBeNull()
   })
 
   it('shows every element of the change with one press, and ends it with the same button', async () => {
     const own = client()
-    draw(<ChangeBody change={change()} />, own)
-    fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
+    draw(<Opened change={change()} />, own)
+    fireEvent.click(screen.getByRole('button', { name: 'Im Modell zeigen' }))
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(['guid-1', 'guid-2', 'guid-3'])
     expect(await screen.findByText('In Archicad hervorgehoben')).toBeTruthy()
@@ -85,15 +102,15 @@ describe('a change', () => {
 
   it('does not offer to show an element it has already deleted', () => {
     const gone: CadChangeRow[] = [{ ...rows(1)[0], action: 'delete', field: null }]
-    draw(<ChangeBody change={change({ status: 'applied', changes: gone })} />)
-    expect(screen.queryByRole('button', { name: 'In Archicad zeigen' })).toBeNull()
+    draw(<Opened change={change({ status: 'applied', changes: gone })} />)
+    expect(screen.queryByRole('button', { name: 'Im Modell zeigen' })).toBeNull()
     expect(screen.getByText('Gelöscht')).toBeTruthy()
   })
 
   it('marks the pressed row before Archicad has answered, and clears it on a second press', async () => {
     let answer: (value: { shown: number; notFound: number }) => void = () => undefined
     const show = vi.fn<CadClient['show']>(() => new Promise((resolve) => (answer = resolve)))
-    draw(<ChangeBody change={change()} />, client({ show }))
+    draw(<Opened change={change()} />, client({ show }))
     openRows()
     fireEvent.click(showing('IW-2'))
     expect(showing('IW-2').getAttribute('aria-pressed')).toBe('true')
@@ -111,7 +128,7 @@ describe('a change', () => {
 
   it('walks the rows with the arrow keys and asks only for the one it rests on', async () => {
     const own = client()
-    draw(<ChangeBody change={change()} />, own)
+    draw(<Opened change={change()} />, own)
     openRows()
     fireEvent.click(showing('IW-1'))
     fireEvent.keyDown(showing('IW-1'), { key: 'ArrowDown' })
@@ -123,7 +140,7 @@ describe('a change', () => {
 
   it('says quietly when the element is not in the open model, or Archicad is busy', async () => {
     draw(
-      <ChangeBody change={change()} />,
+      <Opened change={change()} />,
       client({ show: () => Promise.resolve({ shown: 0, notFound: 1 }) })
     )
     openRows()
@@ -133,7 +150,7 @@ describe('a change', () => {
 
   it('keeps the reason when the highlight was refused', async () => {
     draw(
-      <ChangeBody change={change()} />,
+      <Opened change={change()} />,
       client({ show: () => Promise.reject(new ApiRequestError('raw text', 503, 'unavailable')) })
     )
     openRows()
@@ -143,7 +160,7 @@ describe('a change', () => {
   })
 
   it('folds a long change and draws only part of it when unfolded', () => {
-    draw(<ChangeBody change={change({ changes: rows(900) })} />)
+    draw(<Opened change={change({ changes: rows(900) })} />)
     openRows()
     const table = within(screen.getByTestId('cad-change-table'))
     expect(table.getAllByRole('listitem').length).toBeLessThan(10)
@@ -155,24 +172,24 @@ describe('a change', () => {
 
   it('counts what was confirmed and names the undo step', () => {
     draw(
-      <ChangeBody
+      <Opened
         change={change({
           status: 'applied',
           outcome: { verified: 2, unverified: 1, undoName: 'Schritt X' },
         })}
       />
     )
-    expect(screen.getByText('2 von 3 Werten im Modell bestätigt.')).toBeTruthy()
+    expect(screen.getByText('2 von 3 Werten nachgemessen.')).toBeTruthy()
     expect(screen.getByText(/1 Wert ließ sich nicht bestätigen/)).toBeTruthy()
     expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
   })
 
   it('claims neither success nor failure when the outcome is unknown, and offers no retry', () => {
     const onAsk = vi.fn()
-    draw(<ChangeBody change={change({ status: 'unknown' })} onAsk={onAsk} />)
+    draw(<Opened change={change({ status: 'unknown' })} onAsk={onAsk} />)
     expect(screen.getByText('Unklar, ob die Änderung übernommen wurde')).toBeTruthy()
     expect(screen.queryByText('In Archicad übernommen')).toBeNull()
-    expect(screen.queryByRole('button', { name: /übernehmen|erneut|Neu vorschlagen/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /übernehmen|erneut|Neu ausrechnen/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Nachsehen lassen' }))
     expect(onAsk.mock.calls[0][0]).toContain('Ändere dabei nichts')
   })
@@ -180,11 +197,66 @@ describe('a change', () => {
   it('says nothing was changed only when Archicad said so', () => {
     const refused = (changed: 'none' | 'unknown') =>
       change({ status: 'refused', outcome: { error: { code: 'refused', message: 'x', changed } } })
-    const { unmount } = draw(<ChangeBody change={refused('none')} />)
+    const { unmount } = draw(<Opened change={refused('none')} />)
     expect(screen.getByText('Am Modell wurde nichts geändert.')).toBeTruthy()
     unmount()
-    draw(<ChangeBody change={refused('unknown')} />)
+    draw(<Opened change={refused('unknown')} />)
     expect(screen.queryByText('Am Modell wurde nichts geändert.')).toBeNull()
+  })
+})
+
+describe('the decision about a change', () => {
+  it('says why, and what is not in it with the reason', () => {
+    const leftOut = ['A', 'B', 'C'].map((what) => ({ what, why: `Grund ${what}` }))
+    draw(<Opened change={change({ reason: 'Weil es verlangt war.', leftOut })} />)
+    expect(screen.getByText('Weil es verlangt war.')).toBeTruthy()
+    const list = within(screen.getByTestId('cad-left-out'))
+    expect(list.getAllByRole('listitem')).toHaveLength(2)
+    fireEvent.click(list.getByRole('button', { name: '1 weiteres anzeigen' }))
+    expect(list.getByText(': Grund C')).toBeTruthy()
+  })
+
+  it('shows what changed without being announced, and names the undo step where it cannot take it back', () => {
+    const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: rows(2) }
+    draw(<Opened change={change({ status: 'applied', outcome })} onChanged={vi.fn()} />)
+    expect(screen.getByText(/2 Elemente geändert, die nicht angekündigt waren/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Zurücknehmen/ })).toBeNull()
+    expect(screen.getByText(/„Schritt X“/)).toBeTruthy()
+  })
+
+  it('takes an applied change back with one press', async () => {
+    const applied = change({ status: 'applied', revertible: true })
+    const revert = vi.fn<CadClient['revert']>(() => Promise.resolve(applied))
+    const onChanged = vi.fn()
+    draw(<Opened change={applied} onChanged={onChanged} />, client({ revert }))
+    fireEvent.click(screen.getByRole('button', { name: /Zurücknehmen/ }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(revert).toHaveBeenCalledWith('p1', 'c1')
+  })
+
+  it('names the elements that were edited since, and what they are now', () => {
+    const conflicts = [
+      { guid: 'g', type: 'Wall', elementId: 'AW-7', field: 'Aufbau', seen: 'AW 20', now: 'AW 30' },
+    ]
+    const error = { code: 'drift' as const, message: 'x', changed: 'none' as const }
+    draw(<Opened change={change({ status: 'refused', outcome: { error, conflicts } })} />)
+    expect(screen.getByTestId('cad-conflicts').textContent).toBe('AW-7: Aufbau war AW 20, ist jetzt AW 30')
+    expect(screen.getByTestId('cad-conflict-names').textContent).toBe('Inzwischen geändert: AW-7')
+  })
+
+  it('shows the element under a resting pointer, then what was shown before', async () => {
+    const own = client()
+    draw(<Opened change={change()} />, own)
+    fireEvent.click(screen.getByRole('button', { name: 'Im Modell zeigen' }))
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
+    openRows()
+    fireEvent.pointerEnter(showing('IW-2').parentElement as HTMLElement, { pointerType: 'mouse' })
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ zoom: false, groups: [{ guids: ['guid-2'] }] })
+    expect(showing('IW-2').getAttribute('aria-pressed')).toBe('false')
+    fireEvent.pointerLeave(within(screen.getByTestId('cad-change-table')).getByRole('list'))
+    await waitFor(() => expect(own.show).toHaveBeenCalledTimes(3))
+    expect(vi.mocked(own.show).mock.calls[2][1].groups[0].guids).toHaveLength(3)
   })
 })
 
@@ -244,7 +316,7 @@ describe('the elements an answer highlighted', () => {
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
     fireEvent.click(await screen.findByRole('button', { name: 'Aufheben' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
-    fireEvent.click(await screen.findByRole('button', { name: 'In Archicad zeigen' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'highlight', zoom: true, groups: [], again: 'a1' })
     expect(await screen.findByText('57 Elemente hervorgehoben')).toBeTruthy()
   })
@@ -252,9 +324,9 @@ describe('the elements an answer highlighted', () => {
   it('goes back to what the model shows when Archicad does not answer', async () => {
     const show = vi.fn(() => Promise.reject(new ApiRequestError('x', 503, 'timeout', {})))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false }) }))
-    fireEvent.click(await screen.findByRole('button', { name: 'In Archicad zeigen' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'In Archicad zeigen' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
   })
 
   it('is not there for an answer that showed nothing', async () => {

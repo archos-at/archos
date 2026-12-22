@@ -20,8 +20,11 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
+import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
+import { tickedOf } from '../lib/change-decision'
 import {
+  saysNothing,
   tableLines,
   typeOfGroup,
   visibleLines,
@@ -29,6 +32,7 @@ import {
   type ChangeGroup,
   type TableLine,
 } from '../lib/change-table'
+import { Tick } from './change-tick'
 
 const ROW_PX = 48
 const GROUP_PX = 40
@@ -50,6 +54,7 @@ export interface ChangeTableProps {
   projectId: string
   changeId: string
   groups: readonly ChangeGroup[]
+  selection?: ChangeSelection
 }
 
 export function ChangeRows({ count, ...table }: ChangeTableProps & { count: number }): JSX.Element {
@@ -69,7 +74,7 @@ export function ChangeRows({ count, ...table }: ChangeTableProps & { count: numb
             className="duration-quick transition-transform ease-out group-data-[state=open]/rows:rotate-90 motion-reduce:transition-none"
             aria-hidden
           />
-          {t('table.each', { count, shown: formatCount(count, locale) })}
+          {t(table.selection ? 'table.choose' : 'table.each', { count, shown: formatCount(count, locale) })}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="pt-2">
@@ -79,7 +84,7 @@ export function ChangeRows({ count, ...table }: ChangeTableProps & { count: numb
   )
 }
 
-function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Element {
+function ChangeTable({ projectId, changeId, groups, selection }: ChangeTableProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const words = useElementWords()
@@ -91,7 +96,8 @@ function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Ele
   const [cursor, setCursor] = useState<number | null>(null)
   const region = useRef<HTMLDivElement>(null)
   const wantsFocus = useRef(false)
-  const { show, toggle } = useShowElement(projectId)
+  const { show, toggle, peek, endPeek } = useShowElement(projectId)
+  useEffect(() => endPeek, [endPeek])
   const shownKey = useShownStore((state) => state.key)
 
   const shownLines = folds && !unfolded ? lines.slice(0, FOLDED_LINES) : lines
@@ -151,7 +157,11 @@ function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Ele
   return (
     <div className="-mx-2 flex min-w-0 flex-col" data-testid="cad-change-table">
       <div
-        className={cn(COLUMNS, 'text-meta text-muted-foreground mx-2 border-b pb-1.5')}
+        className={cn(
+          COLUMNS,
+          'text-meta text-muted-foreground mx-2 border-b pb-1.5',
+          selection && 'pl-7'
+        )}
         aria-hidden
       >
         <span>{t('table.element')}</span>
@@ -163,6 +173,7 @@ function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Ele
         role="list"
         aria-label={t('table.label')}
         onKeyDown={onKeyDown}
+        onPointerLeave={endPeek}
         onScroll={scrolls ? (event) => setScrollTop(event.currentTarget.scrollTop) : undefined}
         className={cn('relative', scrolls && 'max-h-96 overflow-y-auto overscroll-contain')}
       >
@@ -175,7 +186,13 @@ function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Ele
               transform: `translateY(${range.offsets[index]}px)`,
             }
             return line.kind === 'group' ? (
-              <GroupLine key={line.key} group={line.group} words={words} style={style} />
+              <GroupLine
+                key={line.key}
+                group={line.group}
+                words={words}
+                style={style}
+                selection={selection}
+              />
             ) : (
               <RowLine
                 key={line.key}
@@ -186,6 +203,10 @@ function ChangeTable({ projectId, changeId, groups }: ChangeTableProps): JSX.Ele
                 style={style}
                 focusable={index === stop}
                 shown={keyOf(line) === shownKey}
+                selection={selection}
+                onRest={() => {
+                  if (line.row.guid) peek({ key: keyOf(line), guids: [line.row.guid] })
+                }}
                 onPress={() => {
                   setCursor(index)
                   if (line.row.guid) toggle({ key: keyOf(line), guids: [line.row.guid] })
@@ -221,10 +242,12 @@ function GroupLine({
   group,
   words,
   style,
+  selection,
 }: {
   group: ChangeGroup
   words: ElementWords
   style: React.CSSProperties
+  selection?: ChangeSelection
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const Icon = ACTION_ICON[group.action]
@@ -236,6 +259,14 @@ function GroupLine({
       style={style}
       className="absolute inset-x-0 top-0 flex items-end gap-1.5 px-2 pb-1.5"
     >
+      {selection && (
+        <Tick
+          rows={group.rows}
+          selection={selection}
+          label={t('table.takeAll', { name: group.field ?? verb })}
+          className="mr-1.5 mb-0.5"
+        />
+      )}
       <Icon
         className={cn('mb-0.5 size-3.5 shrink-0', removes ? 'text-error' : 'text-muted-foreground')}
         aria-hidden
@@ -256,6 +287,8 @@ function RowLine({
   style,
   focusable,
   shown,
+  selection,
+  onRest,
   onPress,
 }: {
   line: Extract<TableLine, { kind: 'row' }>
@@ -265,11 +298,14 @@ function RowLine({
   style: React.CSSProperties
   focusable: boolean
   shown: boolean
+  selection?: ChangeSelection
+  onRest: () => void
   onPress: () => void
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { row } = line
   const name = row.elementId ?? t('table.noId')
+  const out = selection !== undefined && tickedOf([row], selection.without) === 'none'
   const values = sidesOf(row, words, { gone: t('table.gone'), fresh: t('table.fresh') })
   const cells = (
     <>
@@ -307,7 +343,25 @@ function RowLine({
       style={style}
       className="absolute inset-x-0 top-0"
     >
-      <div className={cn(ROW_HAIRLINE_LINE, 'h-full [--row-end:0.5rem] [--row-text:0.5rem]')}>
+      <div
+        className={cn(
+          ROW_HAIRLINE_LINE,
+          'flex h-full items-center [--row-end:0.5rem] [--row-text:0.5rem]'
+        )}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') onRest()
+        }}
+      >
+        {selection && (
+          <span className="flex w-7 shrink-0 justify-start pl-2">
+            <Tick
+              rows={[row]}
+              selection={selection}
+              label={t('table.take', { name })}
+              tabIndex={focusable ? 0 : -1}
+            />
+          </span>
+        )}
         {row.guid ? (
           <button
             type="button"
@@ -319,15 +373,16 @@ function RowLine({
             onClick={onPress}
             className={cn(
               COLUMNS,
-              'rounded-control hover:bg-hover h-full w-full items-center px-2 text-left',
+              'rounded-control hover:bg-hover h-full min-w-0 flex-1 items-center px-2 text-left',
               FOCUS_RING_INSET,
+              out && 'opacity-50',
               shown && 'bg-selected hover:bg-selected'
             )}
           >
             {cells}
           </button>
         ) : (
-          <div data-line={index} className={cn(COLUMNS, 'h-full items-center px-2')}>
+          <div data-line={index} className={cn(COLUMNS, 'h-full min-w-0 flex-1 items-center px-2')}>
             {cells}
           </div>
         )}
@@ -341,6 +396,8 @@ function sidesOf(
   words: ElementWords,
   fixed: { gone: string; fresh: string }
 ): { before: string; after: string } {
+  if (row.action !== 'delete' && row.action !== 'create' && saysNothing(row))
+    return { before: '', after: '' }
   const pair = words.pair(row.before, row.after)
   if (row.action === 'delete')
     return {
