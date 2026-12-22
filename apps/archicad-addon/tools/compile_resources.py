@@ -1,4 +1,5 @@
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,6 +32,13 @@ def fill(name: str, replacements: dict[str, str], out: Path) -> Path:
 
 def preprocess(source: Path, devkit: Path, out: Path) -> Path:
     preprocessed = out / f"{source.name}.i"
+    includes = [devkit / "Inc", devkit / "Modules" / "DGLib", PALETTE]
+    if sys.platform == "darwin":
+        searched = [argument for folder in includes for argument in ("-I", folder)]
+        subprocess.run(
+            ["clang", "-x", "c++", "-E", "-P", "-Dmacintosh", *searched, "-o", preprocessed, source], check=True
+        )
+        return preprocessed
     subprocess.run(
         [
             "cl", "/nologo", "/X", "/EP", "/P",
@@ -44,20 +52,44 @@ def preprocess(source: Path, devkit: Path, out: Path) -> Path:
 
 
 def convert(preprocessed: Path, devkit: Path, version: int, out: Path) -> None:
-    tools = devkit / "Tools" / "Win"
+    macos = sys.platform == "darwin"
+    tools = devkit / "Tools" / ("OSX" if macos else "Win")
     images = out / "images"
     images.mkdir(exist_ok=True)
     command = [
-        tools / "ResConv.exe", "-m", "r", "-T", "W", "-q", "utf8", "1252", "-w", "2",
-        "-p", images, "-i", preprocessed, "-o", out / f"{preprocessed.stem}.rc2",
+        tools / ("ResConv" if macos else "ResConv.exe"), "-m", "r",
+        "-T", "M" if macos else "W", "-q", "utf8", "utf16" if macos else "1252", "-w", "2",
+        "-p", images, "-i", preprocessed, "-o", out / f"{preprocessed.stem}{'.ro' if macos else '.rc2'}",
     ]  # fmt: skip
     if version >= 29:
         command += ["-py", sys.executable, "-sc", tools / "SVGColorChange.py"]
     subprocess.run(command, check=True)
 
 
+def compile_script(script: Path, devkit: Path, out: Path) -> None:
+    subprocess.run(["rc", "/nologo", "/i", devkit / "Inc", "/i", out, "/fo", out / "addon.res", script], check=True)
+
+
+def collect_for_bundle(out: Path) -> None:
+    bundle = out / "bundle"
+    shutil.rmtree(bundle, ignore_errors=True)
+    localized = bundle / "English.lproj"
+    localized.mkdir(parents=True)
+    texts = []
+    for converted in sorted(out.iterdir()):
+        if converted.suffix == ".tif":
+            shutil.copy(converted, bundle)
+        elif converted.suffix == ".rsrd":
+            shutil.copy(converted, localized)
+        elif converted.suffix == ".strings":
+            texts.append(converted.read_text(encoding="utf-16"))
+    if not texts:
+        raise SystemExit(f"the DevKit's resource tool wrote no texts to {out}")
+    (localized / "Localizable.strings").write_text("".join(texts), encoding="utf-16")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compiles the Windows resources of the add-on.")
+    parser = argparse.ArgumentParser(description="Compiles the resources of the add-on with the tool of the DevKit.")
     parser.add_argument("--devkit", type=Path, required=True)
     parser.add_argument("--archicad", type=int, required=True)
     parser.add_argument("--product", required=True)
@@ -75,10 +107,10 @@ def main() -> None:
         args.archicad,
         args.out,
     )
-    script = fill("addon.rc2", replacements, args.out)
-    subprocess.run(
-        ["rc", "/nologo", "/i", args.devkit / "Inc", "/i", args.out, "/fo", args.out / "addon.res", script], check=True
-    )
+    if sys.platform == "darwin":
+        collect_for_bundle(args.out)
+    else:
+        compile_script(fill("addon.rc2", replacements, args.out), args.devkit, args.out)
 
 
 if __name__ == "__main__":

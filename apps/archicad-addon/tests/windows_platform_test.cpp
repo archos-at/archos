@@ -1,45 +1,13 @@
 #include "check.hpp"
+#include "heard.hpp"
 #include "platform.hpp"
 
 #include <windows.h>
 
-#include <condition_variable>
-#include <mutex>
-
 using namespace workspace_panel;
+using checks::Heard;
 
 namespace {
-
-struct Heard {
-    std::mutex mutex;
-    std::condition_variable changed;
-    std::vector<std::string> lines;
-    bool exited = false;
-
-    template <typename Condition>
-    bool waitFor (Condition condition)
-    {
-        std::unique_lock<std::mutex> lock (mutex);
-        return changed.wait_for (lock, std::chrono::seconds (10), condition);
-    }
-
-    std::unique_ptr<ChildProcess> start (const std::vector<std::string>& arguments)
-    {
-        const std::string program = pathInFolder (addOnFolder (), { "fake_connector.exe" });
-        return ChildProcess::start ({ program, arguments },
-            [this] (std::string line) {
-                const std::lock_guard<std::mutex> lock (mutex);
-                lines.push_back (line);
-                changed.notify_all ();
-            },
-            [this] {
-                const std::lock_guard<std::mutex> lock (mutex);
-                exited = true;
-                changed.notify_all ();
-            },
-            "farewell");
-    }
-};
 
 bool isRunning (const std::string& processId)
 {
@@ -121,7 +89,7 @@ int main ()
     closesQuicklyWithoutReportingAnExit ();
     refusesWhatItCannotStart ();
     runsTasksOnTheMainThreadInOrder ();
-    CHECK (fileExists (pathInFolder (addOnFolder (), { "fake_connector.exe" })));
+    CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
     CHECK (!fileExists (addOnFolder ()));
     return checks::report ("windows platform");
 }

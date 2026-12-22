@@ -1,8 +1,11 @@
 cmake_minimum_required (VERSION 3.24)
-project (WorkspacePanel LANGUAGES CXX)
-
 set (AC_VERSION "" CACHE STRING "Archicad version to build the add-on for; empty builds the core and its tests only")
 set (AC_API_DEVKIT_DIR "" CACHE PATH "Support folder of the matching Archicad API DevKit")
+if (AC_VERSION AND EXISTS "${AC_API_DEVKIT_DIR}/Frameworks")
+    include (cmake/macos_target.cmake)
+endif ()
+project (WorkspacePanel LANGUAGES CXX)
+
 set (ADDON_DEVELOPER_ID "" CACHE STRING "Developer id registered with Graphisoft")
 set (ADDON_LOCAL_ID "" CACHE STRING "Add-on id registered with Graphisoft")
 
@@ -55,6 +58,21 @@ if (WIN32)
     target_link_libraries (platform PUBLIC core PRIVATE shell32 user32)
     target_compile_definitions (platform PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
     target_compile_options (platform PRIVATE ${STRICT_WARNINGS})
+else ()
+    find_package (Threads REQUIRED)
+    add_library (platform STATIC
+        platform/posix/child_process.cpp
+        platform/posix/module_folder.cpp
+        platform/posix/process_group.cpp
+        platform/posix/system.cpp
+    )
+    target_include_directories (platform PUBLIC platform platform/posix)
+    target_link_libraries (platform PUBLIC core PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_options (platform PRIVATE ${STRICT_WARNINGS})
+endif ()
+if (APPLE)
+    target_sources (platform PRIVATE platform/macos/browser.cpp platform/macos/main_thread.cpp)
+    target_link_libraries (platform PRIVATE "-framework CoreFoundation" "-framework CoreServices")
 endif ()
 
 if (MSVC)
