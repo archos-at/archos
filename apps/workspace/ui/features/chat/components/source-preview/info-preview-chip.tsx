@@ -85,7 +85,7 @@ export const InfoPreviewChip: FC<{
           detail={detail}
         />
       </button>
-      <HoverPeekPanel peek={peek} className="w-80 space-y-2 p-3">
+      <HoverPeekPanel peek={peek} sheetOnPhone className="phone:px-5 w-80 space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <SourceSignalLabel signal={signal}>{kindLabel}</SourceSignalLabel>
           {tier && !sameWords(tier, kindLabel) && (

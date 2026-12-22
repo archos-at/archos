@@ -60,6 +60,10 @@ export type CardLink = 'selected' | 'linked' | 'receded'
 
 export const RECEDED = 'opacity-60'
 
+const ON_PHONE_A_ROW = 'phone:-mx-2 phone:rounded-control phone:border-0 phone:bg-transparent phone:px-2 phone:shadow-none'
+
+const ON_PHONE_MARKERS_AT_THE_END = 'phone:grid phone:grid-cols-[minmax(0,1fr)_auto] phone:gap-x-3 phone:[&>*]:col-start-1'
+
 export const UNCITED_DIM = 'opacity-75'
 
 export const SourceCard: FC<{
@@ -107,7 +111,7 @@ export const SourceCard: FC<{
       data-source-card-markers=""
       className={cn(
         'text-foreground relative z-10 inline-flex shrink-0 items-center text-[15px] font-medium tabular-nums',
-        brief ? '-my-0.5 ml-auto' : 'mt-1.5 -ml-0.5'
+        brief ? '-my-0.5 ml-auto' : 'phone:col-start-2! phone:row-span-4 phone:row-start-1 phone:mt-0 phone:self-center mt-1.5 -ml-0.5'
       )}
       onClick={(event) => event.stopPropagation()}
     >
@@ -121,7 +125,8 @@ export const SourceCard: FC<{
     'bg-card relative min-w-0 flex-1 rounded-surface px-3 shadow-xs',
     !used && !live && 'border-base border bg-transparent shadow-none',
     !used && !live && link !== 'receded' && UNCITED_DIM,
-    link === 'selected' && 'ring-foreground ring-1'
+    ON_PHONE_A_ROW,
+    link === 'selected' && 'ring-foreground phone:bg-muted ring-1 phone:ring-0'
   )
 
   return (
@@ -148,7 +153,7 @@ export const SourceCard: FC<{
           sheet,
           brief
             ? 'flex items-center gap-2 py-2'
-            : 'py-2.5 hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]'
+            : cn(ON_PHONE_MARKERS_AT_THE_END, 'py-2.5 hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]')
         )}
       >
         {brief ? (
