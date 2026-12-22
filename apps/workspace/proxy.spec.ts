@@ -374,3 +374,29 @@ describe('the signed_in cookie for the website', () => {
     expect(signedInCookie(response)).toBeNull()
   })
 })
+
+describe('a /dev preview asked for in a language', () => {
+  const localeOf = async (url: string, cookie = ''): Promise<string | undefined> => {
+    const { inPreviewLanguage } = await import('./proxy')
+    const request = new NextRequest(url, { headers: { 'accept-language': 'en-US', ...(cookie ? { cookie } : {}) } })
+    return inPreviewLanguage(request).cookies.get('locale')?.value
+  }
+
+  beforeEach(() => vi.resetModules())
+  afterEach(() => vi.unstubAllEnvs())
+
+  test('is drawn in it, whatever the capture browser sends or an earlier visit left', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=de')).toBe('de')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=en', 'locale=de')).toBe('en')
+  })
+
+  test('leaves every other request’s language to its own cookie', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(await localeOf('http://localhost:3311/dev/atoms', 'locale=de')).toBe('de')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=xx')).toBeUndefined()
+    expect(await localeOf('http://localhost:3311/app/projects?lang=de')).toBeUndefined()
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=de')).toBeUndefined()
+  })
+})
