@@ -8,7 +8,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_builder_imports_and_reads_the_catalog():
-    spec = importlib.util.spec_from_file_location("build_ris_catalog", REPO_ROOT / "scripts" / "build_ris_catalog.py")
+    spec = importlib.util.spec_from_file_location(
+        "build_ris_catalog", REPO_ROOT / "scripts/reference-data/build_ris_catalog.py"
+    )
     module = importlib.util.module_from_spec(spec)
     saved = dict(sys.modules)
     for name in [name for name in sys.modules if name == "agent" or name.startswith("agent.")]:

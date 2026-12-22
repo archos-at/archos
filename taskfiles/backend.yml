@@ -67,17 +67,17 @@ tasks:
   prompts:pull:
     desc: 'Bring a Langfuse prompt version into review: task prompts:pull [-- --label <label>]'
     cmds:
-      - '{{.PY}} scripts/prompts_pull.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/prompts_pull.py {{.CLI_ARGS}}'
 
   langfuse:provision:
     desc: 'Check (or with -- --apply, create) the score configs, review queue, judges and golden dataset Grid declares in Langfuse'
     cmds:
-      - '{{.PY}} scripts/langfuse_provision.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/provision.py {{.CLI_ARGS}}'
 
   prompts:push:
     desc: 'Check (or with -- --apply, publish) the committed platform prompt under a Langfuse label: task prompts:push [-- --label <label> [--apply]]'
     cmds:
-      - '{{.PY}} scripts/prompts_push.py {{.CLI_ARGS}}'
+      - '{{.PY}} scripts/langfuse-sync/prompts_push.py {{.CLI_ARGS}}'
 
   be:eval:retrieval:
     desc: 'Retrieval structure check — the Punkt arm''s citable-unit share (model-free, offline; NEEDS the operator corpus in data/oib)'
