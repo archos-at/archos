@@ -96,4 +96,11 @@ describe('rolesHoldPermission', () => {
     expect(await rolesHoldPermission(ORG, ['org-geschaeftsfuehrung'], 'org:projects:administer')).toBe(true)
     expect(await rolesHoldPermission(ORG, ['member'], 'org:projects:administer')).toBe(false)
   })
+
+  it('answers no, or throws for a caller that asks strictly, when WorkOS could not be asked', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    listOrganizationRoles.mockRejectedValue(new Error('WorkOS down'))
+    expect(await rolesHoldPermission(ORG, ['admin'], 'org:projects:administer')).toBe(false)
+    await expect(rolesHoldPermission(ORG, ['admin'], 'org:projects:administer', { strict: true })).rejects.toThrow('WorkOS down')
+  })
 })

@@ -78,6 +78,10 @@ vi.mock('./restricted-use-repository', () => ({
   ),
 }))
 vi.mock('@/lib/authz/project-membership', () => ({
+  lookupSubjectMembership: vi.fn(async (_org: string, userId: string) => ({ organizationMembershipId: `om_${userId}`, role: 'member', roles: [] })),
+  userHoldsProjectPermissionStrict: vi.fn(async (_session: unknown, projectId: string, userId: string) =>
+    state.opens.has(`${userId}:${projectId}`)
+  ),
   userHoldsProjectPermission: vi.fn(async (_session: unknown, projectId: string, userId: string) =>
     state.opens.has(`${userId}:${projectId}`)
   ),
@@ -119,6 +123,8 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
 
 import { clearanceOfMember } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
+import { heldFolderLevels } from '@/lib/authz/folder-roles'
+import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import {
   admitRestrictedUse,
   admitSourceFolders,
@@ -366,6 +372,20 @@ describe('peopleWhoMayRead: who may read the conversation now (ADR-0088)', () =>
     state.audiences = [{ ...audience(), projectId: null }]
 
     expect((await peopleWhoMayRead(ORG, CONV, [OWNER])).size).toBe(0)
+  })
+
+  it('throws, rather than naming anyone a reader or a stranger, when a strict caller’s lookup fails', async () => {
+    const strict = { strict: true }
+    state.recorded = [VERTRAEGE_ID]
+    expect([...(await peopleWhoMayRead(ORG, CONV, [OWNER], undefined, session, strict))]).toEqual([OWNER])
+    vi.mocked(heldFolderLevels).mockRejectedValueOnce(new Error('WorkOS 503'))
+    await expect(peopleWhoMayRead(ORG, CONV, [OWNER], undefined, session, strict)).rejects.toThrow('WorkOS 503')
+
+    state.recorded = []
+    state.projects = ['project_other']
+    expect((await peopleWhoMayRead(ORG, CONV, [OWNER], undefined, session, strict)).size).toBe(0)
+    vi.mocked(userHoldsProjectPermissionStrict).mockRejectedValueOnce(new Error('WorkOS 503'))
+    await expect(peopleWhoMayRead(ORG, CONV, [OWNER], undefined, session, strict)).rejects.toThrow('WorkOS 503')
   })
 
   it('asks WorkOS about a bounded number of people at a time and answers no one beyond the bound', async () => {
