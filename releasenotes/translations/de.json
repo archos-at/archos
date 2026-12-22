@@ -4568,6 +4568,10 @@
     "de": "Bricht eine Antwort tatsächlich ab, meldet Piloti das jetzt nach etwa einer Minute statt nach bis zu vierzig Minuten, und eine laufende Recherche wird nicht mehr als unterbrochen gemeldet."
   },
   {
+    "en": "If an open chat was deleted on another device, the page now says so and puts your question back into the field.",
+    "de": "Wenn ein offener Chat auf einem anderen Gerät gelöscht wurde, zeigt die Seite das jetzt an und setzt Ihre Frage wieder ins Eingabefeld."
+  },
+  {
     "en": "If part of a set of changes cannot be applied, for example because a file has already been moved or a colleague has left the project, the card shows which entries were not carried out instead of reporting everything as done.",
     "de": "Wenn sich ein Teil der Änderungen nicht anwenden lässt, etwa weil eine Datei schon verschoben wurde oder eine Kollegin oder ein Kollege das Projekt verlassen hat, zeigt die Karte an, welche Einträge nicht ausgeführt wurden, statt alles als erledigt zu melden."
   },
@@ -4602,6 +4606,10 @@
   {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
     "de": "Wenn Sie später zu einem Chat dazukommen und möglicherweise nicht jede darin verwendete Quelle öffnen können, sehen Sie jetzt den Chatverlauf bis zu der Frage, die zu einer solchen Quelle geführt hat, statt gar nichts."
+  },
+  {
+    "en": "If you lose access to an office or a project while a chat is open, your next question now says so instead of reporting an unexpected error.",
+    "de": "Wenn Sie den Zugriff auf ein Büro oder ein Projekt verlieren, während ein Chat geöffnet ist, weist Ihre nächste Frage nun darauf hin, statt einen unerwarteten Fehler zu melden."
   },
   {
     "en": "If you may only read a folder, you can still select several files to download them as a ZIP, drag a file out onto your desktop, and download a whole folder as a ZIP.",
