@@ -242,7 +242,8 @@ folder in the breadcrumb) for a moment: it opens, and you can go on down, or let
 go anywhere in it. „Verschieben“ in the overflow menu does the same thing
 without a drag.
 
-Every move says where it went, with **Rückgängig** to put it back. When a move
+Every move says where it went, with **Rückgängig** to put it back. If someone
+has moved the file on in the meantime, it stays there and a message says so. When a move
 cannot happen, ARCHOS says why: a folder you may only read (it turns red while
 you hold something over it), a folder of the same name already there, or a
 folder someone has just deleted. When the folder already holds a document of
