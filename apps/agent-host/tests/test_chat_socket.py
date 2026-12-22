@@ -897,6 +897,30 @@ async def test_a_reply_to_an_ended_turn_runs_as_a_turn_of_its_own_with_every_tur
     assert sock.events(reply_id)[-1]["outcome"] == "answered"
 
 
+async def test_an_answer_that_arrives_while_its_turn_is_still_closing_is_not_lost(harness, monkeypatch):
+    closing, closed = asyncio.Event(), asyncio.Event()
+    stop_background = chat_run._stop_background
+
+    async def slow_close(*tasks):
+        closing.set()
+        await closed.wait()
+        await stop_background(*tasks)
+
+    monkeypatch.setattr(chat_run, "_stop_background", slow_close)
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED" and closing.is_set())
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: len(seen) == 2 or sock.rejected())
+    closed.set()
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="2")
+    await until(lambda: _last(sock, seen[1]["request"].message_id) == "RUN_FINISHED")
+
+
 async def test_a_reply_sent_twice_runs_once(harness):
     seen: list[dict] = []
     sock = harness(_stops_on_a_question(seen)).connect()
