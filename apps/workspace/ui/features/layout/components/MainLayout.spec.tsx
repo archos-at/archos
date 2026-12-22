@@ -1,6 +1,7 @@
 import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { MainLayout } from './MainLayout'
+import { ChatArrivalProvider } from '../hooks/use-thread-phase'
 
 const route = vi.hoisted(() => ({ pathname: '/' }))
 vi.mock('next/navigation', () => ({
@@ -155,6 +156,33 @@ describe('MainLayout', () => {
 
     expect(screen.queryByTestId('rights-lost')).toBeNull()
     expect(screen.getByTestId('chat-area')).toBeInTheDocument()
+  })
+
+  test('what is new in the project stands after the question field, so Tab reaches the field first', () => {
+    chatStoreOverrides = { currentConversation: { id: 'session-1', title: '', messages: [] } }
+
+    render(
+      <ChatArrivalProvider value={{ standing: <a href="/new">2 new documents</a> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+
+    const link = screen.getByRole('link', { name: '2 new documents' })
+    expect(screen.getByTestId('input-area').compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  test('a chat with messages shows none of it', () => {
+    chatStoreOverrides = {
+      currentConversation: { id: 'session-1', title: '', messages: [{ id: 'm1', role: 'user', content: 'Hallo' }] },
+    }
+
+    render(
+      <ChatArrivalProvider value={{ standing: <a href="/new">2 new documents</a> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+
+    expect(screen.queryByRole('link', { name: '2 new documents' })).toBeNull()
   })
 
   test('keeps the new session action available while an answer is still being written', () => {

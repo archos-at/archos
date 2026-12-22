@@ -49,7 +49,7 @@ Opening a project (`/app/projects/{id}`) lands you in **Chat** — the project r
 
 | Section | Route | Purpose |
 |-----|-------|---------|
-| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, lists the newest documents (marked where a colleague added them since you last wrote) and the open points, yours first |
+| **Chat** | `/app/projects/{id}/chat` | Project-scoped conversations. An empty one, which is what opening the project shows, offers a shortcut to the documents colleagues added since you last wrote, and one to the open points that are yours. With nothing new and nothing open, neither is there |
 | **Files** | `/app/projects/{id}/files` | List, upload, and manage files |
 | **History** | `/app/projects/{id}/history` | All conversations and deep-research runs; rows reopen in chat |
 | **Jobs** | `/app/projects/{id}/jobs` | This project's scheduled prompts, and their run history (feature-flagged) |

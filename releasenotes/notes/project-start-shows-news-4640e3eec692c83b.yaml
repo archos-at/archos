@@ -3,8 +3,9 @@
 # date: 2026-12-22
 features:
   - >
-    A project now opens with its newest documents and the open points that wait
-    for you, below the question field.
+    When colleagues have added documents since you last wrote in a project, or
+    open points are waiting for you, its empty chat offers a short button for
+    each. With nothing new, it stays empty.
 improvements:
   - >
     Search in the files finds „Bodengutachten 3“ when the file is called
