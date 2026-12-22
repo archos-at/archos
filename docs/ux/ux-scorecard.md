@@ -54,6 +54,99 @@ different numbers in different places.
 `task local:measure` slows the processor four times, so its LCP compares runs
 with each other and does not stand for a customer's.
 
+## After, 22 December 2026
+
+### Layout shift on the local stack
+
+CLS with the processor slowed four times. „Start“ is the state before #2896,
+„#2896“ the state it left, „now“ the state after the fixes named below. „–“ was
+not measured.
+
+| Page | Desktop: start | #2896 | now | Phone: start | #2896 | now |
+|---|---|---|---|---|---|---|
+| Project mail, no mail yet | 0.255 | 0.223 | 0 | – | 0.147 | 0.001 |
+| Project mail, eight mails | – | 0.005 | 0.004 | – | 0.044 | 0 |
+| Automation, no task yet | 0.078 | 0.041 | 0 | 0.198 | 0.133 | 0.004 |
+| Automation, three tasks | – | 0 | 0 | – | 0.050 | 0.004 |
+| Personal shelf | 0.055 | 0.002 | 0.001 | 0.182 | 0 | 0 |
+| Office shelf | 0.052 | 0.001 | 0.001 | 0.119 | 0.031 | 0.031 |
+| Project files | 0.037 | 0 | 0 | 0.063 | 0.001 | 0.001 |
+| Project files, empty | – | 0 | 0 | – | 0.028 | 0.028 |
+| Project settings | 0.036 | 0.017 | 0.017 | 0.066 | 0 | 0 |
+| Project members | 0.032 | 0 | 0 | 0.066 | 0 | 0 |
+| Project chat | 0.009 | 0.022 | 0.022 | 0.024 | 0.019 | 0.019 |
+| Base knowledge | – | 0 | 0 | 0.063 | 0 | 0 |
+| A PDF opening (`/dev/pdf-passage`) | – | 0.694 | 0.012 | – | – | – |
+
+The start was measured with another script, which did not say whether a project
+was empty; the mail and automation rows are matched by their size, and the 0.255
+of mail was recorded without its device. Open points,
+personal chat, projects, inbox and profile are at 0.003 or less. Clicking through
+seven pages on the desktop shifts 0.004 at most.
+
+What moved, and what holds it now:
+
+- **Mail:** the page learned after its first paint that a project had never
+  received mail, and took its filter away. The server now sends the address with
+  the page.
+- **Automation:** „Neue Aufgabe“ arrived under the title on a phone, and the
+  list shrank from its skeleton while the runs travelled with it.
+- **PDF:** the pages were drawn before the first one had said its size, in the
+  middle of the window, and jumped to the top. The placeholder now stays until
+  the size is known.
+
+**Not at the target.** LCP is 0.4 to 5.7 s with the slowed processor and did not
+improve. The axe rule `label-content-name-mismatch` (WCAG 2.5.3) fails on 19 of
+the 34 cold pages, so `task local:measure` still ends in failure: the project switch, the account
+menu, „Temporär“ and the folder cards carry a label that leaves out some of
+their visible text.
+
+### Real offices
+
+PostHog, `customer_events` (our own offices left out), read on 22 December 2026.
+There are few people behind each number: read them as cases, not as rates.
+
+| Measure | Last 30 days | Last 90 days |
+|---|---|---|
+| First visit to first finished answer, median of those who got one | 31 min (3 people: 7 min, 31 min, 6 days) | 14.5 min (11 people) |
+| … who got one within 10 minutes | 1 of 5 | 4 of 15 |
+| … who never got one | 2 of 5 | 4 of 15 |
+| Back on day 7 to 13 | 1 of 2 | 12 of 27 |
+| … without asking a question | 1 of 2 | 5 of 27 |
+
+First visits are the people whose first page and first sign-in fall together
+(sign-ins are recorded since 20 October). The return counts everyone first seen
+since 11 October at least 14 days ago, so some of them are older users.
+
+p75 over 90 days, for pages with five or more CLS samples, and base knowledge
+(three samples). The number of samples is in brackets.
+
+| Page | CLS | LCP | INP |
+|---|---|---|---|
+| Project chat | 0.432 (111) | 2.1 s (126) | 160 ms (235) |
+| Project files | 0.188 (80) | 2.1 s (85) | 176 ms (91) |
+| Projects | 0.007 (31) | 2.2 s (60) | 132 ms (42) |
+| Archive | 0.053 (25) | 2.1 s (24) | 504 ms (35) |
+| Personal chat | 0.044 (25) | 2.8 s (39) | 72 ms (43) |
+| Office shelf | 0.142 (11) | 2.7 s (11) | 144 ms (17) |
+| Profile | 0.000 (8) | 1.4 s (7) | 64 ms (5) |
+| Project setup | 0.183 (5) | 0.8 s (12) | 170 ms (10) |
+| Base knowledge | 0.515 (3) | 2.4 s (1) | 176 ms (5) |
+
+In the last 30 days only two pages have twenty samples: project chat (CLS 0.156,
+LCP 2.6 s, INP 292 ms) and personal chat (0.044, 2.8 s, 72 ms).
+
+**The page on a row is where the number was sent, not where the shift
+happened.** The event names the element that moved most. Two of the three base
+knowledge samples began in a project's files and chat, and the largest shift in
+the worst one is the PDF page stack. Among samples over 0.1, that stack and its
+sheet hold more shift than any other element (2.4 of 7.0). A cold load cannot
+show it, because no document is open.
+
+Still open from the same list: chat messages that move while a conversation is
+open, a table row in an answer, and one jump of the whole page (`#main-content`)
+about nine seconds after opening.
+
 ## What other vendors do better
 
 | Practice | From |

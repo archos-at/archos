@@ -202,19 +202,31 @@ through it. Separating Bombadil's own artifacts from real bugs is in the
 ## Measuring it
 
 ```bash
-LOCAL_STACK_UI_MODE=production task local:up
-task local:measure                    # thirteen pages on a desktop and a phone, about 5 min
+LOCAL_STACK_FLAGS=collaboration,inbound-mail,office-standards,skills,task-automation \
+  LOCAL_STACK_UI_MODE=production task local:up
+task local:measure                    # every page on a desktop and a phone, then a walk by clicks: about 3 min
 task local:measure -- /app/inbox      # one page
 ```
 
 [`measure.cjs`](../../scripts/local-stack/measure.cjs) opens each page cold as
 anna with the processor slowed four times, in an office
-[the seed](../../scripts/local-stack/seed-office.sql) fills once, and
+[the seed](../../scripts/local-stack/seed-office.sql) fills once (one project
+with folders, documents, mails and tasks, and one with nothing), and
 prints layout shift (CLS), the largest paint (LCP), serious and critical axe
-findings, sideways overflow and uncaught errors. It fails when a page is over
-the budget at the top of the file and names the elements that moved. LCP is
-printed and not budgeted: it follows the machine. What offices see is in
-PostHog, and the scores a person gives are in
+findings, sideways overflow and uncaught errors. On the desktop it then clicks
+from page to page, because a shift inside the open app never shows in a cold
+load. It fails when a page is over the budget at the top of the file and names
+the elements that moved.
+
+- It refuses to run without the flags above (`LOCAL_STACK_MEASURE_FLAGS`): a
+  page behind a missing flag answers „not found“, which never shifts and reads
+  as perfect. A page that answers „not found“ stops the run.
+- LCP is printed and not budgeted: it follows the machine and what else runs on
+  it. Compare it only between two runs on the same machine.
+- A document's preview is not measured, because the stack stores no files. Use
+  `/dev/pdf-passage` in `task local:previews`.
+
+What offices see is in PostHog, and the scores a person gives are in
 [the UX scorecard](../ux/ux-scorecard.md).
 
 ## What is deliberately missing

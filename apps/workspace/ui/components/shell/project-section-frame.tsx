@@ -282,7 +282,7 @@ export function ProjectSectionFrame({
             titleStartClassName={backClassName}
           />
         ) : (
-        <div className={cn(SECTION_HEADER_CLASS, 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
+        <div className={cn(SECTION_HEADER_CLASS, segment === 'automation' ? 'phone:pt-5' : 'phone:pt-3', SECTION_CONTENT_WIDTH)}>
           <PageHeader
             title={sectionLabel}
             crumb={known && !phone ? projectStep : undefined}
@@ -291,6 +291,7 @@ export function ProjectSectionFrame({
             titleStartClassName={backClassName}
             titleStart={backLink}
             action={actions}
+            actionInline={phone}
           />
           {/* Another section's own places (`ProjectSectionTabs`), where Dateien's stand; nothing where it has none. */}
           <div ref={setTabsSlot} className={cn('-mb-2 mt-6 min-w-0 phone:mt-4', TABBED_SECTIONS.get(segment) ?? 'empty:hidden')} data-testid="section-tabs-slot" />

@@ -48,6 +48,10 @@ LOCAL_STACK_UI_DIR="${LOCAL_STACK_UI_DIR:-$REPO_ROOT/apps/workspace}"
 LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-dev}"
 LOCAL_STACK_BACKEND_CONFIG="${LOCAL_STACK_BACKEND_CONFIG:-configs/config_oib_openrouter.yml}"
 
+# The entitlements the pages of `measure` stand behind: without them those pages
+# answer „not found“, which never shifts and measured as perfect until 2026-12-22.
+LOCAL_STACK_MEASURE_FLAGS="collaboration,inbound-mail,office-standards,skills,task-automation"
+
 # PostgreSQL server binaries: the newest under /usr/lib/postgresql, as
 # scripts/rls-test-db.sh finds them, or PGBIN.
 PGBIN="${PGBIN:-$(find /usr/lib/postgresql -mindepth 2 -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)}"
