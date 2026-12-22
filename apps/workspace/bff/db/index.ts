@@ -151,7 +151,11 @@ export function createDb() {
   const connectionString = process.env.APP_DATABASE_URL;
 
   if (!connectionString) {
-    throw new Error("APP_DATABASE_URL is not defined");
+    throw new Error(
+      "APP_DATABASE_URL is not defined, so this query has no database. In a spec, mock the module in this stack " +
+        "that asked: a project document's folder decision with openFolderAccessModule, a conversation's readers " +
+        "with openRestrictedUse (both in tests/test-utils), anything else by its repository.",
+    );
   }
 
   client = namingTransactionFailures(
