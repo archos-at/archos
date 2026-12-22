@@ -70,6 +70,23 @@ describe('useLevelListing', () => {
     expect(asked.map((params) => params.get('cursor'))).toEqual([null, 'page-2'])
   })
 
+  it('carries the spelling the shelf suggests for a search that found nothing, and drops it with the next search', async () => {
+    server.use(
+      http.get('/api/documents', ({ request: incoming }) =>
+        new URL(incoming.url).searchParams.get('q') === 'Grundris'
+          ? HttpResponse.json({ documents: [], nextCursor: null, suggestion: 'Grundriss' })
+          : HttpResponse.json({ documents: [row('a')], nextCursor: null })
+      )
+    )
+    const { result, rerender } = renderHook(({ q }) => useLevelListing({ request: { ...request(), q }, resetKey: 'search:shelf' }), {
+      initialProps: { q: 'Grundris' },
+    })
+    await waitFor(() => expect(result.current.suggestion).toBe('Grundriss'))
+    rerender({ q: 'Grundriss' })
+    await waitFor(() => expect(ids(result.current.files)).toEqual(['a']))
+    expect(result.current.suggestion).toBeNull()
+  })
+
   it('asks for one further page at a time, however often the end of the list is reached', async () => {
     const page2 = gate()
     let further = 0

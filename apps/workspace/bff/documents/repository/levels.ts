@@ -17,7 +17,17 @@ export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 
 export interface DocumentLevelPage {
   rows: DocumentListRow[]
   nextCursor: DocumentLevelCursor | null
+  suggestion?: string
 }
+
+export type CompleteLevelPage = (
+  page: DocumentLevelPage,
+  shelf: DocumentShelf,
+  organizationId: string,
+  options: ShelfReadFilters & { level: DocumentLevelQuery },
+) => Promise<DocumentLevelPage>
+
+export const asRead: CompleteLevelPage = async (page) => page
 
 function levelSortKey(sort: DocumentLevelSort): SQL {
   switch (sort) {
@@ -144,6 +154,31 @@ export function readDocumentLevelPage(
     nextCursor:
       hasMore && last ? { sort: level.sort, dir: level.dir, value: String(last.cursorValue), id: last.id } : null,
   }
+}
+
+const NAME_WORDS_MAX = 5_000
+
+export async function listLevelNameWords(
+  shelf: DocumentShelf,
+  organizationId: string,
+  { level, ...filters }: ShelfReadFilters & { level: DocumentLevelQuery },
+  initials: readonly string[],
+): Promise<string[]> {
+  const rows = await withTenant({ organizationId }, () => {
+    const names = getDb()
+      .select({
+        word: sql<string>`regexp_split_to_table(concat_ws(' ', ${documents.filename}, ${documents.displayName}), '[[:space:]_.,;:()/-]+')`.as('word'),
+      })
+      .from(documents)
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, { ...level, q: undefined })))
+      .as('names')
+    return getDb()
+      .selectDistinct({ word: names.word })
+      .from(names)
+      .where(inArray(sql`lower(left(${names.word}, 1))`, [...initials]))
+      .limit(NAME_WORDS_MAX)
+  })
+  return rows.map((row) => String(row.word))
 }
 
 export async function listDocumentLevelPage(

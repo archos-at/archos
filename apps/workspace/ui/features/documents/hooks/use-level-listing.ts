@@ -33,6 +33,7 @@ export interface LevelListing {
   error: boolean
   moreError: boolean
   collectionName: string | undefined
+  suggestion: string | null
   loadMore: () => void
   reload: (quiet?: boolean) => Promise<void>
 }
@@ -60,6 +61,8 @@ export function useLevelListing({
   const [error, setError] = useState(false)
   const [moreError, setMoreError] = useState(false)
   const [collectionName, setCollectionName] = useState<string | undefined>(undefined)
+
+  const [suggestion, setSuggestion] = useState<string | null>(null)
 
   const generation = useRef(0)
   const controller = useRef<AbortController | null>(null)
@@ -90,6 +93,7 @@ export function useLevelListing({
       loadingMore.current = false
       setIsLoadingMore(false)
       setMoreError(false)
+      if (!quiet) setSuggestion(null)
       const withNewerReads = beginLoad()
       if (clear) {
         setFiles([])
@@ -107,6 +111,7 @@ export function useLevelListing({
         if (stamp !== generation.current) return
         setFiles(withNewerReads(page.documents.map(toFileItem)))
         setNextCursor(page.nextCursor)
+        setSuggestion(page.suggestion ?? null)
         if (page.collectionName) setCollectionName(page.collectionName)
         setError(false)
         setIsLoading(false)
@@ -192,6 +197,7 @@ export function useLevelListing({
     error,
     moreError,
     collectionName,
+    suggestion,
     loadMore,
     reload,
   }
