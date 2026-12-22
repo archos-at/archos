@@ -18,6 +18,8 @@ function candidate(id: string, filename: string): BimModelHeaderView {
     elementCount: 100,
     errorMessage: null,
     summary: null,
+    extractedAt: null,
+    newerVersion: null,
     updatedAt: '2026-01-01T00:00:00.000Z',
   }
 }

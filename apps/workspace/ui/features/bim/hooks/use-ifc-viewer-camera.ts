@@ -49,6 +49,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
   const {
     canvasRef,
     captureNonce,
+    drawnVersion,
     fitNonce,
     fittedOnLoadRef,
     focusNonce,
@@ -197,7 +198,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       return
     }
     camera.setOrbitCenter(boundsCentre(box))
-  }, [selectedExpressId, ready])
+  }, [selectedExpressId, drawnVersion, ready])
 
   useEffect(() => {
     if (!ready) {
@@ -212,7 +213,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
         ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer), box: { min: { ...box.min }, max: { ...box.max } } }
         : null
     )
-  }, [ready])
+  }, [drawnVersion, ready])
 
   useEffect(() => {
     if (!ready) return

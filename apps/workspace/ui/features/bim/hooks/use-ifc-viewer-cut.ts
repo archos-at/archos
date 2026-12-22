@@ -29,7 +29,7 @@ function allMeshes(renderer: RendererLike): MeshData[] {
 
 /** The renderer only clips: the cut faces it fills are the polygons drawing-2d's cutter traces through the meshes. */
 export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
-  const { hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section } = viewer
+  const { drawnVersion, hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section } = viewer
   const [theme, setTheme] = useState<ViewerTheme>(readViewerTheme)
   useEffect(() => observeViewerTheme(setTheme), [])
 
@@ -98,7 +98,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       visibility: { hidden: hiddenExpressIds, isolated: isolatedExpressIds },
     }
     void cutNewestHeight()
-  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, ready, requestFrame, theme])
+  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, drawnVersion, ready, requestFrame, theme])
 
   const cutting = atMetres !== null
   const receded = useMemo((): Map<number, Rgba> | null => {
@@ -110,7 +110,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       capturePosthogException(error, { source: 'ifc-viewer-recede' })
       return null
     }
-  }, [cutting, ready, theme])
+  }, [cutting, drawnVersion, ready, theme])
 
   return { receded }
 }

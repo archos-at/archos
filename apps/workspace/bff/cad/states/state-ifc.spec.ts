@@ -46,7 +46,7 @@ describe('the IFC of a state', () => {
       Bauphysik: { 'U-Wert': 0.18 },
     })
     expect(model.elements.find((one) => one.ifcType === 'IfcSpace')?.storeyName).toBe('1. Obergeschoss')
-    expect(model.health.issues.filter((one) => one.severity === 'error')).toEqual([])
+    expect(model.health?.issues.filter((one) => one.severity === 'error')).toEqual([])
   })
 
   it('states no measurement that an export would compute differently', async () => {

@@ -13,6 +13,8 @@ import type { IfcViewerCanvasProps } from '../components/ifc-viewer-canvas-contr
 export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const {
     sourceUrl,
+    newerSourceUrl = null,
+    onNewerShown,
     elements,
     colorOverrides,
     isolatedExpressIds = null,
@@ -54,6 +56,12 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overlayBaseRef = useRef<OverlayTheme | null>(null)
   const openingsRef = useRef<PlanOpenings | null>(null)
   const [ready, setReady] = useState(false)
+  const [drawnVersion, setDrawnVersion] = useState(0)
+  const drawnUrlRef = useRef<string | null>(null)
+  const newerSourceUrlRef = useRef(newerSourceUrl)
+  newerSourceUrlRef.current = newerSourceUrl
+  const onNewerShownRef = useRef(onNewerShown)
+  onNewerShownRef.current = onNewerShown
   const [trueNorth, setTrueNorth] = useState<TrueNorth | null>(null)
   const [axes, setAxes] = useState<readonly AxisLine[]>([])
   const [hovering, setHovering] = useState(false)
@@ -121,6 +129,12 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
 
   return {
     sourceUrl,
+    newerSourceUrl,
+    newerSourceUrlRef,
+    onNewerShownRef,
+    drawnUrlRef,
+    drawnVersion,
+    setDrawnVersion,
     elements,
     colorOverrides,
     isolatedExpressIds,
