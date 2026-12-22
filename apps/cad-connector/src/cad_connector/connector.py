@@ -58,6 +58,10 @@ class Connector:
             with contextlib.suppress(PermissionError):
                 await asyncio.to_thread(self.status_path.unlink, missing_ok=True)
 
+    async def say_goodbye(self) -> None:
+        if self.session is not None:
+            await self.session.say_goodbye()
+
     async def _follow_until_leader(self) -> None:
         shown: Status | None = None
         while not self.leadership.take():

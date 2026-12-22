@@ -61,6 +61,7 @@ const PROBLEMS: Readonly<Record<CadProblem, true>> = {
   archicad: true,
   unavailable: true,
   timeout: true,
+  unlicensed: true,
   internal: true,
   superseded: true,
   dismissed: true,
@@ -134,7 +135,7 @@ export const HTTP_CAD_CLIENT: CadClient = {
   connection: (signal) => json('/api/cad/connection', { signal }),
   createCode: () => json('/api/cad/connection', { method: 'POST' }),
   createProject: async (name) =>
-    (await json<{ id: string }>('/api/projects', { method: 'POST', body: { name } })).id,
+    (await json<{ id: string }>('/api/projects', { method: 'POST', body: { name, setup: 'self' } })).id,
   removeDevice: async (deviceId) => {
     await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },

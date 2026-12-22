@@ -70,14 +70,18 @@
             "count": 1,
             "guids": [
               "A1B2C3D4-0000-4000-8000-000000000001"
-            ]
+            ],
+            "types": {
+              "Wall": 1
+            }
           }
         }
       ],
       "problems": [
         {
           "reason": "missing_tapir",
-          "message": "Archicad was detected, but the Tapir Add-On is not installed."
+          "message": "Archicad was detected, but the Tapir Add-On is not installed.",
+          "instanceId": null
         }
       ]
     },
@@ -135,6 +139,7 @@
     "archicad": "Archicad or Tapir answered an error; `changed` says whether anything may have been written",
     "unavailable": "the instance closed, or a dialog in Archicad blocks it",
     "timeout": "the deadline passed; `changed` is `unknown` for an apply that was already sent",
+    "unlicensed": "Archicad runs in demo mode and does not export the entire model; nothing was exported",
     "internal": "a fault in the connector"
   },
   "changedValues": [

@@ -238,11 +238,13 @@ void WorkspacePalette::openWorkspace ()
 {
     page.opening ();
     project.shown (currentProject ());
+    context.session.projectShown (currentProject ());
     browser.LoadURL (uniText (startAddress (context.installation.origin, context.language)));
 }
 
 void WorkspacePalette::followProject (ProjectWatch::Event event)
 {
+    context.session.projectShown (currentProject ());
     if (stage == Stage::ShowingWorkspace && context.installation.hasAddress () && project.needsReload (event, currentProject ())) {
         openWorkspace ();
     }

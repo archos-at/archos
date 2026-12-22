@@ -233,7 +233,7 @@ def test_in_demo_mode_nothing_is_filed_instead_of_a_part(shared_office):
         error = shared_office.workspace.error("publish", {"fileName": "x.ifc", "translator": None})
     finally:
         shared_office.archicad.demo_mode = False
-    assert (error["code"], error["changed"]) == ("archicad", "none")
+    assert (error["code"], error["changed"]) == ("unlicensed", "none")
     assert "demo mode" in error["message"]
 
 

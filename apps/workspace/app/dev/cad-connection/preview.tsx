@@ -14,7 +14,7 @@ const LAPTOP = device({
 
 const STATES: Record<string, CadScene> = {
   'two-machines': { connection: { installers: INSTALLERS, devices: [device(), LAPTOP], models: [] } },
-  trouble: { connection: { installers: INSTALLERS, devices: [device({ problem: 'x' })], models: [] } },
+  trouble: { connection: { installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
   none: { connection: { installers: INSTALLERS, devices: [], models: [] } },
   'none-no-file': { connection: { installers: [], devices: [], models: [] } },
   loading: { connection: 'loading' },

@@ -3,6 +3,7 @@ import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
 import { standsAsRevert } from './change-repository'
 import { inverseOf } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
+import { readProblems } from './device-problems'
 import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
@@ -27,7 +28,7 @@ export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({
   connectedAt: (device.connectedAt ?? device.createdAt).toISOString(),
   lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
   live: device.lastSeenAt !== null && device.lastSeenAt > liveSince(now),
-  problem: device.problem,
+  problems: readProblems(device.problem),
 })
 
 export const isRevertible = (change: CadChange, latestRevert: CadChange | undefined): boolean =>

@@ -9,11 +9,12 @@ import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
 import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
-import { CadClientProvider } from '@/features/cad'
-import { ModelStarters } from '@/features/cards/components/ModelStarters'
+import { CadClientProvider, OpenModelNotice, OpenModelProvider } from '@/features/cad'
+import { ModelStart } from '@/features/cards/components/ModelStarters'
 import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
-import { fakeCadClient, SCENES } from '../../_fixtures/cad'
+import { fakeCadClient, isSceneName, PROJECT_ID, SCENES, sceneNamed } from '../../_fixtures/cad'
+import { useSceneHost } from '../../_fixtures/cad-host'
 import { CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
 import { transportFor } from '../../_fixtures/cad-proposals'
 import { FloatingThread } from '../../_fixtures/floating-thread'
@@ -46,25 +47,30 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
   },
 ]
 
+const EARLIER = {
+  id: 'ws-earlier',
+  userId: NO_SIGN_IN_USER_ID,
+  projectId: PROJECT_ID,
+  title: 'Außenwände im 2. OG',
+  messages: MESSAGES,
+  createdAt: new Date('2026-12-07T15:00:00+01:00'),
+  updatedAt: new Date('2026-12-07T15:20:00+01:00'),
+}
+
 const SETTLES_AFTER_MS = 6_000
 
 const CHANGES = [CHAT_CHANGE.change]
-const CAD_CLIENT = fakeCadClient(SCENES.linked, CHANGES)
 const PROPOSALS = transportFor([CHAT_CHANGE], CHANGES)
 
 export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element {
   const params = useSearchParams()
   const fresh = params?.get('new') === '1'
   const turn = params?.get('turn') ?? null
-  const model = params?.get('model') ?? null
-  const arrival = useMemo(
-    () => ({
-      standing: model ? (
-        <ModelStarters model={{ name: 'Lindengasse 12, Einreichung', selected: model === 'selected' ? 17 : 0 }} />
-      ) : undefined,
-    }),
-    [model]
-  )
+  const name = params?.get('cad') ?? null
+  const scene = isSceneName(name) ? sceneNamed(name) : null
+  const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
+  const placed = useSceneHost(scene)
+  const arrival = useMemo(() => ({ standing: scene ? <ModelStart /> : undefined }), [scene])
   const live = turn === 'streaming' || turn === 'settle'
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -77,7 +83,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ projectId, conversations: [conversation], currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
+    useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
     if (turn !== 'settle') return
     const timer = setTimeout(
@@ -89,17 +95,32 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 
-  return (
+  if (!placed) return <></>
+  const thread = (
     <ChatArrivalProvider value={arrival}>
-      <CadClientProvider value={CAD_CLIENT}>
         <ProposalTransportProvider value={PROPOSALS}>
           <FloatingThread
             ready={ready}
             toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : turn ? 'Modell Lindengasse prüfen' : 'Raumlisten abgleichen'} />}
-            composer={<InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || model !== null} />}
+            composer={
+              <>
+                <OpenModelNotice />
+                <InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || scene !== null} />
+              </>
+            }
           />
         </ProposalTransportProvider>
-      </CadClientProvider>
     </ChatArrivalProvider>
+  )
+  return (
+    <CadClientProvider value={client}>
+      {scene ? (
+        <OpenModelProvider projectId={PROJECT_ID} office={scene.office}>
+          {thread}
+        </OpenModelProvider>
+      ) : (
+        thread
+      )}
+    </CadClientProvider>
   )
 }

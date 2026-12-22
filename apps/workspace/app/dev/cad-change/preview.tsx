@@ -4,6 +4,7 @@ import { useMemo, type JSX, type ReactNode } from 'react'
 import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { OperationProposalReceipt } from '@/features/cards/components/operation-receipts'
 import { CadClientProvider } from '@/features/cad'
+import { HtmlViewAskProvider } from '@/features/html-views/view-host'
 import {
   change,
   CONFLICTS,
@@ -172,6 +173,7 @@ export function CadChangePreview(): JSX.Element {
   return (
     <CadFrame>
       <CadClientProvider value={client}>
+        <HtmlViewAskProvider value={() => true}>
         <ProposalTransportProvider value={transport}>
           <main className="bg-background flex min-h-dvh flex-col gap-8 px-4 py-6">
             {SHOWN.map((entry) => (
@@ -196,6 +198,7 @@ export function CadChangePreview(): JSX.Element {
             ))}
           </main>
         </ProposalTransportProvider>
+        </HtmlViewAskProvider>
       </CadClientProvider>
     </CadFrame>
   )

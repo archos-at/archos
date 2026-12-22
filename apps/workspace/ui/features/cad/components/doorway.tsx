@@ -1,18 +1,24 @@
 'use client'
 
 import { useEffect, useRef, type JSX, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadInstaller } from '@/lib/cad/wire'
 import { useCadStation } from '../hooks/use-cad-station'
 import { openOutside } from '../lib/host'
+import { NO_OFFICE, type CadOffice } from '../lib/office'
 import { LinkStep } from './link-step'
+import { ModelPicker } from './model-picker'
 import { BrowserPairing, HostPairing } from './pairing'
-import { StationFailed, StationLoading, StationWaiting } from './station-states'
+import { StationWaiting } from './station-states'
 
 export interface CadDoorwayProps {
   onProject: (projectId: string) => void
+  office?: CadOffice
+  /** The person came to give a linked model to another project. */
+  relink?: boolean
   loadProjects?: () => Promise<ProjectListItem[]>
 }
 
@@ -30,9 +36,14 @@ export function CadDoorway(props: CadDoorwayProps): JSX.Element {
   )
 }
 
-function Step({ onProject, loadProjects }: CadDoorwayProps): JSX.Element {
-  const { station, connection, host } = useCadStation()
-  const projectId = station?.kind === 'linked' ? station.projectId : null
+function Step({
+  onProject,
+  office = NO_OFFICE,
+  relink = false,
+  loadProjects,
+}: CadDoorwayProps): JSX.Element {
+  const { station, connection, host, pick } = useCadStation(office.name)
+  const projectId = station.kind === 'linked' && !relink ? station.projectId : null
   const entered = useRef<string | null>(null)
 
   useEffect(() => {
@@ -41,30 +52,53 @@ function Step({ onProject, loadProjects }: CadDoorwayProps): JSX.Element {
     onProject(projectId)
   }, [projectId, onProject])
 
-  if (!station)
-    return connection.problem ? (
-      <StationFailed problem={connection.problem} onRetry={connection.reload} />
-    ) : (
-      <StationLoading />
-    )
   switch (station.kind) {
     case 'linked':
-      return <StationLoading />
+      if (!relink) return <StationWaiting station={{ kind: 'loading', name: null }} />
+      return (
+        <LinkStep
+          key={station.model.projectKey}
+          model={station.model}
+          canCreate={office.canCreateProjects}
+          onLinked={(id) => onProject(id)}
+          onOpenOutside={openOutside}
+          loadProjects={loadProjects}
+        />
+      )
     case 'not-connected':
       return <Connect inside={host.inside} installers={connection.data?.installers ?? []} />
+    case 'several':
+      return <ModelPicker models={station.models} onPick={pick} />
     case 'unlinked':
       return (
         <LinkStep
           key={station.model.projectKey}
           model={station.model}
+          canCreate={office.canCreateProjects}
           onLinked={connection.reload}
           onOpenOutside={openOutside}
           loadProjects={loadProjects}
         />
       )
     default:
-      return <StationWaiting station={station} inside={host.inside} />
+      return <StationWaiting station={station} office={office} />
   }
+}
+
+const FEATURE_POLL_MS = 60_000
+
+/** For an office the program is not switched on for: said plainly, and gone by itself once it is. */
+export function CadSwitchedOff(): JSX.Element {
+  const { refresh } = useRouter()
+  useEffect(() => {
+    const timer = setInterval(refresh, FEATURE_POLL_MS)
+    return () => clearInterval(timer)
+  }, [refresh])
+  return (
+    <main className="bg-background flex h-dvh min-w-0 flex-col overflow-hidden">
+      <StationWaiting station={{ kind: 'switched-off', name: null }} />
+    </main>
+  )
 }
 
 function Connect({ inside, installers }: { inside: boolean; installers: CadInstaller[] }): JSX.Element {

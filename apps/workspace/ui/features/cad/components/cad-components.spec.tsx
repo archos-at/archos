@@ -7,10 +7,12 @@ import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
+import { device } from '@/app/dev/_fixtures/cad-model'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { NO_OFFICE } from '../lib/office'
 import { ChangeBody, ChangeDetails, type ChangeBodyProps } from './change-body'
 import { CadConnectionCard } from './connection-card'
 import { CadDoorway } from './doorway'
@@ -363,7 +365,11 @@ describe('the doorway', () => {
       .mockRejectedValueOnce(new ApiRequestError('x', 503, 'timeout', {}))
       .mockResolvedValue(undefined)
     draw(
-      <CadDoorway onProject={vi.fn()} loadProjects={() => Promise.resolve([])} />,
+      <CadDoorway
+        onProject={vi.fn()}
+        office={{ ...NO_OFFICE, canCreateProjects: true }}
+        loadProjects={() => Promise.resolve([])}
+      />,
       client({ createProject, link, connection: () => showing([model]) })
     )
     const make = await screen.findByRole('button', { name: 'Projekt „Lindengasse 12 Wohnbau“ anlegen' })
@@ -401,6 +407,14 @@ describe('the way into the CAD program', () => {
     page(offer())
     expect((await button()).getAttribute('href')).toBe(address)
     expect(screen.getByText(warning)).toBeTruthy()
+  })
+
+  it('shows the file at once to a connected person who came for a newer one', async () => {
+    on('Win32')
+    window.location.hash = '#cad-connection'
+    page({ ...offer(), devices: [device()] })
+    expect(await button()).toBeTruthy()
+    window.location.hash = ''
   })
 
   it('keeps quiet about a warning a signed file does not raise', async () => {

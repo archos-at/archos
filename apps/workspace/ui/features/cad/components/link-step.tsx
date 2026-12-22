@@ -22,7 +22,8 @@ import { projectNameFrom, rankProjects } from '../lib/project-match'
 
 export interface LinkStepProps {
   model: CadModelView
-  onLinked: () => Promise<void>
+  canCreate?: boolean
+  onLinked: (projectId: string) => unknown
   onOpenOutside: (path: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
 }
@@ -32,6 +33,7 @@ const CREATING = 'new'
 
 export function LinkStep({
   model,
+  canCreate = false,
   onLinked,
   onOpenOutside,
   loadProjects = listProjects,
@@ -57,11 +59,26 @@ export function LinkStep({
     }
   }, [loadProjects, round])
 
+  useEffect(() => {
+    const again = (): void => {
+      if (document.visibilityState === 'visible') setRound((now) => now + 1)
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
+
   const name = model.projectName || t('connect.untitled')
-  const ranked = useMemo(
-    () => rankProjects(model.projectName, projects ?? [], query),
-    [model.projectName, projects, query]
-  )
+  const ranked = useMemo(() => {
+    const all = projects ?? []
+    const now = query === '' ? all.find((project) => project.id === model.linkedProjectId) : undefined
+    return now
+      ? { likely: now, rest: all.filter((project) => project !== now) }
+      : rankProjects(model.projectName, all, query)
+  }, [model.projectName, model.linkedProjectId, projects, query])
 
   const newName = projectNameFrom(model.projectName ?? '') || t('link.newName')
   const created = useRef<string | null>(null)
@@ -71,8 +88,9 @@ export function LinkStep({
     setLinking(mark)
     setProblem(null)
     try {
-      await client.link(await findProject(), model.projectKey)
-      await onLinked()
+      const projectId = await findProject()
+      await client.link(projectId, model.projectKey)
+      await onLinked(projectId)
     } catch (error) {
       setProblem(problemOf(error))
     } finally {
@@ -91,6 +109,7 @@ export function LinkStep({
       size="sm"
       className="h-auto min-h-8 max-w-full self-start whitespace-normal py-1.5 text-left"
       busy={linking === CREATING}
+      blocked={linking !== null && linking !== CREATING}
       busyLabel={t('link.creating')}
       icon={<FolderPlus aria-hidden />}
       onClick={() => void createAndLink()}
@@ -116,7 +135,7 @@ export function LinkStep({
           {t(`problems.${problem}`)}
         </p>
       )}
-      {failed ? (
+      {failed && projects === null ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
         <div className="flex flex-col gap-1.5" aria-hidden>
@@ -126,24 +145,25 @@ export function LinkStep({
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm">{t('link.noneAtAll')}</p>
-          {newProject}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-ml-3"
-            onClick={() => onOpenOutside('/app/projects')}
-            data-attr="cad-projects-open"
-          >
-            <ExternalLink aria-hidden />
-            {t('link.create')}
-          </Button>
+          {canCreate ? (
+            newProject
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onOpenOutside('/app/projects')}
+              data-attr="cad-projects-open"
+            >
+              <ExternalLink aria-hidden />
+              {t('link.create')}
+            </Button>
+          )}
         </div>
       ) : (
         <>
           {ranked.likely && (
             <section className="flex flex-col gap-1.5">
-              <SectionLabel as="h3">{t('link.likely')}</SectionLabel>
+              <SectionLabel as="h3">{t(model.linkedProjectId ? 'link.current' : 'link.likely')}</SectionLabel>
               <div className="bg-sheet rounded-control -mx-2 shadow-sm">
                 <ProjectRow project={ranked.likely} busy={linking} onPress={link} />
               </div>
@@ -177,10 +197,12 @@ export function LinkStep({
               </ul>
             )}
           </section>
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('link.notThere')}</SectionLabel>
-            {newProject}
-          </section>
+          {canCreate && (
+            <section className="flex flex-col gap-2">
+              <SectionLabel as="h3">{t('link.notThere')}</SectionLabel>
+              {newProject}
+            </section>
+          )}
         </>
       )}
     </div>

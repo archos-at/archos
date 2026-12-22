@@ -3,12 +3,13 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError } from '@/lib/api/errors'
+import { projectsHolding } from '@/lib/projects/service'
 import { personOf } from './ask'
 import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
 import { removeDevice } from './connector-service'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
-import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject } from './device-repository'
+import { insertCode, linkProject, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson } from './live'
 import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
@@ -28,13 +29,24 @@ export async function requireCadProject(session: AuthorizedSession, projectId: s
 export async function getConnection(session: AuthorizedSession, now = new Date()): Promise<CadConnectionView> {
   requireCadConnector(session)
   const owner = personOf(session)
-  const [devices, models] = await Promise.all([listDevices(owner), listLiveModels(owner, now)])
+  const [devices, live] = await Promise.all([listDevices(owner), listLiveModels(owner, now)])
+  const models = await withoutLostProjects(session, live)
   return { installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
 }
 
 export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
   requireCadConnector(session)
   return Response.redirect(installerAddress(system), 302)
+}
+
+/** A model whose project this person may no longer open is one they can link again, not a door that is shut. */
+async function withoutLostProjects(session: AuthorizedSession, models: LiveModel[]): Promise<LiveModel[]> {
+  const linked = models.flatMap(({ linkedProjectId: id, linkedProjectStatus: status }) => (id && status ? [{ id, status }] : []))
+  if (linked.length === 0) return models
+  const open = new Set((await projectsHolding(session, linked)).map(({ id }) => id))
+  return models.map((model) =>
+    model.linkedProjectId === null || open.has(model.linkedProjectId) ? model : { ...model, linkedProjectId: null, linkedProjectName: null, linkedProjectStatus: null }
+  )
 }
 
 export async function createCode(session: AuthorizedSession, now = new Date()): Promise<CadCode> {

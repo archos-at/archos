@@ -17,6 +17,8 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
+const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string }[]) => projects)
+vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
 const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
 vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
@@ -155,8 +157,26 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   it('shows a machine and its model to its own person only', async () => {
     await machineOf(ANNA)
     expect(await connection.getConnection(ANNA)).toMatchObject({ devices: [{ name: 'PC-07', live: true }], models: [{ projectName: 'Haus' }] })
-    expect(await connection.getConnection(BEN)).toEqual({ devices: [], installers: [], models: [] })
+    expect(await connection.getConnection(BEN)).toEqual({ installers: [], devices: [], models: [] })
     expect(await execute(BEN, sql`SELECT id FROM cad_instances`)).toHaveLength(0)
+  })
+
+  it('keeps why a machine cannot reach its model, and forgets it once it can', async () => {
+    const machine = await machineOf(ANNA)
+    const problems = [{ reason: 'missing_tapir' as const, message: 'Tapir is not installed.', instanceId: null }]
+    await machine.sync({ problems, instances: [] })
+    expect((await connection.getConnection(ANNA)).devices[0].problems).toMatchObject([{ reason: 'missing_tapir' }])
+    await machine.sync()
+    expect((await connection.getConnection(ANNA)).devices[0].problems).toEqual([])
+  })
+
+  it('offers a model for linking again once its project is closed to the person', async () => {
+    await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    expect((await connection.getConnection(ANNA)).models[0].linkedProjectId).toBe(projectId)
+    projectsHolding.mockResolvedValueOnce([])
+    expect((await connection.getConnection(ANNA)).models[0]).toMatchObject({ linkedProjectId: null, linkedProjectName: null })
+    await connection.unlinkModel(ANNA, projectId, KEY)
   })
 
   it('cuts a machine off at once', async () => {

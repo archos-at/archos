@@ -74,6 +74,18 @@ def test_without_tapir_the_reason_is_reported(tmp_path, workspace, archicad):
         running.stop()
 
 
+def test_an_old_tapir_is_named_beside_the_model_it_belongs_to(tmp_path, workspace, archicad):
+    archicad.tapir_version = "2.9.1"
+    running = RunningConnector(tmp_path, workspace)
+    try:
+        running.enroll()
+        seen = workspace.wait_for(lambda request: request.problems).request
+        assert seen.problems[0].reason == "outdated_tapir"
+        assert seen.problems[0].instance_id == seen.instances[0].instance_id
+    finally:
+        running.stop()
+
+
 @pytest.mark.parametrize(
     ("version", "said"), [(24, "Tapir Add-On is not installed"), (31, "Archicad 31 is not supported.")]
 )

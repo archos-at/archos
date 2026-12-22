@@ -20,6 +20,7 @@ import { useCadClient } from '../hooks/client-context'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
+import { INSTALLATION_HASH } from '../lib/office'
 import { BrowserPairing, HostPairing } from './pairing'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
@@ -154,7 +155,7 @@ function HowToConnect({
       </>
     )
   return (
-    <Collapsible className="group/connect flex flex-col">
+    <Collapsible defaultOpen={window.location.hash === INSTALLATION_HASH} className="group/connect flex flex-col">
       <CollapsibleTrigger asChild>
         <Button
           type="button"
@@ -207,7 +208,7 @@ function DeviceRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const state = !device.live ? 'away' : device.problem ? 'trouble' : 'live'
+  const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
   return (
     <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')} data-state={state}>
       <div className="min-w-0 flex-1">

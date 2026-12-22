@@ -1,11 +1,10 @@
 'use client'
 
 import { useEffect, useState, type JSX } from 'react'
-import { ChevronRight, KeyRound, Plug } from 'lucide-react'
+import { ChevronRight, KeyRound } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { EmptyStateDisc } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -16,6 +15,7 @@ import type { CadInstaller } from '@/lib/cad/wire'
 import { useHostPairing, useOneTimeCode } from '../hooks/use-pairing'
 import { isFirstAsking } from '../lib/first-asking'
 import { InstallerOffer } from './installer-offer'
+import { StationPicture } from './station-picture'
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({
@@ -28,18 +28,14 @@ export function HostPairing({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { waiting, problem, connect } = useHostPairing(connected)
-  const [pasting, setPasting] = useState(false)
   const [code, setCode] = useState('')
   useEffect(() => {
     if (asksByItself && isFirstAsking()) void connect()
   }, [asksByItself, connect])
   return (
-    <div className="flex w-full flex-col items-start gap-4" data-testid="cad-pairing" data-place="inside">
-      <EmptyStateDisc icon={Plug} />
-      <div className="flex flex-col gap-1.5">
-        <h2 className="text-section">{t('connect.insideTitle')}</h2>
-        <p className="text-muted-foreground text-sm text-pretty">{t('connect.insideBody')}</p>
-      </div>
+    <div className="flex w-full flex-col items-center gap-4" data-testid="cad-pairing" data-place="inside">
+      <StationPicture kind="not-connected" />
+      <h2 className="text-section text-center text-balance">{t('connect.insideTitle')}</h2>
       <BusyButton
         type="button"
         busy={waiting}
@@ -55,7 +51,7 @@ export function HostPairing({
           {problem === 'not-made' ? t('connect.refused') : t(`problems.${problem}`)}
         </p>
       )}
-      {pasting ? (
+      {problem && (
         <form
           className="flex w-full flex-col gap-2"
           onSubmit={(event) => {
@@ -68,7 +64,6 @@ export function HostPairing({
           </label>
           <Input
             id="cad-code"
-            autoFocus
             autoComplete="off"
             spellCheck={false}
             value={code}
@@ -86,17 +81,6 @@ export function HostPairing({
             {t('connect.pasteAction')}
           </Button>
         </form>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-3.5"
-          onClick={() => setPasting(true)}
-          data-attr="cad-code-paste"
-        >
-          {t('connect.paste')}
-        </Button>
       )}
     </div>
   )
