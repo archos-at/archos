@@ -901,6 +901,7 @@ export const chat = {
       decideInAgent: 'This proposal changes the project context. Open the project in {productName} to compare it with the current values and decide.',
       unreadable: 'This proposal could not be shown.',
       waiting: 'Loading the proposal…',
+      none: 'No open proposals.',
     },
     canvasActivity: {
       headline: {

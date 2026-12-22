@@ -1,5 +1,6 @@
 import 'server-only'
 
+import type { BackendOperation } from './backend-operations'
 import {
   type AuthInfo,
   CLIENT_CAPABILITIES_META_KEY,
@@ -31,10 +32,11 @@ import {
   metaToolsFor,
   reportMissingOperation,
   runOperation,
+  runRoute,
   searchOperations,
 } from './discovery'
 import { type AgentOperation, annotationsOf } from './operation'
-import { type AgentDoor, doorOfPrincipal, findVisibleOperation } from './policy'
+import { type AgentDoor, doorOfPrincipal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersListening, readableUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
@@ -54,7 +56,7 @@ import { offersRunTasks } from './run-tasks'
 import { runAsTask } from './script-tasks'
 import { TASKS_EXTENSION, askCreateInputOf, declaresTasks, offersTasks, registerTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
-import { UI_EXTENSION, VIEW_TOOL_NOTE, appHostOf, offersAppViews, registerAppViews, viewMetaOf } from './mcp-apps'
+import { UI_EXTENSION, appHostOf, offersAppViews, registerAppViews, viewMetaOf, viewToolNoteOf } from './mcp-apps'
 import type { McpCallContext, McpProtocol } from './telemetry'
 
 import { IDEMPOTENCY_KEY_DESCRIPTION } from './door-idempotency'
@@ -92,10 +94,12 @@ type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
 
 const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
-function operationSchema(op: AgentOperation): StandardSchemaWithJSON {
+const isBackend = (op: AgentOperation | BackendOperation): op is BackendOperation => 'tool' in op
+
+function operationSchema(op: AgentOperation | BackendOperation): StandardSchemaWithJSON {
   let schema = operationSchemas.get(op.name)
   if (!schema) {
-    schema = fromJsonSchema(inputSchemaOf(op) as JsonSchemaInput)
+    schema = fromJsonSchema((isBackend(op) ? op.inputSchema : inputSchemaOf(op)) as JsonSchemaInput)
     operationSchemas.set(op.name, schema)
   }
   return schema
@@ -175,18 +179,18 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext, era: McpEra):
   )
 }
 
-function registerOperationTool(server: McpServer, ctx: McpCallContext, op: AgentOperation): void {
+function registerOperationTool(server: McpServer, ctx: McpCallContext, op: AgentOperation | BackendOperation): void {
   const view = viewMetaOf(ctx, op.name)
   const config = {
     title: op.summary,
-    description: view ? op.description + VIEW_TOOL_NOTE : op.description,
+    description: view ? op.description + viewToolNoteOf(op.name) : op.description,
     inputSchema: operationSchema(op),
-    annotations: listedAnnotations(annotationsOf(op)),
+    annotations: listedAnnotations(isBackend(op) ? op.annotations : annotationsOf(op)),
     ...(view ? { _meta: view } : {}),
   }
   const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
+    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => (isBackend(op) ? runOperation(runCtx, op.name, input) : runRoute(runCtx, op, input)))
     return view ? answer : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
@@ -245,9 +249,7 @@ export function buildMcpServer(
   registerDoorGuide(server, ctx)
   registerSkills(server, ctx)
   registerOnboardingGuide(server, ctx)
-  registerAppViews(server, ctx, (op) => {
-    if (findVisibleOperation(principal, op.name)) registerOperationTool(server, ctx, op)
-  })
+  registerAppViews(server, ctx, (op) => registerOperationTool(server, ctx, op))
   if (era === 'modern' && offersTasks(principal)) registerTasks(server, ctx)
   return server
 }

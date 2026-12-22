@@ -11,11 +11,8 @@ import { listingWhere } from '@/lib/documents/repository/list'
 import { projectShelf } from '@/lib/documents/shelf'
 import type { ProjectOverviewReader } from './overview-query'
 import { projectOverviewReader } from './overview-reader'
-import type { ProjectStarters } from './project-starters-types'
+import { READING_ENDS_WITHIN_MS, STARTER_COUNT, type Starter } from './project-starters-types'
 import { startersFrom, STARTER_POOL } from './starters'
-
-/** The summary follows the text of a file by some seconds; after this long, none is coming. */
-export const SUMMARY_FOLLOWS_WITHIN_MS = 5 * 60 * 1000
 
 async function newestRead(organizationId: string, projectId: string, seenBy: ProjectOverviewReader) {
   return getDb()
@@ -42,18 +39,18 @@ type NewestRead = Awaited<ReturnType<typeof newestRead>>[number]
 
 function beingRead({ status, finding, updatedAt }: NewestRead): boolean {
   const family = documentReadFamily(status)
-  if (family !== 'readable') return family === 'reading'
-  return !finding?.trim() && Date.now() - updatedAt.getTime() < SUMMARY_FOLLOWS_WITHIN_MS
+  const summaryFollows = family === 'readable' && !finding?.trim()
+  return (family === 'reading' || summaryFollows) && Date.now() - updatedAt.getTime() < READING_ENDS_WITHIN_MS
 }
 
-/** What to ask the project's files first, for a person who has not written in the project; null for anyone else. */
-export async function getProjectStarters(session: AuthorizedSession, projectId: string): Promise<ProjectStarters | null> {
+/** All first questions at once, none while a file being read could change them; null for a person who has written here. */
+export async function getProjectStarters(session: AuthorizedSession, projectId: string): Promise<Starter[] | null> {
   await requireProjectAccess(session, projectId, 'project:view')
   const { organizationId, userId } = session
   const activity = await lastProjectActivityByUser(organizationId, userId, [projectId])
   if (activity[projectId] !== undefined) return null
   const rows = await newestRead(organizationId, projectId, await projectOverviewReader(session, projectId))
   const starters = startersFrom(rows)
-  const reading = rows.some(beingRead)
-  return starters.length > 0 || reading ? { starters, reading } : null
+  if (starters.length < STARTER_COUNT && rows.some(beingRead)) return []
+  return starters.length > 0 ? starters : null
 }

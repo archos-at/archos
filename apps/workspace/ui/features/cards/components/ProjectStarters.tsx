@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { STARTER_COUNT, type ProjectStarters as Starters } from '@/lib/projects/project-starters-types'
+import { READING_ENDS_WITHIN_MS, type Starter } from '@/lib/projects/project-starters-types'
 
 const REFRESH_WHILE_READING_MS = 8000
+const GIVE_UP_AFTER_MS = READING_ENDS_WITHIN_MS + 2 * REFRESH_WHILE_READING_MS
 let refreshedAt = 0
 
 /** Mounted once per layout, desktop and phone; one of them asks. */
@@ -16,7 +17,9 @@ function useRefreshWhile(waiting: boolean): void {
   const router = useRouter()
   useEffect(() => {
     if (!waiting) return
+    const since = Date.now()
     const timer = setInterval(() => {
+      if (Date.now() - since > GIVE_UP_AFTER_MS) return clearInterval(timer)
       if (document.visibilityState !== 'visible' || Date.now() - refreshedAt < REFRESH_WHILE_READING_MS / 2) return
       refreshedAt = Date.now()
       router.refresh()
@@ -25,10 +28,10 @@ function useRefreshWhile(waiting: boolean): void {
   }, [waiting, router])
 }
 
-export function ProjectStarters({ starters, reading }: Starters): JSX.Element {
+export function ProjectStarters({ starters }: { starters: readonly Starter[] }): JSX.Element {
   const t = useTranslations(chatCopy, 'projectStarters')
   const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
-  useRefreshWhile(reading && starters.length < STARTER_COUNT)
+  useRefreshWhile(starters.length === 0)
   if (starters.length === 0) {
     return (
       <p role="status" className="text-muted-foreground text-center text-[13px]" data-testid="project-starters-reading">

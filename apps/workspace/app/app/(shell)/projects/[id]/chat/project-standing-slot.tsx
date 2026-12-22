@@ -8,11 +8,11 @@ import { ProjectStanding } from '@/features/projects/components/project-standing
 
 export async function ProjectStandingSlot({ projectId }: { projectId: string }): Promise<JSX.Element | null> {
   return withPageSession(async (session) => {
-    const [first, standing] = await Promise.all([
+    const [starters, standing] = await Promise.all([
       bestEffort('project starters', () => getProjectStarters(session, projectId)),
       bestEffort('project standing', () => getProjectStanding(session, projectId)),
     ])
-    if (first && !standing?.yourPoints) return <ProjectStarters {...first} />
+    if (starters && !standing?.yourPoints) return <ProjectStarters starters={starters} />
     return standing && <ProjectStanding standing={standing} />
   })
 }

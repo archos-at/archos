@@ -22,7 +22,8 @@ vi.mock('./overview-reader', async () => {
   return { projectOverviewReader: async () => ({ hiddenFolderIds: [], reader: REVIEWER_READER }) }
 })
 
-import { getProjectStarters, SUMMARY_FOLLOWS_WITHIN_MS } from './project-starters'
+import { getProjectStarters } from './project-starters'
+import { READING_ENDS_WITHIN_MS } from './project-starters-types'
 
 const PROJECT = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
 const session = { organizationId: 'org-1', userId: 'me' } as never
@@ -37,18 +38,24 @@ beforeEach(() => {
 })
 
 describe('what a project is asked first', () => {
-  test('asks only about the read files, and says that another is being read', async () => {
-    expect(await getProjectStarters(session, PROJECT)).toEqual({
-      starters: [{ kind: 'decisions', documentName: 'Protokoll.pdf' }],
-      reading: true,
-    })
+  const stuck = <T extends object>(row: T) => ({ ...row, updatedAt: new Date(Date.now() - READING_ENDS_WITHIN_MS) })
+
+  test('waits with every question while a file is being read, and asks without one that is stuck', async () => {
+    expect(await getProjectStarters(session, PROJECT)).toEqual([])
+    rows.value = [stuck(file('Neu', 'processing', null)), file('Protokoll', 'completed', 'Fassade in Lärche.')]
+    expect(await getProjectStarters(session, PROJECT)).toEqual([{ kind: 'decisions', documentName: 'Protokoll.pdf' }])
   })
 
-  test('a file whose summary has not followed its text yet is still being read, for a while', async () => {
+  test('asks at once when three questions are there, whatever is still being read', async () => {
+    rows.value = [file('Neu', 'processing', null), ...['a', 'b', 'c'].map((name) => file(name, 'completed', 'Etwas.'))]
+    expect(await getProjectStarters(session, PROJECT)).toHaveLength(3)
+  })
+
+  test('waits for a summary that follows the text, but not for ever', async () => {
     const justRead = file('Gutachten', 'completed', null)
     rows.value = [justRead]
-    expect(await getProjectStarters(session, PROJECT)).toEqual({ starters: [], reading: true })
-    rows.value = [{ ...justRead, updatedAt: new Date(Date.now() - SUMMARY_FOLLOWS_WITHIN_MS) }]
+    expect(await getProjectStarters(session, PROJECT)).toEqual([])
+    rows.value = [stuck(justRead)]
     expect(await getProjectStarters(session, PROJECT)).toBeNull()
   })
 

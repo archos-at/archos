@@ -411,6 +411,29 @@ describe('CommandPalette: the workspace search', () => {
     expect(useLayoutStore.getState().theme).toBe(theme)
   })
 
+  it('offers the spelling that finds something, and Enter searches for it, also when it was pressed early', async () => {
+    const suggest = http.post('*/api/search', async ({ request }) => {
+      const { text } = (await request.json()) as SearchBody
+      return HttpResponse.json(text === 'Fluchtwge' ? { ...SEARCH_FIXTURE_RESPONSE, sections: {}, suggestion: 'Fluchtweg', stillReading: 2 } : SEARCH_FIXTURE_RESPONSE)
+    })
+    server.use(suggest)
+    const view = render(palette())
+    typeWithoutPause('Fluchtwge')
+    await waitFor(() => expect(chosen()).toMatch(/^Meinten Sie „Fluchtweg“\?/))
+    expect(screen.getByText('2 Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.')).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    expect(field()).toHaveValue('Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    expect(push).not.toHaveBeenCalled()
+    view.unmount()
+
+    render(palette())
+    typeWithoutPause('Fluchtwge')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(field()).toHaveValue('Fluchtweg'))
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('chooses the page that begins so when nothing else was found', async () => {
     server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
     render(inProject())

@@ -91,7 +91,8 @@
       "routes": {
         "list": "bim-model-list",
         "one": "bim-model-get",
-        "source": "bim-model-source-get"
+        "source": "bim-model-source-get",
+        "shape": "bim-model-shape-get"
       }
     },
     "control-change": {
@@ -189,6 +190,7 @@
         "name-match": "document-name-match",
         "revision-candidates": "document-revision-candidates",
         "similar-passage": "passage-similar-search",
+        "quotes": "passage-check",
         "suggest": "workspace-search-suggest",
         "export": "workspace-search-export"
       }
@@ -202,6 +204,7 @@
         "download": "document-download",
         "preview": "document-preview-get",
         "file": "document-file-get",
+        "page-picture": "document-page-picture-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
         "run-file": "run-file-rendition-get"
@@ -1338,6 +1341,15 @@
     },
     "document-name-match": {
       "body": true
+    },
+    "document-page-picture-get": {
+      "params": [
+        "id",
+        "page"
+      ],
+      "query": [
+        "longSide"
+      ]
     },
     "document-preview-get": {
       "params": [
@@ -2677,6 +2689,9 @@
       ],
       "body": true
     },
+    "passage-check": {
+      "body": true
+    },
     "passage-similar-search": {
       "body": true
     },
@@ -3315,6 +3330,14 @@
         "modelId"
       ],
       "body": true
+    },
+    "bim-model-shape-get": {
+      "params": [
+        "modelId"
+      ],
+      "query": [
+        "part"
+      ]
     },
     "bim-model-source-get": {
       "params": [

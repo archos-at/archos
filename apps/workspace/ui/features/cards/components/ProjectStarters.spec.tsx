@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers())
 const DECISIONS: Starter = { kind: 'decisions', documentName: 'Protokoll 3.pdf' }
 
 test('a short button names the file, and its whole question goes into the message field', () => {
-  render(<ProjectStarters starters={[DECISIONS]} reading />)
+  render(<ProjectStarters starters={[DECISIONS]} />)
   const button = screen.getByRole('button', { name: 'Decisions in Protokoll 3.pdf' })
   fireEvent.click(button)
   expect(useChatStore.getState().consumeComposerPrefill()?.text).toBe(
@@ -22,12 +22,12 @@ test('a short button names the file, and its whole question goes into the messag
   expect(screen.queryByRole('status')).toBeNull()
 })
 
-test('while files are being read it asks again, once for both layouts, until all three questions are there', () => {
+test('while files are being read it asks again, once for both layouts, until the questions are there', () => {
   vi.useFakeTimers()
   const page = (starters: Starter[]) => (
     <>
-      <ProjectStarters starters={starters} reading />
-      <ProjectStarters starters={starters} reading />
+      <ProjectStarters starters={starters} />
+      <ProjectStarters starters={starters} />
     </>
   )
   const { rerender } = render(page([]))
@@ -36,9 +36,15 @@ test('while files are being read it asks again, once for both layouts, until all
   vi.advanceTimersByTime(8000)
   expect(refresh).toHaveBeenCalledTimes(1)
   rerender(page([DECISIONS]))
-  vi.advanceTimersByTime(8000)
-  expect(refresh).toHaveBeenCalledTimes(2)
-  rerender(page(['a', 'b', 'c'].map((documentName) => ({ kind: 'summary', documentName }))))
   vi.advanceTimersByTime(60_000)
-  expect(refresh).toHaveBeenCalledTimes(2)
+  expect(refresh).toHaveBeenCalledTimes(1)
+})
+
+test('a file that stays stuck does not keep the page asking', () => {
+  vi.useFakeTimers()
+  render(<ProjectStarters starters={[]} />)
+  vi.advanceTimersByTime(10 * 60_000)
+  const asked = refresh.mock.calls.length
+  vi.advanceTimersByTime(60 * 60_000)
+  expect(refresh).toHaveBeenCalledTimes(asked)
 })
