@@ -3,6 +3,7 @@
 import { useCallback } from 'react'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
+import { printedRevisionCode } from '@/lib/documents/revision-facts'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
@@ -41,7 +42,7 @@ export function useComparedNames({
   const newerNumber = across ? facts?.number : (revisions.current?.number ?? facts?.number)
   return {
     newer: words(
-      revisionName(indexOf(revisions.current) ?? file.revisionFacts?.revision ?? summary.declared.after, newerNumber)
+      revisionName(indexOf(revisions.current) ?? printedRevisionCode(file.revisionFacts?.revision) ?? summary.declared.after, newerNumber)
     ),
     older: words(revisionName(indexOf(olderSheet) ?? summary.declared.before, olderNumber)),
   }

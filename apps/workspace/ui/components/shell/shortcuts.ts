@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import {
   Archive,
   ArrowDownUp,
+  ArrowLeftRight,
   AtSign,
   Hash,
   Building2,
@@ -318,6 +319,7 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
       i18nKey: 'review',
       note: false,
       rows: [
+        { id: 'filesStep', label: shortcutLabel('filesStep'), keys: [chord('←'), OR, chord('→')], owner: 'files', icon: ArrowLeftRight },
         { id: 'reviewPoint', label: shortcutLabel('reviewPoint'), keys: [chord('C')], owner: 'review', icon: MessageSquarePlus },
         { id: 'reviewRegion', label: shortcutLabel('reviewRegion'), keys: [chord('R')], owner: 'review', icon: SquareDashed },
         { id: 'reviewAsk', label: shortcutLabel('reviewAsk'), keys: [chord('P')], owner: 'review', icon: Sparkles },

@@ -58,6 +58,7 @@ export const shortcuts: typeof en.shortcuts = {
       modelFit: 'Das ganze Modell einpassen',
       modelBack: 'Im Modell einen Schritt zurück: Messung, Werkzeug, Auswahl',
       filesUndo: 'Letzte Änderung rückgängig machen',
+      filesStep: 'Vorige oder nächste Datei, bei mehreren Seiten zuerst die Seite',
       reviewPoint: 'Anmerken',
       reviewRegion: 'Bereich anmerken',
       reviewAsk: '{productName} nach einem Bereich fragen',

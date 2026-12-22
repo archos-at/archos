@@ -233,15 +233,6 @@ export const FileCard = memo(function FileCard({
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
         <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
-      {actions && !selection && (
-        <div
-          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {actions}
-        </div>
-      )}
       {/* `aria-current`, not `aria-pressed`: pressing this OPENS the file, it
           does not toggle anything. The card used to close the preview when you
           clicked the row you were already looking at — the one surface in the
@@ -368,6 +359,15 @@ export const FileCard = memo(function FileCard({
           </div>
         </FileTileBody>
       </button>
+      {actions && !selection && (
+        <div
+          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {actions}
+        </div>
+      )}
       {/* The footer is the button's sibling, not its child: it carries
           the agent's filing chip, a button of its own, on the left, and a button
           cannot hold a button. A click on the rest of it opens the file as the
