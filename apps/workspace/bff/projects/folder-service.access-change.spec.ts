@@ -232,6 +232,13 @@ describe('moving a folder', () => {
       expect((await asAgent(openUp, 'elicitation')).ok).toBe(true)
     })
 
+    it('waits for the person in the job an agent queued, where no call is acting any more', async () => {
+      await expect(
+        updateProjectFolder({ projectId: 'proj-1', folderId: TREE.old.id, parentId: TREE.officeShelf.id, byAgent: true }, session)
+      ).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })
+      expect(state.transactions).toBe(0)
+    })
+
     it('runs at once between open folders', async () => {
       reads(TREE.projectFolder, TREE.officeShelf)
       const move = () => updateProjectFolder({ projectId: 'proj-1', folderId: TREE.projectFolder.id, parentId: TREE.officeShelf.id }, session)
@@ -239,8 +246,8 @@ describe('moving a folder', () => {
     })
 
     it('waits in a bulk move and its undo when one of the folders changes hands', async () => {
-      const open = { from: TREE.admin.id, to: TREE.officeShelf.id }
-      const opened = { from: TREE.contracts.id, to: TREE.officeShelf.id }
+      const open = { folderId: TREE.projectFolder.id, to: TREE.officeShelf.id }
+      const opened = { folderId: TREE.old.id, to: TREE.officeShelf.id }
       const check = (moves: (typeof open)[]) => asAgent(() => requirePersonForAccessChange('org-1', 'proj-1', moves))
       await expect(check([open])).resolves.toBeUndefined()
       await expect(check([open, opened])).rejects.toMatchObject({ code: 'PERSON_DECISION_REQUIRED' })

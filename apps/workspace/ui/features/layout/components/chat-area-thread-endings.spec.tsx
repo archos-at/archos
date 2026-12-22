@@ -263,6 +263,14 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
     expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
   })
 
+  test('a restart before the first step still says so after a reload', () => {
+    use(thread([{ ...question(), interrupted: true }]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, restarted: true })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
   test('a turn the queue refused is not handled, not failed and not done', () => {
     use(
       thread([

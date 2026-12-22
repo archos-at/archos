@@ -1644,8 +1644,8 @@ async def test_a_turn_a_person_stops_is_not_called_interrupted(harness):
 async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_question(harness, monkeypatch):
     handed: list[tuple[Any, ...]] = []
 
-    async def steps(*args: Any) -> bool:
-        handed.append(args)
+    async def steps(*args: Any, interrupted: bool = False) -> bool:
+        handed.append((*args, interrupted))
         return True
 
     monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
@@ -1664,8 +1664,32 @@ async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_q
     await owner.drain(timeout=0.05)
     await _settle_background()
 
-    [(_, _, turn_id, frames)] = handed
-    assert (turn_id, frames[0]["step"]["id"]) == ("t1", "tool:1")
+    [(_, _, turn_id, frames, interrupted)] = handed
+    assert (turn_id, frames[0]["step"]["id"], interrupted) == ("t1", "tool:1", True)
+
+
+async def test_a_stop_the_person_asked_for_stays_theirs_when_the_restart_comes_after_it(harness):
+    cleaning_up = asyncio.Event()
+
+    async def slow_to_stop(request, ask):
+        yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaning_up.set()
+            await asyncio.sleep(0.2)
+
+    owner, _, _ = _replicas()
+    sock = harness(slow_to_stop, owner).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "STEP_STARTED")
+    sock.client(type="cancel_turn", turn_id="t1")
+    await cleaning_up.wait()
+
+    await owner.drain(timeout=0.05)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert not sock.events()[-1]["result"].get("interrupted")
 
 
 async def test_with_the_bus_down_and_affinity_on_the_fence_fails_open(harness, monkeypatch):

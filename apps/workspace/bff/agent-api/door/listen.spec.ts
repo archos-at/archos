@@ -9,6 +9,7 @@ import {
   type AuthInfo,
 } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as pinnedSession from '@/lib/auth/pinned-session'
 import type { EventTransport } from '@/lib/events/bus'
 import { __setHubTransportForTests, hubStats } from '@/lib/realtime/hub'
 import { publishToUser } from '@/lib/events/bus'
@@ -240,6 +241,19 @@ describe('listening to tasks and resources in one stream', () => {
     expect(acknowledged(all)).toEqual({ taskIds: ['t-1'], resourceSubscriptions: ['workspace://inbox'] })
     stream.close()
     await vi.waitFor(() => expect(hubStats()).toEqual(before))
+  })
+
+  it('stays open for the task when no resource could be granted, and completes once, with it', async () => {
+    vi.spyOn(pinnedSession, 'membershipNow').mockResolvedValue('member')
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValueOnce(task('working')).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return task('completed')
+    })
+    const stream = framesOf(await both(['workspace://project/p-2']))
+    const all = await stream.until((found) => found.some((frame) => 'result' in frame))
+    expect(all.filter((frame) => frame.method === 'notifications/tasks')).toHaveLength(2)
+    expect(all.filter((frame) => 'result' in frame)).toHaveLength(1)
+    expect(all.at(-1)).toHaveProperty('result')
   })
 
   it('ends when the task can no longer be read, and leaves no subscription behind', async () => {

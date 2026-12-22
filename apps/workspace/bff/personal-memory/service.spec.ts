@@ -13,6 +13,7 @@ vi.mock('./repository', () => ({
   insertPersonalMemory: vi.fn(),
   touchPersonalMemory: vi.fn(),
   updatePersonalMemory: vi.fn(),
+  correctPersonalMemory: vi.fn(),
   deletePersonalMemory: vi.fn(),
   deleteAllPersonalMemory: vi.fn(),
 }))
@@ -28,6 +29,7 @@ import type { PersonalMemoryItem } from '@/lib/db/schema/personal-memory'
 import { maskChatText } from '@/lib/upload-screening/service'
 import {
   deleteAllPersonalMemory,
+  correctPersonalMemory,
   deletePersonalMemory,
   findPersonalMemoryByContentKey,
   insertPersonalMemory,
@@ -124,37 +126,26 @@ describe('createPersonalMemoryItem', () => {
 
   describe('that corrects another', () => {
     const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
-    const kept = (...notes: PersonalMemoryItem[]) =>
-      vi.mocked(findPersonalMemoryByContentKey).mockImplementation(async (_owner, key) => notes.find((item) => item.contentKey === key) ?? null)
 
-    it('replaces it in one update, so a refused write leaves the old note', async () => {
-      kept(note())
-      vi.mocked(updatePersonalMemory).mockResolvedValue(note({ content: correction.content }))
-      expect((await createPersonalMemoryItem(OWNER, correction)).item.content).toBe(correction.content)
-      expect(updatePersonalMemory).toHaveBeenCalledWith(OWNER, note().id, expect.objectContaining({ content: correction.content, contentKey: 'answers in one paragraph' }))
-      expect(vi.mocked(updatePersonalMemory).mock.calls[0]?.[2]).not.toHaveProperty('supersedesContent')
+    it.each([
+      ['replaced', true],
+      ['merged', false],
+    ] as const)('hands the whole correction to one transaction; %s', async (outcome, created) => {
+      const item = note({ content: correction.content })
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome, item })
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, created })
+      const [, quoted, patch] = vi.mocked(correctPersonalMemory).mock.calls[0]!
+      expect([quoted, patch.contentKey]).toEqual(['answers in short paragraphs', 'answers in one paragraph'])
+      expect(patch).not.toHaveProperty('supersedesContent')
       expect(insertPersonalMemory).not.toHaveBeenCalled()
-      expect(deletePersonalMemory).not.toHaveBeenCalled()
     })
 
-    it('drops it when another note already says the correction', async () => {
-      const other = note({ id: '22222222-2222-4222-8222-222222222222', contentKey: 'answers in one paragraph' })
-      kept(note(), other)
-      vi.mocked(deletePersonalMemory).mockResolvedValue(true)
-      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item: other, created: false })
-      expect(deletePersonalMemory).toHaveBeenCalledWith(OWNER, note().id)
-    })
-
-    it('refuses a note that is not there, and one the person wrote or pinned unless the person corrects it', async () => {
-      await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status: 404 })
-      for (const curated of [{ pinned: true }, { provenanceType: 'user' as const }]) {
-        kept(note(curated))
-        await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status: 409 })
-      }
-      expect(updatePersonalMemory).not.toHaveBeenCalled()
-      vi.mocked(updatePersonalMemory).mockResolvedValue(note())
-      await createPersonalMemoryItem(OWNER, { ...correction, provenanceType: 'user' })
-      expect(updatePersonalMemory).toHaveBeenCalledTimes(1)
+    it.each([
+      ['missing', 404],
+      ['curated', 409],
+    ] as const)('refuses a note that is %s with %i', async (outcome, status) => {
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome })
+      await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status })
     })
   })
 

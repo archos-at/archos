@@ -19,7 +19,7 @@ async function* framesOf(reader: ReadableStreamDefaultReader<Uint8Array>): Async
   }
 }
 
-function messageOf(frame: string): { method?: string; params?: { notifications?: Record<string, unknown> } } | null {
+export function messageOf(frame: string): { method?: string; result?: unknown; params?: { notifications?: Record<string, unknown> } } | null {
   const data = frame.split('\n').find((line) => line.startsWith('data:'))
   return data === undefined ? null : JSON.parse(data.slice('data:'.length))
 }

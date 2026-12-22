@@ -141,6 +141,13 @@ describe('fileWork', () => {
     expect(work.documents).toEqual([{ name: 'Raumliste.xlsx', documentId: 'doc-1' }, { name: 'Plan.pdf' }])
   })
 
+  test('a result cut short is left out, not replaced by an earlier one', () => {
+    const steps = [run('a', { status: 'ok', result: '12' }), run('b', { status: 'ok', result: '15 Zeilen und …' })]
+    const [work] = fileWork(steps, false)
+    expect(work.outcome).toBe('calculated')
+    expect(work.result).toBeUndefined()
+  })
+
   test('several files in one turn are one row each, in the order they appeared', () => {
     const steps = [
       run('a', { writes: ['a.docx', 'b.pdf'], status: 'ok', made: ['a.docx', 'b.pdf'] }),

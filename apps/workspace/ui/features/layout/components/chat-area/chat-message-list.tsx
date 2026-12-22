@@ -126,10 +126,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                       controller.turnLive &&
                       message.id === controller.currentUserMessageId
                     if (isCurrentlyStreaming) controller.liveShownIdsRef.current.add(message.id)
-                    const showDerivation =
-                      isUserMessage &&
-                      (hasThinkingSteps || controller.liveShownIdsRef.current.has(message.id))
-
                     const turnMessages =
                       (isUserMessage && controller.threadLayout.turnOf.get(message.id)) ||
                       NO_MESSAGES
@@ -160,7 +156,9 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                       controller.failedTurnIdsRef.current.has(message.id)
                     const restarted =
                       shouldCheckPostState &&
-                      (agentMsg?.interrupted === true || turnView?.result?.interrupted === true)
+                      (agentMsg?.interrupted === true ||
+                        turnView?.result?.interrupted === true ||
+                        (!agentMsg && message.interrupted === true))
                     const isInterrupted =
                       restarted ||
                       (shouldCheckPostState &&
@@ -169,6 +167,11 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         turnView === undefined &&
                         !explainedByError &&
                         !failedHere)
+                    const showDerivation =
+                      isUserMessage &&
+                      (hasThinkingSteps ||
+                        controller.liveShownIdsRef.current.has(message.id) ||
+                        (restarted && message.id === controller.threadLayout.lastQuestionId))
                     const isStopped =
                       shouldCheckPostState &&
                       !restarted &&

@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { MEMBERSHIP_RETRY_MS, membershipNow } from '@/lib/auth/pinned-session'
 import { TASKS_EXTENSION, readDoorTask } from '../ask-calls'
 import type { DoorTask } from '../door-task'
-import { type BesideStream, besideStreamOf } from './listen-beside'
+import { type BesideStream, besideStreamOf, messageOf } from './listen-beside'
 import type { AgentPrincipal } from '../principal'
 import type { McpCallContext } from '../telemetry'
 
@@ -165,8 +165,12 @@ function streamTasks(
   }
 
   async function forward({ frames }: BesideStream): Promise<boolean> {
-    for await (const frame of frames) write(frame)
-    return false
+    let ended = false
+    for await (const frame of frames) {
+      if (messageOf(frame)?.result === undefined) write(frame)
+      else ended = true
+    }
+    return ended
   }
 
   const body = new ReadableStream<Uint8Array>({

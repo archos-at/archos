@@ -23,5 +23,7 @@ def announced_name(document: str | None) -> str | None:
         return named
     if not named or named == get_focused_document_id():
         return get_focused_file_name()
+    from agent.knowledge.restricted_use import may_name
+
     row = row_with_id(named)
-    return row.file_name if row is not None else None
+    return row.file_name if row is not None and may_name(row.collection) else None

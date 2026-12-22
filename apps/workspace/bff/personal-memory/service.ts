@@ -20,6 +20,7 @@ import {
 } from '@/lib/memory-topics/topic'
 import {
   deleteAllPersonalMemory,
+  correctPersonalMemory,
   deletePersonalMemory,
   deletePersonalTopic,
   findPersonalMemoryByContentKey,
@@ -110,24 +111,22 @@ async function correctPersonalMemoryItem(
   quoted: string,
   { supersedesContent: _quoted, ...note }: NewPersonalNote
 ): Promise<{ item: PersonalMemoryItem; created: boolean }> {
-  const key = personalContentKey(quoted)
-  const corrected = key ? await findPersonalMemoryByContentKey(owner, key) : null
-  if (!corrected) throw new NotFoundError('No personal note says what supersedesContent quotes')
-  if (note.provenanceType !== 'user' && isCurated(corrected)) {
-    throw new ConflictError('The person wrote or pinned that note; only they change it')
-  }
   const { content, contentKey } = await storable(owner.organizationId, note.content)
-  const said = await findPersonalMemoryByContentKey(owner, contentKey)
-  if (said && said.id !== corrected.id) {
-    await removePersonalMemoryItem(owner, corrected.id)
-    return { item: said, created: false }
-  }
   const topic =
     note.topic === undefined ? {} : { topic: resolveTopic(note.topic, await ownerTopicNames(owner)) }
-  const item = await updatePersonalMemory(owner, corrected.id, { ...note, content, contentKey, ...topic })
-  if (!item) throw new NotFoundError('No personal note says what supersedesContent quotes')
-  announceChange(owner, 'edited')
-  return { item, created: true }
+  const corrected = await correctPersonalMemory(owner, personalContentKey(quoted) ?? '', {
+    ...note,
+    content,
+    contentKey,
+    ...topic,
+  })
+  if (corrected.outcome === 'missing') throw new NotFoundError('No personal note says what supersedesContent quotes')
+  if (!corrected.item) {
+    throw new ConflictError('The person wrote or pinned that note; only they change it')
+  }
+  const { outcome, item } = corrected
+  announceChange(owner, outcome === 'merged' ? 'removed' : 'edited')
+  return { item, created: outcome === 'replaced' }
 }
 
 export async function createPersonalMemoryItem(

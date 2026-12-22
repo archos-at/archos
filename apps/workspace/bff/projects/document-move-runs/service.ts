@@ -6,6 +6,7 @@ import type { DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
+import { callDecisionSource } from '@/lib/agent-api/person-decision'
 import { requirePersonForAccessChange } from '@/lib/projects/folder-service'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentMoveRunPayload } from '@/lib/jobs-queue/types'
@@ -68,7 +69,7 @@ async function enqueueRun(
   kind: 'move_items' | 'return_moved_items',
   revert: { from: DocumentMoveRunStatus; patch: DocumentMoveRunPatch }
 ): Promise<void> {
-  const payload: DocumentMoveRunPayload = { runId: run.id, requester: requesterOf(session) }
+  const payload: DocumentMoveRunPayload = { runId: run.id, requester: requesterOf(session), ...(callDecisionSource() === 'agent' ? { byAgent: true } : {}) }
   try {
     await enqueueJob({
       kind,
@@ -110,7 +111,7 @@ export async function startDocumentMoveRun(session: AuthorizedSession, input: St
   for (const id of documentIds) if (!seenDocs.has(id)) refusals.push({ kind: 'document', id, reason: 'gone' })
 
   if (shelf.kind === 'project') {
-    const moves = items.flatMap(({ kind, from }) => (kind === 'folder' ? [{ from, to: target }] : []))
+    const moves = items.flatMap(({ kind, id }) => (kind === 'folder' ? [{ folderId: id, to: target }] : []))
     await requirePersonForAccessChange(session.organizationId, shelf.projectId, moves)
   }
 
@@ -185,7 +186,7 @@ export async function returnDocumentMoveRun(session: AuthorizedSession, runId: s
   const run = await ownRun(session, runId)
   if (!run.moved.some((item) => !item.replacedInto)) throw new ConflictError('Nothing of this move can be moved back.')
   if (run.projectId) {
-    const moves = run.moved.flatMap(({ kind, from }) => (kind === 'folder' ? [{ from: run.targetFolderId, to: from }] : []))
+    const moves = run.moved.flatMap(({ kind, id, from }) => (kind === 'folder' ? [{ folderId: id, to: from }] : []))
     await requirePersonForAccessChange(session.organizationId, run.projectId, moves)
   }
   const returning = await updateDocumentMoveRun(session.organizationId, run.id, DOCUMENT_MOVE_RUN_LIFECYCLE.sourcesOf('return'), {

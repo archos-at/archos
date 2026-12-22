@@ -133,7 +133,7 @@ describe('startDocumentMoveRun', () => {
     await expect(startDocumentMoveRun(session, { folderId: SITE, items: [{ kind: 'folder', id: PLANS }] })).rejects.toBeInstanceOf(ForbiddenError)
     vi.mocked(findDocumentMoveRun).mockResolvedValueOnce(runRow({ status: 'moved', moved: [{ kind: 'folder', id: PLANS, from: null }] }))
     await expect(returnDocumentMoveRun(session, 'run_1')).rejects.toBeInstanceOf(ForbiddenError)
-    expect(vi.mocked(requirePersonForAccessChange).mock.calls.map(([, , moves]) => moves)).toEqual([[{ from: null, to: SITE }], [{ from: SITE, to: null }]])
+    expect(vi.mocked(requirePersonForAccessChange).mock.calls.map(([, , moves]) => moves)).toEqual([[{ folderId: PLANS, to: SITE }], [{ folderId: PLANS, to: null }]])
     expect(insertDocumentMoveRun).not.toHaveBeenCalled()
     expect(enqueueJob).not.toHaveBeenCalled()
   })

@@ -367,9 +367,10 @@ describe('a merged operation in describe-operation', () => {
   it.each(EACH)('%s says what each value does once: beside the schema, not in it again', (_name, op) => {
     const answer = describeOperation({ principal: external }, { name: op.name })
     const shown = answer.structuredContent as { variants?: Record<string, string>; inputSchema: Node } | undefined
-    if (!shown?.variants) return
-    for (const value of visibleVariants(external, op)) expect(shown.variants[value]).toContain((op.variants[value] as VariantRoutes).summary)
-    expect(shown.inputSchema.properties?.[op.discriminator]?.description).toBeUndefined()
+    const values = visibleVariants(external, op)
+    if (values.length === 0) return
+    for (const value of values) expect(shown?.variants?.[value]).toContain((op.variants[value] as VariantRoutes).summary)
+    expect(shown?.inputSchema.properties?.[op.discriminator]?.description).toBeUndefined()
   })
 
   it.each(EACH)('%s marks exactly its destructive values in its value lines, and names them in destructiveWhen', (_name, op) => {

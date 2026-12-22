@@ -149,9 +149,13 @@ export default function DerivationFilesPreviewPage() {
     const params = new URLSearchParams(window.location.search)
     setVariant(params.get('variant') ?? 'settled')
     setOpen(params.get('open') === '1')
+    const before = useChatStore.getState()
     useChatStore.setState({
       currentConversation: { id: 'preview', userId: 'preview', title: '', messages: [], createdAt: new Date(0), updatedAt: new Date(0) },
     })
+    return () => {
+      useChatStore.setState({ currentConversation: before.currentConversation, lastChatBySide: before.lastChatBySide })
+    }
   }, [])
   const shown = VARIANTS[variant] ?? VARIANTS.settled
 

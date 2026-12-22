@@ -78,17 +78,21 @@ async def persist_turn_result(
 ) -> bool:
     finished_at = datetime.now(UTC).isoformat()
     metadata = turn_row_metadata(finished)
-    if metadata is None:
-        if finished.result.interrupted and turn_id and step_frames:
-            in_background(post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames))
+    if metadata is None and not finished.result.interrupted:
         return False
-    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
-        metadata["licensed_text"] = True
     try:
         check_write(guard)
     except TurnFenced:
         logger.warning("Turn %s lost its conversation: its outcome is not persisted", finished.result.message_id)
         return False
+    if metadata is None:
+        if turn_id:
+            in_background(
+                post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames, interrupted=True)
+            )
+        return False
+    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
+        metadata["licensed_text"] = True
     steps = TurnSteps(turn_id, step_frames) if turn_id and step_frames else None
 
     def keep_for_later(write: MessageWrite, outcome: SaveOutcome) -> None:
@@ -335,12 +339,12 @@ class RunningTurn:
         return None
 
     def interrupt(self) -> None:
-        self.interrupted = True
-        self.stop()
+        self.interrupted = self.stop() or self.interrupted
 
-    def stop(self) -> None:
-        if self.task is not None and not self.task.done() and not self.task.cancelling():
-            self.task.cancel()
+    def stop(self) -> bool:
+        if self.task is None or self.task.done() or self.task.cancelling():
+            return False
+        return self.task.cancel()
 
     async def finish_cancelled(self) -> None:
         kept = self.fold.stopped(self.shown)

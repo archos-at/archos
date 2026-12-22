@@ -289,7 +289,8 @@ export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): F
         ? [{ kind: 'prepare', state: 'done', attempts: 1 }, ...work]
         : work
     const elapsedMs = sumElapsed(runs)
-    const result = [...runs].reverse().find((run) => run.status === 'ok' && (group.file ? run.result : hasFigure(run.result)))?.result
+    const latest = runs.findLast((run) => run.status === 'ok' && run.result)?.result
+    const result = group.file || hasFigure(latest) ? latest : undefined
     return {
       key: group.key,
       ...(group.file ? { file: group.file, format: formatOfFile(group.file) } : {}),

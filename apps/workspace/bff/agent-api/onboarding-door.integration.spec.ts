@@ -344,10 +344,11 @@ describe.skipIf(!url)('an operator’s agent onboards AT-9 through the platform 
   })
 
   it('puts a platform skill’s publish behind the person’s yes as well', async () => {
-    const created = await door(expert, 'platform-skill-create', {
-      body: { name: `onboarding-check-${RUN}`, description: 'A skill the spec drafts.', body: 'Do the thing.', published: true },
-    })
-    expect(created.problem).toMatchObject({ status: 403, code: 'PERSON_DECISION_REQUIRED' })
+    const create = { body: { name: `onboarding-check-${RUN}`, description: 'A skill the spec drafts.', body: 'Do the thing.', published: true } }
+    const declined = await door(expert, 'platform-skill-create', create, { person: 'no' })
+    expect(declined.body).toMatchObject({ decision: 'declined', changed: false })
+    const unasked = await door(expert, 'platform-skill-create', create, { elicits: false })
+    expect(unasked.problem).toMatchObject({ status: 403, code: 'PERSON_DECISION_REQUIRED' })
     const update = await door(expert, 'platform-skill-update', { params: { skillId: 'any' }, body: { published: true } }, { elicits: false })
     expect(update.body).toMatchObject({ decision: 'person_required', changed: false })
 
