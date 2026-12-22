@@ -68,7 +68,7 @@ const CHANGE_COLUMNS = [
 ]
 
 const UNLIKE_WORDS: Readonly<Record<string, string>> = {
-  no_composite: 'built unlike the others: it has no composite',
+  no_composite: 'built unlike the others: of one material or a profile, not of layers (no composite)',
   other_name_and_thickness: 'built unlike the others: another name and thickness',
 }
 
@@ -120,7 +120,7 @@ export function cadChange(body: Row): Layout | null {
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
-    sections: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],
+    before: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out')] : [],
   }
 }
 

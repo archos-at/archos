@@ -3,10 +3,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
+import statistics
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +32,8 @@ from check import title_faults  # noqa: E402
 from check import unlike  # noqa: E402
 
 READ_SECONDS = 120
+CARD_SECONDS = 8.0
+ASKED_AT = re.compile(r"^asked-at: ([\d.]+)\n", re.MULTILINE)
 IN_TABLES = {"Wall", "Door", "Zone"}
 
 
@@ -57,7 +62,9 @@ class OpenModel:
         extra = [task["select"].get("unlike_when_empty"), in_words(task.get("count_empty"), names)]
         walk = task.get("walk", {})
         found = self.matching(task["select"], {*fields_of(task), *extra, walk.get("along")} - {None})
-        return found + (self.matching(walk["from"], {walk["along"]}) if walk else [])
+        beside = self.matching(walk["from"], {walk["along"]}) if walk else []
+        known = {one["guid"] for one in found}
+        return found + [one for one in beside if one["guid"] not in known]
 
     def matching(self, wanted: dict[str, Any], columns: set[str]) -> list[dict[str, Any]]:
         columns = sorted(columns | {*wanted.get("where", {})})
@@ -103,7 +110,20 @@ def wordings(task: dict[str, Any], way: str) -> list[dict[str, Any]]:
     return [task, *({**task, "id": f"{task['id']} {at}", "ask": ask} for at, ask in enumerate(also, start=2))]
 
 
-def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask: str) -> list[str]:
+def card_seconds(change: dict[str, Any], said: str) -> list[float]:
+    asked = ASKED_AT.search(said)
+    return [datetime.fromisoformat(change["createdAt"]).timestamp() - float(asked[1])] if asked else []
+
+
+def is_fast(waited: list[float]) -> bool:
+    if not waited:
+        return True
+    median = statistics.median(waited)
+    print(f"card after {median:.1f} s (median of {len(waited)}, {min(waited):.1f} to {max(waited):.1f} s)")
+    return median <= CARD_SECONDS
+
+
+def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask: str, waited: list[float]) -> list[str]:
     elements = model.elements(task, names)
     if elements and not meant(task, elements, names):
         return ["nothing in the open model fits this task"]
@@ -112,15 +132,17 @@ def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask:
     known = set(model.previews())
     question = task["ask"].format_map(names)
     done = subprocess.run([*shlex.split(ask), question], check=True, capture_output=True, text=True)
+    answer = ASKED_AT.sub("", done.stdout)
     new = [one for guid, one in model.previews().items() if guid not in known]
-    found = answer_faults(task, elements, names, done.stdout)
+    found = answer_faults(task, elements, names, answer)
     if not fields_of(task) and not task.keys() & {"create", "delete"}:
         return found + faults(task, elements, names, [row for one in new for row in one["changes"]])
     if len(new) != 1:
         return [*found, f"{len(new)} new previews instead of one"]
+    waited += card_seconds(new[0], done.stdout)
     found += title_faults(task, elements, names, new[0]["title"])
-    found += retold_faults(task, elements, names, done.stdout)
-    return found + judged(task, elements, names, new[0], done.stdout)
+    found += retold_faults(task, elements, names, answer)
+    return found + judged(task, elements, names, new[0], answer)
 
 
 def parse() -> argparse.Namespace:
@@ -131,7 +153,11 @@ def parse() -> argparse.Namespace:
     parser.add_argument("way", choices=("reference", "agent"), help="preview the right change, or ask the agent")
     parser.add_argument("--task", action="append", help="only this task; repeat for more")
     parser.add_argument("--names", type=Path, help="JSON with the names this model uses, kept outside the repository")
-    parser.add_argument("--ask", help="the command that asks the agent; it prints only the answer")
+    parser.add_argument(
+        "--ask",
+        help="the command that asks the agent; it prints only the answer, and may "
+        f"print `asked-at: <seconds since 1970>` first: then the card may take {CARD_SECONDS:.0f} s in the middle",
+    )
     given = parser.parse_args()
     if given.way == "agent" and not given.ask:
         parser.error("agent needs --ask")
@@ -141,7 +167,7 @@ def parse() -> argparse.Namespace:
 def main() -> None:
     given, model = parse(), OpenModel()
     names = RECORDED["names"] | (json.loads(given.names.read_text(encoding="utf-8")) if given.names else {})
-    failed = 0
+    failed, waited = 0, []
     asked = [task for task in TASKS if not given.task or task["id"] in given.task]
     for task in [one for task in asked for one in wordings(task, given.way)]:
         in_tables = set(task.get("select", {}).get("types", [])) <= IN_TABLES
@@ -152,12 +178,12 @@ def main() -> None:
             continue
         started = time.monotonic()
         try:
-            found = by_agent(model, task, names, given.ask) if askable else by_reference(model, task, names)
+            found = by_agent(model, task, names, given.ask, waited) if askable else by_reference(model, task, names)
         except Refused as refusal:
             found = [str(refusal)]
         failed += bool(found)
         print(f"{task['id']}: {'; '.join(found[:5]) or 'right'} ({time.monotonic() - started:.1f} s)", flush=True)
-    raise SystemExit(1 if failed else 0)
+    raise SystemExit(0 if is_fast(waited) and not failed else 1)
 
 
 if __name__ == "__main__":

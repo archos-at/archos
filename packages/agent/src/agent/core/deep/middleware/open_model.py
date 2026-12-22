@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.runtime import Runtime
 
 from agent.common import content_to_text
+from agent.common.door_operations import WORKSPACE_CALL
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.middleware.rounds import RoundState
@@ -45,6 +46,23 @@ def acted_on_the_model(messages: Sequence[Any]) -> bool:
     return any((call.get("args") or {}).get("name") == CHANGE_OPERATION for call in calls)
 
 
+def with_help(tool: Any, open_model_help: str) -> Any:
+    if getattr(tool, "name", None) != WORKSPACE_CALL:
+        return tool
+    return tool.model_copy(update={"description": f"{tool.description}\n\n{open_model_help}"})
+
+
+class OpenModelInTheCallMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
+    async def awrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+    ) -> ModelResponse:
+        context = request.runtime.context if request.runtime else None
+        open_model_help = context.turn.open_model_help if context else None
+        if not open_model_help:
+            return await handler(request)
+        return await handler(request.override(tools=[with_help(tool, open_model_help) for tool in request.tools]))
+
+
 class CardBehindTheAnswerMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
     state_schema = RoundState
 
@@ -73,4 +91,4 @@ class CardBehindTheAnswerMiddleware(AgentMiddleware[RoundState, ChatTurnContext]
 
 
 def middleware(build: BuildContext) -> list[Any]:
-    return [CardBehindTheAnswerMiddleware()]
+    return [OpenModelInTheCallMiddleware(), CardBehindTheAnswerMiddleware()]

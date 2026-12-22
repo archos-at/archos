@@ -13,7 +13,7 @@ function said(layout: Printed | null): string {
   return layOut(
     {
       head: [...(layout.head ?? []), ...(layout.facts ?? [])],
-      sections: [table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
+      sections: [...(layout.before ?? []), table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
       notes: layout.notes,
     },
     { limit: 20_000, page: 1, again: () => null }
@@ -126,7 +126,7 @@ describe('the change print', () => {
     expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s)')
     expect(printed('previewed', 'own')).not.toContain('formula')
     expect(printed('applied', 'calculated')).not.toContain('formula')
-    expect(printed('previewed', 'own')).toContain('built unlike the others: it has no composite')
+    expect(printed('previewed', 'own')).toContain('of one material or a profile, not of layers')
   })
 
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {

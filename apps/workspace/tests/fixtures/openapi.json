@@ -37634,7 +37634,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100,
-                    "description": "In the language of the person’s last message, whatever language the model or their screen has: what the change does. It names the step in Archicad’s undo list. `{count}` stands for the number of elements that change."
+                    "description": "In the language of the person’s last message, whatever language the model or their screen has: what the change does. It names the step in Archicad’s undo list. It starts with `{count}`, which becomes the number of elements that change, unless the person names a single one."
                   },
                   "properties": {
                     "default": [],
@@ -37949,11 +37949,11 @@
                           }
                         },
                         "walk": {
-                          "description": "The order of the numbers: once round each story. Without it, `guids` stand in the order of the numbers.",
+                          "description": "The order of the numbers: once round each story, from `startRoom` or `startAt`, one of which it needs. Without it, `guids` stand in the order of the numbers.",
                           "type": "object",
                           "properties": {
                             "startRoom": {
-                              "description": "The name of the room the walk starts at on each story, such as the stairwell, as the model spells it. Its own doors come first.",
+                              "description": "The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
@@ -38654,7 +38654,7 @@
                         "type": "object",
                         "properties": {
                           "startRoom": {
-                            "description": "The name of the room the walk starts at on each story, such as the stairwell, as the model spells it. Its own doors come first.",
+                            "description": "The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200

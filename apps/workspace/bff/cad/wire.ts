@@ -124,7 +124,7 @@ const rowsPage = {
 }
 
 export const cadWalkSchema = z.strictObject({
-  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, such as the stairwell, as the model spells it. Its own doors come first.'),
+  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, the stairwell when the person names no start, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
   startAt: guid.optional().describe('Instead of `startRoom`: the element the walk starts at, such as the entrance door.'),
   direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
 }).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
@@ -241,13 +241,13 @@ export const cadNumberingSchema = z
       .regex(/\d/, 'Name a first number with a digit in it, e.g. T-201.')
       .describe('The first number as the person wants it, e.g. "T-201" or "02.01". Its last digits count up and keep their width.'),
     ...elementsChosen,
-    walk: cadWalkSchema.optional().describe('The order of the numbers: once round each story. Without it, `guids` stand in the order of the numbers.'),
+    walk: cadWalkSchema.optional().describe('The order of the numbers: once round each story, from `startRoom` or `startAt`, one of which it needs. Without it, `guids` stand in the order of the numbers.'),
   })
   .refine((one) => one.walk !== undefined || one.guids !== undefined, 'Say where the numbers start: `walk` with `startRoom` or `startAt`, or `guids` in the order of the numbers.')
 export type CadNumbering = z.infer<typeof cadNumberingSchema>
 
 export const cadChangeProposalSchema = changeFields.extend({
-  title: text(100).describe('In the language of the person’s last message, whatever language the model or their screen has: what the change does. It names the step in Archicad’s undo list. `{count}` stands for the number of elements that change.'),
+  title: text(100).describe('In the language of the person’s last message, whatever language the model or their screen has: what the change does. It names the step in Archicad’s undo list. It starts with `{count}`, which becomes the number of elements that change, unless the person names a single one.'),
   sets: z
     .array(cadSetSchema)
     .max(20)

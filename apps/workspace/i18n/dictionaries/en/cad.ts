@@ -35,6 +35,15 @@ export const cad = {
     file: 'File IFC in the project',
   },
   fields: {
+    General_ElementID: 'Element ID',
+    Construction_CompositeName: 'Composite',
+    General_Thickness: 'Thickness',
+    ModelView_LayerName: 'Layer',
+    Category_Position: 'Position',
+    Category_RenovationStatus: 'Renovation status',
+    Zone_ZoneName: 'Room name',
+    Zone_ZoneNumber: 'Room number',
+    Zone_ZoneCategoryName: 'Zone category',
     labelText: 'Label text',
     labelFavorite: 'Label favorite',
     labelPosition: 'Label position',
@@ -130,6 +139,7 @@ export const cad = {
     elements: '{part} of {count, plural, one {# element} other {{shown} elements}}',
   },
   change: {
+    writes: 'Changes: {fields}',
     replacesFormula:
       '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
     zonesPlanned:
