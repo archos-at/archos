@@ -27,11 +27,12 @@ def environment(folder: Path) -> dict[str, str]:
 
 
 def run_cli(
-    folder: Path, *arguments: str, program: tuple[str, ...] = PROGRAM, **options
+    folder: Path, *arguments: str, program: tuple[str, ...] = PROGRAM, own_store: bool = False, **options
 ) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [*program, *arguments], env=environment(folder), capture_output=True, text=True, timeout=60, **options
-    )
+    env = environment(folder)
+    if own_store:
+        env.pop("PYTHON_KEYRING_BACKEND")
+    return subprocess.run([*program, *arguments], env=env, capture_output=True, text=True, timeout=60, **options)
 
 
 class RunningConnector:

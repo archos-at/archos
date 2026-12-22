@@ -23,8 +23,9 @@ The add-on starts `cad-connector run --parent addon --workspace <url>` instead:
 stdin and stdout are the pipe, and the end of stdin stops everything. Several
 connectors on one machine agree on one that works; the others repeat its status.
 
-The token is in the credential store of the machine. The log, `connector.log`,
-holds no model content and lies in the data folder: `%LOCALAPPDATA%` on Windows,
+The token is in the credential store of the machine, on macOS the Keychain. The
+log, `connector.log`, holds no model content and lies in the data folder:
+`%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on macOS,
 `~/.local/state/cad-connector` elsewhere, or `CAD_CONNECTOR_HOME`.
 
 ## Run the whole product without Archicad
@@ -95,4 +96,5 @@ CAD_CONNECTOR_BUILD=dist/cad-connector uv run pytest tests/test_frozen_end_to_en
 ```
 
 The result is the folder `dist/cad-connector`. PyInstaller builds only for the
-system it runs on, so the Windows folder needs a Windows machine.
+system and processor it runs on, so the Windows folder needs a Windows machine,
+and macOS one machine with Apple silicon and one with Intel.

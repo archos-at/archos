@@ -1,6 +1,6 @@
 # archicad-addon
 
-A small Archicad add-on for Windows, for Archicad 25 to 30. It shows the
+A small Archicad add-on for Windows and macOS, for Archicad 25 to 30. It shows the
 workspace in a dockable palette, starts and supervises the connector
 ([`apps/cad-connector`](../cad-connector)), and carries the messages of
 [`contracts/cad-addon-pipe.json`](../../contracts/cad-addon-pipe.json) between
@@ -12,9 +12,9 @@ the installer puts beside it unmodified.
 | Folder | What is in it |
 |---|---|
 | `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |
-| `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` implements it |
+| `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` and `macos/` implement it, `posix/` is the part of macOS that is also tested on Linux |
 | `palette/` | The only code that uses the Archicad API |
-| `installer/` | The Inno Setup installer |
+| `installer/` | The Inno Setup installer; `macos/` holds the scripts of the macOS package |
 | `addon.json` | Version, default workspace address, and the pinned DevKits and Tapir release |
 
 ## Build and test
@@ -23,10 +23,11 @@ the installer puts beside it unmodified.
 cmake -S . -B build && cmake --build build && ctest --test-dir build   # the core, anywhere
 ```
 
-The add-on itself needs MSVC and one DevKit per Archicad version, so
+The add-on itself needs MSVC or Xcode and one DevKit per Archicad version, so
 [`archicad-addon.yml`](../../.github/workflows/archicad-addon.yml) builds it,
-the connector and the installer, and installs the result silently beside a
-stand-in Archicad. The core is C++14 because the DevKits of 25 and 26 are.
+the connector and the installers, and installs the results silently beside a
+stand-in Archicad. No job opens a real Archicad. On macOS the add-on for 25 is
+for Intel only, as its DevKit is; the others hold both processors. The core is C++14 because the DevKits of 25 and 26 are.
 
 ## Identity and signing
 
@@ -34,8 +35,9 @@ stand-in Archicad. The core is C++14 because the DevKits of 25 and 26 are.
 |---|---|
 | Variables `GRAPHISOFT_DEVELOPER_ID`, `GRAPHISOFT_ADDON_ID`: registered with Graphisoft | The add-on carries the development id 1/1, says so in its description and in the installer's file name, and loads only in Archicad's demo mode. Not for release |
 | Secrets `WINDOWS_SIGNING_PFX_BASE64`, `WINDOWS_SIGNING_PFX_PASSWORD` | Nothing is signed. A certificate kept in a cloud service needs another `tools/sign.ps1` |
+| Secrets `MACOS_SIGNING_P12_BASE64` (a Developer ID Application and a Developer ID Installer certificate), `MACOS_SIGNING_P12_PASSWORD`, and the App Store Connect key `MACOS_NOTARY_KEY_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | The macOS package is neither signed nor notarized and is named `unsigned`. macOS then opens it only after it is allowed in the system settings |
 
-## Installing silently
+## Installing silently on Windows
 
 ```
 workspace-panel-setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /WORKSPACE=https://office.example.com /LOG=setup.log
@@ -59,3 +61,20 @@ replaced or removed. Where the installer adds Tapir, it also sets Tapir's
 setting belongs to a person (`Documents\Tapir\config.json`): the installer sets
 it for whoever started it. For everyone else, run `set_tapir_online_checks.ps1`
 from the installation folder at sign-in.
+
+## Installing silently on macOS
+
+```bash
+support="/Library/Application Support/WorkspacePanel"
+sudo mkdir -p "$support"
+echo https://office.example.com | sudo tee "$support/workspace-address"
+sudo installer -pkg workspace-panel-setup-<version>.pkg -target /
+sudo "$support/uninstall.sh"   # removes it again
+```
+
+The file `workspace-address` takes the place of `/WORKSPACE` and follows the
+same rules. `installer` ends with 0 or 1 only: `/var/log/install.log` gives the
+reason, and also names a Tapir that is not version 3. Tapir is treated as on
+Windows; its settings are in `~/Documents/Tapir/config.json`, and the script for
+everyone else is run with
+`osascript -l JavaScript "$support/set_tapir_online_checks.js"`.

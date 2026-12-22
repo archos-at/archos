@@ -7,3 +7,7 @@
 #if defined (WINDOWS)
 #include "Win32Interface.hpp"
 #endif
+
+#if defined (macintosh)
+#include <CoreServices/CoreServices.h>
+#endif
