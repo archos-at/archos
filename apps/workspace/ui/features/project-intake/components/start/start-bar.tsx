@@ -38,7 +38,7 @@ export function StartBar({
           {t('bar.toProject')}
         </Button>
       ) : (
-        <Button asChild variant="ghost" size="sm" className="text-muted-foreground touch-target -mr-2 shrink-0">
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground touch-target -mr-2 shrink-0" data-attr="setup-start-leave">
           <Link href={projectChatHref(projectId)}>{t('bar.toProject')}</Link>
         </Button>
       )}

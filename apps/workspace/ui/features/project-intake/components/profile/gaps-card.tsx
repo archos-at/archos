@@ -36,7 +36,7 @@ export function GapsCard({
             <CountPill count={gaps.length} />
           </h2>
           <CollapsibleTrigger asChild>
-            <Button type="button" variant="inline" className="touch-target text-[13px]">
+            <Button type="button" variant="inline" className="touch-target text-[13px]" data-attr="profile-gaps-toggle">
               {t(open ? 'gaps.hide' : 'gaps.show')}
             </Button>
           </CollapsibleTrigger>
@@ -58,6 +58,7 @@ export function GapsCard({
                         variant="inline"
                         className="touch-target shrink-0 text-[13px]"
                         aria-label={t('gaps.answerAria', { label: need.label })}
+                        data-attr="profile-gap-answer"
                         onClick={() => setAnswering(need.key)}
                       >
                         {t('gaps.answer')}

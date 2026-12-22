@@ -66,6 +66,7 @@ export function SiteQuestion({
           busy={saving}
           blocked={busy}
           busyLabel={t('site.saving')}
+          data-attr="setup-start-site-save"
         >
           {t('site.save')}
         </BusyButton>

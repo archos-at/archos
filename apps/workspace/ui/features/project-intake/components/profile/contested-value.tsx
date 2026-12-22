@@ -39,6 +39,7 @@ function ContestedValue({ item, canDecide, busy, onDecide }: Decide & { item: Su
           blocked={busy}
           busyLabel={tIntake('busy.confirm')}
           aria-label={t('contested.takeAria', { label })}
+          data-attr="profile-contested-take"
           onClick={() => take(() => onDecide([choiceDecision(item, chosen)]))}
         >
           {t('contested.take')}
@@ -79,6 +80,7 @@ export function ContestedMark({ item, label, ...decide }: Decide & { item: Sugge
           variant="ghost"
           size="sm"
           className="text-warning h-[30px] px-2.5 text-[13px] font-normal pointer-coarse:h-11"
+          data-attr="profile-contested-open"
           aria-label={t('contested.markAria', { label, count })}
         >
           {t('contested.mark', { count })}
