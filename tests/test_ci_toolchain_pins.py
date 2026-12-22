@@ -71,11 +71,19 @@ def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
             assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
 
 
+def test_the_file_service_image_is_built_on_the_debian_it_runs_on():
+    built = one(r"^FROM rust:[0-9.]+-slim-([a-z]+)@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile")
+    runs_on = one(
+        r"^FROM gcr\.io/distroless/cc-debian(\d+):nonroot@sha256:[a-f0-9]{64} AS runner$", "apps/files/Dockerfile"
+    )
+    assert {"bookworm": "12", "trixie": "13"}[built] == runs_on
+
+
 def test_the_file_service_image_builds_on_the_toolchain_the_service_pins():
     pinned = one(r'^channel = "([0-9.]+)"$', "apps/files/rust-toolchain.toml")
 
     assert (
-        one(r"^FROM rust:([0-9.]+)-slim-bookworm@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
+        one(r"^FROM rust:([0-9.]+)-slim-trixie@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
     ), "move channel in apps/files/rust-toolchain.toml and the rust image in apps/files/Dockerfile together"
 
 
