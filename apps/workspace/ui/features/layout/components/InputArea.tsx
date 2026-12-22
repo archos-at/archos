@@ -2,6 +2,9 @@
 
 import { type FC, memo } from 'react'
 import { useChatStarted } from '../hooks/use-chat-started'
+import { useComposerRest } from '../hooks/use-composer-rest'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 
@@ -20,6 +23,7 @@ import type { InputAreaProps } from './input-area/use-input-area-controller'
 import { ComposerAboveField } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
+import { composerHoldsMaterial, composerSaysSomething } from './input-area/composer-contents'
 
 import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 export type { ConnectionMode } from './input-area/use-input-area-controller'
@@ -29,6 +33,14 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const chatStarted = useChatStarted()
   const arriving = useComposerArriving(props.isAuthenticated ?? false)
   const temporary = useTemporarySwitch(controller.currentConversationId).pressed
+  const keyboardUp = useKeyboardUp()
+  const { resting, engage } = useComposerRest(controller.composerRef, {
+    chatStarted,
+    message: controller.message,
+    holdsMaterial: composerHoldsMaterial(controller),
+    saysSomething: composerSaysSomething(controller),
+  })
+  useHeightGlide(controller.composerRef, resting)
 
   return (
     <div
@@ -58,9 +70,14 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           <div
             ref={controller.composerRef}
             data-temporary={temporary || undefined}
+            data-resting={resting || undefined}
+            onFocus={(event) => {
+              if (event.target instanceof HTMLTextAreaElement) engage()
+            }}
             className={cn(
-              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 phone:py-1.5 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
+              'group/composer @container bg-card/90 supports-[backdrop-filter]:bg-card/85 phone:py-1.5 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
               // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
+              'phone:data-resting:flex-row phone:data-resting:items-end phone:data-resting:py-1',
               'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
               'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
               temporary ? 'outline-foreground shadow-none' : 'outline-transparent shadow-md',
@@ -69,7 +86,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             )}
           >
             <ComposerAboveField controller={controller} />
-            <ComposerField controller={controller} />
+            <ComposerField controller={controller} resting={resting} />
             <ComposerControls controller={controller} />
 
             {/* Single hint slot: the first applicable helper line, announced
@@ -137,7 +154,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         className={cn(
           'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
           'transition-opacity duration-quick ease-out motion-reduce:transition-none',
-          !chatStarted && 'opacity-0 max-md:opacity-100'
+          !chatStarted && 'opacity-0 max-md:opacity-100',
+          keyboardUp && 'phone:hidden'
         )}
         data-testid="ai-disclosure"
         data-shown={chatStarted || undefined}

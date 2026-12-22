@@ -58,6 +58,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import {
   createDictationChannel,
+  useDictationUnderWay,
   createDictationShortcut,
   insertTranscript,
   textBeforeDictation,
@@ -440,6 +441,7 @@ export function useInputAreaController({
   )
 
   const dictationChannel = useMemo(() => createDictationChannel(), [])
+  const isDictating = useDictationUnderWay(dictationChannel)
   const dictationShortcut = useMemo(
     () => createDictationShortcut(() => dictationChannel.get()),
     [dictationChannel]
@@ -636,6 +638,7 @@ export function useInputAreaController({
     typeAheadHintId,
     fieldLocked: draftLocked && !signingIn,
     getPlaceholder,
+    restingPlaceholder: showStop || !canChatInProject || !isAuthenticated ? getPlaceholder() : tChat('composer.placeholderResting'),
     mentionData,
     mentionsLoading,
     handleValueChange,
@@ -646,6 +649,7 @@ export function useInputAreaController({
     handleTranscript,
     readDictationContext,
     dictationChannel,
+    isDictating,
     dictationShortcut,
     reportDictationError,
     explainDictation,

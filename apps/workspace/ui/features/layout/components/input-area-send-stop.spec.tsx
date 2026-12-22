@@ -307,7 +307,7 @@ describe('InputArea', () => {
           configurable: true,
           value: 844,
         })
-        vi.stubGlobal('visualViewport', { height: 844 - occludedPx, scale: 1 })
+        vi.stubGlobal('visualViewport', { height: 844 - occludedPx, scale: 1, addEventListener: () => {}, removeEventListener: () => {} })
       }
       afterEach(() => {
         Reflect.deleteProperty(document.documentElement, 'clientHeight')
