@@ -12,6 +12,7 @@ export const cadEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cad.connection') }),
   z.object({ kind: z.literal('cad.selection') }),
   z.object({ kind: z.literal('cad.model') }),
+  z.object({ kind: z.literal('cad.shown') }),
   z.object({ kind: z.literal('cad.change'), projectId: z.string(), changeId: z.string() }),
   z.object({ kind: z.literal('cad.check'), projectId: z.string() }),
   z.object({ kind: z.literal('cad.call'), callId: z.string() }),

@@ -1,5 +1,5 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { showInModel } from '@/lib/cad/model-service'
+import { showInModel } from '@/lib/cad/show-service'
 import { cadShowRequestSchema } from '@/lib/cad/wire'
 import { CAD_CALL_LIMIT } from '@/lib/limits/catalog'
 

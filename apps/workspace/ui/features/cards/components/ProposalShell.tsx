@@ -100,7 +100,7 @@ export function ProposalShell({
 
   return (
     <Card
-      className={cn(CARD_SHELL, 'p-5', className)}
+      className={cn(CARD_SHELL, 'p-4 sm:p-5', className)}
     >
       {/* The frame the height glides on. `relative` is for `popLayout`,
           which positions the outgoing body absolutely against it. */}

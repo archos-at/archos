@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The connection to a person's CAD program against a REAL Postgres (migration 0358), through the
+ * The connection to a person's CAD program against a REAL Postgres (migrations 0358 and 0359), through the
  * restricted runtime role:
  *
  *   scripts/rls-test-db.sh --only bff/cad/cad.integration.spec.ts
@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
 
@@ -36,6 +37,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   let connection: typeof import('./connection-service')
   let connector: typeof import('./connector-service')
   let model: typeof import('./model-service')
+  let showing: typeof import('./show-service')
   let exports: typeof import('./export-service')
   let sweep: typeof import('./sweep')
   let calls: typeof import('./call-repository')
@@ -107,6 +109,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     connection = await import('./connection-service')
     connector = await import('./connector-service')
     model = await import('./model-service')
+    showing = await import('./show-service')
     exports = await import('./export-service')
     sweep = await import('./sweep')
     calls = await import('./call-repository')
@@ -119,6 +122,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   beforeEach(async () => {
     for (const session of [ANNA, BEN]) await execute(session, sql`DELETE FROM cad_devices`)
     await execute(ANNA, sql`DELETE FROM cad_changes`)
+    await execute(ANNA, sql`DELETE FROM cad_showings`)
     await execute(ANNA, sql`DELETE FROM cad_calls`)
     forgetBlobs.mockReset().mockResolvedValue([])
   })
@@ -385,5 +389,36 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await machine.answer(call?.id ?? '', completed({}))
     await checking
     expect(forgetBlobs).toHaveBeenCalledWith(ORG, [fileId])
+  })
+
+  it('keeps what an answer showed: its person can end it, show it again, and nobody else sees it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const answerId = randomUUID()
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    const shown = () => showing.getShown(ANNA, projectId, answerId)
+    const asked = { mode: 'highlight' as const, groups, zoom: true }
+    await Promise.all([
+      runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: answerId, focus: null } }),
+      machine.work(() => completed({ shown: 57, notFound: [] })),
+    ])
+    expect(await shown()).toEqual({ elements: 57, showing: true })
+    expect(await showing.getShown(BEN, projectId, answerId)).toEqual({ elements: 0, showing: false })
+    expect(await execute(BEN, sql`SELECT answer_id FROM cad_showings`)).toHaveLength(0)
+
+    const clear = { mode: 'clear' as const, groups: [], zoom: false }
+    await Promise.all([showing.showInModel(ANNA, projectId, clear), machine.work(() => completed({ shown: 0 }))])
+    expect(await shown()).toEqual({ elements: 57, showing: false })
+
+    const [, call] = await Promise.all([
+      showing.showInModel(ANNA, projectId, { ...clear, mode: 'highlight', again: answerId }),
+      machine.work(() => completed({ shown: 56, notFound: [DOOR] })),
+    ])
+    expect(call.input).toEqual(asked)
+    expect(await shown()).toEqual({ elements: 56, showing: true })
+
+    await machine.sync({ instances: [] })
+    expect(await shown()).toEqual({ elements: 56, showing: false })
+    await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
 })

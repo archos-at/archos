@@ -332,6 +332,12 @@ export interface CadProjectView {
   changes: CadChangeView[]
 }
 
+/** What an answer showed in the model; `showing` while the CAD program still highlights it. */
+export interface CadShownView {
+  elements: number
+  showing: boolean
+}
+
 export interface CadPending {
   status: 'running'
   callId: string
@@ -382,11 +388,16 @@ export const cadReadInputSchema = z.discriminatedUnion('view', [
   cadCallInputSchema.extend({ view: z.literal('call'), ...model }),
   z.strictObject({ view: z.literal('status') }),
   z.strictObject({ view: z.literal('change'), changeId: guid.describe('A change from cad-change `act: preview`.') }),
+  z.strictObject({ view: z.literal('shown'), answerId: guid.describe('An earlier answer that showed elements.') }),
   z.strictObject({ view: z.literal('work'), callId: guid.describe('The `callId` a check or a filing still running answered with.') }),
 ])
 type CadRead = z.output<typeof cadReadInputSchema>
-export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'work' }>
+export type CadModelRead = Exclude<CadRead, { view: 'status' | 'change' | 'shown' | 'work' }>
 export type CadReadInput = z.input<typeof cadReadInputSchema>
 
 export const cadChangeRequestSchema = cadChangeInputSchema.safeExtend(model)
-export const cadShowRequestSchema = cadShowInputSchema.extend(model)
+export const cadShowRequestSchema = cadShowInputSchema.extend({
+  ...model,
+  again: guid.optional().describe('An earlier answer: shows what it showed; `groups` then stay empty.'),
+})
+export type CadShowRequest = z.output<typeof cadShowRequestSchema>

@@ -7,6 +7,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
+import type { ApplyDecision } from '../hooks/proposal-transport'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
 import { DECISION_BUTTON, DECISION_ROW } from './card-chrome'
 import { ProposalShell } from './ProposalShell'
@@ -39,9 +40,12 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   decidedBody?: (proposal: ProposalOfKind<K>) => ReactNode
   alternative?: { label: string; working: string; body: ApplyProposalRequest }
   acceptBlocked?: string
-  accept?: { label: string; working: string } | null
+  accept?: { label: string; working: string; body?: ApplyDecision } | null
   prompt?: string | null
   footnote?: string
+  /** One button to press; turning the proposal down stays a quiet word beside it. */
+  oneButton?: boolean
+  after?: ReactNode
 }
 
 export function ProposalReceipt<K extends ProposedChangeKind>({
@@ -56,6 +60,8 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   accept,
   prompt,
   footnote,
+  oneButton = false,
+  after,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
@@ -87,16 +93,20 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   }
 
   const pressed = busy !== null
+  const accepting = busy?.action === 'apply' && busy.withBody === (accept?.body !== undefined)
   const applyWaits = pressed || acceptBlocked !== undefined
   const dismissButton = (
     <Button
       type="button"
-      variant="secondary"
-      size="sm"
+      variant={oneButton ? 'ghost' : 'secondary'}
+      size={oneButton ? 'default' : 'sm'}
       onClick={() => void decide('dismiss')}
       aria-disabled={pressed || undefined}
       aria-busy={busy?.action === 'dismiss' || undefined}
-      className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+      className={cn(
+        oneButton ? 'text-muted-foreground' : DECISION_BUTTON,
+        'aria-disabled:cursor-default aria-disabled:opacity-50'
+      )}
     >
       {t('cards.proposalReceipt.reject')}
     </Button>
@@ -155,23 +165,23 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       )}
 
       {proposal?.canDecide && (
-        <div className={DECISION_ROW}>
+        <div className={oneButton ? 'flex items-center gap-2' : DECISION_ROW}>
           {prompt !== null && (
             <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
           )}
           {accept !== null && (
             <Button
               type="button"
-              size="sm"
+              size={oneButton ? 'lg' : 'sm'}
               onClick={() => {
-                if (!applyWaits) void decide('apply')
+                if (!applyWaits) void decide('apply', accept?.body)
               }}
               aria-disabled={applyWaits || undefined}
-              aria-busy={(busy?.action === 'apply' && !busy.withBody) || undefined}
-              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+              aria-busy={accepting || undefined}
+              className={cn(oneButton ? 'grow' : DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
             >
               <StackedLabel
-                busy={busy?.action === 'apply' && !busy.withBody}
+                busy={accepting}
                 idle={accept?.label ?? t('cards.proposalReceipt.accept')}
                 working={accept?.working ?? t('cards.proposalReceipt.applying')}
               />
@@ -205,6 +215,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           {footnote}
         </p>
       )}
+      {after}
     </ProposalShell>
   )
 }

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { CadCallError, CadCallPurpose, CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadSelection, CadWorkDone } from '@/lib/cad/wire'
+import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import type { CadCallError, CadCallPurpose, CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadSelection, CadShowInput, CadWorkDone } from '@/lib/cad/wire'
 import { projects } from './projects'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -143,3 +143,23 @@ export const cadChecks = pgTable(
   })
 )
 export type CadCheck = typeof cadChecks.$inferSelect
+
+export const cadShowings = pgTable(
+  'cad_showings',
+  {
+    organizationId: text('organization_id').notNull(),
+    userId: text('user_id').notNull(),
+    answerId: uuid('answer_id').notNull(),
+    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    instanceId: uuid('instance_id').notNull(),
+    input: jsonb('input').$type<CadShowInput>().notNull(),
+    elements: integer('elements').notNull(),
+    showing: boolean('showing').notNull(),
+    shownAt: at('shown_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.organizationId, table.userId, table.answerId] }),
+    projectIdx: index('idx_cad_showings_project').on(table.projectId),
+  })
+)
+export type CadShowing = typeof cadShowings.$inferSelect

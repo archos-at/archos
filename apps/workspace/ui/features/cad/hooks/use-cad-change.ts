@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import type { CadChangeView } from '@/lib/cad/wire'
+import type { ChangeOnCard } from '../lib/change-decision'
 import type { CadProblem } from '../lib/client'
 import { useCadClient } from './client-context'
 import { useCadEvents } from './use-cad-events'
@@ -10,7 +10,7 @@ import { useLiveResource } from './use-live-resource'
 const SETTLE_POLL_MS = 5_000
 
 export interface CadChangeState {
-  change: CadChangeView | null
+  change: ChangeOnCard | null
   problem: CadProblem | null
   reload: () => Promise<void>
 }

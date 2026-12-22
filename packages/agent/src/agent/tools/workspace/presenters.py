@@ -37,6 +37,7 @@ from ..measuring_rows import dxf_row
 from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
 from ..measuring_rows import search_row
+from . import open_model_rows
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
@@ -103,9 +104,13 @@ def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[st
         record_lane_hit(route_of(operation, arguments.get("input")), shelf=WORKSPACE_SHELF)
 
 
-def _count_read(result: ToolResult, outcome: dict[str, Any]) -> None:
+def _count_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
     structured = result.structured
     if "proposed" in outcome or result.is_error or not isinstance(structured, dict) or structured.get("nextCursor"):
+        return
+    items = open_model_rows.counted(route_of(str(arguments.get("name") or ""), arguments.get("input")), structured)
+    if items is not None:
+        outcome[door_records.COUNTS_KEY] = {"items": items}
         return
     lists = [value for value in structured.values() if isinstance(value, list)]
     if len(lists) == 1 and all(may_name(collection) for collection in noted_facts().collections):
@@ -147,7 +152,7 @@ def _presenting(show_card: ShowCard) -> Present:
         _record_read(result, arguments, outcome)
         if not result.is_error:
             door_records.replay_evidence(result.records)
-        _count_read(result, outcome)
+        _count_read(result, arguments, outcome)
         handed = await _hand_over_read(result, arguments, outcome)
         return f"{text}\n\n{handed}" if handed else text
 

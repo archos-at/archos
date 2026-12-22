@@ -53,6 +53,7 @@ from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
+from .open_model_rows import row_words
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -354,7 +355,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
         return refused
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
-    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))
+    route = route_of(name, input)
+    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route, **row_words(route, input or {}))
     try:
         result = await run_workspace("call", {"name": name, "input": input or {}}, outcome)
     except BaseException:
