@@ -108,7 +108,8 @@
         "publish": "cad-publish",
         "link": "cad-link",
         "unlink": "cad-unlink",
-        "sharing": "cad-sharing"
+        "sharing": "cad-sharing",
+        "copies-delete": "cad-copies-delete"
       }
     },
     "control-change": {
@@ -674,7 +675,8 @@
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
         "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate"
+        "model-config-activate": "organization-model-config-version-activate",
+        "computer-end": "organization-computer-end"
       }
     },
     "organization-get": {
@@ -686,6 +688,8 @@
         "download-log": "organization-download-log-list",
         "conventions": "office-conventions-list",
         "holds": "hold-list",
+        "computers": "organization-computers-get",
+        "model-copies": "organization-model-copies-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -3420,6 +3424,12 @@
       ],
       "body": true
     },
+    "cad-copies-delete": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
     "cad-link": {
       "params": [
         "id"
@@ -3550,6 +3560,12 @@
     "organization-colleague-invite": {
       "body": true
     },
+    "organization-computer-end": {
+      "params": [
+        "deviceId"
+      ]
+    },
+    "organization-computers-get": {},
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3627,6 +3643,7 @@
       ]
     },
     "organization-model-config-version-list": {},
+    "organization-model-copies-get": {},
     "organization-model-search": {
       "query": [
         "group",

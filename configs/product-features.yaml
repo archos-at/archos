@@ -329,7 +329,7 @@ features:
     capability: The building model
     label: Modell in Archicad
     visits: ['/app/cad']
-    clicks: [cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-toggle, cad-highlight-clear, cad-installation-open, cad-installer-download, cad-installer-download-other, cad-last-chat, cad-machine-connect, cad-machine-disconnect, cad-model-link, cad-model-pause, cad-model-pick, cad-model-starter-ask, cad-model-unlink, cad-notice-go, cad-notice-link, cad-office-switch, cad-other-project, cad-project-create, cad-projects-open, cad-same-model-back, cad-same-model-choice, cad-sign-in, cad-without-model]
+    clicks: [cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-toggle, cad-highlight-clear, cad-installation-open, cad-installer-download, cad-installer-download-other, cad-last-chat, cad-machine-connect, cad-machine-disconnect, cad-model-copying, cad-model-link, cad-model-pick, cad-model-starter-ask, cad-model-unlink, cad-notice-go, cad-notice-link, cad-office-switch, cad-other-project, cad-project-create, cad-projects-open, cad-same-model-back, cad-same-model-choice, cad-sign-in, cad-without-model]
 
   - id: knowledge.office_norms
     capability: Knowledge and law
@@ -435,6 +435,7 @@ features:
       - /app/organization
       - /app/organization/access
       - /app/organization/budgets
+      - /app/organization/cad
       - /app/organization/compliance
       - /app/organization/download-log
       - /app/organization/enterprise
@@ -442,7 +443,7 @@ features:
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
-    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
+    clicks: [access-to-computers, office-computer-end, office-computers-own, office-copies-delete, office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
 
   - id: office.appearance
     capability: The office

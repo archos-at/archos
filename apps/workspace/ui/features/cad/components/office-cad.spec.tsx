@@ -1,0 +1,124 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
+import { officeComputers, officeModels } from '@/app/dev/_fixtures/office-cad'
+import { I18nProvider } from '@/i18n'
+import { OfficeComputersCard } from './office-computers'
+import { OfficeCopiesCard } from './office-copies'
+
+const client = (over: Partial<OfficeCadClient> = {}): OfficeCadClient => ({
+  computers: () => Promise.resolve(officeComputers),
+  endComputer: vi.fn(() => Promise.resolve()),
+  models: () => Promise.resolve({ models: officeModels, hidden: 2 }),
+  pause: vi.fn(() => Promise.resolve()),
+  deleteCopies: vi.fn(() => Promise.resolve()),
+  ...over,
+})
+const draw = (card: ReactNode) =>
+  render(
+    <I18nProvider initialLocale="de" fixedLocale>
+      {card}
+    </I18nProvider>
+  )
+
+describe('the computers of the office', () => {
+  it('names the person, the computer as it says on the lid, when it was seen and its projects', async () => {
+    draw(<OfficeComputersCard seesAll client={client()} />)
+    const [, stolen] = await screen.findAllByTestId('office-computer')
+    expect(stolen).toHaveTextContent('Jonas Weiß')
+    expect(stolen).toHaveTextContent('Lenovo ThinkPad X1 Carbon · Windows · NB-0417')
+    expect(stolen).toHaveTextContent('Zuletzt gesehen')
+    expect(stolen).toHaveTextContent('Zuletzt offen: Wohnbau Lindengasse, 1 Projekt, das Sie nicht öffnen dürfen')
+  })
+
+  it('says what ending stops and what it leaves open, and ends only on the second press', async () => {
+    const office = client()
+    draw(<OfficeComputersCard seesAll client={office} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Lenovo ThinkPad X1 Carbon, Jonas Weiß/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Lenovo ThinkPad X1 Carbon, Jonas Weiß')
+    expect(dialog).toHaveTextContent('Was noch wartet, wird nicht ausgeführt.')
+    expect(dialog).toHaveTextContent('Die Anmeldung im Browser.')
+    expect(within(dialog).getByRole('link', { name: 'Personen & Zugriff' })).toHaveAttribute('href', '/app/organization/access')
+    expect(office.endComputer).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verbindung beenden' }))
+    await waitFor(() => expect(office.endComputer).toHaveBeenCalledExactlyOnceWith('computer-2'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('leads the reader to their own sign-ins when the computer is theirs', async () => {
+    draw(<OfficeComputersCard seesAll client={client()} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Verbindung beenden/ }))[0])
+    expect(await screen.findByRole('link', { name: 'Zu Ihren aktiven Sitzungen' })).toHaveAttribute('href', '/app/profile#sessions')
+  })
+
+  it('keeps the question open and says so when ending failed', async () => {
+    draw(<OfficeComputersCard seesAll client={client({ endComputer: () => Promise.reject(new ApiRequestError('x', 500)) })} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: /Verbindung beenden/ }))[1])
+    fireEvent.click(await screen.findByTestId('cad-machine-disconnect-confirm'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('asks for nothing on behalf of somebody who does not manage the people', () => {
+    const computers = vi.fn(() => Promise.resolve([]))
+    draw(<OfficeComputersCard seesAll={false} client={client({ computers })} />)
+    expect(screen.getByRole('link', { name: 'Ihre Rechner' })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(computers).not.toHaveBeenCalled()
+  })
+})
+
+describe('what is copied from the models', () => {
+  const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<boolean> } = {}) => (
+    <OfficeCopiesCard canEdit={over.canEdit ?? true} initial client={office} save={over.save} />
+  )
+
+  it('says what, where, who and since when, and counts what the reader may not see', async () => {
+    draw(card(client()))
+    const [model] = await screen.findAllByTestId('office-copied-model')
+    expect(model).toHaveTextContent('Projekt Wohnbau Lindengasse')
+    expect(model).toHaveTextContent(/Wird kopiert seit \d/)
+    expect(within(model).getByRole('link', { name: '14 Kopien ansehen' })).toHaveAttribute('href', expect.stringContaining('/files?doc='))
+    expect(screen.getByText(/auch auf ausgeblendeten Ebenen/)).toBeInTheDocument()
+    expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
+  })
+
+  it('switches the office and one model', async () => {
+    const office = client()
+    const save = vi.fn((on: boolean) => Promise.resolve(on))
+    draw(card(office, { save }))
+    fireEvent.click(await screen.findByRole('switch', { name: /Lindengasse 12, Einreichung/ }))
+    await waitFor(() => expect(office.pause).toHaveBeenCalledExactlyOnceWith(officeModels[0].project.id, officeModels[0].id, true))
+    fireEvent.click(screen.getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
+    await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith(false))
+  })
+
+  it('deletes only after it said that everything goes for good', async () => {
+    const office = client()
+    draw(card(office))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Kopien löschen' }))[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('mit allen Versionen und Anmerkungen')
+    expect(dialog).toHaveTextContent('nicht rückgängig')
+    expect(office.deleteCopies).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Endgültig löschen' }))
+    await waitFor(() => expect(office.deleteCopies).toHaveBeenCalledExactlyOnceWith(officeModels[0].project.id, officeModels[0].id))
+  })
+
+  it('says that a legal hold keeps the file', async () => {
+    draw(card(client({ deleteCopies: () => Promise.reject(new ApiRequestError('held', 409, 'legal_hold')) })))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Kopien löschen' }))[0])
+    fireEvent.click(await screen.findByTestId('office-copies-delete-confirm'))
+    expect(await screen.findByText(/für einen Rechtsfall gesperrt/)).toBeInTheDocument()
+  })
+
+  it('offers no press where the reader may only read', async () => {
+    draw(card(client({ models: () => Promise.resolve({ models: [{ ...officeModels[0], mayDelete: false }], hidden: 0 }) }), { canEdit: false }))
+    const model = await screen.findByTestId('office-copied-model')
+    expect(within(model).queryByRole('switch')).toBeNull()
+    expect(within(model).queryByRole('button')).toBeNull()
+    expect(screen.getByRole('switch')).toBeDisabled()
+  })
+})

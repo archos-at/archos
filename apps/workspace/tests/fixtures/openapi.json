@@ -38304,6 +38304,82 @@
         }
       }
     },
+    "/api/projects/{id}/cad/copies": {
+      "delete": {
+        "operationId": "cad-copies-delete",
+        "summary": "Delete every copy of an Archicad model from its project, for good",
+        "description": "Deletes the file the model’s copies are versions of, with all versions and marks, and pauses the copying so that nothing comes in behind it. The model in Archicad stays. Cannot be undone; refused while a hold keeps the file. Needs project:documents:write.",
+        "tags": [
+          "bim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "modelId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The project’s model whose copies go, from cad-read `view: models`."
+                  }
+                },
+                "required": [
+                  "modelId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Delete every copy of an Archicad model from its project, for good",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/projects/{id}/cad/link": {
       "put": {
         "operationId": "cad-link",
@@ -40883,6 +40959,103 @@
         }
       }
     },
+    "/api/organization/computers/{deviceId}": {
+      "delete": {
+        "operationId": "organization-computer-end",
+        "summary": "End the connection of one of the office’s computers, for example a stolen one",
+        "description": "The computer’s access is dead at once, nothing still on its way is carried out, and it comes back only when its person confirms it anew. It does not sign the person out of their browser: that they do in their profile under active sessions, or their membership is ended. Say so. Needs org:members:manage.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The computer’s id (a UUID), from organization-get `view: computers`."
+            },
+            "description": "The computer’s id (a UUID), from organization-get `view: computers`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "End the connection of one of the office’s computers, for example a stolen one",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/computers": {
+      "get": {
+        "operationId": "organization-computers-get",
+        "summary": "List the computers of the whole office whose Archicad is connected",
+        "description": "Every computer a member connected: whose it is, make and model, network name, when it was last seen, and the projects of the models last open on it (`hiddenProjects` counts those the caller may not open). Needs org:members:manage. End one with organization-change `act: computer-end`.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the computers of the whole office whose Archicad is connected",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/confidential-release": {
       "get": {
         "operationId": "organization-confidential-release-get",
@@ -42310,6 +42483,48 @@
         },
         "x-mcp-annotations": {
           "title": "List model configuration versions",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/model-copies": {
+      "get": {
+        "operationId": "organization-model-copies-get",
+        "summary": "List which Archicad models leave a copy in which project",
+        "description": "Every Archicad model that belongs to a project: since when it is copied there, the newest copy, how many there are, the file they are versions of, and whether copying is on, paused or off for the office. `hidden` counts models in projects the caller may not open. Delete a model’s copies with cad-change `act: copies-delete`.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List which Archicad models leave a copy in which project",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

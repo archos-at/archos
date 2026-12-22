@@ -189,6 +189,56 @@ def test_an_ended_connection_is_forgotten(office):
     assert len(office.workspace.syncs) == syncs
 
 
+def end(office) -> None:
+    with office.workspace.changed:
+        office.workspace.tokens.clear()
+        office.workspace.calls = [one for one in office.workspace.calls if one.delivered]
+        office.workspace.changed.notify_all()
+
+
+def test_a_connection_ended_while_it_waits_is_over_at_once(office):
+    wait_for_a_quiet_long_poll(office)
+    started = time.monotonic()
+    end(office)
+    office.connector.reaches("not-connected")
+    assert time.monotonic() - started < 3
+
+
+@pytest.mark.parametrize("held_up_by", ["the way to it", "the person drawing"])
+def test_a_change_on_its_way_is_not_written_once_the_connection_ended(office, held_up_by):
+    wanted = rehearsed(office, change(setting()))
+    before = fire_of(office)
+    if held_up_by == "the person drawing":
+        office.archicad.person_draws()
+        call = office.workspace.place("apply", wanted)
+        wait_until(lambda: call.delivered)
+        end(office)
+        time.sleep(1)
+        office.archicad.person_finishes_drawing()
+    else:
+        office.workspace.before_delivery = lambda: end(office)
+        call = office.workspace.place("apply", wanted)
+    office.connector.reaches("not-connected")
+    wait_until(lambda: "The answer to call" in office.connector.log())
+    assert fire_of(office) == before
+    assert office.archicad.undo_steps == []
+    assert call.outcome is None
+
+
+def test_an_ended_computer_comes_back_only_with_a_new_code(office):
+    end(office)
+    office.connector.reaches("not-connected")
+    office.connector.say(type="enroll", code=CODE)
+    office.connector.hears(lambda line: line["type"] == "status" and line.get("message"))
+    assert office.workspace.tokens == set()
+    office.workspace.codes.add("made-afterwards")
+    office.connector.say(type="enroll", code="made-afterwards")
+    office.connector.hears(lambda line: line["type"] == "confirm")
+    office.connector.say(type="confirmed", yes=True)
+    office.connector.reaches("connected")
+    assert "stories" in office.workspace.result("overview")
+
+
 def test_leaving_tells_the_workspace(office):
     office.connector.say(type="leave")
     office.connector.reaches("not-connected")

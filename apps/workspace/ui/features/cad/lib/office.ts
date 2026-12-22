@@ -14,3 +14,7 @@ export const DOORWAY_PATH = '/app/cad'
 /** The same page with the file in front, for a person who is connected already. */
 export const INSTALLATION_PATH = `${DOORWAY_PATH}?install=1`
 export const DEVICES_PATH = '/app/profile#cad-connection'
+export const OFFICE_CAD_PATH = '/app/organization/cad'
+export const PEOPLE_PATH = '/app/organization/access'
+/** Where a person ends their own sign-ins in browsers. */
+export const SESSIONS_PATH = '/app/profile#sessions'

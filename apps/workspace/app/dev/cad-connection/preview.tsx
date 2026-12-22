@@ -8,6 +8,8 @@ import { CadFrame } from '../_fixtures/cad-frame'
 const LAPTOP = device({
   id: 'device-2',
   name: 'MacBook Anna',
+  model: 'Apple MacBook Pro',
+  platform: 'macos',
   live: false,
   lastSeenAt: new Date(Date.now() - 86_400_000).toISOString(),
 })
@@ -43,7 +45,7 @@ export function CadConnectionPreview(): JSX.Element {
           >
             <h2 className="text-muted-foreground text-xs">{name}</h2>
             <CadClientProvider value={client}>
-              <CadConnectionCard />
+              <CadConnectionCard managesOffice />
             </CadClientProvider>
           </section>
         ))}

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema, cadShowRequestSchema } from '@/lib/cad/wire'
-import { cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
+import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
 import type { AgentOperation, ProposalEnd } from '../operation'
 import type { OperationResult } from '../dispatch'
 import { isRecord } from '../json-record'
@@ -230,6 +230,20 @@ export const cadOperations = [
     idempotent: true,
     load: () => import('@/app/api/projects/[id]/cad/sharing/route'),
   },
+  {
+    ...cad,
+    name: 'cad-copies-delete',
+    summary: 'Delete every copy of an Archicad model from its project, for good',
+    description:
+      'Deletes the file the model’s copies are versions of, with all versions and marks, and pauses the copying so that nothing comes in ' +
+      'behind it. The model in Archicad stays. Cannot be undone; refused while a hold keeps the file. Needs project:documents:write.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/cad/copies',
+    params,
+    body: cadCopiesDeleteSchema,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/cad/copies/route'),
+  },
 ] as const satisfies readonly AgentOperation[]
 
 const route = <const N extends (typeof cadOperations)[number]['name']>(name: N) => routeNamed(cadOperations, name)
@@ -243,7 +257,7 @@ export const cadMergedOperations = [
       'Acts on the model the person has open in Archicad. By `act`: `preview` works out a change and writes nothing, `apply` writes a ' +
       'previewed change as one undo step once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `check` runs the building rules over the open model, ' +
       '`show` highlights or selects elements on the person’s screen, `publish` files the model as IFC, `link` and `unlink` ' +
-      'say which project it is, `sharing` pauses or resumes sending its state there. Read it first with cad-read.',
+      'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. Read it first with cad-read.',
     discriminator: 'act',
     variants: {
       preview: route('cad-change-preview'),
@@ -256,6 +270,7 @@ export const cadMergedOperations = [
       link: route('cad-link'),
       unlink: route('cad-unlink'),
       sharing: route('cad-sharing'),
+      'copies-delete': route('cad-copies-delete'),
     },
   }),
 ] as const

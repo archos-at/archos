@@ -6,7 +6,7 @@ from hashlib import sha256
 from typing import Any
 
 from cad_connector.archicad_port import ConnectionLost, NoAnswer, WrongMoment, canonical, waiting_for_the_person
-from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, Remaining
+from cad_connector.change_run import DRIFTED, OUTCOME_UNKNOWN, BeforeWriting, Remaining
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
 from cad_connector.drawing_dimensions import PlacedDimensions, RewrittenDimensions
@@ -66,11 +66,11 @@ async def preview(instance: Instance, wanted: ChangeInput) -> Preview:
     return Preview(change, sha256(canonical(read).encode()).hexdigest())
 
 
-async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
-    return await instance.archicad.once_free(lambda: _applied(instance, wanted, remaining))
+async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
+    return await instance.archicad.once_free(lambda: _applied(instance, wanted, remaining, before_writing))
 
 
-async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
+async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
     prepared = await preview(instance, wanted)
     if prepared.basis != wanted.basis:
         raise CallFailed("drift", DRIFTED)
@@ -78,7 +78,7 @@ async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining)
     if change.calls and remaining() < SPARE_SECONDS:
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     async with story_view(instance) as view:
-        sent = await _send_all(view, change, remaining)
+        sent = await _send_all(view, change, remaining, before_writing)
         if sent:
             instance.changed()
         result = _result(change, await _measured(instance, change, sent))
@@ -86,12 +86,15 @@ async def _applied(instance: Instance, wanted: ApplyInput, remaining: Remaining)
     return result
 
 
-async def _send_all(view: StoryView, change: DrawingChange, remaining: Remaining) -> list[Sent]:
+async def _send_all(
+    view: StoryView, change: DrawingChange, remaining: Remaining, before_writing: BeforeWriting
+) -> list[Sent]:
     sent: list[Sent] = []
     for call in change.calls:
         if sent and remaining() < SPARE_SECONDS:
             sent.append(Sent(None, NOT_TRIED))
             continue
+        await before_writing()
         if not sent:
             sent.append(await _send_shown(view, change, call, remaining))
             continue

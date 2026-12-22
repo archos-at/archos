@@ -34,6 +34,7 @@ vi.mock('@/lib/agent-api/operation-targets', async (importOriginal) => ({
   requireTargetsReadable: vi.fn(async () => undefined),
   describeTargets: vi.fn(async () => []),
 }))
+vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({ ...(await importOriginal<object>()), membershipNow: vi.fn(async () => 'member') }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/audit/after-commit', () => ({ recordAuditEventAfterCommit: vi.fn() }))
 vi.mock('@/lib/proposals/attention', () => ({ onProposalCreated: vi.fn(async () => undefined), onProposalDecided: vi.fn(async () => undefined) }))
@@ -94,7 +95,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
   async function open(openKey = KEY, projectName = 'Haus') {
     const { code } = await connection.createCode(ANNA)
-    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', connectorVersion: '0.1.0' })
+    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instanceId = randomUUID()
     const sync = async (over: Partial<CadSyncRequest> = {}) =>

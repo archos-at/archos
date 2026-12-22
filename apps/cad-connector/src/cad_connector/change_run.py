@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -24,6 +24,7 @@ DRIFTED = f"The model changed in Archicad since the preview. {AGAIN}"
 OTHER_CHANGE = f"This is not the change that was previewed. {AGAIN}"
 OUTCOME_UNKNOWN = "The change was sent to Archicad, but no answer came back. Look at the model or its undo list."
 Remaining = Callable[[], float]
+BeforeWriting = Callable[[], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -117,16 +118,16 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
         raise CallFailed("drift", f"Changed in Archicad since the preview: {named}{more}. {AGAIN}")
 
 
-async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) -> dict:
+async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
     async with story_view(instance) as view:
         try:
-            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining))
+            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining, before_writing))
         except CallFailed:
             view.may_stay = False
             raise
 
 
-async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) -> dict:
+async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
     instance = view.instance
     budget, held_up = remaining(), instance.archicad.seconds_held_up
     previewed = instance.previews.get(wanted.basis)
@@ -149,6 +150,7 @@ async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining) ->
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
     try:
+        await before_writing()
         with waiting_for_the_person(None):
             results = await _run_once(instance, plan, name, remaining)
     except CallFailed as error:

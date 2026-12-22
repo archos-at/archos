@@ -44,7 +44,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'DELETE /api/cad/devices/[deviceId]': {
     category: 'other',
-    reason: 'cuts one of the person’s machines off; the person does it in their settings or at the machine',
+    reason: 'cuts one of the person’s own machines off, in their settings; an agent ends any of the office’s through organization-change `act: computer-end`',
   },
   'GET /api/projects/[id]/cad/changes/[changeId]': {
     category: 'ui-state',

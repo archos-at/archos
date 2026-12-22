@@ -105,6 +105,7 @@ describe('where the person stands', () => {
   const device = {
     id: 'd',
     name: 'PC',
+    model: null,
     platform: null,
     connectorVersion: null,
     connectedAt: '2026-01-01',

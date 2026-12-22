@@ -7,6 +7,7 @@ import {
   canViewDownloadLog,
   isOrgAdmin,
 } from '@/lib/authz/organizations'
+import { isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { BackLink, ShellContent } from '@/components/shell'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -25,6 +26,7 @@ export default async function OrganizationLayout({
 
     const sections: OrganizationSectionKey[] = ['overview', 'budgets', 'storage', 'screening', 'design', 'quarantine']
     if (canManageMembers(session)) sections.push('access')
+    if (isCadConnectorEnabled(session)) sections.push('cad')
     if (canManageModels(session)) sections.push('models')
     if (canViewAuditLogs(session)) sections.push('compliance')
     if (canViewDownloadLog(session)) sections.push('downloads')

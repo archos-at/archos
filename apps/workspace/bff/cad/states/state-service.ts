@@ -1,7 +1,7 @@
 import 'server-only'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '@/lib/api/errors'
 import { resolveMemberSession } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -10,13 +10,14 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { requireCadProject } from '../connection-service'
 import { IFC_CONTENT_TYPE } from '../connector-service'
+import { stillConnected } from '../device-repository'
 import { ifcFileName } from '../file-name'
 import { tellPerson } from '../live'
 import { documentOf, fileModelVersion } from './model-document'
 import { cadPiece, cadStateFrame, type CadPiece, type CadStateFrame, type CadStateList } from './piece'
 import { hashOf, stateHash } from './state-hash'
 import { stateIfc } from './state-ifc'
-import { claimState, dropState, findLinkedModel, insertPieces, landState, missingPieces, newestState, readPieces, setPaused, type ModelPlace } from './state-repository'
+import { claimState, dropState, findLinkedModel, findModel, insertPieces, landState, missingPieces, newestState, readPieces, setPaused, type ModelPlace } from './state-repository'
 import type { CadStateAnswer, CadStateSent } from './state-wire'
 
 const INFLATED_TOGETHER = 32
@@ -46,6 +47,12 @@ async function requireSharing(device: CadDevice, projectKey: string): Promise<Sh
   if (!session) throw new ForbiddenError('This person is no longer a member of the office.')
   await requireCadProject(session, model.projectId, 'project:documents:write')
   return { session, model }
+}
+
+/** Asked once more as the file is about to land: writing it took a while, and somebody may have ended the machine or the sharing meanwhile. */
+async function requireStillWanted(device: CadDevice, place: ModelPlace): Promise<void> {
+  if (!(await stillConnected(device))) throw new UnauthorizedError('This machine is not connected any more.')
+  if ((await findModel(place))?.pausedAt !== null) throw new ConflictError('Sharing this model is paused.', { reason: 'sharing-paused' })
 }
 
 export const piecesWanted = forPerson(async (device: CadDevice, projectKey: string, hashes: readonly string[]): Promise<{ missing: string[] }> => {
@@ -112,6 +119,7 @@ export const acceptState = forPerson(async (device: CadDevice, sent: CadStateSen
   try {
     const name = ifcFileName(model.name)
     const ifc = await ifcOf(model, claimed, now, name)
+    await requireStillWanted(device, place)
     const file = new File([ifc as BlobPart], name, { type: IFC_CONTENT_TYPE })
     const filed = await fileModelVersion(session, model, document, { file, folderId: null, automatic: { changeNote: message } }, request)
     if (!filed.versionId) throw new Error('the state did not become a version')

@@ -12,6 +12,7 @@ export const ifcId = (index: number): string => `2O2Fr$t4X7Zf8NOew3${index.toStr
 export const device = (over: Partial<CadDeviceView> = {}): CadDeviceView => ({
   id: 'device-1',
   name: 'Studio-PC 04',
+  model: 'Dell Precision 3660',
   platform: 'windows',
   connectorVersion: '1.0.0',
   connectedAt: ago(60 * 24 * 12),

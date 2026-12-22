@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import httpx
 import truststore
 
+from cad_connector.machine_model import device_model
 from cad_connector.product import CONNECTOR_VERSION
 from cad_connector.state_wire import ModelState, Pieces, PiecesMissing, PiecesWanted, StateAnswer
 from cad_connector.wire import (
@@ -93,6 +94,7 @@ class Workspace:
             code=code,
             device_name=(socket.gethostname() or "computer")[:120],
             platform=platform_name(),
+            device_model=device_model(),
             connector_version=CONNECTOR_VERSION,
         )
         response = await self._send("POST", ENROLL_PATH, None, json=request.model_dump(by_alias=True))

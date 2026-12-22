@@ -14,14 +14,14 @@ import { requireCadProject } from '../connection-service'
 import { listLiveModels } from '../device-repository'
 import { documentOf } from './model-document'
 import { compareStates } from './state-compare'
-import { findModelOfDocument, findStates, listModels, listStates, newestState, setPaused } from './state-repository'
+import { findModel, findModelOfDocument, findStates, forgetStates, listModels, listStates, newestState, setPaused } from './state-repository'
 import { placeOf } from './state-service'
 import type { CadSharedModelView, CadStateView } from './state-wire'
 
 const STATES_LISTED = 100
 
 /** A model is seen by whoever may open its file; one without a file yet, by the project. */
-async function maySee(session: AuthorizedSession, model: CadModel): Promise<boolean> {
+export async function maySee(session: AuthorizedSession, model: CadModel): Promise<boolean> {
   if (!(await documentOf(model))) return true
   return getAccessibleDocument(session, model.documentId as string).then(
     () => true,
@@ -74,7 +74,10 @@ export async function listModelStates(session: AuthorizedSession, projectId: str
 export async function pauseSharing(session: AuthorizedSession, projectId: string, modelId: string, paused: boolean): Promise<CadSharedModelView[]> {
   await requireCadProject(session, projectId, 'project:documents:write')
   const place = { organizationId: session.organizationId, projectId, modelId }
-  if (!(await setPaused(place, paused ? session.userId : null, new Date()))) throw new NotFoundError('This project has no such model.')
+  const model = await findModel(place)
+  if (!model) throw new NotFoundError('This project has no such model.')
+  if (!paused && model.documentId && !(await documentOf(model))) await forgetStates(place)
+  await setPaused(place, paused ? session.userId : null, new Date())
   return listSharedModels(session, projectId)
 }
 

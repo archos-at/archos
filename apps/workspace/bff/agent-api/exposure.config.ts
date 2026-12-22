@@ -466,6 +466,10 @@ export const EXPOSURE = {
   'cad-change#link': OFFERED,
   'cad-change#unlink': OFFERED,
   'cad-change#sharing': OFFERED,
+  'cad-change#copies-delete': OFFERED,
+  'organization-get#computers': OFFERED,
+  'organization-get#model-copies': OFFERED,
+  'organization-change#computer-end': OFFERED,
   'document-upload#diagram': OFFERED,
 
   'organization-secret-change#audit-portal-link': withheld('external-service', 'a link into the identity provider’s audit-log portal, not the office’s workspace'),

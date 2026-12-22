@@ -186,12 +186,26 @@ class Session:
             archicad_is_free.set()
             await self._send_file(token, call.id, data)
 
+        async def still_connected() -> None:
+            await self._ask_whether_connected(token)
+
         try:
-            outcome = await run_call(call, synced.call_seconds, self.watch.open_instances, send_file)
+            outcome = await run_call(call, synced.call_seconds, self.watch.open_instances, send_file, still_connected)
             await self._answer(token, call.id, outcome)
         finally:
             self.unanswered.discard(call.id)
             archicad_is_free.set()
+
+    async def _ask_whether_connected(self, token: str) -> None:
+        """Asked right before a change is written: the connection may have been ended since the change was taken."""
+        try:
+            await self.workspace.sync(token, self._report(busy=True, wait_seconds=0))
+        except Unauthorized as error:
+            raise CallFailed(
+                "unavailable", "The connection of this computer was ended. Nothing was written."
+            ) from error
+        except (Unreachable, Rejected, ValueError):
+            log.info("Whether the connection still stands could not be asked.")
 
     async def _send_file(self, token: str, call_id: str, data: bytes) -> None:
         try:

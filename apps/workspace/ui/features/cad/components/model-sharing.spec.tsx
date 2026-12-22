@@ -35,7 +35,7 @@ const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => (
   current: true,
   ...over,
 })
-const SENTENCE = /Alle Mitglieder des Projekts sehen dann den Stand/
+const SENTENCE = /Alle Mitglieder des Projekts können sie öffnen/
 
 function draw(children: ReactNode, over: Partial<CadClient>) {
   const link = vi.fn<CadClient['link']>(() => Promise.resolve())
@@ -104,28 +104,41 @@ describe('linking a model', () => {
 
 describe('a linked model', () => {
   const linked = { ...model, linkedProjectId: 'p1', linkedProjectName: 'Haus B', linkedModelId: 'm1' }
-  const row = <LinkedModelRow model={linked} onUnlink={() => undefined} />
+  const unlink = vi.fn(() => Promise.resolve())
+  const row = <LinkedModelRow model={linked} onUnlink={unlink} />
 
   it('says how far the copy is and whose it is, and is halted and resumed in place', async () => {
     const pause = vi.fn<CadClient['pause']>((_project, _model, paused) =>
       Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
     )
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByText(/Stand von \d\d:\d\d, Anna · aktuell/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Anhalten' }))
-    expect(await screen.findByText(/angehalten/)).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: 'Fortsetzen' }))
+    expect(await screen.findByText(/Letzte Kopie \d\d:\d\d, Anna · aktuell/)).toBeInTheDocument()
+    const copying = screen.getByRole('switch', { name: '„Haus B neu.pln“ ins Projekt kopieren' })
+    expect(copying).toBeChecked()
+    fireEvent.click(copying)
+    await waitFor(() => expect(copying).not.toBeChecked())
+    await waitFor(() => expect(copying).toBeEnabled())
+    fireEvent.click(copying)
     await waitFor(() => expect(pause).toHaveBeenLastCalledWith('p1', 'm1', false))
   })
 
   it('claims to be current only where that was found out', async () => {
     draw(row, { models: () => Promise.resolve([shared({ current: null })]) })
-    expect(await screen.findByText(/Stand von/)).not.toHaveTextContent('aktuell')
+    expect(await screen.findByText(/Letzte Kopie/)).not.toHaveTextContent('aktuell')
   })
 
-  it('offers no press in an office that switched it off', async () => {
+  it('asks before it takes the model off its project, and says what stays', async () => {
+    draw(row, { models: () => Promise.resolve([shared()]) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Falsches Projekt?' }))
+    expect(await screen.findByText(/Kopien, die schon dort liegen, bleiben/)).toBeInTheDocument()
+    expect(unlink).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Zuordnung aufheben' }))
+    await waitFor(() => expect(unlink).toHaveBeenCalledOnce())
+  })
+
+  it('offers no switch in an office that switched it off', async () => {
     draw(row, { models: () => Promise.resolve([shared({ sharing: 'off' })]) })
-    expect(await screen.findByText(/vom Büro ausgeschaltet/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Anhalten' })).toBeNull()
+    expect(await screen.findByText(/Das Büro hat das Kopieren ausgeschaltet/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 })

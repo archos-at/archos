@@ -24,6 +24,7 @@ export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
 export const deviceView = (device: CadDevice, now: Date): CadDeviceView => ({
   id: device.id,
   name: device.name,
+  model: device.model,
   platform: device.platform,
   connectorVersion: device.connectorVersion,
   connectedAt: (device.connectedAt ?? device.createdAt).toISOString(),

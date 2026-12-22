@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { LoadError } from '@/components/ui/load-error'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -17,35 +16,31 @@ import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
+import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_CAD_PATH } from '../lib/office'
+import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
-export function CadConnectionCard(): JSX.Element {
+export function CadConnectionCard({ managesOffice = false }: { managesOffice?: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
   const host = useCadHost()
   const { data, problem, reload } = useCadConnection()
-  const [leaving, setLeaving] = useState<CadDeviceView | null>(null)
+  const said = useComputerSaid()
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
   const [refusal, setRefusal] = useState<CadProblem | null>(null)
   const devices = data?.devices ?? []
   const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
   const offersHost = host.inside && host.status?.state === 'not-connected'
 
-  const disconnect = async (): Promise<void> => {
-    if (!leaving) return
-    setRefusal(null)
-    try {
-      await client.removeDevice(leaving.id)
-      await reload()
-    } catch (error) {
-      setRefusal(problemOf(error))
-    }
-    setLeaving(null)
+  const disconnect = async (deviceId: string): Promise<void> => {
+    await client.removeDevice(deviceId)
+    await reload()
   }
 
   const unlink = async (model: CadModelView): Promise<void> => {
@@ -66,7 +61,17 @@ export function CadConnectionCard(): JSX.Element {
           <Laptop className="text-muted-foreground size-4" aria-hidden />
           {t('connect.title')}
         </CardTitle>
-        <CardDescription>{t('connect.description')}</CardDescription>
+        <CardDescription>
+          {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}
+          {managesOffice && (
+            <>
+              {' '}
+              <Link href={OFFICE_CAD_PATH} className="text-foreground underline underline-offset-4">
+                {t('connect.allOfOffice')}
+              </Link>
+            </>
+          )}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {(devices.length > 0 || data === null || refusal !== null) && (
@@ -91,7 +96,7 @@ export function CadConnectionCard(): JSX.Element {
                 <DeviceRow
                   key={device.id}
                   device={device}
-                  onDisconnect={() => setLeaving(device)}
+                  onDisconnect={() => setLeaving({ id: device.id, computer: said(device).title, person: null })}
                 />
               ))}
             </ul>
@@ -106,7 +111,7 @@ export function CadConnectionCard(): JSX.Element {
                 <LinkedModelRow
                   key={model.projectKey}
                   model={model}
-                  onUnlink={() => void unlink(model)}
+                  onUnlink={() => unlink(model)}
                 />
               ))}
             </ul>
@@ -131,16 +136,7 @@ export function CadConnectionCard(): JSX.Element {
         </section>
         )}
       </CardContent>
-      <ConfirmDialog
-        open={leaving !== null}
-        onOpenChange={(open) => !open && setLeaving(null)}
-        title={t('connect.disconnectTitle', { device: leaving?.name ?? t('connect.device') })}
-        description={t('connect.disconnectBody')}
-        confirmLabel={t('connect.disconnect')}
-        cancelLabel={t('connect.cancel')}
-        onConfirm={disconnect}
-        confirmTestId="cad-machine-disconnect-confirm"
-      />
+      <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
     </Card>
   )
 }
@@ -154,11 +150,13 @@ function DeviceRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
+  const { title, beside } = useComputerSaid()(device)
   const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
   return (
     <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')} data-state={state}>
       <div className="min-w-0 flex-1">
-        <p className="text-name truncate">{device.name ?? t('connect.device')}</p>
+        <p className="text-name truncate">{title}</p>
+        {beside && <p className="text-meta text-muted-foreground truncate">{beside}</p>}
         <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5">
           {state === 'live' && (
             <span className="text-success flex items-center gap-1.5 font-medium">
@@ -196,7 +194,7 @@ function DeviceRow({
         onClick={onDisconnect}
         data-attr="cad-machine-disconnect"
       >
-        {t('connect.disconnect')}
+        {t('ending.action')}
       </Button>
     </li>
   )

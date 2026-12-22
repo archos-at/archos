@@ -5822,6 +5822,20 @@
     "cad-sharing"
    ]
   },
+  "cad-change#copies-delete": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "cad-copies-delete"
+   ]
+  },
   "mail-get#address": {
    "kind": "variant",
    "domain": "mail",
@@ -6660,6 +6674,34 @@
     "hold-list"
    ]
   },
+  "organization-get#computers": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-computers-get"
+   ]
+  },
+  "organization-get#model-copies": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-model-copies-get"
+   ]
+  },
   "organization-get#usage": {
    "kind": "variant",
    "domain": "organization",
@@ -7026,6 +7068,20 @@
    "reason": null,
    "routes": [
     "organization-model-config-version-activate"
+   ]
+  },
+  "organization-change#computer-end": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-computer-end"
    ]
   },
   "design-system-get#resolved": {

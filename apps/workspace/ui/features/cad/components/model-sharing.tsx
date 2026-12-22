@@ -29,19 +29,19 @@ export function SharingSentence({ className }: { className?: string }): JSX.Elem
   )
 }
 
-export function useStateSaid(): (newest: NonNullable<CadSharedModelView['newest']>) => string {
+export function useCopySaid(): (newest: { at: string; by: string | null }) => string {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   return ({ at, by }) => {
     const time = formatMoment(at, locale)
-    return by ? t('sharing.stateBy', { time, name: by }) : t('sharing.state', { time })
+    return by ? t('sharing.copiedBy', { time, name: by }) : t('sharing.copied', { time })
   }
 }
 
 /** The project holds models already: is this one of them under another name, or one more? */
 export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const said = useStateSaid()
+  const said = useCopySaid()
   if (!link.question) return null
   return (
     <div className="flex w-full flex-col gap-2" role="group" aria-label={t('sharing.sameTitle')} data-testid="cad-same-model">

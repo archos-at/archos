@@ -70,6 +70,7 @@ export const common: typeof en.common = {
   copyableValue: {
     copy: 'Kopieren: {value}',
     copied: 'Kopiert',
+    failed: 'Bitte von Hand kopieren',
   },
   richText: {
     toolbar: 'Formatierung',

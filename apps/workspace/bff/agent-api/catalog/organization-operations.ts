@@ -38,7 +38,7 @@ const PREFERENCE_CHANGE = MERGED_ROUTES['preference-change']
 export const organizationGet = mergeOperations({
   name: 'organization-get',
   domain: 'organization',
-  summary: 'Read the office: its countries, storage use, the download log, the conventions learned from its projects, open legal holds',
+  summary: 'Read the office: its countries, storage use, the download log, the conventions learned from its projects, open legal holds, connected computers',
   description:
     'Facts about the office as a whole. `view`: `countries` its home country and the countries it is entitled to, ' +
     'whose platform base knowledge its answers draw on; `storage` the storage it uses against its quota, worth ' +
@@ -47,7 +47,9 @@ export const organizationGet = mergeOperations({
     'org:downloads:view and is itself recorded; `conventions` what the agent counted across the office’s projects ' +
     '(where each document type is filed, the usual folders, drawing numbers, revision index style, dates in file ' +
     'names), each line with its `key`, the projects showing it and the office’s `decision`; `holds` the open legal ' +
-    'holds with their entity, reason and id, which needs the compliance permission. Confirm a convention or place a ' +
+    'holds with their entity, reason and id, which needs the compliance permission; `computers` the computers whose ' +
+    'Archicad is connected, whose they are and when last seen, which needs org:members:manage; `model-copies` which ' +
+    'Archicad models leave copies in which project, since when. Confirm a convention or place a ' +
     'hold with organization-change.',
   discriminator: 'view',
   variants: {
@@ -56,6 +58,8 @@ export const organizationGet = mergeOperations({
     'download-log': route(ORGANIZATION_GET['download-log']),
     conventions: route(ORGANIZATION_GET.conventions),
     holds: route(ORGANIZATION_GET.holds),
+    computers: route(ORGANIZATION_GET.computers),
+    'model-copies': route(ORGANIZATION_GET['model-copies']),
     usage: route(ORGANIZATION_GET.usage),
     'usage-notice': route(ORGANIZATION_GET['usage-notice']),
     budgets: route(ORGANIZATION_GET.budgets),
@@ -96,14 +100,16 @@ export const organizationSettingsGet = mergeOperations({
 export const organizationChange = mergeOperations({
   name: 'organization-change',
   domain: 'organization',
-  summary: 'Confirm or decline a convention learned from the office’s projects, or place a legal hold',
+  summary: 'Confirm or decline a convention learned from the office’s projects, place a legal hold, or end the connection of a lost computer',
   description:
     'Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of ' +
     'organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a ' +
     'confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers ' +
     'the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, ' +
     'folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance ' +
-    'permission and answers the hold. Releasing one is the person’s own decision, with control-change.',
+    'permission and answers the hold. Releasing one is the person’s own decision, with control-change. ' +
+    '`computer-end` ends the connection of a lost or stolen computer (`deviceId` from organization-get `view: computers`): its access ' +
+    'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage.',
   discriminator: 'act',
   variants: {
     'conventions-decide': route(ORGANIZATION_CHANGE['conventions-decide']),
@@ -114,6 +120,7 @@ export const organizationChange = mergeOperations({
     instructions: route(ORGANIZATION_CHANGE.instructions),
     'model-config': route(ORGANIZATION_CHANGE['model-config']),
     'model-config-activate': route(ORGANIZATION_CHANGE['model-config-activate']),
+    'computer-end': route(ORGANIZATION_CHANGE['computer-end']),
   },
 })
 

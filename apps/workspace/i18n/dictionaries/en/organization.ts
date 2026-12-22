@@ -8,6 +8,7 @@ export const organization = {
     label: 'Organization sections',
     overview: 'Overview',
     access: 'People & access',
+    cad: 'Archicad & computers',
     models: 'Models',
     budgets: 'Usage & budgets',
     storage: 'Storage',
@@ -28,6 +29,10 @@ export const organization = {
       title: 'People & access',
       subtitle:
         'Who is in the organization, the role each of them holds, and what that role is allowed to do.',
+    },
+    cad: {
+      title: 'Archicad & computers',
+      subtitle: 'Which computers of the office are connected, and what is copied from the models to the project.',
     },
     models: {
       title: 'Models',
@@ -129,6 +134,7 @@ export const organization = {
     },
   },
   access: {
+    computers: 'Connected computers of the office',
     tabsScrollable: 'Sections, scrolls sideways',
     people: {
       title: 'People',
@@ -626,15 +632,6 @@ export const organization = {
       'Every privileged change — budgets, model configuration, settings, legal holds — is recorded in your organization’s WorkOS audit trail. The viewer opens in a new tab and can export events.',
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
-  },
-  modelSharing: {
-    title: 'Sharing open models',
-    description: 'While a linked model is open, its state reaches the project by itself. Whoever may open the project sees it there, even without the CAD program.',
-    label: 'Show the state of open models in the project',
-    hint: 'Off, no further state is sent. What is in the project already stays there.',
-    saved: 'Saved.',
-    saveError: 'The setting could not be saved. Please try again.',
-    readOnly: 'Only organization admins can change this.',
   },
   confidentialRelease: {
     title: 'Releasing confidential content',

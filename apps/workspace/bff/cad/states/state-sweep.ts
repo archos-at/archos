@@ -6,6 +6,7 @@ import { cadModels, cadPieces, cadStates } from '@/lib/db/schema/cad'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { forgetBlobs } from '@/lib/files/blobs'
+import { namedByNoState } from './state-repository'
 import { thinnedOut } from './thinning'
 
 const PROJECTS_PER_PAGE = 200
@@ -73,7 +74,7 @@ const forgetUnusedPieces = ({ organizationId, projectId }: Project, now: Date): 
         eq(cadPieces.organizationId, organizationId),
         eq(cadPieces.projectId, projectId),
         lt(cadPieces.askedAt, new Date(now.getTime() - UNUSED_PIECE_MS)),
-        sql`${cadPieces.hash} NOT IN (SELECT listed.value FROM ${cadStates} AS state, jsonb_each_text(state.elements) AS listed WHERE state.project_id = ${projectId})`
+        namedByNoState(projectId)
       )
     )
 

@@ -9,11 +9,11 @@ import { uploadLinkHome } from '@/lib/files/home'
 import { selectorOf } from '@/lib/selector-token/token'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
-import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, removeDeviceWithCalls, returnUndelivered } from './call-repository'
+import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
 import { cadTokens } from './credential'
-import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync } from './device-repository'
+import { endDevice, endedWithMembership } from './device-ending'
+import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, type CadOwner } from './live'
-import { finishRelease } from './sweep'
 import { untilAnswered } from './wake'
 import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
 import type { output } from 'zod'
@@ -31,10 +31,12 @@ async function deviceWith(token: string, credential: CadDevice['credential']): P
   return matches && device?.credential === credential ? device : null
 }
 
+const notConnected = () => new UnauthorizedError('This machine is not connected. Connect it again.')
+
 export async function requireDevice(request: Request): Promise<CadDevice> {
   const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
   const device = token ? await deviceWith(token, 'token') : null
-  if (!device) throw new UnauthorizedError('This machine is not connected. Connect it again.')
+  if (!device || (await endedWithMembership(ownerOf(device)))) throw notConnected()
   return device
 }
 
@@ -47,7 +49,7 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
       ownerOf(code),
       code,
       minted,
-      { name: input.deviceName, platform: input.platform, connectorVersion: input.connectorVersion },
+      { name: input.deviceName, platform: input.platform, model: input.deviceModel, connectorVersion: input.connectorVersion },
       now
     ))
   if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
@@ -56,12 +58,8 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
   return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
 }
 
-export async function removeDevice(owner: CadOwner, deviceId: string): Promise<void> {
-  const released = await removeDeviceWithCalls(owner, deviceId, new Date())
-  if (!released) throw new NotFoundError()
-  await finishRelease(owner, released)
-  await tellPerson(owner, { kind: 'cad.connection' })
-}
+export const leave = (device: CadDevice, request: Request): Promise<void> =>
+  endDevice(ownerOf(device), device.id, { because: 'machine', actor: { userId: device.userId }, request })
 
 async function announce(device: CadDevice, call: CadCall): Promise<void> {
   await wakeCaller(call.id)
@@ -100,10 +98,9 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
   for (const call of lost) await announce(device, call)
 
-  const claimed = await untilAnswered(deviceTopic(device.id), () => claimNextCall(device, new Date()), {
-    waitMs: report.waitSeconds * 1000,
-    signal,
-  })
+  const nextCall = async () => (await claimNextCall(device, new Date())) ?? ((await stillConnected(device)) ? null : 'ended')
+  const claimed = await untilAnswered(deviceTopic(device.id), nextCall, { waitMs: report.waitSeconds * 1000, signal })
+  if (claimed === 'ended') throw notConnected()
   if (!claimed) return { call: null, bindings }
   if (signal.aborted) {
     await returnUndelivered(device, claimed.id)

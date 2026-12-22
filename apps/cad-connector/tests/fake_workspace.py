@@ -39,6 +39,7 @@ class FakeWorkspace:
     def __init__(self, clock_shift: timedelta = timedelta()) -> None:
         self.codes = {CODE}
         self.tokens: set[str] = set()
+        self.minted = 0
         self.calls: list[PlacedCall] = []
         self.syncs: list[SeenSync] = []
         self.polls = 0
@@ -195,7 +196,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(410, {"error": "the code is spent"})
             return
         self.workspace.codes.discard(request.code)
-        token = f"{TOKEN}{len(self.workspace.tokens)}"
+        token = f"{TOKEN}{self.workspace.minted}"
+        self.workspace.minted += 1
         self.workspace.tokens.add(token)
         self._send(200, {"token": token, "personName": PERSON, "organizationName": OFFICE})
 

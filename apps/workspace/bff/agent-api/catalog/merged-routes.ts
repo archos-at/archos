@@ -204,6 +204,7 @@ export const MERGED_ROUTES = {
     link: 'cad-link',
     unlink: 'cad-unlink',
     sharing: 'cad-sharing',
+    'copies-delete': 'cad-copies-delete',
   },
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
@@ -480,6 +481,8 @@ export const MERGED_ROUTES = {
     'download-log': 'organization-download-log-list',
     conventions: 'office-conventions-list',
     holds: 'hold-list',
+    computers: 'organization-computers-get',
+    'model-copies': 'organization-model-copies-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -506,6 +509,7 @@ export const MERGED_ROUTES = {
     instructions: 'organization-instructions-set',
     'model-config': 'organization-model-config-set',
     'model-config-activate': 'organization-model-config-version-activate',
+    'computer-end': 'organization-computer-end',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',

@@ -2,6 +2,8 @@ export { ChangeBody, ChangeDetails, type AskAgent } from './components/change-bo
 export { CadOffer } from './components/cad-offer'
 export { CadOfferProvider, useCadOffered } from './hooks/cad-offer'
 export { CadConnectionCard } from './components/connection-card'
+export { OfficeComputersCard } from './components/office-computers'
+export { OfficeCopiesCard } from './components/office-copies'
 export { CadDoorway, CadSwitchedOff, type CadDoorwayProps } from './components/doorway'
 export { OpenModelNotice } from './components/open-model-notice'
 export { OpenModelProvider, useOpenModel, type OpenModel } from './hooks/open-model'

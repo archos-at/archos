@@ -20,6 +20,7 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () =>
 const DOCUMENT_ID = vi.hoisted(() => '00000000-0000-4000-8000-0000000000d1')
 const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string }[]) => projects)
 vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
+vi.mock('@/lib/auth/pinned-session', () => ({ membershipNow: vi.fn(async () => 'member') }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Anna Berger', email: null, organizationName: 'Berger Architekten' })) }))
 const forgetBlobs = vi.fn(async (_organizationId: string, _fileIds: readonly string[]): Promise<string[]> => [])
 vi.mock('@/lib/files/blobs', () => ({ forgetBlobs, readBlob: vi.fn(async () => null) }))
@@ -82,7 +83,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   async function machineOf(session: AuthorizedSession) {
     const { code } = await connection.createCode(session)
-    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', connectorVersion: '0.1.0' })
+    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instanceId = randomUUID()
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
@@ -140,21 +141,21 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('trades a code for a token once, and the code is dead after', async () => {
     const { code, request } = await machineOf(ANNA)
-    await expect(connector.enroll({ code, deviceName: 'X', platform: 'windows', connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    await expect(connector.enroll({ code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
     expect((await connector.requireDevice(request)).name).toBe('PC-07')
   })
 
   it('lets only one of two machines use the same code', async () => {
     const { code } = await connection.createCode(ANNA)
     const tries = await Promise.allSettled(
-      ['A', 'B'].map((deviceName) => connector.enroll({ code, deviceName, platform: 'windows', connectorVersion: '1' }))
+      ['A', 'B'].map((deviceName) => connector.enroll({ code, deviceName, platform: 'windows', deviceModel: null, connectorVersion: '1' }))
     )
     expect(tries.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected'])
   })
 
   it('refuses a code that is too old, and a code sent as a token', async () => {
     const old = await connection.createCode(ANNA, new Date(Date.now() - 11 * 60_000))
-    await expect(connector.enroll({ code: old.code, deviceName: 'X', platform: 'windows', connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    await expect(connector.enroll({ code: old.code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
     const { code } = await connection.createCode(ANNA)
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${code}` } })
     await expect(connector.requireDevice(request)).rejects.toMatchObject({ status: 401 })

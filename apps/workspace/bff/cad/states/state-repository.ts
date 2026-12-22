@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { cadModels, cadPieces, cadProjectLinks, cadStates, type CadModel, type CadState } from '@/lib/db/schema/cad'
 import { projects } from '@/lib/db/schema/projects'
@@ -19,6 +19,10 @@ const ofModel = (place: ModelPlace) => and(inProject(cadStates, place), eq(cadSt
 function* inParts<T>(all: readonly T[], size = HASHES_PER_QUERY): Generator<T[]> {
   for (let from = 0; from < all.length; from += size) yield all.slice(from, from + size)
 }
+
+const namedIn = (which: SQL) => sql`(SELECT listed.value FROM ${cadStates} AS state, jsonb_each_text(state.elements) AS listed WHERE ${which})`
+
+export const namedByNoState = (projectId: string) => sql`${cadPieces.hash} NOT IN ${namedIn(sql`state.project_id = ${projectId}`)}`
 
 export async function findLinkedModel(owner: CadOwner, projectKey: string): Promise<CadModel | null> {
   const [row] = await withTenant(owner, () =>
@@ -76,6 +80,45 @@ export async function listModels(organizationId: string, projectId: string): Pro
   })
 }
 
+export interface OfficeModel extends ProjectModel {
+  copies: number
+}
+
+export async function listModelsInProjects(organizationId: string, projectIds: readonly string[]): Promise<OfficeModel[]> {
+  if (projectIds.length === 0) return []
+  return withTenant({ organizationId }, async () => {
+    const landed = and(eq(cadStates.organizationId, organizationId), inArray(cadStates.projectId, [...projectIds]), isNotNull(cadStates.versionId))
+    const [models, counted, newest] = await Promise.all([
+      getDb().select().from(cadModels).where(and(eq(cadModels.organizationId, organizationId), inArray(cadModels.projectId, [...projectIds]))).orderBy(cadModels.name, cadModels.id),
+      getDb().select({ modelId: cadStates.modelId, copies: count() }).from(cadStates).where(landed).groupBy(cadStates.modelId),
+      getDb()
+        .selectDistinctOn([cadStates.modelId], { modelId: cadStates.modelId, contentHash: cadStates.contentHash, createdAt: cadStates.createdAt, createdBy: cadStates.createdBy, message: cadStates.message, versionId: cadStates.versionId })
+        .from(cadStates)
+        .where(landed)
+        .orderBy(cadStates.modelId, desc(cadStates.createdAt)),
+    ])
+    return models.map((model) => ({
+      model,
+      newest: newest.find(({ modelId }) => modelId === model.id) ?? null,
+      copies: counted.find(({ modelId }) => modelId === model.id)?.copies ?? 0,
+    }))
+  })
+}
+
+/** Everything kept of one model but the model itself: its states, the elements no other model names, and which file was its. */
+export async function forgetStates(place: ModelPlace): Promise<number> {
+  return withTenant({ organizationId: place.organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      const mine = namedIn(sql`state.model_id = ${place.modelId}`)
+      const others = namedIn(sql`state.project_id = ${place.projectId} AND state.model_id <> ${place.modelId}`)
+      await tx.delete(cadPieces).where(and(inProject(cadPieces, place), sql`${cadPieces.hash} IN ${mine} AND ${cadPieces.hash} NOT IN ${others}`))
+      const gone = await tx.delete(cadStates).where(ofModel(place)).returning({ versionId: cadStates.versionId })
+      await tx.update(cadModels).set({ documentId: null }).where(and(inProject(cadModels, place), eq(cadModels.id, place.modelId)))
+      return gone.filter(({ versionId }) => versionId !== null).length
+    })
+  )
+}
+
 export const setDocument = (place: ModelPlace, documentId: string): Promise<unknown> =>
   withTenant({ organizationId: place.organizationId }, () =>
     getDb().update(cadModels).set({ documentId }).where(and(inProject(cadModels, place), eq(cadModels.id, place.modelId)))
@@ -85,12 +128,17 @@ export async function setPaused(place: ModelPlace, by: string | null, now: Date)
   const rows = await withTenant({ organizationId: place.organizationId }, () =>
     getDb()
       .update(cadModels)
-      .set({ pausedAt: by === null ? null : now, pausedBy: by })
+      .set({ pausedAt: by === null ? null : now, pausedBy: by, ...(by === null && { copyingSince: now }) })
       .where(and(inProject(cadModels, place), eq(cadModels.id, place.modelId)))
       .returning({ id: cadModels.id })
   )
   return rows.length > 0
 }
+
+export const restartUnpausedCopying = (organizationId: string, now: Date): Promise<unknown> =>
+  withTenant({ organizationId }, () =>
+    getDb().update(cadModels).set({ copyingSince: now }).where(and(eq(cadModels.organizationId, organizationId), isNull(cadModels.pausedAt)))
+  )
 
 /** Which of these the project lacks. Those it has are marked as asked for, so the sweep leaves them until their state arrives. */
 export async function missingPieces(place: ModelPlace, hashes: readonly string[], now: Date): Promise<string[]> {

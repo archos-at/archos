@@ -56,6 +56,7 @@
       "code": "Jm3kQ0c1T2u5v8xYzA1b2C9f8E7d6C5b4A3z2Y1x0W9v8U7t6S5r4Q3p2O1n0M9l8",
       "deviceName": "ARBEITSPLATZ-07",
       "platform": "windows",
+      "deviceModel": "Lenovo ThinkPad X1 Carbon Gen 10",
       "connectorVersion": "0.1.0"
     },
     "enrollResponse": {

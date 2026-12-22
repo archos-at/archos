@@ -11,6 +11,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/organization',
   '/app/organization/access',
   '/app/organization/budgets',
+  '/app/organization/cad',
   '/app/organization/compliance',
   '/app/organization/design',
   '/app/organization/download-log',

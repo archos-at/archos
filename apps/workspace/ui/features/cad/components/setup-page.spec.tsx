@@ -263,7 +263,7 @@ describe('the connection in the profile', () => {
 
   it('keeps the computers, and leads to the file for a further one', async () => {
     card([device()])
-    expect(await screen.findByRole('button', { name: 'Trennen' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Verbindung beenden' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Weiteren Rechner verbinden' }).getAttribute('href')).toBe('/app/cad?install=1')
   })
 })

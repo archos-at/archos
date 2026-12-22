@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { CadDevice } from '@/lib/db/schema/cad'
 import { GROUND, ROOM, WALL, WINDOW, box, frame, piece } from './state.fixtures'
 import type { CadPiece, CadStateOccasion } from './piece'
@@ -32,6 +32,12 @@ vi.mock('../live', async (importOriginal) => ({ ...(await importOriginal<object>
 const getAccessibleDocument = vi.fn(async (_session: unknown, _id: string) => ({}))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument }))
 const uploadDocument = vi.fn()
+const deleteDocument = vi.fn(async (_session: unknown, _id: string, _request?: Request): Promise<void> => undefined)
+vi.mock('@/lib/documents/document-edits', () => ({ deleteDocument }))
+const assertNoActiveHold = vi.fn(async () => undefined)
+vi.mock('@/lib/compliance/holds', () => ({ assertNoActiveHold }))
+const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string; name: string }[], _permissions?: readonly string[]) => [...projects])
+vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument }))
 
 const url = process.env.TEST_DATABASE_URL
@@ -40,7 +46,6 @@ const sessionOf = (userId: string, organizationId = ORG) =>
   ({ userId, organizationId, featureFlags: ['cad-connector'], permissions: [] }) as Partial<AuthorizedSession> as AuthorizedSession
 const ANNA = sessionOf('user_states_anna')
 const BEN = sessionOf('user_states_ben')
-const machineOf = ({ userId, organizationId }: AuthorizedSession) => ({ id: randomUUID(), organizationId, userId }) as CadDevice
 
 const wall = piece(WALL, { type: 'Wall', ifcType: 'IfcWall', story: 0, bodies: [box([0, 0, 0], [5, 0.3, 3])] })
 const room = piece(ROOM, { type: 'Zone', story: 0, bodies: [box([0, 0, 0], [4, 4, 3])] })
@@ -50,8 +55,11 @@ const STANDS_ON = JSON.stringify(frame({ storeys: [GROUND] }))
 describe.skipIf(!url)('the state of an open model in its project, against Postgres', () => {
   let states: typeof import('./state-service')
   let views: typeof import('./state-views')
+  let repository: typeof import('./state-repository')
   let links: typeof import('./model-link')
   let sweep: typeof import('./state-sweep')
+  let copies: typeof import('./model-copies')
+  let lastFiled = ''
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let projectId = ''
@@ -66,9 +74,18 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   const link = (session: AuthorizedSession, projectKey: string, over: { kind?: 'solo' | 'teamwork'; sameAs?: string; name?: string } = {}) =>
     links.linkToModel({ organizationId: session.organizationId, userId: session.userId }, { projectKey, projectName: over.name ?? 'Haus.pln', projectKind: over.kind ?? 'solo' }, projectId, over.sameAs)
 
+  async function machineOf({ userId, organizationId }: AuthorizedSession): Promise<CadDevice> {
+    const id = randomUUID()
+    const [selector, hash] = [id.replaceAll('-', '').slice(0, 22), hashOf(id)]
+    await withTenant({ organizationId, userId }, () =>
+      db.execute(sql`INSERT INTO cad_devices (id, organization_id, user_id, name, credential, credential_selector, credential_hash, connected_at) VALUES (${id}, ${organizationId}, ${userId}, 'PC', 'token', ${selector}, ${hash}, now())`)
+    )
+    return { id, organizationId, userId } as CadDevice
+  }
+
   /** Sends as the connector does: asks what is missing, sends only that, then the list. */
   async function send(session: AuthorizedSession, projectKey: string, pieces: CadPiece[], occasion: CadStateOccasion = 'calm', message: string | null = null) {
-    const machine = machineOf(session)
+    const machine = await machineOf(session)
     const texts = new Map(pieces.map((one) => [hashOf(JSON.stringify(one)), JSON.stringify(one)]))
     const { missing } = await states.piecesWanted(machine, projectKey, [...texts.keys()])
     if (missing.length > 0) await states.acceptPieces(machine, projectKey, missing.map((hash) => texts.get(hash) as string))
@@ -90,6 +107,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
       SELECT ${ORG}, ${documentId}, ${input.projectId}, coalesce(max(version_number), 0) + 1, 'published', 'upload', ${randomUUID()}, ${ANNA.userId}, ${input.automatic?.changeNote ?? null}
       FROM document_versions WHERE document_id = ${documentId} RETURNING id`)
     await execute(sql`UPDATE documents SET published_version_id = ${version.id} WHERE id = ${documentId}`)
+    lastFiled = documentId
     return { documentId, versionId: version.id, filename: input.file.name, status: 'uploaded' }
   }
   const ifcAt = async (call: number): Promise<string> => (uploadDocument.mock.calls[call][1] as { file: File }).file.text()
@@ -101,12 +119,16 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     db = (await import('@/lib/db')).getDb()
     states = await import('./state-service')
     views = await import('./state-views')
+    repository = await import('./state-repository')
     links = await import('./model-link')
     sweep = await import('./state-sweep')
+    copies = await import('./model-copies')
   })
   beforeEach(async () => {
     uploadDocument.mockReset().mockImplementation(filed)
     forgetBlobs.mockReset().mockResolvedValue([])
+    deleteDocument.mockReset()
+    projectsHolding.mockReset().mockImplementation(async (_session, projects) => [...projects])
     modelSharingOn.mockResolvedValue(true)
     getAccessibleDocument.mockReset().mockResolvedValue({})
     requireProjectAccess.mockReset().mockResolvedValue({ role: 'project-editor' })
@@ -139,7 +161,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   })
 
   it('names what is missing after a connection broke in the middle, and files nothing until it is there', async () => {
-    const machine = machineOf(ANNA)
+    const machine = await machineOf(ANNA)
     const elements = { [WALL]: hashOf(JSON.stringify(wall)), [ROOM]: hashOf(JSON.stringify(room)) }
     await states.acceptPieces(machine, key, [JSON.stringify(wall)])
     const early: CadStateAnswer = await states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null }, new Request('https://office.test'))
@@ -156,7 +178,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   })
 
   it('refuses what is no element', async () => {
-    await expect(states.acceptPieces(machineOf(ANNA), key, ['{"format":1}'])).rejects.toMatchObject({ status: 400 })
+    await expect(states.acceptPieces(await machineOf(ANNA), key, ['{"format":1}'])).rejects.toMatchObject({ status: 400 })
     expect(await count('cad_pieces')).toBe(0)
   })
 
@@ -201,8 +223,8 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   })
 
   it('takes nothing for a model nobody linked, and shows nothing to another office', async () => {
-    await expect(states.piecesWanted(machineOf(ANNA), hashOf('unknown'), [hashOf('a')])).rejects.toMatchObject({ status: 404 })
-    await expect(states.piecesWanted(machineOf(BEN), key, [hashOf('a')])).rejects.toMatchObject({ status: 404 })
+    await expect(states.piecesWanted(await machineOf(ANNA), hashOf('unknown'), [hashOf('a')])).rejects.toMatchObject({ status: 404 })
+    await expect(states.piecesWanted(await machineOf(BEN), key, [hashOf('a')])).rejects.toMatchObject({ status: 404 })
     await send(ANNA, key, [wall])
     for (const table of ['cad_models', 'cad_pieces', 'cad_states']) expect(await execute(sql`SELECT 1 FROM ${sql.identifier(table)}`, 'org_other')).toHaveLength(0)
   })
@@ -268,6 +290,86 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await execute(sql`DELETE FROM cad_states WHERE project_id = ${projectId}`)
     await sweep.sweepCadStates(new Date('2026-12-22T12:00:00Z'))
     expect(await count('cad_pieces')).toBe(0)
+  })
+
+  it('files nothing from a computer that was ended while its state was on the way', async () => {
+    await send(ANNA, key, [wall])
+    const machine = await machineOf(ANNA)
+    await states.acceptPieces(machine, key, [JSON.stringify(room)])
+    await execute(sql`DELETE FROM cad_devices WHERE id = ${machine.id}`)
+    const elements = { [ROOM]: hashOf(JSON.stringify(room)) }
+    await expect(states.acceptState(machine, { projectKey: key, frame: STANDS_ON, elements, occasion: 'calm', message: null }, new Request('https://office.test'))).rejects.toMatchObject({ status: 401 })
+    expect(uploadDocument).toHaveBeenCalledTimes(1)
+    expect(await count('cad_states')).toBe(1)
+  })
+
+  it('lists for the office what lies where, and counts what the reader may not see', async () => {
+    await send(ANNA, key, [wall])
+    await send(ANNA, key, [wall, room])
+    const listed = () => withTenant(ANNA, () => copies.listOfficeModels(ANNA))
+    const mine = async () => (await listed()).models.filter((model) => model.project.id === projectId)
+    expect(await mine()).toMatchObject([{ name: 'Haus.pln', project: { name: 'Lindengasse' }, sharing: 'on', copies: 2, newest: { by: ANNA.userId }, mayDelete: true }])
+    projectsHolding.mockImplementation(async (_session, _projects, permissions) => (permissions ? [] : [{ id: projectId, name: 'Lindengasse' }]))
+    expect(await mine()).toMatchObject([{ mayDelete: false }])
+    projectsHolding.mockResolvedValue([])
+    const nothing = await listed()
+    expect(nothing.models).toEqual([])
+    expect(nothing.hidden).toBeGreaterThan(0)
+  })
+
+  it('says since when a model is copied: from the last time that was switched on, for it or for the office', async () => {
+    await send(ANNA, key, [wall])
+    const [{ id }] = await views.listSharedModels(ANNA, projectId)
+    const since = async () => new Date((await execute<{ since: string }>(sql`SELECT copying_since AS since FROM cad_models WHERE id = ${id}`))[0].since)
+    await execute(sql`UPDATE cad_models SET copying_since = '2026-01-01T00:00:00Z' WHERE id = ${id}`)
+    await views.pauseSharing(ANNA, projectId, id, true)
+    await repository.restartUnpausedCopying(ANNA.organizationId, new Date('2026-02-01'))
+    expect(await since()).toEqual(new Date('2026-01-01'))
+    await views.pauseSharing(ANNA, projectId, id, false)
+    expect((await since()).getTime()).toBeGreaterThan(Date.now() - 60_000)
+    await repository.restartUnpausedCopying(ANNA.organizationId, new Date('2026-03-01'))
+    expect(await since()).toEqual(new Date('2026-03-01'))
+  })
+
+  it('deletes the copies of one model for good, stops it, and leaves the other model of the project whole', async () => {
+    const other = hashOf('C:/other/Haus.pln')
+    await link(ANNA, other)
+    await send(ANNA, other, [wall, window])
+    await send(ANNA, key, [wall, room])
+    const [first] = (await views.listSharedModels(ANNA, projectId)).filter(({ newest, documentId }) => newest && documentId === lastFiled)
+    deleteDocument.mockImplementation(async (_session, id) => void (await execute(sql`DELETE FROM documents WHERE id = ${id}`)))
+    await copies.deleteModelCopies(ANNA, projectId, first.id)
+    expect(deleteDocument).toHaveBeenCalledWith(ANNA, first.documentId, undefined)
+    expect(await count('cad_states')).toBe(1)
+    expect(await count('cad_pieces')).toBe(2)
+    await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ details: { reason: 'sharing-paused' } })
+    expect(await send(ANNA, other, [wall])).toMatchObject({ answer: { status: 'kept' } })
+
+    await views.pauseSharing(ANNA, projectId, first.id, false)
+    expect(await send(ANNA, key, [wall, room])).toMatchObject({ answer: { status: 'kept' } })
+    expect(lastFiled).not.toBe(first.documentId)
+  })
+
+  it('deletes nothing and stops nothing where a legal hold keeps the file, or for somebody who may only read', async () => {
+    await send(ANNA, key, [wall])
+    const [{ id }] = await views.listSharedModels(ANNA, projectId)
+    assertNoActiveHold.mockRejectedValueOnce(new ConflictError('held', { reason: 'legal-hold' }))
+    await expect(copies.deleteModelCopies(ANNA, projectId, id)).rejects.toMatchObject({ status: 409 })
+    requireProjectAccess.mockRejectedValueOnce(new ForbiddenError())
+    await expect(copies.deleteModelCopies(BEN, projectId, id)).rejects.toMatchObject({ status: 403 })
+    await expect(copies.deleteModelCopies(ANNA, projectId, randomUUID())).rejects.toMatchObject({ status: 404 })
+    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ sharing: 'on' }])
+    expect(await count('cad_states')).toBe(1)
+    expect(deleteDocument).not.toHaveBeenCalled()
+  })
+
+  it('starts a new file when sharing goes on after somebody deleted the old one', async () => {
+    await send(ANNA, key, [wall])
+    const [{ id, documentId }] = await views.listSharedModels(ANNA, projectId)
+    await execute(sql`DELETE FROM documents WHERE id = ${documentId}`)
+    await expect(send(ANNA, key, [wall, room])).rejects.toMatchObject({ details: { reason: 'sharing-paused' } })
+    await views.pauseSharing(ANNA, projectId, id, false)
+    expect(await send(ANNA, key, [wall, room])).toMatchObject({ answer: { status: 'kept' } })
   })
 
   it('has decided for every table that points at a version whether it ties the version down', async () => {

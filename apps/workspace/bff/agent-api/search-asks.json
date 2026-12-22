@@ -314,6 +314,14 @@
         "Archicad-Modell mit dem Projekt verknüpfen"
       ]
     },
+    "cad-change#copies-delete": {
+      "en": [
+        "delete the copies of this Archicad model from the project"
+      ],
+      "de": [
+        "die Kopien dieses Archicad-Modells aus dem Projekt löschen"
+      ]
+    },
     "cad-change#unlink": {
       "en": [
         "unlink the Archicad model from this project"
@@ -2272,6 +2280,14 @@
         "erkannte Normen bestätigen oder verwerfen"
       ]
     },
+    "organization-change#computer-end": {
+      "en": [
+        "end the connection of a stolen office computer"
+      ],
+      "de": [
+        "die Verbindung eines gestohlenen Rechners des Büros beenden"
+      ]
+    },
     "organization-change#conventions-decide": {
       "en": [
         "confirm an office convention"
@@ -2286,6 +2302,22 @@
       ],
       "de": [
         "Aufbewahrungssperre setzen"
+      ]
+    },
+    "organization-get#computers": {
+      "en": [
+        "which computers of the office are connected"
+      ],
+      "de": [
+        "welche Rechner des Büros verbunden sind"
+      ]
+    },
+    "organization-get#model-copies": {
+      "en": [
+        "which Archicad models of the office leave copies"
+      ],
+      "de": [
+        "von welchen Archicad-Modellen des Büros Kopien liegen"
       ]
     },
     "organization-get#conventions": {

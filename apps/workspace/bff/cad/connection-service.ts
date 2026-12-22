@@ -9,7 +9,7 @@ import { mergeUserPreferences } from '@/lib/user-preferences/service'
 import { ask, personOf } from './ask'
 import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
-import { removeDevice } from './connector-service'
+import { endDevice } from './device-ending'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import type { CadCode } from './link-wire'
 import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
@@ -63,8 +63,8 @@ export async function createCode(session: AuthorizedSession, now = new Date()): 
 }
 
 /** Without the feature check: a person can always cut a machine off. Whoever was connected once knows the way and is not offered it again. */
-export async function disconnectDevice(session: AuthorizedSession, deviceId: string): Promise<void> {
-  await removeDevice(personOf(session), deviceId)
+export async function disconnectDevice(session: AuthorizedSession, deviceId: string, request?: Request): Promise<void> {
+  await endDevice(personOf(session), deviceId, { because: 'person', actor: { userId: session.userId, email: session.email }, request })
   await bestEffort('ending the offer to set the CAD program up', () => mergeUserPreferences(session, { [OFFER_ENDED_KEY]: new Date().toISOString() }))
 }
 

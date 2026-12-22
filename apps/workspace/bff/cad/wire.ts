@@ -75,6 +75,7 @@ export const cadEnrollSchema = z.object({
   code: z.string().max(200),
   deviceName: text(120),
   platform: z.enum(['windows', 'macos', 'linux']),
+  deviceModel: text(120).nullable().default(null),
   connectorVersion: text(40),
 })
 
@@ -503,6 +504,7 @@ export interface CadModelView {
 export interface CadDeviceView {
   id: string
   name: string | null
+  model: string | null
   platform: string | null
   connectorVersion: string | null
   connectedAt: string

@@ -493,6 +493,32 @@ const checkedQuotes: Chosen = (body) => {
 const modelSharing: Chosen = (body) =>
   typeof body.on === 'boolean' ? { noun: 'settings', rows: [body], columns: [column('open models share their state', 'on')] } : null
 
+const namesOf = (rows: unknown): string | undefined => (recordsIn(rows) ?? []).map((row) => String(row.name)).join(', ') || undefined
+
+const COMPUTER_COLUMNS = [
+  column('id'),
+  within('person', 'person', 'name'),
+  column('computer', 'model'),
+  column('system', 'platform'),
+  column('network name', 'name'),
+  column('connected now', 'live'),
+  column('last seen', 'lastSeenAt'),
+  column('projects', 'projects', (row) => namesOf(row.projects)),
+  column('projects you may not open', 'hiddenProjects'),
+]
+
+const MODEL_COPY_COLUMNS = [
+  column('modelId', 'id'),
+  column('model', 'name'),
+  within('project', 'project', 'name'),
+  within('projectId', 'project', 'id'),
+  column('copying', 'sharing'),
+  dayColumn('copied since', 'copyingSince'),
+  column('newest copy', 'newest', ({ newest }) => (isRecord(newest) ? newest.at : undefined)),
+  column('copies'),
+  within('documentId', 'document', 'id'),
+]
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-overview-get': overview,
   'classification-evaluate': classification,
@@ -522,5 +548,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'organization-model-sharing-get': modelSharing,
+  'organization-computers-get': list('computers', 'connected computers', COMPUTER_COLUMNS),
+  'organization-model-copies-get': list('models', 'models', MODEL_COPY_COLUMNS, (body) => (typeof body.hidden === 'number' && body.hidden > 0 ? { facts: [`In projects you may not open: ${body.hidden} more.`] } : {})),
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

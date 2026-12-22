@@ -62,6 +62,7 @@ class EnrollRequest(Wire):
     code: str
     device_name: str
     platform: Literal["windows", "macos", "linux"]
+    device_model: str | None
     connector_version: str
 
 

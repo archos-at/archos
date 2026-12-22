@@ -34,6 +34,7 @@ describe('the scheduling tasks', () => {
       'upload-link-sweep': '*/10 * * * *',
       'cad-call-sweep': '* * * * *',
       'cad-state-sweep': '29 * * * *',
+      'cad-device-sweep': '47 * * * *',
       'folder-placement-sweep': '* * * * *',
       'conversation-trace-erasure': '* * * * *',
       'source-monitor': '*/15 * * * *',

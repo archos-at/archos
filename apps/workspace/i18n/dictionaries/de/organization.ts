@@ -10,6 +10,7 @@ export const organization: typeof en.organization = {
     label: 'Organisationsbereiche',
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
+    cad: 'Archicad & Rechner',
     models: 'Modelle',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
@@ -30,6 +31,10 @@ export const organization: typeof en.organization = {
       title: 'Personen & Zugriff',
       subtitle:
         'Wer in der Organisation ist, welche Rolle die Einzelnen haben und was diese Rolle erlaubt.',
+    },
+    cad: {
+      title: 'Archicad & Rechner',
+      subtitle: 'Welche Rechner des Büros verbunden sind und was aus den Modellen ins Projekt kopiert wird.',
     },
     models: {
       title: 'Modelle',
@@ -132,6 +137,7 @@ export const organization: typeof en.organization = {
     },
   },
   access: {
+    computers: 'Verbundene Rechner des Büros',
     tabsScrollable: 'Bereiche, seitlich scrollbar',
     people: {
       title: 'Personen',
@@ -638,15 +644,6 @@ export const organization: typeof en.organization = {
       'Jede privilegierte Änderung — Budgets, Modellkonfiguration, Einstellungen, Legal Holds — wird im WorkOS-Audit-Trail Ihrer Organisation erfasst. Der Viewer öffnet sich in einem neuen Tab und kann Ereignisse exportieren.',
     open: 'Audit-Logs ansehen',
     error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
-  },
-  modelSharing: {
-    title: 'Offene Modelle teilen',
-    description: 'Solange ein verknüpftes Modell offen ist, kommt sein Stand von selbst ins Projekt. Wer das Projekt öffnen darf, sieht ihn dort, auch ohne CAD-Programm.',
-    label: 'Stand offener Modelle im Projekt zeigen',
-    hint: 'Ausgeschaltet wird kein Stand mehr übertragen. Was schon im Projekt liegt, bleibt dort.',
-    saved: 'Gespeichert.',
-    saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    readOnly: 'Nur Organisations-Admins können das ändern.',
   },
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',

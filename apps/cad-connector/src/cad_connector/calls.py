@@ -35,6 +35,7 @@ class CallContext:
     instance: Instance
     ends_at: float
     send_file: model_publish.SendFile
+    still_connected: change_run.BeforeWriting
 
     def remaining(self) -> float:
         return max(0.0, self.ends_at - time.monotonic())
@@ -53,7 +54,7 @@ async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
     with context.instance.archicad.changing(context.remaining):
-        applied = await run.apply(context.instance, wanted, context.remaining)
+        applied = await run.apply(context.instance, wanted, context.remaining, context.still_connected)
     context.instance.applied(wanted.title, applied)
     return applied
 
@@ -81,11 +82,15 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
 
 
 async def run_call(
-    call: wire.Call, seconds: float, open_instances: OpenInstances, send_file: model_publish.SendFile
+    call: wire.Call,
+    seconds: float,
+    open_instances: OpenInstances,
+    send_file: model_publish.SendFile,
+    still_connected: change_run.BeforeWriting,
 ) -> wire.Completed | wire.Failed:
     started = time.monotonic()
     try:
-        result = await _run(call, started + seconds - ANSWER_SPARE_SECONDS, open_instances, send_file)
+        result = await _run(call, started + seconds - ANSWER_SPARE_SECONDS, open_instances, send_file, still_connected)
         outcome: wire.Completed | wire.Failed = wire.Completed(result=result)
         ended = "completed"
     except CallFailed as error:
@@ -99,7 +104,7 @@ async def run_call(
     return outcome
 
 
-async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, send_file) -> dict:
+async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, send_file, still_connected) -> dict:
     if ends_at <= time.monotonic():
         raise CallFailed("timeout", "The deadline had passed when the call arrived. Nothing ran.")
     if call.kind not in KINDS:
@@ -109,7 +114,7 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
         wanted = model.model_validate(call.input)
     except ValidationError as error:
         raise CallFailed("invalid", _explained(error)) from error
-    context = CallContext(open_instances.find(call.instance_id), ends_at, send_file)
+    context = CallContext(open_instances.find(call.instance_id), ends_at, send_file, still_connected)
     if call.kind == "apply":
         with waiting_for_the_person(context.remaining):
             await context.instance.confirm_project()

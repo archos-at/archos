@@ -1,0 +1,142 @@
+'use client'
+
+import { useState, type JSX } from 'react'
+import Link from 'next/link'
+import { Laptop } from 'lucide-react'
+import { HTTP_OFFICE_CAD_CLIENT, type OfficeCadClient } from '@/adapters/api/office-cad-client'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { LoadError } from '@/components/ui/load-error'
+import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { Skeleton } from '@/components/ui/skeleton'
+import { TimeAgo } from '@/components/ui/time-ago'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { OfficeComputerView } from '@/lib/cad/office-wire'
+import { cn } from '@/lib/utils'
+import { useComputerSaid } from '../hooks/use-computer-said'
+import { useLiveResource } from '../hooks/use-live-resource'
+import { DEVICES_PATH } from '../lib/office'
+import { EndConnectionDialog, type Leaving } from './end-connection'
+
+export interface OfficeComputersCardProps {
+  seesAll: boolean
+  client?: OfficeCadClient
+}
+
+/** Every computer of the office whose CAD program is connected, for whoever manages its people. */
+export function OfficeComputersCard({ seesAll, client }: OfficeComputersCardProps): JSX.Element {
+  const t = useTranslations(cadCopy)
+  return (
+    <Card data-testid="office-computers">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Laptop className="text-muted-foreground size-4" aria-hidden />
+          {t('office.computers.title')}
+        </CardTitle>
+        <CardDescription>{t(seesAll ? 'office.computers.description' : 'office.computers.managersOnly')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {seesAll ? (
+          <Computers client={client ?? HTTP_OFFICE_CAD_CLIENT} />
+        ) : (
+          <Button asChild variant="secondary" size="sm" data-attr="office-computers-own">
+            <Link href={DEVICES_PATH}>{t('office.computers.own')}</Link>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const said = useComputerSaid()
+  const { data, problem, reload } = useLiveResource('office', (signal) => client.computers(signal))
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
+
+  if (data === null) {
+    return problem ? (
+      <LoadError title={t('office.computers.failed')} description={t(`problems.${problem}`)} onRetry={reload} />
+    ) : (
+      <Skeleton className="h-28 w-full" />
+    )
+  }
+  return (
+    <>
+      {data.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
+      <ul className="flex flex-col">
+        {data.map((computer) => (
+          <ComputerRow
+            key={computer.id}
+            computer={computer}
+            onEnd={() =>
+              setLeaving({
+                id: computer.id,
+                computer: said(computer).title,
+                person: computer.mine ? null : (computer.person.name ?? t('office.computers.unnamed')),
+              })
+            }
+          />
+        ))}
+      </ul>
+      <EndConnectionDialog
+        leaving={leaving}
+        onClose={() => setLeaving(null)}
+        onEnd={async (id) => {
+          await client.endComputer(id)
+          await reload()
+        }}
+      />
+    </>
+  )
+}
+
+function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd: () => void }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { title, beside } = useComputerSaid()(computer)
+  const projects = [
+    ...computer.projects.map(({ name }) => name),
+    ...(computer.hiddenProjects > 0 ? [t('office.computers.hidden', { count: computer.hiddenProjects })] : []),
+  ].join(', ')
+  return (
+    <li className={cn(ROW_HAIRLINE, 'flex flex-wrap items-center gap-x-4 gap-y-2 py-3')} data-testid="office-computer">
+      <div className="min-w-56 flex-1">
+        <p className="text-name flex flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
+          {computer.person.name ?? t('office.computers.unnamed')}
+          {computer.mine && <Badge variant="secondary">{t('office.computers.mine')}</Badge>}
+        </p>
+        <p className="text-sm [overflow-wrap:anywhere]">
+          {title}
+          {beside && <span className="text-muted-foreground"> · {beside}</span>}
+        </p>
+        <p className="text-meta text-muted-foreground">
+          {computer.live ? (
+            <span className="text-success font-medium">{t('connect.stateLive')}</span>
+          ) : computer.lastSeenAt ? (
+            <>
+              {t('station.lastSeen')} <TimeAgo date={computer.lastSeenAt} locale={locale} />
+            </>
+          ) : (
+            t('office.computers.neverSeen')
+          )}
+        </p>
+        {projects && (
+          <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{t('office.computers.projects', { projects })}</p>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onEnd}
+        aria-label={t('office.computers.endNamed', { computer: title, person: computer.person.name ?? t('office.computers.unnamed') })}
+        data-attr="office-computer-end"
+      >
+        {t('ending.action')}
+      </Button>
+    </li>
+  )
+}

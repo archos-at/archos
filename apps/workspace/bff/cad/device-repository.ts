@@ -46,12 +46,34 @@ export async function insertCode(owner: CadOwner, minted: MintedToken, codeExpir
   )
 }
 
+const OWNERS_PER_PAGE = 200
+
+export const ownersOfDevices = (after: CadOwner | null): Promise<CadOwner[]> =>
+  withPlatformAccess('cad device sweep: lists whose machines are connected; each is asked about and ended as that person', () =>
+    getDb()
+      .selectDistinct({ organizationId: cadDevices.organizationId, userId: cadDevices.userId })
+      .from(cadDevices)
+      .where(after ? sql`(${cadDevices.organizationId}, ${cadDevices.userId}) > (${after.organizationId}, ${after.userId})` : undefined)
+      .orderBy(cadDevices.organizationId, cadDevices.userId)
+      .limit(OWNERS_PER_PAGE)
+  )
+
+export const dropCodes = (owner: CadOwner): Promise<unknown> =>
+  withTenant(owner, () => getDb().delete(cadDevices).where(and(devicesOf(owner), eq(cadDevices.credential, 'code'))))
+
+export async function stillConnected(device: Pick<CadDevice, 'id' | 'organizationId' | 'userId'>): Promise<boolean> {
+  const rows = await withTenant({ organizationId: device.organizationId, userId: device.userId }, () =>
+    getDb().select({ id: cadDevices.id }).from(cadDevices).where(and(devicesOf(device), eq(cadDevices.id, device.id), eq(cadDevices.credential, 'token')))
+  )
+  return rows.length > 0
+}
+
 /** The code's row becomes the device. Only one of two callers holding the same code finds it still a code. */
 export async function exchangeCode(
   owner: CadOwner,
   code: Pick<CadDevice, 'id' | 'credentialSelector'>,
   minted: MintedToken,
-  machine: { name: string; platform: string; connectorVersion: string },
+  machine: { name: string; platform: string; model: string | null; connectorVersion: string },
   now: Date
 ): Promise<CadDevice | null> {
   const [row] = await withTenant(owner, () =>

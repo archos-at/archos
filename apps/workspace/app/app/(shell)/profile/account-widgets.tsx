@@ -20,7 +20,7 @@ export const AccountWidgets = (): React.ReactNode => {
       {/* The provider renders a single wrapper element, so give its cards their
           own gap to match the page's card rhythm. */}
       <div className="flex flex-col gap-6">
-        <Card>
+        <Card id="sessions" className="scroll-mt-6">
           <CardHeader>
             <CardTitle>{t('security.activeSessions')}</CardTitle>
             <CardDescription>{t('security.activeSessionsDescription')}</CardDescription>

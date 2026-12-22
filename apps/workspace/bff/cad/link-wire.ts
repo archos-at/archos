@@ -18,5 +18,9 @@ export const cadSharingSchema = z.strictObject({
   paused: z.boolean().describe('`true` stops sending new states; what is in the project stays.'),
 })
 
+export const cadCopiesDeleteSchema = z.strictObject({
+  modelId: z.guid().describe('The project’s model whose copies go, from cad-read `view: models`.'),
+})
+
 export const cadCodeSchema = z.object({ code: z.string(), expiresAt: z.string() })
 export type CadCode = z.infer<typeof cadCodeSchema>

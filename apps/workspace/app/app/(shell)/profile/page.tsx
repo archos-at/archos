@@ -18,6 +18,7 @@ import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { CadConnectionCard } from '@/features/cad'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
+import { canManageMembers } from '@/lib/authz/organizations'
 import { isCadConnectorEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
@@ -173,7 +174,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
             />
           )}
 
-          {session.organizationId && isCadConnectorEnabled(session) && <CadConnectionCard />}
+          {session.organizationId && isCadConnectorEnabled(session) && <CadConnectionCard managesOffice={canManageMembers(session)} />}
 
           <ProfileControls
             authRequired={isAuthRequired()}

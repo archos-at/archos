@@ -313,7 +313,7 @@ export const releaseAbandoned = (owner: CadOwner, now: Date): Promise<Released> 
   withTenant(owner, () => getDb().transaction((tx) => release(tx, owner, abandonedAt(now), now)))
 
 /** Null when there is no such machine. A call still holding a file stays, without its machine, until the file is gone. */
-export async function removeDeviceWithCalls(owner: CadOwner, deviceId: string, now: Date): Promise<Released | null> {
+export async function removeDeviceWithCalls(owner: CadOwner, deviceId: string, now: Date): Promise<(Released & { device: CadDevice }) | null> {
   return withTenant(owner, () =>
     getDb().transaction(async (tx) => {
       await lockQueue(tx, deviceId)
@@ -321,8 +321,8 @@ export async function removeDeviceWithCalls(owner: CadOwner, deviceId: string, n
       const removed = await tx
         .delete(cadDevices)
         .where(and(eq(cadDevices.organizationId, owner.organizationId), eq(cadDevices.userId, owner.userId), eq(cadDevices.id, deviceId)))
-        .returning({ id: cadDevices.id })
-      return removed.length > 0 ? released : null
+        .returning()
+      return removed[0] ? { ...released, device: removed[0] } : null
     })
   )
 }
