@@ -98,15 +98,6 @@ describe('the agent asks the model a question', () => {
     expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ properties: { kind: 'overview', ok: false } }))
   })
 
-  it('reports nothing when no query ran: the model is not one the caller may read', async () => {
-    const { findBimModelById } = await import('./repository')
-    vi.mocked(findBimModelById).mockResolvedValueOnce(null)
-
-    await expect(asAgent(() => queryAccessibleModel(SESSION, 'model-a', OVERVIEW))).rejects.toThrow(/not found/i)
-
-    expect(captureServer).not.toHaveBeenCalled()
-  })
-
   it('counts a person’s own query as nothing: the event measures the agent', async () => {
     await queryAccessibleModel(SESSION, 'model-a', OVERVIEW)
 

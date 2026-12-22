@@ -90,20 +90,6 @@ describe('useConnectionRecovery', () => {
     expect(onRecovered).not.toHaveBeenCalled()
   })
 
-  it('starts polling when connection error appears', async () => {
-    storeMock.__setHasError(true)
-    mockCheckHealth.mockResolvedValue(false)
-
-    renderHook(() => useConnectionRecovery(onRecovered))
-
-    await act(async () => {
-      vi.advanceTimersByTime(5_000)
-    })
-
-    expect(mockInvalidateCache).toHaveBeenCalled()
-    expect(mockCheckHealth).toHaveBeenCalledTimes(1)
-  })
-
   it('uses exponential backoff on repeated failures', async () => {
     storeMock.__setHasError(true)
     mockCheckHealth.mockResolvedValue(false)

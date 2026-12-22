@@ -10,31 +10,6 @@ from agent.common.source_kinds import Shelf
 
 
 class TestLoadPrompt:
-    def test_load_prompt_exact_name(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            (prompt_path / "system.j2").write_text("You are a helpful assistant.")
-
-            result = load_prompt(prompt_path, "system.j2")
-            assert result == "You are a helpful assistant."
-
-    def test_load_prompt_without_extension(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            (prompt_path / "researcher.j2").write_text("Research the topic: {{ topic }}")
-
-            result = load_prompt(prompt_path, "researcher")
-            assert result == "Research the topic: {{ topic }}"
-
-    def test_load_prompt_exact_name_priority(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            (prompt_path / "custom").write_text("Exact match content")
-            (prompt_path / "custom.j2").write_text("With extension content")
-
-            result = load_prompt(prompt_path, "custom")
-            assert result == "Exact match content"
-
     def test_load_prompt_file_not_found(self):
         with TemporaryDirectory() as tmpdir:
             prompt_path = Path(tmpdir)

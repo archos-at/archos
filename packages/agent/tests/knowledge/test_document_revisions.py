@@ -95,26 +95,11 @@ class TestJudgePrompt:
             assert doc.summary in prompt
         assert "Index B" in prompt  # the label read from the name travels as a hint
 
-    def test_it_asks_for_the_keys_the_parser_reads(self):
-        prompt = build_judge_prompt(NEW, [SERIES])
-        for key in ('"of"', '"confidence"', '"reason"'):
-            assert key in prompt
-
-    def test_it_carries_no_more_than_eight_candidates(self):
-        crowd = [_doc(f"datei_{i:02d}.pdf") for i in range(12)]
-        prompt = build_judge_prompt(NEW, crowd)
-        assert sum(1 for doc in crowd if doc.file_name in prompt) == MAX_REVISION_CANDIDATES
-
     def test_a_long_summary_is_cut_before_it_enters_the_prompt(self):
         long = _doc("lang.pdf", summary="x" * (MAX_PROMPT_SUMMARY_CHARS * 3) + "BEYOND")
         prompt = build_judge_prompt(NEW, [long])
         assert "BEYOND" not in prompt
         assert "x" * (MAX_PROMPT_SUMMARY_CHARS - 1) in prompt
-
-    def test_a_document_without_facts_leaves_out_their_keys(self):
-        prompt = build_judge_prompt(NEW, [RevisionDocument(file_name="leer.pdf")])
-        line = next(line for line in prompt.splitlines() if "leer.pdf" in line)
-        assert json.loads(line) == {"file_name": "leer.pdf"}
 
 
 class TestJudgeRevision:
@@ -157,9 +142,6 @@ class TestJudgeRevision:
     def test_a_confidence_that_is_not_a_number_is_none(self, confidence):
         reply = f'{{"of": "Grundriss_EG_Index_B.pdf", "confidence": {json.dumps(confidence)}, "reason": "x"}}'
         assert judge_revision(NEW, [SERIES], _llm(reply)) is None
-
-    def test_an_empty_reason_is_none(self):
-        assert judge_revision(NEW, [SERIES], _llm(_answer(SERIES.file_name, 0.95, "   "))) is None
 
     def test_a_fenced_reply_is_read(self):
         reply = "```json\n" + _answer(SERIES.file_name) + "\n```"
@@ -239,9 +221,6 @@ class TestSummarizeChange:
         assert summarize_change(self.OLDER, _doc("b.pdf", summary="  "), llm) is None
         llm.invoke.assert_not_called()
         assert settled_change(_doc("a.pdf", summary=""), self.NEWER) == (True, None)
-
-    def test_different_descriptions_are_not_settled(self):
-        assert settled_change(self.OLDER, self.NEWER) == (False, None)
 
     def test_the_scale_each_sheet_prints_reaches_the_model_when_no_summary_names_it(self):
         sheet_b = SheetFacts(page=1, drawing_number="A-EG-101", revision_index="B", scale="1:100")

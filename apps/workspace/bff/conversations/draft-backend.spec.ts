@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import { BadRequestError } from '@/lib/api/errors'
 import { encodedDraftPath } from './draft-backend'

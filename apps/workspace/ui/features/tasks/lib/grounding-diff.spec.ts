@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 import { groundingChange, latestVersionDate, newerSinceRun } from './grounding-diff'

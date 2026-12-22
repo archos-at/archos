@@ -84,27 +84,27 @@ interface Frame {
   params?: Record<string, unknown>
 }
 
-async function frames(response: Response, stop: (all: Frame[]) => boolean): Promise<Frame[]> {
+function framesOf(response: Response) {
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   const all: Frame[] = []
   let buffer = ''
-  const deadline = Date.now() + 2000
-  while (Date.now() < deadline && !stop(all)) {
-    const { value, done } = await Promise.race([
-      reader.read(),
-      new Promise<{ value: undefined; done: true }>((resolve) => setTimeout(() => resolve({ value: undefined, done: true }), 300)),
-    ])
-    if (done) break
-    buffer += decoder.decode(value)
-    for (const chunk of buffer.split('\n\n').slice(0, -1)) {
-      const data = chunk.split('\n').find((line) => line.startsWith('data:'))
-      if (data) all.push(JSON.parse(data.slice(5)) as Frame)
-    }
-    buffer = buffer.slice(buffer.lastIndexOf('\n\n') + 2 > 1 ? buffer.lastIndexOf('\n\n') + 2 : 0)
+  return {
+    async until(stop: (all: Frame[]) => boolean): Promise<Frame[]> {
+      while (!stop(all)) {
+        const { value, done } = await reader.read()
+        if (done) throw new Error(`the stream ended after ${JSON.stringify(all)}`)
+        const chunks = (buffer + decoder.decode(value, { stream: true })).split('\n\n')
+        buffer = chunks.pop() ?? ''
+        for (const chunk of chunks) {
+          const data = chunk.split('\n').find((line) => line.startsWith('data:'))
+          if (data) all.push(JSON.parse(data.slice(5)) as Frame)
+        }
+      }
+      return all
+    },
+    close: () => void reader.cancel().catch(() => undefined),
   }
-  void reader.cancel().catch(() => undefined)
-  return all
 }
 
 const listen = (handler: ReturnType<typeof createAgentDoorHandler>, principal: AgentPrincipal, notifications: Record<string, unknown>) =>
@@ -112,58 +112,70 @@ const listen = (handler: ReturnType<typeof createAgentDoorHandler>, principal: A
 
 const acknowledged = (all: Frame[]) => all.find((frame) => frame.method === 'notifications/subscriptions/acknowledged')?.params?.notifications
 const updates = (all: Frame[]) => all.filter((frame) => frame.method === 'notifications/resources/updated').map((frame) => frame.params?.uri)
+const listChanges = (all: Frame[]) => all.filter((frame) => frame.method === 'notifications/resources/list_changed')
+
+async function opened(response: Response) {
+  const stream = framesOf(response)
+  await stream.until((all) => acknowledged(all) !== undefined)
+  return stream
+}
 
 describe('listening to a project', () => {
   it('delivers resource_updated after a publish, through the real SDK', async () => {
     const handler = createAgentDoorHandler()
     const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-1'], resourcesListChanged: true })
-    const pending = frames(response, (all) => updates(all).length > 0 && all.some((f) => f.method === 'notifications/resources/list_changed'))
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const stream = await opened(response)
     publishProjectChanged('org_1', 'p-1')
     publishProjectChanged('org_1', 'p-9')
     publishProjectListChanged('org_1')
-    const all = await pending
+    const all = await stream.until((found) => listChanges(found).length > 0)
+    stream.close()
     expect(acknowledged(all)).toEqual({ resourcesListChanged: true, resourceSubscriptions: ['workspace://project/p-1'] })
     expect(updates(all)).toEqual(['workspace://project/p-1'])
-    expect(all.some((f) => f.method === 'notifications/resources/list_changed')).toBe(true)
   })
 
   it('refuses to listen to a project the person may not read: the acknowledgement honors only what they can', async () => {
     const handler = createAgentDoorHandler()
     const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-2', 'workspace://guide', 'workspace://project/../x'] })
-    const all = await frames(response, (found) => found.length > 0)
-    expect(acknowledged(all)).toEqual({})
+    const stream = framesOf(response)
+    expect(acknowledged(await stream.until((found) => found.length > 0))).toEqual({})
+    stream.close()
   })
 
   it('does not deliver another organization’s change, even for the same project id', async () => {
     const handler = createAgentDoorHandler()
     const response = await listen(handler, otherOffice, { resourceSubscriptions: ['workspace://project/p-1'], resourcesListChanged: true })
-    const pending = frames(response, () => false)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const stream = await opened(response)
     publishProjectChanged('org_1', 'p-1')
     publishProjectListChanged('org_1')
-    const all = await pending
-    expect(updates(all)).toEqual([])
-    expect(all.some((f) => f.method === 'notifications/resources/list_changed')).toBe(false)
+    publishProjectChanged(otherOffice.session.organizationId!, 'p-1')
+    const all = await stream.until((found) => updates(found).length > 0)
+    stream.close()
+    expect(all.map((frame) => frame.method)).toEqual(['notifications/subscriptions/acknowledged', 'notifications/resources/updated'])
   })
 
   it('drops an event nobody stamped with an organization (the SDK’s own notify sugar)', async () => {
     const handler = createAgentDoorHandler()
-    const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-1'] })
-    const pending = frames(response, () => false)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-1'], resourcesListChanged: true })
+    const stream = await opened(response)
     handler.bus.publish({ kind: 'resource_updated', uri: 'workspace://project/p-1' })
-    expect(updates(await pending)).toEqual([])
+    publishProjectListChanged('org_1')
+    const all = await stream.until((found) => listChanges(found).length > 0)
+    stream.close()
+    expect(updates(all)).toEqual([])
   })
 
   it('tells a person when their own inbox changes, and nobody else', async () => {
     const handler = createAgentDoorHandler()
     const mine = await listen(handler, outside, { resourceSubscriptions: ['workspace://inbox'] })
-    const theirs = await listen(handler, { ...outside, session: { ...session, userId: 'user_9' } }, { resourceSubscriptions: ['workspace://inbox'] })
-    const heard = [frames(mine, (all) => updates(all).length > 0), frames(theirs, () => false)]
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const theirs = await listen(handler, { ...outside, session: { ...session, userId: 'user_9' } }, { resourceSubscriptions: ['workspace://inbox'], resourcesListChanged: true })
+    const [person, other] = [await opened(mine), await opened(theirs)]
     await publishToUser('user_1', { kind: 'inbox.changed', pending: 1 })
-    const [me, colleague] = await Promise.all(heard)
+    const me = await person.until((all) => updates(all).length > 0)
+    publishProjectListChanged('org_1')
+    const colleague = await other.until((all) => listChanges(all).length > 0)
+    person.close()
+    other.close()
     expect(acknowledged(me)).toEqual({ resourceSubscriptions: ['workspace://inbox'] })
     expect(updates(me)).toEqual(['workspace://inbox'])
     expect(updates(colleague)).toEqual([])
@@ -172,9 +184,10 @@ describe('listening to a project', () => {
   it('leaves no subscription behind when the client goes away', async () => {
     const before = hubStats()
     const response = await listen(createAgentDoorHandler(), outside, { resourceSubscriptions: ['workspace://inbox', 'workspace://project/p-1'] })
-    await frames(response, (all) => all.length > 0)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(hubStats()).toEqual(before)
+    const stream = await opened(response)
+    expect(hubStats()).not.toEqual(before)
+    stream.close()
+    await vi.waitFor(() => expect(hubStats()).toEqual(before))
   })
 
   it('answers an error, not an empty acknowledgement, when the project could not be read', async () => {
@@ -200,7 +213,9 @@ describe('listening to a project', () => {
   it('honors nothing for the in-product agent’s own principal', async () => {
     const handler = createAgentDoorHandler()
     const response = await listen(handler, inProduct, { resourceSubscriptions: ['workspace://project/p-1', 'workspace://inbox'], resourcesListChanged: true })
-    expect(acknowledged(await frames(response, (all) => all.length > 0))).toEqual({})
+    const stream = framesOf(response)
+    expect(acknowledged(await stream.until((all) => all.length > 0))).toEqual({})
+    stream.close()
   })
 })
 
@@ -249,15 +264,16 @@ describe('the bus over a shared transport (a fake Dragonfly)', () => {
     const { transport, handlers } = broker()
     await __setHubTransportForTests(transport)
     const handler = createAgentDoorHandler()
-    const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-1'] })
-    const pending = frames(response, () => false)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    const response = await listen(handler, outside, { resourceSubscriptions: ['workspace://project/p-1'], resourcesListChanged: true })
+    const stream = await opened(response)
     const [receive] = [...(handlers.get('rt:door:events') ?? [])]
     receive(JSON.stringify({ origin: 'another-pod', payload: { kind: 'resource_updated', organizationId: 'org_1', uri: 'workspace://project/p-1' } }))
     receive(JSON.stringify({ origin: 'another-pod', payload: { kind: 'resource_updated', organizationId: 'org_2', uri: 'workspace://project/p-1' } }))
     receive('not json')
     publishProjectChanged('org_1', 'p-1')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(updates(await pending)).toEqual(['workspace://project/p-1', 'workspace://project/p-1'])
+    publishProjectListChanged('org_1')
+    const all = await stream.until((found) => listChanges(found).length > 0)
+    stream.close()
+    expect(updates(all)).toEqual(['workspace://project/p-1', 'workspace://project/p-1'])
   })
 })

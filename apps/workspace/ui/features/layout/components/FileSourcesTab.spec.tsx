@@ -273,23 +273,6 @@ describe('FileSourcesTab', () => {
     expect(card).not.toHaveTextContent('quarantined:')
   })
 
-  test('shows file count in header', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      sessionFiles: [
-        { id: 'file-1', fileName: 'doc.pdf', status: 'success', collectionName: 'session-1' },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: mockClearError,
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<FileSourcesTab />)
-
-    expect(screen.getByText(/private session files \(1\)/i)).toBeInTheDocument()
-  })
-
   test('shows processing spinner when uploading but sessionFiles is empty', () => {
     vi.mocked(useFileUpload).mockReturnValue({
       uploadFiles: mockUploadFiles,

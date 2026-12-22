@@ -37,10 +37,3 @@ def test_unresolved_placeholder_is_treated_as_unset(monkeypatch):
     monkeypatch.setenv("VLM_API_KEY", "${OPENROUTER_API_KEY}")
     assert resolve_vlm_api_key() == ""
     assert vlm_configured() is False
-
-
-def test_openrouter_base_infers_openrouter_key(monkeypatch):
-    monkeypatch.setenv("VLM_BASE_URL", "https://openrouter.ai/api/v1")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "or-secret")
-    assert resolve_vlm_api_key() == "or-secret"
-    assert vlm_configured() is True

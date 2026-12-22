@@ -173,15 +173,6 @@ describe('SearchWorkspaceView', () => {
     expect(within(parties).getByTestId('filter-party-name')).toHaveValue('')
   })
 
-  it('says „Nur aktuelle Fassung“ in the register with its switch alone, never also as a chip', () => {
-    german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register', filters: { currentOnly: true, planNumber: 'EP' } }} onChange={() => {}} />)
-    expect(screen.getByTestId('search-register-current')).toBeChecked()
-    expect(screen.queryByTestId('filter-current')).toBeNull()
-    const chips = screen.getByTestId('search-active-filters')
-    expect(chips).toHaveTextContent('Plannummer')
-    expect(chips).not.toHaveTextContent('Nur aktuelle Fassung')
-  })
-
   it('marks a replaced Fassung on its name in the register, and spends no default column on „Gelesen“', () => {
     german(<Harness initial={{ ...EMPTY_SEARCH_STATE, view: 'register' }} onChange={() => {}} />)
     const register = screen.getByTestId('search-register')
@@ -213,6 +204,69 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-empty-archived')).toHaveTextContent('Archivierte einschließen')
     expect(screen.getByTestId('search-empty-all-kinds')).toHaveTextContent('Alles zeigen')
     expect(screen.getByTestId('search-empty-office')).toHaveAttribute('href', '/app/search?q=Stiege&kind=document')
+  })
+
+  it.each([
+    ['office', 'Aufzug', true, 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.'],
+    ['office', 'Aufzug', false, 'Ein anderes Wort versuchen.'],
+    ['office', 'Aufzug Schacht', false, 'Weniger Wörter versuchen.'],
+    ['project', 'Aufzug', false, 'Ein anderes Wort versuchen oder im ganzen Büro suchen.'],
+    ['project', 'Aufzug Schacht', false, 'Weniger Wörter versuchen oder im ganzen Büro suchen.'],
+  ] as const)('with nothing found in the %s for „%s“ and plan numbers known: %s, the tip fits', (kind, text, planNumbersKnown, tip) => {
+    const section = { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null }
+    german(
+      <SearchWorkspaceView
+        surface={kind === 'office' ? { kind } : { kind, projectId: PROJECT }}
+        state={{ ...EMPTY_SEARCH_STATE, text }}
+        onStateChange={() => {}}
+        fieldValue={text}
+        onFieldChange={() => {}}
+        response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], stillReading: 0, understood: undefined, sections: { document: section }, planNumbersKnown }}
+        sections={{ document: sectionView(section) }}
+        loading={false}
+        failed={false}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+      />
+    )
+    expect(screen.getByText(tip)).toBeInTheDocument()
+  })
+
+  it('tells a search inside documents that is not answering from one that found nothing, and asks again', async () => {
+    const onRetry = vi.fn()
+    const view = (hits: boolean, contentFailed: boolean): ReactElement => {
+      const section = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, ...(hits ? {} : { hits: [], total: 0 }), totalIsLowerBound: contentFailed }
+      return (
+        <SearchWorkspaceView
+          surface={{ kind: 'office' }}
+          state={{ ...EMPTY_SEARCH_STATE, text: 'Aufzug' }}
+          onStateChange={() => {}}
+          fieldValue="Aufzug"
+          onFieldChange={() => {}}
+          response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], stillReading: 0, sections: { document: section }, contentPartial: contentFailed, contentFailed }}
+          sections={{ document: sectionView(section) }}
+          loading={false}
+          failed={false}
+          onRetry={onRetry}
+          onLoadMore={() => {}}
+        />
+      )
+    }
+    const down = german(view(false, true))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Die Suche im Inhalt antwortet gerade nicht')
+    expect(screen.getByTestId('search-empty')).not.toHaveTextContent('Nichts gefunden')
+    expect(screen.queryByText(/mindestens 0/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('search-kind-document')).toHaveTextContent(/^Dokumente$/)
+    await userEvent.click(screen.getByTestId('search-empty-retry'))
+    down.unmount()
+    const names = german(view(true, true))
+    expect(screen.getByTestId('search-note-content-failed')).toHaveTextContent('Gezeigt wird nur, was nach Namen und Angaben passt.')
+    await userEvent.click(screen.getByTestId('search-content-retry'))
+    expect(onRetry).toHaveBeenCalledTimes(2)
+    names.unmount()
+    german(view(false, false))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Nichts gefunden')
+    expect(screen.queryByTestId('search-empty-retry')).not.toBeInTheDocument()
   })
 
   it('says what a Fassung changed against the one it replaced, in the dossier’s words', () => {

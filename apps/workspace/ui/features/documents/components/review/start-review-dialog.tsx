@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
+import { DateInput, everyFieldReads } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
@@ -51,6 +52,8 @@ export function StartReviewDialog({
   const [assignees] = useDocumentAssignees(documentId, open)
   const [people, setPeople] = useState<RoundPerson[]>([])
   const [query, setQuery] = useState('')
+  const dueId = useId()
+  const due = useRef<HTMLDivElement>(null)
   const [dueOn, setDueOn] = useState('')
   const [note, setNote] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
@@ -87,6 +90,7 @@ export function StartReviewDialog({
   const remove = (personId: string) => setPeople((current) => current.filter((person) => person.personId !== personId))
 
   const submit = async () => {
+    if (!everyFieldReads(due.current)) return
     setState('sending')
     const input: ReviewPersonInput[] = people.map(({ personId, role, label }) => ({ personId, role, label }))
     try {
@@ -191,17 +195,12 @@ export function StartReviewDialog({
           ))}
         </ul>
         <div className="flex gap-3">
-          <label className="w-36 shrink-0">
-            <span className="text-muted-foreground text-xs font-medium">{t('review.start.due')}</span>
-            <Input
-              type="date"
-              value={dueOn}
-              min={localCalendarDay()}
-              onChange={(event) => setDueOn(event.target.value)}
-              className="mt-1.5"
-              data-testid="start-review-due"
-            />
-          </label>
+          <div ref={due} className="w-36 shrink-0">
+            <label htmlFor={dueId} className="text-muted-foreground block text-xs font-medium">
+              {t('review.start.due')}
+            </label>
+            <DateInput id={dueId} value={dueOn} year="next" min={localCalendarDay()} onChange={setDueOn} className="mt-1.5" data-testid="start-review-due" />
+          </div>
           <label className="min-w-0 flex-1">
             <span className="text-muted-foreground text-xs font-medium">{t('review.start.note')}</span>
             <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} className="mt-1.5" data-testid="start-review-note" />

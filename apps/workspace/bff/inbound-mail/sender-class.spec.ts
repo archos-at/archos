@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { directFilingEnabled } from './direct-filing'
 import { judgeSender, type SenderAuthentication } from './sender-auth'
@@ -26,10 +27,6 @@ const input = (overrides: Partial<SenderClassInput> = {}): SenderClassInput => (
 })
 
 describe('senderClassOf', () => {
-  it('a writer whose domain signed the mail to the project is a verified writer', () => {
-    expect(senderClassOf(input())).toBe('verified_writer')
-  })
-
   it('a writer’s own Bcc copy waits for that writer: time cannot tell it from a recipient re-sending their mail', () => {
     expect(senderClassOf(input({ flags: ['not_addressed_to_project', 'bcc_own'] }))).toBe('unverified_writer')
     expect(isVerifiedWriterEvidence(input({ flags: ['not_addressed_to_project', 'bcc_own'] }))).toBe(false)

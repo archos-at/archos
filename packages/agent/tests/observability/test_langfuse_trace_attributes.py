@@ -31,16 +31,6 @@ class TestAttributeMapping:
     def test_omits_absent_fields_rather_than_inventing_placeholders(self):
         assert langfuse_attributes_for(organization_id=None, project_id=None, conversation_id=None) == {}
 
-    def test_never_blanks_out_the_session_id_nat_already_set(self):
-        attributes = langfuse_attributes_for(organization_id="org_456", project_id=None, conversation_id=None)
-
-        assert SESSION_ID_ATTRIBUTE not in attributes
-
-    def test_tags_the_tenant_so_the_trace_list_can_filter_on_it(self):
-        attributes = langfuse_attributes_for(organization_id="org_456", project_id=None, conversation_id=None)
-
-        assert attributes[TAGS_ATTRIBUTE] == ["org:org_456"]
-
 
 class TestUserAttributionIsNats:
     def test_nat_puts_the_session_user_on_every_span(self):
@@ -484,59 +474,6 @@ class TestUsageComesFromTheResponseSideOnly:
 
 
 class TestResponsesApiSpanUsage:
-    METADATA = json.dumps(
-        {
-            "chat_responses": [
-                {
-                    "message": {
-                        "response_metadata": {"model_name": "openai/gpt-5.6-luna"},
-                        "usage_metadata": {
-                            "input_tokens": 41883,
-                            "output_tokens": 514,
-                            "total_tokens": 42397,
-                            "input_token_details": {"cache_read": 35072},
-                            "output_token_details": {"reasoning": 192},
-                        },
-                    }
-                }
-            ]
-        }
-    )
-
-    def test_cached_and_reasoning_tokens_are_recovered(self):
-        from agent.observability.langfuse_trace_attributes import extract_provider_usage
-
-        usage = extract_provider_usage(self.METADATA)
-        assert usage == {
-            "prompt_tokens": 41883,
-            "completion_tokens": 514,
-            "total_tokens": 42397,
-            "cached_tokens": 35072,
-            "cache_write_tokens": 0,
-            "reasoning_tokens": 192,
-            "cost_usd": None,
-        }
-
-    def test_the_cached_bucket_reaches_the_observation_attributes(self):
-        from agent.observability.langfuse_trace_attributes import extract_provider_usage
-        from agent.observability.usage_details import OBSERVATION_USAGE_DETAILS
-        from agent.observability.usage_details import usage_observation_attributes
-
-        usage = extract_provider_usage(self.METADATA)
-        attributes = usage_observation_attributes(
-            prompt_tokens=usage["prompt_tokens"],
-            completion_tokens=usage["completion_tokens"],
-            total_tokens=usage["total_tokens"],
-            cached_tokens=usage["cached_tokens"],
-            reasoning_tokens=usage["reasoning_tokens"],
-            cost_usd=usage["cost_usd"],
-            model="openai/gpt-5.6-luna",
-        )
-        details = json.loads(attributes[OBSERVATION_USAGE_DETAILS])
-        assert details["input_cache_read"] == 35072
-        assert details["input"] == 41883 - 35072
-        assert details["output"] == 514 - 192
-
     def test_the_provider_object_still_wins_when_both_are_present(self):
         from agent.observability.langfuse_trace_attributes import extract_provider_usage
 

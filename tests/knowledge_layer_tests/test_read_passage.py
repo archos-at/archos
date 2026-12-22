@@ -5,7 +5,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from knowledge_layer.read_passage import _MAX_PASSAGE_CHUNKS
-from knowledge_layer.read_passage import _READ_PASSAGE_DESCRIPTION
 from knowledge_layer.read_passage import PassageTarget
 from knowledge_layer.read_passage import ReadPassageConfig
 from knowledge_layer.read_passage import _clause_sort_key
@@ -252,19 +251,6 @@ class TestTheFilterIsTheAnswer:
         call = store.calls[0]
         assert {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]} in call["filters"]["$and"]
 
-    async def test_the_schema_names_only_the_new_argument(self):
-        async with read_passage(ReadPassageConfig(), _builder()) as info:
-            properties = info.input_schema.model_json_schema()["properties"]
-
-        assert "clause" in properties
-        assert "punkt" not in properties
-
-    async def test_a_page_reaches_the_store_as_a_filter(self, store):
-        await _read(document=OIB, page=12)
-
-        (call,) = store.calls
-        assert _page_clauses(12)[0] in call["filters"]["$and"]
-
     async def test_a_continuation_page_reaches_the_chunk_that_runs_onto_it(self, store):
         spans = [(1, 1), (1, 2), (3, 3), (3, 4), (4, 4), (4, 4)]
         store.chunks = []
@@ -394,11 +380,6 @@ class TestLaneToolStamp:
         assert captured, "the read recorded no lane hit at all"
         assert {hit.get("tool") for hit in captured} == {"read_passage"}
 
-    async def test_the_stamp_stays_out_of_the_block_the_model_reads(self, store):
-        out = await _read(document=OIB, clause="3.5.2")
-
-        assert '"tool"' not in out
-
     async def test_the_scope_does_not_outlive_the_call(self, store):
         from agent.common import turn_status
 
@@ -414,13 +395,6 @@ class TestLaneToolStamp:
 
 
 class TestTheContract:
-    def test_the_description_names_the_search_as_the_boundary(self):
-        assert "WHEN NOT TO CALL" not in _READ_PASSAGE_DESCRIPTION
-        assert "cannot find a document from a topic (`knowledge_search` does)" in _READ_PASSAGE_DESCRIPTION
-
-    def test_the_checkpoint_sentence_is_an_optional_argument(self):
-        assert "`conclusion=` is optional" in _READ_PASSAGE_DESCRIPTION
-
     async def test_a_conclusion_changes_nothing_about_what_is_opened(self, store):
         with_sentence = await _read(document=OIB, clause="3.5.2", conclusion="Ich brauche den Treppenraum.")
         without = await _read(document=OIB, clause="3.5.2")

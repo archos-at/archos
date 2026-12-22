@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { decidedRun, fallsBackToRoom, keptRun } from './count-run'
 import type { ShownHit, SymbolCount } from './sheet-pointing'

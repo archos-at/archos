@@ -1820,7 +1820,6 @@ export const files: typeof en.files = {
         you: '{name} (Sie)',
         dueOn: 'Frist',
         peopleFailed: 'Die Personen konnten nicht geladen werden.',
-        date: { day: 'TT', month: 'MM', year: 'JJJJ' },
       },
       status: { open: 'Offen', resolved: 'Erledigt', dismissed: 'Verworfen' },
       closed: '{status} von {name} am {date}',

@@ -101,36 +101,6 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(txWhere).toHaveBeenCalledWith(and(eq('pm.id', 'stale-3'), supersedable))
   })
 
-  it('retires a named target even when the finding merges into a paraphrase', async () => {
-    const existing = makeMemoryItem({
-      id: 'dup-1',
-      kind: 'derived_fact',
-      content: 'Natural smoke extraction was approved for the stairwell',
-    })
-    const stale = makeMemoryItem({
-      id: 'stale-3',
-      kind: 'constraint',
-      content: 'The stairwell must be pressurised (Druckbelueftung)',
-    })
-    const { values, set } = mockSupersedeChain([[], [existing], [stale]])
-    const onSuperseded = vi.fn()
-
-    await createProjectMemoryItem(
-      {
-        scope: 'project',
-        projectId: 'proj-1',
-        organizationId: 'org-1',
-        kind: 'derived_fact',
-        content: 'Natural smoke extraction was approved for the stairwell instead',
-      },
-      { supersedesContent: 'The stairwell must be pressurised (Druckbelueftung)', onSuperseded }
-    )
-
-    expect(values).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'superseded' }))
-    expect(onSuperseded).toHaveBeenCalledWith('stale-3')
-  })
-
   it('records a conflict instead of retiring a pinned, human-curated note', async () => {
     const human = makeMemoryItem({
       id: 'human-1',

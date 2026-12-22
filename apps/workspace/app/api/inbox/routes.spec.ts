@@ -23,7 +23,7 @@ vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(asyn
 const RESULT = { affected: 1, pending: 2 }
 vi.mock('@/lib/inbox/service', () => ({
   INBOX_LIST_LIMIT: 50,
-  listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, unread: 2 }, hasMore: true, nextCursor: 'next' })),
+  listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, news: 0, unread: 2 }, hasMore: true, nextCursor: 'next' })),
   markRead: vi.fn(async () => RESULT),
   markAllRead: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),

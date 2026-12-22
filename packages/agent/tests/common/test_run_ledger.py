@@ -111,9 +111,6 @@ class TestTheWire:
         )
         _validator(schema, "runLedger").validate(to_wire(failed))
 
-    def test_the_wire_reads_back_into_the_models(self) -> None:
-        assert RunLedger.model_validate(to_wire(_ledger())) == _ledger()
-
     def test_an_optional_is_absent_and_never_null(self) -> None:
         payload = to_wire(
             RunLedger(

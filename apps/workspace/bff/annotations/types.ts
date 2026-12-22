@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { calendarDaySchema } from '@/lib/calendar-day'
 import { MAX_MENTIONS_PER_MESSAGE } from '@/lib/limits/catalog'
 import { AGENT_KINDS, isAgentKind } from '@/lib/agent-kind'
 import {
@@ -39,9 +40,6 @@ export const MAX_ANNOTATION_BASIS = 300
 
 export const MAX_ANNOTATIONS_PER_DOCUMENT = 500
 export const MAX_REPLIES_PER_ANNOTATION = 200
-
-const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'not a calendar day')
 
 export const unit = z.number().finite().min(0).max(1)
 
@@ -112,7 +110,7 @@ export const content = {
   body: text(MAX_ANNOTATION_BODY),
   basis: text(MAX_ANNOTATION_BASIS).nullable().optional(),
   assigneeUserId: z.string().min(1).max(128).nullable().optional(),
-  dueOn: calendarDay.nullable().optional(),
+  dueOn: calendarDaySchema.nullable().optional(),
 }
 
 export const MAX_FINDING_LINK = 80

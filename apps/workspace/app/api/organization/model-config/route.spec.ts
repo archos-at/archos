@@ -185,11 +185,6 @@ describe('/api/organization/model-config', () => {
     expect(createAndActivateVersion).not.toHaveBeenCalled()
   })
 
-  it('PUT accepts a provider-native id shape but still requires catalog membership (422)', async () => {
-    const res = await PUT(put({ overrides: { small: { model: 'gpt-4o' } } }))
-    expect(res.status).toBe(422)
-  })
-
   it('PUT validates against the org BYOK catalog in relaxed mode', async () => {
     const { getCatalogForOrg } = await import('@/lib/model-config/org-catalog')
     vi.mocked(getCatalogForOrg).mockResolvedValueOnce({

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { measureResponseSchema, type TapeCount, type TapeRooms } from '@/lib/drawing-tape/wire'
 import { boundsOfBoxes, counted, hitsWithin, roomAt, toCheck, symbolAt, symbolCountOf, traceClose, traceDrag, traceShape, type ShareBox } from './sheet-pointing'

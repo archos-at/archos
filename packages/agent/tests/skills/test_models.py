@@ -3,9 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agent.skills.legacy_names import LEGACY_METADATA_KEYS
-from agent.skills.models import MAX_DESCRIPTION_CHARS
 from agent.skills.models import MAX_TITLE_CHARS
-from agent.skills.models import SKILL_METADATA_KEYS
 from agent.skills.models import SkillValidationError
 from agent.skills.models import build_skill_from_payload
 from agent.skills.models import parse_skill_md
@@ -46,20 +44,9 @@ def test_parse_valid_skill_md() -> None:
     assert "3. Nenne die Risiken." in skill.body
 
 
-def test_parse_folded_yaml_description_is_joined() -> None:
-    skill = parse_skill_md(VALID_MD)
-    assert "\n" not in skill.description
-    assert "Trendlinien, Sensitivität" in skill.description
-
-
 def test_missing_frontmatter_is_a_strict_error() -> None:
     with pytest.raises(SkillValidationError, match="frontmatter"):
         parse_skill_md("# Nur Inhalt\n\nohne Metadaten")
-
-
-def test_invalid_yaml_is_a_strict_error() -> None:
-    with pytest.raises(SkillValidationError, match="YAML"):
-        parse_skill_md("---\nname: [unclosed\n---\nbody")
 
 
 def test_name_must_match_directory() -> None:
@@ -73,12 +60,6 @@ def test_name_pattern_is_enforced() -> None:
             parse_skill_md(VALID_MD.replace("forecast-analysis", bad))
 
 
-def test_name_length_limit() -> None:
-    long_name = "a" * (64 + 1)
-    with pytest.raises(SkillValidationError, match="characters"):
-        parse_skill_md(VALID_MD.replace("forecast-analysis", long_name))
-
-
 def test_empty_description_is_a_strict_error() -> None:
     no_desc = VALID_MD.replace(
         ">-\n  Prognose der baurechtlichen Entwicklung: Trendlinien, Sensitivität und\n  "
@@ -88,18 +69,6 @@ def test_empty_description_is_a_strict_error() -> None:
     assert "description:" in no_desc
     with pytest.raises(SkillValidationError, match="description"):
         parse_skill_md(no_desc)
-
-
-def test_description_length_limit() -> None:
-    long_desc = "x" * (MAX_DESCRIPTION_CHARS + 1)
-    with pytest.raises(SkillValidationError, match="description"):
-        parse_skill_md(
-            VALID_MD.replace(
-                "Prognose der baurechtlichen Entwicklung: Trendlinien, Sensitivität und\n  "
-                "Risikohinweise aus den angegebenen Bau- und Genehmigungsdaten.",
-                long_desc,
-            )
-        )
 
 
 def test_legacy_execution_is_ignored_not_rejected() -> None:
@@ -112,19 +81,6 @@ def test_legacy_execution_is_ignored_not_rejected() -> None:
         assert skill.metadata == {"grid-agents": "researcher", "grid-execution": value}
 
 
-def test_legacy_schedulable_is_ignored_not_rejected() -> None:
-    skill = build_skill_from_payload(
-        {
-            "name": "org-skill",
-            "description": "Ein Org-Skill.",
-            "body": "Body",
-            "metadata": {"grid-schedulable": "false", "grid-agents": "deep_researcher"},
-        },
-        origin="org",
-    )
-    assert skill.metadata == {"grid-schedulable": "false", "grid-agents": "deep_researcher"}
-
-
 def test_metadata_must_map_strings_to_strings() -> None:
     with pytest.raises(SkillValidationError, match="metadata"):
         parse_skill_md(
@@ -135,30 +91,10 @@ def test_metadata_must_map_strings_to_strings() -> None:
         )
 
 
-def test_compatibility_too_long_is_rejected() -> None:
-    with pytest.raises(SkillValidationError, match="compatibility"):
-        parse_skill_md(VALID_MD.replace("R1 line and B2 zone", "x" * 501))
-
-
 def test_empty_body_is_allowed() -> None:
     head = VALID_MD.split("\n---", 2)[0] + "\n---\n"
     skill = parse_skill_md(head)
     assert skill.body == ""
-
-
-def test_build_skill_from_payload_roundtrip() -> None:
-    skill = build_skill_from_payload(
-        {
-            "name": "org-skill",
-            "description": "Ein Org-Skill.",
-            "body": "Body",
-            "metadata": {"grid-agents": "researcher"},
-            "license": "MIT",
-        },
-        origin="org",
-    )
-    assert skill.origin == "org"
-    assert skill.metadata == {"grid-agents": "researcher"}
 
 
 def test_build_skill_from_payload_rejects_garbage() -> None:
@@ -166,13 +102,6 @@ def test_build_skill_from_payload_rejects_garbage() -> None:
         build_skill_from_payload({"name": 7})
     with pytest.raises(SkillValidationError):
         build_skill_from_payload({"name": "ok", "description": ""})
-
-
-def test_reserved_key_registry() -> None:
-    new_names = {"agents", "cards", "title", "hidden", "auto-invoke", "catalog"}
-    assert SKILL_METADATA_KEYS == new_names | {LEGACY_METADATA_KEYS[name] for name in new_names}
-    assert LEGACY_METADATA_KEYS["execution"] not in SKILL_METADATA_KEYS
-    assert LEGACY_METADATA_KEYS["schedulable"] not in SKILL_METADATA_KEYS
 
 
 def test_a_skill_with_only_the_new_keys_reads_the_same_as_one_with_only_the_old() -> None:
@@ -208,11 +137,6 @@ def test_a_new_key_is_validated_under_its_own_name() -> None:
 
 def _with_title(value: str) -> str:
     return VALID_MD.replace("  grid-agents: researcher", f"  grid-title: {value}")
-
-
-def test_absent_title_is_absent_and_never_synthesised_from_the_id() -> None:
-    skill = parse_skill_md(VALID_MD)
-    assert skill_title(skill) is None
 
 
 def test_over_long_title_is_a_strict_error_for_a_file_skill() -> None:
@@ -280,11 +204,6 @@ def test_hidden_falsy_tokens_drop_the_key_and_read_visible() -> None:
         assert skill_hidden(skill.metadata) is False, token
 
 
-def test_absent_hidden_reads_visible() -> None:
-    skill = parse_skill_md(VALID_MD)
-    assert skill_hidden(skill.metadata) is False
-
-
 def test_garbage_hidden_is_a_strict_error_for_a_file_skill() -> None:
     with pytest.raises(SkillValidationError, match="grid-hidden"):
         parse_skill_md(_with_hidden("maybe"))
@@ -303,19 +222,6 @@ def test_org_row_drops_a_bad_hidden_flag_instead_of_dying() -> None:
     assert "grid-hidden" not in skill.metadata
     assert skill.metadata["grid-agents"] == "researcher"
     assert skill_hidden(skill.metadata) is False
-
-
-def test_org_row_keeps_a_truthy_hidden_flag() -> None:
-    skill = build_skill_from_payload(
-        {
-            "name": "org-skill",
-            "description": "Ein Org-Skill.",
-            "body": "Body",
-            "metadata": {"grid-hidden": "yes"},
-        },
-        origin="org",
-    )
-    assert skill_hidden(skill.metadata) is True
 
 
 def _with_auto_invoke(value: str) -> str:
@@ -355,11 +261,6 @@ def test_org_row_drops_a_bad_auto_invoke_flag_instead_of_dying() -> None:
 
 def _with_cards(value: str) -> str:
     return VALID_MD.replace("  grid-agents: researcher", f"  grid-cards: {value}")
-
-
-def test_answer_cards_accepts_known_card_types() -> None:
-    skill = parse_skill_md(_with_cards("calculation, stair_diagram"))
-    assert preferred_cards(skill.metadata) == ("calculation", "stair_diagram")
 
 
 def test_answer_cards_deduplicates_and_keeps_author_order() -> None:

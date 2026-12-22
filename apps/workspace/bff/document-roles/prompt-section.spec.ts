@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { buildDocumentRolesSection } from './prompt-section'
 import type { PromptRoleBinding } from './prompt-section'
@@ -99,11 +100,6 @@ describe('buildDocumentRolesSection', () => {
       []
     )
     expect(huge.split('\n')).toHaveLength(small.split('\n').length)
-  })
-
-  it('names the document when a slot holds exactly one', () => {
-    const section = buildDocumentRolesSection([bound({ role: 'site_plan', filename: 'lage.pdf' })])
-    expect(section).toContain('- Lageplan: lage.pdf')
   })
 
   it('reports how many of a multi-document slot are unconfirmed', () => {

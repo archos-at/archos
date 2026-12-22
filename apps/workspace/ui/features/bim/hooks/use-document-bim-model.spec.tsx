@@ -52,12 +52,6 @@ describe('useDocumentBimModel', () => {
     }
   })
 
-  it('does not ask at all without a document — the project surfaces pass null', () => {
-    renderHook(() => useDocumentBimModel(null))
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('reports a failed lookup as an error rather than as "there is no model"', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
 

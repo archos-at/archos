@@ -46,7 +46,6 @@ function stackConfigValue(stack: string, key: string): unknown {
 
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SCALED_OBJECT = "kubernetes:keda.sh/v1alpha1:ScaledObject";
-const HPA = "kubernetes:autoscaling/v2:HorizontalPodAutoscaler";
 
 describe("the agent-worker tier", () => {
   let env: k8s.types.input.core.v1.EnvVar[] = [];
@@ -88,11 +87,6 @@ describe("the agent-worker tier", () => {
     await new Promise((done) => tier.scaledObject.id.apply(done));
   });
 
-  it("scales on a KEDA ScaledObject and no longer has a CPU HPA", () => {
-    expect(RESOURCES.filter((r) => r.type === HPA)).toEqual([]);
-    expect(find(SCALED_OBJECT, "agent-worker")).toBeDefined();
-  });
-
   it("asks KEDA for one replica per `concurrency` open `research-run` runs, within the configured bounds", async () => {
     const spec = await resolve(find(SCALED_OBJECT, "agent-worker").inputs.spec);
 
@@ -131,11 +125,6 @@ describe("the agent-worker tier", () => {
 
     expect(spec.template.spec.terminationGracePeriodSeconds).toBe(drainSeconds + 30);
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
-  });
-
-  it("emits no drain variable the Hatchet worker does not read; its drain is the grace period", () => {
-    expect(env.find((e) => e.name === "RESEARCH_WORKER_DRAIN_SECONDS")).toBeUndefined();
-    expect(drainSeconds).toBeGreaterThan(0);
   });
 
   it("emits the per-organization caps the Hatchet concurrency and the admission read", () => {

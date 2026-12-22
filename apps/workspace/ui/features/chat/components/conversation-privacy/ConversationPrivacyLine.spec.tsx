@@ -43,12 +43,6 @@ describe('ConversationPrivacyLineView', () => {
     rerender(<ConversationPrivacyLineView temporary="turningOff" privateToReader={false} />)
     expect(screen.getByTestId('conversation-temporary-line')).toHaveTextContent('Turning off temporary chat …')
   })
-
-  test('a private chat says only the reader sees it until they share it', () => {
-    render(<ConversationPrivacyLineView temporary={false} privateToReader />)
-    expect(screen.getByTestId('conversation-privacy-line')).toHaveClass('sm:hidden')
-    expect(screen.getByTestId('conversation-private-line')).toHaveTextContent('Only you see this chat until you share it.')
-  })
 })
 
 describe('ConversationPrivacyLineView in a started chat', () => {

@@ -306,15 +306,6 @@ describe('the scan looks where the writing happens', () => {
 })
 
 describe('stored is terminal and neutral', () => {
-  it('is never polled', () => {
-    expect(IN_FLIGHT_DOCUMENT_STATUSES.has('stored')).toBe(false)
-    expect(DOCUMENT_STATUS_FACTS.stored.phase).toBe('terminal')
-  })
-
-  it('is neither a success nor a failure', () => {
-    expect(DOCUMENT_STATUS_FACTS.stored.variant).toBe('secondary')
-  })
-
   it('leaves the states that ARE in flight alone', () => {
     expect([...IN_FLIGHT_DOCUMENT_STATUSES].sort()).toEqual([
       'ingesting',

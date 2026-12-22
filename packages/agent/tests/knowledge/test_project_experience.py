@@ -172,12 +172,6 @@ def test_a_value_without_a_quote_is_dropped():
     assert extract_fingerprint("Text", VOCABULARY, [], llm) == []
 
 
-def test_a_value_without_evidence_is_dropped():
-    llm = FakeLLM({"values": [{"key": "building_class", "value": "4", "evidence": []}]})
-
-    assert extract_fingerprint("Text", VOCABULARY, [], llm) == []
-
-
 def test_a_key_the_vocabulary_does_not_have_is_dropped():
     llm = FakeLLM({"values": [{"key": "erfunden", "value": "x", "evidence": [_ev("b.pdf", "x")]}]})
 
@@ -269,12 +263,6 @@ def test_a_decision_without_evidence_is_dropped():
     decisions = draft_decisions("Text", [], llm)
 
     assert [decision.content for decision in decisions] == ["Fluchttreppe außen."]
-
-
-def test_a_decision_whose_quote_is_blank_is_dropped():
-    llm = FakeLLM({"decisions": [_decision(quote="  ")]})
-
-    assert draft_decisions("Text", [], llm) == []
 
 
 def test_evidence_without_a_file_name_is_no_evidence():

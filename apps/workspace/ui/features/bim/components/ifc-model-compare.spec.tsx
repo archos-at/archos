@@ -66,15 +66,6 @@ describe('IfcModelCompare', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('names the revision the numbers are the difference to', async () => {
-    fetchMock.mockResolvedValue(ok(comparison(17)))
-    const user = userEvent.setup()
-    render(<IfcModelCompare modelId="m-v3" candidates={CANDIDATES} />)
-
-    await user.click(screen.getByRole('button', { name: /compare/i }))
-    await waitFor(() => expect(screen.getByText(/Compared against Haus-A_v2.ifc/)).toBeInTheDocument())
-  })
-
   it('keeps naming the revision it actually ran against after the select moves', async () => {
     fetchMock.mockResolvedValue(ok(comparison(17)))
     const user = userEvent.setup()

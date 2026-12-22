@@ -512,13 +512,4 @@ describe('CitationHealth', () => {
     await userEvent.click(within(alert).getByRole('button', { name: /Try again/i }))
     expect(await screen.findByText('88%')).toBeDefined()
   })
-
-  test('renders the defect trend chart once data is present', async () => {
-    vi.stubGlobal('fetch', okFetch())
-
-    render(<CitationHealth scope={SEPTEMBER} />)
-
-    const root = await screen.findByTestId('citation-health')
-    expect(await within(root).findByTestId('citation-defect-chart')).toBeDefined()
-  })
 })

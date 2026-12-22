@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { countNewRevisions, groupByFolder, groupRevisionProposals, masterTarget, soleProposal } from './revision-proposals'
 import type { RevisionTarget, PlannedFile } from './folder-upload-plan'

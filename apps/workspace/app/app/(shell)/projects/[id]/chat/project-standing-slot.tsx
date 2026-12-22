@@ -12,7 +12,7 @@ export async function ProjectStandingSlot({ projectId }: { projectId: string }):
       bestEffort('project starters', () => getProjectStarters(session, projectId)),
       bestEffort('project standing', () => getProjectStanding(session, projectId)),
     ])
-    if (starters && !standing?.yourPoints) return <ProjectStarters starters={starters} />
+    if (starters && !standing?.yourPoints) return <ProjectStarters projectId={projectId} starters={starters} />
     return standing && <ProjectStanding standing={standing} />
   })
 }

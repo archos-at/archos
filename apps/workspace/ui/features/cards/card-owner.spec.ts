@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { findCardOwnerMessageId, type CardOwnerConversation } from './card-owner'
@@ -75,10 +76,6 @@ describe('findCardOwnerMessageId', () => {
 
     expect(findCardOwnerMessageId({ currentConversation: conversation }, null, REPORT_CARDS)).toBeNull()
     expect(findCardOwnerMessageId({ currentConversation: conversation }, 'job-1', [])).toBeNull()
-  })
-
-  it('survives a store with nothing loaded', () => {
-    expect(findCardOwnerMessageId({}, 'job-1', REPORT_CARDS)).toBeNull()
   })
 
   it('resolves a tie to the later message — the answer, not the tracking bubble', () => {

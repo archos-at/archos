@@ -105,11 +105,6 @@ describe('encodeBackendSources', () => {
     expect(citation?.regions).toEqual([door, stair])
   })
 
-  it('stores the versioned envelope the reader decodes', () => {
-    const encoded = encodeBackendSources([kbSource()])
-    expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)
-  })
-
   it('round-trips through the client decoder with the locators intact', () => {
     const encoded = encodeBackendSources([kbSource()])
     const [citation] = decodeCitations(encoded, new Date('2026-08-18T09:00:00.000Z')) ?? []

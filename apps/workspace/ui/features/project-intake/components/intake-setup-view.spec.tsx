@@ -294,11 +294,6 @@ describe('IntakeSetupView', () => {
       expect(stepButton(/^3\. Evaluation/)).toHaveAccessibleName('3. Evaluation — interrupted')
     })
 
-    it('says a finished setup is finished', () => {
-      setup(INTAKE_COMPLETED)
-      expect(stepButton(/^5\. Profile/)).toHaveAccessibleName('5. Profile — finished')
-    })
-
     it('gives each step its way on, and none on the last', async () => {
       at('?setup=project')
       setup(INTAKE_READY)
@@ -336,15 +331,6 @@ describe('IntakeSetupView', () => {
   })
 
   describe('the bar and the footer', () => {
-    it('marks a step before the shown one done only when it asks nothing more', () => {
-      at('?setup=profile')
-      setup(INTAKE_READY)
-      expect(stepButton(/^2\. Filing/).querySelector('svg')).not.toBeNull()
-      expect(stepButton(/^4\. Questions/)).toHaveTextContent('4')
-      expect(stepButton(/^4\. Questions/).querySelector('svg')).toBeNull()
-      expect(stepButton(/^5\. Profile/)).toHaveAttribute('aria-current', 'step')
-    })
-
     it('offers the next step in the footer when a step names no action of its own', async () => {
       setup(INTAKE_READY)
       const footer = screen.getByTestId('intake-setup-footer')

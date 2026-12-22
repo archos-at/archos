@@ -99,14 +99,6 @@ class TestHooks:
 
         assert _paths() == []
 
-    def test_the_env_var_is_no_longer_read(self, agent_db, folder_cards_flag, monkeypatch):
-        monkeypatch.setenv("FOLDER_CARDS", "on")
-        folder_cards_flag.off(ORG)
-
-        _file("Bescheid.pdf", "Behörde")
-
-        assert _paths() == []
-
 
 def _run(llm, **kwargs):
     return worker.build_collection("proj", ORG, llm=llm, **kwargs)

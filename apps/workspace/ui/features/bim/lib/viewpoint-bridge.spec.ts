@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { viewpointInputSchema } from '@/lib/annotations/viewpoint-wire'
 import type { CapturedViewpoint } from './viewpoint'

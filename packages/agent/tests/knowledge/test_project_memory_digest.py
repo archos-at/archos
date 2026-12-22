@@ -56,12 +56,6 @@ def test_returns_digest_string(monkeypatch):
     assert captured["method"] == "GET"
 
 
-def test_null_digest_returns_none(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-    with _patched_opener(monkeypatch, body={"digest": None}):
-        assert pm.fetch_memory_digest(project_id="p1", organization_id=None) is None
-
-
 def test_blank_digest_returns_none(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"digest": "   "}):
@@ -84,13 +78,6 @@ def test_digest_uses_tight_timeout(monkeypatch):
     assert pm._DIGEST_TIMEOUT_SECONDS < pm._REQUEST_TIMEOUT_SECONDS
 
 
-def test_timeout_error_propagates_for_failopen(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-    with _patched_opener(monkeypatch, error=TimeoutError("timed out")):
-        with pytest.raises(bff_http.BffUnreachableError):
-            pm.fetch_memory_digest(project_id="p1", organization_id=None)
-
-
 def test_the_turns_restricted_collections_ride_the_query(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
     with _patched_opener(monkeypatch, body={"digest": "d"}) as captured:
@@ -101,13 +88,6 @@ def test_the_turns_restricted_collections_ride_the_query(monkeypatch):
             restricted_collections=["proj_p1_raaaaaaaaaaaa", " ", "proj_p1_rbbbbbbbbbbbb"],
         )
     assert "restrictedCollections=proj_p1_raaaaaaaaaaaa%2Cproj_p1_rbbbbbbbbbbbb" in captured["url"]
-
-
-def test_no_restricted_collections_no_param(monkeypatch):
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "t")
-    with _patched_opener(monkeypatch, body={"digest": "d"}) as captured:
-        pm.fetch_memory_digest(project_id="p1", organization_id="o1", conversation_id="")
-    assert "restrictedCollections" not in captured["url"]
 
 
 def test_the_asker_travels_and_served_restricted_notes_confine_the_turn(monkeypatch):

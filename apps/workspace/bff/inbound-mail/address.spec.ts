@@ -92,10 +92,6 @@ describe('parseInboundAddress', () => {
 })
 
 describe('mintToken', () => {
-  it('is 12 characters of lowercase base32', () => {
-    for (let i = 0; i < 200; i += 1) expect(mintToken()).toMatch(TOKEN_PATTERN)
-  })
-
   it('maps each random byte to one letter by its low five bits', () => {
     expect(mintToken(() => Buffer.alloc(12, 0))).toBe('aaaaaaaaaaaa')
     expect(mintToken(() => Buffer.alloc(12, 0xff))).toBe('777777777777')

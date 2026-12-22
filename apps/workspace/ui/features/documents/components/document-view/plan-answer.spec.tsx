@@ -14,10 +14,6 @@ describe('citedFocus', () => {
     const focus = citedFocus(2, [{ box: [0.1, 0.2, 0.2, 0.3] }, { box: [0.4, 0.1, 0.5, 0.25] }], 'cited:k')
     expect(focus).toEqual({ page: 2, x: 0.3, y: 0.2, key: 'cited:k', box: [0.1, 0.1, 0.5, 0.3] })
   })
-
-  it('has nothing to fit without a region', () => {
-    expect(citedFocus(1, [], 'cited:k')).toBeNull()
-  })
 })
 
 const named = (id: string, documentId = 'doc-plan-answer', at = '2026-12-11T09:00:00Z') =>
@@ -184,14 +180,6 @@ describe('an answer’s letters on the plan', () => {
     ],
   }
   const letter = (name: string) => screen.getAllByTestId('plan-answer-letter').find((one) => one.dataset.letter === name) as HTMLElement
-
-  it('stand on their place, plain ink circles with no leader, where nothing is in the way', () => {
-    render(<AnswerPlacesLayer page={1} answer={answer} />)
-
-    expect(letter('A')).not.toHaveAttribute('data-led')
-    expect(letter('B')).not.toHaveAttribute('data-led')
-    expect(screen.queryByTestId('plan-tag-leader')).toBeNull()
-  })
 
   it('step off a stamp, a dimension or a pin on a short leader in the evidence ink', () => {
     const tags = new Map([

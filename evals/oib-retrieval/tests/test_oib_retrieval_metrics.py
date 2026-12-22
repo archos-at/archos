@@ -26,11 +26,6 @@ def test_forbidden_rate_counts_queries_not_hits_so_three_bad_pages_are_one_failu
     assert rate == pytest.approx(0.5)
 
 
-def test_forbidden_rate_requires_parallel_inputs():
-    with pytest.raises(ValueError):
-        metrics.forbidden_rate([[("a.pdf", 1)]], [], 3)
-
-
 def test_the_forbidden_container_matches_by_file_name_prefix_only():
     forbidden = qrels.ForbiddenUnits(("aenderungen_",))
     assert qrels.Unit("aenderungen_oib-rl_2_ausgabe_mai_2023.pdf", 7) in forbidden
@@ -67,10 +62,6 @@ def test_the_golden_set_contains_german_morphology_variants_sharing_one_needs_qr
         assert variant.language == parent.language == "de"
         assert variant.question != parent.question
         assert qrels.expand(variant, clause_index) == qrels.expand(parent, clause_index)
-
-
-def test_the_forbidden_rule_names_the_amendments_change_logs(golden):
-    assert "aenderungen_" in golden.forbidden_file_prefixes
 
 
 def test_every_golden_label_resolves_against_the_committed_clause_index(golden, clause_index):

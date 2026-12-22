@@ -1,6 +1,6 @@
 {
   "files": {
-    "packages/agent/src/agent/common/wire_v2.py": 819,
+    "packages/agent/src/agent/common/wire_v2.py": 790,
     "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {
@@ -37,9 +37,9 @@
     "packages/agent/src/agent/cards/register.py::emit_card": 85,
     "packages/agent/src/agent/common/citation_events.py::build_turn_events": 96,
     "packages/agent/src/agent/core/conversation_register.py::_turn_runner": 61,
-    "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 110,
+    "packages/agent/src/agent/knowledge/inventory.py::render_inventory_block": 107,
     "packages/agent/src/agent/knowledge/norm_store.py::NormRegistryStore.put": 62,
-    "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 93,
+    "packages/agent/src/agent/observability/otel_header_redaction_exporter.py::otelcollector_redaction_telemetry_exporter": 92,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_approach.py::clear_approach": 66,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_balustrade.py::balustrade_check": 142,
     "packages/ifc-spatial-py/src/ifc_spatial/accessibility_fall.py::_fall_through": 70,
@@ -75,7 +75,7 @@
     "packages/knowledge-layer/src/knowledge_layer/browse/rows.py::select_files": 66,
     "packages/knowledge-layer/src/knowledge_layer/estate/grep.py::_candidates": 72,
     "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py::read_passage": 207,
-    "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 63,
+    "packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py::resolve_cross_encoder": 62,
     "packages/knowledge-layer/src/knowledge_layer/vector_store/rebuild.py::copy_collection": 66,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document": 72,
     "packages/ris-adapter/src/ris_adapter/register.py::ris_fetch_document._ris_fetch_document": 61,

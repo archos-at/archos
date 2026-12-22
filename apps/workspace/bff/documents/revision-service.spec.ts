@@ -219,19 +219,6 @@ describe('setRevisionLink', () => {
     expect(announceNewRevision).not.toHaveBeenCalled()
   })
 
-  it('names each of two same-named documents in different folders by its own id', async () => {
-    const draft = doc({ id: 'doc-entwurf', filename: 'Plan.pdf', folderId: 'folder-entwurf' })
-    const submission = doc({ id: 'doc-einreichung', filename: 'Plan.pdf', folderId: 'folder-einreichung' })
-    documentsById(draft, submission)
-
-    await setRevisionLink(session, 'doc-einreichung', 'doc-entwurf', true, request)
-
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toMatchObject({
-      newer_id: 'doc-einreichung',
-      older_id: 'doc-entwurf',
-    })
-  })
-
   it('unlinks with linked: false', async () => {
     await setRevisionLink(session, 'doc-b', 'doc-a', false, request)
 

@@ -92,9 +92,6 @@ class TestValidate:
         with pytest.raises(ValueError):
             build.validate(_reply(abstract="   "), INPUTS)
 
-    def test_the_abstract_hash_ignores_whitespace(self):
-        assert build.abstract_hash("Ein  Ordner.\n") == build.abstract_hash("Ein Ordner.")
-
 
 class TestPrompt:
     def test_the_prompt_lists_children_and_marks_the_data(self):

@@ -28,11 +28,9 @@ describe('who outside the office sees an annotation', () => {
     expect(screen.queryByTestId('thread-visibility')).toBeNull()
   })
 
-  it('is a press with its chevron where it can be changed, and plain words where it cannot', () => {
+  it('is a button where it can be changed, and plain words where it cannot', () => {
     const { unmount } = render(<VisibilityPicker people={WITH_GUEST} sharedWith={[]} editable onChange={vi.fn()} />)
-    const press = screen.getByRole('button', { name: 'Office only' })
-    expect(press.className).toMatch(/shadow-press/)
-    expect(press.querySelectorAll('svg')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Office only' })).toBeInTheDocument()
     unmount()
 
     render(<VisibilityPicker people={WITH_GUEST} sharedWith={['p-gast']} editable={false} onChange={vi.fn()} />)

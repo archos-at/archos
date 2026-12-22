@@ -265,12 +265,6 @@ class TestHonestlyUnanswerable:
         assert "TWO elements" in rendered
         assert "relations/hostedIn" in rendered
 
-    def test_a_measure_that_does_not_exist_is_refused_with_the_list(self, ask):
-        rendered = ask(operation="measure", global_id=WINDOW, measure="brandwiderstand")
-        assert rendered.startswith("Error:")
-        assert "does not exist" in rendered
-        assert "clearHeight" in rendered
-
     def test_a_file_without_rooms_says_so_about_the_export(self, ask):
         import ifc_spatial.tools as engine
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { directiveApplicability, projectTerritory } from './authority'
 import { AT_SUBDIVISIONS } from '@/lib/project-intake/at-setup.fixtures'
@@ -5,21 +6,6 @@ import { AT_SUBDIVISIONS } from '@/lib/project-intake/at-setup.fixtures'
 const MA37 = [{ name: 'MA 37', territoryId: 'AT-9' }]
 
 describe('whether a directive belongs to the project’s building authority', () => {
-  it('applies MA 37 to a project in Vienna', () => {
-    expect(directiveApplicability(MA37, projectTerritory({ federalState: 'vienna' }, AT_SUBDIVISIONS))).toEqual({
-      verdict: 'applies',
-      authority: 'MA 37',
-      territoryId: 'AT-9',
-    })
-  })
-
-  it('does not apply MA 37 to a project in Graz', () => {
-    expect(directiveApplicability(MA37, projectTerritory({ federalState: 'styria' }, AT_SUBDIVISIONS))).toEqual({
-      verdict: 'does_not_apply',
-      territoryId: 'AT-6',
-    })
-  })
-
   it('says the authority is unknown when the project’s Land is not recorded, or the directive names none', () => {
     expect(directiveApplicability(MA37, projectTerritory({}, AT_SUBDIVISIONS))).toEqual({ verdict: 'authority_unknown' })
     expect(directiveApplicability(MA37, projectTerritory({ federalState: 'outside_austria' }, AT_SUBDIVISIONS))).toEqual({

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { onRevisionCompareRequest, requestRevisionCompare, type RevisionCompareRequest } from './compare-request'
 

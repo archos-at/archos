@@ -1,3 +1,4 @@
+// @vitest-environment node
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PLATFORM_ROLE } from './tenant-context'

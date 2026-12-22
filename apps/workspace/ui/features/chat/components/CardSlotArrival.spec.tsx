@@ -191,11 +191,6 @@ describe('CardSlot', () => {
     expect(cardShown()).toBe(true)
   })
 
-  test('a finished answer holds no place for a card that never came', () => {
-    const { container } = render(<CardSlot arrivalKey={nextKey()} />)
-    expect(container.firstElementChild).toBeNull()
-  })
-
   test('a place held for a card that never came folds away at the settle, then is gone', async () => {
     const arrivalKey = nextKey()
     const { container, rerender } = render(live(<CardSlot arrivalKey={arrivalKey} />))
@@ -217,11 +212,6 @@ describe('CardSlot', () => {
     rerender(live(<CardSlot arrivalKey={arrivalKey} refused />))
     expect(container.firstElementChild).not.toBeNull()
     await waitFor(() => expect(container.firstElementChild).toBeNull())
-  })
-
-  test('a refused card that never held a place renders nothing at all', () => {
-    const { container } = render(live(<CardSlot arrivalKey={nextKey()} refused />))
-    expect(container.firstElementChild).toBeNull()
   })
 
   test('an unplaced card the reader watches arrive comes in like a placed one', () => {

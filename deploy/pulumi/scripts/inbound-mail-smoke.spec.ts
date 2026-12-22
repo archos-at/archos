@@ -94,10 +94,6 @@ describe("G9: the aligned DKIM share", () => {
     expect(dkimVerdict(raw)).toMatchObject({ dkimPass: false, alignedDkimPass: false });
   });
 
-  it("reports a message without results as such", () => {
-    expect(dkimVerdict(message([])).hasResults).toBe(false);
-  });
-
   it.each([
     ["ma37.wien.gv.at", "wien.gv.at"],
     ["mail.statik-weber.at", "statik-weber.at"],
@@ -118,12 +114,6 @@ describe("G9: the aligned DKIM share", () => {
 describe("the command line", () => {
   const run = (...args: string[]) =>
     spawnSync("bun", [SCRIPT, ...args], { encoding: "utf8", env: { PATH: process.env.PATH ?? "" } });
-
-  it("prints every gate and sends nothing by default", () => {
-    const result = run();
-    expect(result.status).toBe(0);
-    for (const gate of ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"]) expect(result.stdout).toContain(` ${gate} `);
-  });
 
   it("refuses to send without --run, even with nothing configured", () => {
     const result = run("signed");

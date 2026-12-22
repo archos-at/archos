@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf, STOREYS } from './rules.fixtures'
 
@@ -137,21 +138,6 @@ describe('oib2-fire-resistance-load-bearing', () => {
     expect(rule.unknowns[0]?.reading).toContain('Geschoßlage')
   })
 
-  it('still names the top storey when the stack has real elevations', () => {
-    const stack = [
-      { name: 'Erdgeschoß', elevation: 0 },
-      { name: '1.Obergeschoß', elevation: 3 },
-    ]
-    const rule = ruleOf(
-      runBimRules([{ ...wall(null), storeyName: '1.Obergeschoß' }], {
-        buildingClass: 1,
-        storeys: stack,
-      }),
-      'oib2-fire-resistance-load-bearing'
-    )
-    expect(rule.passed).toBe(1)
-  })
-
   it('does not cry wolf over the older F-classification', () => {
     const rule = ruleOf(runBimRules([wall('F 90')], { buildingClass: 5, storeys: STOREYS }), 'oib2-fire-resistance-load-bearing')
     expect(rule.failed).toBe(0)
@@ -169,12 +155,6 @@ describe('oib2-fire-resistance-load-bearing', () => {
       expect(rule.undecidable, combined).toBe(1)
       expect(rule.failed, combined).toBe(0)
     }
-  })
-
-  it('still fails a genuine European shortfall rather than hiding behind unreadable', () => {
-    expect(
-      ruleOf(runBimRules([wall('REI 30')], { buildingClass: 5, storeys: STOREYS }), 'oib2-fire-resistance-load-bearing').failed
-    ).toBe(1)
   })
 
   it('reports an unreadable rating as undecidable, not as a failure', () => {

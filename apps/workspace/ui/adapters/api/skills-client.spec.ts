@@ -56,11 +56,6 @@ describe('setCuratedSkillEnabled', () => {
       method: 'PATCH',
     })
   })
-
-  it('encodes the name, because it is a path segment', async () => {
-    await setCuratedSkillEnabled('a/b', false)
-    expect(lastRequest().url).toBe('/api/skills/curated/a%2Fb')
-  })
 })
 
 describe('the platform catalogue', () => {

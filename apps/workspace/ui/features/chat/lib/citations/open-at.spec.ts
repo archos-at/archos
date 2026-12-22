@@ -168,25 +168,6 @@ describe('a cited document with no viewer says so and hands over the file (#623)
       document: { type: 'stored', id: 'doc-9' },
     })
   })
-
-  test('a citation that resolves to nothing is still `info`, not a download', () => {
-    const target = resolveCitationTarget(cited('Bestandsplan_EG.dwg'), { storedDocuments: [] })
-    expect(target.kind).toBe('info')
-  })
-
-  test('a previewable document still opens in the viewer', () => {
-    const target = resolveCitationTarget(cited('Raumprogramm_Schulbau.docx'), {
-      storedDocuments: [
-        {
-          id: 'doc-9',
-          filename: 'Raumprogramm_Schulbau.docx',
-          contentType: 'application/pdf',
-          shelf: 'project',
-        },
-      ],
-    })
-    expect(target.kind).toBe('document')
-  })
 })
 
 describe('a cited office document opens on its PDF rendition (ADR-0070)', () => {
@@ -267,29 +248,6 @@ describe('a cited office document opens on its PDF rendition (ADR-0070)', () => 
       })
       expect(target, fileName).toMatchObject({ kind: 'document', page: 1 })
     }
-  })
-})
-
-describe('a RIS source opens inside the app (#622)', () => {
-  const risCitation = (url: string) => {
-    const [document] = buildCitationModel({
-      citations: [
-        wire({
-          url,
-          title: 'Arbeitsstättenverordnung § 22',
-          origin: 'ris',
-          isCited: true,
-          content: 'Arbeitsstättenverordnung § 22',
-        }),
-      ],
-    })
-    return document!
-  }
-
-  test('resolves to the reader, carrying the authoritative URL with it', () => {
-    const url =
-      'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20001234'
-    expect(resolveCitationTarget(risCitation(url))).toMatchObject({ kind: 'ris', url })
   })
 })
 

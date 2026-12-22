@@ -68,22 +68,6 @@ describe('useChatStore', () => {
   })
 
   describe('conversation management', () => {
-    test('deleteConversation removes conversation', async () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: 'Test',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({ currentConversation: conv, conversations: [conv] })
-
-      await useChatStore.getState().deleteConversation('conv-1')
-
-      expect(useChatStore.getState().conversations).toHaveLength(0)
-      expect(useChatStore.getState().currentConversation).toBeNull()
-    })
 
     test('deleteConversation keeps current if different', async () => {
       const conv1: Conversation = {

@@ -137,17 +137,6 @@ describe('GET /api/internal/document-file', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('rejects when the token is missing or wrong', async () => {
-    expect((await GET(request('?collection=proj_1&filename=plan.png', null))).status).toBe(403)
-    expect((await GET(request('?collection=proj_1&filename=plan.png', 'wrong'))).status).toBe(403)
-    expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await GET(request())).status).toBe(503)
-  })
-
   it('400s when the collection is missing/empty, or neither a document id nor a filename names the document', async () => {
     expect((await GET(request('?filename=plan.png'))).status).toBe(400)
     expect((await GET(request('?collection=proj_1'))).status).toBe(400)

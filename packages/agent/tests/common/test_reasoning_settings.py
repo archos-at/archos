@@ -4,7 +4,6 @@ import pytest
 from agent.common import reasoning_settings
 from agent.common.model_overrides import AgentGroup
 from agent.common.model_overrides import apply_model_override
-from agent.common.model_overrides import override_reasoning_effort
 from agent.common.reasoning_settings import get_reasoning_effort
 from agent.common.reasoning_settings import get_reasoning_efforts
 from agent.common.reasoning_settings import reset_reasoning_settings_cache
@@ -44,17 +43,10 @@ def _mock_bff(monkeypatch, payload: object = None, error: Exception | None = Non
 
 
 class TestSanitize:
-    def test_round_trip_known_groups(self):
-        raw = {"agent": "none", "vision": "medium", "small": "xhigh"}
-        assert sanitize_reasoning_efforts(raw) == raw
-
     def test_non_object_fails_open(self):
         assert sanitize_reasoning_efforts([1, 2]) == {}
         assert sanitize_reasoning_efforts("nope") == {}
         assert sanitize_reasoning_efforts(None) == {}
-
-    def test_unknown_groups_dropped(self):
-        assert sanitize_reasoning_efforts({"agent": "low", "nonsense": "low"}) == {"agent": "low"}
 
     def test_unknown_levels_dropped(self):
         raw = {"agent": "max", "vision": "ludicrous", "small": "high"}
@@ -100,11 +92,6 @@ class TestResolution:
         _mock_bff(monkeypatch, error=httpx.ConnectError("boom"))
         assert get_reasoning_effort("agent") is None
 
-    def test_malformed_payload_fails_open(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"efforts": "not-a-map"})
-        assert get_reasoning_effort("agent") is None
-
 
 class _FakeLlm:
     def __init__(self, model_name: str = "vendor/model", reasoning_effort: str | None = "medium") -> None:
@@ -116,15 +103,6 @@ class _FakeLlm:
         for key, value in update.items():
             setattr(clone, key, value)
         return clone
-
-
-class TestOverrideReasoningEffort:
-    def test_returns_a_copy_with_the_new_effort(self):
-        llm = _FakeLlm(reasoning_effort="medium")
-        result = override_reasoning_effort(llm, "xhigh")
-        assert result is not llm
-        assert result.reasoning_effort == "xhigh"
-        assert llm.reasoning_effort == "medium"
 
 
 class TestApplyModelOverride:

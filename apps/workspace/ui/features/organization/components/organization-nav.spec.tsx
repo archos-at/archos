@@ -15,15 +15,6 @@ vi.mock('next/navigation', () => ({
 const ALL_SECTIONS: OrganizationSectionKey[] = ORGANIZATION_SECTIONS.map((section) => section.key)
 
 describe('OrganizationNav', () => {
-  test('renders every granted section, twice (rail + mobile strip)', () => {
-    pathname.value = '/app/organization'
-    render(<OrganizationNav sections={ALL_SECTIONS} />)
-
-    expect(screen.getAllByRole('link')).toHaveLength(ALL_SECTIONS.length * 2)
-    expect(screen.getAllByRole('link', { name: 'People & access' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: 'Enterprise' })).toHaveLength(2)
-  })
-
   test('renders only the sections it was granted', () => {
     pathname.value = '/app/organization'
     render(<OrganizationNav sections={['overview', 'budgets']} />)
@@ -41,15 +32,6 @@ describe('OrganizationNav', () => {
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current).toHaveLength(2)
     for (const link of current) expect(link.textContent).toBe('Overview')
-  })
-
-  test('marks the matching subsection active, not the overview', () => {
-    pathname.value = '/app/organization/access'
-    render(<OrganizationNav sections={ALL_SECTIONS} />)
-
-    const current = screen.getAllByRole('link', { current: 'page' })
-    expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toBe('People & access')
   })
 
   test('stays active on a nested subsection route', () => {

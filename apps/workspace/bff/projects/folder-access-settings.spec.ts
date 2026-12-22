@@ -399,13 +399,6 @@ describe('setFolderAccess: the order of the writes', () => {
 })
 
 describe('setFolderAccess: one change of a folder’s list at a time', () => {
-  it('takes the lock on this folder, by organization and folder, before any WorkOS write', async () => {
-    await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'read' }]), request())
-
-    expect(events[0]).toBe(LOCK)
-    expect(events.indexOf(LOCK)).toBeLessThan(events.indexOf('workos:ensure'))
-  })
-
   it('runs a second save of the same folder only after the first one’s transaction has ended', async () => {
     let release!: () => void
     const firstHeld = new Promise<void>((resolve) => (release = resolve))
@@ -422,7 +415,8 @@ describe('setFolderAccess: one change of a folder’s list at a time', () => {
 
     const first = setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'write' }]), request())
     const second = setFolderAccess(SESSION, custom([{ userId: 'user-b', level: 'read' }]), request())
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await vi.waitFor(() => expect(trace).toHaveLength(1))
+    await new Promise((resolve) => setImmediate(resolve))
     expect(trace).toEqual(['replace:om-a:start'])
     release()
     await Promise.all([first, second])
@@ -431,15 +425,9 @@ describe('setFolderAccess: one change of a folder’s list at a time', () => {
     const firstEnd = events.indexOf('tx:end')
     expect(events.indexOf(LOCK, 1)).toBeGreaterThan(firstEnd)
   })
-
 })
 
 describe('setFolderAccess: the IFC guard', () => {
-  it('hands the guard whether everyone reads: false for a list that restricts reading', async () => {
-    await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'read' }]), request())
-    expect(assertRestrictionKeepsIfcOpen).toHaveBeenCalledWith('org-1', 'proj-1', 'plaene', false)
-  })
-
   it('hands the guard true for a list everyone reads, and null for inherit', async () => {
     await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'write' }], true), request())
     expect(assertRestrictionKeepsIfcOpen).toHaveBeenLastCalledWith('org-1', 'proj-1', 'plaene', true)

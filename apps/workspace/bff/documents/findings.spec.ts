@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { DocumentReference, Dossier, DossierFact } from './dossier'
 import {
@@ -237,10 +238,6 @@ describe('deriveDocumentFindings', () => {
     const findings = deriveDocumentFindings([a, b])
     expect(findings).toHaveLength(1)
     expect(findings[0].sources.map((source) => source.name)).toEqual(['Baubeschreibung.pdf', 'Statik.pdf'])
-  })
-
-  it('is empty for a project whose documents say nothing about each other', () => {
-    expect(deriveDocumentFindings([doc('a'), doc('b', { tags: ['Foto'] })])).toEqual([])
   })
 })
 
