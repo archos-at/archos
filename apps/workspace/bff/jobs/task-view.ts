@@ -1,5 +1,7 @@
 import 'server-only'
-import { readableBasis, sessionBasisReader, withKeptHidden } from '@/lib/tasks/basis-access'
+import type { Locale } from '@/i18n/config'
+import { AGENT_REFUSAL_LOCALE, confinementRefusal } from '@/lib/conversations/restricted-egress'
+import { readableBasis, runBasisReader, sessionBasisReader, withKeptHidden } from '@/lib/tasks/basis-access'
 import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import {
   groundingViewOf,
@@ -47,11 +49,14 @@ export async function checkedGrounding(
   session: AuthorizedSession,
   projectId: string,
   input: TaskGrounding | null | undefined,
+  locale: Locale = AGENT_REFUSAL_LOCALE,
 ): Promise<{ grounding: TaskGrounding | null; readable: Readable }> {
   const grounding = normalizeGrounding(input)
   if (!grounding) return { grounding: null, readable: new Map() }
   const readable = await readableBasis(sessionBasisReader(session, projectId), [grounding])
   requireGroundingReadable(grounding, readable, projectId)
+  const ofRun = await readableBasis(runBasisReader(session.organizationId, session.userId, projectId), [grounding])
+  if ([...readable.keys()].some((id) => !ofRun.has(id))) throw confinementRefusal('taskBasis', locale)
   return { grounding, readable }
 }
 
@@ -60,8 +65,9 @@ export async function editedGrounding(
   projectId: string,
   input: TaskGrounding | null | undefined,
   stored: TaskGrounding | null | undefined,
+  locale?: Locale,
 ): Promise<TaskGrounding | null> {
-  const { grounding } = await checkedGrounding(session, projectId, input)
+  const { grounding } = await checkedGrounding(session, projectId, input, locale)
   return withKeptHidden(sessionBasisReader(session, projectId), grounding, stored)
 }
 

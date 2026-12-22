@@ -103,7 +103,7 @@ vi.mock('@/lib/tasks/basis-access', () => ({
   readableBasis: vi.fn(async () => new Map()),
   withKeptHidden: vi.fn(async (_reader: unknown, edited: unknown) => edited),
   sessionBasisReader: vi.fn((_session: unknown, projectId: string) => ({ projectId })),
-  memberBasisReader: vi.fn((_organizationId: string, userId: string, projectId: string) => ({ userId, projectId })),
+  runBasisReader: vi.fn((_organizationId: string, userId: string, projectId: string) => ({ userId, projectId })),
 }))
 
 const captureServer = vi.hoisted(() => vi.fn(() => true))
@@ -261,6 +261,17 @@ describe('createJob', () => {
     expect(repository.insertDefinition).toHaveBeenCalledWith(
       expect.objectContaining({ trigger: 'manual', enabled: true, scheduleCron: null, nextRunAt: null })
     )
+  })
+
+  it('refuses a basis file not every member may read: the run cannot read it and everyone sees its result', async () => {
+    const file = { documentId: 'doc-fees', name: 'Honorar.pdf' }
+    const readable = { ...file, scope: 'project', projectId: PROJECT, folderId: 'folder-fees', current: null } as const
+    vi.mocked(readableBasis).mockResolvedValueOnce(new Map([[file.documentId, readable]])).mockResolvedValueOnce(new Map())
+
+    await expect(
+      createJob(session, PROJECT, { name: 'Honorar', prompt: 'Prüf das', grounding: { documents: [file], guidelines: [] } }, 'en'),
+    ).rejects.toMatchObject({ status: 403, details: { action: 'taskBasis' }, message: expect.stringContaining('Remove the file') })
+    expect(repository.insertDefinition).not.toHaveBeenCalled()
   })
 
   it('needs project:skills:manage as well to give it a recurring trigger', async () => {
@@ -525,7 +536,7 @@ describe('updateJob', () => {
     expect(view.grounding).toEqual({ documents: [], guidelines: [], hiddenDocuments: 1 })
   })
 
-  it('runs on the files the requester may read, judged for them and not for who starts it', async () => {
+  it('runs on the files every member may read, whoever starts it', async () => {
     const existing = definitionRow({ requesterUserId: 'user_owner' })
     const grounding = { documents: [{ documentId: 'doc-fees', name: 'Honorar.pdf' }], guidelines: [] }
     await fireJob({ ...existing, plan: { ...existing.plan, grounding } }, 'manual', 'user_1')

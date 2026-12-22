@@ -177,6 +177,14 @@ describe('what the agent is told', () => {
     expect(block).not.toContain('im ganzen Projekt')
   })
 
+  test('a run that may read none of its chosen files says so, also without a guideline', () => {
+    const files = { documents: grounding.documents, guidelines: [] }
+    const block = groundingBlock(snapshotOf(files, readable([])), { filesChosen: true })
+    expect(block).toContain('lies keine anderen Projektdateien')
+    expect(block).toContain('keine der gewählten ist für diesen Lauf lesbar')
+    expect(block).not.toContain(grounding.documents[0]!.name)
+  })
+
   test('a run on earlier versions says so first, and keeps the older file despite a newer one', () => {
     const read = snapshotOf(grounding, readable([[DOC_A, { name: 'Raumliste_V3.xlsx', current: version('va1', 'Index C') }]]))!
     const block = groundingBlock({ ...read, pinnedFrom: { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' } }, {

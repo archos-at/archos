@@ -5,6 +5,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
+import type { Locale } from '@/i18n/config'
 import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
 import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
 import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
@@ -112,6 +113,7 @@ export async function createJob(
   session: AuthorizedSession,
   projectId: string,
   input: CreateJobInput,
+  locale?: Locale,
 ): Promise<TaskView> {
   assertJobsFeatureOn(session)
   const scheduleCron = input.scheduleCron ?? null
@@ -125,7 +127,7 @@ export async function createJob(
     projectId,
   })
   const schedule = newSchedule({ scheduleCron, scheduleTimezone, dueAt, enabled })
-  const { grounding, readable } = await checkedGrounding(session, projectId, input.grounding)
+  const { grounding, readable } = await checkedGrounding(session, projectId, input.grounding, locale)
   const templateId = input.templateId ?? null
   const templates = await templatesFor(session.organizationId, [{ templateId }])
   const template = templateId ? templates.get(templateId) : undefined
@@ -155,6 +157,7 @@ export async function updateJob(
   projectId: string,
   jobId: string,
   patch: PatchJobInput,
+  locale?: Locale,
 ): Promise<TaskView> {
   assertJobsFeatureOn(session)
   const existing = await repository.findDefinition(jobId, session.organizationId)
@@ -185,7 +188,7 @@ export async function updateJob(
   }
 
   if (patch.grounding !== undefined) {
-    const grounding = await editedGrounding(session, projectId, patch.grounding, plan.grounding)
+    const grounding = await editedGrounding(session, projectId, patch.grounding, plan.grounding, locale)
     const { grounding: _dropped, ...rest } = plan
     plan = grounding ? { ...rest, grounding } : rest
   }

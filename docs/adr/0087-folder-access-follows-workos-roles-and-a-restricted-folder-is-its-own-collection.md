@@ -165,6 +165,10 @@ envelope is also refused on the envelope's own restricted collections:
   sits in a folder not every member may read; an Archiv entry is not checked.
   The async proxy does not forward `job/{id}/documents`, so `addRunDocument` is
   the only way a document reaches a running run.
+- a task's basis (`checkedGrounding`, `details.action` `taskBasis`): the same
+  rule by document id. A file whose folder is restricted later is left out when
+  the run starts (`runBasisReader`), and a run left with none of its chosen
+  files says so instead of reading the rest of the project.
 
 A revision task is the same door seen from a DOCUMENT: its goal (the reviewer's
 comment), its plan (the draft's text) and the filename it files are listed to

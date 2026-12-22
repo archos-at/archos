@@ -1,6 +1,6 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { clearanceOf, clearanceOfMember, computeFolderAccess, loadCustomFolderTree, type FolderClearance } from '@/lib/authz/folder-access'
+import { ANY_MEMBER, clearanceOf, computeFolderAccess, loadCustomFolderTree, type FolderClearance } from '@/lib/authz/folder-access'
 import { memberReader } from '@/lib/documents/visibility'
 import type { TaskGrounding } from './grounding'
 import { groundingDocumentIds, readableDocuments, type ReadableDocument } from './grounding-store'
@@ -22,8 +22,8 @@ export function sessionBasisReader(session: AuthorizedSession, projectId: string
   return { organizationId, userId, projectId, clearance: () => clearanceOf(session, projectId) }
 }
 
-export function memberBasisReader(organizationId: string, userId: string, projectId: string): BasisReader {
-  return { organizationId, userId, projectId, clearance: () => clearanceOfMember(organizationId, userId, projectId) }
+export function runBasisReader(organizationId: string, userId: string, projectId: string): BasisReader {
+  return { organizationId, userId, projectId, clearance: async () => ANY_MEMBER }
 }
 
 async function visibleFolders(reader: BasisReader, documents: readonly ReadableDocument[]): Promise<(folderId: string | null) => boolean> {

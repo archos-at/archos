@@ -190,7 +190,8 @@ export function groundingBlock(
   snapshot: GroundingSnapshot | null,
   { newer = [], filesChosen }: { newer?: readonly NewerVersion[]; filesChosen: boolean },
 ): string {
-  if (!snapshot || (snapshot.documents.length === 0 && snapshot.guidelines.length === 0)) return ''
+  if (!snapshot) return ''
+  if (!filesChosen && snapshot.documents.length === 0 && snapshot.guidelines.length === 0) return ''
   const newerById = new Map(newer.map((doc) => [doc.documentId, doc]))
   const files = snapshot.documents.map((doc) => {
     const version = [doc.versionLabel, doc.versionAt?.slice(0, 10)].filter(Boolean).join(', ')
@@ -221,6 +222,9 @@ export function groundingBlock(
     'Jeder Befund nennt seine Fundstelle in der Datei, aus der er stammt.',
     ...pinned,
     ...(files.length > 0 ? ['Dateien:', ...files] : []),
+    ...(filesChosen && files.length === 0
+      ? ['Dateien: keine der gewählten ist für diesen Lauf lesbar. Sage das im ersten Satz und bitte darum, sie neu zu wählen.']
+      : []),
     ...(guidelines.length > 0 ? ['Richtlinien:', ...guidelines] : ['Richtlinien: keine']),
   ].join('\n')
 }

@@ -16,7 +16,7 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { clearanceOf, loadCustomFolderTree } from '@/lib/authz/folder-access'
-import { readableBasis, sessionBasisReader, withKeptHidden } from './basis-access'
+import { readableBasis, runBasisReader, sessionBasisReader, withKeptHidden } from './basis-access'
 import type { TaskGrounding } from './grounding'
 import { readableDocuments, type ReadableDocument } from './grounding-store'
 import { findSubjectDocumentPlaces } from './repository'
@@ -67,6 +67,14 @@ describe('readableBasis', () => {
   it('keeps the file for a reader whose folder role reads the folder', async () => {
     vi.mocked(clearanceOf).mockResolvedValue({ levels: { [FEES]: 'read' }, seesEverything: false })
     expect((await readableBasis(reader(), [basis('fees')])).has('fees')).toBe(true)
+  })
+})
+
+describe('what a run may read', () => {
+  it('leaves out a file not every member may read, whatever its requester is cleared for: everyone reads the result', async () => {
+    vi.mocked(clearanceOf).mockResolvedValue({ levels: { [FEES]: 'read' }, seesEverything: true })
+    const readable = await readableBasis(runBasisReader('org_1', 'user_1', PROJECT), [basis('root', 'open', 'fees', 'shelf')])
+    expect([...readable.keys()]).toEqual(['root', 'open', 'shelf'])
   })
 })
 
