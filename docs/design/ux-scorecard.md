@@ -56,6 +56,31 @@ with each other and does not stand for a customer's.
 
 ## After, 22 December 2026
 
+### Rated afresh
+
+Two reviewers who saw neither the changes nor the old scores used the running
+app, at c0b9da25 (a working day, aspects 2 to 12) and at c6c5bfda (the first ten
+minutes of an owner and of an invited colleague). The baseline row is the daily
+user's; its first success is the first-time architect's.
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline | 3 | 5 | 5 | 5 | 5 | 4 | 4 | 6 | 5 | 7 | 4 | 5 |
+| A working day | – | 6.5 | 8 | 6 | 7.5 | 7 | 7 | 6 | 7.5 | 7.5 | 6 | 6.5 |
+| First ten minutes, owner | 6 | – | – | – | 7 | 6 | 6 | 6.5 | – | – | – | – |
+| First ten minutes, invited colleague | 4 | – | – | – | – | – | – | – | – | – | – | – |
+
+The worst that is left, lowest score first:
+
+- **Invited colleague:** is told to create a first project although the office
+  has one. The invitation names no project, the default project role cannot ask,
+  and nothing says that somebody was added.
+- **Files step of a new project:** a refused file is reported behind the window,
+  and the drop area speaks of folders only.
+- **After the files are read:** the main button leads to more than thirty fields
+  instead of the first question.
+- **Phone:** Back from a source shows the finished setup, not the answer.
+
 ### Layout shift on the local stack
 
 CLS with the processor slowed four times. „Start“ is the state before #2896.

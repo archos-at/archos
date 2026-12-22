@@ -89,6 +89,8 @@ vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: cli
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
@@ -156,6 +158,15 @@ const openTurn = (events: WireEvent[]) => {
 
 const answered = wireEvents('turn-answered.jsonl')
 const CONVERSATION = answered[0]!.conversation_id
+
+let stopSaving: () => void
+beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
 
 beforeEach(() => {
   vi.clearAllMocks()

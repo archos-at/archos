@@ -423,6 +423,8 @@ export interface DerivationOverview {
   single: WorkRow | null
 }
 
+const ASK_USER_TOOL = 'ask_user'
+
 export function derivationOverview(
   steps: readonly StoredThinkingStep[],
   cards: readonly CitedDocument[]
@@ -445,7 +447,7 @@ export function derivationOverview(
       cards.length > 0 ||
       rounds.length > 0 ||
       prefetch.size > 0 ||
-      steps.some((step) => step.kind === 'look' || step.kind === 'sources' || step.kind === 'tool'),
+      steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
     single:
       only &&
       !only.running &&

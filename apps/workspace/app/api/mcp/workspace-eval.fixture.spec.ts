@@ -125,7 +125,7 @@ function variantsOf(op: DoorOperation) {
 
 function render(): string {
   const operations = visibleOperations(agent).map((op) => {
-    const annotations = annotationsOf(op)
+    const annotations = annotationsOf(op, isMerged(op) ? visibleVariants(agent, op) : undefined)
     return {
       name: op.name,
       domain: op.domain,

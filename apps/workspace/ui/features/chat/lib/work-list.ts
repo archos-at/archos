@@ -337,14 +337,18 @@ export function operationStep(round: WorkRound): string | null {
   return steps.size === 1 && step ? step : null
 }
 
-const callSubject = (action: StoredAction): string =>
-  `${action.verb}:${action.documentId ?? action.target ?? action.shelf ?? action.mount ?? action.query ?? ''}`
+const callSubject = ({ verb, documentId, target, shelf, mount, query, pages }: StoredAction): string =>
+  JSON.stringify([verb, documentId ?? target ?? shelf ?? mount ?? null, query ?? null, pages ?? null])
 
-/** Failed calls the turn made good: a call of the same kind on the same thing came back. */
+/** Failed calls the turn made good: a later call of the same kind on the same thing came back. */
 export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {
-  const calls = steps.filter((step) => step.scope !== 'deep' && step.action)
-  const done = new Set(calls.filter((step) => step.action?.status === 'ok' && !step.action.proposed).map((step) => callSubject(step.action!)))
-  return new Set(
-    calls.filter((step) => step.action?.status === 'error' && !outcomeUnclear(step.action) && done.has(callSubject(step.action))).map((step) => step.id)
-  )
+  const recovered = new Set<string>()
+  const madeGood = new Set<string>()
+  for (const { id, scope, action } of steps.toReversed()) {
+    if (scope === 'deep' || !action) continue
+    const subject = callSubject(action)
+    if (action.status === 'ok' && !action.proposed) madeGood.add(subject)
+    else if (action.status === 'error' && !outcomeUnclear(action) && madeGood.has(subject)) recovered.add(id)
+  }
+  return recovered
 }

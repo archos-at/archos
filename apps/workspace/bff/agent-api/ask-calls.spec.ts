@@ -10,12 +10,13 @@ vi.mock('./dispatch', async (importOriginal) => ({
 }))
 vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth/pinned-session')>()),
-  stillMember: vi.fn(async () => true),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
 }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import type { AskState, AskView } from '@/lib/agent-asks/ask-wire'
-import { stillMember } from '@/lib/auth/pinned-session'
+import { membershipNow } from '@/lib/auth/pinned-session'
 import { TASKS_EXTENSION } from './ask-calls'
 import { AI_GENERATED_META } from './ai-generated-meta'
 import { callOperation, validateOperationInput } from './dispatch'
@@ -353,9 +354,20 @@ describe('listening to a task (notifications/tasks)', () => {
 
   it('delivers nothing more once the person has left the office', async () => {
     askRoutes(['working', 'completed'])
-    vi.mocked(stillMember).mockResolvedValueOnce(false)
+    vi.mocked(membershipNow).mockResolvedValueOnce('left')
     const { messages } = await listenFor([ASK_ID])
     expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working'])
+  })
+
+  it('delivers the end only once the person is known to be a member again', async () => {
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown').mockResolvedValueOnce('left')
+    const refused = await listenFor([ASK_ID])
+    expect(refused.messages.filter((m) => m.method === 'notifications/tasks')).toHaveLength(1)
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown')
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working', 'completed'])
   })
 
   it('answers a JSON-RPC error, not a bare 500, when the first read fails', async () => {

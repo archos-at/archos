@@ -166,8 +166,8 @@ export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] 
   return Object.values(op.variants).flatMap(routesOf)
 }
 
-export function annotationsOf(op: DoorOperation): ToolAnnotations {
-  if (isMerged(op)) return mergedAnnotations(op)
+export function annotationsOf(op: DoorOperation, values?: readonly string[]): ToolAnnotations {
+  if (isMerged(op)) return mergedAnnotations(op, values)
   return routeAnnotations(op)
 }
 
@@ -201,8 +201,8 @@ export function destructiveWhen(op: MergedOperation, values: readonly string[]):
   return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
 }
 
-function mergedAnnotations(op: MergedOperation): ToolAnnotations {
-  const each = variantRoutesOf(op).map(routeAnnotations)
+function mergedAnnotations(op: MergedOperation, values: readonly string[] = Object.keys(op.variants)): ToolAnnotations {
+  const each = values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes)).map(routeAnnotations)
   return {
     title: op.summary,
     readOnlyHint: each.every((annotations) => annotations.readOnlyHint),

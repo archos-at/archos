@@ -102,11 +102,33 @@ function mergedText(op: MergedOperation, values: readonly string[]): SearchableO
   }
 }
 
+const VARIANT_TEXTS = new WeakMap<VariantRoutes, SearchableOperation>()
+
+function variantTextsOf(principal: AgentPrincipal, op: MergedOperation, scope: SearchScope): SearchableOperation[] {
+  return rankedValues(principal, op, scope).map((value) => {
+    const routes = op.variants[value] as VariantRoutes
+    const text = VARIANT_TEXTS.get(routes) ?? {
+      name: [op.name, value, ...routesOf(routes).map((route) => route.name)].join(' '),
+      summary: routes.summary,
+      description: routeDescription(routes),
+    }
+    VARIANT_TEXTS.set(routes, text)
+    return text
+  })
+}
+
+const BEST_VARIANT_WEIGHT = 0.25
+
 function scorerFor(ctx: McpCallContext, query: string, scope: SearchScope = NO_CODE): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
   const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op, scope)
   const score = operationScorer(query, [...catalog.map(textOf), ...backend])
-  return (op) => score(textOf(op))
+  return (op) => {
+    const whole = score(textOf(op))
+    if (whole === 0) return 0
+    const best = 'variants' in op ? Math.max(0, ...variantTextsOf(ctx.principal, op, scope).map(score)) : whole
+    return whole + BEST_VARIANT_WEIGHT * best
+  }
 }
 
 function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string, scope: SearchScope): boolean {
@@ -129,8 +151,9 @@ function ranksBy(principal: AgentPrincipal, op: DoorOperation, scope: SearchScop
 }
 
 function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number, scope: SearchScope): Hit {
-  const annotations = annotationsOf(op)
-  const when = isMerged(op) ? destructiveWhen(op, visibleVariants(principal, op)) : undefined
+  const values = isMerged(op) ? visibleVariants(principal, op) : undefined
+  const annotations = annotationsOf(op, values)
+  const when = isMerged(op) && values ? destructiveWhen(op, values) : undefined
   return {
     name: op.name,
     summary: op.summary,
@@ -261,8 +284,12 @@ const GEOMETRY_WORDS: ReadonlySet<string> = new Set(['wall', 'door', 'window', '
 
 const DRAWING_WORDS: ReadonlySet<string> = new Set(['drawing', 'floor', 'section', 'cad', 'dxf', 'dwg'])
 
+const KEPT_BESIDE_A_DRAWING: ReadonlySet<string> = new Set(['annotation', 'comment', 'issue', 'review', 'note', 'folder', 'document', 'file', 'schedule'])
+
 export function asksToEditADrawing(query: string): boolean {
-  const words = searchWordGroups(query).flat()
+  const groups = searchWordGroups(query)
+  if (groups.some(([said = '']) => KEPT_BESIDE_A_DRAWING.has(stemSearchWord(said)))) return false
+  const words = groups.flat()
   const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
   return names(EDIT_WORDS) && names(GEOMETRY_WORDS) && names(DRAWING_WORDS)
 }

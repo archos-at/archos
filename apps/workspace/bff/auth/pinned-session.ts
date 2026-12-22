@@ -21,8 +21,17 @@ export async function resolveMemberSession(requester: PinnedRequester): Promise<
   return sessionFor(requester, membership)
 }
 
-export async function stillMember({ userId, email, organizationId }: AuthorizedSession): Promise<boolean> {
-  return (await resolveMemberSession({ userId, email, organizationId })) !== null
+export const MEMBERSHIP_RETRY_MS = 2_000
+
+export type MembershipNow = 'member' | 'left' | 'unknown'
+
+export async function membershipNow({ userId, organizationId }: AuthorizedSession): Promise<MembershipNow> {
+  try {
+    return (await lookupSubjectMembership(organizationId, userId))?.role ? 'member' : 'left'
+  } catch (error) {
+    console.warn('[auth] membership could not be read; the open stream tells nothing new until it can', error)
+    return 'unknown'
+  }
 }
 
 export async function resolvePinnedRequesterSessionStrict(

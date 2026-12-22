@@ -462,12 +462,22 @@ class DraftBackend(StoreBackend):
         return data, usage
 
     async def awrite_run_file(
-        self, file_path: str, data: bytes, *, derived_from: dict[str, str] | None = None
+        self,
+        file_path: str,
+        data: bytes,
+        *,
+        derived_from: dict[str, str] | None = None,
+        over_version: int | None = None,
     ) -> str | None:
         refusal = path_refusal(file_path) or _root_write_refusal(file_path)
         if refusal is not None:
             return refusal
         usage = await self.ausage(file_path)
+        if over_version is not None and usage.version != over_version:
+            return (
+                f"{file_path} was changed while the script ran, so the script's copy was not kept over it. "
+                "Read the file as it is now and run the script again."
+            )
         store = self._get_store()
         namespace = self._get_namespace()
         existing = await store.aget(namespace, file_path)
