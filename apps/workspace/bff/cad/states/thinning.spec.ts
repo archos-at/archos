@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { thinnedOut } from './thinning'
+import { currentAt, thinnedOut } from './thinning'
 
 const NOW = new Date('2026-12-22T12:00:00Z')
 const state = (id: string, at: string) => ({ id, createdAt: new Date(at) })
@@ -24,5 +24,14 @@ describe('thinnedOut', () => {
   it('never drops the newest, however old', () => {
     expect(thinnedOut([state('only', '2024-01-01T00:00:00Z'), state('older', '2023-12-31T23:00:00Z')], NOW)).toEqual([])
     expect(thinnedOut([], NOW)).toEqual([])
+  })
+})
+
+describe('currentAt', () => {
+  it('names the newest state there was at each moment, once, and none before the first', () => {
+    const states = [state('morning', '2026-12-15T08:00:00Z'), state('noon', '2026-12-15T12:00:00Z'), state('later', '2026-12-16T12:00:00Z')]
+    const at = (...moments: string[]) => [...currentAt(states, moments.map((moment) => new Date(moment)))]
+    expect(at('2026-12-15T11:59:00Z', '2026-12-15T12:00:00Z', '2026-12-15T23:00:00Z')).toEqual(['morning', 'noon'])
+    expect(at('2026-12-14T12:00:00Z')).toEqual([])
   })
 })
