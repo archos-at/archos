@@ -10,7 +10,7 @@ from cad_connector.element_details import (
     is_angle,
     is_number,
 )
-from cad_connector.element_drafts import ROTATION, FieldChange
+from cad_connector.element_drafts import ROTATION, RUNS, TEXT, FieldChange
 from cad_connector.instances import Instance
 from cad_connector.wire import CallFailed, ChangeRow, ElementRow
 
@@ -55,6 +55,8 @@ class ShownFields:
     def value(self, path: str, value: Any) -> Any:
         if value is None:
             return None
+        if path == RUNS and isinstance(value, list):
+            return "".join(str(one.get(TEXT, "")) for one in value)
         if isinstance(value, dict | list):
             return self._inner(path, value)
         if kind := attribute_kind(path):

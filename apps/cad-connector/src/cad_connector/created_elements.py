@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,8 +11,15 @@ from cad_connector.shown_fields import ShownFields
 from cad_connector.step_schema import is_reference
 from cad_connector.wire import CallFailed, ChangeRow
 
-TYPES = {"Hatches": "Hatch", "Meshes": "Mesh", "Polylines": "PolyLine", "LineElements": "Line"}
+TYPES = {
+    "Hatches": "Hatch",
+    "Meshes": "Mesh",
+    "Polylines": "PolyLine",
+    "LineElements": "Line",
+    "AssociativeDimensions": "Dimension",
+}
 OPENINGS = {"CreateDoors": "door", "CreateWindows": "window"}
+OWNERS = ("ownerWallId", "parentElementId")
 SIZES = ("width", "height", "depth", "sillHeight", "thickness")
 NAMED = {
     "layerIndex": LAYER_KEY,
@@ -52,7 +59,7 @@ class Creation:
 
     def row(self, shown: ShownFields) -> ChangeRow:
         source = self.original or self.given
-        name = source.get("id") or self.given.get("name")
+        name = source.get("id") or self.given.get("name") or (self.type == "Label" and self.host.get("id"))
         return ChangeRow(
             guid=None,
             type=self.type,
@@ -66,7 +73,7 @@ class Creation:
         if self.original is not None:
             return {"copyOf": self.original.get("id") or self.type}
         size: dict[str, Any] = {}
-        if self.host.get("id"):
+        if self.host.get("id") and self.type != "Label":
             size["hostWall"] = self.host["id"]
         begin, end = self.given.get("begCoordinate"), self.given.get("endCoordinate")
         if _is_point(begin) and _is_point(end):
@@ -128,14 +135,17 @@ def created_type(title: str) -> str:
     return TYPES.get(made, made.removesuffix("s"))
 
 
-def host_guids(titles_and_items: Iterator[tuple[str, dict]]) -> list[str]:
-    hosts = [item.get("ownerWallId") for title, item in titles_and_items if title in OPENINGS]
-    return [guid for guid in map(_plain, hosts) if guid]
+def host_guids(items: Iterable[Mapping]) -> list[str]:
+    return [guid for guid in map(_plain, map(_owner, items)) if guid]
+
+
+def _owner(item: Mapping) -> Any:
+    return next((item[name] for name in OWNERS if item.get(name)), None)
 
 
 def host_of(item: Mapping, details: Mapping[str, dict], made: Mapping[int, Sequence[Any]]) -> dict[str, Any]:
-    """The wall an opening goes into: one of the model, or one an earlier step makes."""
-    owner = item.get("ownerWallId")
+    """What an opening goes into or a label belongs to: an element of the model, or one an earlier step makes."""
+    owner = _owner(item)
     if not is_reference(owner):
         detail = details.get(_plain(owner))
         return detail if exists(detail) else {}

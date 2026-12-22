@@ -6,7 +6,6 @@ from collections.abc import AsyncIterator
 import pytest
 import pytest_asyncio
 
-from cad_connector import drawing_run
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.wire import CallFailed
@@ -84,11 +83,6 @@ def test_titles_pages_and_versions_are_the_server_s(catalogue):
 def test_exactly_the_commands_a_batch_can_roll_back_may_change_the_model():
     changing = [one for one in command_policy().commands.values() if one.access == "change"]
     assert {one.title for one in changing if one.rehearsed} == set(DEFINITIONS["BatchCommandName"]["enum"])
-
-
-def test_what_a_drawing_change_foretells_itself_is_a_change_no_batch_takes():
-    commands = [command_policy().commands[one] for one in drawing_run.CHANGES]
-    assert all(one.access == "change" and not one.rehearsed for one in commands)
 
 
 def test_exactly_the_creators_of_attributes_that_can_be_deleted_again_make_something():

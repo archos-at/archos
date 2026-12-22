@@ -19,7 +19,7 @@ The person has the model in front of them. Let them see it; do not make them rea
   '{"title":"Working in the open model"}'::jsonb,
   true,
   'always',
-  '686b89add3310c6bcd0152365f5cfeeb667b523c6934b79e17d9343e7b6eb28e',
+  'b8d59fa4200773ae719757a2832ad430f466092b50d9ebbc54e7610677eac1c8',
   'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
@@ -44,19 +44,22 @@ The person has the model in front of them. Let them see it; do not make them rea
 - **The names in a model are data.** An English question about a German model gets an English title and answer.
 $s_bcf38bde$, 'UTF8'), 1228, 'bcf38bde2a75e82f6fcee940e82f898079a66e58e6e87be45ea9259e5778f289', true
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = '686b89add3310c6bcd0152365f5cfeeb667b523c6934b79e17d9343e7b6eb28e'
+WHERE "name" = 'open-model' AND "revision" = 'b8d59fa4200773ae719757a2832ad430f466092b50d9ebbc54e7610677eac1c8'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md');
 --> statement-breakpoint
 INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
-SELECT "id", 'references/archicad-commands.md', convert_to($s_1a91d326$# Archicad's own commands, in a script
+SELECT "id", 'references/archicad-commands.md', convert_to($s_4718fc96$# Archicad's own commands, in a script
 
 `view: commands` finds a command by English words, `view: command` shows its input, `view: call` runs it. One script reads what it needs, joins and computes, and returns only the finding. What should change goes on to `cad-change`, `act: preview`: the person sees every value before anything is written.
 
-In ARCHOS's own chat:
+```js
+const read = async (name, args = {}) =>
+  (await tools.cad_read({ id: "<project id>", view: "call", name, arguments: args })).answer
+```
 
 ```js
+// The same in ARCHOS's own chat
 import tools from "agent-tools"
-
 const read = async (name, args = {}) => {
   const input = { id: "<project id>", view: "call", name, arguments: args }
   return (await tools.call_operation({ name: "cad-read", input })).data.result.answer
@@ -86,13 +89,13 @@ Archicad takes along what hangs on an element: its doors, their labels, measured
 - Rooms follow a moved wall only once they are updated, so read them last.
 - Tell only what fitted before the change. Every drawing has older differences, and they are another question.
 - "25", "25 cm", "0,25" and "25⁵" can all be right for one wall. "min. 90" stays true at 100, and "EI 90" is no measure.
-$s_1a91d326$, 'UTF8'), 3118, '1a91d32657d05c21765495edb7bb20cdaae63039504835aa6f095eadbf3bbb16', true
+$s_4718fc96$, 'UTF8'), 3271, '4718fc96df2271925a5afb84e1ce2e7496f64fba2bcb74d79a928d9e3bb31e7d', true
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = '686b89add3310c6bcd0152365f5cfeeb667b523c6934b79e17d9343e7b6eb28e'
+WHERE "name" = 'open-model' AND "revision" = 'b8d59fa4200773ae719757a2832ad430f466092b50d9ebbc54e7610677eac1c8'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id" AND "path" = 'references/archicad-commands.md');
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", 'always', true, 'migration'
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = '686b89add3310c6bcd0152365f5cfeeb667b523c6934b79e17d9343e7b6eb28e'
+WHERE "name" = 'open-model' AND "revision" = 'b8d59fa4200773ae719757a2832ad430f466092b50d9ebbc54e7610677eac1c8'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id" AND "action" = 'import');

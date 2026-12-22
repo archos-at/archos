@@ -61,7 +61,7 @@ describe('inverseOf', () => {
 
   it('takes the commands the machine itself named', () => {
     const inverseSteps = [{ command: 'elements_modify_labels', params: { labelsWithDetails: [{ elementId: { guid: A }, text: 'EI 60' }] } }]
-    const change = applied({ input: { title: 'Text', properties: [], steps: inverseSteps }, changes: [row({ type: 'Label', field: 'labelText' })], undoSteps: null })
+    const change = applied({ input: { title: 'Text', properties: [], steps: inverseSteps }, changes: [row({ type: 'Label', field: 'text' })], undoSteps: null })
     expect(inverseOf({ ...change, inverseSteps })).toMatchObject({ input: { properties: [], steps: inverseSteps } })
     expect(inverseOf({ ...change, inverseSteps: [] })).toBe('former_values_unknown')
     expect(inverseOf(change)).toBe('former_values_unknown')

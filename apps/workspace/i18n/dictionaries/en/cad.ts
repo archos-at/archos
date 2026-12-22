@@ -41,7 +41,6 @@ export const cad = {
   types: {
     Label: 'Label',
     Dimension: 'Dimension',
-    Layout: 'Layout',
     Wall: 'Wall',
     Column: 'Column',
     Beam: 'Beam',
@@ -64,7 +63,6 @@ export const cad = {
   counts: {
     Label: '{count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{count, plural, one {# dimension} other {{shown} dimensions}}',
-    Layout: '{count, plural, one {# layout} other {{shown} layouts}}',
     Wall: '{count, plural, one {# wall} other {{shown} walls}}',
     Column: '{count, plural, one {# column} other {{shown} columns}}',
     Beam: '{count, plural, one {# beam} other {{shown} beams}}',
@@ -87,7 +85,6 @@ export const cad = {
   parts: {
     Label: '{part} of {count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{part} of {count, plural, one {# dimension} other {{shown} dimensions}}',
-    Layout: '{part} of {count, plural, one {# layout} other {{shown} layouts}}',
     Wall: '{part} of {count, plural, one {# wall} other {{shown} walls}}',
     Column: '{part} of {count, plural, one {# column} other {{shown} columns}}',
     Beam: '{part} of {count, plural, one {# beam} other {{shown} beams}}',

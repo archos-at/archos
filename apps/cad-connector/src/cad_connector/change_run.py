@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any
 
 from cad_connector.change_check import Baseline, changes_since, forget, measure, take_baseline
@@ -13,7 +14,7 @@ from cad_connector.phases import phase
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones
-from cad_connector.visible_story import StoryView, show_changing_story, story_view
+from cad_connector.visible_story import StoryView, refuse_hidden_stories, show_changing_story, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Unrehearsed
 from cad_connector.zone_updates import Zones
 
@@ -60,6 +61,7 @@ async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining
     async with new_attributes(instance, wanted.steps) as new:
         with phase("plan"):
             plan = await make_plan(instance, wanted, new)
+            await refuse_hidden_stories(instance, plan)
         return await _previewed(instance, plan, wanted.title, remaining)
 
 
@@ -142,7 +144,6 @@ async def _written(
         zones = await _zones_beside(instance, rehearsal, previewed)
     with phase("baseline"):
         baseline = await take_baseline(instance, plan)
-    await show_changing_story(view, plan)
     if remaining() < seconds + SPARE_SECONDS:
         await forget(instance, baseline)
         raise CallFailed("timeout", "Too little time was left to run the change. Nothing was written.")
@@ -150,7 +151,8 @@ async def _written(
         await before_writing()
         new.stay = True
         with phase("run"):
-            ran = await run_steps(instance, plan, name, remaining, before_writing)
+            show = partial(show_changing_story, view, plan)
+            ran = await run_steps(instance, plan, name, remaining, before_writing, show)
     except CallFailed as error:
         if error.code == "archicad" and not plan.rehearsable:
             error.changed = await _changed_anyway(instance, baseline)

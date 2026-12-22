@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from itertools import groupby
@@ -20,6 +20,7 @@ ONLY_AFTER = "Archicad refuses it in the rehearsal, where step {} has not run: {
 NOT_TRIED = "This was not carried out."
 TOO_LATE = "Too little time was left."
 Remaining = Callable[[], float]
+ShowStory = Callable[[Sequence[PlannedStep]], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -105,7 +106,7 @@ async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: T
 
 
 async def run_steps(
-    instance: Instance, plan: Plan, name: str, remaining: Remaining, before_writing: BeforeWriting
+    instance: Instance, plan: Plan, name: str, remaining: Remaining, before_writing: BeforeWriting, show: ShowStory
 ) -> Ran:
     """Runs what can be undone in one step together and the rest one by one, and stops at the first refusal."""
     ran = Ran()
@@ -116,7 +117,7 @@ async def run_steps(
                 raise CallFailed("timeout", TOO_LATE)
             if begun:
                 await before_writing()
-            attempt = partial(_run_stage, instance, plan, stage, name, ran, remaining)
+            attempt = partial(_run_shown, show, partial(_run_stage, instance, plan, stage, name, ran, remaining), stage)
             await (instance.archicad.once_free(attempt) if begun else attempt())
         except NoAnswer as error:
             raise CallFailed("timeout", OUTCOME_UNKNOWN, "unknown") from error
@@ -155,6 +156,11 @@ def _stages(steps: Sequence[PlannedStep]) -> Iterator[list[PlannedStep]]:
             yield list(some)
         else:
             yield from ([one] for one in some)
+
+
+async def _run_shown(show: ShowStory, run: Callable[[], Awaitable[None]], stage: Sequence[PlannedStep]) -> None:
+    await show(stage)
+    await run()
 
 
 async def _run_stage(

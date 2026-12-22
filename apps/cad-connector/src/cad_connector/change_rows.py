@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -6,21 +7,20 @@ from cad_connector.change_plan import Plan, Setting, Untold, own_guid
 from cad_connector.change_stages import Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, read_details, row_of
-from cad_connector.element_drafts import FieldChange
+from cad_connector.element_drafts import RUNS, TEXT, FieldChange
 from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.wire import ChangeRow, ElementRow
 
 WOULD_CHANGE, WOULD_DELETE = "wouldChange", "wouldDelete"
+AUTOTEXT = re.compile(r"<[^<>\s][^<>]*>")
 Place = tuple[int, int]
 Certainty = Literal["wholly", "partly", "not"]
 
 
 @dataclass(frozen=True)
 class AnnouncedRow:
-    """A row of the preview, with what it was made from, so that it can be measured after the change ran."""
-
     row: ChangeRow
     change: FieldChange | None = None
     setting: Setting | None = None
@@ -46,13 +46,30 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
         *(AnnouncedRow(element_row(row_of(guid, one), guid, "delete")) for guid, one in gone.items() if exists(one)),
         *_untold_rows(plan, tried),
         *(
-            AnnouncedRow(shown.row(one, plan.elements[one.guid]), change=one, places=places.get(one.guid, ()))
+            AnnouncedRow(_told(plan, shown, one, places.get(one.guid, ())), change=one, places=places.get(one.guid, ()))
             for one in changes
             if one.guid not in deleted
         ),
         *_property_rows(plan),
     ]
     return rows, gone
+
+
+def _told(plan: Plan, shown: ShownFields, change: FieldChange, places: Sequence[Place]) -> ChangeRow:
+    """The row of one field. What only a program can read is told in the words of the step it comes from."""
+    row = shown.row(change, plan.elements[change.guid])
+    if change.path in (TEXT, RUNS) and plan.drafts[change.guid].shows_model_values:
+        after = "calculated" if AUTOTEXT.search(str(row.after)) else "own"
+        return row.model_copy(update={"before_status": "calculated", "after_status": after})
+    steps = {number for number, _ in places}
+    note = next((one.note for one in plan.steps if one.number in steps and one.note), None)
+    if note and row.before is None and _is_for_a_program(row.after):
+        return row.model_copy(update={"field": note, "after": None})
+    return row
+
+
+def _is_for_a_program(value: Any) -> bool:
+    return isinstance(value, dict) or (isinstance(value, list) and any(isinstance(one, dict | list) for one in value))
 
 
 def _own(items: Iterable[dict]) -> Iterator[str]:
