@@ -39,6 +39,8 @@ const model: BimModelHeader = {
   errorMessage: null,
   summary,
   searchKeysIndexed: true,
+  extractedAt: null,
+  newerVersion: null,
   updatedAt: new Date('2026-12-01T00:00:00Z'),
 }
 

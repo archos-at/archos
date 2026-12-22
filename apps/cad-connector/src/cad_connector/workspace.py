@@ -11,6 +11,7 @@ import httpx
 import truststore
 
 from cad_connector.product import CONNECTOR_VERSION
+from cad_connector.state_wire import ModelState, Pieces, PiecesMissing, PiecesWanted, StateAnswer
 from cad_connector.wire import (
     WAIT_SECONDS,
     Call,
@@ -25,6 +26,8 @@ from cad_connector.wire import (
 ENROLL_PATH = "/api/cad/connector/enroll"
 SYNC_PATH = "/api/cad/connector/sync"
 CALL_PATH = "/api/cad/connector/calls/{}/{}"
+STATE_PATH = "/api/cad/connector/states"
+MISSING_PATH, PIECES_PATH = f"{STATE_PATH}/missing", f"{STATE_PATH}/pieces"
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 SETTLED = (404, 409)
 MOST_PAUSE_SECONDS = 10.0
@@ -113,6 +116,21 @@ class Workspace:
     async def send_file(self, token: str, call_id: str, data: bytes) -> None:
         headers = {"Content-Type": "application/x-step"}
         await self._settle(call_id, "file", token, content=data, headers=headers, timeout=FILE_SECONDS)
+
+    async def missing_pieces(self, token: str, wanted: PiecesWanted) -> list[str]:
+        response = await self._send_state(MISSING_PATH, token, wanted)
+        return PiecesMissing.model_validate_json(response.content).missing
+
+    async def send_pieces(self, token: str, pieces: Pieces) -> None:
+        await self._send_state(PIECES_PATH, token, pieces)
+
+    async def send_state(self, token: str, state: ModelState) -> StateAnswer:
+        return StateAnswer.model_validate_json((await self._send_state(STATE_PATH, token, state)).content)
+
+    async def _send_state(self, path: str, token: str, document: PiecesWanted | Pieces | ModelState) -> httpx.Response:
+        content = document.model_dump_json(by_alias=True).encode()
+        headers = {"Content-Type": "application/json"}
+        return await self._send("POST", path, token, content=content, headers=headers, timeout=FILE_SECONDS)
 
     async def _settle(self, call_id: str, part: str, token: str, **request) -> None:
         if not CALL_ID.match(call_id):

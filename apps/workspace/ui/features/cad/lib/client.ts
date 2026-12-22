@@ -1,13 +1,15 @@
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { cadEventSchema, type CadEvent } from '@/lib/cad/live-events'
 import type {
-  CadCode,
   CadConnectionView,
   CadErrorCode,
   CadShowRequest,
   CadShownView,
   CadWorkView,
 } from '@/lib/cad/wire'
+import type { CadCode } from '@/lib/cad/link-wire'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import { listProjectModels, readModelSharing } from '@/adapters/api/model-states-client'
 import type { ChangeOnCard, Closed } from './change-decision'
 
 export interface CadShown {
@@ -21,8 +23,11 @@ export interface CadClient {
   createCode(): Promise<CadCode>
   createProject(name: string): Promise<string>
   removeDevice(deviceId: string): Promise<void>
-  link(projectId: string, projectKey: string): Promise<void>
+  link(projectId: string, projectKey: string, sameModelAs?: string): Promise<void>
   unlink(projectId: string, projectKey: string): Promise<void>
+  sharingOn(signal?: AbortSignal): Promise<boolean>
+  models(projectId: string, signal?: AbortSignal): Promise<CadSharedModelView[]>
+  pause(projectId: string, modelId: string, paused: boolean): Promise<CadSharedModelView[]>
   show(projectId: string, input: ShowRequest, signal?: AbortSignal): Promise<CadShown>
   shown(projectId: string, answerId: string, signal?: AbortSignal): Promise<CadShownView>
   change(projectId: string, changeId: string, signal?: AbortSignal): Promise<ChangeOnCard>
@@ -140,12 +145,21 @@ export const HTTP_CAD_CLIENT: CadClient = {
   removeDevice: async (deviceId) => {
     await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },
-  link: async (projectId, projectKey) => {
-    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey } })
+  link: async (projectId, projectKey, sameModelAs) => {
+    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey, sameModelAs } })
   },
   unlink: async (projectId, projectKey) => {
     await request(`${ofProject(projectId)}/link`, { method: 'DELETE', body: { projectKey } })
   },
+  sharingOn: readModelSharing,
+  models: listProjectModels,
+  pause: async (projectId, modelId, paused) =>
+    (
+      await json<{ models: CadSharedModelView[] }>(`${ofProject(projectId)}/sharing`, {
+        method: 'PUT',
+        body: { modelId, paused },
+      })
+    ).models,
   show: async (projectId, body, signal) => {
     const answer = await json<Record<string, unknown>>(`${ofProject(projectId)}/show`, {
       method: 'POST',

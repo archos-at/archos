@@ -203,6 +203,7 @@ export const MERGED_ROUTES = {
     publish: 'cad-publish',
     link: 'cad-link',
     unlink: 'cad-unlink',
+    sharing: 'cad-sharing',
   },
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
@@ -493,6 +494,7 @@ export const MERGED_ROUTES = {
     'project-upload-screening': 'project-upload-screening-get',
     'confidential-release': 'organization-confidential-release-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
+    'model-sharing': 'organization-model-sharing-get',
     'widget-token': 'widget-token-get',
   },
   'organization-change': {

@@ -2,10 +2,8 @@ import asyncio
 import json
 import logging
 import time
-import traceback
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
@@ -24,6 +22,7 @@ from cad_connector import (
 )
 from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.instances import Instance, OpenInstances
+from cad_connector.machine_files import place_of
 from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
@@ -54,7 +53,9 @@ async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
     run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
     with context.instance.archicad.changing(context.remaining):
-        return await run.apply(context.instance, wanted, context.remaining)
+        applied = await run.apply(context.instance, wanted, context.remaining)
+    context.instance.applied(wanted.title, applied)
+    return applied
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -79,13 +80,6 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
 }
 
 
-def _place(error: Exception) -> str:
-    """Where it failed, without its text: a message can quote the model."""
-    return " < ".join(
-        f"{Path(at.filename).name}:{at.lineno}" for at in reversed(traceback.extract_tb(error.__traceback__)[-4:])
-    )
-
-
 async def run_call(
     call: wire.Call, seconds: float, open_instances: OpenInstances, send_file: model_publish.SendFile
 ) -> wire.Completed | wire.Failed:
@@ -97,7 +91,7 @@ async def run_call(
     except CallFailed as error:
         outcome, ended = _failed(error), error.code
     except Exception as error:
-        log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, _place(error))
+        log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, place_of(error))
         changed = "unknown" if call.kind == "apply" else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"

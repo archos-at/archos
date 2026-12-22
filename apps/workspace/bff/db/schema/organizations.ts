@@ -32,4 +32,6 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'whether the office forbids releasing a draft drawn from restricted folders or other projects is switched through PUT /api/organization/confidential-release, which takes a boolean and audits it',
   deletedFolderContent:
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
+  modelSharing:
+    'whether linked CAD models share their state with their project is switched through PUT /api/organization/model-sharing, which takes a boolean and audits it',
 } as const

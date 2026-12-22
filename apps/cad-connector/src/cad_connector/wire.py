@@ -88,6 +88,7 @@ class InstanceReport(Wire):
     model_revision: str | None
     selection: Selection | None
     waiting: Waiting | None
+    state_hash: str | None = None
 
 
 class Problem(Wire):
@@ -118,6 +119,7 @@ class Binding(Answer):
     project_key: str
     project_id: str
     project_name: str
+    share: bool = False
 
 
 class SyncResponse(Answer):

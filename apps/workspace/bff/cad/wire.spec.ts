@@ -16,6 +16,9 @@ import {
   cadSyncSchema,
   fromMachine,
 } from './wire'
+import { cadPiece, cadStateFrame } from './states/piece'
+import { hashOf, stateHash } from './states/state-hash'
+import { cadPiecesSchema, cadPiecesWantedSchema, cadStateSchema } from './states/state-wire'
 
 const { examples, kinds } = contract
 const HASH = 'a'.repeat(64)
@@ -38,6 +41,17 @@ describe('the wire both sides of the connector share', () => {
     expect(cadResultSchema.parse(examples.resultFailed)).toEqual(examples.resultFailed)
     expect(cadRehearsalSchema.safeParse({ ...kinds.rehearse.result, basis: HASH }).success).toBe(true)
     expect(cadAppliedSchema.safeParse(kinds.apply.result).success).toBe(true)
+  })
+
+  it('takes the state of an open model as the connector sends it, and counts the same hash over it', () => {
+    const { stateMissing, statePieces, state, stateAnswer } = examples
+    expect(cadPiecesWantedSchema.parse(stateMissing)).toEqual(stateMissing)
+    expect(cadPiecesSchema.parse(statePieces)).toEqual(statePieces)
+    expect(cadStateSchema.parse(state)).toEqual(state)
+    expect(cadPiece.parse(JSON.parse(statePieces.pieces[0])).elementId).toBe('AW_01')
+    expect(cadStateFrame.parse(JSON.parse(state.frame)).storeys).toHaveLength(1)
+    expect(stateMissing.hashes).toEqual([hashOf(statePieces.pieces[0])])
+    expect(stateHash(state.frame, state.elements)).toBe(stateAnswer.contentHash)
   })
 
   it('drops what Postgres refuses to store, in names, keys and values', () => {

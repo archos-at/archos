@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type {
   CadCallError,
   CadCallPurpose,
@@ -16,9 +16,16 @@ import type {
   CadWorkDone,
 } from '@/lib/cad/wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
+import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
 import { projects } from './projects'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value),
+})
 
 export const cadDevices = pgTable(
   'cad_devices',
@@ -62,6 +69,7 @@ export const cadInstances = pgTable(
     modelRevision: text('model_revision'),
     selection: jsonb('selection').$type<CadSelection>(),
     waiting: text('waiting').$type<CadWaiting>(),
+    stateHash: text('state_hash'),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
   },
   (table) => ({
@@ -71,6 +79,64 @@ export const cadInstances = pgTable(
 )
 export type CadInstance = typeof cadInstances.$inferSelect
 
+export const cadModels = pgTable(
+  'cad_models',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    teamworkKey: text('teamwork_key'),
+    documentId: uuid('document_id'),
+    pausedAt: at('paused_at'),
+    pausedBy: text('paused_by'),
+    createdBy: text('created_by').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    idProject: unique('cad_models_id_project').on(table.id, table.projectId),
+    teamworkUniq: uniqueIndex('uniq_cad_models_teamwork').on(table.projectId, table.teamworkKey).where(sql`${table.teamworkKey} IS NOT NULL`),
+    documentUniq: uniqueIndex('uniq_cad_models_document').on(table.documentId).where(sql`${table.documentId} IS NOT NULL`),
+  })
+)
+export type CadModel = typeof cadModels.$inferSelect
+
+export const cadPieces = pgTable(
+  'cad_pieces',
+  {
+    organizationId: text('organization_id').notNull(),
+    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    hash: text('hash').notNull(),
+    content: bytea('content').notNull(),
+    askedAt: at('asked_at').notNull().defaultNow(),
+  },
+  (table) => ({ pk: primaryKey({ columns: [table.projectId, table.hash] }) })
+)
+
+export const cadStates = pgTable(
+  'cad_states',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    modelId: uuid('model_id').notNull(),
+    contentHash: text('content_hash').notNull(),
+    frame: jsonb('frame').$type<CadStateFrame>().notNull(),
+    elements: jsonb('elements').$type<CadStateList>().notNull(),
+    occasion: text('occasion').$type<CadStateOccasion>().notNull(),
+    message: text('message'),
+    versionId: uuid('version_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    model: foreignKey({ name: 'cad_states_model', columns: [table.modelId, table.projectId], foreignColumns: [cadModels.id, cadModels.projectId] }).onDelete('cascade'),
+    modelIdx: index('idx_cad_states_model').on(table.modelId, table.createdAt),
+    versionIdx: index('idx_cad_states_version').on(table.versionId).where(sql`${table.versionId} IS NOT NULL`),
+  })
+)
+export type CadState = typeof cadStates.$inferSelect
+
 export const cadProjectLinks = pgTable(
   'cad_project_links',
   {
@@ -78,6 +144,7 @@ export const cadProjectLinks = pgTable(
     userId: text('user_id').notNull(),
     projectKey: text('project_key').notNull(),
     projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    modelId: uuid('model_id').references(() => cadModels.id, { onDelete: 'set null' }),
     linkedAt: at('linked_at').notNull().defaultNow(),
   },
   (table) => ({

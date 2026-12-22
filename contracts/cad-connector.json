@@ -30,6 +30,21 @@
       "path": "/api/cad/connector/calls/{callId}/file",
       "auth": "Authorization: Bearer <token>, raw bytes, Content-Type application/x-step"
     },
+    "statePieces": {
+      "method": "POST",
+      "path": "/api/cad/connector/states/pieces",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "stateMissing": {
+      "method": "POST",
+      "path": "/api/cad/connector/states/missing",
+      "auth": "Authorization: Bearer <token>"
+    },
+    "state": {
+      "method": "POST",
+      "path": "/api/cad/connector/states",
+      "auth": "Authorization: Bearer <token>"
+    },
     "leave": {
       "method": "DELETE",
       "path": "/api/cad/connector/enroll",
@@ -75,7 +90,8 @@
               "Wall": 1
             }
           },
-          "waiting": null
+          "waiting": null,
+          "stateHash": "c6b599ae2c3a211415887e635a6d1e0794fdb5882a82f763160f8bd7b9c260f3"
         }
       ],
       "problems": [
@@ -111,7 +127,8 @@
         {
           "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
           "projectId": "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-          "projectName": "Lindengasse 12"
+          "projectName": "Lindengasse 12",
+          "share": true
         }
       ]
     },
@@ -131,6 +148,32 @@
         "message": "2 of 8 values changed in Archicad since the preview.",
         "changed": "none"
       }
+    },
+    "stateMissing": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "hashes": [
+        "acae6bdf68e39d26d463e9ade45f5d00589e4d992b21b2141e7c4c2159c516f8"
+      ]
+    },
+    "statePieces": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "pieces": [
+        "{\"attributes\":{\"Name\":\"Außenwand\"},\"bodies\":[{\"faces\":[{\"rings\":[[0,1,2,3]],\"surface\":0}],\"points\":[0,0,0,50000,0,0,50000,3000,0,0,3000,0]}],\"elementId\":\"AW_01\",\"format\":1,\"guid\":\"A1B2C3D4-0000-4000-8000-000000000001\",\"host\":null,\"ifcType\":\"IfcWall\",\"materials\":[\"Ziegel\"],\"properties\":[{\"enumerated\":false,\"name\":\"Feuerwiderstand\",\"set\":\"Brandschutz\",\"value\":\"REI 90\",\"valueType\":\"IfcLabel\"}],\"quantities\":{\"Length\":5},\"story\":0,\"surfaces\":[\"A8563212-8992-8E41-9157-7EE527D315A4\"],\"type\":\"Wall\"}"
+      ]
+    },
+    "state": {
+      "projectKey": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+      "frame": "{\"building\":null,\"format\":1,\"north\":1.5708,\"project\":null,\"projectName\":\"Wohnhaus Lindengasse\",\"site\":null,\"storeys\":[{\"elevation\":0,\"globalId\":null,\"index\":0,\"name\":\"Erdgeschoß\"}],\"surfaces\":{\"A8563212-8992-8E41-9157-7EE527D315A4\":{\"color\":[0.9,0.9,0.9],\"name\":\"Putz weiß\",\"transparency\":0}}}",
+      "elements": {
+        "A1B2C3D4-0000-4000-8000-000000000001": "acae6bdf68e39d26d463e9ade45f5d00589e4d992b21b2141e7c4c2159c516f8",
+        "0A000000-0000-4000-8000-000000000002": "16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4"
+      },
+      "occasion": "change",
+      "message": "Fenster in der Südwand"
+    },
+    "stateAnswer": {
+      "status": "kept",
+      "contentHash": "c6b599ae2c3a211415887e635a6d1e0794fdb5882a82f763160f8bd7b9c260f3"
     }
   },
   "errorCodes": {
@@ -226,7 +269,10 @@
         ],
         "limit": 200,
         "offset": 0,
-        "walk": { "startAt": "A1B2C3D4-0000-4000-8000-000000000001", "direction": "clockwise" }
+        "walk": {
+          "startAt": "A1B2C3D4-0000-4000-8000-000000000001",
+          "direction": "clockwise"
+        }
       },
       "operators": [
         "eq",

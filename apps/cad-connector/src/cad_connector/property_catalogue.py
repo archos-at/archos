@@ -28,6 +28,9 @@ class Property:
     options: tuple[str, ...] | None = None
     option_names: Mapping[str, str] | None = None
     calculated: bool = False
+    group: str = ""
+    name: str = ""
+    custom: bool = False
 
     @property
     def base_type(self) -> str:
@@ -219,15 +222,17 @@ async def read_catalogue(archicad: ArchicadPort) -> PropertyCatalogue:
 
 def _property(details: Mapping[str, Any], built_in_names: Mapping[str, str]) -> Property | None:
     guid = details["propertyId"]["guid"].upper()
-    label = f"{details['propertyGroupName']}/{details['propertyName']}"
-    key = label if details["propertyType"] == "Custom" else built_in_names.get(guid)
+    group, name, custom = details["propertyGroupName"], details["propertyName"], details["propertyType"] == "Custom"
+    label = f"{group}/{name}"
+    key = label if custom else built_in_names.get(guid)
     kind = _type(details)
     if key is None or kind is None:
         return None
     choices = [one["enumValue"] for one in details.get("possibleEnumValues", [])]
     options = tuple(one["displayValue"] for one in choices) if kind in CHOICES.values() else None
     names = {one["nonLocalizedValue"]: one["displayValue"] for one in choices if one.get("nonLocalizedValue")}
-    return Property(key, guid, kind, details["propertyIsEditable"], label, options, names, details["isExpressionBased"])
+    editable, calculated = details["propertyIsEditable"], details["isExpressionBased"]
+    return Property(key, guid, kind, editable, label, options, names, calculated, group, name, custom)
 
 
 def _type(details: Mapping[str, Any]) -> str | None:

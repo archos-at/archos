@@ -2,7 +2,7 @@ import asyncio
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import uuid4
@@ -10,6 +10,7 @@ from uuid import uuid4
 from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
 from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
 from cad_connector.composite_builds import CompositeBuild
+from cad_connector.model_copy import ModelCopy
 from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
 from cad_connector.seen_previews import SeenPreviews
 from cad_connector.story_elements import StoryElements
@@ -82,6 +83,7 @@ class Instance:
     story_caches: dict[int, Cached[StoryElements]] = field(default_factory=dict)
     build_caches: dict[str, Cached[CompositeBuild]] = field(default_factory=dict)
     previews: SeenPreviews = field(default_factory=SeenPreviews)
+    copy: ModelCopy | None = None
     catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
@@ -155,8 +157,28 @@ class Instance:
         types = Counter(one["type"] for one in answer["detailsOfElements"] if "type" in one)
         return dict(types) if types.total() == count else None
 
-    def changed(self) -> None:
+    def changed(self, touched: Iterable[str] = (), gone: Iterable[str] = ()) -> None:
         self.revision += 1
+        if self.copy is not None:
+            now = time.monotonic()
+            self.copy.remove(gone, now)
+            self.copy.touch(touched, now)
+
+    def changes_unknown(self) -> None:
+        if self.copy is not None:
+            self.copy.start_over()
+
+    def applied(self, title: str, outcome: Mapping) -> None:
+        if self.copy is not None:
+            guids = [one["guid"] for one in outcome.get("changes", ()) if one.get("guid")]
+            self.copy.note_applied(title, guids, time.monotonic())
+
+    def follow(self) -> None:
+        if self.copy is None:
+            self.copy = ModelCopy()
+
+    def forget_copy(self) -> None:
+        self.copy = None
 
     def report(self) -> InstanceReport:
         selection = self.selection
@@ -171,6 +193,7 @@ class Instance:
             model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
             selection=selection and Selection(count=selection[0], guids=list(selection[1]), types=self.selection_types),
             waiting=self.archicad.waiting,
+            state_hash=self.copy.hash if self.copy else None,
         )
 
     def problem(self) -> Problem | None:

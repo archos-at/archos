@@ -53,7 +53,7 @@ vi.mock('@/lib/bim/extraction-repository', () => ({
   startBimModel: vi.fn(async () => ({ modelId: 'model-1', runId: 'run-1', replacedFiles: [] })),
   completeBimModel: vi.fn(async ({ files }: { files: { digestFileId: string } }) => {
     row.digest = files.digestFileId
-    return true
+    return { replacedFiles: [] }
   }),
   failBimModel: vi.fn(),
 }))
