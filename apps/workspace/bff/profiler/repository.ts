@@ -84,7 +84,7 @@ async function selectConversations(conditions: SQL[], limit: number) {
         titleWithheld: sql<boolean>`bool_or(${RESTRICTED_USE})`,
         turnCount: sql<number>`count(*)::int`,
         totalDurationMsRaw: sql<string>`coalesce(sum(${agentProfilerSpans.durationMs}), 0)::bigint`,
-        lastActiveAt: sql<Date>`max(${agentProfilerSpans.startedAt})`,
+        lastActiveAt: sql<string>`max(${agentProfilerSpans.startedAt})`,
       })
       .from(agentProfilerSpans)
       .leftJoin(conversations, eq(conversations.id, agentProfilerSpans.conversationId))

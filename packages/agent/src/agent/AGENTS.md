@@ -2,11 +2,8 @@
 
 Stateless per turn; one deepagents graph, composed once at boot (`core/deep/`).
 
-- In a second worktree, build its own venv (`UV_LINK_MODE=copy uv sync --group dev`): otherwise the other workspace packages are imported from the first checkout and the tests pass on code you did not change.
 - Per-turn state lives in a `ContextVar` registry bound per turn, as `cards/registry.py` does. Module-level state may hold nothing of a tenant or a turn.
-- A pydantic type in `ConversationState` is listed in `_build_checkpointer_serde` (`common/__init__.py`), or a checkpoint restores it as a dict.
 - A tool that answers in the grounding grammar registers with `citations/text_parsers.py`, or a replayed turn loses its citations.
-- A new `FileStatus` value needs a branch in every reader in the BFF; no test covers those.
 - A measurement is not a source: it travels `tools/bim/measurement_sources.py`, never the `SourceRegistry`. Every BIM number keeps its provenance.
 - Scope a scan of `state.messages` to this turn with `answer_pipeline.this_turn`. Answer a withheld tool call with a `ToolMessage`; never delete it from `tool_calls`.
 - Set a `ContextVar` a tool reads in `awrap_tool_call`, around the handler.

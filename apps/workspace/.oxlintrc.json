@@ -227,6 +227,10 @@
             // restart was three thousand warn lines.
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
             "message": "Open Dragonfly connections through createRedisClient from @/lib/redis/connect.js: it queues a cold client's first command and logs an outage once, not every reconnect attempt."
+          },
+          {
+            "selector": "TaggedTemplateExpression[tag.name='sql'] > TSTypeParameterInstantiation > TSTypeReference[typeName.name='Date']",
+            "message": "The driver returns a raw expression's timestamp as a string, whatever the type says. Declare sql<string> and convert it: new Date(row.x)."
           }
         ]
       }
