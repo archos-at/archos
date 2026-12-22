@@ -241,7 +241,7 @@ export async function updateConversationTitleInOrg(
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title, updatedAt: new Date() })
+    .set({ title })
     .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
     .returning()
   return row ?? null
@@ -255,7 +255,7 @@ export async function updateConversationMetaInOrg(
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title: meta.title, tags: meta.tags, updatedAt: new Date() })
+    .set({ title: meta.title, tags: meta.tags })
     .where(
       and(
         eq(conversations.id, conversationId),

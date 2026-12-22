@@ -140,16 +140,16 @@ describe('ReadingStep', () => {
   })
 
   describe('before and after', () => {
-    it('points back to the filing while there are no documents, and lets the person go on without', async () => {
+    it('leads on without documents while there are none, and offers the filing beside it', async () => {
       setup(READING_WAITING)
 
       expect(screen.getByRole('heading', { name: 'No documents yet' })).toBeInTheDocument()
       expect(within(screen.getByTestId('reading-milestones')).getAllByRole('listitem')).toHaveLength(1)
       expect(screen.queryByTestId('reading-documents')).toBeNull()
       expect(screen.queryByRole('button', { name: 'On to the questions' })).toBeNull()
-      await userEvent.click(footer().getByRole('button', { name: 'Go to filing' }))
+      await userEvent.click(footer().getAllByRole('button', { name: 'Go to filing' })[0])
       expect(onGoTo).toHaveBeenCalledWith('filing')
-      await userEvent.click(footer().getAllByRole('button', { name: 'Continue without documents' })[0])
+      await userEvent.click(footer().getByRole('button', { name: 'Continue without documents' }))
       expect(onNext).toHaveBeenCalledTimes(1)
     })
 

@@ -16,6 +16,7 @@ import { listOpenIntakes } from '@/lib/project-intake/repository'
 import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
+import { findOrganization } from '@/lib/organizations/repository'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { isAuthRequired } from '@/lib/auth/auth-required'
@@ -35,6 +36,7 @@ export interface ShellChrome {
   openSetups: Record<string, SetupStep | null>
   user?: SidebarUser
   organizationName: string | null
+  officeCountry: string | null
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
   showAutomation: boolean
@@ -64,6 +66,7 @@ function emptyChrome(): ShellChrome {
     openSetups: {},
     user: undefined,
     organizationName: null,
+    officeCountry: null,
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
     showAutomation: false,
@@ -125,6 +128,8 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     ? loadShellProjects(session as AuthorizedSession)
     : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {}, createdProject: false })
 
+  const office = organizationId ? bestEffort('shell office', () => findOrganization(organizationId)) : null
+
   let navFlags = EMPTY_NAV_FLAGS
   try {
     navFlags = await getNavFlags(session)
@@ -156,6 +161,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     openSetups,
     user: { name: session.name, email: session.email },
     organizationName,
+    officeCountry: (await office)?.homeCountry ?? null,
     organizations: await switchable,
     navFlags,
     showAutomation: isAutomationEnabled(session),

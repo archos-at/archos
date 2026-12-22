@@ -392,9 +392,9 @@ describe('project profile proposal with a proposal_id', () => {
 
     expect(await screen.findByText('Wärmeversorgung festhalten')).toBeInTheDocument()
     expect(screen.getByText('Sie haben eine Wärmepumpe genannt.')).toBeInTheDocument()
-    expect(await screen.findByText('Geplante Wärmeversorgung')).toBeInTheDocument()
-    expect(screen.getByText('Wärmepumpe')).toBeInTheDocument()
-    expect(await screen.findByText('Gas (nur Bestand)')).toBeInTheDocument()
+    expect(await screen.findByText('Planned heat supply')).toBeInTheDocument()
+    expect(screen.getByText('Heat pump')).toBeInTheDocument()
+    expect(await screen.findByText('Gas (existing buildings only)')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Before' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
   })
@@ -419,7 +419,7 @@ describe('project profile proposal with a proposal_id', () => {
 
     expect(await screen.findByText('Project context updated.')).toBeInTheDocument()
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Mia Huber · /)
-    expect(screen.getAllByText('Wärmepumpe').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Heat pump').length).toBeGreaterThan(0)
     expect(screen.queryByRole('columnheader', { name: 'Before' })).toBeNull()
     expect(posts()).toEqual([`POST /api/proposals/${PROPOSAL_ID}/apply`])
     expect(invalidateProjectFacts).toHaveBeenCalledWith('proj-1')

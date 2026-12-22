@@ -21,7 +21,7 @@ describe('ChatThinking', () => {
       const { container } = render(<ChatThinking steps={[createStep()]} isThinking answering />)
 
       expect(screen.getByLabelText('Thinking in progress')).toBeInTheDocument()
-      expect(screen.getByText('Trace')).toBeInTheDocument()
+      expect(screen.getByText('Reasoning')).toBeInTheDocument()
       expect(header().queryByText('Working on a response …')).not.toBeInTheDocument()
       expect(container.querySelector('[data-slot="spinner"]')).not.toBeNull()
     })
@@ -76,7 +76,7 @@ describe('ChatThinking', () => {
       render(<ChatThinking steps={steps} isThinking />)
 
       const trigger = screen.getAllByRole('button')[0]
-      expect(trigger).toHaveAccessibleName(/^Thinking in progress · Trace\u00A0· 1\sstep$/)
+      expect(trigger).toHaveAccessibleName(/^Thinking in progress · Reasoning\u00A0· 1\sstep$/)
       const status = screen.getAllByRole('status').find((el) => el.getAttribute('aria-live') === 'polite')
       expect(status).toHaveTextContent('Thinking in progress')
       expect(status).not.toHaveTextContent('Fluchtweg')

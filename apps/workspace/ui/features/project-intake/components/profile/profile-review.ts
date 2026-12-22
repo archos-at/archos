@@ -114,8 +114,8 @@ export function yesNo(value: ProjectPrimitiveValue): boolean | null {
 
 export function classInputValue(t: Translator, locale: Locale, key: string, value: ProjectPrimitiveValue): string {
   const id = CLASS_INPUT_IDS[baseKeyOf(key)]
-  const question = questionForKey(key)
-  if (!id || !question) return displayValue(key, value)
+  const question = questionForKey(key, locale)
+  if (!id || !question) return displayValue(key, value, locale)
   const token = (raw: string): string => t(`class.value.${id}.${raw}`)
   const answer = question.type === 'boolean' ? yesNo(value) : null
   if (answer !== null) return t(answer ? 'class.value.yes' : 'class.value.no')
@@ -125,7 +125,7 @@ export function classInputValue(t: Translator, locale: Locale, key: string, valu
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
     return question.unit ? `${number} ${question.unit}` : number
   }
-  return displayValue(key, value)
+  return displayValue(key, value, locale)
 }
 
 export function reasonInputs(

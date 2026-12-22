@@ -212,6 +212,7 @@ export async function searchConversations(
     kind: 'conversation',
     id: row.id,
     title: row.title ?? '',
+    excerpt: row.matchedMessage ? excerptAround(row.matchedMessage, term, EXCERPT_MAX) : null,
     projectId: row.projectId,
     projectName: row.projectId ? (names.get(row.projectId) ?? null) : null,
     updatedAt: row.updatedAt.toISOString(),
