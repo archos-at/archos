@@ -36,6 +36,7 @@ export interface AppShellChromeProps {
   projectOverviewAfter?: React.ReactNode
   user?: SidebarUser
   organizationName?: string | null
+  officeCountry?: string | null
   authRequired: boolean
   organizations?: SwitchableOrganization[]
   canManageOrganization: boolean
@@ -127,6 +128,7 @@ export function AppShellChrome({
         <ProjectOverviewWindow
           projects={chrome.projects}
           viewerActivity={chrome.projectActivity ?? EMPTY_ACTIVITY}
+          officeCountry={chrome.officeCountry}
           after={chrome.projectOverviewAfter}
         />
       </React.Suspense>

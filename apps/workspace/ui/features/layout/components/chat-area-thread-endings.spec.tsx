@@ -314,18 +314,18 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
 
       act(() => onStatus('reconnecting'))
       act(() => void vi.advanceTimersByTime(RESTORING_NOTE_AFTER_MS - 1))
-      expect(dock).not.toHaveTextContent(/restoring the connection/i)
+      expect(dock).not.toHaveTextContent(/connecting/i)
 
       act(() => void vi.advanceTimersByTime(1))
-      expect(dock).toHaveTextContent(/restoring the connection/i)
-      expect(announced()).toHaveTextContent(/restoring the connection/i)
+      expect(dock).toHaveTextContent(/connecting/i)
+      expect(announced()).toHaveTextContent(/connecting/i)
       expect(screen.queryByTestId('error-card')).not.toBeInTheDocument()
       expect(dock).not.toHaveTextContent(/connection lost/i)
 
       act(() => onStatus('open'))
       expect(announced()).toBeEmptyDOMElement()
       vi.useRealTimers()
-      await waitFor(() => expect(dock).not.toHaveTextContent(/restoring the connection/i))
+      await waitFor(() => expect(dock).not.toHaveTextContent(/connecting/i))
     } finally {
       act(() => onStatus('closed'))
       vi.useRealTimers()
@@ -341,11 +341,11 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
       const dock = screen.getByTestId('thread-status-dock')
       act(() => onStatus('reconnecting'))
       act(() => void vi.advanceTimersByTime(RESTORING_NOTE_AFTER_MS))
-      expect(dock).not.toHaveTextContent(/restoring the connection/i)
+      expect(dock).not.toHaveTextContent(/connecting/i)
 
       use(thread([question(), answer('Antwort')], { isStreaming: true, currentUserMessageId: 'user-1' }))
       rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-      expect(dock).toHaveTextContent(/restoring the connection/i)
+      expect(dock).toHaveTextContent(/connecting/i)
 
       const lost: MessageFixture = { id: 'err-conn', role: 'assistant', content: '', messageType: 'error', errorData: { errorCode: 'connection.failed' } }
       use(thread([question(), answer('Antwort'), lost], { isStreaming: true, currentUserMessageId: 'user-1' }))

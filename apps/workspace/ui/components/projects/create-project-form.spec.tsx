@@ -110,6 +110,18 @@ describe('CreateProjectForm', () => {
     expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'active', setup: 'agent' })
   })
 
+  test('starts with the country of the office, which the person can still change', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm initial={{ country: 'AT' }} />)
+
+    expect(screen.getByLabelText('Country')).toHaveTextContent('Austria')
+    await user.type(screen.getByLabelText('Project name'), 'Haus am Hang')
+    await user.click(submit())
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ name: 'Haus am Hang', country: 'at' })
+  })
+
   test('a closed project needs its outcome, then sends outcome, start and closing', async () => {
     const user = userEvent.setup()
     render(<CreateProjectForm />)

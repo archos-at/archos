@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
 import { FactLine } from '@/components/ui/fact-line'
@@ -338,6 +338,7 @@ export function ProfilePatchReceipt({
   projectId?: string | null
 }) {
   const t = useTranslations(chatCopy)
+  const { locale } = useLocale()
   const server = useServerProposal(proposalId, 'project_profile', (next) => {
     if (next.status === 'applied' || next.status === 'partially_applied') invalidateProjectFacts(next.projectId)
   })
@@ -349,12 +350,12 @@ export function ProfilePatchReceipt({
   const open = !proposal || proposal.status === 'proposed'
   const profile = useCurrentProfile(open ? (proposal?.projectId ?? projectId) : null)
   const openRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile),
-    [shownPatch, profile]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile, locale),
+    [shownPatch, profile, locale]
   )
   const decidedRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null),
-    [shownPatch]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null, locale),
+    [shownPatch, locale]
   )
 
   const rationaleLine = (text: string | null | undefined): ReactNode =>

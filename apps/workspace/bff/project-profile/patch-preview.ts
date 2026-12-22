@@ -1,7 +1,8 @@
 import { flattenIntakeQuestions } from './intake-conditions'
-import { projectIntakeDefinitionV1 } from './intake-definition'
+import type { Locale } from '@/i18n/config'
+import { intakeDefinitionIn } from './intake-words'
 import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey } from './intake-vocabulary'
-import type { ProjectIntakeQuestion } from './intake-types'
+import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
 import { formatBareValue } from './brief-view'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
@@ -16,8 +17,10 @@ type PatchSection = 'facts' | 'assumptions' | 'goals' | 'unknowns'
 
 export function buildPatchPreviewRows(
   patch: ProjectProfilePatchOperation[],
-  profile: ProjectProfile | null
+  profile: ProjectProfile | null,
+  locale: Locale = 'de'
 ): PatchPreviewRow[] {
+  const definition = intakeDefinitionIn(locale)
   const rows: PatchPreviewRow[] = []
 
   for (const legacyOp of patch) {
@@ -40,9 +43,9 @@ export function buildPatchPreviewRows(
     const label =
       section === 'goals'
         ? humanizeProfileKey(key)
-        : labelForProfileKey(projectIntakeDefinitionV1, key)
-    const after = op.op === 'remove' ? '—' : formatAfter(key, op.value)
-    const before = formatBefore(profile, section, key)
+        : labelForProfileKey(definition, key)
+    const after = op.op === 'remove' ? '—' : formatAfter(definition, key, op.value)
+    const before = formatBefore(definition, profile, section, key)
     rows.push({ label, before, after })
   }
 
@@ -81,16 +84,17 @@ function extractTarget(
   return null
 }
 
-function formatAfter(key: string, raw: unknown): string {
+function formatAfter(definition: ProjectIntakeDefinition, key: string, raw: unknown): string {
   let value: unknown = raw
   if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
     if ('value' in raw) value = (raw as Record<string, unknown>).value
     else return JSON.stringify(raw)
   }
-  return formatValue(key, value)
+  return formatValue(definition, key, value)
 }
 
 function formatBefore(
+  definition: ProjectIntakeDefinition,
   profile: ProjectProfile | null,
   section: Exclude<PatchSection, 'unknowns'>,
   key: string
@@ -101,17 +105,17 @@ function formatBefore(
   else if (section === 'assumptions') raw = profile.assumptions[key]?.value
   else raw = profile.goals[key]
   if (raw === undefined) return '—'
-  return formatValue(key, raw)
+  return formatValue(definition, key, raw)
 }
 
-function formatValue(key: string, value: unknown): string {
-  const question = questionForKey(key)
+function formatValue(definition: ProjectIntakeDefinition, key: string, value: unknown): string {
+  const question = questionForKey(definition, key)
   if (question) return formatIntakeAnswer(question, value as ProjectPrimitiveValue | undefined)
   return formatBareValue(value as ProjectPrimitiveValue)
 }
 
-function questionForKey(key: string): ProjectIntakeQuestion | undefined {
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find((question) => {
+function questionForKey(definition: ProjectIntakeDefinition, key: string): ProjectIntakeQuestion | undefined {
+  return flattenIntakeQuestions(definition).find((question) => {
     const match = question.writesTo?.match(/^\/(?:facts|goals|assumptions)\/([^/]+)/)
     return match?.[1] === key
   })

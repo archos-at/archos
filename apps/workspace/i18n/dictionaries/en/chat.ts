@@ -1715,7 +1715,7 @@ export const chat = {
           officeShelf: 'Reviewing documents from Office library …',
           project: 'Reviewing documents from the project …',
           session: 'Reviewing documents from this conversation …',
-          several: 'Reviewing your documents …',
+          several: 'Searching your documents …',
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
         retrieval: {
@@ -1892,8 +1892,8 @@ export const chat = {
     askedBackHeadline: 'Asked you a question',
     askedBackNote: 'A sourced answer still needs one detail from you',
     singleCited: 'cited {markers}',
-    derivationSummary: 'Trace',
-    derivationSummaryWithSources: 'Trace\u00A0· {count, plural, one {#\u00A0source} other {#\u00A0sources}}',
+    derivationSummary: 'Reasoning',
+    derivationSummaryWithSources: 'Reasoning\u00A0· {count, plural, one {#\u00A0source} other {#\u00A0sources}}',
     reasoningGraphLabel: 'Reasoning trace',
     stepsLabel: 'Thinking steps',
     stepsHeading: 'Intermediate steps',
@@ -1928,7 +1928,7 @@ export const chat = {
     moreSources: '+{count} more',
     escalationNarration: 'Escalated to deep research: {reason}',
     node: {
-      framingTab: 'Framing',
+      framingTab: 'Your question',
       framingTitle: 'Question understood',
       framingQuestion: 'You asked: “{question}”',
       basis: {
@@ -2091,7 +2091,7 @@ export const chat = {
     },
   },
   connection: {
-    restoring: 'Restoring the connection …',
+    restoring: 'Connecting …',
     unsaved: 'Not saved yet, visible only here.',
     chatDeleted: 'This chat was deleted.',
     messageLost: 'A message could not be saved.',
@@ -2106,11 +2106,11 @@ export const chat = {
   },
   errorRegistry: {
     connectionLost: {
-      title: 'Connection Lost',
+      title: 'Connection lost',
       message: 'Lost connection to the server. Please check your network.',
     },
     connectionFailed: {
-      title: 'Connection Failed',
+      title: 'Connection failed',
       message: 'Unable to connect to the server. Please check your network connection.',
     },
     clientOutdated: {
@@ -2123,11 +2123,11 @@ export const chat = {
         'The server runs a different version than this page, which happens briefly during an update. Try again in a few minutes; if it persists, tell support.',
     },
     connectionTimeout: {
-      title: 'Request Timeout',
+      title: 'Request timed out',
       message: 'The request took too long to complete.',
     },
     sessionExpired: {
-      title: 'Session Expired',
+      title: 'Session expired',
       message: 'Your session has expired. Please sign in again.',
     },
     accessLost: {
@@ -2136,15 +2136,15 @@ export const chat = {
         'Your question was not answered. You no longer have access to this chat, or it was deleted. Your access to the office or the project may have changed.',
     },
     unauthorized: {
-      title: 'Unauthorized',
+      title: 'Not allowed',
       message: 'You do not have permission to perform this action.',
     },
     responseFailed: {
-      title: 'Response Failed',
-      message: 'The assistant encountered an error generating a response.',
+      title: 'Answer failed',
+      message: '{productName} hit an error while writing the answer. Send the question again.',
     },
     responseInterrupted: {
-      title: 'Response Interrupted',
+      title: 'Answer interrupted',
       message: '{productName} did not finish this answer, and the server has none. Please send the question again.',
     },
     noResponse: {
@@ -2157,12 +2157,12 @@ export const chat = {
         'Your organization’s zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Models.',
     },
     workflowError: {
-      title: 'Request Failed',
+      title: 'Request failed',
       message:
-        'The assistant hit an unexpected error while handling your request. Please try again.',
+        '{productName} hit an unexpected error while working on your question. Please try again.',
     },
     unknown: {
-      title: 'Something Went Wrong',
+      title: 'Something went wrong',
       message: 'An unexpected error occurred. Please try again.',
     },
     researchQueueFull: {

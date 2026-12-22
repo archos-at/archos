@@ -80,7 +80,7 @@ describe('ProfileStep', () => {
       setup(PROFILE_SEVERAL_BUILDINGS)
 
       expect(row('bldg1').getByText('Haus A, Turm')).toBeInTheDocument()
-      expect(row('bldg1').getByText('Escape level 24,6 m')).toBeInTheDocument()
+      expect(row('bldg1').getByText('Escape level 24.6 m')).toBeInTheDocument()
       expect(row('bldg1').getByText('High-rise')).toBeInTheDocument()
       expect(row('bldg2').getByText('Haus B, Hoftrakt')).toBeInTheDocument()
       expect(row('bldg2').getByText('Gebäudeklasse still open')).toBeInTheDocument()

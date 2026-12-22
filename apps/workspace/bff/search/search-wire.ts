@@ -244,6 +244,7 @@ export interface ConversationHit {
   kind: 'conversation'
   id: string
   title: string
+  excerpt: string | null
   projectId: string | null
   projectName: string | null
   updatedAt: string

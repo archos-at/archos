@@ -1,11 +1,13 @@
+import type { Locale } from '@/i18n/config'
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
+import { questionIn } from '@/lib/project-profile/intake-words'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
+import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
   ProjectFact,
   ProjectPrimitiveValue,
@@ -107,9 +109,10 @@ function buildingCandidates(
   return [...own, ...zones].filter((candidate): candidate is Candidate => candidate !== null)
 }
 
-function procedureCandidates(): Candidate[] {
+function procedureCandidates(locale: Locale): Candidate[] {
   return PROCEDURE_IDS.flatMap((procedureId) =>
-    PROCEDURE_DATE_QUESTIONS.flatMap((question) => {
+    PROCEDURE_DATE_QUESTIONS.flatMap((asked) => {
+      const question = questionIn(locale, asked)
       const baseKey = baseKeyOf(question)
       if (!baseKey || !isNeedType(question.type)) return []
       return [{ question, type: question.type, key: `${baseKey}@${procedureId}`, baseKey, buildingId: null, zone: null }]
@@ -129,13 +132,11 @@ function candidatesFor(
       .map((question) => candidateFor(question, answers, {}))
       .filter((candidate): candidate is Candidate => candidate !== null)
   })
-  return [...staged, ...procedureCandidates()]
+  return [...staged, ...procedureCandidates(definition.locale ?? 'de')]
 }
 
-function isUndecidedOption(option: { value: string; label: string }): boolean {
-  return (
-    (option.value === 'open' || option.value === 'undecided') && option.label.startsWith('noch')
-  )
+function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {
+  return options.some((option) => option.value === 'undecided') ? 'undecided' : 'open'
 }
 
 export function needOptionsFor(
@@ -144,11 +145,12 @@ export function needOptionsFor(
   dismissed: ComputeNeedsOptions['dismissed']
 ): NeedOption[] | undefined {
   if (!question.options) return undefined
+  const undecided = undecidedValueOf(question.options)
   const refused = new Set(
     dismissed.filter((entry) => entry.key === key).map((entry) => String(entry.value))
   )
   return question.options
-    .filter((option) => !isUndecidedOption(option) && !refused.has(option.value))
+    .filter((option) => option.value !== undecided && !refused.has(option.value))
     .map((option) => ({ token: option.value, label: option.label }))
 }
 

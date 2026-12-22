@@ -328,6 +328,8 @@ function ConversationRow({ hit, active, id }: { hit: ConversationHit; active: bo
         />
       }
       testId={`search-hit-conversation-${hit.id}`}
-    />
+    >
+      {hit.excerpt ? <Excerpt>{hit.excerpt}</Excerpt> : null}
+    </ResultRow>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { selectCardConversationId, useCardDecision } from '../hooks/use-card-decision'
@@ -52,6 +52,7 @@ function BrowserAppliedProfileCard({
   decisionsMustPersist,
 }: Omit<ProjectProfilePatchCardProps, 'proposalId'>) {
   const t = useTranslations(chatCopy)
+  const { locale } = useLocale()
   const { decision, decide, canDecide } = useCardDecision(messageId, cardKey, {
     mustPersist: decisionsMustPersist,
   })
@@ -60,7 +61,7 @@ function BrowserAppliedProfileCard({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const profile = useCurrentProfile(projectId)
 
-  const rows = useMemo(() => buildPatchPreviewRows(patch, profile), [patch, profile])
+  const rows = useMemo(() => buildPatchPreviewRows(patch, profile, locale), [patch, profile, locale])
 
   const handleAccept = async () => {
     if (isSubmitting) return

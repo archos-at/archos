@@ -6,6 +6,7 @@ import { conversations } from '@/lib/db/schema/conversations'
 import { anmerkungRows, documentAnnotationReplies, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documents, type DocumentScope } from '@/lib/db/schema/documents'
+import { messages } from '@/lib/db/schema/messages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -264,6 +265,22 @@ export interface ConversationSearchRow {
   updatedAt: Date
   createdBy: string
   personalShelfUsedAt: Date | null
+  matchedMessage: string | null
+}
+
+const MESSAGE_TERM_MIN = 3
+
+function matchingMessage(text: string): SQL<string | null> {
+  if (text.length < MESSAGE_TERM_MIN) return sql<string | null>`null::text`
+  return sql<string | null>`(
+    select ${messages.content} from ${messages}
+    where ${messages.conversationId} = ${conversations.id}
+      and ${messages.organizationId} = ${conversations.organizationId}
+      and ${messages.role} in ('user', 'assistant')
+      and ${messages.content} ILIKE ${likeContains(text)}
+    order by ${messages.receivedSeq} desc
+    limit 1
+  )`
 }
 
 export async function searchConversationRows(
@@ -274,9 +291,12 @@ export async function searchConversationRows(
   tagKeys: readonly string[]
 ): Promise<ConversationSearchRow[]> {
   if (where.projectIds.length === 0 && !where.withoutContainer) return []
+  const byTitle = sql<boolean>`coalesce(${conversations.title} ILIKE ${likeContains(text)}, false)`
+  const message = matchingMessage(text)
   const rows = await withTenant({ organizationId, userId }, () =>
     getDb()
       .select({
+        matchedMessage: sql<string | null>`case when ${byTitle} then null else ${message} end`,
         id: conversations.id,
         projectId: conversations.projectId,
         title: conversations.title,
@@ -290,7 +310,8 @@ export async function searchConversationRows(
           visibleConversationsWhere(organizationId, userId, where),
           isNull(conversations.deletedAt),
           or(
-            sql`${conversations.title} ILIKE ${likeContains(text)}`,
+            byTitle,
+            sql`${message} is not null`,
             tagKeys.length > 0
               ? sql`${conversations.tags} && ARRAY[${sql.join(
                   tagKeys.map((key) => sql`${key}`),
@@ -300,7 +321,7 @@ export async function searchConversationRows(
           )
         )
       )
-      .orderBy(desc(conversations.updatedAt), desc(conversations.id))
+      .orderBy(desc(byTitle), desc(conversations.updatedAt), desc(conversations.id))
       .limit(SEARCH_TOTAL_CAP)
   )
   return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt) }))
