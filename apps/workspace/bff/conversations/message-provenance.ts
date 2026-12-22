@@ -46,7 +46,7 @@ export interface StoredTodo {
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
 
-export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear'] as const
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'not_open', 'not_answering'] as const
 export type ActionFailure = (typeof ACTION_FAILURES)[number]
 
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
