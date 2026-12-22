@@ -6,7 +6,7 @@ import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { findDoorOperation } from './catalog'
-import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
+import { CODE_MODE_FIRST, MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
 import { capabilityLines } from './door/capability-list'
 import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
@@ -89,6 +89,26 @@ describe('search mode', () => {
   })
 })
 
+describe('work of more than one call', () => {
+  const search = async () => {
+    const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search-operations', arguments: { query: 'list projects' } } }
+    const response = await createAgentDoorHandler(() => undefined).fetch(legacyRequest(call, 'application/json'), { authInfo })
+    return JSON.stringify(await response.json())
+  }
+
+  it('is sent to a script, which a client that loads tools on demand holds from the start', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
+    const scriptRun = (await listTools()).find((tool) => tool.name === 'script-run')
+    expect(scriptRun?._meta).toMatchObject({ 'anthropic/alwaysLoad': true })
+    expect(await search()).toContain('put them all in one script-run script')
+  })
+
+  it('is not sent to a script where none can run', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', '')
+    expect(await search()).not.toContain('script-run')
+  })
+})
+
 describe('the office door’s instructions', () => {
   const MAX_INSTRUCTION_CHARS = 2_000
 
@@ -97,7 +117,7 @@ describe('the office door’s instructions', () => {
     expect(lines.length).toBeGreaterThan(5)
     for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
     expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
-    expect(MCP_INSTRUCTIONS.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+    expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
   })
 
   it('name no domain of the platform door', () => {

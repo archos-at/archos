@@ -15,6 +15,7 @@ const EVERY_FIELD: Required<Omit<MessageProvenance, 'thinkingSteps' | 'answerDur
   citationsRemoved: { count: 1, reasons: ['fabricated'] },
   researchTruncated: true,
   stopped: true,
+  interrupted: true,
   truncationReason: 'step_limit',
   degradedReasons: ['basis_unread'],
   deepResearchJobId: 'job-1',

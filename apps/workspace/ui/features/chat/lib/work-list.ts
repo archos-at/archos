@@ -1,4 +1,5 @@
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { draftLinkPath } from './draft-links'
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
@@ -70,13 +71,17 @@ const sum = (values: Array<number | undefined>): number | undefined =>
 const opensFolder = (action: WorkRow['action']): boolean =>
   action.verb === 'list' && Boolean(action.mount) && !action.query
 
+const looksAtDraft = (action: WorkRow['action']): boolean =>
+  action.verb === 'look' && Boolean(action.target && draftLinkPath(action.target))
+
 const foldKey = (row: WorkRow): string | null =>
   row.running ||
   row.action.status !== 'ok' ||
   row.action.incomplete ||
   row.looks.length > 0 ||
   Boolean(row.action.measure) ||
-  opensFolder(row.action)
+  opensFolder(row.action) ||
+  looksAtDraft(row.action)
     ? null
     : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}`
 

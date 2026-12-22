@@ -11,9 +11,8 @@ import { OnSheet, SheetStage, ZoomControls } from '../host/sheet-stage'
 import { useFrameWidth } from '../host/use-frame-width'
 import { WHOLE_SHEET, type Zoom } from '../host/zoom'
 import { metresOf } from './figures'
-import { barOf, pathOf, widthOf, type Parcel, type Point, type Setback, type SitePlan } from './plan-of-result'
+import { barOf, parcelsWithRoomForNumber, pathOf, type Parcel, type Point, type Setback, type SitePlan } from './plan-of-result'
 
-const NUMBER_PIXELS = 34
 const TALLEST_REM = 30
 
 type Drawn = Pick<Setback, 'metres' | 'from' | 'to'> & { key: string; short: boolean }
@@ -46,7 +45,7 @@ export function SiteSheet({ app, hostContext, plan, gaps, busy, onParcel, zoom, 
           testId="site-stage"
           over={
             <>
-              {plan.parcels.filter((parcel) => parcel.number === plan.subject?.number || widthOf(parcel.rings) * perMetre >= NUMBER_PIXELS).map((parcel) => (
+              {parcelsWithRoomForNumber(plan, perMetre).map((parcel) => (
                 <OnSheet key={parcel.number} {...seatOf(parcel.seat)} zoom={zoom}>
                   <ParcelNumber parcel={parcel} subject={parcel.number === plan.subject?.number} onOpen={() => onParcel(parcel)} />
                 </OnSheet>

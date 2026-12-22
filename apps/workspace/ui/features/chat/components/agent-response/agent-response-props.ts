@@ -46,5 +46,6 @@ export interface AgentResponseProps {
   quoteStamps?: QuoteStamp[]
   projectProfile?: unknown
   stopped?: boolean
+  interrupted?: boolean
   failed?: boolean
 }

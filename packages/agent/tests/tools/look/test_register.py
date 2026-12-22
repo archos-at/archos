@@ -220,7 +220,7 @@ class TestTheRow:
         await run_look(page=1, region=[0.1, 0.1, 0.3, 0.2])
 
         started, finished = self._one_call(emitted)
-        assert (started.pages, started.target) == ("1", None)
+        assert (started.pages, started.target) == ("1", "Grundriss_EG.pdf")
         assert (finished.status, finished.target, finished.document_id) == ("ok", "Grundriss_EG.pdf", DOCUMENT)
         look = next(step for step in emitted.steps if step.kind == "look")
         assert look.document_name == finished.target and look.document_id == finished.document_id

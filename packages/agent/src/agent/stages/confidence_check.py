@@ -14,8 +14,8 @@ from pydantic import ConfigDict
 from agent.common.claim_judge import JUDGE_TIMEOUT_S
 from agent.common.claim_judge import Unavailable
 from agent.common.claim_judge import finding_kind
+from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_v2 import CappedReason
-from agent.common.wire_v2 import ConfidenceCheck
 from agent.core.answer_check import PendingCheck
 from agent.core.markers import CONFIDENCE_RULE_VERSION
 from agent.core.markers import OPEN_POINT_GATE

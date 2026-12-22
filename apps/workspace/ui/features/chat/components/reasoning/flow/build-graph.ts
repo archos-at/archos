@@ -168,9 +168,6 @@ export function buildGraph(
 
   const framingData: FramingData = {
     label: t('thinking.node.framingTab'),
-    question: props.userQuestion.trim()
-      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
-      : t('thinking.node.framingTitle'),
     escalation: props.escalationReason?.trim()
       ? t('thinking.escalationNarration', { reason: props.escalationReason.trim() })
       : undefined,
@@ -353,7 +350,13 @@ export function buildGraph(
       data: filesData as unknown as Record<string, unknown>,
     })
   }
-  const framed = !(filesId && visible.length === 0 && cards.length === 0)
+  const alone = nodes.length === 1
+  if (alone) {
+    framingData.question = props.userQuestion.trim()
+      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
+      : t('thinking.node.framingTitle')
+  }
+  const framed = alone || Boolean(framingData.escalation)
   if (!framed) nodes.splice(nodes.findIndex((node) => node.id === 'framing'), 1)
 
   const spineIds = [

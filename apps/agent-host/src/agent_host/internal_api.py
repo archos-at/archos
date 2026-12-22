@@ -217,6 +217,7 @@ async def post_internal_turn_steps(
     frames: Sequence[dict[str, Any]],
     *,
     retry_not_found: bool = False,
+    interrupted: bool = False,
 ) -> bool:
     base_url = internal_base_url()
     headers = internal_headers()
@@ -224,7 +225,9 @@ async def post_internal_turn_steps(
         logger.warning("Cannot store the Herleitung of turn %s: no internal API or organization", turn_id)
         return False
     url = f"{base_url.rstrip('/')}{turn_steps_path(conversation_id, turn_id)}"
-    payload = {"organizationId": organization_id, "frames": list(frames)}
+    payload: dict[str, Any] = {"organizationId": organization_id, "frames": list(frames)}
+    if interrupted:
+        payload["interrupted"] = True
 
     async def _send() -> httpx.Response:
         async with httpx.AsyncClient(timeout=_PERSIST_TIMEOUT_SECONDS) as client:

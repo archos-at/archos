@@ -1,6 +1,6 @@
 import type { PageRegion } from '@/shared/page-region'
 import { maxCanvasPixels, rasterFor, type Box } from './pdf-raster'
-import { placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
+import { draftPictureUrl, placeBox, placeClip, placeFileUrl, placePreviewUrl, type PagePlace } from './page-place'
 import { documentParameters, loadPdfjs } from './pdfjs-runtime'
 
 export interface PlaceFit {
@@ -68,7 +68,7 @@ async function previewPicture(place: PagePlace, signal: AbortSignal): Promise<st
 }
 
 async function drawImage(place: PagePlace, fit: PlaceFit, clip: boolean, signal: AbortSignal): Promise<DrawnPlace> {
-  const url = place.revisionId ? placeFileUrl(place) : await previewPicture(place, signal)
+  const url = draftPictureUrl(place) ?? (place.revisionId ? placeFileUrl(place) : await previewPicture(place, signal))
   if (url === DENIED) return DENIED
   if (typeof url !== 'string') return UNAVAILABLE
 
@@ -106,6 +106,7 @@ export async function drawPlace(options: {
   signal: AbortSignal
 }): Promise<DrawnPlace> {
   const { place, canvas, fit, clip = true, signal } = options
+  if (draftPictureUrl(place)) return drawImage(place, fit, clip, signal)
   const url = placeFileUrl(place)
   if (!url) return UNAVAILABLE
   let loading: { promise: Promise<unknown>; destroy: () => Promise<void> } | null = null

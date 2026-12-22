@@ -1,0 +1,13 @@
+---
+# area: answers
+# date: 2026-12-22
+improvements:
+  - >
+    The derivation of an answer that took longer shows how long it took.
+fixes:
+  - >
+    A connected AI client asks you before it moves a folder to where other
+    people can open it.
+  - >
+    When ARCHOS corrects something it remembers about you and the correction
+    cannot be saved, the old note stays.

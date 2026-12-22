@@ -217,6 +217,11 @@ describe('a busy step stays readable', () => {
 
   test('two of a kind stay two; a call that failed or found nothing never folds', () => {
     expect(foldRows([row('a', 'read'), row('b', 'read')])).toHaveLength(2)
+    const draft = (name: string) => {
+      const looked = row(name, 'look')
+      return { ...looked, action: { ...looked.action, target: `/drafts/${name}` } }
+    }
+    expect(foldRows(['a.docx', 'b.xlsx', 'c.png'].map(draft))).toHaveLength(3)
     expect(
       foldRows([row('a', 'read', 'empty'), row('b', 'read', 'empty'), row('c', 'read', 'empty')])
     ).toHaveLength(3)

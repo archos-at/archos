@@ -22,10 +22,11 @@ from nat.plugin_api import register_function
 from ..canvas.calls import Refused
 from ..canvas.presence import current_canvas_presence
 from ..canvas.presence import show_reading
+from ..named_document import announced_name
+from ..named_document import names_draft
 from .cards import looked_document
 from .cards import note_look
 from .draft import draft_view
-from .draft import names_draft
 from .draft import run_file_view
 from .place import PlaceFacts
 from .place import document_licence
@@ -215,17 +216,19 @@ async def run_look(
     contact_sheet: bool = False,
     run_file: str = "",
 ) -> list[dict] | str:
-    row = ActionRow("look", target=(document or run_file or "").strip(), pages=str(page))
+    ran = (run_file or "").strip()
+    row = ActionRow(
+        "look", target=None if ran else announced_name(document), pages=None if contact_sheet else str(page)
+    )
     try:
-        if (run_file or "").strip():
-            result: list[dict] | str = await _look_at_run_file(run_file, page, region, question, limits, contact_sheet)
-            row.finish("ok" if isinstance(result, list) else "error")
-            return result
-        result, resolved = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
+        if ran:
+            result, seen = await _look_at_run_file(run_file, page, region, question, limits, contact_sheet)
+        else:
+            result, seen = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
     except BaseException:
         row.finish("error")
         raise
-    row.finish("ok" if isinstance(result, list) else "error", **_row_document(resolved))
+    row.finish("ok" if isinstance(result, list) else "error", **seen)
     return result
 
 
@@ -246,14 +249,16 @@ async def _run_look(
     *,
     limits: Any,
     sheet: bool = False,
-) -> tuple[list[dict] | str, Resolved | str | None]:
+) -> tuple[list[dict] | str, dict[str, str]]:
     from knowledge_layer.view_image import View
     from knowledge_layer.view_image import turn_sees
 
     resolved: Resolved | str | None = None
+    seen: dict[str, str] = {}
+    result: list[dict] | str
     try:
         if names_draft(document):
-            result: list[dict] | str = await _look_at_draft(document, page, region, question, limits, sheet)
+            result, seen = await _look_at_draft(document, page, region, question, limits, sheet)
         elif sheet:
             result = NOT_A_DRAFT_SHEET
         elif isinstance(resolved := await resolve_document(document), str):
@@ -280,27 +285,35 @@ async def _run_look(
     except Refused as refused:
         result = refused.message
     _observe(document, page, region, result, resolved, asked=bool((question or "").strip()), sheet=sheet)
-    return result, resolved
+    return result, {**seen, **_row_document(resolved)}
 
 
 async def _look_at_draft(
     document: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
-) -> list[dict] | str:
+) -> tuple[list[dict] | str, dict[str, str]]:
     roi = None if sheet else _roi(region)
     shown = list(context_of(roi)) if roi else region
     rendered = await draft_view(document, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
-    return await _made_file_blocks(rendered, roi, region, question)
+    return await _made_file_blocks(rendered, roi, region, question), _pages_seen(rendered)
 
 
 async def _look_at_run_file(
     run_file: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
-) -> list[dict] | str:
+) -> tuple[list[dict] | str, dict[str, str]]:
     roi = None if sheet else _roi(region)
     shown = list(context_of(roi)) if roi else region
     rendered = await run_file_view(run_file, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
     result = await _made_file_blocks(rendered, roi, region, question)
     _observe("", page, region, result, None, asked=bool((question or "").strip()), sheet=sheet)
-    return result
+    return result, _pages_seen(rendered)
+
+
+def _pages_seen(rendered: Any) -> dict[str, str]:
+    pages = getattr(rendered, "pages", None)
+    if pages is None:
+        return {}
+    first, last = pages
+    return {"pages": str(first) if first == last else f"{first}-{last}"}
 
 
 async def _made_file_blocks(rendered: Any, roi: Any, region: list[float] | None, question: str) -> list[dict] | str:
@@ -367,7 +380,7 @@ def _marked(rendered: Any, roi: tuple[float, float, float, float]) -> Any:
 async def run_place_look(document: str, frame: Any, *, limits: Any = None) -> list[dict] | str:
     from knowledge_layer.view_image import ViewLimits
 
-    row = ActionRow("look", target=(document or "").strip(), pages=str(frame.page))
+    row = ActionRow("look", target=announced_name(document), pages=str(frame.page))
     try:
         result, resolved = await _look_at_place(document, frame, limits or ViewLimits(max_dim=_default_max_dim()))
     except BaseException:

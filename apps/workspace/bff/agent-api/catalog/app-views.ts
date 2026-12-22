@@ -24,6 +24,7 @@ export interface AppView {
   readonly drawsResultOf: readonly (OperationName | BackendOperationName)[]
   readonly toolNote: string
   readonly sendsFilesToTheApp?: true
+  readonly needsPresses?: true
 }
 
 export const APP_VIEWS = [
@@ -35,6 +36,7 @@ export const APP_VIEWS = [
       PRODUCT_NAME + '’s card for each proposed change, drawn from the proposal-get or proposal-list result: what it would do, and Apply and Discard for the person.',
     file: 'proposal-card.html',
     drawsResultOf: ['proposal-get', 'proposal-list'],
+    needsPresses: true,
     toolNote: 'shows each proposal as ' + PRODUCT_NAME + '’s card, where the person applies or discards it.',
   },
   {
@@ -76,6 +78,7 @@ export const APP_VIEWS = [
     drawsResultOf: ['project-folder-list'],
     toolNote: 'lets the person drop files from their own computer into one of the folders. Call it when they want to bring files in.',
     sendsFilesToTheApp: true,
+    needsPresses: true,
   },
   {
     uri: MODEL_VIEW_URI,

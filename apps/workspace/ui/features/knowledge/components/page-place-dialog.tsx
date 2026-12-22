@@ -3,7 +3,7 @@
 import { useMemo, type FC, type ReactNode } from 'react'
 import { PdfViewerDialog } from './pdf-viewer-dialog'
 import type { PageRegion } from '@/shared/page-region'
-import { placeFileUrl, placeRegions, type PagePlace } from '../lib/page-place'
+import { draftPictureUrl, placeFileUrl, placeRegions, type PagePlace } from '../lib/page-place'
 
 export interface PagePlaceDialogProps {
   place: PagePlace
@@ -28,7 +28,8 @@ export const PagePlaceDialog: FC<PagePlaceDialogProps> = ({
   overlay,
   returnFocusTo,
 }) => {
-  const src = imageUrl ?? placeFileUrl(place) ?? undefined
+  const picture = imageUrl ?? draftPictureUrl(place)
+  const src = picture ?? placeFileUrl(place) ?? undefined
   const shown = useMemo(() => regions ?? placeRegions(place), [regions, place])
   return (
     <PdfViewerDialog
@@ -38,7 +39,7 @@ export const PagePlaceDialog: FC<PagePlaceDialogProps> = ({
       title={place.document.title ?? place.document.name}
       src={src}
       page={place.page}
-      isImage={Boolean(imageUrl)}
+      isImage={Boolean(picture)}
       regions={shown}
       zoomToRegion={zoomToRegion}
       pageOverlay={overlay ? (page) => (page === place.page ? overlay : null) : undefined}

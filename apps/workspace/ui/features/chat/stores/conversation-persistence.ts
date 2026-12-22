@@ -112,7 +112,9 @@ export const createConversationPersistenceSlice: StateCreator<
           ...(message.fileData && { fileData: message.fileData }),
           ...(message.cards && { cards: message.cards }),
           ...(message.answerMeta && { answerMeta: message.answerMeta }),
-          ...(message.stopped && { provenance: { stopped: true } }),
+          ...(message.stopped && {
+            provenance: { stopped: true, ...(message.interrupted && { interrupted: true }) },
+          }),
           ...(message.cardInteractions && { cardInteractions: message.cardInteractions }),
           ...(message.enabledDataSources && { enabledDataSources: message.enabledDataSources }),
           ...(message.messageFiles && { messageFiles: message.messageFiles }),

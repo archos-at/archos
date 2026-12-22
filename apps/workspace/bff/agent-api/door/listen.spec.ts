@@ -9,11 +9,14 @@ import {
   type AuthInfo,
 } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as pinnedSession from '@/lib/auth/pinned-session'
 import type { EventTransport } from '@/lib/events/bus'
 import { __setHubTransportForTests, hubStats } from '@/lib/realtime/hub'
 import { publishToUser } from '@/lib/events/bus'
 import { publishProjectChanged, publishProjectListChanged } from '@/lib/realtime/door-events'
+import * as askCalls from '../ask-calls'
 import * as discovery from '../discovery'
+import type { DoorTask } from '../door-task'
 import { buildMcpServer, createAgentDoorHandler } from '../mcp-server'
 import type { AgentPrincipal } from '../principal'
 import { STREAMS_PER_MEMBER, openStreamsOf } from './open-streams'
@@ -53,7 +56,7 @@ afterEach(() => {
 
 const authInfoFor = (principal: AgentPrincipal): AuthInfo => ({ token: '', clientId: 'c', scopes: [], extra: { principal } })
 
-function modernRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal): Request {
+function modernRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal, capabilities: object = {}): Request {
   return new Request('https://app.example.test/api/mcp', {
     method: 'POST',
     signal,
@@ -72,7 +75,7 @@ function modernRequest(method: string, params: Record<string, unknown>, signal?:
         _meta: {
           [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
           [CLIENT_INFO_META_KEY]: { name: 'test', version: '1' },
-          [CLIENT_CAPABILITIES_META_KEY]: {},
+          [CLIENT_CAPABILITIES_META_KEY]: capabilities,
         },
       },
     }),
@@ -216,6 +219,54 @@ describe('listening to a project', () => {
     const stream = framesOf(response)
     expect(acknowledged(await stream.until((all) => all.length > 0))).toEqual({})
     stream.close()
+  })
+})
+
+describe('listening to tasks and resources in one stream', () => {
+  const task = (status: string) => ({ ended: status !== 'working', task: { taskId: 't-1', status, lastUpdatedAt: '2026-12-01T10:00:00.000Z' } }) as unknown as DoorTask
+  const both = (uris: string[]) =>
+    createAgentDoorHandler().fetch(
+      modernRequest('subscriptions/listen', { notifications: { taskIds: ['t-1'], resourceSubscriptions: uris } }, undefined, { extensions: { [askCalls.TASKS_EXTENSION]: {} } }),
+      { authInfo: authInfoFor(outside) },
+    )
+
+  it('grants both in one acknowledgement, and goes on telling of the inbox after the task ended', async () => {
+    const before = hubStats()
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValue(task('completed'))
+    const stream = framesOf(await both(['workspace://inbox', 'workspace://project/p-2']))
+    await stream.until((all) => all.some((frame) => frame.method === 'notifications/tasks'))
+    await publishToUser('user_1', { kind: 'inbox.changed', pending: 1 })
+    const all = await stream.until((found) => updates(found).length > 0)
+    expect(all.map((frame) => frame.method)).toEqual(['notifications/subscriptions/acknowledged', 'notifications/tasks', 'notifications/resources/updated'])
+    expect(acknowledged(all)).toEqual({ taskIds: ['t-1'], resourceSubscriptions: ['workspace://inbox'] })
+    stream.close()
+    await vi.waitFor(() => expect(hubStats()).toEqual(before))
+  })
+
+  it('stays open for the task when no resource could be granted, and completes once, with it', async () => {
+    vi.spyOn(pinnedSession, 'membershipNow').mockResolvedValue('member')
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValueOnce(task('working')).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return task('completed')
+    })
+    const stream = framesOf(await both(['workspace://project/p-2']))
+    const all = await stream.until((found) => found.some((frame) => 'result' in frame))
+    expect(all.filter((frame) => frame.method === 'notifications/tasks')).toHaveLength(2)
+    expect(all.filter((frame) => 'result' in frame)).toHaveLength(1)
+    expect(all.at(-1)).toHaveProperty('result')
+  })
+
+  it('ends when the task can no longer be read, and leaves no subscription behind', async () => {
+    const before = hubStats()
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValueOnce(task('working')).mockRejectedValue(new Error('database unavailable'))
+    await (await both(['workspace://inbox'])).text()
+    await vi.waitFor(() => expect(hubStats()).toEqual(before))
+  })
+
+  it('answers the error of a resource that could not be read', async () => {
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValue(task('working'))
+    vi.mocked(discovery.readOperationBody).mockResolvedValue({ refusal: 'Failed on our side.', status: 503 })
+    expect(await (await both(['workspace://project/p-1'])).json()).toMatchObject({ id: 7, error: { code: -32603 } })
   })
 })
 

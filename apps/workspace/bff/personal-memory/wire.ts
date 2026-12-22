@@ -34,6 +34,9 @@ export const createPersonalMemorySchema = z.object({
   content,
   pinned: z.boolean().optional().describe('A pinned note reaches every turn first.'),
   topic: memoryTopicField.optional(),
+  supersedesContent: content
+    .optional()
+    .describe('The note this one corrects, quoted verbatim without its [kind] tag and quotes; the correction takes its place.'),
 })
 
 export const patchPersonalMemorySchema = z

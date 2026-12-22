@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { callTool, tellAssistant, ToolRefusal } from '../host/call-tool'
 import { AskAbout } from '../host/ask-about'
 import { Notice, Unreadable, Waiting, type ViewProps } from '../host/host-app'
+import { usePresses } from '../host/presses'
 import { PointSheet } from './point-sheet'
 import {
   changedPointOf,
@@ -115,6 +116,7 @@ interface PointRowProps {
 
 function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRowProps) {
   const t = useTranslations(mcpAppsCopy)
+  const presses = usePresses()
   const [deciding, setDeciding] = useState<Decision | null>(null)
   const closed = isClosed(point)
   return (
@@ -139,7 +141,7 @@ function PointRow({ app, point, current, saysPlace, onPick, onChanged }: PointRo
             <Facts point={point} saysPlace={saysPlace} />
           </span>
         </button>
-        {!deciding && (
+        {presses && !deciding && (
           <div className="flex shrink-0 gap-1 max-sm:pl-9">
             {decisionsOn(point).map((decision) => (
               <Button

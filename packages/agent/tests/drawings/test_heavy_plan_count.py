@@ -17,7 +17,7 @@ from agent.drawings import sheet_probe
 from agent.drawings import sheet_symbols
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
-from agent.tools.drawings.tape import _count
+from agent.tools.drawings.answer_records import count_record
 
 PEN = 0.288
 CHAIR_RADIUS = 6.0
@@ -113,7 +113,7 @@ def test_a_count_that_could_not_read_part_of_the_sheet_says_where_and_never_clai
     assert isinstance(found, Count) and found.total == 0 and found.unread and not found.read
     said = sheet_count.render_count(found)
     assert "Not looked at:" in said and "not a count of zero" in said and "was looked at on the sheet" not in said
-    assert _count(found)["unread"] == [list(box) for box in found.unread]
+    assert count_record(found)["unread"] == [list(box) for box in found.unread]
 
 
 def test_a_count_cannot_say_it_read_the_sheet_while_part_of_it_was_left_unread():
