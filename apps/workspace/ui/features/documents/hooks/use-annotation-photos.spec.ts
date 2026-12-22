@@ -145,8 +145,8 @@ describe('the photos of a message being written', () => {
 
   it('sends up the photos still under way when they come back after being put away', async () => {
     const send = transport()
-    let arrive: (photo: unknown) => void = () => undefined
-    send.upload.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)))
+    const slow = Promise.withResolvers<unknown>()
+    send.upload.mockReturnValueOnce(slow.promise)
     const { result } = mount(send)
     act(() => result.current.add([jpeg()]))
     await waitFor(() => expect(send.upload).toHaveBeenCalledTimes(1))
@@ -157,7 +157,7 @@ describe('the photos of a message being written', () => {
     expect(result.current.drafts).toEqual([])
     act(() => result.current.takeBack(away))
     await waitFor(() => expect(result.current.drafts).toMatchObject([{ state: 'ready' }]))
-    await act(async () => arrive({ id: 'late', addedBy: 'user_anna', addedAt: '2026-12-04T09:00:00.000Z' }))
+    await act(async () => slow.resolve({ id: 'late', addedBy: 'user_anna', addedAt: '2026-12-04T09:00:00.000Z' }))
     expect(send.remove).toHaveBeenCalledWith('late')
     expect(result.current.drafts).toHaveLength(1)
   })
