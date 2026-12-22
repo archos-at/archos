@@ -48,6 +48,8 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 export const INTAKE_MODES = ['active', 'closing'] as const
 export type IntakeMode = (typeof INTAKE_MODES)[number]
 
+export const SETUP_PARAM = 'setup'
+
 export const SETUP_STEPS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
 

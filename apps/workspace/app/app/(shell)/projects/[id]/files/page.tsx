@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
+import { asksFromPhone } from '@/lib/http/phone-request'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { can } from '@/lib/authz/decide'
@@ -87,6 +89,7 @@ export default async function FilesPage({ params, searchParams }: FilesPageProps
         }
         initialNextCursor={nextCursor}
         initialFolderId={initialFolderId}
+        initialPhone={asksFromPhone(await headers())}
         projectName={project.name}
         collectionName={project.collectionName}
         showModels={showModels}

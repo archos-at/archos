@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("check_nesting", ROOT / "scripts" / "check_nesting.py")
+_spec = importlib.util.spec_from_file_location("check_nesting", ROOT / "ci" / "checks" / "check_nesting.py")
 assert _spec and _spec.loader
 check_nesting = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_nesting)

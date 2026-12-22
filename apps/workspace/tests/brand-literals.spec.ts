@@ -1187,9 +1187,9 @@ describe('rows, weights and the phone', () => {
     expect(summaryOf(moduleOf('ShelfHead')).literals.includes('-mb-4 mt-4 min-w-0 phone:mt-4')).toBe(true)
   })
 
-  it('on a phone the tabs name only the open place, and a page’s one ⋯ stands on the title’s line', () => {
+  it('on a phone every tab is its word, no glyph to guess, and a page’s one ⋯ stands on the title’s line', () => {
     const frame = parseSource(moduleOf('ProjectSectionFrame'))
-    expect(elementsNamed(frame, ['SectionNav']).some((element) => attributeOf(element, 'words') !== undefined && attributeOf(element, 'compactOnPhone') !== undefined)).toBe(true)
+    expect(elementsNamed(frame, ['SectionNav']).some((element) => attributeOf(element, 'words') !== undefined && attributeOf(element, 'wordsOnPhone') !== undefined)).toBe(true)
     for (const name of ['InboundMailWorkspace', 'OpenPointsPanel']) {
       expect(elementsNamed(parseSource(moduleOf(name)), ['ProjectSectionActions']).some((element) => attributeOf(element, 'onTitleLine') !== undefined), name).toBe(true)
     }
@@ -1291,7 +1291,7 @@ describe('Dateien in a real project (round 6)', () => {
 
   it('gives the places their room on a narrow section: every place keeps its name, a narrow one gives up its glyph', () => {
     const nav = parseSource(moduleOf('SectionNav'))
-    expect(hasShape(nav, "compactOnPhone && ! active && 'phone:sr-only'")).toBe(true)
+    expect(hasShape(nav, "wordsOnPhone && 'phone:hidden'")).toBe(true)
     expect(hasShape(nav, "onTrack && 'md:@max-[44rem]/section:hidden'")).toBe(true)
   })
 })

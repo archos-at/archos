@@ -63,8 +63,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
             print(f"  ✗ {problem}", file=sys.stderr)
         print(
             "\nCustomer notes reach the app's What's new; the public /changelog/ shows only the weekly summaries;\n"
-            "`security`, `incident` and `operators` reach neither. Rules and examples: "
-            "docs/contributing/release-notes.md.\n",
+            "`security`, `incident` and `operators` reach neither.\n",
             file=sys.stderr,
         )
         return 1

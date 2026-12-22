@@ -12,7 +12,6 @@ from agent.common.failure_categories import verdict_of
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TS_RETRY_POLICY = REPO_ROOT / "apps" / "workspace" / "bff" / "documents" / "retry-policy.ts"
-EVENTS_DOC = REPO_ROOT / "docs" / "observability" / "posthog-events.md"
 
 
 class ReadTimeout(Exception):
@@ -267,9 +266,3 @@ def test_the_bff_knows_the_same_categories_in_the_same_order():
     assert match, f"INGEST_FAILURE_CATEGORIES not found in {TS_RETRY_POLICY}"
     assert tuple(re.findall(r"'([a-z_]+)'", match.group(1))) == FAILURE_CATEGORIES
     assert set(PREFIX_CATEGORIES.values()) <= set(FAILURE_CATEGORIES)
-
-
-def test_the_event_doc_lists_every_reason_without_a_prefix():
-    doc = EVENTS_DOC.read_text(encoding="utf-8")
-    unlisted = sorted(r for r in set(REASON_CATEGORIES) - set(PREFIX_CATEGORIES) if f"`{r}`" not in doc)
-    assert not unlisted, f"not under error_reason in posthog-events.md: {unlisted}"

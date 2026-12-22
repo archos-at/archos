@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
 
+import { OfflineNotice } from './offline-notice'
 import { ProductTour } from '@/features/onboarding/components/product-tour'
 import { FeedbackProvider } from '@/features/product-feedback/components'
 import { useVisualViewport } from '@/hooks/use-visual-viewport'
@@ -15,6 +16,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { useRecordLastPlace } from './last-place'
 import { useRailSide, type RailSide } from './rail-side'
 import { onSideChat, sideOffRoute, sideOfPath } from './shell-side'
+import { OpenSetupsProvider, type OpenSetups } from './setup-progress'
 import { useKeyboardUp } from './use-keyboard-up'
 import { ProjectOverviewWindow } from './project-overview-window'
 import { shellAccount } from './shell-account'
@@ -24,10 +26,12 @@ import type { TourEligibility } from '@/lib/onboarding/product-tour'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 
 const EMPTY_ACTIVITY: Record<string, string> = {}
+const NO_SETUPS: OpenSetups = {}
 
 export interface AppShellChromeProps {
   projects: OverviewProject[]
   projectActivity?: Record<string, string>
+  openSetups?: OpenSetups
   /** What the project overview shows under its projects („Kürzlich gelöscht“). */
   projectOverviewAfter?: React.ReactNode
   user?: SidebarUser
@@ -92,6 +96,7 @@ export function AppShellChrome({
       eligible={chrome.tours}
     >
     <FeedbackProvider userEmail={chrome.user?.email ?? null}>
+    <OpenSetupsProvider value={chrome.openSetups ?? NO_SETUPS}>
     <div
       data-phone-page={phonePage}
       data-keyboard={keyboardUp ? 'up' : undefined}
@@ -126,7 +131,9 @@ export function AppShellChrome({
         />
       </React.Suspense>
       {overlay}
+      <OfflineNotice />
     </div>
+    </OpenSetupsProvider>
     </FeedbackProvider>
     </ProductTour>
   )

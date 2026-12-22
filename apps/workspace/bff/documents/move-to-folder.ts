@@ -61,7 +61,7 @@ export type MoveDocumentOutcomeResult =
       skipped?: true
       replacedInto?: string
     }
-  | { ok: false; error: string; conflict?: NameConflict }
+  | { ok: false; error: string; conflict?: NameConflict; movedSince?: true }
 
 export interface MoveDocumentOptions {
   deferPlacement?: boolean
@@ -95,7 +95,7 @@ export async function moveDocumentToFolder(
 
   if (!document) return { ok: false, error: 'Document not found.' }
   if (input.expectedFolderId !== undefined && document.folderId !== input.expectedFolderId) {
-    return { ok: false, error: MOVED_SINCE_MESSAGE }
+    return { ok: false, error: MOVED_SINCE_MESSAGE, movedSince: true }
   }
   const shelf = documentShelf(document)
   if (!shelf) {

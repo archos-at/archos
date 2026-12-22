@@ -33,9 +33,13 @@ export const intakeShell = {
     label: 'Setup',
     position: '{current} of {total}',
     aria: 'Continue the setup, step {current} of {total}: {step}',
+    ariaResume: 'Continue the setup',
   },
   resume: {
-    paused: 'Setup paused at {step}',
+    paused: 'Setup: {step}',
+    position: 'Step {current} of {total}',
+    open: 'Setup not finished yet',
+    openNote: 'Pick up where you left off',
     questions: '{count, plural, one {# question open} other {# questions open}}',
     documents: '{read} of {total} documents read',
     continue: 'Continue',
@@ -43,7 +47,6 @@ export const intakeShell = {
   overview: {
     reading: '{productName} is still reading',
     questions: '{count, plural, one {# question open} other {# questions open}}',
-    contradictions: '{count, plural, one {# contradiction open} other {# contradictions open}}',
     review: 'Profile to check',
   },
 }

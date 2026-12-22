@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DOCUMENT_HEADER_ICON,
@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils'
 import { DocumentActionsDropdown, type DocumentActionMenu } from '../document-actions'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
+import type { PreviewSteps } from '../preview-steps'
+import type { StepDirection } from '../../lib/step-key'
 import type { DocumentViewState } from './use-document-view-state'
 
 
@@ -24,11 +26,13 @@ export interface ViewHeaderProps {
   state: DocumentViewState
   placeLabel?: string
   onExpand?: () => void
+  steps?: PreviewSteps
+  onStep?: (direction: StepDirection) => void
   fileMenu: DocumentActionMenu
   meeting?: { status: ReactNode; people: ReactNode } | null
 }
 
-export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = null }: ViewHeaderProps): JSX.Element {
+export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMenu, meeting = null }: ViewHeaderProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { actions, file, layout, onClose } = state
   const onPage = layout.placement === 'page'
@@ -64,6 +68,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
           <ProjectClosedChip projectName={state.closedProjectName} className="shrink-0" labelClassName="@max-sm:sr-only" />
         )}
       </div>
+      {steps && onStep && <FileSteps steps={steps} onStep={onStep} />}
       {meeting && (
         <span data-testid="document-view-meeting-status" className="flex shrink-0 items-center gap-2">
           {meeting.status}
@@ -97,8 +102,8 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
           data-attr="document-view-ask"
           onClick={() => state.askAbout(null)}
         >
-          <MessageSquareText aria-hidden className="hidden @max-sm:block" />
-          <span className="@max-sm:sr-only">{t('preview.view.ask', { productName: PRODUCT_NAME })}</span>
+          <MessageSquareText aria-hidden className="hidden @max-md:block" />
+          <span className="@max-md:sr-only">{t('preview.view.ask', { productName: PRODUCT_NAME })}</span>
         </Button>
       )}
       <Button
@@ -111,8 +116,8 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         onClick={() => state.setDetailsOpen(!state.detailsOpen)}
         data-testid="document-view-details-toggle"
       >
-        <Info aria-hidden className="hidden @max-sm:block" />
-        <span className="@max-sm:sr-only">{t('preview.view.details')}</span>
+        <Info aria-hidden className="hidden @max-md:block" />
+        <span className="@max-md:sr-only">{t('preview.view.details')}</span>
       </Button>
       <DocumentActionsDropdown menu={fileMenu} scope={state.scope} surface="toolbar" />
       {!onPage && onExpand && (
@@ -141,5 +146,39 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         </Button>
       )}
     </DocumentHeader>
+  )
+}
+
+function FileSteps({ steps, onStep }: { steps: PreviewSteps; onStep: (direction: StepDirection) => void }): JSX.Element | null {
+  const t = useTranslations(filesCopy)
+  if (!steps.previous && !steps.next) return null
+  const press = (direction: StepDirection, label: string, keys: string, icon: ReactNode) => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={DOCUMENT_HEADER_ICON}
+      disabled={!steps[direction]}
+      onClick={() => onStep(direction)}
+      aria-label={label}
+      aria-keyshortcuts={keys}
+      title={label}
+      data-step={direction}
+      data-testid={`document-view-${direction}`}
+      data-attr={`document-view-${direction}`}
+    >
+      {icon}
+    </Button>
+  )
+  return (
+    <div className="flex shrink-0 items-center @max-md:hidden" data-testid="document-view-steps">
+      {press('previous', t('preview.previousFile'), 'ArrowLeft', <ChevronLeft className="size-4" aria-hidden />)}
+      {steps.total !== null && (
+        <span aria-hidden className="text-muted-foreground px-1 text-xs tabular-nums">
+          {steps.position} / {steps.total}
+        </span>
+      )}
+      {press('next', t('preview.nextFile'), 'ArrowRight', <ChevronRight className="size-4" aria-hidden />)}
+    </div>
   )
 }

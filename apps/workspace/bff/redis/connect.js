@@ -11,7 +11,7 @@
  *   `enableOfflineQueue: false` a client refuses every command until its first
  *   connect lands ("Stream isn't writeable"), so the first request a fresh pod
  *   serves read as a cache miss, an unenforced limit, or a subscription that
- *   never happened (docs/contributing/gotchas.md). So every client queues until
+ *   never happened. So every client queues until
  *   its first `ready`, bounded by `commandTimeout`, and only then turns the
  *   queue off, so a later outage fails open at once instead of holding requests.
  *   `queueWhileDown: true` keeps the queue on for good, for clients whose

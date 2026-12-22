@@ -8,7 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "capture": "node scripts/capture.mjs",
-    "check": "astro check && node ../../packages/brand/sync.mjs --check && node ../../packages/mail/sync.mjs --check && node ../../packages/brand/build-brand-assets.mjs --check && node ../../packages/brand/email-signatures.mjs --check && bun ../../scripts/check_brand_rules.mjs",
+    "check": "astro check && node ../../packages/brand/sync.mjs --check && node ../../packages/mail/sync.mjs --check && node ../../packages/brand/build-brand-assets.mjs --check && node ../../packages/brand/email-signatures.mjs --check && bun ../../ci/checks/check_brand_rules.mjs",
     "start": "node runtime/server.mjs",
     "test": "node --test runtime/*.test.mjs scripts/*.test.mjs && bun test src",
     "check:a11y": "node scripts/check-accessibility.mjs",
@@ -34,7 +34,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@types/d3-array": "3.2.2",
     "axe-core": "4",
-    "fontkit": "3.0.0",
+    "fontkit": "3.1.1",
     "playwright": "1.66.0",
     "sharp": "0.35.6"
   },

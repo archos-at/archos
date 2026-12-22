@@ -40,6 +40,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const onFiles = vi.fn()
 const onNext = vi.fn()
+const onGoTo = vi.fn()
 
 function Framed(props: FilingStepProps): JSX.Element {
   const footer = useStepFooterChannel()
@@ -73,7 +74,7 @@ function setup(view: IntakeView, props: Partial<FilingStepProps> = {}, client?: 
         onFiles={onFiles}
         onReread={() => undefined}
         onNext={onNext}
-        onGoTo={() => undefined}
+        onGoTo={onGoTo}
         client={used}
         {...props}
       />
@@ -88,6 +89,15 @@ const row = (path: string): HTMLElement => {
 }
 
 const footer = (): HTMLElement => screen.getByTestId('intake-setup-footer')
+
+describe('going on without documents', () => {
+  it('skips the reading step, which has nothing to read, and asks the questions', () => {
+    setup({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, documentsRead: 0, unreadDocuments: 0 } })
+    fireEvent.click(within(footer()).getAllByRole('button', { name: /Ohne Unterlagen weiter|without documents/i })[0]!)
+    expect(onGoTo).toHaveBeenCalledWith('questions')
+    expect(onNext).not.toHaveBeenCalled()
+  })
+})
 
 describe('FilingStep', () => {
   beforeEach(() => {

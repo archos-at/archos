@@ -111,6 +111,18 @@ export async function selectionReachesRestrictedDocuments(
   return rows.length > 0
 }
 
+export async function countProjectAnnotations(organizationId: string, projectId: string, query: SelectionQuery): Promise<number> {
+  const db = getDb()
+  const [row] = await withTenant({ organizationId }, () =>
+    db
+      .select({ count: sql<number | string>`count(*)` })
+      .from(documentAnnotations)
+      .innerJoin(documents, eq(documents.id, documentAnnotations.documentId))
+      .where(and(...selectionWhere(organizationId, projectId, query)))
+  )
+  return Number(row?.count ?? 0)
+}
+
 export async function listProjectAnnotationPage(
   organizationId: string,
   projectId: string,

@@ -13,6 +13,7 @@ SCANNED = [
     ROOT / "packages" / "tavily-web-search",
     ROOT / "apps" / "agent-host" / "src",
     ROOT / "scripts",
+    ROOT / "evals",
 ]
 
 RAW_CLIENT = re.compile(r"\b(?:Async)?OpenAI\(|\bNVIDIAEmbedding\(")
@@ -32,9 +33,8 @@ ROUTED = re.compile(r"limited_async_http_client\(|pinned_(?:async_)?http_client\
 
 NO_TENANT_CONTENT = {
     "apps/agent-host/src/agent_host/context_envelope.py": "our own route path, in a docstring",
-    "scripts/turn_census/census.py": "parses recorded request paths",
+    "evals/turn_census/census.py": "parses recorded request paths",
     "scripts/release_notes_translate.py": "sends the release notes, which are product news, not tenant content",
-    "scripts/smoke_card_generation.py": "a dev smoke test on fixed sample text",
 }
 
 

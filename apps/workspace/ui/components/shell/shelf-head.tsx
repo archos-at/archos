@@ -48,7 +48,7 @@ export function ShelfHead({
   const place = phone ? reached : null
   // On a phone the search row stands under the places: they keep their own height, or the tab's rule lands on the field.
   const toolRowUnderPlaces = phone && tools != null && !toolsAtEnd
-  const holdingRow = toolsPending && tools == null
+  const holdingRow = tools == null ? toolsPending : !phone && !toolsAtEnd
   const pathPlace = phone ? null : reached
   const row = toolsAtEnd ? (
     <div className="ml-auto flex shrink-0 items-center">{tools}</div>

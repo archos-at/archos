@@ -95,7 +95,7 @@ export type ViewerKeyAction =
 
 export function viewerKeyAction(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
-  context: { inField: boolean; overflowsSideways: boolean },
+  context: { inField: boolean; overflowsSideways: boolean; atFirstPage: boolean; atLastPage: boolean },
 ): ViewerKeyAction | null {
   const command = event.ctrlKey || event.metaKey
   if (event.altKey) return null
@@ -115,9 +115,9 @@ export function viewerKeyAction(
     case 'End':
       return { kind: 'page', to: 'last' }
     case 'ArrowRight':
-      return context.overflowsSideways ? null : { kind: 'page', to: 'next' }
+      return context.overflowsSideways || context.atLastPage ? null : { kind: 'page', to: 'next' }
     case 'ArrowLeft':
-      return context.overflowsSideways ? null : { kind: 'page', to: 'previous' }
+      return context.overflowsSideways || context.atFirstPage ? null : { kind: 'page', to: 'previous' }
     default:
       return null
   }

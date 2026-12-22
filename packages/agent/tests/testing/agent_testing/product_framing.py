@@ -10,8 +10,6 @@ FIRST_IMPRESSION = [
     "AGENTS.md",
     "CONTEXT.md",
     "docs/README.md",
-    "docs/architecture/system-overview.md",
-    "docs/architecture/overview.md",
     "apps/workspace/README.md",
 ]
 

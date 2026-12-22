@@ -98,13 +98,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=oven/bun:1.4.5-slim /usr/local/bin/bun /usr/local/bin/bun
 
 # =============================================================================
+# package.json without its scripts, for the two installs below. BuildKit keys a
+# COPY by content, so editing a script leaves both node_modules layers cached.
+# =============================================================================
+FROM base AS manifest
+
+WORKDIR /manifest
+
+COPY package.json /tmp/package.json
+RUN node -e "const { scripts, ...rest } = require('/tmp/package.json'); require('fs').writeFileSync('package.json', JSON.stringify(rest, null, 2))"
+
+# =============================================================================
 # Stage 2: Dependencies
 # =============================================================================
 FROM base AS deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 # `patchedDependencies` in package.json: bun applies these while installing.
 COPY patches ./patches
 
@@ -125,7 +137,8 @@ FROM base AS prod-deps
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
+COPY --from=manifest /manifest/package.json ./
+COPY bun.lock ./
 COPY patches ./patches
 
 RUN bun install --frozen-lockfile --production --ignore-scripts \
@@ -162,8 +175,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # injects a chunk id into each shipped chunk and its map. On 0.18.11, without a
 # release name the injection contacted nobody and logged "injecting chunk ids
 # only", so placeholders stood in. Measured on 0.20.0, inject calls the releases
-# API even without `--release-*` and exits 1 on the placeholder key
-# (docs/contributing/ci.md). The ids are UUIDv5 of the chunk's content, so an
+# API even without `--release-*` and exits 1 on the placeholder key.
+# The ids are UUIDv5 of the chunk's content, so an
 # unchanged chunk keeps its id.
 #
 # Maps and their chunks are copied to /sourcemaps (by one `cp --parents` per batch:

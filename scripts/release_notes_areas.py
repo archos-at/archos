@@ -41,7 +41,7 @@ def lint_area(filename: str, raw: str) -> list[str]:
     if not lines:
         return [
             f"{filename}: no `# area:` line. Fix: put `# area: <one of {known}>` under the `---`, "
-            "naming where the reader meets the change (docs/contributing/release-notes.md, „The product area“)."
+            "naming where the reader meets the change."
         ]
     if len(lines) > 1:
         return [f"{filename}: {len(lines)} `# area:` lines. Fix: keep one; a note belongs to one area."]

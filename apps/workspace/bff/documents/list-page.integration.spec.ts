@@ -253,6 +253,41 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(byName['plan-0.pdf'].authoredBy).toBe('user')
   })
 
+  it('finds a name with its separators typed as spaces and its umlauts spelled out, on the project and the office shelf', async () => {
+    const NAMES = ['Floor_Plan_GF_Index_C.pdf', 'Protokoll-Statik.md', 'QA-deploycheck-2285.bcfzip', 'Übersicht Gebäude.pdf', 'Straßen.plan.dwg']
+    await inTenant(async () => {
+      for (const [index, filename] of NAMES.entries()) {
+        const scope = index % 2 === 0 ? 'project' : 'office_shelf'
+        await db.execute(sql`
+          INSERT INTO documents
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES
+            (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${scope === 'project' ? 'coll_listpage' : `archiv_${ORG}`},
+             'completed', ${scope}, ${scope === 'project' ? projectId : null}::uuid)
+        `)
+      }
+    })
+    try {
+      const level = { sort: 'name', dir: 'asc', limit: 100 } as const
+      const names = (page: { rows: Array<{ filename: string }> }) => page.rows.map((row) => row.filename).sort()
+      const project = async (q: string) =>
+        names(await repo.listDocumentLevelPage({ kind: 'project', projectId }, ORG, { reader: REVIEWER_READER, level: { ...level, q } }))
+      const office = async (q: string) =>
+        names(await inTenant(() => officeShelf.listOfficeShelfDocumentLevel(ORG, { reader: REVIEWER_READER, level: { ...level, q } })))
+
+      expect(await project('Floor Plan GF')).toEqual(['Floor_Plan_GF_Index_C.pdf'])
+      expect(await project('floor-plan.gf')).toEqual(['Floor_Plan_GF_Index_C.pdf'])
+      expect(await project('QA deploycheck 2285')).toEqual(['QA-deploycheck-2285.bcfzip'])
+      expect(await project('Strassen plan')).toEqual(['Straßen.plan.dwg'])
+      expect(await office('Protokoll Statik')).toEqual(['Protokoll-Statik.md'])
+      expect(await office('uebersicht_gebaeude')).toEqual(['Übersicht Gebäude.pdf'])
+      expect(await office('Übersicht-Gebäude')).toEqual(['Übersicht Gebäude.pdf'])
+      expect(await project(' _-. ')).toEqual([])
+    } finally {
+      await inTenant(() => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG} AND filename IN (${sql.join(NAMES.map((name) => sql`${name}`), sql`, `)})`))
+    }
+  })
+
   describe('a folder level', () => {
     let folderId: string
     const LEVEL_ROWS: Array<{ name: string; display: string | null; size: number | null; at: string; status: string }> = [

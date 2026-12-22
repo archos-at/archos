@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { redirect } from 'next/navigation'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
@@ -10,6 +10,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { ProjectChatClient } from './project-chat-client'
+import { ProjectStandingSlot } from './project-standing-slot'
 
 interface ProjectChatPageProps {
   params: Promise<{ id: string }>
@@ -65,7 +66,15 @@ const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): 
         projectName={projectName}
         canCollaborate={canCollaborate}
         canChatInProject={canChatInProject}
-        arrival={{ resumes: await chatArrivalResumes(id, search), greetingName }}
+        arrival={{
+          resumes: await chatArrivalResumes(id, search),
+          greetingName,
+          standing: conversationId ? undefined : (
+            <Suspense fallback={null}>
+              <ProjectStandingSlot projectId={id} />
+            </Suspense>
+          ),
+        }}
       />
     )
   })

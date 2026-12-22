@@ -5,8 +5,8 @@ MCP) can work in ARCHOS for you, with your rights: in your office's projects,
 documents, reviews, tasks and conversations, with ARCHOS's building-law
 knowledge and BIM analysis, and by asking ARCHOS itself. It asks you before it changes or deletes anything, and ARCHOS never gives
 it more than you have. How the server works underneath:
-[the agent surface](../architecture/agent-surface.md) and
-[ADR-0122](../adr/0122-everything-a-person-can-do-an-agent-can-do.md).
+the agent surface and
+ADR-0122.
 
 You find the short version, with the address to copy, in **Profil → Agent
 verbinden**.
@@ -21,7 +21,7 @@ Two things must be true, and the profile section tells you which is missing:
    refused with „not enabled for your organization“.
 2. **This ARCHOS installation has the external sign-in set up.** That is a
    one-time step by whoever operates the installation
-   ([WorkOS dashboard setup](../architecture/agent-surface.md#workos-dashboard-setup)).
+   (WorkOS dashboard setup).
    If it is missing, no assistant can connect, whatever your organization chose.
 
 ## The address
@@ -152,7 +152,7 @@ what ARCHOS proposes for the Lindengasse project“.
 Your agent can also ask ARCHOS itself, the way you would ask a colleague who
 knows the office's documents, the project's files and building law. ARCHOS
 answers as you, with your rights, and may file a document while it answers
-([ADR-0124](../adr/0124-agents-consult-piloti-over-mcp-and-a2a.md)).
+(ADR-0124).
 
 - **Your organization switches it on.** Asking ARCHOS is a second switch,
   `agent-requests`, beside agent access. Each question is an ARCHOS answer like one

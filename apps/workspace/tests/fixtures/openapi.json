@@ -7147,6 +7147,18 @@
                       "keep_both",
                       "skip"
                     ]
+                  },
+                  "expectedFolderId": {
+                    "description": "Where the document is believed to be: a document moved elsewhere since is left there and the move refused.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
