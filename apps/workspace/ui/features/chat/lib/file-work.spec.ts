@@ -87,6 +87,11 @@ describe('fileWork', () => {
     expect(fileWork(steps, false).map((work) => work.phases[0].kind)).toEqual(['make', 'prepare'])
   })
 
+  test('an answer stored under the guide’s old name still shows its preparation', () => {
+    const [work] = fileWork([skill('execute'), run('a', { writes: ['Plan.pdf'], status: 'ok', made: ['Plan.pdf'] })], false)
+    expect(work.phases[0].kind).toBe('prepare')
+  })
+
   test('a failed attempt the agent retried is the same phase, never an error', () => {
     const steps = [
       run('a', { ...making, status: 'error' }),

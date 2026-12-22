@@ -7,6 +7,7 @@ export const FILE_RUN_SLOT = 'file-run:'
 export const LONG_RUN_MS = 10_000
 
 const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>> = {
+  'making-files': 'any',
   'execute': 'any',
   'docx': ['word'],
   'xlsx': ['excel', 'csv'],

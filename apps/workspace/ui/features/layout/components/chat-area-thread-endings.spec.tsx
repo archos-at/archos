@@ -264,11 +264,29 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
   })
 
   test('a restart before the first step still says so after a reload', () => {
-    use(thread([{ ...question(), interrupted: true }]))
+    use(thread([question({ thinkingSteps: [], interrupted: true })]))
     render(<ChatArea isAuthenticated={true} />)
 
     expect(derivation()).toMatchObject({ isInterrupted: true, restarted: true })
     expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
+  test('a question with no step, no answer and no word of why still offers to go on', () => {
+    use(thread([question({ thinkingSteps: [], addressees: { agent: true, users: [] } })]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, restarted: false })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
+  test.each([
+    ['meant for a colleague', { addressees: { agent: false, users: ['user-2'] }, mentions: [] }],
+    ['still being sent', { mentions: [] }],
+  ])('a message %s is never an interrupted turn', (_case, sent) => {
+    use(thread([question({ thinkingSteps: [], ...sent })]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(mockChatThinking).not.toHaveBeenCalled()
   })
 
   test('a turn the queue refused is not handled, not failed and not done', () => {

@@ -167,11 +167,14 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         turnView === undefined &&
                         !explainedByError &&
                         !failedHere)
+                    const askedAgent = message.addressees
+                      ? message.addressees.agent
+                      : message.mentions === undefined
                     const showDerivation =
                       isUserMessage &&
                       (hasThinkingSteps ||
                         controller.liveShownIdsRef.current.has(message.id) ||
-                        (restarted && message.id === controller.threadLayout.lastQuestionId))
+                        (isInterrupted && askedAgent && message.id === controller.threadLayout.lastQuestionId))
                     const isStopped =
                       shouldCheckPostState &&
                       !restarted &&
