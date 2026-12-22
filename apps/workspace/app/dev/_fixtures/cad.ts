@@ -109,6 +109,13 @@ const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => (
 })
 export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
 
+const SHOWN_PLAN = {
+  ...WALL_SCENE.plan,
+  shapes: WALL_SCENE.plan.shapes.map((shape) =>
+    shape.role === 'odd' ? { ...shape, role: 'context' as const } : shape
+  ),
+}
+
 /** A change with its drawing; an applied one holds only what was not odd. */
 export function drawn(
   scene: Pick<ChangeOnCard, 'title' | 'changes'> & Partial<ChangeOnCard>,
@@ -295,7 +302,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       linked = connection({ models: [unlinked] })
       return soon(undefined)
     },
-    shown: () => soon({ elements: 57, showing }),
+    shown: () => soon({ elements: 10, showing, plan: SHOWN_PLAN }),
     show: (_project, { mode }) => {
       if (scene.show === 'failed') return refuse('unavailable')
       showing = mode !== 'clear'

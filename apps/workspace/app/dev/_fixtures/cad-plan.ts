@@ -164,7 +164,7 @@ const NEW = 'AW 38 HLZ + 14 WDVS'
 const outer = STORY.filter(({ part }) => part === 'facade' || part === 'core')
 
 export const WALL_SCENE = {
-  title: `Außenwände im 2. OG bekommen ${NEW}`,
+  title: `10 Außenwände im 2. OG bekommen ${NEW}`,
   reason: 'Die übrigen Geschosse haben diesen Aufbau schon.',
   leftOut: [{ what: '3 Wände im Dachgeschoss', why: 'Sie gehören nicht zum 2. OG.' }],
   changes: rowsOf(outer, ({ part }) => [
@@ -197,7 +197,7 @@ export const WALL_SCENE = {
 
 const doors = STORY.filter(({ part }) => part === 'door')
 export const DOOR_SCENE = {
-  title: 'Türen im 2. OG bekommen neue Nummern, ab dem Stiegenhaus im Uhrzeigersinn',
+  title: '12 Türen im 2. OG bekommen neue Nummern, ab dem Stiegenhaus im Uhrzeigersinn',
   reason: null,
   leftOut: [],
   changes: rowsOf(doors, (one, index) => [
@@ -209,7 +209,7 @@ export const DOOR_SCENE = {
 
 const offices = STORY.filter(({ id, part }) => part === 'room' && ['2.09', '2.10'].includes(id))
 export const ROOM_SCENE = {
-  title: 'Zimmer im 2. OG werden Büros',
+  title: '2 Zimmer im 2. OG werden Büros',
   reason: null,
   leftOut: [],
   changes: rowsOf(offices, ({ name }) => [{ field: 'Nutzung', before: name, after: 'Büro' }]),
@@ -219,7 +219,7 @@ export const ROOM_SCENE = {
 
 const gone = STORY.filter(({ id }) => ['IW-04', 'IW-05', 'T-05', 'T-07'].includes(id))
 export const DEMOLITION_SCENE = {
-  title: 'Elemente beim linken Bad als Abbruch, samt 2 Türen',
+  title: '4 Elemente beim linken Bad als Abbruch, samt 2 Türen',
   reason: null,
   leftOut: [],
   changes: rowsOf(gone, () => [
@@ -238,7 +238,7 @@ const windowsOn = (story: number, chosen: readonly Element[]): CadChangeRow[] =>
   }))
 const upper = planWith(({ part }) => (part === 'window' ? 'changed' : 'context'), 3, 'DG')
 export const STORIES_SCENE = {
-  title: 'Fenster bekommen 1 m Brüstung',
+  title: '14 Fenster bekommen 1 m Brüstung',
   reason: null,
   leftOut: [],
   changes: [...windowsOn(2, slender), ...windowsOn(3, slender.slice(0, 4))],

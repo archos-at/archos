@@ -9,7 +9,7 @@ import {
   ChangeBody,
   ChangeDetails,
   commonType,
-  decisionOf,
+  closedOf,
   useCadChange,
   useChangeSelection,
   useElementWords,
@@ -46,23 +46,17 @@ function ChangeProposal({
   const selection = useChangeSelection(changeId, change)
   const askInChat = useHtmlViewAsk()
   const onAsk = askInChat ? (text: string) => void askInChat(text) : undefined
-  const superseded = change ? decisionOf(change).supersededBy !== null : false
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
-  if (change?.status === 'previewed' && !decided) {
-    const closed = superseded
-      ? 'change.superseded'
-      : status === 'dismissed' || decisionOf(change).dismissed
-        ? 'change.dismissed'
-        : null
-    if (closed)
-      return (
-        <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
-          {t(closed)}
-        </p>
-      )
-  }
+  const withdrawn = change ? closedOf(change) : null
+  const closed = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
+  if (closed && !(decided && change?.status === 'previewed'))
+    return (
+      <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
+        {t(`change.${closed}`)}
+      </p>
+    )
 
   if (change && (decided || change.status !== 'previewed')) {
     const told =

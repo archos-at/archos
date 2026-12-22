@@ -89,6 +89,14 @@ describe('a change', () => {
     expect(screen.queryByTestId('cad-change-table')).toBeNull()
   })
 
+  it('says the number once, whether or not the sentence begins with it', () => {
+    const { unmount } = draw(<ChangeBody change={change({ title: '3 Trennwände auf EI 90' })} />)
+    expect(screen.getByRole('status').textContent).toBe('3Trennwände auf EI 90')
+    unmount()
+    draw(<ChangeBody change={change()} />)
+    expect(screen.getByRole('status').textContent).toBe('3WändeTrennwände auf EI 90')
+  })
+
   it('shows every element of the change with one press, and ends it with the same button', async () => {
     const own = client()
     draw(<Opened change={change()} />, own)
@@ -327,6 +335,17 @@ describe('the elements an answer highlighted', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
+  })
+
+  it('draws the story with the elements marked when the answer brings one', async () => {
+    const box = [[0, 0], [9, 0], [9, 1], [0, 1]] as const
+    const wall = { guid: 'g', type: 'Wall', points: box, closed: true }
+    const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' }, { ...wall, guid: 'h', role: 'context' }] }
+    const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, plan }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
+    const drawing = await screen.findByRole('group', { name: 'Grundriss EG' })
+    expect(drawing.querySelectorAll('[data-tone="changes"]')).toHaveLength(1)
+    expect(within(drawing).queryAllByRole('checkbox')).toHaveLength(0)
   })
 
   it('is not there for an answer that showed nothing', async () => {

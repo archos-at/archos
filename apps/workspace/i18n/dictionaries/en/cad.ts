@@ -98,6 +98,7 @@ export const cad = {
     leftOutMore: '{count, plural, one {Show # more} other {Show # more}}',
     takenOut: '{count, plural, one {# element taken out.} other {# elements taken out.}}',
     takeAllIn: 'Include all again',
+    withdrawn: 'Withdrawn. The model stays as it is.',
     superseded: 'A newer proposal has replaced this one.',
     alsoChanged:
       '{count, plural, one {# element also changed that was not announced.} other {{shown} elements also changed that were not announced.}}',

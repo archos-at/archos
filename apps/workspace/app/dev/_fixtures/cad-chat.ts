@@ -1,10 +1,11 @@
 import type { ChatMessage } from '@/features/chat/types'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { change, PROJECT_ID } from './cad'
+import { drawn, PROJECT_ID } from './cad'
+import { WALL_SCENE } from './cad-plan'
 import { proposalIdOf, type DecidedChange } from './cad-proposals'
 
 export const CHAT_CHANGE: DecidedChange = {
-  change: change('previewed', { id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b10' }),
+  change: drawn(WALL_SCENE, 'previewed', { id: '7b1f0c52-3d0c-4a53-8a53-2f4d3f6c9b10' }),
   decided: 'proposed',
 }
 
@@ -44,8 +45,8 @@ const SHOWN_STEPS: StoredThinkingStep[] = [
   TODOS,
   step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', title: 'Brandschutz' }),
   step('s2', { verb: 'workspace', status: 'error', target: 'cad-read', query: 'Wall', failure: 'not_answering' }),
-  step('s3', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 58 } }),
-  step('s4', { verb: 'workspace', status: 'ok', target: 'cad-show', counts: { items: 57 } }),
+  step('s3', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 15 } }),
+  step('s4', { verb: 'workspace', status: 'ok', target: 'cad-show', counts: { items: 10 } }),
 ]
 
 const AWAY_STEPS: StoredThinkingStep[] = [
@@ -73,15 +74,15 @@ const answer = (over: Partial<ChatMessage>): ChatMessage => ({
 
 export const CAD_TURNS: Record<string, ChatMessage[]> = {
   shown: [
-    ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe? Zeig sie mir im Modell.', SHOWN_STEPS),
+    ask('Welche Außenwände im 2. OG haben keine Brandschutzangabe?', SHOWN_STEPS),
     answer({
       content:
-        'Im Erdgeschoss haben **57 Wände keine eingetragene Brandschutz-Minutenangabe**. Ich habe sie im Archicad-Modell hervorgehoben. Eine Wand hat einen Eintrag: AW_trag017 mit 90 Minuten.',
+        '**10 Außenwände** im 2. OG haben keine Brandschutzangabe.',
     }),
   ],
   settle: [
-    ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe? Zeig sie mir im Modell.', SHOWN_STEPS),
-    answer({ content: 'Im Erdgeschoss haben **57 Wände keine eingetragene', isStreaming: true }),
+    ask('Welche Außenwände im 2. OG haben keine Brandschutzangabe?', SHOWN_STEPS),
+    answer({ content: '**10 Außenwände** im 2. OG', isStreaming: true }),
   ],
   away: [
     ask('Welche Wände im Erdgeschoss haben keine Brandschutzangabe?', AWAY_STEPS),
@@ -99,7 +100,7 @@ export const CAD_TURNS: Record<string, ChatMessage[]> = {
     }),
   ],
   change: [
-    ask('Setz die Trennwände auf EI 90 und die Türen auf 90 cm.'),
+    ask('Gib den Außenwänden im 2. OG den neuen Aufbau.'),
     answer({
       content: 'Das würde ich ändern. Am Modell geschieht nichts, bis Sie zustimmen.',
       cards: [

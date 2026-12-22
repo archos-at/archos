@@ -48,8 +48,9 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
 
 const SETTLES_AFTER_MS = 6_000
 
-const CAD_CLIENT = fakeCadClient(SCENES.linked, [CHAT_CHANGE.change])
-const PROPOSALS = transportFor([CHAT_CHANGE])
+const CHANGES = [CHAT_CHANGE.change]
+const CAD_CLIENT = fakeCadClient(SCENES.linked, CHANGES)
+const PROPOSALS = transportFor([CHAT_CHANGE], CHANGES)
 
 export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element {
   const params = useSearchParams()

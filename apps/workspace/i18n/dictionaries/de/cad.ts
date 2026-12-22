@@ -108,6 +108,7 @@ export const cad: typeof en.cad = {
     leftOutMore: '{count, plural, one {# weiteres anzeigen} other {# weitere anzeigen}}',
     takenOut: '{count, plural, one {# Element herausgenommen.} other {# Elemente herausgenommen.}}',
     takeAllIn: 'Alle wieder aufnehmen',
+    withdrawn: 'Zurückgezogen. Das Modell bleibt, wie es ist.',
     superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
     alsoChanged:
       '{count, plural, one {Außerdem hat sich # Element geändert, das nicht angekündigt war.} other {Außerdem haben sich {shown} Elemente geändert, die nicht angekündigt waren.}}',

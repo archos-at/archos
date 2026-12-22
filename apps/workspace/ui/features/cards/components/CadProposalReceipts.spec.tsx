@@ -109,6 +109,13 @@ describe('a proposed change to the open model', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
+  it('shrinks the same way for every state in which the server closed it', async () => {
+    const closed = { ...drawn(WALL_SCENE, 'previewed', { id: 'gone' }), status: 'withdrawn' }
+    draw(closed as unknown as ChangeOnCard, 'proposed')
+    expect((await screen.findByTestId('cad-change-closed')).textContent).toMatch(/^Zurückgezogen/)
+    expect(acceptButton()).toBeNull()
+  })
+
   it('ticks only the elements that were read back', async () => {
     const [missing] = WALL_SCENE.changes
     const outcome = { verified: 9, unverified: 1, unconfirmed: [missing.guid ?? ''] }

@@ -9,7 +9,12 @@ import { useCadClient } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
 import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
+import type { CadShownView } from '@/lib/cad/wire'
+import type { StoryPlan as Plan } from '../lib/plan-shapes'
 import { HighlightToggle } from './highlight-toggle'
+import { StoryPlan } from './story-plan'
+
+type ShownWithPlan = CadShownView & { plan?: Plan | null }
 
 /** The elements an answer highlighted in the CAD program: end the highlight, or show it again. */
 export function ShownByAnswer({ projectId, answerId }: { projectId: string; answerId: string }): JSX.Element | null {
@@ -47,8 +52,9 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
       replace(data)
     }
   }
+  const { plan } = data as ShownWithPlan
   const elements = t('change.elements', { count: data.elements, shown: formatCount(data.elements, locale) })
-  return (
+  const toggleButton = (
     <HighlightToggle
       active={data.showing}
       problem={problem}
@@ -57,5 +63,16 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
       dataAttr="cad-answer-show-again"
       state={data.showing ? 'shown' : 'rest'}
     />
+  )
+  if (!plan || plan.shapes.length === 0) return toggleButton
+  return (
+    <div className="flex max-w-[26rem] min-w-0 flex-col gap-2">
+      <StoryPlan
+        plan={plan}
+        label={t('plan.label', { story: plan.storyName ?? t('table.story', { index: plan.story }) })}
+        toneOf={({ role }) => (role === 'context' ? null : 'changes')}
+      />
+      {toggleButton}
+    </div>
   )
 }

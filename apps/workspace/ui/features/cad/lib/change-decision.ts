@@ -61,6 +61,18 @@ export const decisionOf = (change: ChangeOnCard): ChangeDecision => ({
   unconfirmed: change.outcome?.unconfirmed ?? null,
 })
 
+export type Closed = 'superseded' | 'dismissed' | 'withdrawn'
+
+const CLOSED: readonly string[] = ['superseded', 'dismissed', 'withdrawn'] satisfies Closed[]
+
+export function closedOf(change: ChangeOnCard): Closed | null {
+  const status: string = change.status
+  if (CLOSED.includes(status)) return status as Closed
+  if (status !== 'previewed') return null
+  const { supersededBy, dismissed } = decisionOf(change)
+  return supersededBy !== null ? 'superseded' : dismissed ? 'dismissed' : null
+}
+
 /** An element that does not exist yet has nothing to be taken out by. */
 export const canTakeOut = (row: CadChangeRow): row is CadChangeRow & { guid: string } =>
   row.guid !== null && row.action !== 'create'
