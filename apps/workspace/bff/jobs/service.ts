@@ -11,7 +11,6 @@ import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
 import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
 import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
-import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
@@ -31,10 +30,10 @@ import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backe
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
-import { decodeCursorParam, previousDecisionsBlock, toTaskRunViews } from '@/lib/tasks/service'
+import { decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
-import { taskThreadConversationId } from '@/lib/tasks/task-thread'
+import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
 import { createRunMessage } from '@/lib/runs/service'
 import {
@@ -332,6 +331,8 @@ async function mintRunMessage(
   }
 }
 
+const PROMPT_SEPARATOR = '\n\n'
+
 export async function fireJob(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
@@ -348,22 +349,33 @@ export async function fireJob(
     const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const firePrompt = [fired, groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
+    const instructions = [fired, groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
-      .join('\n\n')
-    const thread = await createTaskThread(definition)
+      .join(PROMPT_SEPARATOR)
+    const room = AGENT_RUN_INPUT_MAX_CHARS - instructions.length - PROMPT_SEPARATOR.length
+    const firePrompt = [instructions, await previousResultBlock(definition, room)].filter(Boolean).join(PROMPT_SEPARATOR)
+    const title = runTitle(definition.title, basis)
+    const chat = await openRunChat({
+      runId,
+      organizationId,
+      projectId,
+      definitionId: definition.id,
+      requesterUserId: definition.requesterUserId,
+      title,
+      assignment: fired,
+    })
     const submitted = await submitAgentRun({
       organizationId,
       projectId,
       userId: definition.requesterUserId,
       ownerEmail: definition.requesterEmail,
-      title: runTitle(definition.title, basis),
+      title,
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
       output: 'chat',
       dataSources: definition.plan.dataSources ?? null,
       runId,
-      conversationId: thread,
+      conversationId: chat,
       documents: planDocumentsOf(basis),
       priority: trigger === 'schedule' ? 'bulk' : 'interactive',
     })
@@ -378,6 +390,7 @@ export async function fireJob(
       firePrompt,
     })
   } catch (err) {
+    await discardRunChat(runId, organizationId)
     if (err instanceof JobSubmitSkippedError) {
       const detail =
         err.retryAfterSeconds != null
@@ -453,27 +466,6 @@ async function recordRun(
   })
   await repository.touchDefinitionLastRun(definition.id, run.createdAt)
   return run
-}
-
-export async function createTaskThread(definition: TaskDefinition): Promise<string | null> {
-  const id = taskThreadConversationId(definition.id)
-
-  try {
-    await insertConversation({
-      id,
-      organizationId: definition.organizationId,
-      createdBy: definition.requesterUserId,
-      title: `Aufgabe: ${definition.title}`,
-      projectId: definition.projectId,
-      visibility: 'project',
-      jobId: definition.id,
-      startedByAgent: true,
-    })
-    return id
-  } catch (err) {
-    console.warn('[definitions] failed to create the thread for definition', definition.id, err)
-    return null
-  }
 }
 
 export async function fireScheduledJob(

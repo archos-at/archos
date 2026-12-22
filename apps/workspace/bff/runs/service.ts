@@ -1,5 +1,4 @@
 import 'server-only'
-import { v5 as uuidv5 } from 'uuid'
 import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
@@ -31,6 +30,7 @@ import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import * as taskRepository from '@/lib/tasks/repository'
 import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { RUN_REPORT_MAX_CHARS, type RunViewQuery } from '@/lib/tasks/task-wire'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -50,10 +50,6 @@ export const RUN_TITLE_METADATA_KEY = 'run_title'
 export interface CreateRunMessageOptions {
   title?: string | null
   at?: Date
-}
-
-export function runMessageId(runId: string): string {
-  return uuidv5(`grid:run:${runId}`, uuidv5.URL)
 }
 
 export async function createRunMessage(

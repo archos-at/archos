@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 
 const listJobRuns = vi.fn()
@@ -13,7 +14,6 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
 
 const { TaskPage } = await import('./task-page')
 
-const pickRun = vi.fn()
 const back = vi.fn()
 
 const DOC_A = '00000000-0000-4000-8000-00000000000a'
@@ -89,21 +89,18 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null, shown: TaskView = task) {
+async function renderPage(runs: TaskRunView[], shown: TaskView = task) {
   listJobRuns.mockResolvedValue(runs)
   render(
     <TaskPage
       projectId="p1"
       task={shown}
       lastRun={runs[0] ?? null}
-      pickedRunId={pickedRunId}
-      pickedRun={null}
       canManage
       onChanged={() => {}}
       onDeleted={() => {}}
       onEdit={() => {}}
       onRan={() => {}}
-      onPickRun={pickRun}
       onBack={back}
     />,
   )
@@ -115,7 +112,6 @@ async function renderPage(runs: TaskRunView[], pickedRunId: string | null = null
 beforeEach(() => {
   listJobRuns.mockReset()
   runJob.mockReset()
-  pickRun.mockReset()
   back.mockReset()
 })
 
@@ -165,53 +161,31 @@ test('a run on earlier versions names one date, the one of the versions it read,
   expect(change.className).not.toMatch(/error|destructive|warning/)
 })
 
-describe('the result of a run', () => {
-  const older = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
+describe('a click on a run', () => {
+  const inChat = run({ conversationId: 's_run_1', runMessageId: 'm-1' })
 
-  test('the latest one stands on the page without a click', async () => {
-    await renderPage([run(), older])
-    const result = screen.getByTestId('run-result')
-    expect(result).toHaveAttribute('data-run-id', 'r1')
-    expect(result).toHaveTextContent('Latest result')
-    expect(screen.queryByTestId('run-result-latest')).toBeNull()
-    expect(screen.getAllByTestId('run-ledger-row')[0]).toHaveAttribute('aria-current', 'true')
+  test('opens the chat of the run', async () => {
+    await renderPage([inChat])
+    expect(screen.getByRole('link', { name: /Open the chat of the run/ })).toHaveAttribute(
+      'href',
+      '/app/projects/p1/chat?session=s_run_1&run=r1#message-m-1',
+    )
+    expect(screen.queryByTestId('run-ledger-problem')).toBeNull()
   })
 
-  test('clicking an earlier run asks for its result, and its files toggle does not', async () => {
-    await renderPage([run(), older])
-    const [, earlier] = screen.getAllByTestId('run-ledger-row')
-    fireEvent.click(earlier)
-    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r0' }))
-    fireEvent.click(within(earlier).getByTestId('run-ledger-files-toggle'))
-    expect(pickRun).toHaveBeenCalledTimes(1)
+  test('leaves the files of the run a control of their own', async () => {
+    await renderPage([inChat])
+    const toggle = screen.getByTestId('run-ledger-files-toggle')
+    expect(toggle.closest('a')).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('run-ledger-files')).toBeInTheDocument()
   })
 
-  test('an earlier run that was picked is shown in the same place, with the way back to the latest', async () => {
-    await renderPage([run(), older], 'r0')
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r0')
-    expect(screen.getAllByTestId('run-ledger-row')[1]).toHaveAttribute('aria-current', 'true')
-    fireEvent.click(screen.getByTestId('run-result-latest'))
-    expect(pickRun).toHaveBeenCalledWith(null)
-  })
-
-  test('clicking the latest run clears the pick', async () => {
-    await renderPage([run(), older], 'r0')
-    fireEvent.click(screen.getAllByTestId('run-ledger-row')[0])
-    expect(pickRun).toHaveBeenCalledWith(null)
-  })
-
-  test('while a new run works, the previous result stays and the new run is one click away', async () => {
-    const working = run({ id: 'r2', status: 'running', finishedAt: null, createdAt: '2026-12-02T09:00:00.000Z' })
-    await renderPage([working, run()])
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r1')
-    expect(screen.getByTestId('run-result')).toHaveTextContent('Latest result')
-    fireEvent.click(screen.getByTestId('task-page-running-follow'))
-    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }))
-  })
-
-  test('a task that has not run says so where the result will stand', async () => {
-    await renderPage([])
-    expect(screen.getByTestId('run-result-none')).toHaveTextContent('the task has not run')
+  test('is not offered on a run that never got a chat, which says why in its row', async () => {
+    await renderPage([run({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused, grounding: null })])
+    const row = screen.getByTestId('run-ledger-row')
+    expect(within(row).queryByRole('link')).toBeNull()
+    expect(within(row).getByTestId('run-ledger-problem')).toHaveTextContent('The project was paused, so the task did not run.')
   })
 })
 
@@ -235,14 +209,15 @@ describe('the run action', () => {
 describe('a file of the basis the reader may not open', () => {
   test('the task and the run say it is part of the basis, without naming it', async () => {
     const onlyHidden = { documents: [], guidelines: [], pinnedFrom: null, hiddenDocuments: 1 }
-    await renderPage([run({ grounding: onlyHidden })], 'r1')
+    await renderPage([run({ grounding: onlyHidden })])
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
     const lines = screen.getAllByTestId('basis-hidden')
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) expect(line).toHaveTextContent('The basis includes a file you may not open.')
   })
 
   test('the task counts it beside the files the reader can open', async () => {
-    await renderPage([], null, { ...task, grounding: { ...now, hiddenDocuments: 2 } })
+    await renderPage([], { ...task, grounding: { ...now, hiddenDocuments: 2 } })
     expect(screen.getAllByTestId('task-basis-file')).toHaveLength(2)
     expect(screen.getByTestId('basis-hidden')).toHaveTextContent('The basis includes 2 files you may not open.')
   })

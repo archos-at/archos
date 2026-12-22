@@ -1,0 +1,16 @@
+---
+# area: tasks
+# date: 2026-12-22
+features:
+  - >
+    Each run of a task now has a chat of its own. Click a run and you are in
+    that chat: the assignment stands at the top as "Sent automatically", the
+    result below it, and you can go on asking right there. Runs from before
+    still open in the chat they shared.
+improvements:
+  - >
+    A run now knows the last result of its task, so an assignment such as
+    "What is new since the last run?" has something to compare with.
+  - >
+    A run that did not take place, for example because the project was paused,
+    says why in the list of runs.

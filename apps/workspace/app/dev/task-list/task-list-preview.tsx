@@ -116,7 +116,6 @@ function FilterableList({
       failed={failed}
       filter={filter}
       onFilterChange={setFilter}
-      onSelectTask={() => {}}
     />
   )
 }

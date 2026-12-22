@@ -28,18 +28,16 @@ const task = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
 
 function list(props: Partial<React.ComponentProps<typeof TaskList>> = {}) {
   const onFilterChange = vi.fn()
-  const onSelectTask = vi.fn()
   const utils = render(
     <TaskList
       projectId="p1"
       tasks={[task()]}
       filter={'all' as TaskFilter}
       onFilterChange={onFilterChange}
-      onSelectTask={onSelectTask}
       {...props}
     />,
   )
-  return { ...utils, onFilterChange, onSelectTask }
+  return { ...utils, onFilterChange }
 }
 
 describe('a task card', () => {
@@ -58,7 +56,6 @@ describe('a task card', () => {
         tasks={[task({ status: 'queued', runSummary: { status: 'created', rounds: 0, docs: 0 } })]}
         filter={'all' as TaskFilter}
         onFilterChange={vi.fn()}
-        onSelectTask={vi.fn()}
       />,
     )
     expect(screen.getByTestId('run-block-line')).not.toHaveTextContent('round')
@@ -75,7 +72,6 @@ describe('a task card', () => {
         ]}
         filter={'all' as TaskFilter}
         onFilterChange={vi.fn()}
-        onSelectTask={vi.fn()}
       />,
     )
     const done = screen.getByTestId('run-block-line')
@@ -90,12 +86,14 @@ describe('a task card', () => {
     expect(screen.queryByTestId('run-block-line')).not.toBeInTheDocument()
   })
 
-  test('and it opens from the keyboard, because a div that acts as a button must', async () => {
-    const user = userEvent.setup()
-    const { onSelectTask } = list()
-    screen.getByTestId('task-card').focus()
-    await user.keyboard('{Enter}')
-    expect(onSelectTask).toHaveBeenCalled()
+  test('opens the chat of the run, as a link', () => {
+    list({ tasks: [task({ conversationId: 's_run_1' })] })
+    expect(screen.getByTestId('task-card-open')).toHaveAttribute('href', '/app/projects/p1/chat?session=s_run_1')
+  })
+
+  test('opens nothing when the run never got a chat', () => {
+    list({ tasks: [task({ status: 'skipped' })] })
+    expect(screen.queryByTestId('task-card-open')).not.toBeInTheDocument()
   })
 
   test('links straight to the result — the reason somebody opened the list', () => {
@@ -104,13 +102,6 @@ describe('a task card', () => {
       'href',
       '/app/projects/p1/files?doc=doc-9',
     )
-  })
-
-  test('following the result does NOT also open the drawer behind it', async () => {
-    const user = userEvent.setup()
-    const { onSelectTask } = list({ tasks: [task({ filedDocumentId: 'doc-9' })] })
-    await user.click(screen.getByTestId('task-card-result'))
-    expect(onSelectTask).not.toHaveBeenCalled()
   })
 
   test('a finished task nobody judged is marked — that is the open loop', () => {
@@ -131,6 +122,39 @@ describe('a task card', () => {
       expect(screen.queryByText(/Failed to persist/)).not.toBeInTheDocument()
       unmount()
     }
+  })
+})
+
+describe('a row of the run list', () => {
+  test('opens the chat of the run', () => {
+    list({ embedded: true, tasks: [task({ conversationId: 's_run_1', runMessageId: 'm-1' })] })
+    expect(screen.getByRole('link', { name: 'Open “Aktenvermerk Fluchtwege”' })).toHaveAttribute(
+      'href',
+      '/app/projects/p1/chat?session=s_run_1&run=task-1#message-m-1',
+    )
+  })
+
+  test('without a chat it says why and opens nothing', () => {
+    list({ embedded: true, tasks: [task({ status: 'error', error: 'HTTP 503' })] })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('task-row-problem')).toHaveTextContent('This run could not start. Run the task again.')
+    expect(screen.queryByText(/503/)).not.toBeInTheDocument()
+  })
+
+  test('saves a request as a task, unless it already recurs, has no words or the reader may not', async () => {
+    const user = userEvent.setup()
+    const onSaveAsTask = vi.fn()
+    const asked = task({ id: 'asked' })
+    const { unmount } = list({
+      embedded: true,
+      onSaveAsTask,
+      tasks: [asked, task({ id: 'recurs', trigger: 'schedule' }), task({ id: 'wordless', goal: null })],
+    })
+    await user.click(screen.getByRole('button', { name: 'Save “Aktenvermerk Fluchtwege” as a task' }))
+    expect(onSaveAsTask).toHaveBeenCalledWith(asked)
+    unmount()
+    list({ embedded: true, tasks: [asked] })
+    expect(screen.queryByTestId('task-row-promote')).not.toBeInTheDocument()
   })
 })
 

@@ -8,6 +8,9 @@ import type { TaskRunReviewFilter } from './task-wire'
 import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
 import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
+import { conversations } from '@/lib/db/schema/conversations'
+import { messages } from '@/lib/db/schema/messages'
+import { conversationOpenToProjectReaders } from '@/lib/conversations/repository'
 import { taskDefinitions, taskRuns, type NewTaskDefinition, type NewTaskRun, type TaskDefinition, type TaskRun, type TaskRunStatus } from '@/lib/db/schema/task-model'
 
 export const REJECTED_REVIEWS_CARRIED = 3
@@ -481,4 +484,40 @@ export async function listRejectedReviewsForDefinition(
     )
     .orderBy(desc(taskRuns.reviewedAt))
     .limit(REJECTED_REVIEWS_CARRIED)
+}
+
+export async function findPreviousResult(
+  definitionId: string,
+  organizationId: string,
+): Promise<{ runAt: Date; report: string } | null> {
+  const [row] = await getDb()
+    .select({ runAt: taskRuns.createdAt, report: messages.content })
+    .from(taskRuns)
+    .innerJoin(
+      messages,
+      and(
+        eq(messages.id, taskRuns.runMessageId),
+        eq(messages.conversationId, taskRuns.conversationId),
+        eq(messages.organizationId, taskRuns.organizationId),
+      ),
+    )
+    .innerJoin(
+      conversations,
+      and(eq(conversations.id, messages.conversationId), eq(conversations.organizationId, messages.organizationId)),
+    )
+    .where(
+      and(
+        eq(taskRuns.definitionId, definitionId),
+        eq(taskRuns.organizationId, organizationId),
+        eq(taskRuns.status, 'succeeded'),
+        sql`${taskRuns.review} IS DISTINCT FROM 'rejected'`,
+        sql`btrim(${messages.content}) <> ''`,
+        eq(conversations.visibility, 'project'),
+        isNull(conversations.deletedAt),
+        conversationOpenToProjectReaders(),
+      ),
+    )
+    .orderBy(desc(taskRuns.createdAt))
+    .limit(1)
+  return row ?? null
 }

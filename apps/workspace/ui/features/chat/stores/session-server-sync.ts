@@ -117,12 +117,11 @@ export const createSessionServerSyncSlice: StateCreator<
       const serverConvs = listed.filter((c) => !isConversationErased(c.id))
       if (place) {
         const key = serverSideKey(place, projectId)
-        const partial = listed.length >= CONVERSATION_LIST_PAGE
-        const listing = { ids: serverConvs.map((c) => c.id), since, ...(partial && { partial }) }
+        const listing = { ids: serverConvs.map((c) => c.id), since }
         set({ serverSides: { ...get().serverSides, [key]: listing } }, false, 'serverSides')
       }
 
-      const { conversations, currentUserId, currentConversation: openBefore } = get()
+      const { conversations, currentUserId, currentConversation: openBefore, linkAsks } = get()
       const listedIds = new Set(serverConvs.map((c) => c.id))
       const inScope = listScopeMatcher(projectId, place)
       const goneFromServer = (c: Conversation): boolean =>
@@ -131,6 +130,7 @@ export const createSessionServerSyncSlice: StateCreator<
           listed.length < CONVERSATION_LIST_PAGE &&
           inScope(c) &&
           !listedIds.has(c.id) &&
+          !linkAsks[c.id]?.found &&
           openBefore?.id !== c.id &&
           !isOnlyInThisBrowser(c.id) &&
           wasOnServerBefore(c.id, requestedAt) &&
@@ -209,7 +209,8 @@ export const createSessionServerSyncSlice: StateCreator<
   const askForLink = (projectId: string | undefined, place: 'personal' | 'project', id: string, retried = false): Promise<void> => {
     const key = serverSideKey(place, projectId)
     const earlier = get().linkAsks[id]
-    const ask = earlier === undefined || verdictOn(key, id) === 'gone' ? { at: Date.now() } : earlier
+    const foundButNotHeld = earlier?.found === true && !get().conversations.some((c) => c.id === id)
+    const ask = earlier === undefined || foundButNotHeld || verdictOn(key, id) === 'gone' ? { at: Date.now() } : earlier
     if (ask !== earlier) set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkAsked')
     const inFlight = sideLoads.get(key)
     const beganBeforeTheAsk = inFlight !== undefined && !inFlight.settled && inFlight.at < ask.at
@@ -217,7 +218,7 @@ export const createSessionServerSyncSlice: StateCreator<
     return answer.then(() => {
       if (verdictOn(key, id) !== 'asking') return
       const listing = get().serverSides[key]
-      if (listing?.partial && listing.since >= ask.at) return lookUpLink(projectId, id, ask)
+      if (listing && listing.since >= ask.at) return lookUpLink(projectId, id, ask)
       const newer = sideLoads.get(key)
       if (newer && !newer.settled) return newer.pending.then(() => askForLink(projectId, place, id, retried))
       if (beganBeforeTheAsk || !retried) return askForLink(projectId, place, id, !beganBeforeTheAsk)

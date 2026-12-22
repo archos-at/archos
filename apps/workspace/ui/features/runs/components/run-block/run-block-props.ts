@@ -11,7 +11,6 @@ export interface RunBlockProps {
   title?: string | null
   projectId?: string | null
   filesToProject?: boolean
-  reportShownAbove?: boolean
   review?: RunBlockReview | null
   defaultOpen?: boolean
   onAnswer?: () => void

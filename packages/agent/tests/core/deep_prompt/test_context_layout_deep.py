@@ -56,6 +56,7 @@ def _context(recalled: list[str] | None = None, **turn):
         recalled_memory="RECALLED_MEMORY v1\n" + "\n".join(recalled) if recalled else None,
         proposal_decisions='PROPOSAL_DECISIONS v1\n- [declined] "GK 5"',
         review_decisions='REVIEW_DECISIONS v1\n- [Aktenvermerk.md | changes_requested] "Schallschutz"',
+        conversation_run="CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\nDrei neue Pläne im Vorabzug.",
         folder_descriptions='FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"',
         office_folder_descriptions='OFFICE_FOLDER_DESCRIPTIONS v1\n- [Bürobibliothek | Vorlagen] "Vorlagen"',
         office_standards="- ÖNORM B 1600: technical standard, edition 2017-04-01",
@@ -92,6 +93,7 @@ def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
         "Feuerwehraufzug?",
         '"GK 5"',
         "Schallschutz",
+        "Drei neue Pläne im Vorabzug.",
         "Baustellenfotos",
         '"Vorlagen"',
         "ÖNORM B 1600",
@@ -131,6 +133,7 @@ def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_
         "office.memory",
         "project.memory",
         "conversation.reviews",
+        "conversation.run",
         "me.memory",
     ]
     assert ids[: ids.index("project.folders")] == [

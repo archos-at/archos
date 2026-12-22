@@ -58,6 +58,7 @@ import {
 } from '@/lib/api/errors'
 import type { AccessFolder } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import { findProjectDocumentsByFilenames, type DocumentListRow } from '@/lib/documents/repository'
 import { internalRead } from '@/lib/documents/document-reader'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -93,7 +94,6 @@ import {
   findRunMessageByBackendJobId,
   getRunView,
   ledgerOpForEnding,
-  runMessageId,
   settleRunLedger,
   writeRunReport,
 } from './service'

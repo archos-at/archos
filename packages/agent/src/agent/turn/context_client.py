@@ -32,6 +32,7 @@ class ContextBlocks:
     recalled_memory: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
+    conversation_run: str | None = None
     folder_descriptions: str | None = None
     office_folder_descriptions: str | None = None
     unavailable: frozenset[str] = frozenset()
@@ -48,6 +49,8 @@ class ContextBlocks:
 
 
 REFERENCE_PROJECTS_MAX_CHARS = 4000
+
+CONVERSATION_RUN_MAX_CHARS = 25_000
 
 WORKSPACE_MAX_CHARS = 6500
 
@@ -179,6 +182,9 @@ def _parse_blocks(body: object) -> ContextBlocks:
         recalled_memory=_recalled(data, memory.notes),
         proposal_decisions=memory.proposal_decisions,
         review_decisions=memory.review_decisions,
+        conversation_run=normalize_project_context(
+            _optional_text(data, "conversationRun"), max_chars=CONVERSATION_RUN_MAX_CHARS
+        ),
         folder_descriptions=memory.folder_descriptions,
         office_folder_descriptions=memory.office_folder_descriptions,
         unavailable=_unavailable(data),

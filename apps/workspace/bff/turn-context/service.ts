@@ -27,6 +27,7 @@ import { countInboxBadge, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
+import { buildConversationRunBlock } from '@/lib/tasks/run-chat'
 import { officeConventionsForTurn } from '@/lib/office-conventions/service'
 import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/office/service'
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
@@ -186,7 +187,7 @@ export async function loadTurnContext(
       knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, conversationRun, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
     timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
@@ -197,6 +198,9 @@ export async function loadTurnContext(
       : Promise.resolve(null),
     conversationId && !decided.closed
       ? timed('reviews', () => part('reviewDecisions', 'load review decisions', () => buildReviewDecisionsBlock(conversationId, organizationId)))
+      : Promise.resolve(null),
+    conversationId && !decided.closed
+      ? timed('conversation-run', () => part('conversationRun', 'load the run of this chat', () => buildConversationRunBlock(conversationId)))
       : Promise.resolve(null),
     conversationId ? timed('cross-project', () => drewOnOtherProjects(conversationId, organizationId)) : Promise.resolve(false),
     decided.closed
@@ -219,6 +223,7 @@ export async function loadTurnContext(
     recalledMemory: memory.recalled,
     proposalDecisions: decisions,
     reviewDecisions,
+    conversationRun,
     folderDescriptions: folders?.project ?? null,
     officeFolderDescriptions: folders?.office ?? null,
     orgInstructions,

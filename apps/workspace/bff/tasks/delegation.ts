@@ -4,11 +4,10 @@ import { ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/err
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { NewTaskDefinition, TaskDefinition, TaskRun } from '@/lib/db/schema/task-model'
 import type { DelegatableTaskKind, TaskPlan } from '@/lib/db/schema/task-model'
 import { DELEGATABLE_TASK_KINDS } from '@/lib/db/schema/task-model'
-import { createTaskThread, submitAgentRun } from '@/lib/jobs/service'
+import { submitAgentRun } from '@/lib/jobs/service'
 import { JobSubmitError, JobSubmitSkippedError } from '@/lib/jobs/backend-client'
 import { minIntervalMinutesFromEnv, nextOccurrence, validateCron } from '@/lib/jobs/schedule'
 import { syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
@@ -21,6 +20,7 @@ import {
 } from '@/lib/conversations/restricted-egress'
 import type { Locale } from '@/i18n/config'
 import * as repository from './repository'
+import { discardRunChat, openRunChat } from './run-chat'
 import { recordSubmission } from './run-moves'
 import { submittedRunStatus } from './task-vocabulary'
 import { TASK_GOAL_MAX_CHARS } from './wire'
@@ -236,29 +236,13 @@ export async function delegateTask(
       run: await recordFailedRun(run, source.refusal),
     }
   }
-  return { definition, run: await dispatchRun(definition, run, input.conversationId ?? null) }
+  return { definition, run: await submitQueuedRun(run, input.conversationId ?? null) }
 }
 
-async function dispatchRun(
-  definition: TaskDefinition,
-  run: TaskRun,
-  originConversationId: string | null,
-): Promise<TaskRun> {
-  return submitQueuedRun(run, {
-    thread: () => (originConversationId ? Promise.resolve(originConversationId) : createTaskThread(definition)),
-    output: 'chat',
-  })
-}
-
-interface DispatchTarget {
-  thread: () => Promise<string | null>
-  output: JobOutput
-}
-
-async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<TaskRun> {
+async function submitQueuedRun(run: TaskRun, originConversationId: string | null): Promise<TaskRun> {
   let submitted: Awaited<ReturnType<typeof submitAgentRun>>
   try {
-    const conversation = await target.thread()
+    const conversation = originConversationId ?? (await openChatOf(run))
     submitted = await submitAgentRun({
       organizationId: run.organizationId,
       projectId: run.projectId,
@@ -267,7 +251,7 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
       title: run.title,
       prompt: run.plan.prompt,
       skillSnapshot: run.skillSnapshot.name ? run.skillSnapshot : null,
-      output: target.output,
+      output: 'chat',
       dataSources: run.plan.dataSources,
       runId: run.id,
       conversationId: conversation,
@@ -282,6 +266,7 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
           ? error.message
           : 'Unexpected error while preparing the run'
     console.error('[runs] could not submit run', run.id, error)
+    if (!originConversationId) await discardRunChat(run.id, run.organizationId)
     return recordFailedRun(run, detail.slice(0, 2000))
   }
   const { backendJobId, conversationId, runMessageId } = submitted
@@ -292,6 +277,18 @@ async function submitQueuedRun(run: TaskRun, target: DispatchTarget): Promise<Ta
     console.error('[runs] could not record run', run.id, submission.status, backendJobId, error)
     return { ...run, ...submission, startedAt: submission.status === 'running' ? new Date() : null }
   }
+}
+
+function openChatOf(run: TaskRun): Promise<string> {
+  return openRunChat({
+    runId: run.id,
+    organizationId: run.organizationId,
+    projectId: run.projectId,
+    definitionId: run.definitionId,
+    requesterUserId: run.requesterUserId,
+    title: run.title,
+    assignment: run.plan.goal ?? run.plan.prompt,
+  })
 }
 
 async function recordFailedRun(run: TaskRun, error: string): Promise<TaskRun> {

@@ -63,6 +63,7 @@ CHECKED_CONTEXT = (
     "recalled_memory",
     "proposal_decisions",
     "review_decisions",
+    "conversation_run",
     "folder_descriptions",
     "office_folder_descriptions",
     "office_standards",

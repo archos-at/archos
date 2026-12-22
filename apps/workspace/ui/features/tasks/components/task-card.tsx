@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX } from 'react'
-import type { KeyboardEvent, MouseEvent } from 'react'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -24,7 +23,7 @@ import { OFFICE_TIME_ZONE, formatAbsoluteTime, formatRelativeTime } from '@/lib/
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { cn } from '@/lib/utils'
 import { runProblem } from '../lib/run-problem'
-import { isActiveTask, taskResultTarget, type TaskRunView } from '../lib/task-view'
+import { isActiveTask, taskResultTarget, taskThreadHref, type TaskRunView } from '../lib/task-view'
 
 const STATUS_TONE: Record<TaskRunStatus, 'muted' | 'destructive' | 'warning'> = {
   queued: 'muted',
@@ -59,7 +58,6 @@ const RESULT_ICON: Record<'document' | 'conversation', LucideIcon> = {
 export interface TaskCardProps {
   projectId: string
   task: TaskRunView
-  onSelect: (task: TaskRunView) => void
 }
 
 const ABSOLUTE_AFTER_MS = 24 * 60 * 60 * 1000
@@ -70,35 +68,24 @@ export function cardTimeLabel(iso: string, locale: string, now: number = Date.no
   return formatAbsoluteTime(iso, locale, OFFICE_TIME_ZONE)
 }
 
-export function TaskCard({ projectId, task, onSelect }: TaskCardProps): JSX.Element {
+export function TaskCard({ projectId, task }: TaskCardProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const ReviewIcon = task.review ? REVIEW_ICON[task.review] : null
   const result = taskResultTarget(projectId, task)
   const ResultIcon = result ? RESULT_ICON[result.kind] : null
   const active = isActiveTask(task)
+  const chatHref = taskThreadHref(projectId, task)
   const unreviewed = task.status === 'succeeded' && task.review === null
 
   const hydrated = useHydrated()
   const when = hydrated ? cardTimeLabel(task.createdAt, locale) : formatAbsoluteTime(task.createdAt, locale, OFFICE_TIME_ZONE)
-  const open = (): void => onSelect(task)
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    open()
-  }
-  const stop = (event: MouseEvent): void => event.stopPropagation()
 
   return (
-    <RaisedCard interactive>
+    <RaisedCard interactive={chatHref !== null}>
       <div
-        role="button"
         data-testid="task-card"
-        tabIndex={0}
-        onClick={open}
-        onKeyDown={onKeyDown}
-        aria-label={t('card.openAria', { title: task.title })}
-        className="focus-visible:ring-ring/60 flex h-full min-w-0 flex-col rounded-lg focus-visible:ring-2"
+        className="relative flex h-full min-w-0 flex-col rounded-lg"
       >
         <RaisedCardBody className="flex flex-1 flex-col gap-2">
           <div className="flex min-w-0 flex-1 gap-3">
@@ -117,7 +104,18 @@ export function TaskCard({ projectId, task, onSelect }: TaskCardProps): JSX.Elem
                     title is the card's subject, not the whole of it. The
                     detail sheet shows it in full. */}
                 <h3 className="text-foreground line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug [overflow-wrap:anywhere]">
-                  {task.title}
+                  {chatHref ? (
+                    <Link
+                      href={chatHref}
+                      aria-label={t('card.openAria', { title: task.title })}
+                      className="after:absolute after:inset-0"
+                      data-testid="task-card-open"
+                    >
+                      {task.title}
+                    </Link>
+                  ) : (
+                    task.title
+                  )}
                 </h3>
                 {unreviewed && (
                   <>
@@ -242,8 +240,7 @@ export function TaskCard({ projectId, task, onSelect }: TaskCardProps): JSX.Elem
           {result && ResultIcon && (
             <Link
               href={result.href}
-              onClick={stop}
-              className="text-primary touch-target ml-auto inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
+              className="text-primary touch-target relative z-10 ml-auto inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
               data-testid="task-card-result"
             >
               <ResultIcon aria-hidden className="size-3.5" />

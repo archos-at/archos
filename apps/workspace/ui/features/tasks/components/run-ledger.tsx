@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { AlertTriangle, ChevronRight, RotateCcw, XCircle } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -19,6 +20,8 @@ import type { TaskRunView } from '@/lib/tasks/task-wire'
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { HiddenBasis } from './hidden-basis'
+import { chatlessRunProblem } from '../lib/run-problem'
+import { taskThreadHref } from '../lib/task-view'
 import { groundingChange, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
@@ -30,13 +33,11 @@ interface RunLedgerProps {
   refreshToken: number
   current: TaskGroundingView | null
   canRepeat: boolean
-  shownId: string | null
   onRepeat: (run: TaskRunView) => void
-  onOpen: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, shownId, onRepeat, onOpen, onLoaded }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -96,13 +97,12 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
         {runs.map((run, index) => (
           <RunRow
             key={run.id}
+            projectId={projectId}
             run={run}
             change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
             newer={newerSinceRun(current, run.grounding ?? null)}
             canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
-            shown={run.id === shownId}
             onRepeat={onRepeat}
-            onOpen={onOpen}
           />
         ))}
       </ul>
@@ -111,26 +111,26 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
 }
 
 function RunRow({
+  projectId,
   run,
   change,
   newer,
   canRepeat,
-  shown,
   onRepeat,
-  onOpen,
 }: {
+  projectId: string
   run: TaskRunView
   change: GroundingChange
   newer: NewerDocument[]
   canRepeat: boolean
-  shown: boolean
   onRepeat: (run: TaskRunView) => void
-  onOpen: (run: TaskRunView) => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
   const [open, setOpen] = useState(false)
+  const chatHref = taskThreadHref(projectId, run)
+  const problem = chatlessRunProblem(run)
   const grounding = run.grounding ?? null
   const hidden = grounding?.hiddenDocuments ?? 0
   const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
@@ -143,29 +143,28 @@ function RunRow({
   return (
     <li
       className={cn(
-        'border-hairline group hover:bg-hover relative cursor-pointer border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
+        'border-hairline group relative border-b transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none',
+        chatHref && 'hover:bg-hover',
         open && 'bg-desk hover:bg-desk',
-        shown && 'bg-selected hover:bg-selected',
       )}
-      aria-current={shown ? 'true' : undefined}
       data-testid="run-ledger-row"
       data-status={run.status}
       data-pinned={pinned || undefined}
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest('button, a')) return
-        onOpen(run)
-      }}
     >
       <div className="flex h-14 items-center gap-4 px-3 text-sm">
-        <button
-          type="button"
-          className="w-28 shrink-0 text-left tabular-nums underline-offset-4 hover:underline"
-          title={t('runs.open')}
-          onClick={() => onOpen(run)}
-          data-testid="run-ledger-open"
-        >
-          <time dateTime={run.createdAt}>{when}</time>
-        </button>
+        {chatHref ? (
+          <Link
+            href={chatHref}
+            className="w-28 shrink-0 tabular-nums after:absolute after:inset-0"
+            title={t('runs.open')}
+            aria-label={t('runs.openLabel', { when })}
+            data-testid="run-ledger-open"
+          >
+            <time dateTime={run.createdAt}>{when}</time>
+          </Link>
+        ) : (
+          <time dateTime={run.createdAt} className="w-28 shrink-0 tabular-nums">{when}</time>
+        )}
         <span className="text-meta text-muted-foreground hidden @3xl/runs:block w-24 shrink-0 truncate">
           {run.requesterName ?? ''}
         </span>
@@ -173,7 +172,7 @@ function RunRow({
           {grounding && grounding.documents.length + hidden > 0 ? (
             <button
               type="button"
-              className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
+              className="hover:text-foreground relative z-10 inline-flex min-w-0 items-center gap-1 text-left"
               aria-expanded={open}
               aria-label={t('runs.filesLabel', { when })}
               onClick={() => setOpen((value) => !value)}
@@ -197,7 +196,7 @@ function RunRow({
           {pinned ? t('runs.onOlder') : changeLine(t, change, grounding)}
         </span>
         {canRepeat && (
-          <span className="flex w-8 shrink-0 justify-end pointer-coarse:w-11">
+          <span className="relative z-10 flex w-8 shrink-0 justify-end pointer-coarse:w-11">
             <Button
               type="button"
               size="icon"
@@ -217,6 +216,9 @@ function RunRow({
           </span>
         )}
       </div>
+      {problem && (
+        <p className="text-meta text-muted-foreground px-3 pb-3" data-testid="run-ledger-problem">{t(problem.copyKey)}</p>
+      )}
       <div ref={filesRef}>
         {open && grounding && (
           <ul className="text-meta text-muted-foreground flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @3xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">

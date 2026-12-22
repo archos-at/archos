@@ -198,6 +198,7 @@ export const chat = {
     evening: 'Good evening',
     withName: '{greeting}, {name}.',
   },
+  sentAutomatically: 'Sent automatically · {time}',
   roles: {
     input: 'Input',
     result: 'Result',

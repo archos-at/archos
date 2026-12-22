@@ -146,6 +146,16 @@ def _reviews(context: ChatTurnContext) -> str:
     )
 
 
+def _run(context: ChatTurnContext) -> str:
+    return _section(
+        "The run this chat opened with",
+        context.turn.conversation_run,
+        "This chat began with an automatic run of a task: what it was asked and what it answered, which the person "
+        "sees above their first message. Answer follow-ups from it as from your own earlier answer. Its citation "
+        "numbers are not in this conversation: look a source up again before you cite it.",
+    )
+
+
 def _personal(context: ChatTurnContext) -> str:
     return _section(
         "Personal memory",
@@ -193,6 +203,7 @@ HEAD_PARTS: tuple[HeadPart, ...] = (
         "review_decisions",
         stable=False,
     ),
+    _part("conversation.run", f"{CONTEXT_ROOT}conversation/run.md", _run, "conversation_run", stable=False),
     _part(PERSONAL, f"{CONTEXT_ROOT}me/memory.md", _personal, "personal_memory", stable=False),
 )
 HEAD_VALUES = frozenset().union(*(part.values for part in HEAD_PARTS))

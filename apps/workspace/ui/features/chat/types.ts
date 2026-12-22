@@ -115,6 +115,7 @@ export interface ChatMessage {
   replacesMessageId?: string
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
+  sentAutomatically?: true
   authorUserId?: string | null
   authorName?: string | null
   authorAvatarUrl?: string | null

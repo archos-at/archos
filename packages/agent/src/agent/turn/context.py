@@ -53,6 +53,7 @@ class TurnContext:
     recalled_memory: str | None = None
     proposal_decisions: str | None = None
     review_decisions: str | None = None
+    conversation_run: str | None = None
     folder_descriptions: str | None = None
     office_folder_descriptions: str | None = None
     office_standards: str | None = None
@@ -244,6 +245,7 @@ _UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
     "personalMemory": ("personal_memory",),
     "proposalDecisions": ("proposal_decisions",),
     "reviewDecisions": ("review_decisions",),
+    "conversationRun": ("conversation_run",),
     "folderDescriptions": ("folder_descriptions", "office_folder_descriptions"),
     "baseKnowledge": ("office_standards",),
 }
@@ -310,6 +312,7 @@ async def _load_turn_context(
         recalled_memory=blocks.recalled_memory,
         proposal_decisions=blocks.proposal_decisions,
         review_decisions=blocks.review_decisions,
+        conversation_run=blocks.conversation_run,
         folder_descriptions=blocks.folder_descriptions,
         office_folder_descriptions=blocks.office_folder_descriptions,
         office_standards=blocks.base_knowledge,

@@ -102,6 +102,7 @@ describe('a side’s chats are fetched once while fresh (ADR-0193, the rail’s 
   it('a link the side’s listing still lacks after a fetch that began with it is gone', async () => {
     const { loadServerConversations } = useChatStore.getState()
     list.mockResolvedValue([row('s_plan_c')])
+    get.mockRejectedValue(new Error('Conversation not found'))
     await loadServerConversations('p1', 'project', 's_deleted')
 
     expect(list).toHaveBeenCalledTimes(1)
@@ -143,6 +144,24 @@ describe('a side’s chats are fetched once while fresh (ADR-0193, the rail’s 
       expect(link()).toBe('gone')
       expect(held()).toBe(false)
     })
+  })
+
+  it('a chat no listing carries, a run’s own, opens from its link and stays through the next listing', async () => {
+    const RUN_CHAT = 's_0e1b2c3d_1111_4111_8111_111111111111'
+    const held = () => useChatStore.getState().conversations.some((c) => c.id === RUN_CHAT)
+    list.mockResolvedValue([row('s_plan_c')])
+    get.mockResolvedValue({ ...row(RUN_CHAT), jobId: 'job-1' })
+    const { loadServerConversations } = useChatStore.getState()
+    await loadServerConversations('p1', 'project', RUN_CHAT)
+    expect(linkedSession(useChatStore.getState(), 'p1', RUN_CHAT)).toBe('listed')
+
+    forgetSideLoads()
+    await loadServerConversations('p1', 'project')
+    expect(held()).toBe(true)
+
+    useChatStore.setState({ conversations: [] })
+    await loadServerConversations('p1', 'project', RUN_CHAT)
+    expect(held()).toBe(true)
   })
 
   it('a link whose side cannot be listed is tried once more, then given up as before', async () => {

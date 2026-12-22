@@ -34,7 +34,7 @@ export interface TaskListProps {
   failed?: boolean
   filter: TaskFilter
   onFilterChange: (filter: TaskFilter) => void
-  onSelectTask: (task: TaskRunView) => void
+  onSaveAsTask?: (task: TaskRunView) => void
   onRetry?: () => void
   embedded?: boolean
 }
@@ -46,7 +46,7 @@ export function TaskList({
   failed,
   filter,
   onFilterChange,
-  onSelectTask,
+  onSaveAsTask,
   onRetry,
   embedded = false,
 }: TaskListProps): JSX.Element {
@@ -172,7 +172,7 @@ export function TaskList({
                   {embedded ? (
                     <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="task-rows">
                       {group.tasks.map((task) => (
-                        <TaskRunRow key={task.id} task={task} onSelect={onSelectTask} />
+                        <TaskRunRow key={task.id} projectId={projectId} task={task} onSaveAsTask={onSaveAsTask} />
                       ))}
                     </ul>
                   ) : (
@@ -185,7 +185,7 @@ export function TaskList({
                         transition={glide}
                         data-layout-id={`${layoutScope}-${task.id}`}
                       >
-                        <TaskCard projectId={projectId} task={task} onSelect={onSelectTask} />
+                        <TaskCard projectId={projectId} task={task} />
                       </motion.div>
                     ))}
                   </div>

@@ -13,6 +13,7 @@ import { conversations, type Conversation } from '@/lib/db/schema/conversations'
 import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { messages, type Message, type NewMessage } from '@/lib/db/schema/messages'
 import { mergeMetadataEntries } from './metadata-merge'
+import { SENT_AUTOMATICALLY_METADATA_KEY } from './sent-automatically'
 import { projects } from '@/lib/db/schema/projects'
 import { resourceShares, type ShareableResourceType, type ResourceVisibility } from '@/lib/db/schema/resource-shares'
 
@@ -64,6 +65,15 @@ export function visibleConversationsWhere(
   return and(orgScope, or(inProjects, unstamped) ?? sql`false`) as SQL
 }
 
+function notARunsOwnChat(): SQL {
+  return sql`not exists (
+    select 1 from task_runs r
+     where r.organization_id = ${conversations.organizationId}
+       and r.id = case when ${conversations.id} ~ '^s_[0-9a-f]{8}(_[0-9a-f]{4}){3}_[0-9a-f]{12}$'
+                       then replace(substr(${conversations.id}, 3), '_', '-')::uuid end
+  )`
+}
+
 export type ConversationPlace = 'personal' | 'project'
 
 function listScope(projectId: string | undefined, place: ConversationPlace | undefined) {
@@ -87,7 +97,7 @@ export async function listVisibleConversations(
   return db
     .select()
     .from(conversations)
-    .where(and(scope, afterCursor))
+    .where(and(scope, notARunsOwnChat(), afterCursor))
     .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(limit)
 }
@@ -122,7 +132,12 @@ export async function listConversationIdsForProject(
 export function writtenBy(userId: string) {
   return or(
     eq(messages.authorUserId, userId),
-    and(isNull(messages.authorUserId), eq(messages.role, 'user'), eq(conversations.createdBy, userId)),
+    and(
+      isNull(messages.authorUserId),
+      eq(messages.role, 'user'),
+      eq(conversations.createdBy, userId),
+      sql`${messages.metadata} ->> ${SENT_AUTOMATICALLY_METADATA_KEY} IS NULL`,
+    ),
   )
 }
 
