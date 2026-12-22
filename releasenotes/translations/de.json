@@ -656,6 +656,10 @@
     "de": "Eine unterbrochene Verbindung wird jetzt als unaufdringliche Zeile über dem Eingabefeld statt als Karte im Gespräch angezeigt. Bei der Herleitung steht „Fehlgeschlagen“, „Gestoppt“ oder „Auftrag angelegt“ statt eines grünen „Fertig“, wenn die Antwort nicht einfach abgeschlossen wurde."
   },
   {
+    "en": "A due date that does not exist, such as 31 February, is no longer dropped without a word: the field says so, and nothing is sent until it is right. A day typed without a year, such as \"24.12.\", becomes the next such day.",
+    "de": "Ein ungültiges Fälligkeitsdatum wie der 31. Februar wird nicht mehr kommentarlos verworfen: Das Feld weist darauf hin, und es wird nichts gesendet, bis das Datum korrigiert ist. Ein ohne Jahr eingegebenes Datum wie „24.12.“ wird als nächster 24. Dezember interpretiert."
+  },
+  {
     "en": "A failed lookup no longer shows up as a source in the Herleitung.",
     "de": "Ein fehlgeschlagener Abruf taucht nicht mehr als Quelle in der Herleitung auf."
   },
@@ -2102,6 +2106,10 @@
   {
     "en": "ARCHOS can read the pages of an OIB guideline and the other laws and standards it knows again. Since yesterday such a read was refused with \"may not be read in this conversation\", and the answer had to rely on search hits alone.",
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
+  },
+  {
+    "en": "ARCHOS finds the right function for a request with less computing, so it gets to work on your request a little sooner.",
+    "de": "ARCHOS findet mit weniger Rechenaufwand die passende Funktion für Ihre Anfrage und kann sie dadurch etwas früher bearbeiten."
   },
   {
     "en": "ARCHOS may now look at twice as many pages in one answer: twelve looks, four of them whole pages (it was six, two of them whole pages), so it can read a whole sheet and then several details on two or three plans.",
@@ -5132,6 +5140,10 @@
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
   },
   {
+    "en": "Menus, selections and dialogs open and close without a wait, also over a long list such as the office shelf with hundreds of plans.",
+    "de": "Menüs, Auswahlen und Dialoge öffnen und schließen sich ohne Verzögerung – auch bei langen Listen wie dem Büroregal mit Hunderten von Plänen."
+  },
+  {
     "en": "Messen also works on a page without a scale: it measures on the sheet in millimetres until you set the scale under „Maßstab prüfen“.",
     "de": "Messen funktioniert also auch auf einer Seite ohne Maßstab: Bis Sie den Maßstab unter „Maßstab prüfen“ festlegen, misst es auf dem Blatt in Millimetern."
   },
@@ -5374,6 +5386,10 @@
   {
     "en": "On a phone, an empty chat's input now waits at the bottom of the screen, as in a chat that has started, so tapping into it no longer makes the page drift or jitter in the app installed on an iPhone.",
     "de": "Bei einem leeren Chat befindet sich das Eingabefeld auf dem Smartphone jetzt am unteren Bildschirmrand, wie in einem gestarteten Chat. Dadurch verrutscht oder springt die Seite beim Antippen in der auf einem iPhone installierten App nicht mehr."
+  },
+  {
+    "en": "On a phone, an inbox entry opens as a page of its own, and going back returns you to the same place in the list. What is overdue is marked as it is under open points and comes first, followed by the next due date.",
+    "de": "Am Smartphone öffnet sich ein Inbox-Eintrag als eigene Seite. Beim Zurückgehen landen Sie wieder an derselben Stelle in der Liste. Überfällige Einträge werden wie bei den offenen Punkten gekennzeichnet und zuerst angezeigt, gefolgt von den Einträgen mit dem nächsten Fälligkeitstermin."
   },
   {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
@@ -7224,6 +7240,10 @@
     "de": "Die Leiste unter einem Plan enthält nur „Messen“ und „Anmerkung“; auf einem Touchscreen kommt „Fragen“ dazu: Die Seitennavigation wird nur bei Dokumenten mit mehreren Seiten angezeigt, und die Zoom-Schaltfläche erscheint nach dem Zoomen und passt die Seite beim Antippen wieder ein. Neben einem schmalen Gesprächsfenster passt die Leiste jetzt ohne horizontales Scrollen, und „Im Dokument suchen“ befindet sich in ⋯."
   },
   {
+    "en": "The bell and the numbers in the inbox now match the lists they stand for, and the message about an open point you handed over says whether it was resolved or dismissed.",
+    "de": "Die Glocke und die Zahlen im Posteingang entsprechen jetzt den Listen, für die sie stehen, und die Nachricht zu einem offenen Punkt, den Sie übergeben haben, zeigt an, ob er erledigt oder verworfen wurde."
+  },
+  {
     "en": "The bin keeps its list to a readable width and says how long each item stays in bold; on a phone each item has two short lines.",
     "de": "Der Papierkorb hält seine Liste auf einer gut lesbaren Breite und zeigt fett an, wie lange jedes Element noch im Papierkorb bleibt; auf dem Smartphone wird jedes Element in zwei kurzen Zeilen dargestellt."
   },
@@ -8220,6 +8240,10 @@
     "de": "Der Text einer E-Mail zu einem Projekt ließ sich nicht ablegen, wenn ARCHOS dafür einen Ordner vorgeschlagen hatte, und blieb dauerhaft bei „Ablage …“ stehen. Jetzt wird er wie jeder andere Text in diesem Ordner abgelegt."
   },
   {
+    "en": "The tip under an empty search fits what was searched: it mentions drawing numbers only where the files have some.",
+    "de": "Der Hinweis bei einer leeren Suche passt zur Suchanfrage: Er erwähnt Zeichnungsnummern nur, wenn die Dateien welche enthalten."
+  },
+  {
     "en": "The title and tabs of Files stay in place on every tab, the inbox included, and on a phone the open tab is shown whole.",
     "de": "Der Titel und die Tabs von Files bleiben auf allen Tabs an derselben Stelle, auch im Posteingang. Auf dem Smartphone wird der aktive Tab vollständig angezeigt."
   },
@@ -8314,6 +8338,10 @@
   {
     "en": "The welcome tour no longer breaks at its second step, where it ran over the project overview window and closed it at the first click. Cards beside the top or the foot of the sidebar now stay on screen, so the tour no longer gets stuck at the Postfach.",
     "de": "Die Einführungstour bleibt nicht mehr beim zweiten Schritt hängen, bei dem sie das Projektübersichtsfenster überlagerte und beim ersten Klick schloss. Karten neben dem oberen oder unteren Ende der Seitenleiste bleiben jetzt sichtbar, sodass die Tour nicht mehr beim Postfach hängen bleibt."
+  },
+  {
+    "en": "The welcome tour no longer covers the search window or another open window. It waits until that is closed, then goes on where it stopped.",
+    "de": "Die Willkommenstour überlagert das Suchfenster oder ein anderes geöffnetes Fenster nicht mehr. Sie wartet, bis dieses geschlossen ist, und fährt dann dort fort, wo sie unterbrochen wurde."
   },
   {
     "en": "The what-if card for a U-value, a stair, an escape route or daylight no longer passes or fails a value where another edition of the guideline applies at your project's site, or where which edition applies is not yet settled. It shows the value against the limit as a hint instead, and says why, such as \"am Standort gilt Ausgabe September 2025\".",
@@ -9134,6 +9162,14 @@
   {
     "en": "When the project's files cannot be loaded for the room list comparison, the dialog offers \"Try again\" instead of a dead end. How the check was made now folds away under \"How this was checked\", while what it could not read stays in view.",
     "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
+  },
+  {
+    "en": "When the search field over a project's files finds nothing because of a typo, it offers the spelling that does find a file or a folder.",
+    "de": "Wenn das Suchfeld für die Dateien eines Projekts aufgrund eines Tippfehlers keine Treffer findet, schlägt es die Schreibweise vor, mit der sich eine Datei oder ein Ordner finden lässt."
+  },
+  {
+    "en": "When the search inside documents does not answer, ARCHOS says so, shows what it found by name and offers to try again. It used to read as if nothing had been found.",
+    "de": "Wenn die Suche in Dokumenten keine Antwort liefert, weist ARCHOS darauf hin, zeigt die gefundenen Treffer mit Namen an und bietet an, es erneut zu versuchen. Bisher klang es so, als wäre nichts gefunden worden."
   },
   {
     "en": "When the workspace does not answer in time, ARCHOS says a change may have been made and checks, instead of telling you nothing happened.",
