@@ -65,7 +65,7 @@
  * the production cost, and the React dev build. Compare runs on the same
  * server (before against after), never a dev number with a production one.
  *
- * scripts/chromium.mjs finds the browser; nothing here downloads one.
+ * scripts/browser/chromium.mjs finds the browser; nothing here downloads one.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'

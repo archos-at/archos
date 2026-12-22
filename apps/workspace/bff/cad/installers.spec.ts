@@ -7,8 +7,8 @@ const WINDOWS = 'https://files.example.test/1.2.0/setup-unsigned.exe'
 describe('the installers on offer', () => {
   it('lists what the deployment has, and whether the system will warn', () => {
     expect(listInstallers(env({ CAD_INSTALLER_WINDOWS_URL: WINDOWS, CAD_INSTALLER_MACOS_URL: 'https://files.example.test/a.pkg' }))).toEqual([
-      { system: 'windows', signed: false },
-      { system: 'macos', signed: true },
+      { system: 'windows', signed: false, fileName: 'setup-unsigned.exe' },
+      { system: 'macos', signed: true, fileName: 'a.pkg' },
     ])
   })
 

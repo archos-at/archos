@@ -42,6 +42,7 @@ PY_FULL = (
     ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
     "scripts/rls-test-db.sh",
+    "scripts/rls-test-db/**",
     "configs/**",
     "contracts/**",
 )

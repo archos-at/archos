@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import { chromiumPath } from '../../../scripts/chromium.mjs'
+import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 
 declare const Bun: {
   build(options: Record<string, unknown>): Promise<{

@@ -2,7 +2,7 @@
 
 The running platform does not read this directory. Its base corpus lives in
 object storage and is uploaded through the platform-admin UI (or
-`scripts/upload_oib_corpus.py data/oib`, which sends every PDF in a directory
+`scripts/reference-data/upload_oib_corpus.py data/oib`, which sends every PDF in a directory
 through the same admin route).
 
 What reads `data/oib` is the offline tooling: the retrieval benchmarks

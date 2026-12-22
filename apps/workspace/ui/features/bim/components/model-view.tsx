@@ -19,6 +19,7 @@ import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/drop
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
 import { OpenModelHere } from '@/features/cad'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { CadOffer } from '@/features/cad'
 import { cn } from '@/lib/utils'
 
 import { measurementText } from '../lib/measure-overlay'
@@ -107,6 +108,9 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
             }
           />
         </div>
+      )}
+      {!narrow && !model.toolTab && !model.marks.open && !model.propertiesOpen && (
+        <CadOffer place="viewer" className="absolute right-3 bottom-3 z-20" />
       )}
       <ModelPanels model={model} narrow={narrow} />
       {model.search.open && (

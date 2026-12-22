@@ -9,12 +9,20 @@ import { CadEntry } from './cad-entry'
 export default async function CadRoute({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string | string[]; relink?: string | string[] }>
+  searchParams: Promise<{ lang?: string | string[]; relink?: string | string[]; install?: string | string[] }>
 }): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const enabled = isCadConnectorEnabled(session)
-    const [{ lang, relink }, saved, office] = await Promise.all([searchParams, findSavedLocale(), enabled ? officeOf(session) : null])
+    const [{ lang, relink, install }, saved, office] = await Promise.all([searchParams, findSavedLocale(), enabled ? officeOf(session) : null])
     const spoken = typeof lang === 'string' && isLocale(lang) ? lang : null
-    return <CadEntry spoken={saved.known && saved.locale === null ? spoken : null} office={office} relink={relink !== undefined} />
+    return (
+      <CadEntry
+        spoken={saved.known && saved.locale === null ? spoken : null}
+        office={office}
+        relink={relink !== undefined}
+        install={install !== undefined}
+        fromProgram={spoken !== null}
+      />
+    )
   })
 }

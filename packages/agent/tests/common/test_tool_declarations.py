@@ -23,13 +23,13 @@ from agent.common.tool_declaration import declared_tools
 from agent.common.tool_declaration import from_record
 from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import to_record
-from scripts.generate_tool_declarations import TS_PATH
+from scripts.generate.tool_declarations import TS_PATH
 
 ROOT = Path(__file__).resolve().parents[4]
 
 _RENDER = (
     "import json\n"
-    "from scripts.generate_tool_declarations import load_declarations, render_ts\n"
+    "from scripts.generate.tool_declarations import load_declarations, render_ts\n"
     "from agent.common.tool_declaration import render_index\n"
     "declarations = load_declarations()\n"
     "print(json.dumps({'index': render_index(declarations), 'ts': render_ts(declarations)}))\n"

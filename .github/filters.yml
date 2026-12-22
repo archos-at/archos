@@ -147,6 +147,7 @@ backend:
   - 'apps/workspace/i18n/dictionaries/en/chat.ts'
   - 'apps/workspace/i18n/dictionaries/index.ts'
   - 'apps/workspace/i18n/index.ts'
+  - 'apps/workspace/migrations/meta/_journal.json'
   - 'apps/workspace/next.config.ts'
   - 'apps/workspace/package.json'
   - 'apps/workspace/public/sw.js'
@@ -179,6 +180,7 @@ backend:
   - 'apps/workspace/tests/fixtures/run-ledger.schema.json'
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
+  - 'apps/workspace/tests/fixtures/workspace/rendered.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'
@@ -279,7 +281,7 @@ workspace:
   # row-level-security harness merges unverified. It is the only root
   # script the workspace jobs run (the UI's own are under apps/workspace).
   - 'scripts/rls-test-db.sh'
-  - 'scripts/rls-test-db-suites.txt'
+  - 'scripts/rls-test-db/**'
   # The BFF's file-service schemas are generated from the contract, and
   # `task files:clients:check` in the workspace job is the gate that sees them.
   - 'apps/files/openapi.json'
@@ -354,8 +356,8 @@ site:
   # The brand rules the website's `bun run check` and `task website:verify` run.
   - 'ci/checks/check_brand_rules.mjs'
   - 'ci/checks/check_brand_rules.test.mjs'
-  - 'scripts/chromium.mjs'
-  - 'scripts/chromium.test.mjs'
+  - 'scripts/browser/chromium.mjs'
+  - 'scripts/browser/chromium.test.mjs'
   - 'apps/workspace/app/icon.svg'
   # The app's inline copy of the mark's path, held by the same --check.
   - 'apps/workspace/bff/brand.ts'
@@ -472,6 +474,7 @@ runner_e2e:
 migrations:
   - 'apps/workspace/migrations/**'
   - 'scripts/rls-test-db.sh'
+  - 'scripts/rls-test-db/**'
   - 'Taskfile.yml'
   - 'taskfiles/workspace.yml'
 # The agent-skill lockfile check (`task agents:audit` in Repo checks): the

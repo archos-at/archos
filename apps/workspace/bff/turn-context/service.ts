@@ -35,6 +35,7 @@ import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
 import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
 import { filedModelsForTurn } from '@/lib/cad/filed-models'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
+import { openModelHelp } from './open-model-help'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
 import { TurnContextTiming } from './timing'
@@ -104,6 +105,7 @@ async function loadWorkspaceBlock(
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
       : Promise.resolve(null),
   ])
+  const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
@@ -125,6 +127,7 @@ async function loadWorkspaceBlock(
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
     ...models,
+    openModelHelp: hasOwnModelOpen ? await advisory('load how to work in the open model', () => openModelHelp(organizationId)) : null,
     modelChanges: modelChanges?.map(({ fact }) => fact),
   }
   return renderWorkspaceBlock(facts)

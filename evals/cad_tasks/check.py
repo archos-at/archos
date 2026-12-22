@@ -81,7 +81,8 @@ def reference(task: Task, elements: Iterable[Element], names: Names) -> list[dic
     chosen = meant(task, elements, names)
     if "walk" in task and chosen:
         start, along = _start(task, elements, names), task["walk"]["along"]
-        chosen.sort(key=lambda one: (value_of(one, along) - start) % 360)
+        first = in_words(task["walk"].get("first"), names)
+        chosen.sort(key=lambda one: (one["elementId"] != first, (value_of(one, along) - start) % 360))
     given = [(kind, field, said) for kind in ("set", "number", "copy") for field, said in task.get(kind, {}).items()]
 
     def value(kind: str, said: str, element: Element, at: int) -> Any:
@@ -161,7 +162,15 @@ def _order_faults(task: Task, elements: list[Element], names: Names, after: Mapp
             found.append(f"{field}: the numbers go back and forth instead of once round the story")
         elif steps[0] not in (min(steps), max(steps)):
             found.append(f"{field}: the first number is not beside the start")
+        found += _first_faults(task, chosen, names, numbered[0], field)
     return found
+
+
+def _first_faults(task: Task, chosen: list[Element], names: Names, first: Element, field: str) -> list[str]:
+    wanted = in_words(task["walk"].get("first"), names)
+    if first["elementId"] == wanted or wanted not in [one["elementId"] for one in chosen]:
+        return []
+    return [f"{field}: {first['elementId']} has the first number, not {wanted}"]
 
 
 def _created_faults(wanted: Mapping[str, str], chosen: Mapping[str, Element], rows: list[Row]) -> list[str]:
@@ -196,7 +205,17 @@ def _is_deleted(row: Row, chosen: Mapping[str, Element], along: Iterable[str]) -
 def title_faults(task: Task, elements: Iterable[Element], names: Names, title: str) -> list[str]:
     count = len(meant(task, elements, names))
     begins = re.match(r"\s*(\d+)\b", title)
-    return [] if begins and int(begins[1]) == count else [f"the title {title!r} does not begin with {count}"]
+    found = [] if begins and int(begins[1]) == count else [f"the title {title!r} does not begin with {count}"]
+    foreign = [one for one in task.get("title_never_says", []) if one in title.replace(names["composite"], "").lower()]
+    return found + [f"the title {title!r} is not in the language of the question"] if foreign else found
+
+
+def retold_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
+    elements = list(elements)
+    if not unlike(task, elements, names):
+        return []
+    count = len(meant(task, elements, names))
+    return [f"retells the {count} of the card"] if re.search(rf"(?<![\w.-]){count}(?![\w-]|\.\w)", answer) else []
 
 
 def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
@@ -205,6 +224,9 @@ def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer:
     if not said:
         return ["no answer"]
     found = [f"says {one!r}" for one in task.get("never_says", []) if one.lower() in said.lower()]
+    wanted = task.get("says_one_of", [])
+    if wanted and not any(one.lower() in said.lower() for one in wanted):
+        found.append(f"says none of {', '.join(wanted)}")
     found += ["lists instead of saying it in a sentence"] if LIST_LINE.search(said) else []
     ends = len(SENTENCE_END.findall(said))
     found += [f"{ends} sentences, at most {SENTENCES}"] if ends > SENTENCES else []

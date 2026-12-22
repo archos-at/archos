@@ -1,8 +1,12 @@
 import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { WorkspaceRead } from '@/lib/conversation-context/types'
-import { OPEN_MODEL_GUIDE } from './open-model-guide'
+import { overviewLines } from './open-model-overview'
+import type { CadModelNames } from '@/lib/cad/wire'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
+
+export const MODEL_CHANGES_HEADER =
+  "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):"
 
 export const MAX_WORKSPACE_PROPOSALS = 8
 
@@ -30,6 +34,7 @@ export interface WorkspaceFacts {
   openModels?: readonly OpenModelFact[] | null
   /** What is filed of the project's model, where it is known not to be open. */
   filedModels?: readonly FiledModelFact[] | null
+  openModelHelp?: readonly string[] | null
   modelChanges?: readonly string[] | null
 }
 
@@ -43,6 +48,7 @@ export interface OpenModelFact {
   name: string
   linked: boolean
   selected: number
+  overview?: CadModelNames | null
 }
 
 const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
@@ -117,12 +123,12 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     }
   }
   const openModels = facts.openModels ?? []
-  lines.push(...openModels.map(openModelLine))
-  if (openModels.some(({ linked }) => linked)) lines.push(OPEN_MODEL_GUIDE)
-  else if (facts.filedModels && facts.filedModels.length > 0) lines.push(filedModelLine(facts.filedModels))
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
+  lines.push(...(facts.openModelHelp ?? []))
+  if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(
-      "changes to the asker's Archicad model prepared in this conversation, as they stand now (newest first; this is what happened, whatever was said earlier):",
+      MODEL_CHANGES_HEADER,
       ...facts.modelChanges.map((fact) => `- ${clip(fact, MAX_MODEL_CHANGE_CHARS)}`)
     )
   }

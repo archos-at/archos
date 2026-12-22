@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, type JSX } from 'react'
-import { AlertTriangle, ChevronRight, Laptop, MonitorOff } from 'lucide-react'
+import Link from 'next/link'
+import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { LoadError } from '@/components/ui/load-error'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
@@ -13,15 +13,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadDeviceView, CadInstaller, CadModelView } from '@/lib/cad/wire'
+import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { INSTALLATION_HASH } from '../lib/office'
-import { BrowserPairing, HostPairing } from './pairing'
+import { DOORWAY_PATH, INSTALLATION_PATH } from '../lib/office'
+import { HostPairing } from './pairing'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
 export function CadConnectionCard(): JSX.Element {
@@ -32,7 +32,6 @@ export function CadConnectionCard(): JSX.Element {
   const [leaving, setLeaving] = useState<CadDeviceView | null>(null)
   const [refusal, setRefusal] = useState<CadProblem | null>(null)
   const devices = data?.devices ?? []
-  const installers = data?.installers ?? []
   const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
   const offersHost = host.inside && host.status?.state === 'not-connected'
 
@@ -69,7 +68,7 @@ export function CadConnectionCard(): JSX.Element {
         <CardDescription>{t('connect.description')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {(devices.length > 0 || installers.length === 0 || refusal !== null) && (
+        {(devices.length > 0 || data === null || refusal !== null) && (
         <section className="flex flex-col gap-2">
           <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
           {refusal && (
@@ -85,8 +84,6 @@ export function CadConnectionCard(): JSX.Element {
             />
           ) : data === null ? (
             <Skeleton className="h-14 w-full" />
-          ) : devices.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t('connect.noDevices')}</p>
           ) : (
             <ul className="flex flex-col">
               {devices.map((device) => (
@@ -119,7 +116,16 @@ export function CadConnectionCard(): JSX.Element {
           {offersHost ? (
             <HostPairing />
           ) : (
-            <HowToConnect first={devices.length === 0} installers={installers} />
+            <Button
+              asChild
+              variant={devices.length === 0 ? 'default' : 'secondary'}
+              className="self-start"
+              data-attr="cad-setup-open"
+            >
+              <Link href={devices.length === 0 ? DOORWAY_PATH : INSTALLATION_PATH}>
+                {t(devices.length === 0 ? 'setup.setUp' : 'connect.another')}
+              </Link>
+            </Button>
           )}
         </section>
         )}
@@ -135,46 +141,6 @@ export function CadConnectionCard(): JSX.Element {
         confirmTestId="cad-machine-disconnect-confirm"
       />
     </Card>
-  )
-}
-
-/** The way in is open for a person's first machine, and one press away for every further one. */
-function HowToConnect({
-  first,
-  installers,
-}: {
-  first: boolean
-  installers: CadInstaller[]
-}): JSX.Element {
-  const t = useTranslations(cadCopy)
-  if (first)
-    return (
-      <>
-        <SectionLabel as="h3">{t('connect.outsideTitle')}</SectionLabel>
-        <BrowserPairing installers={installers} />
-      </>
-    )
-  return (
-    <Collapsible defaultOpen={window.location.hash === INSTALLATION_HASH} className="group/connect flex flex-col">
-      <CollapsibleTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-2 self-start px-2"
-          data-attr="cad-machine-add-toggle"
-        >
-          <ChevronRight
-            className="text-muted-foreground duration-quick transition-transform ease-out group-data-[state=open]/connect:rotate-90 motion-reduce:transition-none"
-            aria-hidden
-          />
-          {t('connect.another')}
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="pt-3">
-        <BrowserPairing installers={installers} />
-      </CollapsibleContent>
-    </Collapsible>
   )
 }
 

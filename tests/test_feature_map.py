@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_generator():
-    path = REPO_ROOT / "scripts" / "generate_feature_views.py"
+    path = REPO_ROOT / "scripts" / "generate" / "feature_views.py"
     spec = importlib.util.spec_from_file_location("generate_feature_views", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["generate_feature_views"] = module

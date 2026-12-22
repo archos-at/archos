@@ -13,7 +13,7 @@ ours="$RUNNER_TEMP/de.json"
 cp "$cache" "$ours"
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-relnotes=(uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py)
+relnotes=(uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py)
 
 for attempt in 1 2 3 4; do
   git fetch -q origin develop

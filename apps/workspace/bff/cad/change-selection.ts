@@ -8,6 +8,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const guidKey = (guid: string): string => guid.toUpperCase()
 export const guidSet = (guids: Iterable<string>): ReadonlySet<string> => new Set(Array.from(guids, guidKey))
 
+export const elementsIn = (rows: readonly CadChangeRow[]): number =>
+  guidSet(rows.flatMap((row) => row.guid ?? [])).size + rows.filter((row) => row.guid === null).length
+
 const NAMES_ITS_ELEMENT = ['elementId', 'parentElementId', 'navigatorItemId'] as const
 
 export function guidOf(item: unknown): string | null {

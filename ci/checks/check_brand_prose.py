@@ -56,7 +56,7 @@ HISTORY_PATHS = re.compile(
         (
             r"^docs/decisions\.md$",  # decisions keep the names they were taken under
             r"(^|/)migrations/",  # Alembic and Drizzle history, written once
-            r"^scripts/rls-test-db\.sh$",  # replays the migrations under the names they had
+            r"^scripts/rls-test-db(\.sh$|/)",  # replays the migrations under the names they had
             r"^ci/[^/]*baseline[^/]*\.json$|^ci/brand_history_manifest\.txt$",  # ratchet state
             r"^ci/checks/check_brand_(names|prose)\.py$|^tests/test_check_brand_(names|prose)\.py$",  # these checks
             r"^tests/\.test_durations$|^\.github/filters\.yml$",  # test timings and CI filters: paths, not prose

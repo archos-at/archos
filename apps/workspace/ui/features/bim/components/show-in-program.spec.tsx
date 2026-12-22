@@ -18,7 +18,7 @@ vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   useAccessToken: () => ({}),
 }))
 
-const OFFICE: CadOffice = { name: 'Berger Architekten', organizations: [], canCreateProjects: false }
+const OFFICE: CadOffice = { name: 'Berger Architekten', organizations: [], canCreateProjects: false, managesOffice: false }
 const WALL = '2O2Fr$t4X7Zf8NOew3AAAA'
 const DOOR = '2O2Fr$t4X7Zf8NOew3BBBB'
 
