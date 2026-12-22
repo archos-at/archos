@@ -49,7 +49,7 @@ vi.mock('@/lib/files/blobs', () => ({ readBlob }))
 vi.mock('@/lib/internal-auth', () => ({ usableInternalSecret }))
 vi.mock('./upload-admission', () => ({ admitFileBeforeReading }))
 vi.mock('./upload-link-stagings', () => links)
-vi.mock('@/lib/app-origin', () => ({ configuredAppOrigin: () => 'https://app.example.test' }))
+vi.mock('@/lib/app-origin', () => ({ appOriginOf: () => 'https://app.example.test' }))
 
 import { FilesRefusal } from '@/lib/files/client'
 import type { AuthorizedSession } from '@/lib/auth/types'

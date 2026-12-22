@@ -25,6 +25,7 @@ import {
   replyToProductFeedbackSchema,
   submitProductFeedbackSchema,
 } from '@/lib/product-feedback/types'
+import { passageCheckSchema } from '@/lib/passage-check/wire'
 import { similarPassagesRequestSchema } from '@/lib/similar-passages/types'
 import { answerAnnotationQuerySchema, answerAnnotationRequestSchema } from '@/lib/annotations/answer-annotation-wire'
 import type { AgentOperation } from '../operation'
@@ -486,6 +487,31 @@ export const conversationsOperations = [
     readOnly: true,
     spansProjects: 'always',
     load: () => import('@/app/api/passages/similar/route'),
+  },
+  {
+    name: 'passage-check',
+    domain: 'conversations',
+    summary: 'Check that quotes stand in the documents they are taken from, and show the answer with them',
+    description:
+      'Compares each quote, character for character, with the text of its document: `verbatim` (with the page and where on it), ' +
+      '`absent`, `unread` (no text to compare yet, or a licensed copy) or `no-document`. Without `page` the whole document is ' +
+      'searched. Send your own answer along as `answer`, citing the quotes as [1], [2], before you give the person an answer ' +
+      'drawn from their documents: correct what comes back `absent`. It compares words and does not judge whether they support ' +
+      'the answer. Stores nothing.',
+    method: 'POST',
+    path: '/api/passages/check',
+    body: passageCheckSchema,
+    readOnly: true,
+    examples: [
+      {
+        body: {
+          question: 'How wide must the main stair be?',
+          answer: 'The fire concept asks for a clear width of 1.20 m [1].',
+          quotes: [{ number: 1, documentId: '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e', page: 3, quote: 'The clear width of the main stair is at least 1.20 m.' }],
+        },
+      },
+    ],
+    load: () => import('@/app/api/passages/check/route'),
   },
   {
     name: 'conversation-message-export',
