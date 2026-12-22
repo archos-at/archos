@@ -52,6 +52,7 @@ and answers `200` with
 - `language` defaults to `js`. `ts` strips types with `sucrase` (`transforms: ["typescript"]`) inside
   the worker before the run; plain JavaScript sent as `ts` passes through unchanged, which is what the
   agent sends. The measured cost is about 2 ms per run.
+  `patches/` makes sucrase read `x ? file.async("string") : y` as a method call, not as an async arrow.
 - `400 {error}`: no `source`, a source over 1 MiB, a `language` other than `js`/`ts`, a file path not
   under `/workspace/` or with an empty, `.` or `..` segment, a path sent twice, base64 that is not
   standard, `timeoutMs` not a positive number or over 180000, more than 50 MB of source, `input`
