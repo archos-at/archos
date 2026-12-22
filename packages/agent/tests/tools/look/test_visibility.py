@@ -14,7 +14,7 @@ from agent.common import image_view_budget
 from agent.common import turn_status
 from agent.common.focus_file import set_turn_intent
 from agent.common.stored_file import StoredFile
-from agent.common.wire_v2 import LookStep
+from agent.common.wire_steps import LookStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.tools.canvas.register import run_highlight
 from agent.tools.canvas.register import run_point

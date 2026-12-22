@@ -57,7 +57,7 @@ def interaction_answer(value: object) -> object:
 
 
 def step_records(turn: SocketTurn) -> list[dict]:
-    from agent.common import wire_v2
+    from agent.common import wire_steps
 
     ledger = {
         entry.get("index"): entry
@@ -66,9 +66,9 @@ def step_records(turn: SocketTurn) -> list[dict]:
     }
     records: list[dict] = []
     for step in turn.steps.values():
-        if isinstance(step, wire_v2.RetrievalStep):
+        if isinstance(step, wire_steps.RetrievalStep):
             records.extend(_retrieval_records(step, ledger))
-        elif isinstance(step, wire_v2.StatusStep):
+        elif isinstance(step, wire_steps.StatusStep):
             records.append({"name": step.id, "payload": {**step.detail, "values": dict(step.values)}})
     return records
 

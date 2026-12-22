@@ -402,5 +402,24 @@
       "proof": "writes the conversation's own working directory"
     },
     "members": []
+  },
+  {
+    "name": "write_todos",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "not_a_source": "the agent's own to-do list for the request"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "not_callable",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "keeps the agent's own list; reads nothing"
+    },
+    "members": []
   }
 ]

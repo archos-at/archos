@@ -12303,6 +12303,40 @@
       "type": "object"
     }
   },
+  "tool:chat:write_todos": {
+    "description": "Keep your to-do list for this request. The person sees it and watches the items get done.\n\nUse it when the request holds three or more separate pieces of work, when the person lists several things, or when they ask for a plan. Skip it for one question or one piece of work, however many lookups it takes.\n\n- Each call replaces the whole list, so send every item, the finished ones included.\n- An item names a result in the person's language, in a few words: \"Compare the escape routes on the upper floors\". No tool, no search and no file path.\n- Mark an item `in_progress` when you start it and `completed` as soon as its result is there, in the same round as your next calls. One call per round.\n- Add what you discover and drop what no longer matters. An item you cannot finish stays open, and your reply says why.\n- The list is not the answer. Write the whole reply after your last call of this tool.\n\nThis list lives only in this conversation. Work that should run by itself, later or on a schedule is a task of the workspace: `task-change` through `call_operation`, `act: delegate` to hand it over, `create` with a schedule.",
+    "schema": {
+      "properties": {
+        "todos": {
+          "items": {
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "completed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "content",
+              "status"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "todos"
+      ],
+      "type": "object"
+    }
+  },
   "tool:intake.lookups:classification_evaluate": {
     "description": "The building's class under its site's rules, open inputs, and the document for each.",
     "schema": {

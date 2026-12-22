@@ -92,7 +92,7 @@ export const nav = {
   },
   projectSwitcher: {
     select: 'Select project',
-    switchCurrent: 'Switch project (current: {name})',
+    switchCurrent: 'Switch project, current {name}',
     switchHeading: 'Switch project',
     projectSettings: 'Project settings of {name}',
     projectSettingsTitle: 'Project settings',

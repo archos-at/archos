@@ -6,6 +6,7 @@ export { MAX_SEARCH_QUERY_LENGTH, SENSITIVE_MATCH_NOTE, nothingMatched, searchOp
 export { describeOperation } from './discovery-describe'
 export {
   type OperationRefusal,
+  type ReadRefusal,
   callOperationTool,
   catalogCallOf,
   CODE_MODE_ONLY,

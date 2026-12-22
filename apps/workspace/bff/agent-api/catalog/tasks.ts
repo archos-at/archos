@@ -79,7 +79,7 @@ export const tasksOperations = [
       '(write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent ' +
       'back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
       'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
-      '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, ' +
+      '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `runId` (task-get `view: run`; null for a schedule), `status`, ' +
       '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/delegate',
