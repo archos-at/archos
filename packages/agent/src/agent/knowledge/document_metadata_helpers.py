@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 from agent.knowledge.document_metadata_constants import _RETAINED_COLUMNS
 from agent.knowledge.document_metadata_constants import REFUSAL_REASON
+from agent.knowledge.document_metadata_constants import REOPENED_CONFIDENCE
+from agent.knowledge.document_metadata_constants import REOPENED_REASON
 from agent.knowledge.document_metadata_constants import TABLE_NAME
 
 
@@ -221,6 +223,23 @@ def _with_refusal(stored: dict[str, Any] | None, older: str, older_id: str | Non
             kept.pop("of_id", None)
         return kept
     return {**stored, "dismissed_of": refused, **({"dismissed_of_ids": refused_ids} if refused_ids else {})}
+
+
+def _reopened(stored: dict[str, Any] | None, older: str, older_id: str | None = None) -> dict[str, Any]:
+    refused = [name for name in dismissed_revisions(stored) if name != older]
+    refused_ids = [value for value in dismissed_revision_ids(stored) if value != older_id]
+    suggested = stored if stored is not None and names_older(stored, older, older_id) else None
+    kept = suggested if suggested is not None and suggested.get("reason") != REFUSAL_REASON else None
+    return {
+        "of": older,
+        **({"of_id": older_id} if older_id else {}),
+        "confidence": kept["confidence"] if kept else REOPENED_CONFIDENCE,
+        "reason": kept["reason"] if kept else REOPENED_REASON,
+        "basis": kept["basis"] if kept else "content",
+        "dismissed": False,
+        "dismissed_of": refused,
+        **({"dismissed_of_ids": refused_ids} if refused_ids else {}),
+    }
 
 
 def _person_made_facts(filename: str, stored: Mapping[str, Any]) -> dict[str, str | None] | None:

@@ -1379,6 +1379,11 @@ export const files: typeof en.files = {
     countTitle: '{count, plural, one {# Fassung dieses Dokuments} other {# Fassungen dieses Dokuments}}',
     older: 'Ältere Fassung',
     olderTitle: 'Ersetzt durch „{name}“',
+    newerRead: 'Neuere Fassung: Index {index}',
+    newerReadPlain: 'Es gibt eine neuere Fassung',
+    newerReadTitle: '„{name}“ ist als neuere Fassung gelesen, aber noch nicht bestätigt',
+    unclear: 'Fassung unklar',
+    unclearTitle: '„{name}“ könnte eine andere Fassung dieses Dokuments sein',
   },
   compare: {
     title: 'Fassungen vergleichen',

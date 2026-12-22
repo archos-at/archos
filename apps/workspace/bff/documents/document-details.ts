@@ -5,7 +5,7 @@ import { NotFoundError } from '@/lib/api/errors'
 import { normalizeDrawingStructured, type DrawingStructured } from './drawing-structured'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { reconcileDocumentStatuses } from './reconcile-status'
-import { loadRevisionLinks } from './revision-links-loader'
+import { loadShownRevisionLinks } from './shown-revision-links'
 import { withComparedChange, type ComparedChange } from './revision-links'
 import { comparedRevision, type ComparedRevision } from '@/lib/drawing-reviews/changes-service'
 import { differencesOf } from '@/lib/drawing-reviews/current-comparisons'
@@ -92,7 +92,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
-    loadRevisionLinks(session, [reconciled], reader),
+    loadShownRevisionLinks(session, [reconciled], reader),
     listIssuedRevisionStates(session.organizationId, reconciled.id),
     comparedRevision(session.organizationId, reconciled),
   ])

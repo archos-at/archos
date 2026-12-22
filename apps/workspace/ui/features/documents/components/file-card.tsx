@@ -18,7 +18,7 @@ import { DocumentKindThumbnail } from './document-kind-thumbnail'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { DocumentVersionStateBadge } from './document-version-badge'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { DocumentStatusBadge, isCitableStatus, isSettlingStatus } from './document-status'
@@ -319,6 +319,10 @@ export const FileCard = memo(function FileCard({
             ) : isOlderRevisionEntry(file) ? (
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
                 <OlderRevisionBadge file={file} />
+              </div>
+            ) : hasUnconfirmedNewer(file) ? (
+              <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
+                <UnconfirmedNewerBadge file={file} />
               </div>
             ) : (
               (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy }) !== null || revisionCount(file) > 1) && (

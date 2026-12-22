@@ -476,7 +476,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Confirm or take back a revision link',
     description:
-      'States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). ' +
+      'States that this document replaces `older` (`linked: true`) or refuses it for good (`linked: false`); with `reopen: true` too, the decision is undone and the pair asked about again. ' +
       'Both documents must be in the same collection and the caller needs write access.',
     method: 'PUT',
     path: '/api/documents/[id]/revision',

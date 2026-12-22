@@ -18,8 +18,10 @@ export async function currentRevisionId(documentId: string, fetcher: typeof fetc
   try {
     const response = await fetcher(`/api/documents/${encodeURIComponent(documentId)}/status`)
     if (!response.ok) return null
-    const body = (await response.json()) as { revision?: { supersededBy?: { id?: unknown } | null } | null }
-    const id = body.revision?.supersededBy?.id
+    const body = (await response.json()) as {
+      revision?: { newest?: { id?: unknown } | null; supersededBy?: { id?: unknown } | null } | null
+    }
+    const id = body.revision?.newest?.id ?? body.revision?.supersededBy?.id
     return typeof id === 'string' && id ? id : null
   } catch {
     return null

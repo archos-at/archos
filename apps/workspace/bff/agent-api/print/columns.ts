@@ -71,6 +71,12 @@ const INBOX_COLUMNS = [
   dayColumn('when', 'updatedAt'),
 ]
 
+function unconfirmedNewer(newest: unknown): string | null {
+  const standing = at(newest, 'standing')
+  if (standing !== 'open' && standing !== 'unclear') return null
+  return [at(newest, 'id'), at(newest, 'index'), standing === 'unclear' ? 'unclear' : null].filter((part) => !isEmpty(part)).join(' ')
+}
+
 const DOCUMENT_COLUMNS = [
   column('id'),
   column('name', ['displayName', 'filename']),
@@ -80,6 +86,7 @@ const DOCUMENT_COLUMNS = [
   column('read', 'status'),
   column('version', 'versionState'),
   column('replaced by', 'revision', (row) => at(at(row.revision, 'supersededBy'), 'id')),
+  column('newer, unconfirmed', 'revision', (row) => unconfirmedNewer(at(row.revision, 'newest'))),
   dayColumn('added', 'createdAt'),
   column('about', 'summary'),
 ]
@@ -224,6 +231,7 @@ const SEARCH_COLUMNS = [
   column('projectId'),
   column('plan', ['planNumber', 'planIndex'], (row) => [row.planNumber, row.planIndex].filter((part) => !isEmpty(part)).join(' ')),
   column('replaced', 'superseded', (row) => (row.superseded === true ? 'yes' : null)),
+  column('newer, unconfirmed', 'newest', (row) => (row.superseded === true ? null : unconfirmedNewer(row.newest))),
   dayColumn('added', 'uploadedAt'),
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]

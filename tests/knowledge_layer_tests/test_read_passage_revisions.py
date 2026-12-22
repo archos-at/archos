@@ -108,6 +108,29 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         assert NOTICE not in out
 
 
+class TestAnUnconfirmedNewerRevision:
+    @pytest.fixture
+    def listed(self, monkeypatch):
+        def listed(*docs):
+            async def documents(_collection):
+                return list(docs)
+
+            monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", documents)
+
+        return listed
+
+    async def test_the_older_sheet_says_that_a_newer_one_was_read(self, store, listed):
+        listed(_doc("Statik_Index_B.pdf"), _doc("Statik_Index_C.pdf"))
+        first = (await _read(document="Statik_Index_B.pdf", clause="2.1")).splitlines()[0]
+        assert first.startswith("A newer version was read:") and "Statik_Index_C.pdf" in first
+        assert "newer version" not in await _read(document="Statik_Index_C.pdf", clause="2.1")
+
+    async def test_weekly_minutes_say_nothing_of_each_other(self, store, listed):
+        listed(_doc("Protokoll_2026-01-10.pdf"), _doc("Protokoll_2026-01-17.pdf"))
+        out = await _read(document="Protokoll_2026-01-10.pdf", clause="2.1")
+        assert "Protokoll_2026-01-17.pdf" not in out and "version" not in out.splitlines()[0]
+
+
 class TestTheNoticeKeepsTheBlockReadable:
     async def test_the_citation_registry_still_reads_the_records_not_the_text(self, store):
         from agent.common.grounding_block import begin_grounding_capture

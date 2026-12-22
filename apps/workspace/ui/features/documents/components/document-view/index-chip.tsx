@@ -41,7 +41,10 @@ export function IndexChip({
   const nameOf = useRevisionWords()
   const compared = useComparedNames({ file, review, changes })
   const replacedBy = file.revision?.supersededBy ?? null
-  const newerIndex = useNewerIndex(replacedBy?.id ?? null)
+  const newest = file.revision?.newest ?? null
+  const target = replacedBy && newest?.standing === 'confirmed' ? newest : replacedBy
+  const readIndex = useNewerIndex(target && !newest?.index ? target.id : null)
+  const newerIndex = newest?.index ?? readIndex
 
   const shownIndex = revisions.isCurrent
     ? (indexOf(revisions.shown) ?? printedRevisionCode(facts?.revision) ?? changes.summary.declared.after)
@@ -55,7 +58,7 @@ export function IndexChip({
     const newer = replacedBy
       ? nameOf(revisionName(newerIndex, null))
       : nameOf(revisionName(indexOf(revisions.current), revisions.current?.number))
-    const open = replacedBy ? (onOpenDocument ? () => onOpenDocument(replacedBy.id) : null) : revisions.backToCurrent
+    const open = replacedBy ? (onOpenDocument ? () => onOpenDocument((target ?? replacedBy).id) : null) : revisions.backToCurrent
     return (
       <ChipFace
         lead={lead}
@@ -65,6 +68,22 @@ export function IndexChip({
         label={t('chip.openNewer')}
         onPress={open}
         attr="document-index-chip-newer"
+      />
+    )
+  }
+
+  if (newest) {
+    const name = nameOf(revisionName(newest.index, null))
+    const unclear = newest.standing === 'unclear'
+    return (
+      <ChipFace
+        lead={lead}
+        index={shown}
+        tail={unclear ? t('chip.unclear') : name ? t('chip.unconfirmed', { name }) : t('chip.unconfirmedPlain')}
+        state={unclear ? 'unclear' : 'newer-unconfirmed'}
+        label={unclear ? t('chip.openUnclear') : t('chip.openNewer')}
+        onPress={onOpenDocument ? () => onOpenDocument(newest.id) : null}
+        attr="document-index-chip-unconfirmed"
       />
     )
   }
