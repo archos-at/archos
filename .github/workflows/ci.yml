@@ -965,14 +965,7 @@ jobs:
           hash: ${{ matrix.hash }}
           registry: ${{ env.REGISTRY }}
           next-cache: ${{ matrix.name == 'frontend' }}
-          load: ${{ matrix.name == 'files' }}
-      - name: Vulnerabilities in the built file service image (trivy)
-        if: matrix.name == 'files'
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ matrix.repository }}:inputs-${{ matrix.hash }}
-        run: |
-          docker save "$IMAGE" -o files-image.tar
-          bash ci/trivy_scan.sh --archive files-image.tar
+          scan: ${{ matrix.name == 'files' }}
 
   release-notes-publish:
     name: Release notes (translate for the images)
@@ -1045,6 +1038,7 @@ jobs:
           push: "true"
           export-sourcemaps: ${{ matrix.name == 'frontend' }}
           next-cache: ${{ matrix.name == 'frontend' }}
+          scan: ${{ matrix.name == 'files' }}
 
   publish:
     name: Tag images for this commit
