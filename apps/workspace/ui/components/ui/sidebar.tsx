@@ -11,16 +11,22 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSidebarPeek } from '@/components/ui/sidebar-peek'
 import { SidebarDrawerPanel, type SidebarDrawer } from '@/components/ui/sidebar-drawer'
-import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_MIN, clampWidth, writeRailCookie } from '@/components/ui/sidebar-memory'
 
 const SIDEBAR_STORAGE_KEY = 'sidebar.collapsed'
 const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebar.width'
 
+const SIDEBAR_WIDTH = 272
+const SIDEBAR_WIDTH_MIN = 200
+const SIDEBAR_WIDTH_MAX = 420
 const SIDEBAR_WIDTH_ICON = 64
 const SIDEBAR_COLLAPSE_AT = 160
 const SIDEBAR_DRAG_SLOP = 4
 const SIDEBAR_KEY_STEP = 16
 const SIDEBAR_KEY_STEP_COARSE = 64
+
+function clampWidth(value: number): number {
+  return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(value)))
+}
 
 type SidebarStyle = React.CSSProperties & {
   '--sidebar-width'?: string
@@ -79,7 +85,6 @@ function readStoredWidth(): number | null {
 
 function SidebarProvider({
   defaultOpen = true,
-  defaultWidth = SIDEBAR_WIDTH,
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -88,14 +93,13 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<'div'> & {
   defaultOpen?: boolean
-  defaultWidth?: number
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }): React.JSX.Element {
   const isMobile = useIsMobile()
   const [_open, _setOpen] = React.useState(defaultOpen)
   const open = openProp ?? _open
-  const [width, _setWidth] = React.useState(defaultWidth)
+  const [width, _setWidth] = React.useState(SIDEBAR_WIDTH)
   const [peeking, setPeek] = React.useState(false)
   const peek = peeking && !open && !isMobile
 
@@ -114,10 +118,6 @@ function SidebarProvider({
     const stored = readStoredWidth()
     if (stored !== null) _setWidth(stored)
   }, [])
-
-  React.useEffect(() => {
-    if (openProp === undefined) writeRailCookie({ open, width })
-  }, [openProp, open, width])
 
   const setWidth = React.useCallback((value: number) => {
     _setWidth(clampWidth(value))

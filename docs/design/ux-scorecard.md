@@ -114,11 +114,13 @@ names the element and `navigationURL` the page it began on. That is how the PDF
 page stack was found; a cold load cannot show it, because no document is open.
 
 Found from that list and fixed, reproduced in the running app at 1536 × 825:
+opening an existing chat counted 0.823 and now counts 0. The number was wrong,
+not the page: the full-screen loading overlay fades out the same way in both,
+but with `popLayout` the browser counted it as a shift. Values of a chat
+opened before 22 December therefore read too high.
 
-| What moved | Counted before | now |
-|---|---|---|
-| Opening an existing chat: the box of the full-screen loading overlay collapsed as it faded out | 0.823 | 0 |
-| Opening any page with a collapsed rail: the server drew it open, and `#main-content` jumped 208 px. The rail now stands in the cookie `rail` | 0.135 | 0 |
+Found and not fixed yet: with a collapsed rail the server draws it open, and
+`#main-content` jumps 208 px (0.135).
 
 Not reproduced, so not touched: a chat message that moves by about half the
 window's width late in a session, `#main-content` moving by half the window,

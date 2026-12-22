@@ -157,7 +157,7 @@ function Divider({ frame, at, held, onHold, onMove }: DividerProps) {
         onPointerMove={drag}
         onPointerUp={() => onHold(false)}
         onPointerCancel={() => onHold(false)}
-        className="group pointer-events-auto absolute inset-y-0 -left-5 flex w-10 cursor-ew-resize touch-none items-center justify-center outline-none"
+        className="group pointer-events-auto absolute inset-y-0 -left-5 flex w-10 cursor-ew-resize touch-none items-center justify-center outline-none!"
       >
         <span className="bg-paper-ink absolute inset-y-0 w-px" />
         <span className="bg-paper-ink text-paper-ink-foreground group-focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-full shadow-md transition-transform duration-quick group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-offset-2 group-active:scale-95 motion-reduce:transition-none">

@@ -1,7 +1,0 @@
----
-# area: general
-# date: 2026-12-22
-improvements:
-  - >
-    With the sidebar collapsed or widened, a page opens in its place. Before, it
-    was drawn beside a full sidebar first and then jumped.

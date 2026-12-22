@@ -43,11 +43,10 @@ describe.each([
     expect(text).not.toMatch(/kein Cookie-Einwilligungsbanner|no cookie consent banner/i)
   })
 
-  it('names the display cookies of the application, last_place, rail and chat_resume', () => {
+  it('names the display cookies of the application, last_place and chat_resume', () => {
     const cookies = content.privacy.sections.find((section) => /7\. /.test(section.heading ?? ''))
     const text = (cookies?.paragraphs ?? []).join('\n')
     expect(text).toContain('last_place')
-    expect(text).toMatch(/[‚‘]rail[‘’]/)
     expect(text).toContain('chat_resume.')
   })
 

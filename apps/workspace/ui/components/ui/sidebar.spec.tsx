@@ -1,4 +1,3 @@
-import { renderToString } from 'react-dom/server'
 import { render, screen, fireEvent } from '@/test-utils'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { Sidebar, SidebarProvider, SidebarRail } from './sidebar'
@@ -43,27 +42,6 @@ function drag(from: number, to: number): void {
 
 beforeEach(() => {
   window.localStorage.clear()
-})
-
-describe('the rail as the server draws it', () => {
-  test('stands collapsed in the first HTML when this browser left it so, so the page beside it never moves', () => {
-    const html = renderToString(
-      <SidebarProvider defaultOpen={false} defaultWidth={340}>
-        <Sidebar collapsible="icon" />
-      </SidebarProvider>
-    )
-    expect(html).toContain('data-state="collapsed"')
-    expect(html).toContain('--sidebar-width:340px')
-  })
-
-  test('is written to the cookie the server reads, as it is found and as it changes', () => {
-    window.history.replaceState(null, '', '/app')
-    window.localStorage.setItem(COLLAPSED_KEY, 'true')
-    render(<Fixture />)
-    expect(document.cookie).toContain('rail=collapsed.272')
-    drag(64, 340)
-    expect(document.cookie).toContain('rail=open.340')
-  })
 })
 
 describe('SidebarRail - pointer', () => {

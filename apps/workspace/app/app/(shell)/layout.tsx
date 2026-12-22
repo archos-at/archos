@@ -8,7 +8,6 @@ import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
-import { RAIL_COOKIE, railFromCookie } from '@/components/ui/sidebar-memory'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
@@ -26,8 +25,7 @@ export default async function AppShellLayout({
 }): Promise<JSX.Element> {
   const chrome = await runWithTenantSlot(resolveShellChrome)
   const projectIds = chrome.projects.map((project) => project.id)
-  const cookie = await cookies()
-  const lastSide = sideOfLastPlace(cookie.get(LAST_PLACE_COOKIE)?.value, projectIds)
+  const lastSide = sideOfLastPlace((await cookies()).get(LAST_PLACE_COOKIE)?.value, projectIds)
 
   return (
     <RailChatsProvider projectIds={projectIds}>
@@ -53,7 +51,6 @@ export default async function AppShellLayout({
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
       lastSide={lastSide}
-      rail={railFromCookie(cookie.get(RAIL_COOKIE)?.value)}
       overlay={overlay}
     >
       {/* `relative` is load-bearing for the docked chat panels: they position

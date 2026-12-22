@@ -21,7 +21,6 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
-import type { RailMemory } from '@/components/ui/sidebar-memory'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -85,7 +84,6 @@ export interface AppSidebarProps extends ShellAccount {
   pathname?: string
   navigateSide?: (href: string) => void
   phoneMenuMark?: React.ReactNode
-  rail?: RailMemory
 }
 
 export interface RailItemModel {
@@ -114,9 +112,9 @@ function sectionLabel(
   return item.label ? tCollaboration(item.label.key) : t(`sections.${item.i18nKey}`)
 }
 
-export function AppSidebar({ rail, ...props }: AppSidebarProps) {
+export function AppSidebar(props: AppSidebarProps) {
   return (
-    <SidebarProvider defaultOpen={rail?.open} defaultWidth={rail?.width} className="h-auto min-h-0 w-full shrink-0 md:h-full md:w-auto">
+    <SidebarProvider className="h-auto min-h-0 w-full shrink-0 md:h-full md:w-auto">
       <AppSidebarFrame {...props} />
     </SidebarProvider>
   )
