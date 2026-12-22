@@ -10,6 +10,7 @@ import {
   listConversationIdsForProject,
   updateConversationVisibilityInOrg,
 } from '@/lib/conversations/repository'
+import type { RightsLookup } from '@/lib/authz/folder-access'
 import { peopleWhoMayRead } from '@/lib/conversations/restricted-use'
 import {
   assertMayWidenConversation,
@@ -85,6 +86,7 @@ export interface ShareableDescriptor {
     resourceId: string,
     userIds: readonly string[],
     asker?: AuthorizedSession,
+    lookup?: RightsLookup,
   ) => Promise<ReadonlySet<string>>
 }
 
@@ -124,8 +126,8 @@ const conversationDescriptor: ShareableDescriptor = {
   assertMayWiden: (session, resourceId, widening) => assertMayWidenConversation(session, resourceId, widening),
   widenAudience: (session, resourceId, widening, write) =>
     widenConversationAudience(session, resourceId, widening, write),
-  readersAmong: async (organizationId, resourceId, userIds, asker) =>
-    peopleWhoMayRead(organizationId, resourceId, userIds, undefined, asker),
+  readersAmong: async (organizationId, resourceId, userIds, asker, lookup) =>
+    peopleWhoMayRead(organizationId, resourceId, userIds, undefined, asker, lookup),
   deepLink: (resourceId, options) => {
     const anchor = options?.anchorId ? `#message-${encodeURIComponent(options.anchorId)}` : ''
     return options?.projectId

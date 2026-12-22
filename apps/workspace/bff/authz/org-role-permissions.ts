@@ -29,7 +29,9 @@ export async function rolePermissions(organizationId: string, roles: readonly st
 export async function rolesHoldPermission(
   organizationId: string,
   roles: readonly string[],
-  permission: string
+  permission: string,
+  options: { strict?: boolean } = {}
 ): Promise<boolean> {
-  return (await rolePermissions(organizationId, roles)).has(permission)
+  const held = await (options.strict ? lookupRolePermissions : rolePermissions)(organizationId, roles)
+  return held.has(permission)
 }

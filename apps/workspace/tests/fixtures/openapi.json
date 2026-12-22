@@ -23510,6 +23510,60 @@
         }
       }
     },
+    "/api/documents/{id}/review/changes/again": {
+      "post": {
+        "operationId": "revision-compare-again",
+        "summary": "Compare a drawing with its earlier revision again",
+        "description": "When the comparison broke off, could not read a page, or never came: runs it again in the background. Refused with 409 when it ended with an answer or the drawing has no earlier revision. `queued` is false when a run is waiting already.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Compare a drawing with its earlier revision again",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/site-photo-check": {
       "post": {
         "operationId": "site-photo-check",

@@ -146,18 +146,19 @@ export const documentRevisionGet = mergeOperations({
 export const documentRevisionChange = mergeOperations({
   name: 'document-revision-change',
   domain: 'review',
-  summary: 'Link or unlink a sheet revision, answer the revision question, align two revisions, note changes seen',
+  summary: 'Link or unlink a sheet revision, answer the revision question, align or compare two revisions again, note changes seen',
   description:
     'Settles how the revisions of a sheet relate (`id`, the newer document). `act`: `link` states ' +
     'that it replaces `older` (`linked: true`) or takes that back (`linked: false`); `answer` answers ' +
     'document-revision-get `view: question` once the person said yes or no (yes links every sheet it named, compares ' +
     'them and carries open issues over); `align` gives two matching points on a page when two revisions could not be ' +
-    'laid over each other; `seen` notes change items (from `view: changes`) as seen.',
+    'laid over each other; `compare-again` runs a comparison that broke off or never came; `seen` notes change items (from `view: changes`) as seen.',
   discriminator: 'act',
   variants: {
     link: route(DOCUMENT_REVISION_CHANGE.link),
     answer: route(DOCUMENT_REVISION_CHANGE.answer),
     align: route(DOCUMENT_REVISION_CHANGE.align),
+    'compare-again': route(DOCUMENT_REVISION_CHANGE['compare-again']),
     seen: route(DOCUMENT_REVISION_CHANGE.seen),
   },
 })

@@ -372,6 +372,10 @@
     "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
   },
   {
+    "en": "A comparison that broke off says so, and can be started again from the list of changes.",
+    "de": "Ein abgebrochener Vergleich wird entsprechend gekennzeichnet und kann über die Liste der Änderungen erneut gestartet werden."
+  },
+  {
     "en": "A component picked from the search or zoomed to now keeps the room around it in view, beside any open panel. In 3D the camera looks down on it, so walls in front no longer hide it.",
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
   },
@@ -1274,6 +1278,10 @@
   {
     "en": "A new organization names the country its office is in, and upload screening can now also hold files with German social insurance numbers or tax IDs.",
     "de": "Eine neue Organisation gibt das Land ihres Büros an, und die Upload-Prüfung kann jetzt auch Dateien mit deutschen Sozialversicherungsnummern oder Steuer-IDs zurückhalten."
+  },
+  {
+    "en": "A new plan opened while it is still being read now asks whether it is a new revision as soon as it has been read, without a reload.",
+    "de": "Ein neu geöffneter Plan fragt jetzt direkt nach dem Lesen und ohne Neuladen, ob es sich um eine neue Revision handelt."
   },
   {
     "en": "A new project can now be created as already closed, so a past project can join the office as a reference in one step. The dialog for creating a project was redesigned: it asks whether the project is still running or already finished, and for a finished one how it ended and when.",
@@ -2626,6 +2634,10 @@
   {
     "en": "An answer that ended no longer keeps counting against your office's answers in progress, so a question asked right after it is no longer turned away while nothing is running. A question your own agent asked now reads as failed once its answer is lost, without anyone having to look at it first.",
     "de": "Eine abgeschlossene Antwort zählt nicht mehr zu den laufenden Antworten Ihres Büros. Dadurch wird eine unmittelbar danach gestellte Frage nicht mehr abgewiesen, wenn gerade nichts läuft. Eine Frage, die Ihr eigener Agent gestellt hat, wird jetzt als fehlgeschlagen angezeigt, sobald ihre Antwort verloren geht – ohne dass sie zuvor jemand öffnen muss."
+  },
+  {
+    "en": "An answer that finishes before its chat could be saved is no longer lost. It is kept for up to 15 minutes and added as soon as the chat is there.",
+    "de": "Eine Antwort, die fertig ist, bevor der Chat gespeichert werden kann, geht nicht mehr verloren. Sie wird bis zu 15 Minuten aufbewahrt und hinzugefügt, sobald der Chat verfügbar ist."
   },
   {
     "en": "An answer that is still being written is kept when the connection drops briefly, for instance when you switch apps or lock your iPhone. When you return, the rest of the answer appears, even after reloading the page.",
@@ -4236,6 +4248,10 @@
     "de": "Jeder Schritt, den {productName} in Ihrem Arbeitsbereich ausführt, sagt jetzt in Ihrer Sprache, was er tut: „Liest die Projektmitglieder“, „Benennt ein Dokument um“, „Legt einen Ordner an“ statt eines allgemeinen „Arbeitet im Arbeitsbereich“ oder eines internen Vorgangsnamens. Eine von {productName} vorgeschlagene Änderung trägt auf ihrer Karte denselben Titel, und bei Änderungen, die etwas entfernen oder ersetzen, steht das dabei, bevor Sie sie anwenden."
   },
   {
+    "en": "Every value in a project's „Steckbrief“ says where it comes from: which file it was read from, and who in the office confirmed or entered it.",
+    "de": "Jeder Wert im „Steckbrief“ eines Projekts zeigt, woher er stammt: aus welcher Datei er ausgelesen wurde und wer im Büro ihn bestätigt oder eingetragen hat."
+  },
+  {
     "en": "Every white button now has one look and darkens when you point at it. Cards and folders darken too instead of lifting, and a file tile answers with the edge of its preview, with no grey laid behind it.",
     "de": "Alle weißen Buttons haben jetzt ein einheitliches Erscheinungsbild und werden dunkler, wenn Sie mit dem Mauszeiger darauf zeigen. Auch Karten und Ordner werden dunkler statt angehoben; bei Dateikacheln wird der Rand der Vorschau hervorgehoben, ohne grauen Hintergrund."
   },
@@ -5478,6 +5494,10 @@
   {
     "en": "On a phone, \"Dismiss\" and \"File\" stand side by side, notices fold into one line, confirmations can be ticked anywhere on their row, and messages appear at the bottom instead of over the subject.",
     "de": "Am Smartphone stehen „Schließen“ und „Ablegen“ nebeneinander, Hinweise werden auf eine Zeile eingeklappt, Bestätigungen lassen sich überall in ihrer Zeile abhaken und Nachrichten erscheinen unten statt über dem Betreff."
+  },
+  {
+    "en": "On a phone, Back now closes the source, plan or menu you opened over a chat and shows the answer where you were reading, instead of leaving the chat. A text you have not handed over yet is no longer dropped without asking.",
+    "de": "Auf dem Smartphone schließt „Zurück“ jetzt die Quelle, den Plan oder das Menü, das Sie über einem Chat geöffnet haben, und zeigt die Antwort dort an, wo Sie gerade gelesen haben, statt den Chat zu verlassen. Ein Text, den Sie noch nicht abgeschickt haben, wird nicht mehr ohne Nachfrage verworfen."
   },
   {
     "en": "On a phone, Persönlich has its own tab bar again: Chat starts a new personal chat, Meine Ablage opens your own files, and Mehr lists the office and your account.",
@@ -8064,6 +8084,10 @@
     "de": "Die Planvorschau spricht Ihre Sprache, und nach einem Klick nennt die Karte Ihre Entscheidung in Worten statt als technisches Schlüsselwort."
   },
   {
+    "en": "The plan says when it is being read and compared, and when nothing changed against the earlier revision or not everything could be compared.",
+    "de": "Der Plan zeigt an, wann er eingelesen und verglichen wird und ob sich gegenüber der vorherigen Revision nichts geändert hat oder nicht alles verglichen werden konnte."
+  },
+  {
     "en": "The plan you approve binds the research: its sections become the report's sections in that order.",
     "de": "Der freigegebene Plan bindet die Recherche: Seine Abschnitte werden in dieser Reihenfolge zu denen des Berichts."
   },
@@ -8122,6 +8146,10 @@
   {
     "en": "The project overview counted archived and deleted files. It now counts what the files page lists.",
     "de": "Die Projektübersicht zählt archivierte und gelöschte Dateien mit. Jetzt zählt sie die Dateien, die auf der Dateiseite aufgelistet sind."
+  },
+  {
+    "en": "The project overview names the phase in German, for example „Ausführung“.",
+    "de": "Die Projektübersicht nennt die Phase auf Deutsch, zum Beispiel „Ausführung“."
   },
   {
     "en": "The project overview no longer jumps in size as your projects appear: while it loads, it already shows three rows of cards.",
@@ -8230,6 +8258,10 @@
   {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",
     "de": "Die Zeilen in den @-Mention- und /-Command-Listen haben jetzt passend zu den Listen abgerundete Ecken."
+  },
+  {
+    "en": "The same address in another order or spelling, or with a staircase and a door, no longer counts as a contradiction.",
+    "de": "Dieselbe Adresse gilt bei abweichender Reihenfolge oder Schreibweise sowie mit Angabe von Stiege und Tür nicht mehr als Widerspruch."
   },
   {
     "en": "The same finding marked on several documents, such as a balcony in the floor plan and the elevation, says where else it is marked and opens it there. Met findings stay hidden in the review until you ask for them, and the open points and the protocol name each finding's state and evidence.",
@@ -9598,6 +9630,10 @@
   {
     "en": "When you upload a file that belongs in another folder, Piloti suggests that folder with a small chip on the file, and a bar above the folder moves several files into one folder together. Nothing moves until you confirm, and the suggestion shows the move and the reason first.",
     "de": "Wenn Sie eine Datei hochladen, die in einen anderen Ordner gehört, schlägt Piloti diesen Ordner mit einem kleinen Chip auf der Datei vor. Über eine Leiste oberhalb des Ordners können Sie mehrere Dateien gemeinsam in einen Ordner verschieben. Es wird nichts verschoben, bevor Sie bestätigen. Der Vorschlag zeigt zuerst an, wohin die Dateien verschoben werden und warum."
+  },
+  {
+    "en": "When you upload a file whose name differs from an existing one only by its date, such as the minutes of the next meeting, ARCHOS no longer ticks it as a new revision. It still offers it, and you decide.",
+    "de": "Wenn Sie eine Datei hochladen, deren Name sich von einer bestehenden Datei nur durch das Datum unterscheidet, etwa das Protokoll der nächsten Sitzung, kennzeichnet ARCHOS sie nicht mehr automatisch als neue Revision. ARCHOS bietet sie weiterhin an, und Sie entscheiden."
   },
   {
     "en": "When you upload a new revision of a file, the document now says that Piloti still answers from the previous revision until the new one has been read, and keeps saying so if reading it fails. Before, it claimed the new revision answered as soon as it was uploaded.",

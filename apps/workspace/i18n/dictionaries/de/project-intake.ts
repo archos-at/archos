@@ -110,7 +110,7 @@ export const projectIntake: typeof en.projectIntake = {
     geocoder: 'Adresssuche',
     register: 'Adressregister',
     derivation: 'Abgeleitet',
-    person: 'Ihre Angabe',
+    person: 'Von Hand eingegeben',
   },
   interview: {
     heading: 'Weitere Angaben',

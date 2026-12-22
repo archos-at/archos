@@ -120,6 +120,7 @@ export const MERGED_ROUTES = {
     link: 'document-revision-link-set',
     answer: 'document-revision-question-answer',
     align: 'revision-change-align',
+    'compare-again': 'revision-compare-again',
     seen: 'revision-change-note',
   },
   'issue-get': {

@@ -7,6 +7,8 @@ export function noteNavigationStart(url: string, type: 'push' | 'replace' | 'tra
   leavingFrom = type === 'push' && new URL(url, here).href !== here ? here : null
 }
 
+export const isLeavingPage = (): boolean => leavingFrom === window.location.href
+
 /** Next drops a navigation still under way as soon as the address is replaced, so this waits for a person who is leaving. */
 export function settleAddress(replace: () => void): void {
   const from = window.location.href

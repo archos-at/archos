@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/project-intake/setup-records', async () => ({
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
 }))
+vi.mock('@/lib/annotations/annotation-views', () => ({ directoryNames: async () => new Map() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
@@ -827,7 +828,7 @@ describe('applyIntakeDecisions', () => {
       value: 3,
       confidence: 'confirmed',
       source: 'user_confirmed',
-      evidence: [{ kind: 'document', fileName: 'Einreichplan.pdf' }],
+      evidence: [{ kind: 'person', userId: SESSION.userId }, { kind: 'document', fileName: 'Einreichplan.pdf' }],
     })
     expect(recordDecisionScore).toHaveBeenCalledWith(
       expect.objectContaining({ subject: 'intake_suggestion', decision: 'accepted', traceId: 'trace-1' })
@@ -847,7 +848,7 @@ describe('applyIntakeDecisions', () => {
 
     await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'storeys_above_ground@bldg1', action: 'confirm', alternativeIndex: 0 }])
 
-    expect(op('/facts/storeys_above_ground@bldg1')?.value).toMatchObject({ value: 4, evidence: [{ fileName: 'B.pdf' }] })
+    expect(op('/facts/storeys_above_ground@bldg1')?.value).toMatchObject({ value: 4, evidence: [{ kind: 'person' }, { fileName: 'B.pdf' }] })
   })
 
   it('dismisses a suggestion, remembers the value, and scores it dismissed', async () => {

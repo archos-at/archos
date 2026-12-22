@@ -632,7 +632,7 @@ describe('the roster says who can no longer read what the chat drew on (ADR-0088
       user_bob: false,
     })
     expect(peopleWhoMayRead).toHaveBeenCalledTimes(1)
-    expect(peopleWhoMayRead).toHaveBeenCalledWith('org_1', 'conv_1', ['user_owner', 'user_ina', 'user_bob'], undefined, expect.anything())
+    expect(peopleWhoMayRead).toHaveBeenCalledWith('org_1', 'conv_1', ['user_owner', 'user_ina', 'user_bob'], undefined, expect.anything(), undefined)
   })
 
   it('reads the roster for a caller who is locked out of the content themselves, and offers them no management', async () => {

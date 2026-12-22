@@ -1,7 +1,7 @@
 import 'server-only'
 import { opensBeyond } from '@/lib/conversation-context/types'
 import { NotFoundError, ResourceRightsLostError } from '@/lib/api/errors'
-import { isFolderVisibleTo } from '@/lib/authz/folder-access'
+import { isFolderVisibleTo, type RightsLookup } from '@/lib/authz/folder-access'
 import { requireProjectAccess, type ProjectRole } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ResourceRole, ResourceVisibility, ShareableResourceType } from '@/lib/db/schema/resource-shares'
@@ -41,9 +41,10 @@ async function isContentLocked(
   session: AuthorizedSession,
   descriptor: ShareableDescriptor,
   resourceId: string,
+  lookup: RightsLookup,
 ): Promise<boolean> {
   if (!descriptor.readersAmong) return false
-  const readers = await descriptor.readersAmong(session.organizationId, resourceId, [session.userId], session)
+  const readers = await descriptor.readersAmong(session.organizationId, resourceId, [session.userId], session, lookup)
   return !readers.has(session.userId)
 }
 
@@ -54,6 +55,7 @@ export async function resolveResourceAccess(
   { unavailableWhenUnread = false }: Pick<RequireResourceAccessOptions, 'unavailableWhenUnread'> = {},
 ): Promise<ResourceAccess> {
   const descriptor = describeResource(resourceType)
+  const lookup: RightsLookup = { strict: unavailableWhenUnread }
 
   const probe = await descriptor.probe(resourceId)
   if (!probe || probe.organizationId !== session.organizationId || probe.deletedAt) {
@@ -67,7 +69,7 @@ export async function resolveResourceAccess(
   if (probe.container.kind === 'project' && probe.container.id) {
     const { role } = await requireProjectAccess(session, probe.container.id, 'project:view', { unavailableWhenUnread })
     projectRole = role
-    if (probe.folderId && !(await isFolderVisibleTo(session, probe.container.id, probe.folderId))) {
+    if (probe.folderId && !(await isFolderVisibleTo(session, probe.container.id, probe.folderId, lookup))) {
       throw new NotFoundError()
     }
   }
@@ -96,7 +98,7 @@ export async function resolveResourceAccess(
     role = merged
   }
 
-  const contentLocked = role !== null && (await isContentLocked(session, descriptor, resourceId))
+  const contentLocked = role !== null && (await isContentLocked(session, descriptor, resourceId, lookup))
 
   return {
     role,

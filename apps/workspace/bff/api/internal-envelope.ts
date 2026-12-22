@@ -3,13 +3,24 @@ import 'server-only'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '@/lib/api/errors'
 import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { verifyRequestContextEnvelope, type VerifiedRequestContext } from '@/lib/request-context'
+import {
+  REQUEST_CONTEXT_MAX_AGE_MS,
+  verifyRequestContextEnvelope,
+  type VerifiedRequestContext,
+} from '@/lib/request-context'
 
-export function requireVerifiedContext(request: Request): VerifiedRequestContext {
+export const FINISHED_ANSWER_CONTEXT_MAX_AGE_MS = 2 * REQUEST_CONTEXT_MAX_AGE_MS
+
+export function requireVerifiedContext(
+  request: Request,
+  maxAgeMs: number = REQUEST_CONTEXT_MAX_AGE_MS,
+): VerifiedRequestContext {
   const context = verifyRequestContextEnvelope(
     request.headers.get('X-Request-Context'),
     request.headers.get('X-Request-Context-Sig'),
     process.env.INTERNAL_API_TOKEN,
+    Date.now(),
+    maxAgeMs,
   )
   if (!context) throw new UnauthorizedError('Missing or invalid request context envelope')
   return context

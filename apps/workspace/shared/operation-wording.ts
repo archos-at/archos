@@ -360,6 +360,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'review-minutes-draft-get': { step: 'review', phrase: 'minutesRead', card: null },
   'review-minutes-get': { step: 'review', phrase: 'minutesRead', card: null },
   'review-minutes-save': { step: 'review', phrase: 'minutesSave', card: 'operation_proposal' },
+  'revision-compare-again': { step: 'revisions', phrase: 'revisionCompareAgain', card: 'operation_proposal' },
   'revision-change-align': { step: 'revisions', phrase: 'revisionAlign', card: 'operation_proposal' },
   'revision-change-note': { step: 'revisions', phrase: 'revisionChangesSeen', card: 'operation_proposal' },
   'revision-changes-get': { step: 'revisions', phrase: 'revisionChangesRead', card: null },

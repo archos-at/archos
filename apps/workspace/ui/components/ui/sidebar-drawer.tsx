@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as DrawerPrimitive from '@radix-ui/react-dialog'
 
 import { cn } from '@/lib/utils'
+import { useBackCloses } from '@/hooks/use-back-closes'
 import { OVERLAY_EXIT, OVERLAY_REDUCED } from '@/components/ui/overlay-motion'
 
 export interface SidebarDrawer {
@@ -18,6 +19,7 @@ export function SidebarDrawerPanel({
   children,
   ...props
 }: React.ComponentProps<'div'> & { drawer: SidebarDrawer; side: 'left' | 'right' }): React.JSX.Element {
+  useBackCloses(drawer.open, () => drawer.onOpenChange(false))
   return (
     <DrawerPrimitive.Root open={drawer.open} onOpenChange={drawer.onOpenChange}>
       <DrawerPrimitive.Portal>

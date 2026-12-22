@@ -128,6 +128,25 @@ export async function releasePickedPages(pair: ComparisonPair, pages: readonly n
   return rows.length
 }
 
+const INTERRUPTED: ComparisonReason = { reason: 'interrupted', side: null, count: null }
+
+export async function keepInterrupted(pair: ComparisonPair, revisionNumber: number | null, at = new Date()): Promise<void> {
+  const kept = await listPairComparisons(pair)
+  if (kept.some((row) => row.state === 'failed' && row.reasons.some(({ reason }) => reason === INTERRUPTED.reason))) return
+  const page = Math.max(0, ...kept.map((row) => row.page)) + 1
+  await withTenant({ organizationId: pair.organizationId }, () =>
+    getDb().insert(revisionComparisons).values({ ...pair, page, revisionNumber, state: 'failed', reasons: [INTERRUPTED], comparedAt: at, createdAt: at, updatedAt: at })
+  )
+}
+
+export async function dropInterrupted(pair: ComparisonPair): Promise<void> {
+  await withTenant({ organizationId: pair.organizationId }, () =>
+    getDb()
+      .delete(revisionComparisons)
+      .where(and(pairOnly(pair), eq(revisionComparisons.state, 'failed'), sql`${revisionComparisons.reasons} @> ${JSON.stringify([{ reason: INTERRUPTED.reason }])}::jsonb`))
+  )
+}
+
 export async function listPairComparisons(pair: ComparisonPair): Promise<RevisionComparisonRow[]> {
   return withTenant({ organizationId: pair.organizationId }, () =>
     getDb()

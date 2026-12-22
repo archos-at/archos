@@ -257,6 +257,7 @@ export const EXPOSURE = {
   'document-revision-get#changes': OFFERED,
   'document-revision-change#seen': OFFERED,
   'document-revision-change#align': OFFERED,
+  'document-revision-change#compare-again': OFFERED,
   'review-get#meeting': OFFERED,
   'review-get#meeting-proposal': OFFERED,
   'review-change#meeting-start': OFFERED,

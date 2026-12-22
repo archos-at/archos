@@ -34,8 +34,10 @@ vi.mock('@/lib/model-config/service', () => ({
   getEffectiveModelOverrides: vi.fn(),
 }))
 
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: vi.fn(),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: vi.fn(),
 }))
 
@@ -121,7 +123,8 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { resolveConversationContext } from '@/lib/conversation-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { getEffectiveModelOverrides } from '@/lib/model-config/service'
-import { loadProjectFederalState, loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 import { resolveSkillSnapshot } from '@/lib/skills/service'
 import { insertConversation } from '@/lib/conversations/repository'
 import { createRunMessage } from '@/lib/runs/service'

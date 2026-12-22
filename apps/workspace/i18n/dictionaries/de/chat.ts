@@ -1550,6 +1550,7 @@ export const chat: typeof en.chat = {
         revisionCompare: { doing: 'Vergleicht zwei Fassungen', done: 'Fassungen verglichen', name: 'Fassungen vergleichen' },
         revisionChangesRead: { doing: 'Liest die Änderungen zur Vorfassung', done: 'Änderungen gelesen', name: 'Änderungen lesen' },
         revisionChangesSeen: { doing: 'Vermerkt Änderungen als gesehen', done: 'Als gesehen vermerkt', name: 'Als gesehen vermerken' },
+        revisionCompareAgain: { doing: 'Vergleicht zwei Fassungen erneut', done: 'Vergleich neu gestartet', name: 'Fassungen erneut vergleichen' },
         revisionAlign: { doing: 'Richtet zwei Fassungen aneinander aus', done: 'Fassungen ausgerichtet', name: 'Fassungen ausrichten' },
         revisionLink: { doing: 'Ändert eine Fassungsverknüpfung', done: 'Fassungsverknüpfung geändert', name: 'Fassungsverknüpfung ändern' },
         revisionUpload: { doing: 'Lädt eine neue Fassung hoch', done: 'Neue Fassung hochgeladen', name: 'Neue Fassung hochladen' },

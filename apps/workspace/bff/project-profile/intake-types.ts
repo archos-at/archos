@@ -41,6 +41,7 @@ export interface ProjectIntakeQuestion {
   why?: string
   hint?: string
   unit?: string
+  format?: 'address'
   role?: DocumentRole
   group?: string
   core?: boolean

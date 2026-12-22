@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { revisionName, type ChangePage } from '../../lib/revision-change-list'
-import { indexOf, useComparedNames, useNewerIndex, useRevisionWords } from './revision-names'
+import { indexOf, useComparedNames, useComparedWords, useNewerIndex, useRevisionWords } from './revision-names'
 import { useChipFit } from './index-chip-fit'
 import type { PlanChanges } from './use-plan-changes'
 
@@ -36,6 +36,7 @@ export function IndexChip({
   onOpenDocument?: (documentId: string) => void
 }): JSX.Element | null {
   const t = useTranslations(documentChangesCopy)
+  const comparedWords = useComparedWords()
   const { revisions } = review
   const facts = file.revisionFacts ?? null
   const nameOf = useRevisionWords()
@@ -90,14 +91,7 @@ export function IndexChip({
 
   const { summary } = changes
   if (summary.state === 'none' && lead.length === 0 && !shownIndex) return null
-  const tail =
-    summary.state === 'pending'
-      ? t('chip.pending')
-      : summary.state === 'scan' || summary.state === 'notCompared'
-        ? t('chip.notCompared')
-        : summary.state === 'compared' && summary.changes > 0
-          ? t('chip.changes', { count: summary.changes })
-          : null
+  const tail = comparedWords(summary, compared.older)
   return (
     <ChipFace
       lead={lead}

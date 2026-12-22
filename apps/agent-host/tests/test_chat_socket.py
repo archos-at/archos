@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -87,6 +88,7 @@ from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import force_multi_replica_for_tests
 from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
+from agent_host.late_answers import reset_late_answers_for_tests
 from agent_host.turn_record import turn_row_metadata
 from nat.plugin_api import InteractionPrompt
 
@@ -220,6 +222,7 @@ def _wiring(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", _SECRET)
     configure_websocket_auth(validators=[_Validator()], require_auth=True, external_hostnames={"public.test"})
     reset_bus_for_tests()
+    reset_late_answers_for_tests()
     persisted: list[dict] = []
 
     async def post(**kwargs):
@@ -1836,6 +1839,7 @@ async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persiste
     finished = RunFinishedBody(outcome="cancelled", result=_result())
 
     assert await persist_turn_result(conversation_id=CONV, organization_id="org-1", finished=finished)
+    assert datetime.fromisoformat(persisted[0].pop("created_at")).tzinfo is not None
     assert persisted == [
         {
             "conversation_id": CONV,
@@ -1845,6 +1849,8 @@ async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persiste
             "text": "Antwort",
             "message_type": "agent_response",
             "metadata": {"stopped": True},
+            "envelope": None,
+            "on_unsaved": None,
         }
     ]
 

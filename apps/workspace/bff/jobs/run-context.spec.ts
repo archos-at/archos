@@ -8,8 +8,10 @@ vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => null) }))
 vi.mock('@/lib/budgets/service', () => ({ getBudgetStatus: vi.fn(async () => { throw new Error('no budget') }) }))
 vi.mock('@/lib/model-config/service', () => ({ getEffectiveModelOverrides: vi.fn(async () => null) }))
 vi.mock('@/lib/org-instructions/service', () => ({ resolveOrgInstructions: vi.fn(async () => null) }))
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: vi.fn(async () => null),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: vi.fn(async () => null),
 }))
 vi.mock('@/lib/projects/memory-service', () => ({ buildProjectMemoryDigest: vi.fn(async () => null) }))

@@ -3191,6 +3191,20 @@
     "revision-change-align"
    ]
   },
+  "document-revision-change#compare-again": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "revision-compare-again"
+   ]
+  },
   "document-revision-change#seen": {
    "kind": "variant",
    "domain": "review",

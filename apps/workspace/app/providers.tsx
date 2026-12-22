@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { AuthKitProvider } from '@workos-inc/authkit-nextjs/components'
 import { SessionStanding } from '@/adapters/auth'
+import { watchLayerSteps } from '@/shared/navigation/layer-steps'
 import { MotionConfig } from 'motion/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/sonner'
@@ -184,6 +185,11 @@ const useConversationsInit = (): void => {
   }, [])
 }
 
+const LayerSteps = (): null => {
+  useEffect(watchLayerSteps, [])
+  return null
+}
+
 const reloadIntoSignIn = (): void => {
   if (!pageHoldsTypedText()) window.location.reload()
 }
@@ -209,6 +215,7 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
                 chain open at once); no app-wide override. */}
             <TooltipProvider>
               <PostHogIdentitySync />
+              <LayerSteps />
               {content}
             </TooltipProvider>
             <Toaster />

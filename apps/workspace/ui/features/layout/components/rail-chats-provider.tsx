@@ -159,6 +159,7 @@ export function RailChatsProvider({
       })),
       chatOpen: rows.some((row) => onChatPath(row.projectId) && row.id === openId),
       allHref,
+      onAllHref: pathname === allHref,
       onOpen,
       onOpenAll,
       onRename: updateConversationTitle,
@@ -167,7 +168,7 @@ export function RailChatsProvider({
       more: rows.length > RAIL_CHAT_LIMIT,
       loading,
     }
-  }, [mode, rows, loading, allHref, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, t, tCollab])
+  }, [mode, rows, loading, allHref, pathname, onChatPath, openId, onOpen, onOpenAll, updateConversationTitle, onWarmOtherSide, t, tCollab])
 
   const confirmDelete = async (): Promise<void> => {
     if (!deleting) return

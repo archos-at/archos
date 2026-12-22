@@ -269,4 +269,26 @@ describe.skipIf(!url)('revision changes against live Postgres', () => {
     expect(rows.at(-1)).toMatchObject({ foundAt: MAX_CHANGES_PER_PAGE + 3, fromAnnotationId: ids.annotation })
     await dropKept()
   })
+
+  it('keeps a run that broke off as one failed page after the compared ones, until a run goes through', async () => {
+    const { listPairComparisons, keepInterrupted, dropInterrupted } = await import('./comparisons-repository')
+    const [row] = Array.from(await inOrg(() => db.execute(sql`select version_id, older_document_id, older_version_id, page from revision_comparisons where id = ${ids.comparison}::uuid`)))
+    const text = (value: unknown) => (value === null || value === undefined ? null : String(value))
+    const pair = {
+      organizationId: ORG,
+      documentId: ids.document,
+      versionId: text(row?.version_id),
+      olderDocumentId: String(row?.older_document_id),
+      olderVersionId: text(row?.older_version_id),
+    }
+    const pages = async () => (await listPairComparisons(pair)).map((one) => [one.page, one.state, one.reasons.map(({ reason }) => reason).join()])
+    const before = await pages()
+
+    await keepInterrupted(pair, 2)
+    await keepInterrupted(pair, 2)
+    expect(await pages()).toEqual([...before, [Number(row?.page) + 1, 'failed', 'interrupted']])
+
+    await dropInterrupted(pair)
+    expect(await pages()).toEqual(before)
+  })
 })
