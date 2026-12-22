@@ -145,6 +145,37 @@ export interface MessageProvenance {
   lookupFoundNothing?: true
 }
 
+/** What the browser alone knows of a turn; the rest arrives on the wire under these keys. */
+type BrowserProvenance = 'thinkingSteps' | 'answerDurationMs'
+
+export const PROVENANCE_WIRE_KEYS = {
+  answerConfidence: 'answer_confidence',
+  answerConfidenceCappedReason: 'answer_confidence_capped_reason',
+  answerConfidenceReason: 'answer_confidence_reason',
+  routingDecision: 'routing_decision',
+  escalationReason: 'escalation_reason',
+  reasoningEffort: 'reasoning_effort',
+  skillsActivated: 'skills_activated',
+  skillsHidden: 'skills_hidden',
+  citationsRemoved: 'citations_removed',
+  researchTruncated: 'research_truncated',
+  stopped: 'stopped',
+  truncationReason: 'truncation_reason',
+  degradedReasons: 'degraded_reasons',
+  deepResearchJobId: 'deep_research_job_id',
+  retrievalLedger: 'retrieval_ledger',
+  quoteStamps: 'quote_stamps',
+  confidenceCheck: 'confidence_check',
+  answerConfidenceVersion: 'answer_confidence_version',
+  confidencePending: 'confidence_pending',
+  lookupFoundNothing: 'lookup_found_nothing',
+} as const satisfies Record<Exclude<keyof MessageProvenance, BrowserProvenance>, string>
+
+export const ANSWER_PROVENANCE_FIELDS = [
+  ...(Object.keys(PROVENANCE_WIRE_KEYS) as Array<keyof typeof PROVENANCE_WIRE_KEYS>),
+  'answerDurationMs',
+] as const satisfies readonly (keyof MessageProvenance)[]
+
 export const MAX_THINKING_STEPS = 600
 export const MAX_THINKING_STEPS_READ = 4 * MAX_THINKING_STEPS
 const DROP_ORDER: Readonly<Record<StepKind, number>> = {
