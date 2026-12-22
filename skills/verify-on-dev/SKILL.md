@@ -41,7 +41,7 @@ apart, even with a `traceId`.
   `chat-turn`.
 - A door call: `name` `mcp.<operation>`, in trace `agent-tool-call`.
 - Anything else: `traceName`, from the trace-name table in
-  [`langfuse.md`](../../docs/observability/langfuse.md), which also says what
+  `langfuse.md`, which also says what
   each trace records.
 
 Then read it whole with `traceId` and `fields: ["*"]`. A trace lands shortly
@@ -56,4 +56,4 @@ prod only for what dev cannot reproduce.
 
 This loop tells you why. Whether a change to what shapes an answer made answers
 better or worse is the golden run's question, on dev before and after
-([which run gates a change](../../docs/contributing/testing-and-verification.md#which-run-gates-a-change)).
+(which run gates a change).

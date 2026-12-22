@@ -845,7 +845,7 @@ body {
 }
 
 /* =============================================================================
-   The card type ramp — `docs/design/answer-card-charter.md` §A2
+   The card type ramp
 
    Six steps and one figure, for `ui/features/cards/**`. The audit that
    produced the charter counted THIRTEEN distinct sizes across the card set,
@@ -1390,7 +1390,7 @@ body {
    an answer's places, the region a source was read at) is one evidence ink:
    the paper's ink at 2 px, with a paper halo so it reads off
    the drawing's own lines. The ink is neutral by the design's rule, „colour is
-   a verdict“ (docs/design/document-workspace.md). */
+   a verdict“. */
 :root {
   --evidence-ink: var(--paper-ink);
   --evidence-halo: color-mix(in oklch, var(--paper-ink-foreground) 85%, transparent);

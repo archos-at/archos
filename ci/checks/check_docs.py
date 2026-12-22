@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Hold every Markdown page to the tree, and keep the docs to what the code cannot say."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+from pathlib import PurePosixPath
+
+import yaml
+
+DECISIONS = "docs/decisions.md"
+PAGES = frozenset(
+    {
+        DECISIONS,
+        "docs/README.md",
+        "docs/database/schema.md",
+        "docs/design/design-language.md",
+        "docs/observability/debug-a-failed-rollout.md",
+        "docs/user-guides/connect-your-agent.md",
+    }
+)
+PAGE_DIRS = ("docs/compliance/", "docs/deployment/")
+DATED = re.compile(r"\d{4}-\d{2}")
+DATED_DIR = "docs/compliance/"
+
+GUIDE_BYTES = 4_500
+PAGE_BYTES = 20_000
+OVER_BUDGET = frozenset(
+    {
+        DECISIONS,
+        "CONTEXT.md",
+        "VISION.md",
+        "docs/compliance/dpa-subprocessor-annex.md",
+        "evals/turn_census/north-star-answers.md",
+    }
+)
+
+GENERATED = ("node_modules/", ".claude/", ".agents/", "apm_modules/", ".venv/")
+NOT_OURS = ("releasenotes/", "apps/website/src/content/")
+RUNTIME_TEXT = re.compile(r"(^|/)(prompts|door|fixtures|test-support)/|/document-design/|/tools/documents/")
+
+NAMES_PAGES_FREELY = (
+    ":!releasenotes",
+    ":!apps/workspace/migrations",
+    ":!tests",
+    ":!*/tests/*",
+    ":!*.spec.*",
+    ":!ci/*baseline*",
+)
+
+LINK = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)]*)?\)")
+SPAN = re.compile(r"`([^`\n]+)`")
+PATH_SHAPE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
+SUFFIXES = (".py", ".ts", ".tsx", ".mjs", ".js", ".md", ".sql", ".yml", ".yaml", ".sh", "/")
+TASK = re.compile(r"\btask ([a-z0-9][\w.-]*(?::[\w.-]+)+)")
+ADR = re.compile(r"\bADR-(\d{4})\b")
+ROW = re.compile(r"^\| (\d{4}) \|", re.MULTILINE)
+
+
+def tracked_files() -> set[str]:
+    out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+    return {path for path in out.split("\0") if path and Path(path).exists()}
+
+
+def with_directories(files: set[str]) -> set[str]:
+    return files | {parent.as_posix() for file in files for parent in PurePosixPath(file).parents}
+
+
+def tails(paths: set[str]) -> set[str]:
+    return {"/".join(parts[i:]) for path in paths for parts in [path.split("/")] for i in range(len(parts))}
+
+
+def check_page_belongs(files: set[str]) -> list[str]:
+    errors = []
+    for path in sorted(f for f in files if f.startswith("docs/")):
+        if path not in PAGES and not path.startswith(PAGE_DIRS):
+            errors.append(
+                f"{path}: a new page. Say it in a name, a type, a test or a check; if none can hold it, add the "
+                "page to PAGES in ci/checks/check_docs.py and say in the pull request why."
+            )
+        elif DATED.search(PurePosixPath(path).name) and not path.startswith(DATED_DIR):
+            errors.append(f"{path}: a dated record. Put it in the pull request that acts on it.")
+    return errors
+
+
+def check_budget(path: str, size: int) -> list[str]:
+    limit = GUIDE_BYTES if PurePosixPath(path).name == "AGENTS.md" else PAGE_BYTES
+    if path in OVER_BUDGET or size <= limit:
+        return []
+    return [
+        f"{path}: {size} bytes, over {limit}. Delete what the code, a test or a check already says, then what no "
+        "reader would get wrong without it."
+    ]
+
+
+def check_guide_loads(path: str, files: set[str]) -> list[str]:
+    bridge = PurePosixPath(path).with_name("CLAUDE.md").as_posix()
+    if bridge in files and "@AGENTS.md" in Path(bridge).read_text(encoding="utf-8").splitlines():
+        return []
+    return [f"{path}: Claude Code reads only CLAUDE.md. Commit {bridge} with the line '@AGENTS.md'."]
+
+
+def check_links(path: str, text: str, paths: set[str]) -> list[str]:
+    errors = []
+    for target in LINK.findall(text):
+        if target.startswith(("http://", "https://", "mailto:")) or "<" in target:
+            continue
+        parts: list[str] = []
+        for part in (PurePosixPath(path).parent / target).parts:
+            if part == ".." and parts:
+                parts.pop()
+            elif part != ".":
+                parts.append(part)
+        if "/".join(parts) not in paths:
+            errors.append(f"{path}: dead link ({target}).")
+    return errors
+
+
+def check_paths(path: str, text: str, known: set[str]) -> list[str]:
+    errors = []
+    for span in dict.fromkeys(SPAN.findall(text)):
+        is_path = PATH_SHAPE.match(span) and "/" in span.rstrip("/") and span.endswith(SUFFIXES)
+        if not is_path or span.startswith(("/", ".", *GENERATED)):
+            continue
+        if span.rstrip("/") not in known:
+            errors.append(f"{path}: `{span}` names nothing in the tree. Fix it or drop it.")
+    return errors
+
+
+def task_names(taskfile: Path = Path("Taskfile.yml"), prefix: str = "") -> set[str]:
+    data = yaml.safe_load(taskfile.read_text(encoding="utf-8")) or {}
+    names: set[str] = set()
+    for name, body in (data.get("tasks") or {}).items():
+        aliases = body.get("aliases", []) if isinstance(body, dict) else []
+        names.update(prefix + alias for alias in [name, *aliases])
+    for key, include in (data.get("includes") or {}).items():
+        spec = include if isinstance(include, dict) else {"taskfile": include}
+        nested = prefix if spec.get("flatten") else f"{prefix}{key}:"
+        names |= task_names(taskfile.parent / spec["taskfile"], nested)
+    return names
+
+
+def check_tasks(path: str, text: str, tasks: set[str]) -> list[str]:
+    return [
+        f"{path}: `task {name}` does not exist (`task --list-all`)."
+        for name in sorted(set(TASK.findall(text)) - tasks)
+        if not any(task.startswith(name + ":") for task in tasks)
+    ]
+
+
+def decision_numbers(text: str) -> tuple[set[str], list[str]]:
+    table, _, retired = text.partition("## No longer in force")
+    rows = ROW.findall(table)
+    errors = [f"{DECISIONS}: {n} is out of order or doubled." for before, n in zip(rows, rows[1:]) if n <= before]
+    return {*rows, *re.findall(r"\b(\d{4})\b", retired)}, errors
+
+
+def check_cited_decisions(known: set[str]) -> list[str]:
+    cited = subprocess.run(
+        [
+            "git",
+            "grep",
+            "-oIE",
+            r"ADR-[0-9]{4}\b",
+            "--",
+            ".",
+            ":!releasenotes",
+            ":!apps/workspace/migrations",
+            ":!tests",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    missing: dict[str, str] = {}
+    for line in cited.splitlines():
+        file, _, number = line.rpartition(":ADR-")
+        if number not in known:
+            missing.setdefault(number, file)
+    return [f"{file}: ADR-{number} has no row in {DECISIONS}." for number, file in sorted(missing.items())]
+
+
+def check_named_pages(files: set[str]) -> list[str]:
+    named = subprocess.run(
+        ["git", "grep", "-noIE", r"(^|[^/[:alnum:]_.-])docs/[A-Za-z0-9_./-]+\.md\b", "--", ".", *NAMES_PAGES_FREELY],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    errors = []
+    known = tails(files)
+    for line in named.splitlines():
+        file, number, match = line.split(":", 2)
+        page = match[match.index("docs/") :]
+        if page not in known and not DATED.search(file):
+            errors.append(f"{file}:{number}: {page} does not exist. Say it here, or drop the pointer.")
+    return errors
+
+
+def pages(files: set[str]) -> list[str]:
+    return sorted(f for f in files if f.endswith(".md") and not f.startswith(NOT_OURS) and not RUNTIME_TEXT.search(f))
+
+
+def main() -> int:
+    files = tracked_files()
+    paths = with_directories(files)
+    known = tails(paths)
+    tasks = task_names()
+    numbers, errors = decision_numbers(Path(DECISIONS).read_text(encoding="utf-8"))
+    errors += check_page_belongs(files) + check_cited_decisions(numbers) + check_named_pages(files)
+    for path in pages(files):
+        text = Path(path).read_text(encoding="utf-8")
+        errors += check_budget(path, len(text.encode())) + check_links(path, text, paths)
+        if path != DECISIONS and not DATED.search(path):
+            errors += check_paths(path, text, known) + check_tasks(path, text, tasks)
+        if PurePosixPath(path).name == "AGENTS.md":
+            errors += check_guide_loads(path, files)
+    if errors:
+        print(
+            "\n".join([f"Docs check FAILED ({len(errors)}):", *(f"  - {error}" for error in errors)]), file=sys.stderr
+        )
+        return 1
+    print(f"Docs check passed: {len(pages(files))} pages.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -24,7 +24,7 @@ line-length = 120
 target-version = "py314"
 [tool.ruff.per-file-target-version]
 "ci/**/*.py" = "py312"
-"scripts/check_*.py" = "py312"
+"ci/checks/*.py" = "py312"
 "scripts/release_notes*.py" = "py312"
 
 [tool.ruff.lint]

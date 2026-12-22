@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_brand_prose", ROOT / "scripts" / "check_brand_prose.py")
+    spec = importlib.util.spec_from_file_location("check_brand_prose", ROOT / "ci" / "checks" / "check_brand_prose.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -85,17 +85,14 @@ def test_the_current_name_is_allowed_only_where_copy_belongs(checker, repo: Path
     _add(repo, "VISION.md", "ARCHOS is the workspace for architects.\n")
     _add(repo, "docs/user-guides/start.md", "Open ARCHOS.\n")
     _add(repo, "apps/website/src/content/blog/de/post.md", "ARCHOS im Büro.\n")
-    _add(repo, "docs/architecture/x.md", "ARCHOS calls the BFF.\n")
+    _add(repo, "docs/deployment/x.md", "ARCHOS calls the BFF.\n")
     measured = checker.measure(repo, checker.tracked_files(repo))
-    assert measured == {"apps/workspace/i18n/dictionaries/en.ts": 1, "docs/architecture/x.md": 1}
+    assert measured == {"apps/workspace/i18n/dictionaries/en.ts": 1, "docs/deployment/x.md": 1}
 
 
-def test_adrs_up_to_the_cutoff_are_history(checker, repo: Path) -> None:
-    _add(repo, "docs/adr/0147-old.md", "Piloti decided.\n")
-    _add(repo, "docs/adr/0148-parallel.md", "Piloti's live answer.\n")
-    _add(repo, "docs/adr/0149-new.md", "Piloti was renamed.\n`piloti` is the old token. <!-- brand-history -->\n")
-    _add(repo, "docs/adr/README.md", "| 0146 | Piloti draws |\n")
-    assert checker.measure(repo, checker.tracked_files(repo)) == {"docs/adr/0149-new.md": 1}
+def test_the_decision_table_keeps_the_names_it_was_written_under(checker, repo: Path) -> None:
+    _add(repo, "docs/decisions.md", "| 0146 | Piloti draws |\n")
+    assert checker.measure(repo, checker.tracked_files(repo)) == {}
 
 
 @pytest.mark.parametrize(
@@ -108,10 +105,10 @@ def test_adrs_up_to_the_cutoff_are_history(checker, repo: Path) -> None:
     ],
 )
 def test_a_dated_history_marker_freezes_a_doc_written_before_the_cutover(checker, repo, marker, counted) -> None:
-    _add(repo, "docs/roadmap/plan.md", f"{marker}\nPiloti will grow.\n")
+    _add(repo, "docs/compliance/plan.md", f"{marker}\nPiloti will grow.\n")
     _add(repo, "apps/workspace/note.md", "<!-- history: 2026-10-01 -->\nPiloti\n")  # outside docs/: no effect
     measured = checker.measure(repo, checker.tracked_files(repo))
-    assert ("docs/roadmap/plan.md" in measured) is counted
+    assert ("docs/compliance/plan.md" in measured) is counted
     assert measured["apps/workspace/note.md"] == 1
 
 
@@ -167,14 +164,14 @@ def test_the_ratchet_refuses_growth_and_follows_every_cleanup(checker, repo: Pat
 
 def test_update_never_adds_a_new_file(checker, repo: Path) -> None:
     (repo / "ci/brand_prose_baseline.json").write_text("{}\n")
-    _add(repo, "docs/architecture/new.md", "Piloti\n")
+    _add(repo, "docs/deployment/new.md", "Piloti\n")
     assert checker.main(["--update"]) == 1
     assert json.loads((repo / "ci/brand_prose_baseline.json").read_text()) == {}
 
 
 def test_the_real_tree_holds_its_baseline() -> None:
     result = subprocess.run(
-        [sys.executable, "scripts/check_brand_prose.py"], cwd=ROOT, capture_output=True, text=True, check=False
+        [sys.executable, "ci/checks/check_brand_prose.py"], cwd=ROOT, capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
 

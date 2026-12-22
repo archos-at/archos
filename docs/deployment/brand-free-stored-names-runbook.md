@@ -24,7 +24,7 @@ while old pods still write the old spelling. Deploy 1 is registered as the expan
 `deploy/rollout/switches/`, so CI and the promotion enforce the order
 ([`expand-and-switch.md`](expand-and-switch.md)).
 
-The deploy ran the backfills ([`backfills.md`](backfills.md)): the step-1
+The deploy ran the backfills (`backfills.md`): the step-1
 scripts were registered in `apps/workspace/backfills/` (`actor-kind`,
 `inbox-types`, `mention-ids`, `lanes`, phase `after-switch`), and the Qdrant
 copy as `qdrant-document-id` (phase `before-readers`). Each ran dry run →
@@ -51,7 +51,7 @@ payloads / messages, and lane is messages / citation events.
   defaults. The BFF set both names.
 - **Switch (step 1):** migration 0245 reads `app.*` only, and its down file
   restores 0241. `contextStatement` (`bff/db/index.ts`) and the drizzle defaults
-  set and read `app.*` only, and `bff/db/legacy-tenant-settings.ts` is gone.
+  set and read `app.*` only, and the legacy tenant settings are gone.
 - **Backfill:** none. No row stores the setting.
 - **Contract:** done with the switch.
 
@@ -156,7 +156,7 @@ the producer, so the prefix means nothing, and then renames it.
   `lanes` rewrites `office_piloti` as a value in `messages.metadata`, and as
   a key of `citation_events.detail.lanes`, where its count adds to an existing
   `office_agent` count.
-- **Backfill (step 2a, done and deleted in 2026-W51):** `scripts/qdrant_backfill_document_id.py`, registered
+- **Backfill (step 2a, done and deleted in 2026-W51):** qdrant_backfill_document_id, registered
   as `qdrant-document-id` and run by the deploy's `before-readers` Job in the
   backend image, after deploy 1 is live everywhere. The dry run (`all`) counts, per collection, the
   points with only the old key, and the points whose two keys disagree, which

@@ -93,8 +93,7 @@ def main(argv: list[str]) -> int:
         "written for the architect using Piloti. A security fix goes under `security`,\n"
         "a severe fix (data lost, a permission that did not hold) under `incident`, and\n"
         "a note only platform operators can act on under `operators`. Those three are\n"
-        "kept and never published, and they satisfy this check too. The rules are in\n"
-        "docs/contributing/release-notes.md.\n\n"
+        "kept and never published, and they satisfy this check too.\n\n"
         "If this change genuinely cannot be noticed by a user (a refactor, a comment,\n"
         "internal tooling, infrastructure), add the `no-release-note` label to the PR\n"
         "and re-run this job. No new commit is needed: the job reads the label live.",

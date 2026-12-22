@@ -2,7 +2,7 @@
 
 # Documents unique per folder: two deploys and the gate between them
 
-[ADR-0200](../adr/0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md)
+ADR-0200
 makes a document's name unique within its folder and addresses every user
 document by `documents.id`. It ships as two pull requests, one deploy each, in
 this order:
@@ -35,20 +35,20 @@ What it ships:
   (`tags`, `display-title`, `folder-path`, `visual-details`, `file-name`), and
   document ids on `revision`, `revision-compare`, `revision-pages`,
   `knowledge-mark` and ingest (`revision_of_id`); the `{file_name}` routes stay
-  for this release ([python-endpoints.md](../api/python-endpoints.md));
+  for this release (python-endpoints.md);
 - in the BFF, `GET /api/internal/document-ids` (the backfills' source),
   `POST /api/documents/by-id` (the source preview), and `documentId` on
   `GET /api/internal/document-file`, whose name lookup answers `409`
   `ambiguous_name` when two live documents of the collection hold the name
-  ([bff-routes.md](../api/bff-routes.md));
+  ([`apps/workspace/app/api/`](../../apps/workspace/app/api));
 - citations keyed by `stored_document_id`, the index read and filtered by
   `document_id` (a chunk without one by its name), and `document_metadata` and
   `document_revision_retained` keyed by `document_id` (a row without one by its
-  name) ([migrations.md](../database/migrations.md), the `document_metadata`
+  name) (migrations.md, the `document_metadata`
   section);
 - two backfills in `apps/workspace/backfills/`, kind `backend`, phase
   `after-switch`, because they ask the BFF route this same release ships
-  ([backfills.md](backfills.md)):
+  (backfills.md):
 
 | Backfill | Writes | Its stores in `backfill.count` |
 |---|---|---|
@@ -60,7 +60,7 @@ The deploy runs each as dry run, `--apply`, `--check`, and the Job fails while
 reported `after` 0. The primary key goes last, in the backfill and not in the
 schema code, because a pod one release old upserts `ON CONFLICT (collection,
 filename)` until the rollout is over (the gotcha under „ON CONFLICT
-specification“ in [gotchas.md](../contributing/gotchas.md)).
+specification“ in gotchas.md).
 
 **Unmatched rows and chunks.** A row or a chunk without an id takes the id of
 the live document that holds its name. Each backfill tries the stored name, then the name without an upload's

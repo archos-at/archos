@@ -1495,7 +1495,7 @@ services:
   # image's seed; local only). Create an API token under Settings -> API Tokens
   # and put it in deploy/.env as HATCHET_CLIENT_TOKEN, with the other three
   # HATCHET_CLIENT_* lines from deploy/.env.example: every app service reads
-  # deploy/.env through `env_file`. docs/deployment/hatchet.md has the rest.
+  # deploy/.env through `env_file`.
   hatchet-postgres:
     image: postgres:16-alpine
     profiles: [hatchet]

@@ -4,17 +4,13 @@
  * `getCached` returns BEFORE the loader runs. A key with no organization segment
  * therefore serves whichever tenant populated it first, to every tenant, and it
  * never enters the tenant scope where row-level security would have caught the
- * read. That is not hypothetical: `docs/contributing/gotchas.md:36` records it
- * as "Cached project context comes back belonging to another tenant", and
- * `apps/workspace/AGENTS.md` carries "Put the organization in every cache key" as
- * a rule precisely because a reviewer had to say it.
+ * read. It has happened: cached project context came back belonging to another tenant.
  *
  * A rule rather than a rule in prose because the failure is invisible in the
  * diff that causes it: `getCached(\`digest:${projectId}\`, …)` is locally correct
  * in every way a reader checks, and the tenant it leaks to is whichever one
  * happens to ask second. Keys were ad-hoc template strings at 28 call sites when
- * the caching audit counted them (`latency-and-caching-audit-2026-09.md` §4.4,
- * option E3), with nothing between a new one and production.
+ * the caching audit counted them, with nothing between a new one and production.
  *
  * ## What it checks, and what it deliberately does not
  *

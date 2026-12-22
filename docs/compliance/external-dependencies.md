@@ -40,9 +40,9 @@
 
 | Service | Endpoint | Purpose | User content sent? | Required | Env var | Evidence |
 |---|---|---|---|---|---|---|
-| **OpenRouter** | `openrouter.ai/api/v1` | All LLM inference (6 agent groups), embeddings + VLM in prod config, model catalog for admin picker, summary generation | **Yes** — full prompts, chat history, project context/memory (via context headers → prompt), RAG chunks of uploaded docs, web results; embeddings = raw chunk text; VLM = page images | Yes (reference config) | `OPENROUTER_API_KEY` (backend + frontend) | `configs/config_oib_openrouter.yml:51-150`; `lib/model-config/openrouter.ts` |
+| **OpenRouter** | `openrouter.ai/api/v1` | All LLM inference (6 agent groups), embeddings + VLM in prod config, model catalog for admin picker, summary generation | **Yes** — full prompts, chat history, project context/memory (via context headers → prompt), RAG chunks of uploaded docs, web results; embeddings = raw chunk text; VLM = page images | Yes (reference config) | `OPENROUTER_API_KEY` (backend + frontend) | `configs/config_oib_openrouter.yml:51-150`; `apps/workspace/bff/model-config/openrouter.ts` |
 | **Upstream model providers** (via OpenRouter — dynamic) | varies | Actual inference of the org-selected model | Yes — OpenRouter forwards the full request | Implicit | none (runtime admin choice) | see statement above; `server.js:342` (`X-Model-Overrides`) |
-| **WorkOS** | `api.workos.com` + hosted AuthKit | AuthN/AuthZ (SSO, MFA, RBAC, FGA), org lifecycle, feature flags, **entire audit trail** | Personal data: accounts, memberships, sessions; audit events carry actor email, client IP, user agent, doc filenames | Prod: yes (`REQUIRE_AUTH=true`) | `WORKOS_CLIENT_ID/API_KEY/COOKIE_PASSWORD` | `lib/audit/service.ts:57-62`; `lib/documents/service.ts:196-205` |
+| **WorkOS** | `api.workos.com` + hosted AuthKit | AuthN/AuthZ (SSO, MFA, RBAC, FGA), org lifecycle, feature flags, **entire audit trail** | Personal data: accounts, memberships, sessions; audit events carry actor email, client IP, user agent, doc filenames | Prod: yes (`REQUIRE_AUTH=true`) | `WORKOS_CLIENT_ID/API_KEY/COOKIE_PASSWORD` | `apps/workspace/bff/audit/service.ts`; `lib/documents/service.ts:196-205` |
 | **Tavily** | `api.tavily.com` | Primary web/news search | Search queries (LLM-derived from prompts); results flow back into prompts | Yes (all configs) | `TAVILY_API_KEY` | `packages/tavily-web-search/src/tavily_web_search/register.py:103-108` |
 | **OpenAI direct** | `api.openai.com` | summary fallback only | Yes | Optional | `OPENAI_API_KEY` | `apps/agent-host/.../generate_summary.py:52-58` |
 | **Serper.dev / Exa / DuckDuckGo / Polymarket** | various | Optional search plugins | Prompt-derived queries | Optional | `SERPER_API_KEY`, `EXA_API_KEY`, none, none | `packages/*/src/register.py` |
@@ -136,7 +136,7 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 8. No malware scanning of uploads: no antivirus step exists. An upload is
    admitted by extension allowlist (`assertUploadTypeAllowed`), size and the
    content-term screen (ADR-0086); a mail-import attachment passes the same
-   gates (`lib/mail-import/filing.ts`). LibreOffice parses office files inside
+   gates (`apps/workspace/bff/mail-import/filing.ts`). LibreOffice parses office files inside
    Gotenberg, isolated and without egress (ADR-0070). A customer who needs
    scanning does it upstream today (mail gateway, endpoint). An in-cluster
    ClamAV now exists for what strangers send (ADR-0157, off by default, fail

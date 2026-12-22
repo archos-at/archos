@@ -50,19 +50,18 @@ MOVED = {
     "apps/backend/": "apps/agent-host (the API package is agent_host)",
     "frontends/ui/": "apps/workspace (row 9)",
     "deploy/entrypoint.py": "apps/agent-host/entrypoint.py (row 7)",
+    "docs/audit/": "deleted; a measurement goes in the pull request that acts on it",
+    "docs/technical-reference/": "deleted; the code and its tests say how it works",
+    "docs/operations/": "docs/deployment",
+    "docs/ux/": "deleted; docs/design/design-language.md holds what is judged by eye",
     "deploy/start_web.py": "apps/agent-host/start_web.py (row 7)",
 }
 
 HISTORY = (
-    ":!docs/adr/",
+    ":!docs/decisions.md",
     ":!releasenotes/",
-    ":!docs/audit/",
     ":!apps/workspace/migrations/",
     ":!.gitleaks.toml",
-    ":!docs/product/seo-geo-audit-2026-09.md",
-    ":!docs/roadmap/continuous-improvement-ledger.md",
-    ":!docs/roadmap/architect-workspace-voice-and-agentic-loop.md",
-    ":!docs/ux/motion.md",
     ":!tests/.test_durations",
     ":(exclude,glob)apps/workspace/**/*.json",
 )

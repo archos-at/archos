@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_hidden_unicode.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "ci" / "checks" / "check_hidden_unicode.py"
 
 
 @pytest.fixture(scope="module")

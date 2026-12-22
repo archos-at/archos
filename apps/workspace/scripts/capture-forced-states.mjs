@@ -18,7 +18,7 @@
  * Writes `page.png` and one PNG per element matching `--parts` (default: the
  * preview's families and variants), named by its `data-family` or
  * `data-variant`. Run from `apps/workspace` against a running `next dev`, at
- * `http://localhost:<port>` (docs/ux/visual-screenshots.md). `CHROMIUM_PATH`
+ * `http://localhost:<port>`. `CHROMIUM_PATH`
  * names the browser where Playwright has none of its own (a cloud session:
  * `/opt/pw-browsers/chromium`).
  */

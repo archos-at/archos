@@ -93,7 +93,7 @@ def test_a_filter_line_is_read_as_ci_reads_it(verify_plan) -> None:
 
 
 def test_a_docs_change_still_runs_the_harness_tests(verify_plan, filters) -> None:
-    assert verify_plan.plan(["docs/glossary.md"], filters, READERS).tasks == ("be:test:harness",)
+    assert verify_plan.plan(["docs/README.md"], filters, READERS).tasks == ("be:test:harness",)
 
 
 def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:

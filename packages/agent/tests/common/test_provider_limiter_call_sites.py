@@ -19,6 +19,7 @@ SCANNED = [
     ROOT / "packages" / "tavily-web-search",
     ROOT / "apps" / "agent-host" / "src",
     ROOT / "scripts",
+    ROOT / "evals",
 ]
 
 CHAT_MODEL = re.compile(
@@ -29,10 +30,10 @@ CHAT_MODEL_HOMES = {
     "packages/agent/src/agent/common/llm_factory.py": (
         "get_langchain_llm, the one place a chat model is taken from NAT"
     ),
-    "scripts/turn_census/render_fixture_permits.py": (
+    "evals/turn_census/render_fixture_permits.py": (
         "runs outside NAT; its model goes through enforce_chat_request_contract, the slot seam"
     ),
-    "scripts/licensed_eval.py": (
+    "evals/licensed_eval.py": (
         "an eval outside NAT; its model goes through enforce_chat_request_contract, the seam it measures"
     ),
 }
@@ -55,7 +56,6 @@ MODEL_TRAFFIC = re.compile(
 RAW_HTTPX_HOMES = {
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
     "scripts/release_notes_translate.py": "sends the release notes from a release script",
-    "scripts/smoke_card_generation.py": "a dev smoke test on fixed sample text",
 }
 
 

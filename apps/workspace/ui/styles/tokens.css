@@ -1,9 +1,7 @@
 /* =============================================================================
    Design tokens — the single source of truth for color, radius, shadow.
 
-   Design language: warm paper monochrome (click-dummy overhaul, see
-   docs/design/click-dummy-overhaul-spec.md §4 and
-   docs/design/design-language.md). Warm paper surfaces, a near-black ink
+   Design language: warm paper monochrome (docs/design/design-language.md). Warm paper surfaces, a near-black ink
    ramp, hairline alpha-ink borders that composite correctly on any surface,
    layered soft shadows for elevation, and no accent color on ACTIONS — the
    primary action is still near-black ink. Chroma is mostly the
