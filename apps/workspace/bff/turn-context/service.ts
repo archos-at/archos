@@ -144,7 +144,7 @@ async function conversationDay(organizationId: string, conversationId: string | 
 
 async function checkAccess(session: AuthorizedSession, context: VerifiedRequestContext): Promise<ProjectAccess | null> {
   const { organizationId, projectId, conversationId } = context
-  const projectAccess = projectId ? await requireProjectAccess(session, projectId, CHAT_PERMISSIONS) : null
+  const projectAccess = projectId ? await requireProjectAccess(session, projectId, CHAT_PERMISSIONS, { unavailableWhenUnread: true }) : null
   if (conversationId) {
     const tenancy = await withPlatformAccess(
       'turn-context conversation existence probe; all access is checked before prompt reads',
@@ -152,7 +152,7 @@ async function checkAccess(session: AuthorizedSession, context: VerifiedRequestC
     )
     if (tenancy) {
       if (tenancy.organizationId !== organizationId || tenancy.deletedAt) throw new NotFoundError()
-      await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+      await requireResourceAccess(session, 'conversation', conversationId, 'viewer', { unavailableWhenUnread: true })
     }
   }
   return projectAccess

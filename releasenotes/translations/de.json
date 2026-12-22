@@ -368,8 +368,16 @@
     "de": "Ein Klick zum Öffnen des Seitenbereichs zeichnet dort keinen Fokusring mehr. Die Zoom-Schaltfläche zeigt „Einpassen 125 %“ an und tritt hinter ein geöffnetes Blatt zurück; außerdem wird das „△“ einer Änderung bei Blattzoom hell dargestellt."
   },
   {
+    "en": "A colleague who is not in a project yet now reads that the office already works on projects and whom to ask to be added.",
+    "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
+  },
+  {
     "en": "A component picked from the search or zoomed to now keeps the room around it in view, beside any open panel. In 3D the camera looks down on it, so walls in front no longer hide it.",
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
+  },
+  {
+    "en": "A connected AI client asks you before it undoes a copy, because that deletes the copied files for good. It also finds the right action more often.",
+    "de": "Ein verbundener AI-Client fragt Sie, bevor er einen Kopiervorgang rückgängig macht, da dadurch die kopierten Dateien endgültig gelöscht werden. Außerdem findet er häufiger die richtige Aktion."
   },
   {
     "en": "A connected AI client can follow your inbox and hear at once when something new waits for you.",
@@ -450,6 +458,10 @@
   {
     "en": "A cut through a model now fills the walls, slabs and columns it passes through in solid ink and its windows and doors in white, and the rest of the model fades back, so the cut reads like a drawn plan.",
     "de": "Ein Schnitt durch ein Modell stellt nun die durchtrennten Wände, Decken und Stützen deckend schwarz sowie Fenster und Türen weiß dar; der übrige Modellbereich tritt in den Hintergrund, sodass der Schnitt wie ein gezeichneter Plan wirkt."
+  },
+  {
+    "en": "A date field in the English interface keeps a date typed with dots, such as \"24.12.2026\" or \"24.12.\", or as \"2026-12-24\". It no longer puts slashes between the digits, and it reads the day before the month.",
+    "de": "Ein Datumsfeld in der englischen Oberfläche übernimmt ein mit Punkten eingegebenes Datum, etwa „24.12.2026“ oder „24.12.“, ebenso wie „2026-12-24“. Es fügt keine Schrägstriche mehr zwischen die Ziffern ein und interpretiert zuerst den Tag und dann den Monat."
   },
   {
     "en": "A date in a project note, such as a submission deadline, is no longer mistaken for a phone number and dropped.",
@@ -1028,6 +1040,10 @@
     "de": "Eine Richtlinie, die nur für bestimmte Gebäude wie Garagen oder Hochhäuser gilt, kann das jetzt angeben und wird dann sowohl in der Einrichtung als auch im Chat nur für die Gebäude angezeigt, für die sie gilt. Fehlt noch eine entscheidende Angabe, steht dort „zu prüfen“ und die fehlende Angabe wird genannt; gilt die Richtlinie, wird erklärt, warum, und ihr Text geöffnet."
   },
   {
+    "en": "A heading like \"Referenzen\" in the middle of an answer no longer cuts off the text below it.",
+    "de": "Eine Überschrift wie „Referenzen“ mitten in einer Antwort unterbricht den nachfolgenden Text nicht mehr."
+  },
+  {
     "en": "A heading with no text under it, such as \"10 Zusätzliche Anforderungen an Ladestationen\", or a note that only names its Punkt, no longer takes one of the passages shown with text. It moves to the end of the list.",
     "de": "Eine Überschrift ohne Text darunter, etwa „10 Zusätzliche Anforderungen an Ladestationen“, oder eine Anmerkung, die nur ihren Punkt nennt, wird nicht mehr unter den Passagen mit Text angezeigt, sondern ans Ende der Liste verschoben."
   },
@@ -1212,6 +1228,10 @@
     "de": "Eine neue Fassung eines Plans zeigt direkt auf dem Plan, was sich geändert hat: Ein Chip oben links nennt das Blatt, den Maßstab und die Anzahl der Änderungen oder zeigt „nicht verglichen“ an, wenn sich keine Seite mit der früheren Fassung überlagern ließ; jede Änderung ist dezent markiert, und die Änderungsliste beschreibt sie mit ihrer Position davor und danach."
   },
   {
+    "en": "A new annotation takes photos while you write it, from the camera or from your library, and sends them together with the text.",
+    "de": "Mit einer neuen Annotation können Sie während des Schreibens Fotos mit der Kamera aufnehmen oder aus Ihrer Mediathek auswählen und zusammen mit dem Text senden."
+  },
+  {
     "en": "A new chat keeps what you type while it is still opening. When an answer fails, the message says so in the language of your question instead of always in German.",
     "de": "Ein neuer Chat speichert Ihre Eingabe, während er noch lädt. Wenn eine Antwort fehlschlägt, erscheint die Meldung in der Sprache Ihrer Frage statt immer auf Deutsch."
   },
@@ -1242,6 +1262,10 @@
   {
     "en": "A new project can now be created as already closed, so a past project can join the office as a reference in one step. The dialog for creating a project was redesigned: it asks whether the project is still running or already finished, and for a finished one how it ended and when.",
     "de": "Ein neues Projekt kann jetzt bereits als abgeschlossen angelegt werden, sodass ein früheres Projekt in einem Schritt als Referenz ins Büro aufgenommen werden kann. Der Dialog zur Projekterstellung wurde überarbeitet: Er fragt, ob das Projekt noch läuft oder bereits abgeschlossen ist und bei abgeschlossenen Projekten, wie und wann es beendet wurde."
+  },
+  {
+    "en": "A new revision is compared with the one before as soon as the plan has been read; before, the comparison could wait up to three minutes.",
+    "de": "Eine neue Revision wird mit der vorherigen verglichen, sobald der Plan eingelesen wurde; bisher konnte es bis zu drei Minuten dauern, bis der Vergleich startete."
   },
   {
     "en": "A new revision now also tells everyone working on the open annotations it leaves behind, and says how many are left to check.",
@@ -1334,6 +1358,10 @@
   {
     "en": "A photo or a picture (JPG, PNG, WebP) now offers what a PDF plan does: frame a place to ask {productName} about it, and measure once you set its scale at a length you know under „Maßstab prüfen“.",
     "de": "Ein Foto oder Bild (JPG, PNG, WebP) bietet jetzt dieselben Möglichkeiten wie ein PDF-Plan: Markieren Sie einen Bereich, um {productName} dazu Fragen zu stellen, und messen Sie, sobald Sie unter „Maßstab prüfen“ den Maßstab anhand einer bekannten Länge festgelegt haben."
+  },
+  {
+    "en": "A photo that does not upload stays in the draft with a button to try again. Closing a draft can be undone, and leaving the document keeps it.",
+    "de": "Ein Foto, das nicht hochgeladen wird, bleibt mit einer Schaltfläche zum erneuten Versuch im Entwurf. Das Schließen eines Entwurfs lässt sich rückgängig machen; wenn Sie das Dokument verlassen, bleibt der Entwurf erhalten."
   },
   {
     "en": "A photo you upload into a project is now compared with its open marks by itself, with no button to press. The photo's side panel then says how many open marks it shows fixed and names them.",
@@ -2212,12 +2240,20 @@
     "de": "Admins sehen jetzt, wann Piloti einen Upload zurückhält und welche Regel des Büros dabei angeschlagen hat. Außerdem sehen sie jede Entscheidung darüber, wer eine Notiz lesen darf, die Piloti aus einem Chat mit eingeschränkten Ordnern festhält, auch eine Notiz für das ganze Büro, die Piloti Ihnen zum Speichern angeboten hat."
   },
   {
+    "en": "After ARCHOS asks you something back, the finished answer keeps the tables and sources from before the question.",
+    "de": "Wenn ARCHOS eine Rückfrage stellt, bleiben die Tabellen und Quellen aus der vorherigen Antwort in der fertigen Antwort erhalten."
+  },
+  {
     "en": "After a change, a connected agent now reads what changed, from what to what, and how to take it back. Where it cannot be taken back, the answer says so.",
     "de": "Nach einer Änderung liest ein verbundener Agent jetzt aus, was sich geändert hat, von welchem Wert zu welchem und wie sich die Änderung rückgängig machen lässt. Wenn das nicht möglich ist, wird darauf hingewiesen."
   },
   {
     "en": "After a new Fassung arrives, the Protokoll still lists every Anmerkung that is open on an earlier Fassung, and each entry says which Fassung it was set on. Before, the default Protokoll left them out, so a Jour fixe run from it missed exactly those points.",
     "de": "Nach Eingang einer neuen Fassung führt das Protokoll weiterhin alle Anmerkungen auf, die in einer früheren Fassung noch offen sind, und gibt bei jedem Eintrag an, in welcher Fassung die Anmerkung erfasst wurde. Bisher ließ das Standard-Protokoll sie aus, sodass bei einem darauf basierenden Jour fixe genau diese Punkte fehlten."
+  },
+  {
+    "en": "After a revision was linked, still older revisions of the same sheet no longer appear as current in the search.",
+    "de": "Nachdem eine Revision verknüpft wurde, werden ältere Revisionen desselben Blatts in der Suche nicht mehr als aktuell angezeigt."
   },
   {
     "en": "After a short disruption on our side, documents that are being read now carry on by themselves, and answers no longer stall while Piloti looks something up in your files.",
@@ -2616,6 +2652,10 @@
     "de": "Eine Antwort mit belegten Fundstellen und einem einzelnen, nicht wörtlich bestätigten Zitat wird jetzt mit „mittel“ statt „niedrig“ eingeschätzt, und das Zitat bleibt markiert."
   },
   {
+    "en": "An answer you handed over now shows which open point it became and who has it. Handing it over a second time asks first.",
+    "de": "Eine von Ihnen übergebene Antwort zeigt jetzt, welcher offene Punkt daraus entstanden ist und wer dafür zuständig ist. Bei einer erneuten Übergabe werden Sie zuerst gefragt."
+  },
+  {
     "en": "An answer you leave running while the phone is locked or offline now carries on where it was when you come back, instead of being reported as lost. Uploads over a patchy connection retry on their own when the transfer stalls or drops.",
     "de": "Wenn Sie eine Antwort weiterlaufen lassen, während Ihr Telefon gesperrt oder offline ist, wird sie jetzt beim Zurückkehren an der Stelle fortgesetzt, an der sie war, statt als verloren zu gelten. Uploads werden bei instabiler Verbindung automatisch erneut versucht, wenn die Übertragung stockt oder abbricht."
   },
@@ -2710,6 +2750,10 @@
   {
     "en": "An empty project chat now says in one sentence that Piloti can also write file notes and drafts on request.",
     "de": "Der leere Chat im Projekt sagt jetzt in einem Satz, dass Piloti auf Zuruf auch Aktenvermerke und Entwürfe schreibt."
+  },
+  {
+    "en": "An empty project now lets you create its first folder, not only upload a file. Folders stand in name order, so 01 comes before 02 however the files are sorted.",
+    "de": "In einem leeren Projekt können Sie jetzt den ersten Ordner erstellen und nicht nur eine Datei hochladen. Ordner werden nach Namen sortiert, sodass 01 unabhängig von der Dateisortierung vor 02 steht."
   },
   {
     "en": "An entry about an annotation in the Postfach now shows the place on the plan it marks, the whole annotation with its replies, and a field to answer it right there. When you answer, mark it as done or archive it, the next entry opens, first the next one on the same document.",
@@ -4548,6 +4592,14 @@
     "de": "Bricht eine Antwort tatsächlich ab, meldet Piloti das jetzt nach etwa einer Minute statt nach bis zu vierzig Minuten, und eine laufende Recherche wird nicht mehr als unterbrochen gemeldet."
   },
   {
+    "en": "If an open chat was deleted on another device, the page now says so and puts your question back into the field.",
+    "de": "Wenn ein offener Chat auf einem anderen Gerät gelöscht wurde, zeigt die Seite das jetzt an und setzt Ihre Frage wieder ins Eingabefeld."
+  },
+  {
+    "en": "If drawing title, number or order of two plans contradict each other, ARCHOS asks about those two alone and says what differs. You can undo every answer.",
+    "de": "Wenn Planbezeichnung, Nummer oder Reihenfolge zweier Pläne nicht übereinstimmen, fragt ARCHOS nur zu diesen beiden nach und zeigt die Unterschiede auf. Jede Antwort können Sie rückgängig machen."
+  },
+  {
     "en": "If part of a set of changes cannot be applied, for example because a file has already been moved or a colleague has left the project, the card shows which entries were not carried out instead of reporting everything as done.",
     "de": "Wenn sich ein Teil der Änderungen nicht anwenden lässt, etwa weil eine Datei schon verschoben wurde oder eine Kollegin oder ein Kollege das Projekt verlassen hat, zeigt die Karte an, welche Einträge nicht ausgeführt wurden, statt alles als erledigt zu melden."
   },
@@ -4582,6 +4634,10 @@
   {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
     "de": "Wenn Sie später zu einem Chat dazukommen und möglicherweise nicht jede darin verwendete Quelle öffnen können, sehen Sie jetzt den Chatverlauf bis zu der Frage, die zu einer solchen Quelle geführt hat, statt gar nichts."
+  },
+  {
+    "en": "If you lose access to an office or a project while a chat is open, your next question now says so instead of reporting an unexpected error.",
+    "de": "Wenn Sie den Zugriff auf ein Büro oder ein Projekt verlieren, während ein Chat geöffnet ist, weist Ihre nächste Frage nun darauf hin, statt einen unerwarteten Fehler zu melden."
   },
   {
     "en": "If you may only read a folder, you can still select several files to download them as a ZIP, drag a file out onto your desktop, and download a whole folder as a ZIP.",
@@ -4678,6 +4734,10 @@
   {
     "en": "In a file's detail view you can expand what was recognised: rooms, circulation, structure, building technology, build-ups and key figures, each marked as labelled on the drawing or derived from it.",
     "de": "In der Detailansicht einer Datei lassen sich die erkannten Angaben aufklappen: Räume, Erschließung, Tragwerk, Technik, Bauteilaufbauten und Kennwerte, jeweils mit dem Hinweis, ob sie beschriftet oder abgeleitet sind."
+  },
+  {
+    "en": "In a folder with many files, sorting and selecting answer at once. The files stay on screen while they are sorted.",
+    "de": "In Ordnern mit vielen Dateien funktionieren Sortieren und Auswählen gleichzeitig. Die Dateien bleiben beim Sortieren auf dem Bildschirm."
   },
   {
     "en": "In a folder you may only read, a file's menu now says „Nur lesen“ instead of leaving out rename, move and delete without a word.",
@@ -5374,6 +5434,10 @@
   {
     "en": "On a phone turned on its side, the project overview now slides up and can be pulled down to close, as it does when the phone is upright.",
     "de": "Im Querformat fährt die Projektübersicht jetzt nach oben und lässt sich zum Schließen nach unten ziehen – wie im Hochformat."
+  },
+  {
+    "en": "On a phone you can type at once in the search and in a new annotation, without tapping the field first.",
+    "de": "Auf dem Smartphone können Sie jetzt sowohl in der Suche als auch in einer neuen Anmerkung direkt tippen, ohne zuvor das Feld anzutippen."
   },
   {
     "en": "On a phone you switch projects from „Mehr“: its first entry shows the project you are in, and „Projekt wechseln“ opens the list of projects.",
@@ -6134,6 +6198,10 @@
   {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
+  },
+  {
+    "en": "Points you pick to align a page, and the check of a site photo, start at once too.",
+    "de": "Auch das Ausrichten einer Seite anhand ausgewählter Punkte und das Überprüfen eines Baustellenfotos starten sofort."
   },
   {
     "en": "Press a number in an answer and your assistant opens the cited passage, marked on its page. When it answers from your documents itself, it can check each quote and show which ones do not stand in the document.",
@@ -7444,6 +7512,10 @@
     "de": "Die Herleitung baut sich beim Arbeiten von Piloti ruhiger auf: Neue Schritte und Quellen erscheinen einfach, und nur die Linien zu dem Schritt, der gerade läuft, bewegen sich. Eine fertige Herleitung bewegt sich nicht mehr."
   },
   {
+    "en": "The derivation of an answer shows a failed step even when a similar step worked.",
+    "de": "Die Herleitung einer Antwort zeigt einen fehlgeschlagenen Schritt an, obwohl ein ähnlicher Schritt funktioniert."
+  },
+  {
     "en": "The derivation says how much a look into the workspace found, gives every step the agent's own sentence, and says why a step failed.",
     "de": "Die Herleitung zeigt, wie viel ein Blick in den Workspace ergeben hat, beschreibt jeden Schritt mit einem eigenen Satz des Agenten und erklärt, warum ein Schritt fehlgeschlagen ist."
   },
@@ -7686,6 +7758,10 @@
   {
     "en": "The inbox opens in one movement. It used to slide up twice, and its placeholder now has the shape of the list that replaces it.",
     "de": "Der Posteingang öffnet sich in einer Bewegung. Bisher fuhr er zweimal nach oben, und sein Platzhalter hat jetzt die Form der Liste, die ihn ersetzt."
+  },
+  {
+    "en": "The inbox tells you when you were added to a project or your role in it changed, with a link to the project and what you may do there.",
+    "de": "Der Posteingang informiert Sie, wenn Sie einem Projekt hinzugefügt werden oder sich Ihre Rolle darin ändert, und enthält einen Link zum Projekt sowie Informationen dazu, was Sie dort tun dürfen."
   },
   {
     "en": "The inbox's notice that e-mails to a project wait for filing now says how many wait. It used to count only those that arrived since you last opened it, so it could read \"One e-mail\" while two were waiting.",
@@ -9088,6 +9164,10 @@
     "de": "Wenn mehrere Richtlinien denselben ausführlichen Hinweis dazu enthalten, wo sie verbindlich sind, wird dieser nur einmal ausgegeben; spätere Richtlinien verweisen lediglich darauf."
   },
   {
+    "en": "When several revisions of a sheet lie in a folder, ARCHOS asks once which is the latest and links them on Yes. Until someone answers, the older ones say in the folder, on the plan and in the search that a newer one exists.",
+    "de": "Wenn mehrere Revisionen eines Plans in einem Ordner liegen, fragt ARCHOS einmal, welche die neueste ist, und verknüpft sie bei „Ja“. Bis jemand antwortet, zeigen die älteren im Ordner, auf dem Plan und in der Suche an, dass eine neuere Version existiert."
+  },
+  {
     "en": "When someone starts a meeting, ends it or marks who is present, every other screen on the meeting's sheets now follows at once, and so does a screen that comes back from sleep. A guest marked present hides the office-only Anmerkungen there too.",
     "de": "Wenn jemand ein Meeting startet, beendet oder Anwesenheit markiert, ziehen alle anderen Bildschirme auf den Meeting-Blättern jetzt sofort nach – ebenso ein Bildschirm, der aus dem Ruhezustand zurückkehrt. Wird ein Gast als anwesend markiert, werden dort auch die nur im Büro sichtbaren Anmerkungen ausgeblendet."
   },
@@ -9164,6 +9244,10 @@
     "de": "Wenn die Konfidenzprüfung nicht ausgeführt werden kann, zeigt der Chip dies an, statt eine Stufe anzuzeigen."
   },
   {
+    "en": "When the connection breaks off, a connected AI client can send the same call again and gets the first result. A change is not proposed to you twice.",
+    "de": "Wenn die Verbindung abbricht, kann ein verbundener AI-Client denselben Aufruf erneut senden und erhält das erste Ergebnis. Eine Änderung wird Ihnen nicht zweimal vorgeschlagen."
+  },
+  {
     "en": "When the connection drops during an answer, the chat now says it is restoring the connection, and a connection that cannot be set up at all is retried and reported instead of leaving the chat silently not working.",
     "de": "Wenn während einer Antwort die Verbindung abbricht, zeigt der Chat jetzt an, dass die Verbindung wiederhergestellt wird. Kann keine Verbindung aufgebaut werden, wird der Verbindungsaufbau erneut versucht und der Fehler gemeldet, statt dass der Chat ohne Hinweis nicht funktioniert."
   },
@@ -9238,6 +9322,10 @@
   {
     "en": "When two sources contradict each other, Piloti now shows the difference, names both with their reference and says which rule decides, or that the sources cannot settle it.",
     "de": "Widersprechen sich zwei Quellen, zeigt Piloti den Unterschied jetzt an, nennt beide mit Fundstelle und sagt, welche Regel den Vorrang entscheidet, oder dass sich der Widerspruch aus den Quellen nicht auflösen lässt."
+  },
+  {
+    "en": "When you add a member, the form shows what the chosen role can and cannot do, above all that a viewer cannot ask ARCHOS.",
+    "de": "Wenn Sie ein Mitglied hinzufügen, zeigt das Formular, was die gewählte Rolle darf und nicht darf – vor allem, dass Viewer ARCHOS keine Fragen stellen können."
   },
   {
     "en": "When you are already signed in, the website's header offers \"App öffnen\" (\"Open app\") instead of \"Login\" and takes you straight into the application, without passing the sign-in page again.",
@@ -9320,6 +9408,10 @@
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
   },
   {
+    "en": "When you click an answer that is a number, ARCHOS now takes that number. It could take the option next to it.",
+    "de": "Wenn Sie eine Antwort anklicken, die eine Zahl ist, übernimmt ARCHOS jetzt diese Zahl. Bisher konnte stattdessen die danebenliegende Option übernommen werden."
+  },
+  {
     "en": "When you close a project, Piloti can read its documents and suggest its Bundesland, building class, construction, uses, OIB edition and the decisions it made, each with the document and page it comes from. You confirm each one, and similar projects are then found by what they are.",
     "de": "Wenn Sie ein Projekt schließen, kann Piloti dessen Dokumente lesen und das Bundesland, die Gebäudeklasse, die Bauweise, die Nutzungen, die OIB-Ausgabe sowie die darin getroffenen Entscheidungen vorschlagen – jeweils mit dem Dokument und der Seite, aus denen die Information stammt. Sie bestätigen jeden Vorschlag; ähnliche Projekte werden anschließend anhand dieser Merkmale gefunden."
   },
@@ -9342,6 +9434,10 @@
   {
     "en": "When you draw a box and ask Piloti about it, Piloti answers about that box again, and an @Piloti question in an Anmerkung is answered in its thread. Everyone sees in the thread when Piloti is working on it, also after reloading, and the thread says why when Piloti could not answer.",
     "de": "Wenn Sie ein Rechteck zeichnen und Piloti dazu befragen, antwortet Piloti wieder zu diesem Rechteck. Eine Frage mit @Piloti in einer Anmerkung wird im zugehörigen Thread beantwortet. Alle sehen im Thread, wenn Piloti daran arbeitet – auch nach dem Neuladen. Kann Piloti nicht antworten, steht im Thread, warum."
+  },
+  {
+    "en": "When you edit a file while ARCHOS is computing with it, your version stays.",
+    "de": "Wenn Sie eine Datei bearbeiten, während ARCHOS sie verarbeitet, bleibt Ihre Version erhalten."
   },
   {
     "en": "When you file a draft or a file {productName} made into the project, a small dialog now lets you pick the folder, or start a new one, and change the name while the file keeps its extension. The card then says which folder the draft is in, so you find it again without searching.",
@@ -9844,6 +9940,10 @@
     "de": "Sie können den Bericht vor dem Herunterladen als PDF in der Vorschau ansehen – in einem Bereich, den Sie beliebig breit ziehen können. Was Sie sehen, ist das Dokument, das Sie erhalten."
   },
   {
+    "en": "You can reply on an open point that came from a chat. Whoever handed it over and whoever has it find the reply in their inbox.",
+    "de": "Sie können auf einen offenen Punkt aus einem Chat antworten. Sowohl die Person, die ihn übergeben hat, als auch die Person, die ihn bearbeitet, finden die Antwort in ihrem Posteingang."
+  },
+  {
     "en": "You can request release of a file in quarantine: press „Freigabe anfragen“ next to it in the upload summary, and the people who may release it get an inbox notice naming the file. In Organisation → Quarantäne, „Ansehen“ opens the file where it is filed, so you can look at it before it is released.",
     "de": "Sie können die Freigabe einer Datei in Quarantäne anfragen: Drücken Sie neben ihr in der Upload-Zusammenfassung auf „Freigabe anfragen“, und wer sie freigeben darf, erhält eine Nachricht im Posteingang mit dem Namen der Datei. Unter Organisation → Quarantäne öffnet „Ansehen“ die Datei an ihrem Ablageort, damit Sie sie sich vor der Freigabe ansehen können."
   },
@@ -10026,6 +10126,10 @@
   {
     "en": "Übersicht now stands with the project's other sections, under the project switcher, rather than at the foot of the sidebar among the organisation's Büroablage, Suche and Postfach.",
     "de": "Die Übersicht befindet sich jetzt bei den anderen Projektbereichen unter dem Projektwechsler und nicht mehr unten in der Seitenleiste bei Büroablage, Suche und Postfach der Organisation."
+  },
+  {
+    "en": "“Try again” after a failed answer no longer repeats your question in the chat, and the line breaks you type stay where you put them.",
+    "de": "Wenn Sie nach einer fehlgeschlagenen Antwort auf „Erneut versuchen“ klicken, wird Ihre Frage im Chat nicht mehr wiederholt, und Ihre Zeilenumbrüche bleiben an der eingegebenen Stelle."
   },
   {
     "en": "„ARCHOS fragen“ above a document opens your own conversation about it beside the plan, so every question about that document stays in one place.",

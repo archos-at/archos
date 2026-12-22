@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { notePointHandedOver } from '../stores/handed-points-store'
 import { HandOverDialog } from './HandOverDialog'
 
 const FROM = { projectId: 'p1', conversationId: 'c1', messageId: 'm1', text: 'Fluchtweg 3 m zu lang.' }
@@ -103,6 +104,48 @@ describe('handing an answer over', () => {
     await user.click(opener)
     await user.keyboard('{Escape}')
     await vi.waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('asks first when somebody handed this answer over meanwhile, and sends again only once that is meant', async () => {
+    const taken = { ...ISSUE, number: 2, body: 'Fluchtweg 3 m zu lang.  Dringend.', assigneeUserId: 'bert', assigneeName: 'Bert', messageId: 'm-taken' }
+    const sent: unknown[] = []
+    fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { again?: boolean }
+        sent.push(body.again)
+        return body.again ? reply({ issue: ISSUE }, 201) : reply({ error: 'no', code: 'CONFLICT', details: { reason: 'answer-already-handed-over' } }, 409)
+      }
+      return path.includes('conversationId=') ? reply({ issues: [taken], nextCursor: null }) : reply(PEOPLE)
+    })
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<HandOverDialog from={{ ...FROM, messageId: 'm-taken' }} onClose={onClose} />)
+    await user.type(screen.getByTestId('hand-over-body'), ' Dringend.')
+    await user.click(screen.getByTestId('hand-over-submit'))
+    expect(await screen.findByTestId('handed-points')).toHaveTextContent('Open point 2 · Bert · Open')
+    await user.click(screen.getByTestId('hand-over-again'))
+    expect(screen.getByTestId('hand-over-body')).toHaveValue('Fluchtweg 3 m zu lang. Dringend.')
+    await user.click(screen.getByTestId('hand-over-submit'))
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(sent).toEqual([undefined, true])
+  })
+
+  it('takes another passage of an answer straight to the form, and asks only about exactly the same one', async () => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    notePointHandedOver({ ...ISSUE, status: 'open', number: 3, body: 'Podest  zu\nschmal.', assigneeUserId: 'bert', assigneeName: 'Bert', messageId: 'm-two' })
+    const passage = (text: string) => <HandOverDialog key={text} from={{ ...FROM, messageId: 'm-two', text, passage: true }} onClose={vi.fn()} />
+    const { rerender } = render(passage('Tür zu niedrig.'))
+    expect(screen.getByTestId('hand-over-submit')).toBeVisible()
+    expect(screen.getByTestId('points-of-this-answer')).toHaveTextContent('From this answer: Point 3 · Bert')
+    expect(screen.queryByTestId('handed-points')).not.toBeInTheDocument()
+
+    rerender(passage('Podest zu schmal.'))
+    expect(await screen.findByTestId('handed-points')).toHaveTextContent('Open point 3')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Exactly this text is already an open point')
+
+    rerender(<HandOverDialog key="whole" from={{ ...FROM, messageId: 'm-two' }} onClose={vi.fn()} />)
+    expect(await screen.findByTestId('handed-points')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('Something from this answer was already handed over')
   })
 
   it('says why an answer from restricted material stays, and keeps what was written', async () => {

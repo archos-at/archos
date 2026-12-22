@@ -96,4 +96,11 @@ describe('sortFolders', () => {
     expect(order(sortFolders(folders, { key: 'name', direction: 'asc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
     expect(order(sortFolders(folders, { key: 'name', direction: 'desc' }, 'de'))).toEqual(['Plan 10', 'Plan 2', 'Abgabe'])
   })
+
+  test('keeps folders in name order while the files are sorted by anything else', () => {
+    const dated = folders.map((item, index) => ({ ...item, createdAt: `2026-0${index + 1}-01T00:00:00Z` }))
+    for (const key of ['added', 'size', 'status', 'type'] as const) {
+      expect(order(sortFolders(dated, { key, direction: 'desc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
+    }
+  })
 })

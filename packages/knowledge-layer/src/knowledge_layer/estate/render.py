@@ -150,10 +150,13 @@ def _read_trailer(
 def _older_revision_notice(file: EstateFile) -> str:
     from agent.knowledge.restricted_use import may_name
     from knowledge_layer.read_passage import older_revision_line
+    from knowledge_layer.read_passage import unconfirmed_revision_line
 
     current = file.row.superseded_by
-    if not current or not may_name(file.row.collection):
+    if not may_name(file.row.collection):
         return ""
+    if not current:
+        return unconfirmed_revision_line(file.row.file_name, file.row.newer_read).strip()
     return older_revision_line(file.row.file_name, current).strip()
 
 

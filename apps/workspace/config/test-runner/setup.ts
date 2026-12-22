@@ -6,6 +6,7 @@ import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
+import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open'
 
 // specs). A `@vitest-environment node` spec renders nothing for a DOM matcher
 // DOM setup costs ~0.17 s per file (measured 2026-10-22 on empty specs).
@@ -297,6 +298,7 @@ beforeEach(startCase)
 afterEach(() => {
   endCase()
   resetHoverPopovers()
+  draftsLeftOpen.clear()
 })
 
 afterAll(async () => {

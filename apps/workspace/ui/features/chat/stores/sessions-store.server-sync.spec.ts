@@ -582,6 +582,15 @@ describe('a chat opened by its address, which no list page held', () => {
 
     expect(mockConversationsClient.create).not.toHaveBeenCalled()
     expect(useChatStore.getState().conversations).toEqual([])
+    expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Noch eine', replace: true })
+  })
+
+  it('leaves the field of the open chat alone when another one is gone', () => {
+    const [open, other] = [makeConversation(), makeConversation()]
+    useChatStore.setState({ conversations: [open, other], currentConversation: open, composerPrefill: null })
+    expect(useChatStore.getState()._forgetGoneConversation(other.id, 'Frage')).toBe(false)
+    expect(useChatStore.getState().composerPrefill).toBeNull()
+    expect(useChatStore.getState().currentConversation?.id).toBe(open.id)
   })
 })
 

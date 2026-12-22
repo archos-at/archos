@@ -62,6 +62,14 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
     defaultMessage: 'You do not have permission to perform this action.',
     messageKey: 'errorRegistry.unauthorized.message',
   },
+  'auth.access_lost': {
+    status: 'error',
+    title: 'No access any more',
+    titleKey: 'errorRegistry.accessLost.title',
+    defaultMessage: 'Your question was not answered: you no longer have access to this chat, or it was deleted.',
+    messageKey: 'errorRegistry.accessLost.message',
+    retryable: false,
+  },
 
   'agent.response_failed': {
     status: 'error',

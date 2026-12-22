@@ -67,7 +67,7 @@ export type SessionsSlice = {
   hasAnyBusySession: () => boolean
   _ensureConversationExists: () => Promise<void>
   _createUnsavedChat: (conversationId: string, chat: NewChat) => Promise<void>
-  _forgetGoneConversation: (conversationId: string) => void
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => boolean
   _appendMessage: (message: ChatMessage, conversationId?: string) => Promise<void>
   _persistCardInteractions: (
     conversationId: string,
@@ -159,8 +159,14 @@ export const createSessionsSlice: StateCreator<
   ...createAnswerRecoverySlice(set, get, store),
   ...createConversationMetadataSlice(set, get, store),
 
-  _forgetGoneConversation: (conversationId: string) =>
-    forgetErasedConversations(set, get, [conversationId], 'forgetGoneConversation'),
+  _forgetGoneConversation: (conversationId: string, unsavedQuestion: string | null) => {
+    const wasOpen = get().currentConversation?.id === conversationId
+    const typedSince = get().getComposerDraft(conversationId).trim()
+    forgetErasedConversations(set, get, [conversationId], 'forgetGoneConversation')
+    const unsent = [unsavedQuestion, typedSince].filter(Boolean).join('\n\n')
+    if (wasOpen && unsent) get().replaceComposerText(unsent)
+    return wasOpen
+  },
 
   deleteConversation: async (conversationId: string) => {
     const conversationsClient = await getConversationsClient()

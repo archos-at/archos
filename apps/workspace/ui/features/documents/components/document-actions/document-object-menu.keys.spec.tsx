@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SelectionKey } from '../../lib/selection-key'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { DocumentActionsTrigger, DocumentObjectMenu, DocumentSelectionMenuContext } from './document-object-menu'
+import { DocumentActionsTrigger, DocumentObjectMenu } from './document-object-menu'
+import { SelectionMenuProvider } from './selection-menu'
 import { READ_ONLY_DOCUMENT_ACTIONS, type DocumentActionKind } from './action-entries'
 import { FileCard } from '../file-card'
 import { RovingGrid } from '../file-grid'
@@ -52,7 +53,7 @@ function MenuList({ actions, picked }: { actions?: readonly DocumentActionKind[]
     />
   )
   if (!picked) return list
-  return <DocumentSelectionMenuContext.Provider value={{ ids: picked, entries: [] }}>{list}</DocumentSelectionMenuContext.Provider>
+  return <SelectionMenuProvider menu={{ ids: picked, entries: [] }}>{list}</SelectionMenuProvider>
 }
 
 const rowOf = (id: string): HTMLElement => {

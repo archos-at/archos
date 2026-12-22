@@ -21,10 +21,15 @@ vi.mock('@/lib/sharing/directory', () => ({
 }))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({ findDocumentTenancy: vi.fn() }))
-vi.mock('./notices', () => ({ onIssueHeld: vi.fn(), onIssueClosed: vi.fn() }))
+vi.mock('./notices', () => ({ onIssueHeld: vi.fn(), onIssueClosed: vi.fn(), onIssueReplied: vi.fn() }))
 vi.mock('./repository', () => ({
+  AnswerAlreadyHandedOverError: class extends Error {},
   TooManyOpenIssuesError: class extends Error {},
+  TooManyRepliesError: class extends Error {},
   findProjectIssue: vi.fn(),
+  insertIssueReply: vi.fn(),
+  listIssueReplies: vi.fn(),
+  listIssuesOfConversation: vi.fn(),
   insertProjectIssue: vi.fn(),
   listOpenProjectIssues: vi.fn(),
   updateProjectIssue: vi.fn(),
@@ -41,9 +46,17 @@ import { findMessageInConversation } from '@/lib/conversations/repository'
 import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import type { Message } from '@/lib/db/schema/messages'
 import { requireResourceAccess, resolveResourceAccess, type ResourceAccess } from '@/lib/sharing/access'
-import { onIssueClosed, onIssueHeld } from './notices'
-import { findProjectIssue, insertProjectIssue, updateProjectIssue } from './repository'
-import { changeProjectIssue, handOverAnswer, readProjectIssue } from './service'
+import { onIssueClosed, onIssueHeld, onIssueReplied } from './notices'
+import {
+  AnswerAlreadyHandedOverError,
+  findProjectIssue,
+  insertIssueReply,
+  insertProjectIssue,
+  listIssueReplies,
+  listIssuesOfConversation,
+  updateProjectIssue,
+} from './repository'
+import { changeProjectIssue, handOverAnswer, listIssuesOfChat, readProjectIssue, replyToIssue } from './service'
 
 const sessionOf = (userId: string) => ({ userId, organizationId: 'org' }) as AuthorizedSession
 const access = (role: ResourceAccess['role'], projectId = 'p1'): ResourceAccess => ({
@@ -74,6 +87,8 @@ beforeEach(() => {
   vi.mocked(userHoldsProjectPermission).mockResolvedValue(true)
   vi.mocked(insertProjectIssue).mockImplementation(async (values) => ({ ...ROW, ...values }))
   vi.mocked(findProjectIssue).mockResolvedValue(ROW)
+  vi.mocked(listIssueReplies).mockResolvedValue([])
+  vi.mocked(insertIssueReply).mockImplementation(async (values) => ({ ...values, id: 'r9', createdAt: new Date() }))
   vi.mocked(updateProjectIssue).mockImplementation(async (_o, _p, _i, _s, changes) => ({ ...ROW, ...changes }))
 })
 
@@ -151,5 +166,39 @@ describe('changing a point', () => {
     vi.mocked(requireProjectAccess).mockRejectedValue(new NotFoundError())
     await expect(changeProjectIssue(sessionOf('eve'), 'p1', 'i1', { status: 'resolved' })).rejects.toMatchObject({ status: 404 })
     expect(updateProjectIssue).not.toHaveBeenCalled()
+  })
+})
+
+describe('an answer that already became a point', () => {
+  it('is refused with the reason the dialog and the agent ask about, and passes once it is meant', async () => {
+    vi.mocked(insertProjectIssue).mockRejectedValueOnce(new AnswerAlreadyHandedOverError())
+    await expect(handOverAnswer(sessionOf('anna'), 'p1', FROM)).rejects.toMatchObject({ status: 409, details: { reason: 'answer-already-handed-over' } })
+    expect(vi.mocked(insertProjectIssue).mock.calls[0][1]).toEqual({ again: false })
+    await handOverAnswer(sessionOf('anna'), 'p1', { ...FROM, again: true })
+    expect(vi.mocked(insertProjectIssue).mock.calls[1][1]).toEqual({ again: true })
+  })
+
+  it('is listed with its answer for whoever may open the chat, and for nobody else', async () => {
+    vi.mocked(listIssuesOfConversation).mockResolvedValue([ROW])
+    expect(await listIssuesOfChat(sessionOf('anna'), 'p1', 'c1')).toMatchObject([{ number: 1, messageId: 'm1', assigneeName: 'Bert' }])
+    vi.mocked(requireResourceAccess).mockRejectedValue(new NotFoundError())
+    await expect(listIssuesOfChat(sessionOf('bert'), 'p1', 'c1')).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('replying on a point', () => {
+  it('tells who handed it over, its assignee and earlier repliers, but neither the author nor somebody who left the project', async () => {
+    const replyOf = (createdBy: string) => ({ id: createdBy, organizationId: 'org', issueId: 'i1', body: 'x', createdBy, byAgent: false, createdAt: new Date() })
+    vi.mocked(listIssueReplies).mockResolvedValue([replyOf('cleo'), replyOf('left'), replyOf('bert')])
+    vi.mocked(userHoldsProjectPermission).mockImplementation(async (_o, _p, userId) => userId !== 'left')
+    const { reply } = await replyToIssue(sessionOf('bert'), 'p1', 'i1', { body: 'Welche Tür?' })
+    expect(reply).toMatchObject({ body: 'Welche Tür?', createdByName: 'Bert', byAgent: false })
+    expect(onIssueReplied).toHaveBeenCalledWith(ROW, { text: 'Welche Tür?', recipients: ['anna', 'cleo'], actorUserId: 'bert', byAgent: false })
+  })
+
+  it('is closed to a person who may not work on the project', async () => {
+    vi.mocked(requireProjectAccess).mockRejectedValue(new NotFoundError())
+    await expect(replyToIssue(sessionOf('bert'), 'p1', 'i1', { body: 'x' })).rejects.toBeInstanceOf(NotFoundError)
+    expect(insertIssueReply).not.toHaveBeenCalled()
   })
 })

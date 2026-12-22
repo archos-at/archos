@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/backend-url', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 
 import { collectionFileRef, type CollectionFileRef } from './collection-file-ref'
-import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
+import { catchUpWithReading, readCollectionDocuments, readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 
 const fetchMock = vi.fn()
 
@@ -53,6 +53,18 @@ describe('readRevisionLinkNames', () => {
     expect(init.headers).toEqual({ 'x-internal-token': 'secret' })
   })
 
+  it('finds a document by its name alone where a chain names it so, unless two share the name', async () => {
+    fetchMock.mockResolvedValue(
+      listing([
+        { file_name: 'B.pdf', document_id: 'doc-b', supersedes: ['A.pdf'] },
+        { file_name: 'Plan.pdf', document_id: 'doc-1', supersedes: ['x.pdf'] },
+        { file_name: 'Plan.pdf', document_id: 'doc-2', supersedes: ['y.pdf'] },
+      ]),
+    )
+    await expect(readRevisionLinkNames(refOf('proj_chain', 'B.pdf', null))).resolves.toMatchObject({ supersedes: ['A.pdf'] })
+    await expect(readRevisionLinkNames(refOf('proj_chain', 'Plan.pdf', null))).resolves.toBeNull()
+  })
+
   it('reads nothing for a name two listed files without an id share', async () => {
     fetchMock.mockResolvedValue(
       listing([
@@ -95,5 +107,28 @@ describe('refreshRevisionLinkNames', () => {
 
     fetchMock.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'))
     await expect(refreshRevisionLinkNames('proj_unread')).resolves.toBe(false)
+  })
+})
+
+describe('catchUpWithReading', () => {
+  it('lists again once a sheet was read that the kept listing holds unread, and not before a second has passed', async () => {
+    vi.useFakeTimers()
+    try {
+      fetchMock.mockImplementation(async () => listing([{ file_name: 'A.pdf', document_id: 'doc-a' }]))
+      await readCollectionDocuments('proj_late')
+      await catchUpWithReading('proj_late', ['doc-a'])
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(1_500)
+      fetchMock.mockImplementation(async () => listing([{ file_name: 'A.pdf', document_id: 'doc-a', revision_facts: { revision: 'A' } }]))
+      await catchUpWithReading('proj_late', ['doc-a'])
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      vi.advanceTimersByTime(1_500)
+      await catchUpWithReading('proj_late', ['doc-a'])
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

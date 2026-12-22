@@ -245,6 +245,7 @@ export function Composer({
       setFailed(t('review.photos.wait'))
       return
     }
+    if (photos?.failed) return
     setBusy(true)
     setFailed(null)
     const photoIds = photos?.take() ?? []
@@ -267,7 +268,7 @@ export function Composer({
           : []
       )
     } catch (error) {
-      photos?.settle(false)
+      photos?.settle(false, error)
       if (error instanceof SendHeldBack) return
       const rateLimited = error instanceof AnnotationRequestError && error.reason === MENTION_ERROR_REASONS.rateLimited
       setFailed(
@@ -392,7 +393,7 @@ export function Composer({
             type="button"
             size="icon"
             className="size-6 shrink-0 rounded-full pointer-coarse:size-11 [&_svg]:size-3.5 pointer-coarse:[&_svg]:size-4"
-            disabled={!body.trim() || busy || photos?.uploading}
+            disabled={!body.trim() || busy || photos?.uploading || photos?.failed}
             aria-label={submitLabel}
             title={`${submitLabel} (Enter)`}
             data-testid={`${testId}-send`}

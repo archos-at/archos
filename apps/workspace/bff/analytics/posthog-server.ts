@@ -40,6 +40,7 @@ export type ServerEvent =
   | 'annotation_created'
   | 'project_issue_created'
   | 'project_issue_closed'
+  | 'project_issue_replied'
   | 'annotation_closed'
   | 'annotation_reopened'
   | 'annotation_carried'

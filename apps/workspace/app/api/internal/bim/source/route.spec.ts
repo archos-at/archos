@@ -13,7 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 
 vi.mock('@/lib/bim/repository', () => ({ listBimModels: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -25,7 +25,7 @@ import { listBimModels, type BimModelHeader } from '@/lib/bim/repository'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
@@ -84,7 +84,7 @@ describe('POST /api/internal/bim/source', () => {
     vi.mocked(listBimModels).mockResolvedValue([NEW, OLD])
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
     vi.mocked(findDocumentInOrg).mockResolvedValue({ id: 'doc-1', fileId: FILE } as never)
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user-1' } as AuthorizedSession)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ userId: 'user-1' } as AuthorizedSession)
   })
 
   describe('the signed request context', () => {
@@ -103,11 +103,18 @@ describe('POST /api/internal/bim/source', () => {
     })
 
     it('names no file to a person who is no longer a member of the office', async () => {
-      vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
 
       expect((await post(named)).status).toBe(403)
       expect(findDocumentInOrg).not.toHaveBeenCalled()
     })
+  })
+
+  it('names no file while the membership cannot be read', async () => {
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+
+    expect((await post({ organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' })).status).toBe(500)
+    expect(findDocumentInOrg).not.toHaveBeenCalled()
   })
 
   it('names the file of the named model, and nothing else about where its bytes are', async () => {

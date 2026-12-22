@@ -18,6 +18,7 @@ from agent.knowledge.document_metadata_helpers import _link_lock_key
 from agent.knowledge.document_metadata_helpers import _LinkRow
 from agent.knowledge.document_metadata_helpers import _match
 from agent.knowledge.document_metadata_helpers import _merged_suggestion
+from agent.knowledge.document_metadata_helpers import _reopened
 from agent.knowledge.document_metadata_helpers import _set_columns
 from agent.knowledge.document_metadata_helpers import _stamp
 from agent.knowledge.document_metadata_helpers import _with_refusal
@@ -84,6 +85,20 @@ def dismiss_revision_suggestion(
         return False
     return store._rewrite_suggestion(
         collection, filename, lambda stored: _with_refusal(stored, older, older_id), document_id=document_id
+    )
+
+
+def reopen_revision_suggestion(
+    store,
+    collection: str,
+    filename: str,
+    older: str,
+    *,
+    document_id: str | None = None,
+    older_id: str | None = None,
+) -> bool:
+    return store._rewrite_suggestion(
+        collection, filename, lambda stored: _reopened(stored, older, older_id), document_id=document_id
     )
 
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { DocumentHit, SearchResponse } from '@/lib/search/search-wire'
 import type { FileItem } from '../components/project-file-workspace'
 
@@ -103,5 +103,8 @@ export function useSemanticSearch({ endpoint, extraBody }: UseSemanticSearchOpti
     setContentFailed(false)
   }, [])
 
-  return { query, active: query !== null, hits, isSearching, error, contentFailed, run, reset }
+  return useMemo(
+    () => ({ query, active: query !== null, hits, isSearching, error, contentFailed, run, reset }),
+    [query, hits, isSearching, error, contentFailed, run, reset]
+  )
 }

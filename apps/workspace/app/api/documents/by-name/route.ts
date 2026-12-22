@@ -2,6 +2,7 @@ import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
 import { toDocumentWireRows } from '@/lib/documents/list-projection'
 import { byNameRequestSchema } from '@/lib/documents/by-name-types'
+import { withNewestRevision } from '@/lib/documents/shown-revision-links'
 import { shelfOf } from '@/lib/documents/shelf-scope'
 import { resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
 import { resolvePersonalShelfDocumentsByName } from '@/lib/personal-shelf/service'
@@ -16,7 +17,7 @@ export const POST = apiRoute(
         : shelf.kind === 'personal'
           ? await resolvePersonalShelfDocumentsByName(session, names)
           : await resolveOfficeShelfDocumentsByName(session, names)
-    return { documents: await toDocumentWireRows(session.organizationId, documents) }
+    return { documents: await toDocumentWireRows(session.organizationId, await withNewestRevision(session, shelf, documents)) }
   },
   {
     authz: {

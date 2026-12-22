@@ -23,6 +23,7 @@ export function DraftPhotos({ photos, testId = 'review-draft-photos' }: { photos
           key: draft.key,
           src: draft.previewUrl,
           caption: draft.state === 'uploading' ? t('review.photos.uploading') : undefined,
+          failed: draft.state === 'failed',
         }))}
         onOpen={(index) => {
           const key = photos.drafts[index]?.key
@@ -30,6 +31,7 @@ export function DraftPhotos({ photos, testId = 'review-draft-photos' }: { photos
           if (at >= 0) setOpen(at)
         }}
         onRemove={photos.remove}
+        onRetry={photos.retry}
         testId={testId}
       />
       {photos.problem && (

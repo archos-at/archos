@@ -182,7 +182,7 @@ it('never creates a chat again that the server had: deleted elsewhere, it goes f
   server.log = []
   await savedAfterReopening()
   expect(server.log).toEqual(['answer'])
-  expect(gone).toHaveBeenCalledWith(id)
+  expect(gone).toHaveBeenCalledWith(id, null)
 })
 
 it('saves an error card at once or not at all, so an old failure never turns up under an answer', async () => {

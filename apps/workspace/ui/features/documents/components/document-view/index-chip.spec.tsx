@@ -188,3 +188,40 @@ describe('the index chip on the newest Fassung', () => {
     expect(screen.getByTestId('document-index-chip-more')).not.toHaveClass('rotate-90')
   })
 })
+
+describe('the index chip on a plan nobody has confirmed as replaced', () => {
+  const alone = { shown: sheet(1, 'A'), current: sheet(1, 'A'), isCurrent: true, backToCurrent: vi.fn() }
+  const show = (revision: object, onOpenDocument = vi.fn()) => {
+    render(
+      <IndexChip
+        file={{ id: 'doc-a', revisionFacts: FACTS, revision: { ...replacedBy('x'), supersededBy: null, ...revision } }}
+        review={{ revisions: alone, revisionChanges: { changes: null } } as never}
+        changes={NO_CHANGES}
+        onOpenDocument={onOpenDocument}
+      />
+    )
+    return { chip: screen.getByTestId('document-index-chip'), onOpenDocument }
+  }
+
+  it('says that a newer index was read and is not confirmed, and opens it', () => {
+    const { chip, onOpenDocument } = show({ newest: { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'open', steps: 2 } })
+    expect(chip).toHaveTextContent('Index A·There is a newer revision: Index C')
+    fireEvent.click(chip)
+    expect(onOpenDocument).toHaveBeenCalledWith('doc-c')
+  })
+
+  it('says only that it is unclear where what was read clashes', () => {
+    const { chip } = show({ newest: { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'unclear', steps: 1 } })
+    expect(chip).toHaveTextContent(/Revision unclear$/)
+  })
+
+  it('names and opens the end of a confirmed chain, not the next one', () => {
+    const { chip, onOpenDocument } = show({
+      supersededBy: { id: 'doc-b', filename: 'b.pdf' },
+      newest: { id: 'doc-c', filename: 'c.pdf', index: 'C', standing: 'confirmed', steps: 2 },
+    })
+    expect(chip).toHaveTextContent('Index C is newer')
+    fireEvent.click(chip)
+    expect(onOpenDocument).toHaveBeenCalledWith('doc-c')
+  })
+})

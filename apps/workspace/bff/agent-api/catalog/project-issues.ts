@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { AgentOperation } from '../operation'
 import { issueAssigneesQuerySchema } from '@/lib/project-issues/assignees-wire'
-import { createProjectIssueSchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
+import { issuesOfChatQuerySchema } from '@/lib/project-issues/of-chat-wire'
+import { createIssueReplySchema, createProjectIssueSchema, updateProjectIssueSchema } from '@/lib/project-issues/wire'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const issueParams = projectParams.extend({
@@ -17,6 +18,8 @@ export const projectIssueOperations = [
       'Makes one answer of a project chat, or a finding in it (`body`), an open point of the project with an assignee and a due date. ' +
       'Everyone in the project reads the point and that one answer, never the rest of the chat; the assignee is told in their inbox. ' +
       'Refused with 409 answer-not-for-the-project when the chat draws on material not everyone may open. ' +
+      'Each finding in an answer can become its own point, with its own `body`. The same text of the same answer a second ' +
+      'time is refused with 409 answer-already-handed-over: ask the person, then send `again: true`. ' +
       'For an answer that names a place on a document use issue-import `from: answer`.',
     method: 'POST',
     path: '/api/projects/[id]/issues',
@@ -29,7 +32,7 @@ export const projectIssueOperations = [
     domain: 'review',
     summary: 'Read an open point handed over from an answer',
     description:
-      'The point with its status, assignee and due date, the `answer` it came from with its citations, `canChange`, and `chat` when the ' +
+      'The point with its status, assignee and due date, its `replies`, the `answer` it came from with its citations, `canChange`, and `chat` when the ' +
       'person may open the conversation it stands in.',
     method: 'GET',
     path: '/api/projects/[id]/issues/[issueId]',
@@ -48,6 +51,31 @@ export const projectIssueOperations = [
     params: issueParams,
     body: updateProjectIssueSchema,
     load: () => import('@/app/api/projects/[id]/issues/[issueId]/route'),
+  },
+  {
+    name: 'project-issue-chat-list',
+    domain: 'review',
+    summary: 'List the open points handed over from one chat',
+    description:
+      'Every point the answers of one project chat became, open or closed, each with the `messageId` of its answer, its assignee and status.',
+    method: 'GET',
+    path: '/api/projects/[id]/issues',
+    params: projectParams,
+    query: issuesOfChatQuerySchema,
+    load: () => import('@/app/api/projects/[id]/issues/route'),
+  },
+  {
+    name: 'project-issue-reply-create',
+    domain: 'review',
+    summary: 'Reply on an open point handed over from an answer',
+    description:
+      'Adds a reply to one point that came from an answer, and tells whoever handed it over, its assignee and everyone who replied before. ' +
+      'A reply stays as written.',
+    method: 'POST',
+    path: '/api/projects/[id]/issues/[issueId]/replies',
+    params: issueParams,
+    body: createIssueReplySchema,
+    load: () => import('@/app/api/projects/[id]/issues/[issueId]/replies/route'),
   },
   {
     name: 'project-issue-assignee-list',

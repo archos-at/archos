@@ -1,4 +1,4 @@
-import { render, screen } from '@/test-utils'
+import { act, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
@@ -322,6 +322,55 @@ describe('InputArea', () => {
 
       expect(mockDrafts['session-1']).toBe('do not lose me')
       expect(screen.getByRole('textbox')).toHaveValue('do not lose me')
+    })
+
+    test('the next question, typed while the first is on its way, survives the send and a failure', async () => {
+      const user = userEvent.setup()
+      for (const outcome of [true, false]) {
+        mockDrafts = {}
+        let settle: (ok: boolean) => void = () => {}
+        mockSendMessage.mockImplementationOnce(() => new Promise<boolean>((resolve) => (settle = resolve)))
+        const { unmount } = render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+        const field = screen.getByRole('textbox')
+        await user.type(field, 'first')
+        await user.click(screen.getByRole('button', { name: /send message/i }))
+        await user.type(field, 'second')
+        await act(async () => settle(outcome))
+        const left = outcome ? 'second' : 'first\n\nsecond'
+        expect(field).toHaveValue(left)
+        expect(mockDrafts['session-1']).toBe(left)
+        unmount()
+      }
+    })
+
+    test.each([
+      ['the first fails, then the second arrives', [0, 1]],
+      ['the second arrives, then the first fails', [1, 0]],
+    ])('a sent question never comes back as unsent: %s', async (_order, order) => {
+      const user = userEvent.setup()
+      const settle: Array<(ok: boolean) => void> = []
+      mockSendMessage.mockImplementation(() => new Promise<boolean>((resolve) => settle.push(resolve)))
+      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+      const field = screen.getByRole('textbox')
+      for (const question of ['first', 'second']) {
+        await user.type(field, question)
+        await user.click(screen.getByRole('button', { name: /send message/i }))
+      }
+      for (const sent of order) await act(async () => settle[sent](sent === 1))
+      expect(field).toHaveValue('first')
+      expect(mockDrafts['session-1']).toBe('first')
+    })
+
+    test('nothing is sent into the chat that was open last while the address still names another', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<InputArea isAuthenticated={true} connectionMode="sse" addressSettled={false} />)
+      await user.type(screen.getByRole('textbox'), 'too early{Enter}')
+      expect(mockSendMessage).not.toHaveBeenCalled()
+      expect(screen.getByRole('textbox')).toHaveValue('too early')
+      expect(mockDrafts).toEqual({})
+      rerender(<InputArea isAuthenticated={true} connectionMode="sse" />)
+      await user.click(screen.getByRole('button', { name: /send message/i }))
+      expect(mockSendMessage).toHaveBeenCalledWith('too early')
     })
 
     test('a prefill does not clobber an existing non-empty draft', () => {

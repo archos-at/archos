@@ -1,0 +1,10 @@
+---
+# area: collaboration
+# date: 2026-12-22
+improvements:
+  - >
+    An answer you handed over now shows which open point it became and who has
+    it. Handing it over a second time asks first.
+  - >
+    You can reply on an open point that came from a chat. Whoever handed it
+    over and whoever has it find the reply in their inbox.

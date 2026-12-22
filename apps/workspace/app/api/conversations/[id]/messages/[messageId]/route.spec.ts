@@ -93,7 +93,8 @@ describe('PATCH /api/conversations/[id]/messages/[messageId]', () => {
     expect(requireProjectAccess).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org_1' }),
       PROJECT_ID,
-      'project:view'
+      'project:view',
+      { unavailableWhenUnread: false }
     )
   })
 

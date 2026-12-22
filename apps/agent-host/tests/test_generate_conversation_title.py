@@ -243,7 +243,7 @@ async def test_llm_failure_is_swallowed(app):
 
 
 @pytest.mark.asyncio
-async def test_title_written_in_english_for_en_locale(app):
+async def test_title_follows_the_users_language_and_falls_back_to_the_locale(app):
     mock_post = AsyncMock(return_value=_title_response('{"title": "Fire safety stairwells", "tags": []}'))
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -254,4 +254,4 @@ async def test_title_written_in_english_for_en_locale(app):
             )
 
     payload = mock_post.call_args.kwargs["json"]
-    assert "Write the title in English." in payload["messages"][1]["content"]
+    assert "in the language the user writes in; if that is unclear, in English." in payload["messages"][1]["content"]
