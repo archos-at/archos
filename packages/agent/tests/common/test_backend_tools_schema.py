@@ -6,14 +6,14 @@ import sys
 from pathlib import Path
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
-from scripts.generate_backend_tools_schema import SCHEMA_PATH
+from scripts.generate.backend_tools_schema import SCHEMA_PATH
 
 ROOT = Path(__file__).resolve().parents[4]
 
 
 def _render_in_a_clean_interpreter() -> str:
     return subprocess.run(
-        [sys.executable, "-c", "from scripts.generate_backend_tools_schema import render; print(render(), end='')"],
+        [sys.executable, "-c", "from scripts.generate.backend_tools_schema import render; print(render(), end='')"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -24,7 +24,7 @@ def _render_in_a_clean_interpreter() -> str:
 def test_the_committed_contract_is_the_one_the_tools_generate() -> None:
     assert SCHEMA_PATH.read_text(encoding="utf-8") == _render_in_a_clean_interpreter(), (
         "apps/workspace/tests/fixtures/backend-tools.schema.json is stale: run "
-        "`uv run python scripts/generate_backend_tools_schema.py` and commit it."
+        "`uv run python scripts/generate/backend_tools_schema.py` and commit it."
     )
 
 

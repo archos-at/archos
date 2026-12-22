@@ -22,7 +22,7 @@ def _load(name: str, relative: str):
     return module
 
 
-provision = _load("scripts.langfuse_provision", "scripts/langfuse_provision.py")
+provision = _load("langfuse_provision", "scripts/langfuse-sync/provision.py")
 DEFINED = {definition.name: definition for definition in SCORE_DEFINITIONS}
 
 

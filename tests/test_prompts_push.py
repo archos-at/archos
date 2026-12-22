@@ -17,7 +17,7 @@ def _load(name: str, relative: str):
     return module
 
 
-push = _load("scripts.prompts_push", "scripts/prompts_push.py")
+push = _load("prompts_push", "scripts/langfuse-sync/prompts_push.py")
 
 
 SHA = "b" * 40

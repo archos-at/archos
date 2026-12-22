@@ -51,74 +51,74 @@ repos:
         priority: 10
         name: the card schemas are generated from the card models (cards/models.py and its card modules)
         entry: >-
-          bash scripts/checkout.sh run bash -c 'python scripts/generate_card_schema.py
+          bash scripts/checkout.sh run bash -c 'python scripts/generate/card_schema.py
           && if [ -d apps/workspace/node_modules ];
           then node apps/workspace/scripts/generate-card-schemas.mjs;
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent
           (task workspace:cards:check covers it)"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate_card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
+        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate/card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
 
       - id: wire-schemas
         priority: 10
         name: the chat wire v2 schemas are generated from common/wire_v2.py
         entry: >-
-          bash scripts/checkout.sh run bash -c 'python scripts/generate_wire_schema.py
+          bash scripts/checkout.sh run bash -c 'python scripts/generate/wire_schema.py
           && if [ -d apps/workspace/node_modules ];
           then node apps/workspace/scripts/generate-wire-schemas.mjs;
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate_wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
         priority: 10
         name: the UI's shared vocabularies are generated from their Python sources
-        entry: bash scripts/checkout.sh run python scripts/generate_vocabularies.py
+        entry: bash scripts/checkout.sh run python scripts/generate/vocabularies.py
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/agent/src/agent/knowledge/(doc_class_vocabulary|document_classification)\.py|packages/agent/src/agent/skills/legacy_(brand_)?names\.py|packages/agent/src/agent/observability/(score_definition|[a-z_]+_scores)\.py|packages/public-sources/src/public_sources/(access|engines)/[^/]+\.py|scripts/generate_vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts|apps/workspace/bff/skills/legacy-brand-names\.generated\.ts)$
+        files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/agent/src/agent/knowledge/(doc_class_vocabulary|document_classification)\.py|packages/agent/src/agent/skills/legacy_(brand_)?names\.py|packages/agent/src/agent/observability/(score_definition|[a-z_]+_scores)\.py|packages/public-sources/src/public_sources/(access|engines)/[^/]+\.py|scripts/generate/vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts|apps/workspace/bff/skills/legacy-brand-names\.generated\.ts)$
 
       - id: agent-host-contract
         priority: 10
         name: the agent host limits the BFF relies on are generated from their Python sources
-        entry: bash scripts/checkout.sh run python scripts/generate_agent_host_contract.py
+        entry: bash scripts/checkout.sh run python scripts/generate/agent_host_contract.py
         language: system
         pass_filenames: false
-        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|scripts/generate_agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|scripts/generate/agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
 
       - id: files-contract
         priority: 10
         name: the agent's models and the web app's schemas of the file service are generated from its contract
-        entry: bash scripts/checkout.sh run python scripts/generate_files_contract.py
+        entry: bash scripts/checkout.sh run python scripts/generate/files_contract.py
         language: system
         pass_filenames: false
-        files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate_files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
+        files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate/files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
 
       - id: tool-declarations
         priority: 10
         name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
-        entry: bash scripts/checkout.sh run python scripts/generate_tool_declarations.py
+        entry: bash scripts/checkout.sh run python scripts/generate/tool_declarations.py
         language: system
         pass_filenames: false
-        files: ^(packages/.+\.py|scripts/generate_tool_declarations\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
+        files: ^(packages/.+\.py|scripts/generate/tool_declarations\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
 
       - id: provider-limits
         priority: 10
         name: the provider limits the stack states are generated from the Python modules that read them
-        entry: bash scripts/checkout.sh run python scripts/generate_provider_limits.py
+        entry: bash scripts/checkout.sh run python scripts/generate/provider_limits.py
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate/provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
 
       - id: data-flow-register
         priority: 15
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
-        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py && python scripts/generate_subprocessor_pages.py'
+        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py && python scripts/generate/subprocessor_pages.py'
         language: system
         pass_filenames: false
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|scripts/generate_subprocessor_pages\.py$)
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/check_data_flow_register\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
         priority: 20
@@ -257,7 +257,7 @@ repos:
       - id: release-notes
         priority: 20
         name: release notes keep to the house rules
-        entry: bash scripts/checkout.sh run python scripts/release_notes.py lint
+        entry: bash scripts/checkout.sh run python scripts/release_notes/cli.py lint
         language: system
         pass_filenames: false
         files: ^releasenotes/.*\.yaml$|^scripts/release_notes.*\.py$

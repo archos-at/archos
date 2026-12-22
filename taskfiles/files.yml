@@ -82,7 +82,7 @@ tasks:
   files:clients:
     desc: 'apps/files: generate the clients from apps/files/openapi.json: the agent''s pydantic models (datamodel-code-generator, [tool.datamodel-codegen] in pyproject.toml) and the BFF''s types and zod schemas (@hey-api/openapi-ts, apps/files/clients)'
     cmds:
-      - '{{.PY}} scripts/generate_files_contract.py'
+      - '{{.PY}} scripts/generate/files_contract.py'
 
   files:clients:typescript:
     desc: 'apps/files: generate the BFF''s types and zod schemas (apps/workspace/bff/files-contract/) from apps/files/openapi.json'

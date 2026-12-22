@@ -1,5 +1,5 @@
 {
-  "$comment": "Source records to propose through the platform door (ADR-0174), generated from the repository record by scripts/source_record_payload.py; edit the record, not this file. One change request for the country: 1) platform-knowledge-citation-capture of each citation URL below, 2) records-propose with the records, each citation replaced by its capture and a quote from it, 3) platform-knowledge-source-test, 4) validate, submit, review, publish. Until a record with a lookup block is released for the country, a lookup reads the repository record and says so in its log.",
+  "$comment": "Source records to propose through the platform door (ADR-0174), generated from the repository record by scripts/reference-data/source_record_payload.py; edit the record, not this file. One change request for the country: 1) platform-knowledge-citation-capture of each citation URL below, 2) records-propose with the records, each citation replaced by its capture and a quote from it, 3) platform-knowledge-source-test, 4) validate, submit, review, publish. Until a record with a lookup block is released for the country, a lookup reads the repository record and says so in its log.",
   "countryId": "AT",
   "records": [
     {

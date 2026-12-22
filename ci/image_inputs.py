@@ -38,11 +38,11 @@ class Image:
 
 
 RELEASE_NOTES_CODE = (
-    "scripts/release_notes.py",
-    "scripts/release_notes_areas.py",
-    "scripts/release_notes_build.py",
-    "scripts/release_notes_rules.py",
-    "scripts/release_notes_translate.py",
+    "scripts/release_notes/cli.py",
+    "scripts/release_notes/areas.py",
+    "scripts/release_notes/build.py",
+    "scripts/release_notes/rules.py",
+    "scripts/release_notes/translate.py",
     "releasenotes/config.yaml",
 )
 RELEASE_NOTES_DATA = ("releasenotes/notes", "releasenotes/summaries.yaml", "releasenotes/translations")

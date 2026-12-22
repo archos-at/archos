@@ -1,5 +1,5 @@
 // AUTO-GENERATED from configs/subprocessors/*.yaml — do not edit; run
-// `.venv/bin/python scripts/generate_subprocessor_pages.py`. Strings may hold
+// `.venv/bin/python scripts/generate/subprocessor_pages.py`. Strings may hold
 // `{productName}`: read them through `withProductName`.
 import type { LegalTable } from '../types'
 

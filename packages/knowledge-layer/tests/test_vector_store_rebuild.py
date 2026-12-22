@@ -15,7 +15,7 @@ from knowledge_layer.vector_store import schema
 
 pytestmark = pytest.mark.usefixtures("few_payload_indexes")
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "qdrant_rebuild.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "maintenance" / "qdrant_rebuild.py"
 DIM = 8
 IDENTITY = {"embed_fingerprint": "fp-rebuild", "embed_model": "model-rebuild"}
 

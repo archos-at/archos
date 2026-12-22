@@ -55,7 +55,7 @@ hooks() {
   dir="$(hooks_dir)"
   mkdir -p "$dir"
   for name in "${hook_names[@]}"; do
-    cp "$root/scripts/git-hooks/$name" "$dir/$name"
+    cp "$root/scripts/checkout/git-hooks/$name" "$dir/$name"
     chmod +x "$dir/$name"
   done
 }
@@ -63,7 +63,7 @@ hooks() {
 check() {
   local whole=0 dir bin name
   if bin="$(venv_bin)"; then
-    PATH="$bin:$PATH" python "$root/scripts/venv_state.py" || whole=1
+    PATH="$bin:$PATH" python "$root/scripts/checkout/venv_state.py" || whole=1
     uv sync --project "$root" --check --frozen --group dev >/dev/null 2>&1 ||
       { say "$root/.venv is behind uv.lock"; whole=1; }
   else
@@ -76,7 +76,7 @@ check() {
   done
   [ -n "$(ls -A "$root/.claude/skills" 2>/dev/null)" ] || { say "no agent skills are installed"; whole=1; }
   for name in "${hook_names[@]}"; do
-    cmp -s "$root/scripts/git-hooks/$name" "$(hooks_dir)/$name" || { say "the $name git hook is missing or old"; whole=1; }
+    cmp -s "$root/scripts/checkout/git-hooks/$name" "$(hooks_dir)/$name" || { say "the $name git hook is missing or old"; whole=1; }
   done
   [ "$whole" -eq 0 ] || die "$root is not whole. Fix: task setup"
   say "$root is whole"

@@ -69,7 +69,7 @@ repository's `scripts/` (every `api` pod).
    ```
 
    To create them by hand (or on a collection the backend has not touched),
-   `scripts/qdrant_rename_payload_keys.py ... --apply` does it as its first
+   `scripts/maintenance/qdrant_rename_payload_keys.py ... --apply` does it as its first
    step; the REST equivalent per field is
    `q -X PUT -d '{"field_name":"project_facts.federal_state","field_schema":"keyword"}' "$P0/collections/piloti_office_v1/index?wait=true"`
    (`integer` for `project_facts.building_class` and `clause_depth`).
@@ -92,7 +92,7 @@ repository's `scripts/` (every `api` pod).
    tells you how many would change and which fields:
 
    ```bash
-   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all
+   kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rename_payload_keys.py all
    ```
 
    Expect `project_facts`, `clause_id`, `guideline` and `chunking` counts on the
@@ -106,7 +106,7 @@ repository's `scripts/` (every `api` pod).
    the next change to that project; rerun the step to catch it):
 
    ```bash
-   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all --apply
+   kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rename_payload_keys.py all --apply
    ```
 
    Per point it first SETS the English fields, then DELETES the German keys, in
@@ -118,7 +118,7 @@ repository's `scripts/` (every `api` pod).
    German `chunking` value:
 
    ```bash
-   kubectl -n grid exec deploy/api -- python scripts/qdrant_rename_payload_keys.py all --verify
+   kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rename_payload_keys.py all --verify
    ```
 
    Then compare the point counts with step 3 (equal), open one point
@@ -136,7 +136,7 @@ repository's `scripts/` (every `api` pod).
    wrapper in `vector_store/scope.py`; `_english_clause_keys` in `vector_store/payload.py`;
    the second branch of `_any` in `vector_store/boost.py`; `legacy_profile_token` in
    `profile_names.py`; `vector_store/legacy_rewrite.py`,
-   `scripts/qdrant_rename_payload_keys.py`, their tests
+   `scripts/maintenance/qdrant_rename_payload_keys.py`, their tests
    (`test_vector_store_legacy_payload.py`) and this runbook. The old payload indexes
    can then be dropped:
    `q -X DELETE "$P0/collections/piloti_office_v1/index/punkt_id"`, one per old key.

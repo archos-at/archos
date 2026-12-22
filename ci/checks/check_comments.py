@@ -16,8 +16,8 @@ import tree_sitter_javascript  # noqa: E402
 import tree_sitter_typescript  # noqa: E402
 import yaml  # noqa: E402
 from check_file_size import comment_lines  # noqa: E402
-from release_notes_areas import AREA_LINE  # noqa: E402
-from release_notes_areas import DATE_LINE  # noqa: E402
+from release_notes.areas import AREA_LINE  # noqa: E402
+from release_notes.areas import DATE_LINE  # noqa: E402
 from repo_files import repo_files  # noqa: E402
 from tree_sitter import Language  # noqa: E402
 from tree_sitter import Node  # noqa: E402
