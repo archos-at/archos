@@ -26,17 +26,21 @@ NOT_ANSWERED = "The person did not answer this question. Their next message foll
 
 FOLLOW_UP = "follow_up_after_unanswered"
 
+NEW_LEDGER: dict[str, Any] = {"retrieval_rounds": [], "research_truncated": None, "synthesis": None}
+
 
 @dataclass(frozen=True)
 class Reply:
     interaction_id: str
     text: str
+    typed: bool = False
 
 
 @dataclass(frozen=True)
 class TurnStart:
     graph_input: dict[str, Any] | Command
     extras: dict[str, Any] = field(default_factory=dict)
+    resumed: bool = False
 
 
 _REPLY: ContextVar[Reply | None] = ContextVar("interaction_reply", default=None)
@@ -50,7 +54,11 @@ def reset_reply(token: Token[Reply | None]) -> None:
     _REPLY.reset(token)
 
 
-def clicked_label(messages: Sequence[BaseMessage], reply: str) -> str | None:
+def answers_a_question() -> bool:
+    return _REPLY.get() is not None
+
+
+def answered_label(messages: Sequence[BaseMessage], reply: Reply) -> str | None:
     answered = {message.tool_call_id for message in messages if isinstance(message, ToolMessage)}
     asked = next(
         (
@@ -78,9 +86,10 @@ async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[B
     reply = _REPLY.get()
     answered = next((interrupt for interrupt in pending if reply and interrupt.id == reply.interaction_id), None)
     if answered is not None and reply is not None:
-        return TurnStart(Command(resume={answered.id: resume_value(answered, reply.text)}))
+        resume = {answered.id: resume_value(answered, reply)}
+        return TurnStart(Command(resume=resume, update=NEW_LEDGER), resumed=True)
     if not pending and reply is not None:
-        label = clicked_label(snapshot.values.get("messages") or (), reply.text) or reply.text
+        label = answered_label(snapshot.values.get("messages") or (), reply) or reply.text
         messages = [m.model_copy(update={"content": label}) if m.content == reply.text else m for m in messages]
     if not pending:
         return TurnStart({"messages": list(messages)})
@@ -88,7 +97,8 @@ async def turn_input(graph: Any, config: Mapping[str, Any], messages: Sequence[B
         message.model_copy(update={"id": f"after-unanswered:{pending[0].id}:{index}"})
         for index, message in enumerate(messages)
     ]
-    return TurnStart(Command(resume={interrupt.id: NOT_ANSWERED for interrupt in pending}), {FOLLOW_UP: follow_up})
+    unanswered = {interrupt.id: NOT_ANSWERED for interrupt in pending}
+    return TurnStart(Command(resume=unanswered, update=NEW_LEDGER), {FOLLOW_UP: follow_up})
 
 
 async def awaiting_input(graph: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -108,8 +118,9 @@ def open_question(interrupt: Interrupt) -> InteractionRequestValue:
     )
 
 
-def resume_value(interrupt: Interrupt, reply: str) -> str:
-    said = reply.strip()
+def resume_value(interrupt: Interrupt, reply: Reply) -> str:
+    said = reply.text.strip()
     options = open_question(interrupt).options
-    chosen = next((option for option in options if said.casefold() in {option.id, option.label.casefold()}), None)
-    return chosen.label if chosen is not None else said
+    clicked = None if reply.typed else next((option.label for option in options if option.id == said), None)
+    named = next((option.label for option in options if option.label.casefold() == said.casefold()), None)
+    return clicked or named or said

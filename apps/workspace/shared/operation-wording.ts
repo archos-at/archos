@@ -120,7 +120,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'document-copy-run-get': { step: 'documents', phrase: 'fileRunRead', card: null },
   'document-copy-run-resolve': { step: 'documents', phrase: 'nameConflicts', card: 'operation_proposal' },
   'document-copy-run-start': { step: 'documents', phrase: 'filesCopy', card: 'operation_proposal' },
-  'document-copy-run-undo': { step: 'documents', phrase: 'fileRunUndo', card: 'operation_proposal' },
+  'document-copy-run-undo': { step: 'documents', phrase: 'fileRunUndo', card: 'operation_proposal', destructive: true },
   'document-delete': { step: 'documents', phrase: 'documentDelete', card: 'operation_proposal', destructive: true },
   'document-download': { step: 'documents', phrase: 'documentLink', card: null },
   'document-file-get': { step: 'documents', phrase: 'documentRead', card: null },

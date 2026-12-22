@@ -95,14 +95,17 @@ function bulletBlock(value: unknown): string {
   return isLong(value) ? quoted(plain(value)) : `- ${plain(value)}`
 }
 
+export function sharedInLead({ section, shared }: Table): Section {
+  if (shared.length === 0 || section.lead === undefined) return section
+  const [named, ...header] = section.lead.split('\n')
+  return { ...section, lead: [`${named} ${sharedLine(shared)}`, ...header].join('\n') }
+}
+
 function listSection(title: string, values: readonly unknown[]): Section {
   const given = values.filter((value) => !isEmpty(value))
   const rows = recordsIn(given)
   if (rows.length < given.length) return { lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }
-  const { section, shared } = wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true })
-  if (shared.length === 0 || section.lead === undefined) return section
-  const [named, ...header] = section.lead.split('\n')
-  return { ...section, lead: [`${named} All rows: ${shared.join('; ')}.`, ...header].join('\n') }
+  return sharedInLead(wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true }))
 }
 
 function longText(value: unknown): string {

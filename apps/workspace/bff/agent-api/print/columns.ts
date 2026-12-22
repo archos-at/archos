@@ -1,9 +1,9 @@
 import { buildProjectBriefView } from '@/lib/project-profile/brief-view'
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
-import { type Row, day, isEmpty, oneLine, quotedWord } from './cell'
+import { type Row, day, isEmpty, oneLine, plain, quotedWord } from './cell'
 import type { Section } from './page'
-import { moreFollow, words } from './shape'
+import { moreFollow, sharedInLead, words } from './shape'
 import { type Column, recordsIn, table } from './table'
 
 export interface Layout {
@@ -307,6 +307,23 @@ const recentColumns = [
   column('type', 'contentType'),
 ]
 
+function titled(rows: readonly Row[], columns: readonly Column[], title: string): Section {
+  return sharedInLead(table(rows, columns, `${title} (${rows.length}):`))
+}
+
+function unconfirmedValues(profile: Row): string[] {
+  if (!isRecord(profile.assumptions)) return []
+  return Object.entries(profile.assumptions).flatMap(([key, held]) =>
+    isRecord(held) && !isEmpty(held.value) ? [`${words(key)} ${oneLine(plain(held.value))}`] : [],
+  )
+}
+
+function courseOf(lifecycle: unknown): string[] {
+  if (!isRecord(lifecycle)) return []
+  const { outcome, startedOn, endedOn } = lifecycle
+  return Object.entries({ outcome, started: startedOn, ended: endedOn }).flatMap(([name, value]) => (isEmpty(value) ? [] : [`${name} ${plain(value)}`]))
+}
+
 const overview: Chosen = (body) => {
   const profile = body.profile
   const display = body.profileDisplay
@@ -323,7 +340,9 @@ const overview: Chosen = (body) => {
         }))
       : stored.map((fact) => ({ label: fact.label, value: fact.value, source: '–' }))
   const facts: string[] = []
-  if (typeof body.status === 'string') facts.push(`Status: ${body.status}.`)
+  if (typeof body.status === 'string') facts.push(`Status: ${[body.status, ...courseOf(body.lifecycle)].join(', ')}.`)
+  const unconfirmed = unconfirmedValues(profile)
+  if (unconfirmed.length > 0) facts.push(`Waiting for confirmation: ${unconfirmed.join('; ')}.`)
   const count = typeof body.documentCount === 'number' ? body.documentCount : undefined
   if (count !== undefined) {
     const size = typeof body.totalFileSize === 'number' ? `, ${byteSize(body.totalFileSize)}` : ''
@@ -336,7 +355,7 @@ const overview: Chosen = (body) => {
     : []
   if (missing.length > 0) facts.push(`Missing info: ${missing.map(oneLine).join('; ')}.`)
   const recent = recordsIn(body.recentDocuments)
-  const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
+  const sections: Section[] = recent.length > 0 ? [titled(recent, recentColumns, 'Recent documents')] : []
   return {
     noun: 'key facts',
     rows,
@@ -350,9 +369,10 @@ const overview: Chosen = (body) => {
 function outcomeText(label: string, value: unknown): string | null {
   if (!isRecord(value)) return null
   const missing = Array.isArray(value.missing) ? value.missing.map(String) : []
+  const possible = Array.isArray(value.possible) ? value.possible.map(String) : []
   const grade = value.value === null || value.value === undefined ? 'undetermined' : `class ${String(value.value)}`
   const kind = value.highRise === true ? ' (high-rise)' : value.applicable === false ? ' (not applicable)' : ''
-  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}.`
+  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}${possible.length > 0 ? `; possible ${possible.join(', ')}` : ''}.`
 }
 
 const CONTESTED_COLUMNS = [
@@ -384,6 +404,7 @@ const classification: Chosen = (body) => {
   if (!('planned' in body) || !('requests' in body) || !('classification' in body)) return null
   const status = String(body.status ?? 'evaluated')
   const facts: string[] = []
+  if (isRecord(body.gate) && typeof body.gate.reason === 'string') facts.push(`Why: ${oneLine(body.gate.reason)}`)
   const planned = outcomeText('Planned', body.planned)
   if (planned) facts.push(planned)
   const existing = outcomeText('Existing', body.existing)
@@ -415,7 +436,7 @@ const classification: Chosen = (body) => {
   const sections: Section[] = []
   if (requests.length > 0) {
     sections.push(
-      table(
+      titled(
         requests.map((request) => ({
           missing: Array.isArray(request.factKeys) ? request.factKeys.join(', ') : '',
           document: request.document,
@@ -426,12 +447,12 @@ const classification: Chosen = (body) => {
             .join('; '),
         })),
         REQUEST_COLUMNS,
-        `Requests (${requests.length}):`
-      ).section
+        'Requests'
+      )
     )
   }
-  if (contestedRows.length > 0) sections.push(table(contestedRows, CONTESTED_COLUMNS, `Contested inputs (${contestedRows.length}):`).section)
-  if (variants.length > 0) sections.push(table(variants, VARIANT_COLUMNS, `Document variants (${variants.length}):`).section)
+  if (contestedRows.length > 0) sections.push(titled(contestedRows, CONTESTED_COLUMNS, 'Contested inputs'))
+  if (variants.length > 0) sections.push(titled(variants, VARIANT_COLUMNS, 'Document variants'))
   return {
     noun: 'classification inputs',
     rows: [],

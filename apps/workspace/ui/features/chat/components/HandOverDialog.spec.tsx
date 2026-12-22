@@ -47,6 +47,46 @@ describe('handing an answer over', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['2026-12-24', '2026-12-24', '2026-12-24', '12/24/2026'],
+    ['24.12.2026', '24.12.2026', '2026-12-24', '12/24/2026'],
+    ['24.12.', '24.12.', '2026-12-24', '12/24/2026'],
+    ['12/24', '12/24/', '2026-12-24', '12/24/2026'],
+  ])('takes %s as it was typed and sends it', async (typed, kept, dueOn, shown) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00') })
+    try {
+      fetchMock.mockImplementation(async (_path: string, init?: RequestInit) => (init?.method === 'POST' ? reply({ issue: ISSUE }, 201) : reply(PEOPLE)))
+      const onClose = vi.fn()
+      const user = userEvent.setup()
+      render(<HandOverDialog from={FROM} onClose={onClose} />)
+      const field = screen.getByTestId('issue-due')
+      await user.type(field, typed)
+      expect(field).toHaveValue(kept)
+      await user.tab()
+      expect(field).toHaveValue(shown)
+      await user.click(screen.getByTestId('hand-over-submit'))
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+      const [, init] = fetchMock.mock.calls.find(([, sent]) => sent?.method === 'POST') ?? []
+      expect(JSON.parse(String(init.body))).toMatchObject({ dueOn })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a dot date that does not exist as typed, says so and stays open', async () => {
+    fetchMock.mockImplementation(async () => reply(PEOPLE))
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<HandOverDialog from={FROM} onClose={onClose} />)
+    const field = screen.getByTestId('issue-due')
+    await user.type(field, '31.02.2027')
+    expect(field).toHaveValue('31.02.2027')
+    await user.click(screen.getByTestId('hand-over-submit'))
+    expect(await screen.findByTestId('issue-due-error')).toHaveTextContent('There is no 31.02.2027.')
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('gives the keyboard back to the press that opened it', async () => {
     fetchMock.mockImplementation(async () => reply(PEOPLE))
     function Answer() {

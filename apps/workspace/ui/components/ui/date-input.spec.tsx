@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 
-import { I18nProvider } from '@/i18n'
+import { I18nProvider, type Locale } from '@/i18n'
 import { render, screen } from '@/test-utils'
 import { DateInput, datePattern, everyFieldReads, formatDateValue, maskDateDraft, readDateText } from './date-input'
 
@@ -137,5 +137,40 @@ describe('DateInput', () => {
     const field = screen.getByRole('textbox', { name: 'Bis' })
     await userEvent.type(field, '14.10.2026')
     expect(field).toHaveValue('14.10.2026')
+  })
+
+  it.each([
+    ['2026-12-24', 'en', { day: '2026-12-24' }],
+    ['24.12.2026', 'en', { day: '2026-12-24' }],
+    ['24.12.', 'en', { day: '2026-12-24' }],
+    ['24.12.26', 'en', { day: '2026-12-24' }],
+    ['31.02.2027', 'en', { problem: 'noSuchDay' }],
+    ['12/24', 'en', { day: '2026-12-24' }],
+    ['02/31/2027', 'en', { problem: 'noSuchDay' }],
+    ['2026-12-24', 'de', { day: '2026-12-24' }],
+  ])('reads %s in %s by the way it is written', (typed, locale, reading) => {
+    expect(read(typed, locale)).toEqual(reading)
+  })
+
+  it.each<[string, Locale]>([
+    ['2026-12-24', 'en'],
+    ['24.12.2026', 'en'],
+    ['24.12.', 'en'],
+    ['31.02.2027', 'en'],
+    ['2026-12-24', 'de'],
+    ['24/12/2026', 'de'],
+  ])('lays no separator of its own over the one the reader types in %s (%s)', async (typed, locale) => {
+    render(<I18nProvider initialLocale={locale} fixedLocale><DateInput value="" onChange={vi.fn()} aria-label="Due" /></I18nProvider>)
+    const field = screen.getByRole('textbox', { name: 'Due' })
+    await userEvent.type(field, typed)
+    expect(field).toHaveValue(typed)
+  })
+
+  it('still puts the locale separator in while only digits are typed', () => {
+    const en = datePattern('en')
+    expect(maskDateDraft('1', '12', en)).toBe('12/')
+    expect(maskDateDraft('12/', '12/.', en)).toBe('12.')
+    expect(maskDateDraft('20/26/', '20/26/-', en)).toBe('2026-')
+    expect(maskDateDraft('24.1', '24.12', en)).toBe('24.12')
   })
 })

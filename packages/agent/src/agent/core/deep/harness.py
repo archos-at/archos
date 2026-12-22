@@ -24,6 +24,7 @@ from agent.citations.passage_ids import passage_ids_in
 from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
 from agent.citations.session import get_session_registry
+from agent.citations.session import record_turn_capture
 from agent.citations.session import reset_session_registry
 from agent.common import LLMProvider
 from agent.common import LLMRole
@@ -54,6 +55,7 @@ from agent.common.wire_v2 import EventBody
 from agent.core.answer_check import PendingCheck
 from agent.core.answer_check import turn_check
 from agent.core.answer_pipeline import answer_index
+from agent.core.answer_pipeline import this_turn
 from agent.core.live_answer import LiveAnswer
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
@@ -334,6 +336,8 @@ class DeepChatHarness:
             "recursion_limit": RECURSION_LIMIT,
         }
         start = await turn_input(self.graph, config, opening)
+        if start.resumed:
+            _capture_what_was_read(await self.history(context.thread_id))
         if start.extras:
             context = dataclasses.replace(context, extras={**context.extras, **start.extras})
         relay = MessagesAnswerRelay.for_turn(_live)
@@ -387,6 +391,15 @@ def _stable_prefix(static_prompt: str, conversation_id: str) -> Iterator[None]:
         yield
     finally:
         end_stable_prefix(token)
+
+
+def _capture_what_was_read(messages: Sequence[BaseMessage]) -> None:
+    registry = get_session_registry()
+    if registry is None:
+        return
+    read = [content_to_text(message.content) for message in this_turn(messages) if isinstance(message, ToolMessage)]
+    ids = dict.fromkeys(passage_id for text in read for passage_id in passage_ids_in(text))
+    record_turn_capture([passage.entry for passage_id in ids if (passage := registry.passage(passage_id))])
 
 
 @contextlib.contextmanager
