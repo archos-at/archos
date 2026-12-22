@@ -26,8 +26,8 @@ export function ProjectStanding({ standing }: { standing: Standing }): JSX.Eleme
     <nav aria-label={t('standing.label')} className="flex flex-wrap justify-center gap-2" data-testid="project-standing">
       {newDocuments.length > 0 && <NewDocuments projectId={projectId} documents={newDocuments} more={moreNew} />}
       {yourPoints > 0 && (
-        <Button asChild variant="secondary" size="sm">
-          <Link href={openPoints} data-testid="standing-points" data-attr="standing-points">
+        <Button asChild variant="secondary" size="sm" data-attr="project-start-points-open">
+          <Link href={openPoints} data-testid="standing-points">
             {yourPoints === 1 ? t('standing.onePoint') : t('standing.points', { count: yourPoints })}
           </Link>
         </Button>
@@ -49,8 +49,8 @@ function NewDocuments({
   const [only] = documents
   if (documents.length === 1 && only && !more) {
     return (
-      <Button asChild variant="secondary" size="sm">
-        <Link href={documentFilesHref(projectId, only.id)} title={only.name} data-testid="standing-documents" data-attr="standing-documents">
+      <Button asChild variant="secondary" size="sm" data-attr="project-start-documents-open">
+        <Link href={documentFilesHref(projectId, only.id)} title={only.name} data-testid="standing-documents">
           {t('standing.oneDocument')}
         </Link>
       </Button>
@@ -59,7 +59,7 @@ function NewDocuments({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" size="sm" data-testid="standing-documents" data-attr="standing-documents">
+        <Button variant="secondary" size="sm" data-testid="standing-documents" data-attr="project-start-documents-open">
           {t('standing.documents', { count: more ? `${documents.length}+` : documents.length })}
           <ChevronDown aria-hidden />
         </Button>

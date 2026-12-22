@@ -162,13 +162,13 @@ describe('MainLayout', () => {
     chatStoreOverrides = { currentConversation: { id: 'session-1', title: '', messages: [] } }
 
     render(
-      <ChatArrivalProvider value={{ standing: <a href="/new">2 new documents</a> }}>
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
         <MainLayout isAuthenticated={true} />
       </ChatArrivalProvider>
     )
 
-    const link = screen.getByRole('link', { name: '2 new documents' })
-    expect(screen.getByTestId('input-area').compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const shortcut = screen.getByRole('button', { name: '2 new documents' })
+    expect(screen.getByTestId('input-area').compareDocumentPosition(shortcut)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   test('a chat with messages shows none of it', () => {
@@ -177,12 +177,12 @@ describe('MainLayout', () => {
     }
 
     render(
-      <ChatArrivalProvider value={{ standing: <a href="/new">2 new documents</a> }}>
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
         <MainLayout isAuthenticated={true} />
       </ChatArrivalProvider>
     )
 
-    expect(screen.queryByRole('link', { name: '2 new documents' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '2 new documents' })).toBeNull()
   })
 
   test('keeps the new session action available while an answer is still being written', () => {
