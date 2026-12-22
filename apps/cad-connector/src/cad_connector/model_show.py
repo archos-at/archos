@@ -29,16 +29,24 @@ class Seen:
 
 
 async def show(instance: Instance, wanted: ShowInput) -> dict:
+    await _calmly(instance.sight.release(instance))
     if wanted.mode == "clear":
         await _highlight(instance, {})
+        await _calmly(instance.sight.give_back(StoryView(instance)))
         await _calmly(instance.camera.give_back(instance.archicad))
         return {"shown": 0, "notFound": []}
     colors, missing = await _colored_elements(instance, wanted.groups)
     if not colors:
         await _mark(instance, wanted, {})
         return {"shown": 0, "notFound": missing}
-    stories = {one.guid: one.story for one in await read_rows(instance, list(colors))}
+    rows = await read_rows(instance, list(colors))
+    stories = {one.guid: one.story for one in rows}
+    await instance.sight.leave(StoryView(instance))
     seen = await _bring_into_view(instance, wanted, stories, colors)
+    await instance.sight.arrive(StoryView(instance))
+    if wanted.mode == "highlight" and seen.window == "plan":
+        rooms = [one.guid for one in rows if one.type == "Zone" and one.guid in seen.visible]
+        await _calmly(instance.sight.select(instance, rooms))
     refused = await _mark(instance, wanted, colors) if seen.visible and wanted.mode == "select" else []
     if not seen.visible:
         await _mark(instance, wanted, {})

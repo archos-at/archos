@@ -58,6 +58,7 @@ TAPIR: dict[str, Handler] = {
     "GetSelectedElements": viewing.selected_elements,
     "GetStories": reading.stories,
     "GetTypedPropertyValuesOfElements": reading.typed_property_values,
+    "GetView2DTransformations": viewing.plan_views,
     "HighlightElements": viewing.highlight,
     "IFCFileOperation": viewing.ifc_file,
     "ModifyAssociativeDimensions": drawing.modify_dimensions,

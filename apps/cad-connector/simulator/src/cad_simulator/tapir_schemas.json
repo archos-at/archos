@@ -2605,6 +2605,37 @@
     ]
    }
   },
+  "GetView2DTransformations": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "navigatorItemIds": {
+      "$ref": "#/NavigatorItemIds"
+     },
+     "databases": {
+      "$ref": "#/Databases"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "transformations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ViewTransformationsOrError"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "transformations"
+    ]
+   }
+  },
   "HighlightElements": {
    "since": 25,
    "input": {
@@ -18231,6 +18262,33 @@
    "enum": [
     "3DWindow",
     "RenderingWindow"
+   ]
+  },
+  "ViewTransformations": {
+   "type": "object",
+   "properties": {
+    "zoom": {
+     "$ref": "#/Zoom"
+    },
+    "rotation": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "zoom",
+    "rotation"
+   ]
+  },
+  "ViewTransformationsOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/ViewTransformations"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
    ]
   },
   "WallDetails": {

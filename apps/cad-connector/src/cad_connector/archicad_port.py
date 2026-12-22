@@ -74,6 +74,15 @@ def standing_back_until(nobody_asks: asyncio.Event) -> Iterator[OwnTurn]:
         own_turn.reset(before)
 
 
+@contextmanager
+def holding_what_others_need() -> Iterator[None]:
+    before = own_turn.set(None)
+    try:
+        yield
+    finally:
+        own_turn.reset(before)
+
+
 @dataclass
 class HeldUp:
     waiting: Waiting

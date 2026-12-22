@@ -17,6 +17,7 @@ SUCCESS = {"success": True}
 WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51D2-4C8B-9C55-0A7B9F0D2E11"}
 REFUSED_COMMAND = -2130312312
 NOT_IN_3D = ("Label", "Dimension", "Hatch", "Text", "Zone")
+WHOLE_PLAN = {"xMin": -20.0, "yMin": -20.0, "xMax": 60.0, "yMax": 40.0}
 
 
 def _failure(message: str, code: int = BAD_PARAMETERS) -> dict:
@@ -72,6 +73,10 @@ def set_zoom(archicad: Archicad, given: dict) -> dict:
         return _failure("The zoom of a 3D window cannot be set.")
     archicad.plan_area = given["zoomBox"]
     return SUCCESS
+
+
+def plan_views(archicad: Archicad, given: dict) -> dict:
+    return {"transformations": [{"zoom": archicad.plan_area or WHOLE_PLAN, "rotation": 0}]}
 
 
 def projection(archicad: Archicad, given: dict) -> dict:

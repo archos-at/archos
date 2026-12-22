@@ -62,6 +62,27 @@ def test_what_3d_does_not_show_is_shown_on_the_story_with_the_most_of_it(office)
     assert view(office) == ("FloorPlan", 1)
 
 
+def test_a_room_is_also_selected_and_the_persons_own_view_and_selection_come_back(office):
+    zones = of_kind(office, 1, kind="Zone")
+    area = office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    assert shown(office, zones) == (2, "plan", True)
+    assert set(office.archicad.selection) == set(zones)
+    assert office.archicad.plan_area != area
+    office.workspace.result("show", {"mode": "clear"})
+    assert (view(office), office.archicad.plan_area) == (("FloorPlan", 0), area)
+    assert office.archicad.selection == ()
+
+
+def test_what_the_person_selected_stays_and_so_does_the_view_they_moved_to(office):
+    walls, zones = of_kind(office, 0), of_kind(office, 1, kind="Zone")
+    office.archicad.person_selects(*walls)
+    assert shown(office, zones) == (2, "plan", True)
+    assert set(office.archicad.selection) == set(walls)
+    office.archicad.active_story = 2
+    office.workspace.result("show", {"mode": "clear"})
+    assert view(office) == ("FloorPlan", 2)
+
+
 def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
     zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
     found = office.workspace.result("show", {"groups": [{"guids": zones}]})

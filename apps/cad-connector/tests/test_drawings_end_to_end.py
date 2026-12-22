@@ -58,6 +58,7 @@ def drawn(shared_office):
     archicad = shared_office.archicad
     before = archicad.elements, archicad.layouts, list(archicad.undo_steps), archicad.window
     archicad.window = "FloorPlan"
+    archicad.commands_run.clear()
     yield DrawnOffice(shared_office, draw_ground_floor(archicad))
     archicad.elements, archicad.layouts, archicad.undo_steps, archicad.window = before
 

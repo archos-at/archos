@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from cad_connector.archicad_port import ArchicadPort, standing_back_until
+from cad_connector.archicad_port import ArchicadPort, holding_what_others_need, standing_back_until
 from cad_connector.official_server import ToolAnswer
 
 PORT = ArchicadPort(19723, 28, server=None)
@@ -50,3 +50,16 @@ def test_work_nobody_waits_for_lets_the_questions_of_a_person_go_first():
         return said
 
     assert asyncio.run(told()) == ["elements_highlight_elements", "elements_get_stories"]
+
+
+def test_what_others_wait_for_is_finished_even_in_the_background():
+    async def finishes() -> dict:
+        async def answer(command, params, page_token, seconds):
+            return ToolAnswer({"done": True}, ())
+
+        port = ArchicadPort(19723, 28, server=None)
+        port._send_once = answer
+        with standing_back_until(asyncio.Event()), holding_what_others_need():
+            return await asyncio.wait_for(port.call("elements_get_stories"), 5)
+
+    assert asyncio.run(finishes()) == {"done": True}

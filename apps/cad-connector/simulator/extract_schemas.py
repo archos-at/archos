@@ -56,6 +56,7 @@ COMMANDS = (
     "GetStories",
     "GetSurfaces",
     "GetTypedPropertyValuesOfElements",
+    "GetView2DTransformations",
     "HighlightElements",
     "IFCFileOperation",
     "ModifyAssociativeDimensions",

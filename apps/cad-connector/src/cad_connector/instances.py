@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import uuid4
 
-from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
+from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort, holding_what_others_need
 from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
 from cad_connector.camera import PersonsCamera
 from cad_connector.composite_builds import CompositeBuild
 from cad_connector.model_copy import ModelCopy
+from cad_connector.persons_sight import PersonsSight
 from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
 from cad_connector.seen_previews import SeenPreviews
 from cad_connector.story_elements import StoryElements
@@ -100,6 +101,7 @@ class Instance:
     previews: SeenPreviews = field(default_factory=SeenPreviews)
     copy: ModelCopy | None = None
     camera: PersonsCamera = field(default_factory=PersonsCamera)
+    sight: PersonsSight = field(default_factory=PersonsSight)
     catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property
@@ -128,12 +130,16 @@ class Instance:
 
     async def catalogue(self, newer_than: float = 0.0) -> PropertyCatalogue:
         async with self.catalogue_reading:
-            cached = self.catalogue_cache
-            if cached is None or cached.read_at <= newer_than or not cached.is_fresh(cached.revision):
-                found = await read_catalogue(self.archicad)
-                cached = Cached(with_attributes(found, await self._settable_attributes()), self.revision)
-                self.catalogue_cache = cached
-            return cached.value
+            with holding_what_others_need():
+                return await self._read_catalogue(newer_than)
+
+    async def _read_catalogue(self, newer_than: float) -> PropertyCatalogue:
+        cached = self.catalogue_cache
+        if cached is None or cached.read_at <= newer_than or not cached.is_fresh(cached.revision):
+            found = await read_catalogue(self.archicad)
+            cached = Cached(with_attributes(found, await self._settable_attributes()), self.revision)
+            self.catalogue_cache = cached
+        return cached.value
 
     async def attributes(self, kind: str, renewed: bool = False) -> AttributeList:
         cached = self.attribute_caches.get(kind)
