@@ -57,7 +57,7 @@ resolve_bombadil() {
 
 resolve_chrome() {
   if [ -n "${CHROME:-}" ]; then echo "$CHROME"; return; fi
-  node "$HERE/../chromium.mjs" || command -v google-chrome || command -v chromium
+  node "$HERE/../browser/chromium.mjs" || command -v google-chrome || command -v chromium
 }
 
 path=${1:-}
