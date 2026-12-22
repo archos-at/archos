@@ -3,7 +3,6 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
