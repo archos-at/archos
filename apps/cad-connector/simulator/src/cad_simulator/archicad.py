@@ -85,6 +85,7 @@ class Archicad:
     undo_steps: list[UndoStep] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
+    restless: set[str] = field(default_factory=set)
     zoomed_to: tuple[str, ...] = ()
     checks_schemas: bool = True
     demo_mode: bool = False

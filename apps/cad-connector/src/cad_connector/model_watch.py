@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from cad_connector.archicad_port import ArchicadPort, ConnectionLost, WrongMoment
 from cad_connector.bridge import Bridge
+from cad_connector.element_changes import ElementChanges
 from cad_connector.instances import Instance, OpenInstances, ProjectSwitched
 from cad_connector.official_server import ServerGone, ToolRefused
 from cad_connector.wire import CallFailed, Problem, Waiting
@@ -13,55 +14,10 @@ log = logging.getLogger(__name__)
 DISCOVERY_SECONDS = 5.0
 SELECTION_SECONDS = 0.4
 PROJECT_SECONDS = 2.0
-REVISION_SECONDS = 3.0
 RESTART_SECONDS = 5.0
 BLOCKED_LOOK_SECONDS = 1.0
 PROBLEM_SECONDS = 0.5
-IDLE_SHARE = 20
 BRIDGE_PROBLEM = Problem(reason="bridge_failed", message="The connector's part that talks to Archicad does not start.")
-
-
-@dataclass
-class Revisions:
-    state_id: dict | None = None
-    next_at: float | None = None
-
-    async def look(self, instance: Instance) -> bool:
-        started = time.monotonic()
-        if self.next_at is not None and started < self.next_at:
-            return False
-        known = instance.revision_known
-        try:
-            moved = await self._moved(instance)
-        except CallFailed as error:
-            if error.code != "archicad":
-                raise
-            self.state_id, instance.revision_known, moved = None, False, known
-        finally:
-            self.next_at = time.monotonic() + max(REVISION_SECONDS, IDLE_SHARE * (time.monotonic() - started))
-        return moved
-
-    async def _moved(self, instance: Instance) -> bool:
-        archicad = instance.archicad
-        if self.state_id is None:
-            self.state_id = (await archicad.call("elements_capture_element_state", {}))["stateId"]
-            instance.revision_known = True
-            instance.changes_unknown()
-            return True
-        changes = await archicad.call("elements_get_element_changes_since", {"stateId": self.state_id})
-        if not any(changes[name] for name in ("newElements", "modifiedElements", "deletedElements")):
-            return False
-        before, now = self.state_id, (await archicad.call("elements_capture_element_state", {}))["stateId"]
-        between = {"stateId": before, "toStateId": now}
-        changes = await archicad.call("elements_get_element_changes_since", between)
-        self.state_id = now
-        await archicad.call("elements_release_element_state", {"stateId": before})
-        instance.changed(_guids(changes, "newElements", "modifiedElements"), _guids(changes, "deletedElements"))
-        return True
-
-
-def _guids(changes: dict, *names: str) -> list[str]:
-    return [one["elementId"]["guid"].upper() for name in names for one in changes[name]]
 
 
 @dataclass
@@ -131,7 +87,7 @@ class ModelWatch:
                 self.watchers[name] = asyncio.create_task(self._watch(instance))
 
     async def _watch(self, instance: Instance) -> None:
-        revisions, project_at = Revisions(), 0.0
+        changes, project_at = ElementChanges(), 0.0
         while True:
             started = time.monotonic()
             try:
@@ -139,7 +95,7 @@ class ModelWatch:
                     await instance.confirm_project()
                     project_at = started + PROJECT_SECONDS
                 await self._look_at_selection(instance)
-                if await revisions.look(instance):
+                if await changes.look(instance):
                     self.news.set()
                 if instance.catalogue_cache is None:
                     await instance.catalogue()

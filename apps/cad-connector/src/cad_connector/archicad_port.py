@@ -67,6 +67,8 @@ class ArchicadPort:
     change_left: Callable[[], float] | None = None
     held_up: dict[object, HeldUp] = field(default_factory=dict)
     seconds_held_up: float = 0.0
+    seconds_answering: float = 0.0
+    longest_answer: float = 0.0
 
     @property
     def blocked(self) -> bool:
@@ -167,8 +169,9 @@ class ArchicadPort:
             exchange.exception()
 
     async def _exchange(self, command: str, arguments: dict) -> ToolAnswer:
+        server = await self._running_server()
+        started = time.monotonic()
         try:
-            server = await self.server()
             answer = await server.call_tool("archicad_call_tool", {"name": command, "arguments": arguments})
             while answer.content.get("status") == RUNNING and "jobHandle" in answer.content:
                 answer = await self._finished_job(server, answer.content["jobHandle"])
@@ -176,7 +179,17 @@ class ArchicadPort:
             raise self._failure(command, str(error)) from error
         except ServerGone as error:
             raise ConnectionLost from error
+        finally:
+            took = time.monotonic() - started
+            self.seconds_answering += took
+            self.longest_answer = max(self.longest_answer, took)
         return answer
+
+    async def _running_server(self) -> OfficialServer:
+        try:
+            return await self.server()
+        except ServerGone as error:
+            raise ConnectionLost from error
 
     async def _finished_job(self, server: OfficialServer, handle: str) -> ToolAnswer:
         answer = await server.call_tool("archicad_get_job", {"job_handle": handle})

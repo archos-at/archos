@@ -7,6 +7,7 @@ from cad_simulator.building import FIRST_DOOR, apartment_building
 from cad_simulator.ifc_export import FIRE_RATING
 
 pytestmark = pytest.mark.e2e
+LARGE_MODEL_SECONDS = 120
 
 
 def of_kind(elements: dict, kind: str) -> dict:
@@ -117,7 +118,9 @@ def test_the_last_state_is_told_when_the_program_closes(office):
 def test_no_name_or_value_of_the_model_is_logged(office):
     office.workspace.share()
     office.workspace.wait_for_state()
+    ends = time.monotonic() + 15
     while "The state of a model reached its project" not in office.connector.log():
+        assert time.monotonic() < ends, office.connector.log()
         time.sleep(0.2)
     log = office.connector.log()
     assert not any(word in log for word in ("Lindengasse", "Schlafzimmer", "REI 60", FIRST_DOOR))
@@ -128,9 +131,10 @@ def test_a_large_model_arrives_in_slices_and_nobody_waits_for_them(office):
         office.archicad.elements = apartment_building(700)
     office.workspace.share()
     office.workspace.wait_for(lambda request: office.workspace.pieces)
-    waits = []
+    waits, ends = [], time.monotonic() + LARGE_MODEL_SECONDS
     while not office.workspace.states:
         started = time.monotonic()
+        assert started < ends, f"{len(office.workspace.pieces)} of {len(office.archicad.elements)} elements arrived"
         office.workspace.result("elements", {"types": ["Door"], "limit": 5})
         waits.append(time.monotonic() - started)
         time.sleep(2)

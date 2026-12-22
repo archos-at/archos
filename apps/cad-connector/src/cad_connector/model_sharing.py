@@ -22,10 +22,10 @@ if TYPE_CHECKING:
     from cad_connector.session import Session
 
 log = logging.getLogger(__name__)
-LOOK_SECONDS = 0.5
+LOOK_SECONDS, IDLE_SECONDS = 0.1, 0.5
 REST_SHARE = 2.0
-SLICE_SECONDS = 1.0
-FIRST_SLICE, MOST_AT_ONCE = 8, 60
+BLOCKED_SECONDS = 0.25
+FIRST_SLICE, MOST_AT_ONCE = 8, 40
 SENT_AT_ONCE = 2_000_000
 PIECE_BYTES = 8_000_000
 REFUSED_SECONDS = 600.0
@@ -94,11 +94,12 @@ class ModelSharing:
         one.instance.forget_copy()
 
     async def _look_after(self, one: Following) -> None:
-        started = time.monotonic()
+        archicad = one.instance.archicad
+        kept_busy = archicad.seconds_answering
         try:
             await self._step(one)
             one.failures = 0
-            one.next_at = time.monotonic() + REST_SHARE * (time.monotonic() - started)
+            one.next_at = time.monotonic() + (REST_SHARE * (archicad.seconds_answering - kept_busy) or IDLE_SECONDS)
         except (ProjectSwitched, ConnectionLost):
             self.session.watch.look_again.set()
         except Rejected as error:
@@ -140,13 +141,12 @@ class ModelSharing:
     async def _read_slice(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy
         guids = list(copy.to_read)[: one.at_once]
-        started = time.monotonic()
+        instance.archicad.longest_answer = 0.0
         rows = await read_rows(instance, guids)
         there = [row for row in rows if row.type in (*BUILT, *FURNISHED)]
         pieces = await read_pieces(instance, there) if there else []
         await instance.confirm_project()
-        took = time.monotonic() - started
-        one.at_once = _next_slice(one.at_once, took)
+        one.at_once = _next_slice(one.at_once, instance.archicad.longest_answer)
         copy.remove(set(guids) - {row.guid for row in there}, copy.changed_at)
         for piece in pieces:
             copy.keep(one.outbox.put(piece))
@@ -214,10 +214,10 @@ class ModelSharing:
         return self.session.token
 
 
-def _next_slice(size: int, took: float) -> int:
-    if took > SLICE_SECONDS:
-        return max(1, size // 2)
-    return min(MOST_AT_ONCE, size + max(1, size // 2)) if took < SLICE_SECONDS / 2 else size
+def _next_slice(size: int, blocked: float) -> int:
+    """As many as Archicad answers for before the person at it notices, by the slowest answer to the last ones."""
+    fits = int(size * BLOCKED_SECONDS / max(blocked, 0.001))
+    return max(1, min(MOST_AT_ONCE, max(size // 2, min(fits, size + size // 2 + 1))))
 
 
 def _saved_at(location: str | None) -> float | None:
