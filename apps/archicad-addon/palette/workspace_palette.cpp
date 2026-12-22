@@ -238,7 +238,7 @@ void WorkspacePalette::openWorkspace ()
 {
     page.opening ();
     project.shown (currentProject ());
-    browser.LoadURL (uniText (startAddress (context.installation.origin)));
+    browser.LoadURL (uniText (startAddress (context.installation.origin, context.language)));
 }
 
 void WorkspacePalette::followProject (ProjectWatch::Event event)
