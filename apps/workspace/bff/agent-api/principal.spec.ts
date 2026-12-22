@@ -7,10 +7,10 @@ import { decisionOf, signDecision } from '@/lib/conversation-context/wire'
 import { SignJWT, createLocalJWKSet, errors as joseErrors, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 
-import { resolveMemberSession, resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolveMemberSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { MEMBERSHIP_TTL_MS } from '@/lib/authz/project-membership'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.stubEnv('MCP_FORMER_ORIGINS', undefined)
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(resolveMemberSession).mockResolvedValue(session)
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
 })
 
@@ -380,8 +380,13 @@ describe('The in-product agent (internal token and envelope)', () => {
     expect(response.status).toBe(401)
   })
 
+  it('resolves nobody while the membership cannot be read', async () => {
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+    await expect(resolvePrincipal(inProduct(envelope()), { jwks })).rejects.toThrow('WorkOS 503')
+  })
+
   it('refuses an envelope whose person has left', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
     const { response } = challengeOf(await resolvePrincipal(inProduct(envelope()), { jwks }))
     expect(response.status).toBe(403)
   })

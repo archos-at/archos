@@ -1,7 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { lookupSubjectMembership, resolveSubjectMembership } from '@/lib/authz/project-membership'
-import { rolePermissions } from '@/lib/authz/org-role-permissions'
+import { lookupRolePermissions, rolePermissions } from '@/lib/authz/org-role-permissions'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
 import { resolvePerson } from './person'
 
@@ -18,7 +18,7 @@ export async function resolvePinnedRequesterSession(requester: PinnedRequester):
 
 export async function resolveMemberSession(requester: PinnedRequester): Promise<AuthorizedSession | null> {
   const membership = await resolveSubjectMembership(requester.organizationId, requester.userId)
-  return sessionFor(requester, membership)
+  return sessionFor(requester, membership, rolePermissions)
 }
 
 export const MEMBERSHIP_RETRY_MS = 2_000
@@ -38,20 +38,21 @@ export async function resolvePinnedRequesterSessionStrict(
   requester: PinnedRequester,
 ): Promise<AuthorizedSession | null> {
   const membership = await lookupSubjectMembership(requester.organizationId, requester.userId)
-  const session = await sessionFor(requester, membership)
+  const session = await sessionFor(requester, membership, lookupRolePermissions)
   return session && { ...session, pinnedForTurn: true }
 }
 
 async function sessionFor(
   requester: PinnedRequester,
   membership: Awaited<ReturnType<typeof lookupSubjectMembership>>,
+  permissionsOf: typeof rolePermissions,
 ): Promise<AuthorizedSession | null> {
   if (!membership || !membership.role) return null
 
   const [featureFlags, person, permissions] = await Promise.all([
     enabledFlagsForOrganization(requester.organizationId),
     resolvePerson(requester.organizationId, requester.userId),
-    rolePermissions(requester.organizationId, membership.roles),
+    permissionsOf(requester.organizationId, membership.roles),
   ])
 
   return {

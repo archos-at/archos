@@ -264,6 +264,16 @@ describe('requireResourceAccess', () => {
     ).rejects.toBeInstanceOf(NotFoundError)
   })
 
+  it('asks the project to tell an unread permission from a missing one only for a caller that wants to know', async () => {
+    stubConversation({ visibility: 'project' })
+    stubContainer('project-viewer')
+
+    await requireResourceAccess(session, 'conversation', 'conv_1', 'viewer', { unavailableWhenUnread: true })
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(session, 'proj_1', 'project:view', { unavailableWhenUnread: true })
+    await requireResourceAccess(session, 'conversation', 'conv_1', 'viewer')
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(session, 'proj_1', 'project:view', { unavailableWhenUnread: false })
+  })
+
   it('returns the access when the role satisfies the minimum', async () => {
     stubConversation({ visibility: 'private', createdBy: session.userId })
 

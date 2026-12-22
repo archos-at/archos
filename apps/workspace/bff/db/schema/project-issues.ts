@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, date, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { MAX_ISSUE_BODY, PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from '@/lib/project-issues/vocabulary'
 import type { HandedAnswer } from '@/lib/project-issues/wire'
 import { conversations } from './conversations'
@@ -67,3 +67,31 @@ export const projectIssues = pgTable(
 )
 
 export type ProjectIssueRow = typeof projectIssues.$inferSelect
+
+export const projectIssueReplies = pgTable(
+  'project_issue_replies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: text('organization_id').notNull(),
+    issueId: uuid('issue_id').notNull(),
+    body: text('body').notNull(),
+    createdBy: text('created_by').notNull(),
+    byAgent: boolean('by_agent').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    issueFk: foreignKey({
+      name: 'project_issue_replies_issue_fk',
+      columns: [table.issueId],
+      foreignColumns: [projectIssues.id],
+    }).onDelete('cascade'),
+    issueIdx: index('idx_project_issue_replies_issue').on(table.issueId, table.createdAt),
+    organizationIdx: index('idx_project_issue_replies_organization_id').on(table.organizationId),
+    bodyLength: check(
+      'project_issue_replies_body_length',
+      sql`char_length(btrim(${table.body})) BETWEEN 1 AND ${sql.raw(String(MAX_ISSUE_BODY))}`
+    ),
+  })
+)
+
+export type ProjectIssueReplyRow = typeof projectIssueReplies.$inferSelect

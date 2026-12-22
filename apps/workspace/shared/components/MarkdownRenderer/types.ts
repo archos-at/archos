@@ -6,6 +6,7 @@ export interface MarkdownRendererProps {
   isStreaming?: boolean
   className?: string
   compact?: boolean
+  keepLineBreaks?: boolean
   caret?: ReactNode
   remarkPlugins?: PluggableList
 }

@@ -38,7 +38,7 @@ export async function generateMetadata({
 
       return {
         title: {
-          default: `${project.name} — ${PRODUCT_NAME}`,
+          default: project.name,
           template: `${project.name} · %s — ${PRODUCT_NAME}`,
         },
       }

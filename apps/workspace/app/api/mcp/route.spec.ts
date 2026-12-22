@@ -14,7 +14,7 @@ vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
     await importOriginal<typeof import('@/lib/agent-api/exposure.config')>(),
   ),
 )
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 vi.mock('@/lib/limits', async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock('@/lib/limits', async (importOriginal) => ({
 }))
 
 import { TooManyRequestsError } from '@/lib/api/errors'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { DELETE, GET, POST } from './route'
@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.stubEnv('MCP_RESOURCE_URL', URL_)
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(enforceLimit).mockResolvedValue({
     allowed: true,
     rule: MCP_REQUEST_LIMIT.name,
@@ -186,13 +186,13 @@ describe('one JSON-RPC message per POST', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } })
     expect(enforceLimit).not.toHaveBeenCalled()
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 })
 
 describe('when WorkOS does not answer', () => {
   it('answers a JSON 503 the agent can retry, not a bare 500', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValueOnce(new Error('fetch failed: api.workos.com'))
     const response = await POST(rpc('tools/list', {}, signedMcpHeaders()))
     expect(response.status).toBe(503)
     expect(await response.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE', error: expect.stringMatching(/Try again/) })

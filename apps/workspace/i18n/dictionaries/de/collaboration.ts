@@ -709,6 +709,12 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} hat zu einem offenen Punkt geantwortet',
+          },
+          issue_reply_agent: {
+            title: '{productName} hat für {actor} zu einem offenen Punkt geantwortet',
+          },
           issue_closed: {
             title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
           },
