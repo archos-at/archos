@@ -27,7 +27,7 @@ export function installedChromium(searched = roots(process.env)) {
   return builds.filter(({ file }) => existsSync(file)).sort((a, b) => Number(b.full) - Number(a.full) || b.build - a.build)[0]?.file
 }
 
-export function chromiumPath({ named, own, env = process.env, searched = roots(env) } = {}) {
+export function chromiumPath({ named = '', own = '', env = process.env, searched = roots(env) } = {}) {
   const chosen = named || env.CHROMIUM_PATH || (own && existsSync(own) ? own : installedChromium(searched))
   if (!chosen) throw new Error(`no Chromium in ${searched.join(', ')}. ${FIX}`)
   return chosen
