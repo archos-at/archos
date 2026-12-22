@@ -8,8 +8,10 @@ from uuid import uuid4
 
 from cad_connector.archicad_port import GATE_SECONDS, ArchicadPort
 from cad_connector.attribute_names import SETTABLE, AttributeList, read_attributes, with_attributes
+from cad_connector.composite_builds import CompositeBuild
 from cad_connector.property_catalogue import PropertyCatalogue, read_catalogue
 from cad_connector.seen_previews import SeenPreviews
+from cad_connector.story_elements import StoryElements
 from cad_connector.wire import SELECTION_GUIDS, CallFailed, InstanceReport, Problem, Selection
 
 FIRST_VERSION, LAST_VERSION = 25, 30
@@ -73,6 +75,8 @@ class Instance:
     stories_cache: Cached[tuple[Story, ...]] | None = None
     catalogue_cache: Cached[PropertyCatalogue] | None = None
     attribute_caches: dict[str, Cached[AttributeList]] = field(default_factory=dict)
+    story_caches: dict[int, Cached[StoryElements]] = field(default_factory=dict)
+    build_caches: dict[str, Cached[CompositeBuild]] = field(default_factory=dict)
     previews: SeenPreviews = field(default_factory=SeenPreviews)
     catalogue_reading: asyncio.Lock = field(default_factory=asyncio.Lock)
 

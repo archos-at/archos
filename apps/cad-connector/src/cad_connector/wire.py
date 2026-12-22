@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_serializer, model_validator
 from pydantic.alias_generators import to_camel
 
 PROTOCOL = 1
@@ -29,6 +29,7 @@ Kind = Literal[
     "show",
     "publish",
 ]
+ValueStatus = Literal["own", "default", "calculated"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
 IfcGlobalId = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z_$]{22}$")]
@@ -180,7 +181,14 @@ class ImageInput(Wire):
 class PropertyValue(Wire):
     guid: Guid
     property: str
-    value: bool | int | float | str | list[str]
+    value: bool | int | float | str | list[str] | None = None
+    use_default: bool = False
+
+    @model_validator(mode="after")
+    def _says_one_thing(self) -> "PropertyValue":
+        if self.use_default == (self.value is not None):
+            raise ValueError("give either value, or useDefault: true to go back to the formula or the default")
+        return self
 
 
 class Step(Wire):
@@ -223,7 +231,20 @@ class ElementRow(Wire):
     values: dict[str, Any] = {}
 
 
-class ChangeRow(Wire):
+class SaysWhatItKnows(Wire):
+    """Leaves a key out where nothing is known, for the keys a reader may never have heard of."""
+
+    silent: ClassVar[frozenset[str]] = frozenset()
+
+    @model_serializer(mode="wrap")
+    def _without_silence(self, handler: Any) -> dict[str, Any]:
+        quiet = self.silent | {to_camel(one) for one in self.silent}
+        return {key: value for key, value in handler(self).items() if value is not None or key not in quiet}
+
+
+class ChangeRow(SaysWhatItKnows):
+    silent = frozenset({"before_status", "after_status", "section"})
+
     guid: str | None
     type: str | None
     element_id: str | None
@@ -232,11 +253,24 @@ class ChangeRow(Wire):
     field: str | None = None
     before: Any = None
     after: Any = None
+    before_status: ValueStatus | None = None
+    after_status: ValueStatus | None = None
+    section: dict[str, dict[str, float]] | None = None
 
 
-class Applied(Wire):
+class NotConfirmed(ChangeRow):
+    found: Any = None
+
+
+class Applied(SaysWhatItKnows):
+    silent = frozenset({"outdated_zones"})
+
     changes: list[ChangeRow]
     verified: int
     unverified: int
     undo_name: str
     also_changed: list[ChangeRow] = []
+    elements: int = 0
+    confirmed_elements: int = 0
+    not_confirmed: list[NotConfirmed] = []
+    outdated_zones: list[dict[str, Any]] | None = None

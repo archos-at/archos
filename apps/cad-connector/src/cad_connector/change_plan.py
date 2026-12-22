@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector import created_elements
@@ -10,12 +10,13 @@ from cad_connector.command_reads import reviewed_schema
 from cad_connector.created_elements import OPENINGS, Creation, created_type
 from cad_connector.element_details import exists, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
-from cad_connector.element_reads import as_elements, named_properties, read_rows
+from cad_connector.element_reads import named_properties, read_rows
 from cad_connector.instances import Instance
 from cad_connector.property_catalogue import Property
+from cad_connector.property_states import PropertyState, read_states, with_calculated
 from cad_connector.shown_fields import refuse_unknown_attributes
 from cad_connector.step_schema import holds_reference, params_problem
-from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step
+from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, ValueStatus
 
 SET_PROPERTIES = "SetPropertyValuesOfElements"
 BATCH_ONLY_PARAMETERS = ("dryRun", "databaseId")
@@ -33,20 +34,38 @@ MODIFY_ZONES = ("elements_modify_zones", "zonesWithDetails")
 class Setting:
     guid: str
     prop: Property
-    before: Any
+    state: PropertyState | None
     after: Any
-    readable: bool
+    use_default: bool = False
+    calculated: bool = False
+
+    @property
+    def before(self) -> Any:
+        return self.state.value if self.state else None
 
     @property
     def unchanged(self) -> bool:
-        return self.readable and self.prop.same(self.before, self.after)
+        if self.state is None:
+            return False
+        return self.state.is_default if self.use_default else self.prop.same(self.before, self.after)
+
+    @property
+    def statuses(self) -> dict[str, ValueStatus | None]:
+        without_own: ValueStatus = "calculated" if self.calculated else "default"
+        before: ValueStatus = without_own if self.state and self.state.is_default else "own"
+        after: ValueStatus = without_own if self.use_default else "own"
+        return {"before_status": before if self.state else None, "after_status": after}
+
+    def came_true(self, now: PropertyState | None) -> bool:
+        if now is None:
+            return False
+        return now.is_default if self.use_default else self.prop.same(now.value, self.after)
 
     def as_parameter(self) -> dict:
-        return {
-            "elementId": {"guid": self.guid},
-            "propertyId": {"guid": self.prop.guid},
-            "propertyValue": {"value": self.prop.as_tapir_text(self.after)},
-        }
+        target = {"elementId": {"guid": self.guid}, "propertyId": {"guid": self.prop.guid}}
+        if self.use_default:
+            return {**target, "valueStatus": "Default"}
+        return {**target, "propertyValue": {"value": self.prop.as_tapir_text(self.after)}}
 
 
 @dataclass(frozen=True)
@@ -87,6 +106,14 @@ class NamedValue:
     guid: str
     prop: AttributeProperty
     name: str
+
+
+@dataclass(frozen=True)
+class WantedValue:
+    guid: str
+    prop: Property
+    value: Any
+    use_default: bool
 
 
 @dataclass(frozen=True)
@@ -182,7 +209,9 @@ def _followed(
             elif guid not in drafts or not step.is_drafted or (step.title in EDITS and holds_reference(item)):
                 untold.append(Untold(step, guid))
             elif item.get("copy") is True:
-                creations.append(created_elements.copy_of(at, details[guid]))
+                copy = drafts[guid].copied()
+                EDITS.get(step.title, _set_fields)(copy, item)
+                creations.append(created_elements.copy_of(at, details[guid], copy.after))
             else:
                 EDITS.get(step.title, _set_fields)(drafts[guid], item)
     return tuple(creations), tuple(untold)
@@ -213,11 +242,11 @@ EDITS = {"MoveElements": _move, "ElevateElements": _elevate, "RotateElements": _
 
 async def _named_values(
     instance: Instance, wanted: Sequence[PropertyValue]
-) -> tuple[list[NamedValue], list[tuple[str, Property, Any]]]:
+) -> tuple[list[NamedValue], list[WantedValue]]:
     """The values that name an attribute of the project, and the plain property values."""
     properties = await named_properties(instance, [one.property for one in wanted])
     named: list[NamedValue] = []
-    plain: list[tuple[str, Property, Any]] = []
+    plain: list[WantedValue] = []
     seen: set[tuple[str, str]] = set()
     for one in wanted:
         prop = properties[one.property]
@@ -226,11 +255,13 @@ async def _named_values(
         if (one.guid, prop.key) in seen:
             raise CallFailed("invalid", f"{prop.key} of element {one.guid} is set twice.")
         seen.add((one.guid, prop.key))
-        value = prop.written(one.value)
+        if one.use_default and isinstance(prop, AttributeProperty):
+            raise CallFailed("invalid", f"{prop.key} has no default to go back to. Name the {prop.label} instead.")
+        value = None if one.use_default else prop.written(one.value)
         if isinstance(prop, AttributeProperty):
             named.append(NamedValue(one.guid, prop, value))
         else:
-            plain.append((one.guid, prop, value))
+            plain.append(WantedValue(one.guid, prop, value, one.use_default))
     return named, plain
 
 
@@ -279,45 +310,14 @@ def _given(prop: AttributeProperty, index: int, guid: str) -> dict:
     return {**structure, prop.path: {"guid": guid}}
 
 
-async def _settings(instance: Instance, wanted: Sequence[tuple[str, Property, Any]]) -> tuple[Setting, ...]:
-    before = await read_values(instance, [(guid, prop) for guid, prop, _ in wanted])
-    return tuple(
-        Setting(guid, prop, before.get((guid, prop.key)), value, (guid, prop.key) in before)
-        for guid, prop, value in wanted
-    )
-
-
-async def read_values(instance: Instance, wanted: Sequence[tuple[str, Property]]) -> dict[tuple[str, str], Any]:
-    known = {prop.key: prop for _, prop in wanted}
-    keys: dict[str, list[str]] = defaultdict(list)
-    for guid, prop in wanted:
-        keys[guid].append(prop.key)
-    alike: dict[tuple[str, ...], list[str]] = defaultdict(list)
-    for guid, names in keys.items():
-        alike[tuple(sorted(names))].append(guid)
-    values: dict[tuple[str, str], Any] = {}
-    for names, guids in alike.items():
-        properties = [known[name] for name in names]
-        async for guid, items in _typed_values(instance, guids, properties):
-            values |= {
-                (guid, prop.key): prop.shown(item)
-                for prop, item in zip(properties, items, strict=True)
-                if "propertyValue" in item
-            }
-    return values
-
-
-async def _typed_values(instance: Instance, guids: list[str], properties: list[Property]):
-    asked = {
-        "elements": as_elements(guids),
-        "properties": [{"propertyId": {"guid": one.guid}} for one in properties],
-    }
-    answer = await instance.archicad.everything(
-        "properties_get_typed_property_values_of_elements", asked, "propertyValuesForElements"
-    )
-    for guid, found in zip(guids, answer["propertyValuesForElements"], strict=True):
-        if "propertyValues" in found:
-            yield guid, found["propertyValues"]
+async def _settings(instance: Instance, wanted: Sequence[WantedValue]) -> tuple[Setting, ...]:
+    states = await read_states(instance, [(one.guid, one.prop) for one in wanted])
+    settings = [
+        Setting(one.guid, one.prop, states.get((one.guid, one.prop.key)), one.value, one.use_default) for one in wanted
+    ]
+    without_own = [one.prop for one in settings if one.use_default or (one.state and one.state.is_default)]
+    calculated = await with_calculated(instance, without_own)
+    return tuple(replace(one, calculated=one.prop.guid in calculated) for one in settings)
 
 
 def item_label(plan: Plan, step: int, at: int) -> str:

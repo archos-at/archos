@@ -72,7 +72,7 @@ def test_a_modified_wall_shows_a_row_for_each_field_that_changes(open_office):
         (wall.guid, "Wall", wall.element_id, 0)
     }
     assert (found["verified"], found["unverified"]) == (2, 0)
-    assert fields(found, "alsoChanged") == [("modify", "thickness", 0.38, 0.52)]
+    assert found["alsoChanged"] == []
 
 
 def test_moving_a_wall_shows_where_it_goes_and_nothing_else_is_reported(open_office):

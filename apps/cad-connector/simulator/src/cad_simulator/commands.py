@@ -45,6 +45,7 @@ OFFICIAL: dict[str, Handler] = {
         "buildNumber": 4000 + archicad.version,
         "languageCode": "AUT",
     },
+    "API.GetCompositeAttributes": reading.composite_attributes,
     "API.GetPropertyIds": reading.property_ids,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }

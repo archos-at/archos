@@ -6,6 +6,7 @@ from functools import cached_property
 from typing import Any
 
 from cad_connector.archicad_port import ArchicadPort
+from cad_connector.composite_builds import CompositeBuild, Layer
 from cad_connector.property_catalogue import Property, PropertyCatalogue, folded
 from cad_connector.wire import CallFailed
 
@@ -83,6 +84,27 @@ async def read_attributes(archicad: ArchicadPort, kind: str) -> AttributeList:
             if "attributeId" in one
         ),
     )
+
+
+async def read_composites(
+    archicad: ArchicadPort, guids: Iterable[str], materials: AttributeList
+) -> dict[str, CompositeBuild]:
+    asked = {"attributeIds": [{"attributeId": {"guid": guid}} for guid in guids]}
+    answer = await archicad.call("attributes_get_composite_attributes", asked)
+    found = (one["compositeAttribute"] for one in answer["attributes"] if "compositeAttribute" in one)
+    return {
+        one["attributeId"]["guid"].upper(): CompositeBuild(
+            one["name"],
+            one["totalThickness"],
+            tuple(_layer(skin["compositeSkin"], materials) for skin in one["compositeSkins"]),
+        )
+        for one in found
+    }
+
+
+def _layer(skin: Mapping[str, Any], materials: AttributeList) -> Layer:
+    material = materials.find(skin["buildingMaterialId"].get("attributeId", {}).get("guid", "").upper())
+    return Layer(material.name if material else "", skin["thickness"], skin["isCore"])
 
 
 def _printable(name: str, index: int) -> str:

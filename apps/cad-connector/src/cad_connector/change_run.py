@@ -1,13 +1,16 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from typing import Any
 
 from cad_connector.archicad_port import ConnectionLost, NoAnswer
-from cad_connector.change_check import forget, measure, take_baseline
+from cad_connector.change_check import elements_in, forget, measure, take_baseline
+from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, answered_items, element_label, item_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows
 from cad_connector.instances import Instance
 from cad_connector.product import PRODUCT_NAME
 from cad_connector.seen_previews import SeenPreview, digest
+from cad_connector.story_plans import named_zones, still_as_before, unless_it_fails
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, ChangeInput
 
 EXECUTE = "app_execute_commands"
@@ -26,12 +29,15 @@ class Rehearsal:
     plan: Plan
     rows: tuple[AnnouncedRow, ...]
     seen: SeenPreview
+    pictures: dict[str, Any] = field(default_factory=dict)
 
     def as_result(self) -> dict:
         return {
             "basis": self.seen.basis,
             "changes": [one.row.model_dump(by_alias=True) for one in self.rows],
             "unchanged": self.plan.unchanged,
+            "elements": len(elements_in(self.rows)),
+            **self.pictures,
         }
 
 
@@ -42,7 +48,7 @@ def undo_name(title: str) -> str:
 async def rehearse(instance: Instance, wanted: ChangeInput, remaining: Remaining) -> Rehearsal:
     rehearsal = await _rehearsed(instance, await make_plan(instance, wanted), wanted.title, remaining)
     instance.previews.keep(rehearsal.seen)
-    return rehearsal
+    return replace(rehearsal, pictures=await pictures_of(instance, rehearsal.plan, rehearsal.rows))
 
 
 async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
@@ -50,6 +56,7 @@ async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Rema
     rows, gone = await announced_rows(instance, plan, results)
     if len(rows) > CHANGE_ROWS:
         raise CallFailed("invalid", f"The change touches {len(rows)} items, more than {CHANGE_ROWS}. Split it.")
+    rows = await with_sections(instance, plan, rows)
     return Rehearsal(plan, tuple(rows), _seen(instance, plan, gone))
 
 
@@ -59,7 +66,7 @@ def _seen(instance: Instance, plan: Plan, gone: dict[str, dict]) -> SeenPreview:
     for guid, detail in (plan.details | gone).items():
         read.setdefault(guid, []).append({name: one for name, one in detail.items() if name != "drawIndex"})
     for one in plan.settings:
-        read.setdefault(one.guid, []).append([one.prop.key, one.before])
+        read.setdefault(one.guid, []).append([one.prop.key, one.before, one.state is not None and one.state.is_default])
     states = {guid: digest(found) for guid, found in read.items()}
     labels = {guid: element_label(plan, guid) for guid in read}
     return SeenPreview(instance.project_key, plan.commands(), states, labels)
@@ -117,6 +124,7 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
     name = undo_name(wanted.title)
     if not rehearsal.rows:
         return Applied(changes=[], verified=0, unverified=0, undo_name=name).model_dump(by_alias=True)
+    zones = await zones_left_behind(instance, plan, rehearsal.rows)
     baseline = await take_baseline(instance, plan)
     if remaining() < budget - remaining() + SPARE_SECONDS:
         await forget(instance, baseline)
@@ -129,13 +137,17 @@ async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining) ->
         raise
     instance.changed()
     measured = await measure(instance, plan, rehearsal.rows, results, baseline)
-    unverified = len(measured.rows) - measured.verified
+    outdated = await unless_it_fails("the zones left behind", still_as_before(instance, zones)) if zones else zones
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
-        unverified=unverified,
+        unverified=len(measured.not_confirmed),
         undo_name=name,
         also_changed=measured.also_changed,
+        elements=len(elements_in(rehearsal.rows)),
+        confirmed_elements=measured.confirmed_elements,
+        not_confirmed=measured.not_confirmed,
+        outdated_zones=None if outdated is None else named_zones(outdated),
     ).model_dump(by_alias=True)
 
 

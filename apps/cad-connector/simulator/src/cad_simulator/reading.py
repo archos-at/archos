@@ -3,7 +3,17 @@ from collections.abc import Callable, Iterable
 
 from cad_simulator import properties
 from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
-from cad_simulator.building import ATTRIBUTES, LAYERS, STORIES, Element, attribute_guid
+from cad_simulator.building import (
+    ATTRIBUTES,
+    COMPOSITE_SKINS,
+    COMPOSITE_THICKNESS,
+    COMPOSITES,
+    CORE_MATERIAL,
+    LAYERS,
+    STORIES,
+    Element,
+    attribute_guid,
+)
 from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property
 
 BY_GUID = {one.guid: one for one in PROPERTIES}
@@ -209,6 +219,39 @@ def attributes_by_type(archicad: Archicad, given: dict) -> dict:
     }
 
 
+def composite_attributes(archicad: Archicad, given: dict) -> dict:
+    by_guid = {attribute_guid("Composite", index): index for index in COMPOSITES}
+    wanted = [by_guid.get(one["attributeId"]["guid"].upper()) for one in given["attributeIds"]]
+    missing = CommandError("The attribute does not exist.").as_item()
+    return {"attributes": [_composite(index) if index else missing for index in wanted]}
+
+
+def _composite(index: int) -> dict:
+    line = {"compositeLine": {"lineId": {"attributeId": {"guid": attribute_guid("Line", 1)}}, "linePenIndex": 1}}
+    skins = [
+        {
+            "compositeSkin": {
+                "buildingMaterialId": {"attributeId": {"guid": attribute_guid("BuildingMaterial", material)}},
+                "framePenIndex": 1,
+                "thickness": thickness,
+                "isCore": material == CORE_MATERIAL,
+                "isFinish": False,
+            }
+        }
+        for material, thickness in COMPOSITE_SKINS[index]
+    ]
+    return {
+        "compositeAttribute": {
+            "attributeId": {"guid": attribute_guid("Composite", index)},
+            "name": COMPOSITES[index],
+            "totalThickness": COMPOSITE_THICKNESS[index],
+            "useWith": ["Wall"],
+            "compositeSkins": skins,
+            "compositeLines": [line] * (len(skins) + 1),
+        }
+    }
+
+
 def connected_elements(archicad: Archicad, given: dict) -> dict:
     kind = given["connectedElementType"]
     hosted: dict[str, list[str]] = {guid: [] for guid in given_guids(given["elements"])}
@@ -253,7 +296,8 @@ def project_info(archicad: Archicad, given: dict) -> dict:
 
 
 def all_properties(archicad: Archicad, given: dict) -> dict:
-    return {"properties": [properties.describe(one) for one in PROPERTIES]}
+    wanted = {one["propertyId"]["guid"].upper() for one in given.get("properties", [])}
+    return {"properties": [properties.describe(one) for one in PROPERTIES if not wanted or one.guid in wanted]}
 
 
 def property_names(archicad: Archicad, given: dict) -> dict:

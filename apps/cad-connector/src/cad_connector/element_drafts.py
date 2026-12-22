@@ -62,11 +62,20 @@ class ElementDraft:
     shift: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     turned: float = 0.0
     mirrored: bool = False
+    expected: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def of(cls, guid: str, detail: Mapping) -> "ElementDraft":
         before = leaves_of(detail)
         return cls(guid, detail["type"], before, dict(before))
+
+    def copied(self) -> "ElementDraft":
+        return ElementDraft(self.guid, self.kind, self.before, dict(self.after))
+
+    def expect_thickness(self, thickness: float) -> None:
+        for name in ("thickness", "begThickness", "endThickness"):
+            if name in self.before:
+                self.expected[name] = thickness
 
     def set(self, given: Mapping, action: str) -> None:
         for path, value in flattened(_unwrapped(given)).items():
@@ -132,6 +141,9 @@ class ElementDraft:
         wanted = self._value(path, self.after, True)
         return wanted is not UNKNOWN and same(wanted, self._value(path, now, False))
 
+    def found(self, path: str, now: Mapping[str, Any]) -> Any:
+        return self._value(path, now, False)
+
     def surprises(self, now: Mapping[str, Any], announced: tuple[tuple[Any, Any], ...] = ()) -> list[FieldChange]:
         """What changed although nobody announced it: neither asked for, nor the same change under another name."""
         changes = list(self.changes())
@@ -142,7 +154,12 @@ class ElementDraft:
         found = {}
         for path in dict.fromkeys([*self.before, *now]):
             before, after = self.before.get(path), now.get(path)
-            if path in ours or same(before, after) or self._follows(path):
+            if (
+                path in ours
+                or same(before, after)
+                or (path in self.expected and same(self.expected[path], after))
+                or self._follows(path)
+            ):
                 continue
             if after in values or _explained(before, after, [one for one in steps if one]):
                 continue

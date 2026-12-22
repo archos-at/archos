@@ -193,6 +193,11 @@ async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRo
     return page.rows
 
 
+async def rows_of_story(instance: Instance, story: int, kinds: Sequence[str]) -> tuple[ElementRow, ...]:
+    chosen = {"types": list(kinds), "floorIndices": [story]}
+    return (await _table(instance, {"databases": FLOOR_PLAN, "filter": chosen, "limit": TABLE_ROWS})).rows
+
+
 async def with_values(
     instance: Instance, rows: Sequence[ElementRow], columns: Sequence[Property]
 ) -> tuple[ElementRow, ...]:

@@ -13,9 +13,11 @@ LAYERS = {WALL_LAYER: "Wände", OPENING_LAYER: "Öffnungen", SLAB_LAYER: "Decken
 HIDDEN_WORK_LAYER = 7
 LAYERS |= {HIDDEN_WORK_LAYER: "Abbruch"}
 COMPOSITES = {1: "AW 25 HLZ + 18 WDVS", 2: "AW 38 HLZ + 14 WDVS", 3: "IW 12cm HLZ"}
-COMPOSITE_THICKNESS = {1: 0.43, 2: 0.52, 3: 0.12}
+COMPOSITE_SKINS = {1: ((3, 0.18), (1, 0.25)), 2: ((3, 0.14), (1, 0.38)), 3: ((1, 0.12),)}
+COMPOSITE_THICKNESS = {index: round(sum(one for _, one in skins), 6) for index, skins in COMPOSITE_SKINS.items()}
+CORE_MATERIAL = 1
 ZONE_CATEGORIES = {1: "Wohnen", 2: "Nasszelle", 3: "Verkehrsfläche"}
-BUILDING_MATERIALS = {1: "Hochlochziegel", 2: "Stahlbeton"}
+BUILDING_MATERIALS = {1: "Hochlochziegel", 2: "Stahlbeton", 3: "Mineralwolle"}
 ATTRIBUTES = {
     "Layer": LAYERS,
     "Composite": COMPOSITES,
@@ -107,7 +109,14 @@ def _rectangle(x: float, y: float, width: float, depth: float) -> list[dict]:
     return [_point(x, y), _point(x + width, y), _point(x + width, y + depth), _point(x, y + depth)]
 
 
-def wall_details(line: tuple[float, float, float, float], level: float, height: float, thickness: float) -> dict:
+def offset_from_outside(place: str, thickness: float, composite: int | None = None) -> float:
+    before_core = sum(one for material, one in COMPOSITE_SKINS.get(composite, ()) if material != CORE_MATERIAL)
+    return round({"Outside": 0.0, "Center": thickness / 2, "CoreOutside": before_core}[place], 6)
+
+
+def wall_details(
+    line: tuple[float, float, float, float], level: float, height: float, thickness: float, place: str = "Outside"
+) -> dict:
     return {
         "geometryType": "Straight",
         "begCoordinate": _point(line[0], line[1]),
@@ -118,6 +127,9 @@ def wall_details(line: tuple[float, float, float, float], level: float, height: 
         "offset": 0.0,
         "begThickness": thickness,
         "endThickness": thickness,
+        "referenceLineLocation": place,
+        "offsetFromOutside": offset_from_outside(place, thickness),
+        "flipped": True,
         "structureType": "Basic",
         "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", 1)},
     }
@@ -211,7 +223,8 @@ class Apartment:
             PROPERTY["Brandschutz/Feuerwiderstand"]: "REI 60" if thickness > 0.2 else "EI 30",
             PROPERTY["Material/Schichten"]: ("Putz", "Ziegel", "Putz"),
         }
-        details = wall_details(moved, self.story.level, STOREY_HEIGHT - 0.25, thickness)
+        place = "Outside" if thickness > 0.2 else "Center"
+        details = wall_details(moved, self.story.level, STOREY_HEIGHT - 0.25, thickness, place)
         return Element(
             self.guid("Wall", number), "Wall", self.label("W", number), self.story.index, WALL_LAYER, details, values
         )

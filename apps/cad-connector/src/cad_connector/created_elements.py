@@ -34,18 +34,24 @@ class Creation:
     given: Mapping[str, Any]
     host: Mapping[str, Any] = field(default_factory=dict)
     original: Mapping[str, Any] | None = None
+    place: Mapping[str, Any] | None = None
+
+    @property
+    def story(self) -> int | None:
+        source = self.original or self.given
+        story = _first_number(source, "floorIndex", "floorInd")
+        if story is None:
+            story = _first_number(self.host, "floorIndex")
+        return None if story is None else int(story)
 
     def row(self, shown: ShownFields) -> ChangeRow:
         source = self.original or self.given
         name = source.get("id") or self.given.get("name")
-        story = _first_number(source, "floorIndex", "floorInd")
-        if story is None:
-            story = _first_number(self.host, "floorIndex")
         return ChangeRow(
             guid=None,
             type=self.type,
             element_id=name if isinstance(name, str) else None,
-            story=None if story is None else int(story),
+            story=self.story,
             action="create",
             after=self._size(shown) or None,
         )
@@ -152,6 +158,6 @@ def _wall_length(host: Mapping[str, Any], draft: ElementDraft | None) -> float |
     return line_length(*ends, arc if is_number(arc) else 0.0) if all(map(_is_point, ends)) else None
 
 
-def copy_of(step: int, detail: Mapping) -> Creation:
+def copy_of(step: int, detail: Mapping, place: Mapping[str, Any]) -> Creation:
     row = row_of("", detail)
-    return Creation(step, row.type, {}, original=detail)
+    return Creation(step, row.type, {}, original=detail, place=place)

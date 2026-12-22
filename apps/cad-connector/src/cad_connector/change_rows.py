@@ -64,7 +64,13 @@ def _property_rows(plan: Plan) -> list[AnnouncedRow]:
     return [
         AnnouncedRow(
             element_row(
-                plan.elements.get(one.guid), one.guid, "set", field=one.prop.key, before=one.before, after=one.after
+                plan.elements.get(one.guid),
+                one.guid,
+                "set",
+                field=one.prop.key,
+                before=one.before,
+                after=one.after,
+                **one.statuses,
             ),
             setting=one,
         )

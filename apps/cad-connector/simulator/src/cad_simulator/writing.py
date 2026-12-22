@@ -13,6 +13,7 @@ from cad_simulator.building import (
     WALL_LAYER,
     Element,
     attribute_guid,
+    offset_from_outside,
     opening_details,
     wall_details,
 )
@@ -184,12 +185,13 @@ def _modify_wall(archicad: Archicad, given: dict) -> dict:
     if element.kind != "Wall":
         raise CommandError("The element is not a wall.")
     changes = {name: given[name] for name in WALL_FIELDS if name in given}
-    if "thickness" in given:
-        changes |= {"begThickness": given["thickness"], "endThickness": given["thickness"]}
+    index, thickness = None, given.get("thickness")
     if "compositeId" in given:
         index = _attribute_index("Composite", given["compositeId"])
         thickness = COMPOSITE_THICKNESS[index]
-        changes |= {"begThickness": thickness, "endThickness": thickness}
+    if thickness is not None:
+        outside = offset_from_outside(element.details["referenceLineLocation"], thickness, index)
+        changes |= {"begThickness": thickness, "endThickness": thickness, "offsetFromOutside": outside}
     archicad.put(_restructured(element, given).with_details(**changes))
     return SUCCESS
 
