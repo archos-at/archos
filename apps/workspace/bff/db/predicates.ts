@@ -12,3 +12,7 @@ export function inMilliseconds(column: SQLWrapper): SQL {
 export function atInstant(column: SQLWrapper, at: Date): SQL<boolean> {
   return sql<boolean>`${inMilliseconds(column)} = ${at}`
 }
+
+export function notAfterInstant(column: SQLWrapper, at: Date): SQL<boolean> {
+  return sql<boolean>`${inMilliseconds(column)} <= ${at}`
+}

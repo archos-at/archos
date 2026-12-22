@@ -267,6 +267,7 @@ export const collaboration: typeof en.collaboration = {
     unarchive: 'Wiederherstellen',
     unarchived: 'Wiederhergestellt',
     markRead: 'Als gelesen markieren',
+    markNewsRead: 'Alle als gelesen markieren',
     markUnread: 'Als ungelesen markieren',
     moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',

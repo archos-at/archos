@@ -28,6 +28,7 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
     summary: vi.fn(async () => ({ pending: 0, unread: 0 })),
     markRead: vi.fn(ok),
     markAllRead: vi.fn(ok),
+    markNewsRead: vi.fn(ok),
     markMarkRead: vi.fn(ok),
     markMarksSetRead: vi.fn(ok),
     markRevisionRead: vi.fn(ok),
@@ -41,6 +42,16 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
 }
 
 describe('useInboxList', () => {
+  it('reads the news up to the newest entry it showed, not up to now', async () => {
+    const news = page(['a', 'b'], 'older')
+    news.items = news.items.map((item, index) => ({ ...item, read: false, updatedAt: `2026-12-2${2 - index}T08:00:00.123Z` }))
+    const inbox = client({ first: news, older: page([], null) })
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+    await act(() => result.current.markNewsRead())
+    expect(inbox.markNewsRead).toHaveBeenCalledExactlyOnceWith('2026-12-22T08:00:00.123Z')
+  })
+
   it('tells the bell on this page when the live stream does not', async () => {
     const inbox = client({ first: page(['a'], null) })
     const { result } = renderHook(() => useInboxList(true, 'news', inbox))

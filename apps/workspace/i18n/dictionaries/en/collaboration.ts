@@ -260,6 +260,7 @@ export const collaboration = {
     unarchive: 'Restore',
     unarchived: 'Restored',
     markRead: 'Mark as read',
+    markNewsRead: 'Mark all as read',
     markUnread: 'Mark as unread',
     moreActions: 'More actions',
     loadMore: 'Load older items',

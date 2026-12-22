@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQLWrapper } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
@@ -7,7 +7,7 @@ import { isNotTrue } from '@/lib/db/predicates'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows } from './canonical-rows'
-import { foldedOnItsAnchor, type InboxTypeScope, typeFilter } from './inbox-item-predicates'
+import { foldedOnItsAnchor, type InboxTypeScope, typeFilter, waitingPredicate } from './inbox-item-predicates'
 import { canonicalInboxType, INBOX_LIST_LIMIT, listsWaiting, storedInboxTypesOf, type InboxBadgeCounts, type InboxCounts, type InboxListFilter } from './types'
 
 export async function findInboxItemForRecipient(
@@ -199,11 +199,6 @@ export async function listInboxItems(
     )
     .orderBy(...(byDueDay ? [asc(listedDue)] : []), desc(inboxItems.updatedAt), desc(inboxItems.id))
     .limit(limit))
-}
-
-/** The one definition of what waits for a person; the news is what it leaves over. */
-function waitingPredicate(): SQL {
-  return sql`(${inboxItems.inertAt} is null and ${inboxItems.actionable} and ${inboxItems.resolvedAt} is null)`
 }
 
 function unreadPredicate() {

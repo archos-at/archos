@@ -25,6 +25,7 @@ export {
   archiveAll,
   archiveItem,
   markAllRead,
+  markNewsRead,
   markAnchorItemsReadFor,
   markMarksSetReadFor,
   markRead,
