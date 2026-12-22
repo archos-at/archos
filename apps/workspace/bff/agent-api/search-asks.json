@@ -814,6 +814,14 @@
         "Frage zur Fassung beantworten"
       ]
     },
+    "document-revision-change#compare-again": {
+      "en": [
+        "compare a drawing with its earlier revision again"
+      ],
+      "de": [
+        "Fassungen erneut vergleichen"
+      ]
+    },
     "document-revision-change#link": {
       "en": [
         "link a document as the next revision"

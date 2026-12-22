@@ -94,7 +94,7 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/drawing-reviews/changes-service', () => ({
-  comparedRevision: vi.fn(async () => ({ status: 'none', askAgainInSeconds: null, current: [], changes: [], unlisted: 0 })),
+  comparedRevision: vi.fn(async () => ({ status: 'none', askAgainInSeconds: null, current: [], changes: [], unlisted: 0, pagesCut: false })),
 }))
 vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
@@ -907,6 +907,7 @@ describe('getDocumentStatus', () => {
       current: [page],
       changes: [change('Küche: 3,00, war 4,00'), change('Schlafen: 6,00, war 5,00')],
       unlisted: 0,
+      pagesCut: false,
     })
 
     const status = await getDocumentStatus(session, 'doc-1')

@@ -25,7 +25,7 @@ vi.mock('@/lib/annotations/repository', () => ({
 }))
 vi.mock('@/lib/annotations/carry-on-arrival', () => ({ carryOnArrival: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/revision-told', () => ({ tellNewRevision: vi.fn(async () => 0) }))
-vi.mock('./comparisons-repository', () => ({ listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
+vi.mock('./comparisons-repository', () => ({ dropInterrupted: vi.fn(), keepInterrupted: vi.fn(), listPairComparisons: vi.fn(), releasePickedPages: vi.fn(), saveComparison: vi.fn(), writtenFindings: vi.fn() }))
 vi.mock('./revision-changes-backend', () => ({
   revisionChangesOf: vi.fn(),
   askedMarkOf: (mark: { id: string; page: number }) => ({ id: mark.id, page: mark.page, x: 0, y: 0, w: 0, h: 0, text: '' }),
@@ -45,7 +45,7 @@ import { findDocumentInOrg } from '@/lib/documents/repository'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { findDocumentVersion, findPreviousVersion, findPublishedVersion } from '@/lib/documents/version-repository'
 import { askedOf, compareRevisions, foundIn, runRevisionChanges } from './changes-job'
-import { listPairComparisons, releasePickedPages, saveComparison, writtenFindings } from './comparisons-repository'
+import { dropInterrupted, keepInterrupted, listPairComparisons, releasePickedPages, saveComparison, writtenFindings } from './comparisons-repository'
 import { revisionChangesOf, type Compared, type EngineChange, type EnginePage } from './revision-changes-backend'
 import { saveChanges } from './revision-changes-repository'
 
@@ -191,7 +191,7 @@ describe('a replacing file laid on the one it replaces', () => {
 
     expect(outcome).toMatchObject({ written: 0 })
     expect(insertDocumentAnnotations).not.toHaveBeenCalled()
-    expect(announce).not.toHaveBeenCalled()
+    expect(vi.mocked(announce).mock.calls.map((call) => call[2])).toEqual([[]])
   })
 
   it('writes nothing when the page could not be aligned, and keeps why', async () => {
@@ -235,6 +235,37 @@ describe('a replacing file laid on the one it replaces', () => {
     expect(vi.mocked(revisionChangesOf).mock.calls[0][0].picked).toEqual([
       { page: 1, older: [[0.1, 0.1], [0.9, 0.8]], newer: [[0.12, 0.1], [0.92, 0.8]] },
     ])
+  })
+
+  const endTold = () => vi.mocked(announce).mock.calls.map((call) => call[1])
+
+  it('tells the open plan that it ended, whether it found changes, none, or could not compare', async () => {
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([change()])]))
+    await compareRevisions('org-1', payload)
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
+    await compareRevisions('org-1', payload)
+    vi.mocked(revisionChangesOf).mockResolvedValue({ ...compared([]), unreadable: true })
+    await compareRevisions('org-1', payload)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => doc(id, 'image/png'))
+    vi.mocked(findDocumentVersion).mockResolvedValue({ ...version('doc-b-v1', 'doc-b', 1), contentType: null } as DocumentVersion)
+    await compareRevisions('org-1', payload)
+    expect(endTold()).toEqual(['doc-b', 'doc-b', 'doc-b', 'doc-b'])
+  })
+
+  it('keeps and tells that it broke off after the last try, and forgets that once a run went through', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.mocked(revisionChangesOf).mockRejectedValue(new Error('the backend is down'))
+    await expect(runRevisionChanges('org-1', payload, { last: false })).rejects.toThrow('the backend is down')
+    expect(keepInterrupted).not.toHaveBeenCalled()
+
+    await runRevisionChanges('org-1', payload, { last: true })
+    const pair = { organizationId: 'org-1', documentId: 'doc-b', versionId: 'doc-b-v1', olderDocumentId: 'doc-a', olderVersionId: 'doc-a-v1' }
+    expect(keepInterrupted).toHaveBeenCalledExactlyOnceWith(pair, 3)
+    expect(endTold()).toEqual(['doc-b'])
+
+    vi.mocked(revisionChangesOf).mockResolvedValue(compared([alignedPage([])]))
+    await runRevisionChanges('org-1', payload, { last: false })
+    expect(dropInterrupted).toHaveBeenCalledExactlyOnceWith(pair)
   })
 
   it('records a file that is no PDF as not compared, and sends nothing', async () => {

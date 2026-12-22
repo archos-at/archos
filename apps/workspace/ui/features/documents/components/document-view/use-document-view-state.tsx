@@ -353,6 +353,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     linkedMark: plan.linkedMark,
     linkedChanges: plan.linkedChanges,
     replaced: replacedBy !== null,
+    fileStatus: file.status,
     beforeOpen: makeRoomForChanges,
     rooms: rooms.pages,
   })
@@ -381,7 +382,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const linkQuestion = useRevisionQuestion({
     documentId: file.id,
     enabled: reviewEnabled && review.load === 'ready' && review.canAnnotate,
-    generation: file.revision?.newest?.id,
+    generation: `${file.revision?.newest?.id ?? ''}:${isSettlingStatus(file.status)}`,
     onAnswered: answered,
     onUndone: told,
   })
