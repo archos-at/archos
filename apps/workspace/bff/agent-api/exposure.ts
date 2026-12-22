@@ -35,7 +35,7 @@ export function isRouteOfferedTo(credential: Credential, name: string): boolean 
   return entry !== undefined && rowOfferedTo(credential, entry)
 }
 
-export function isOfferedTo(credential: Credential, name: string): boolean {
+export function isAnyValueOfferedTo(credential: Credential, name: string): boolean {
   return anyVariant(name, (route) => isRouteOfferedTo(credential, route))
 }
 

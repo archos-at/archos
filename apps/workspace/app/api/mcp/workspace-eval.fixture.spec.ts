@@ -165,8 +165,11 @@ describe('the workspace eval catalog', () => {
   })
 
   it('finds for a German request what the English one finds', () => {
-    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-update')
-    expect(searchNames('add member project')[0]).toBe('project-update')
+    const why =
+      'The search weighs a word by how few operations use it, so a common verb in another operation’s description ' +
+      '(or an argument named after one, `added_since`) can flip this rank. Reword the description you changed.'
+    expect(searchNames('Mitglied zu Projekt hinzufügen')[0], why).toBe('project-update')
+    expect(searchNames('add member project')[0], why).toBe('project-update')
   })
 
   it('does not let the people list pass for a project role: its hit says so, and the search says what is hidden', () => {
