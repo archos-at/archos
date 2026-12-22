@@ -265,6 +265,7 @@ ui_up() {
   echo dev >"$RUN_DIR/ui-mode"
   if ! running next; then
     next_lock_free
+    fresh_dev_build
     # What `bun run dev:next` does before it starts, without its fixed port.
     say "ui: staging pdf.js, Excalidraw, view libraries and MCP app assets"
     (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
@@ -301,6 +302,20 @@ ui_up_production() {
     node server.js
 }
 
+# Turbopack's dev cache written under another commit, or while files vanished,
+# keeps signalling changed modules: the page then reloads itself every second.
+fresh_dev_build() {
+  local build="$LOCAL_STACK_UI_DIR/.next/dev" stamp head
+  stamp="$build/checkout"
+  head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo none)"
+  if [ -d "$build" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$head" ]; then
+    say "next dev: dropping $build, built at another commit"
+    rm -rf "$build"
+  fi
+  mkdir -p "$build"
+  echo "$head" >"$stamp"
+}
+
 # Every prerequisite of `next dev`, each refused with its fix before anything starts.
 ui_preflight() {
   [ -d "$LOCAL_STACK_UI_DIR/node_modules/next" ] ||
@@ -311,7 +326,7 @@ ui_preflight() {
     die "only ${free_mb} MB free under $LOCAL_STACK_UI_DIR, ${LOCAL_STACK_MIN_FREE_MB} MB needed: Turbopack's dev cache fails with ENOSPC and every page answers 500. Fix: free disk (rm -rf $LOCAL_STACK_UI_DIR/.next is yours to drop; other checkouts' .next and node_modules are the usual weight)"
   fi
   if ! grep -q "agentUpgrade: false" "$LOCAL_STACK_UI_DIR/next.config.ts"; then
-    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it (docs/contributing/gotchas.md)"
+    die "next.config.ts lacks experimental.agentUpgrade: false. Under a coding agent next dev then exits 1 after printing an upgrade notice. Fix: restore it"
   fi
 }
 
@@ -323,6 +338,7 @@ cmd_previews() {
   claim_port previews "$LOCAL_STACK_PREVIEW_PORT"
   if ! running previews; then
     next_lock_free
+    fresh_dev_build
     say "previews: staging pdf.js, Excalidraw, view libraries and MCP app assets"
     (cd "$LOCAL_STACK_UI_DIR" && node scripts/copy-pdfjs-assets.mjs && node scripts/copy-excalidraw-assets.mjs && node scripts/copy-view-libs.mjs &&
       bun run build:mcp-apps) >>"$LOG_DIR/previews.log" 2>&1
