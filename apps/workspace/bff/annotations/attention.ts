@@ -10,6 +10,7 @@ import { inboxGroupKey, MARK_ANCHORED_INBOX_TYPES, MARKS_SET_GROUP_ANCHOR } from
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -165,15 +166,29 @@ export async function onAgentWrote(
   })
 }
 
+const SETTLED_WITH_THE_MARK = ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'] as const
+
+/** What closing the mark settled asks again; what a person had settled before that stays settled. */
+export async function onMarkReopened(
+  input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closedAt: Date }
+): Promise<void> {
+  await bestEffortInbox(`reopening mark ${input.annotationId}`, input.organizationId, async () => {
+    await reopenInboxItemsAnchoredOn({
+      organizationId: input.organizationId,
+      types: SETTLED_WITH_THE_MARK,
+      anchorId: input.annotationId,
+      resolvedSince: input.closedAt,
+    })
+  })
+}
+
 export async function onMarkSettledByPerson(
   input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closed: boolean; answeredBy?: string | null }
 ): Promise<void> {
   await bestEffortInbox(`settling mark ${input.annotationId}`, input.organizationId, async () => {
     await resolveInboxItemsAnchoredOn({
       organizationId: input.organizationId,
-      types: input.closed
-        ? ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned']
-        : ['agent.asks_you'],
+      types: input.closed ? SETTLED_WITH_THE_MARK : ['agent.asks_you'],
       anchorId: input.annotationId,
     })
     if (input.closed || !input.answeredBy) return

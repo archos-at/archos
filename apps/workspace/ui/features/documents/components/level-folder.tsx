@@ -16,7 +16,7 @@ export interface LevelFolderProps extends FolderDropRules {
   folder: FolderItem
   asRow: boolean
   where?: string
-  itemCount: number
+  itemCount: number | undefined
   lastModified: string | null
   knowledge?: KnowledgeTally
   folderNav: FolderNavigation

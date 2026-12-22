@@ -9,6 +9,7 @@ export {
   markItemsInertForSubject,
   nudgeInbox,
   openRecipientsOf,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   resolveInboxItemsFor,
   resolveInboxItemsOfType,

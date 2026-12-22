@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import type { FormEvent, JSX } from 'react'
 import { useId, useState } from 'react'
 import { Bookmark, BookmarkPlus, MoreHorizontal, Pencil, Share2, Trash2, UserX } from 'lucide-react'
@@ -19,7 +20,7 @@ import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import { SAVED_SEARCH_NAME_MAX } from '@/lib/search/saved-search-wire'
-import { SAVED_SEARCH_UNDO_MS, type SavedSearchRenameOutcome } from '../hooks/use-saved-searches'
+import type { SavedSearchRenameOutcome } from '../hooks/use-saved-searches'
 import { useSavedSearchSummary } from '../hooks/use-saved-search-summary'
 import { ColleagueMark, DialogForm, PanelBody, QuietLine, RailAction, SavedSearchList, SavedSearchRow } from './search-atoms'
 
@@ -33,7 +34,6 @@ export interface SavedSearchesMenuProps {
   onUndoDelete: (item: SavedSearchView) => void
   onSave: (draft: { name: string; shared: boolean }) => Promise<boolean>
   suggestedName?: string
-  undoMs?: number
 }
 
 export function SavedSearchesMenu(props: SavedSearchesMenuProps): JSX.Element {
@@ -108,7 +108,6 @@ function SavedSearchesBody({
   onToggleShare,
   onDelete,
   onUndoDelete,
-  undoMs = SAVED_SEARCH_UNDO_MS,
   onApplied,
   onSaveRequested,
   onRenameRequested,
@@ -117,10 +116,7 @@ function SavedSearchesBody({
   const summary = useSavedSearchSummary()
   const remove = (item: SavedSearchView): void => {
     onDelete(item)
-    toast(t('deleted', { name: item.name }), {
-      duration: undoMs,
-      action: { label: t('undo'), onClick: () => onUndoDelete(item) },
-    })
+    toast(t('deleted', { name: item.name }), undoable(t('undo'), () => onUndoDelete(item)))
   }
   const detail = (item: SavedSearchView): string | undefined => {
     if (item.ownedByMe) return item.shared ? t('shared') : undefined

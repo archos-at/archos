@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
@@ -32,7 +33,7 @@ import {
   type DraftEnd,
 } from '../lib/calibration-draft'
 import { useSnapSheet } from './use-snap-sheet'
-import { DECISION_UNDO_MS, type DocumentReview, type ReviewTool } from './use-document-review'
+import type { DocumentReview, ReviewTool } from './use-document-review'
 
 export type CalibrationHost = Pick<DocumentReview, 'documentId' | 'load' | 'me'> & {
   tool: ReviewTool | 'measure'
@@ -292,8 +293,7 @@ export function useReviewCalibration(
           : t('review.measure.scale.removedPlain'),
         reviewToast({
           id: `calibration-removed-${entry.id}`,
-          duration: DECISION_UNDO_MS,
-          action: { label: t('review.undo'), onClick: () => void restore(entry) },
+          ...undoable(t('review.undo'), () => void restore(entry)),
         })
       )
       return true

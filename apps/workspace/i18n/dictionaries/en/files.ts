@@ -724,9 +724,8 @@ export const files = {
     deleteFolderConfirmAction: 'Delete',
     binFolderConfirmAction: 'Move to bin',
     deleteFolderConfirmCancel: 'Cancel',
-    deleteFolderConfirm: 'Delete the folder “{name}”?',
-    deleteFolderConfirmWithContents:
-      'Delete the folder “{name}”?\n\nIts {documents} document(s) and {folders} subfolder(s) are not deleted — they move to “{parent}”.',
+    deleteFolderConfirm:
+      'Delete the folder “{name}”?\n\nWhat it holds is not deleted: documents and subfolders move to “{parent}”.',
     deleteFolderDone: '“{name}” deleted.',
     deleteFolderMoved: 'Folder deleted. {count} document(s) moved to “{parent}”.',
     binFolderConfirm:

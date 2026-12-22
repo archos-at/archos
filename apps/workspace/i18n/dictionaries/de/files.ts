@@ -733,9 +733,8 @@ export const files: typeof en.files = {
     deleteFolderConfirmAction: 'Löschen',
     binFolderConfirmAction: 'In den Papierkorb',
     deleteFolderConfirmCancel: 'Abbrechen',
-    deleteFolderConfirm: 'Ordner „{name}“ löschen?',
-    deleteFolderConfirmWithContents:
-      'Ordner „{name}“ löschen?\n\nDie {documents} Dokument(e) und {folders} Unterordner werden nicht gelöscht — sie werden nach „{parent}“ verschoben.',
+    deleteFolderConfirm:
+      'Ordner „{name}“ löschen?\n\nWas darin liegt, wird nicht gelöscht: Dokumente und Unterordner werden nach „{parent}“ verschoben.',
     deleteFolderDone: '„{name}“ gelöscht.',
     deleteFolderMoved: 'Ordner gelöscht. {count} Dokument(e) nach „{parent}“ verschoben.',
     binFolderConfirm:

@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import { useRef, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -375,7 +376,7 @@ function SheetBody({
     run(async () => {
       const unlisting = await unlistBaseKnowledge(entry.id)
       capturePosthog('norm_unlisted')
-      toast.success(t('detail.unlisted', { name }), { action: { label: t('detail.undo'), onClick: () => void undo(unlisting) } })
+      toast.success(t('detail.unlisted', { name }), undoable(t('detail.undo'), () => void undo(unlisting)))
       return null
     }, null)
   const notNorm = () =>

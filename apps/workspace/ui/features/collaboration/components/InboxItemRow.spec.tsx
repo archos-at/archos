@@ -15,7 +15,7 @@ import { InboxItemRow, type InboxMarkClient } from './InboxItemRow'
 import { inboxItemCopy } from '@/lib/inbox/item-copy'
 import { createTranslator } from '@/i18n/translate'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { ARCHIVE_UNDO_MS } from '../hooks/use-undoable-archive'
+import { UNDO_MS } from '@/components/ui/undo-toast'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const page = vi.hoisted(() => ({ pathname: '/', search: '' }))
@@ -803,7 +803,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
       rerender(<InboxItemRow item={markRow({ state: 'read', read: true })} markClient={marks} />)
       expect(screen.getByTestId('inbox-mark-undo')).toBeEnabled()
       act(() => {
-        vi.advanceTimersByTime(ARCHIVE_UNDO_MS - 1)
+        vi.advanceTimersByTime(UNDO_MS - 1)
       })
       expect(marks.update).not.toHaveBeenCalled()
 
@@ -828,7 +828,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
       expect(screen.queryByTestId('inbox-mark-outcome')).not.toBeInTheDocument()
       expect(screen.getByTestId('inbox-mark-resolve')).toHaveFocus()
       act(() => {
-        vi.advanceTimersByTime(ARCHIVE_UNDO_MS * 2)
+        vi.advanceTimersByTime(UNDO_MS * 2)
       })
       await settle()
       expect(marks.update).not.toHaveBeenCalled()
@@ -842,7 +842,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
       expect(screen.getByTestId('inbox-mark-undo')).toHaveFocus()
 
       act(() => {
-        vi.advanceTimersByTime(ARCHIVE_UNDO_MS)
+        vi.advanceTimersByTime(UNDO_MS)
       })
       await settle()
       expect(marks.update).toHaveBeenCalledTimes(1)
@@ -859,7 +859,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
       render(<InboxItemRow item={markRow()} markClient={marks} />)
       fireEvent.click(screen.getByTestId('inbox-mark-resolve'))
       act(() => {
-        vi.advanceTimersByTime(ARCHIVE_UNDO_MS)
+        vi.advanceTimersByTime(UNDO_MS)
       })
       await settle()
 

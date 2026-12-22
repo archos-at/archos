@@ -84,14 +84,20 @@ async function documentIdFor(item: FileOperationItem, { session, projectId }: Ex
   return match.id
 }
 
+export interface ItemDocument {
+  id: string
+  name: string
+  folderId: string | null
+}
+
 export async function resolveItemDocuments(
   session: AuthorizedSession,
   projectId: string | null,
   items: readonly FileOperationItem[]
-): Promise<Array<{ id: string; name: string }> | null> {
+): Promise<ItemDocument[] | null> {
   const named = items.filter((item) => item.document_id || (item.document ?? '').trim().length > 0)
   if (!projectId && named.some((item) => shelfOf(item) === 'project')) return null
-  const resolved = new Map<string, { id: string; name: string }>()
+  const resolved = new Map<string, ItemDocument>()
   for (const shelf of ['project', 'office'] as const) {
     const onShelf = named.filter((item) => shelfOf(item) === shelf)
     if (onShelf.length === 0) continue
@@ -101,17 +107,18 @@ export async function resolveItemDocuments(
       ids.length > 0 ? resolveShelfDocumentsById(session, shelfFor(shelf, projectId), ids) : Promise.resolve([]),
       names.length > 0 ? resolveByName(session, shelf, projectId, names) : Promise.resolve([]),
     ])
-    const visible = new Set(byId.map((row) => row.id))
+    const visible = new Map([...byId, ...byName].map((row) => [row.id, row.folderId ?? null]))
+    const found = (id: string, name: string) => resolved.set(id, { id, name, folderId: visible.get(id) ?? null })
     for (const item of onShelf) {
       const name = item.document ?? ''
       if (item.document_id) {
         if (!visible.has(item.document_id)) return null
-        resolved.set(item.document_id, { id: item.document_id, name })
+        found(item.document_id, name)
         continue
       }
       const match = onlyNamed(byName, name)
       if (match.kind === 'missing') return null
-      if (match.kind === 'found') resolved.set(match.id, { id: match.id, name })
+      if (match.kind === 'found') found(match.id, name)
     }
   }
   return [...resolved.values()]

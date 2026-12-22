@@ -70,6 +70,7 @@ vi.mock('@/lib/proposals/repository', () => ({
   settleProposedChange: vi.fn(),
   releaseProposedChange: vi.fn(),
   dismissProposedChange: vi.fn(),
+  listShelfProposals: vi.fn(),
 }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -79,11 +80,11 @@ import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { listProjectFolders } from '@/lib/projects/folder-service'
 import { onProposalCreated } from '@/lib/proposals/attention'
-import { claimProposedChange, dismissProposedChange, findProposedChange, insertProposedChange, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
+import { claimProposedChange, dismissProposedChange, findProposedChange, insertProposedChange, listShelfProposals, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { actingDecision } from '@/lib/agent-api/acting-session'
 import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
-import { applyProposal, createProposal, dismissProposal } from '@/lib/proposals/service'
+import { applyProposal, createProposal, dismissProposal, listOpenProposals } from '@/lib/proposals/service'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { ID, CONVERSATION, MOVE, NOTE, PROFILE, PROJECT, assertChecks, folder, listed, memoryRow, person, profileRow, row, undecided } from '@/lib/proposals/proposal.fixtures'
@@ -274,6 +275,34 @@ describe('createProposal — every kind, once per card', () => {
     await expect(
       create({ conversationId: CONVERSATION, answerMessageId: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', originCardIndex: 0 })
     ).rejects.toMatchObject({ details: { reason: 'proposal-card-taken' } })
+  })
+})
+
+describe('the open proposals of a project', () => {
+  const suggestion = row({
+    kind: 'file_operation',
+    originConversationId: null,
+    payload: {
+      operation: 'move',
+      basis: 'name',
+      operations: [
+        { source: 'project', document: 'grundriss eg.pdf', target_folder: 'Einreichung' },
+        { source: 'project', document: 'Schnitt A-A.pdf', target_folder: 'Einreichung' },
+      ],
+    },
+  })
+  const lying = (where: Record<string, string | null>) =>
+    vi.mocked(resolveProjectDocumentsByName).mockResolvedValue(
+      Object.entries(where).map(([name, folderId]) => ({ ...listed(`doc:${name}`, name), folderId }))
+    )
+  const open = async () => (await listOpenProposals(SESSION as never, { projectId: PROJECT, limit: 50 } as never)).proposals
+
+  it('names only the files that do not lie in the suggested folder yet, and drops a suggestion with none left', async () => {
+    vi.mocked(listShelfProposals).mockResolvedValue([suggestion])
+    lying({ 'grundriss eg.pdf': 'f_ein', 'Schnitt A-A.pdf': null })
+    expect((await open()).map((entry) => entry.documents)).toEqual([[{ id: 'doc:Schnitt A-A.pdf', name: 'Schnitt A-A.pdf' }]])
+    lying({ 'grundriss eg.pdf': 'f_ein', 'Schnitt A-A.pdf': 'f_ein' })
+    expect(await open()).toEqual([])
   })
 })
 

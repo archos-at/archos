@@ -305,6 +305,7 @@ export const search = {
     savedToast: 'Search saved',
     changeFailed: 'The change could not be saved.',
     deleteFailed: 'The search could not be deleted.',
+    undoFailed: 'The search is deleted and could not be brought back.',
     shared: 'Shared',
     fromColleague: 'Shared by a colleague',
     byColleague: 'Shared by {name}',

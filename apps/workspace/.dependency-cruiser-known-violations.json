@@ -2189,23 +2189,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/documents/hooks/use-document-review.ts",
-    "to": "ui/features/collaboration/hooks/use-undoable-archive.ts",
-    "unresolvedTo": "@/features/collaboration/hooks/use-undoable-archive",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/documents/hooks/use-unread-review-marks.ts",
     "to": "ui/features/collaboration/hooks/use-live-events.ts",
     "unresolvedTo": "@/features/collaboration/hooks/use-live-events",
@@ -4800,23 +4783,6 @@
     "from": "ui/features/search/hooks/use-document-hit-actions.ts",
     "to": "ui/features/documents/lib/document-question.ts",
     "unresolvedTo": "@/features/documents/lib/document-question",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/search/hooks/use-saved-searches.ts",
-    "to": "ui/features/collaboration/hooks/use-undoable-archive.ts",
-    "unresolvedTo": "@/features/collaboration/hooks/use-undoable-archive",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

@@ -1,5 +1,6 @@
 'use client'
 
+import { undoable } from '@/components/ui/undo-toast'
 import type { JSX, MutableRefObject, ReactNode } from 'react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -307,7 +308,7 @@ export function InboundMailDetail({
       const result = await client.dismiss(projectId, { mailIds: [view.id] })
       const next = result.mails.find((mail) => mail.id === view.id)
       if (next && alive.current) setState({ kind: 'ready', view: next })
-      toast.success(t('toast.dismissed'), mailToast(!view.onlySenderReleases ? { action: { label: t('toast.undo'), onClick: () => void restore() } } : {}))
+      toast.success(t('toast.dismissed'), mailToast(!view.onlySenderReleases ? undoable(t('toast.undo'), () => void restore()) : {}))
       onChanged()
     } catch (error) {
       const code = refusalOf(error)

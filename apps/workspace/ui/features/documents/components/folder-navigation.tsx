@@ -250,7 +250,8 @@ export function FolderBreadcrumbRow({
 
 export interface FolderTileProps {
   folder: FolderItem
-  itemCount: number
+  /** Undefined until the shelf has been counted: then neither the count nor the date is shown. */
+  itemCount: number | undefined
   lastModified?: string | null
   knowledge?: KnowledgeTally
   onOpen: (id: string) => void
@@ -489,7 +490,11 @@ export function FolderCard({
             {!editing && (
               <p className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5 text-xs tabular-nums">
                 {where && <FolderPlace place={where} className="shrink" testId="folder-card-where" />}
-                <span className="shrink-0">{where ? `· ${t('folders.items', { count: itemCount })}` : t('folders.items', { count: itemCount })}</span>
+                {itemCount === undefined ? (
+                  <span className="w-[10ch] shrink-0">{'\u00a0'}</span>
+                ) : (
+                  <span className="shrink-0">{where ? `· ${t('folders.items', { count: itemCount })}` : t('folders.items', { count: itemCount })}</span>
+                )}
                 <FolderReadState tally={knowledge} exceptionsOnly className="min-w-0" />
                 {folder.description && (
                   <span className="min-w-0 truncate" title={folder.description} data-testid={`folder-description-${folder.id}`}>

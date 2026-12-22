@@ -118,6 +118,19 @@ export async function catchUpWithReading(collectionName: string, readIds: readon
   if (links && readIds.some((id) => !links.documents.get(id)?.facts)) await listFresh(collectionName)
 }
 
+export interface Replacement {
+  older: string
+  newer: string
+}
+
+export async function readReplacements(collectionName: string): Promise<Replacement[]> {
+  const links = await listed(collectionName)
+  if (!links) return []
+  return [...links.byId, ...links.byName].flatMap(([older, names]) =>
+    names?.supersededBy && !links.ambiguousNames.has(older) ? [{ older, newer: names.supersededBy }] : [],
+  )
+}
+
 /** Reads the collection's links again; false when the document service could not be read. */
 export async function refreshRevisionLinkNames(collectionName: string): Promise<boolean> {
   return (await listFresh(collectionName)) !== null

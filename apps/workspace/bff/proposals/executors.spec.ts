@@ -135,7 +135,7 @@ describe('a proposed move in a project with two documents of one name in differe
       { source: 'project' as const, document: 'Plan.pdf' },
     ]
 
-    expect(await resolveItemDocuments(SESSION, 'proj-1', items)).toEqual([{ id: DRAFT, name: 'Plan.pdf' }])
+    expect(await resolveItemDocuments(SESSION, 'proj-1', items)).toEqual([{ id: DRAFT, name: 'Plan.pdf', folderId: null }])
   })
 
   it('hides a proposal naming a document id the reader may not see', async () => {
