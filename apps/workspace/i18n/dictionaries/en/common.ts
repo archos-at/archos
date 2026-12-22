@@ -41,6 +41,16 @@ export const common = {
     done: 'Done',
     skipToContent: 'Skip to content',
   },
+  dateInput: {
+    day: 'DD',
+    month: 'MM',
+    year: 'YYYY',
+    noSuchDay: 'There is no {typed}. Please check the day and month.',
+    noYear: 'The year is missing. Write the date like this: {shape}.',
+    notADate: '“{typed}” is not a date. Write it like this: {shape}.',
+    tooEarly: 'The earliest possible day is {day}.',
+    tooLate: 'The latest possible day is {day}.',
+  },
   states: {
     loading: 'Loading…',
     saving: 'Saving…',

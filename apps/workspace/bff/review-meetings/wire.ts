@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { calendarDaySchema } from '@/lib/calendar-day'
 import { REVIEW_RESPONSES } from '@/lib/drawing-reviews/roles'
 
-const calendarDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const personId = z.string().trim().min(1).max(128)
 
 export const MAX_MEETING_SHEETS = 50
@@ -36,7 +36,7 @@ export const meetingViewSchema = z.object({
   documentId: z.string(),
   startedBy: z.string(),
   startedAt: z.string(),
-  day: calendarDay,
+  day: calendarDaySchema,
   endedAt: z.string().nullable(),
   people: z.array(meetingPersonViewSchema),
   sheets: z.array(walkSheetSchema),
@@ -54,7 +54,7 @@ export const meetingRecordViewSchema = z.object({
   closed: z.boolean(),
   recordedBy: z.string(),
   recordedAt: z.string(),
-  day: calendarDay,
+  day: calendarDaySchema,
 })
 export type MeetingRecordView = z.infer<typeof meetingRecordViewSchema>
 
@@ -63,9 +63,9 @@ export const minutesSummarySchema = z.object({
   reviewId: z.string().nullable(),
   meetingId: z.string().nullable(),
   asOf: z.string(),
-  day: calendarDay,
+  day: calendarDaySchema,
   sentAt: z.string().nullable(),
-  sentDay: calendarDay.nullable(),
+  sentDay: calendarDaySchema.nullable(),
 })
 export type MinutesSummary = z.infer<typeof minutesSummarySchema>
 
@@ -105,7 +105,7 @@ export const recordItemRequestSchema = z
     annotationId: z.guid(),
     decision: z.string().trim().min(1).max(2000).nullable().optional(),
     assigneeUserId: personId.nullable().optional(),
-    dueOn: calendarDay.nullable().optional(),
+    dueOn: calendarDaySchema.nullable().optional(),
     close: z.literal(true).optional(),
   })
   .strict()
@@ -195,9 +195,9 @@ export const minutesContentSchema = z.object({
   documentId: z.string(),
   revisionNumber: z.number().int().nullable(),
   asOf: z.string(),
-  day: calendarDay,
+  day: calendarDaySchema,
   meeting: z
-    .object({ day: calendarDay, present: z.array(minutesPersonSchema), absent: z.array(minutesPersonSchema) })
+    .object({ day: calendarDaySchema, present: z.array(minutesPersonSchema), absent: z.array(minutesPersonSchema) })
     .nullable(),
   items: z.array(minutesItemSchema),
   changes: z.object({ sinceRevision: z.number().int().nullable(), rows: z.array(minutesChangeSchema) }),

@@ -176,11 +176,6 @@ export const search: typeof en.search = {
     showNone: 'Keine Treffer',
     clearAllShort: 'Alle entfernen',
     sheetClose: 'Filter schließen',
-    dateTokens: {
-      day: 'TT',
-      month: 'MM',
-      year: 'JJJJ',
-    },
     toggle: 'Filter',
     toggleCount: 'Filter ({count})',
     clearAll: 'Alle Filter entfernen',
