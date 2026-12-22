@@ -220,10 +220,11 @@ describe('a page the open app fetches after the session has ended', () => {
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
   })
 
-  test('leaves what a script fetches from the API as it was', async () => {
-    const response = await throughProxy(fetched('/api/documents', 'empty'), authkitRedirect())
+  test.each(['/app/projects', '/api/documents'])('marks the refusal of %s, so the page knows the session is over', async (path) => {
+    const response = await throughProxy(fetched(path, 'empty'), authkitRedirect())
 
-    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('x-signed-out')).toBe('1')
   })
 
   test('passes a signed-in answer through', async () => {

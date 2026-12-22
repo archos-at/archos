@@ -1,3 +1,5 @@
+import { waitForSignIn } from '@/shared/session/sign-in-wait'
+import { SIGNED_OUT_HEADER } from '@/shared/session/signed-out-answer'
 import { applyJitter } from '@/shared/utils/backoff'
 
 export class XhrUploadError extends Error {
@@ -11,6 +13,8 @@ export class XhrUploadError extends Error {
     this.name = 'XhrUploadError'
   }
 }
+
+class SignedOutUploadError extends XhrUploadError {}
 
 export type XhrNetworkFailure = 'network' | 'stalled' | 'timeout'
 
@@ -61,6 +65,11 @@ export async function xhrUpload(options: XhrUploadOptions): Promise<string> {
     try {
       return await sendOnce(options)
     } catch (error) {
+      if (error instanceof SignedOutUploadError) {
+        if ((await waitForSignIn()) === 'postponed') throw error
+        attempt--
+        continue
+      }
       const resendable = error instanceof XhrNetworkError && error.reason !== 'timeout' && !error.delivered
       if (!resendable || attempt >= retries) throw error
       await waitToResend(delayOf(attempt), options.signal)
@@ -163,8 +172,9 @@ function sendOnce(options: XhrUploadOptions): Promise<string> {
           resolve(xhr.responseText)
         } else {
           const retryAfter = Number(xhr.getResponseHeader('Retry-After'))
+          const Refusal = xhr.getResponseHeader(SIGNED_OUT_HEADER) ? SignedOutUploadError : XhrUploadError
           reject(
-            new XhrUploadError(
+            new Refusal(
               `Upload failed with status ${xhr.status}`,
               xhr.status,
               xhr.responseText,

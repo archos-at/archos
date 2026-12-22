@@ -1,5 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DEFAULT_STALL_TIMEOUT_MS, XhrNetworkError, xhrUpload, XhrUploadError } from './xhr-upload'
+import { endSignInWait } from '@/shared/session/sign-in-wait'
+import { SIGNED_OUT_HEADER } from '@/shared/session/signed-out-answer'
 import { installFakeXhr, type FakeXhrHandle } from '@/test-utils/xhr-mock'
 
 describe('xhrUpload', () => {
@@ -218,5 +220,21 @@ describe('xhrUpload over a link that drops or stops', () => {
     expect(await outcome).toMatchObject({ name: 'AbortError' })
     await vi.advanceTimersByTimeAsync(60_000)
     expect(xhr.requests).toHaveLength(1)
+  })
+
+  test('sends an upload again once the person is signed in again, and fails it when they postpone', async () => {
+    const pending = upload()
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(xhr.requests).toHaveLength(1)
+    endSignInWait('signed-in')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(xhr.requests).toHaveLength(2)
+
+    const outcome = pending.catch((error: unknown) => error)
+    xhr.last().respond(401, 'Failed to fetch', { [SIGNED_OUT_HEADER]: '1' })
+    await vi.advanceTimersByTimeAsync(0)
+    endSignInWait('postponed')
+    expect(await outcome).toMatchObject({ status: 401 })
   })
 })
