@@ -583,9 +583,7 @@ describe('two fingers on a tablet', () => {
 })
 
 function turnWheel(canvas: Element, init: { deltaY: number; clientX: number; clientY: number; ctrlKey?: boolean }): void {
-  const event = new WheelEvent('wheel', { deltaY: init.deltaY, cancelable: true })
-  for (const [key, value] of Object.entries({ ctrlKey: false, ...init })) Object.defineProperty(event, key, { value })
-  canvas.dispatchEvent(event)
+  canvas.dispatchEvent(new WheelEvent('wheel', { ...init, cancelable: true }))
 }
 
 describe('the mouse on the model', () => {

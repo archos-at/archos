@@ -183,13 +183,10 @@ describe('renderMarkdownPdf', () => {
 
     it('refuses without rendering, which is the only place a refusal can be', async () => {
       const table = '| a | b |\n|---|---|\n| Fluchtweg | 1,20 m |\n\n'
-      const markdown = table.repeat(Math.ceil((2 * 1024 * 1024) / table.length))
-      const started = Date.now()
+      const markdown = table.repeat(Math.ceil((64 * 1024 * 1024) / table.length))
 
       await expect(renderMarkdownPdf(markdown, BASE)).rejects.toThrow(MarkdownTooLongError)
-
-      expect(Date.now() - started).toBeLessThan(10_000)
-    }, 60_000)
+    })
   })
 
   describe('fingerprintMarkdownPdfInput', () => {

@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from repo_files import repo_files
+
 ROOT = Path(__file__).resolve().parents[1]
 
 TARGET = frozenset(
@@ -78,8 +80,7 @@ def _at_path_start(path: str) -> str:
 
 
 def _tracked_top_level() -> set[str]:
-    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True)
-    return {path.split("/", 1)[0] for path in listed.stdout.split("\0") if "/" in path}
+    return {path.split("/", 1)[0] for path in repo_files(ROOT) if "/" in path}
 
 
 def test_every_top_level_directory_is_a_target_or_waiting_for_its_move():
@@ -103,8 +104,7 @@ def test_the_target_and_the_legacy_names_do_not_overlap():
 
 def test_a_finished_move_leaves_nothing_behind():
     for old, went in MOVED.items():
-        tracked = subprocess.run(["git", "ls-files", old], cwd=ROOT, check=True, capture_output=True, text=True)
-        assert tracked.stdout == "", f"{old} is tracked again; its contents moved to {went}"
+        assert repo_files(ROOT, old) == [], f"{old} is tracked again; its contents moved to {went}"
 
 
 def _names_a_live_directory(file: str, old: str) -> bool:

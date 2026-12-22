@@ -13,7 +13,7 @@ vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperation
 
 import { AGENT_OPERATIONS } from '../catalog'
 import { callOperation } from '../dispatch'
-import { isOfferedTo, isOnDoor } from '../exposure'
+import { isAnyValueOfferedTo, isOnDoor } from '../exposure'
 import { EXPOSURE, type Exposure } from '../exposure.config'
 import { createAgentDoorHandler } from '../mcp-server'
 import { documentedOperations } from '../openapi'
@@ -119,8 +119,8 @@ describe('a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02)', (
     for (const name of RATED_TURN_READS) {
       expect(isOnDoor(name, 'platform'), name).toBe(true)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      expect(isOfferedTo('turn', name), name).toBe(false)
-      expect(isOfferedTo('person', name), name).toBe(false)
+      expect(isAnyValueOfferedTo('turn', name), name).toBe(false)
+      expect(isAnyValueOfferedTo('person', name), name).toBe(false)
       expect(findVisibleOperation(operatorAgent, name), name).toBeDefined()
       expect(findVisibleOperation(officeAgent, name), name).toBeUndefined()
     }
@@ -150,7 +150,7 @@ describe('no tenant-content operation is reachable by an agent', () => {
     for (const name of TENANT_CONTENT) {
       expect(isOnDoor(name, 'platform'), name).toBe(false)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      for (const credential of CREDENTIALS) expect(isOfferedTo(credential, name), `${name} to ${credential}`).toBe(false)
+      for (const credential of CREDENTIALS) expect(isAnyValueOfferedTo(credential, name), `${name} to ${credential}`).toBe(false)
     }
   })
 

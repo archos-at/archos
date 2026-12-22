@@ -1,4 +1,5 @@
 import pytest
+import tiktoken
 
 from agent.cards.card_doctrine import render_card_doctrine
 from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
@@ -95,7 +96,6 @@ class TestTheDescriptionStaysAffordable:
     MAX_TOKENS = 2_900
 
     def test_the_tool_description_stays_under_the_ceiling(self):
-        tiktoken = pytest.importorskip("tiktoken")
         encoding = tiktoken.get_encoding("cl100k_base")
 
         cost = len(encoding.encode(_build_tool_description()))

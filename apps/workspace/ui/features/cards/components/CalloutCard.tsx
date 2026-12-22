@@ -94,7 +94,7 @@ export const CalloutCard: FC<CalloutCardProps> = ({ kind, text, title, detail, f
                   '-ml-1 mt-1 inline-flex items-center gap-1 rounded px-1 py-0.5 touch-target',
                   'card-caption font-medium text-muted-foreground',
                   'transition-colors duration-quick ease-out hover:text-foreground',
-                  'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
+                  'focus-visible:ring-ring/60 focus-visible:ring-2',
                 )}
               >
                 {open ? t('cards.callout.less') : t('cards.callout.more')}

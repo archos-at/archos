@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0293: the plan-checks skill back to its 0291 folder (revision
 -- 231db80a...), written again as 0291 wrote it. An edit made in Platform -> Skills
 -- after 0293 is overwritten, as applying 0293 again would.

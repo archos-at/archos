@@ -116,7 +116,6 @@ def stamp_chunk_metadata(
             "Metadata too long to embed in %s; left out of the header: %s", file_name, ", ".join(sorted(unrendered))
         )
     if longest > limit:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning(
             "Metadata header of %s stays at %d tokens with every key left out, over its %d-token budget "
             "(chunk size %d); past the chunk size the splitter fails the file",

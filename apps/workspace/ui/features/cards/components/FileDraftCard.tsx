@@ -145,7 +145,7 @@ const RemovedDraft: FC<{ name: string; format: string; filing: DraftFiling; focu
       data-removed="true"
       role="group"
       aria-label={`${format}: ${name}`}
-      className={cn(CARD_SHELL, 'gap-1 p-4 outline-none sm:p-5')}
+      className={cn(CARD_SHELL, 'gap-1 p-4 sm:p-5')}
     >
       <SectionLabel>{t('cards.fileDraft.removed')}</SectionLabel>
       <FittedName text={name} lines={2} className="card-title text-muted-foreground" />

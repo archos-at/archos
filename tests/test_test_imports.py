@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from pathlib import Path
+
+from repo_files import repo_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,10 +30,7 @@ def _offenders(files: dict[str, str], suites: frozenset[str]) -> list[str]:
 
 
 def _tracked_python() -> dict[str, str]:
-    names = subprocess.run(
-        ["git", "ls-files", "-z", "*.py"], cwd=ROOT, check=True, capture_output=True, text=True
-    ).stdout.split("\0")
-    return {name: (ROOT / name).read_text(encoding="utf-8") for name in names if name and (ROOT / name).is_file()}
+    return {name: (ROOT / name).read_text(encoding="utf-8") for name in repo_files(ROOT, "*.py")}
 
 
 def test_no_python_file_imports_a_module_through_a_suite_directory():

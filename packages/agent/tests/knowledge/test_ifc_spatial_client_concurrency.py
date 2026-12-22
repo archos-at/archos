@@ -165,7 +165,7 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
     try:
         assert parsing.wait(20)
         assert engine.open_model(ORGANISATION, _source("a")) == known
-        assert held_to_the_end == [], "the known model was answered only after the other parse gave up"
+        assert blocker.is_alive(), "the known building waited for the other building's parse"
     finally:
         release.set()
         blocker.join(60)

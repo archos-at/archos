@@ -38,7 +38,7 @@ describe('snapPoint', () => {
     expect(snapPoint(index, [0.3, 0.115], PAGE, 6)).toBeNull()
   })
 
-  it('finds the nearest vertex among thousands of targets', () => {
+  it('stays right with thousands of targets', () => {
     const vertices: number[] = []
     const segments: number[] = []
     for (let i = 0; i < 20_000; i += 1) {

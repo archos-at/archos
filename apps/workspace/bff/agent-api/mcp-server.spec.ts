@@ -10,7 +10,7 @@ import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotat
 import { capabilityLines } from './door/capability-list'
 import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
-import { APP_TOOLS } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS } from './catalog/app-views'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
@@ -76,13 +76,14 @@ describe('the tools a client lists', () => {
 })
 
 describe('search mode', () => {
-  it('stays four meta-tools however large the catalog grows, beside the proposal card’s read and buttons', async () => {
-    expect((await listTools()).map((tool) => tool.name)).toEqual([
+  it('stays four meta-tools however large the catalog grows, beside what the views draw and their buttons', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    expect((await listTools(everyFlag)).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
       'call-operation',
       'report-missing-operation',
-      'proposal-get',
+      ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
   })

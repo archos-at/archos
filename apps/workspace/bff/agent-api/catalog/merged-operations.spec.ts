@@ -9,7 +9,7 @@ import { personalMemoryChange, proposalChange } from './collaboration-operations
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { needsThePerson } from '../confirmation'
 import { metaToolsFor } from '../discovery'
-import { isOfferedTo, isOnDoor } from '../exposure'
+import { isAnyValueOfferedTo, isOnDoor } from '../exposure'
 import { type MergedOperation, variantRoutesOf } from '../operation'
 import type { AgentPrincipal } from '../principal'
 import { routeCall } from '../variants'
@@ -60,12 +60,12 @@ describe('project operations', () => {
   describe('exposure of an operation named like its default route', () => {
     it('judges the merged name by its variants and each route by its own row, without recursing', () => {
       expect(isOnDoor('project-list')).toBe(true)
-      expect(isOfferedTo('person', 'project-list')).toBe(true)
-      expect(isOfferedTo('person', 'cross-project-projects')).toBe(true)
-      expect(isOfferedTo('turn', 'cross-project-projects')).toBe(true)
-      expect(isOfferedTo('turn', 'project-update')).toBe(true)
-      expect(isOfferedTo('turn', 'project-intake-reading-needs')).toBe(true)
-      expect(isOfferedTo('person', 'project-intake-reading-needs')).toBe(false)
+      expect(isAnyValueOfferedTo('person', 'project-list')).toBe(true)
+      expect(isAnyValueOfferedTo('person', 'cross-project-projects')).toBe(true)
+      expect(isAnyValueOfferedTo('turn', 'cross-project-projects')).toBe(true)
+      expect(isAnyValueOfferedTo('turn', 'project-update')).toBe(true)
+      expect(isAnyValueOfferedTo('turn', 'project-intake-reading-needs')).toBe(true)
+      expect(isAnyValueOfferedTo('person', 'project-intake-reading-needs')).toBe(false)
     })
 
     it('names the routes of a direct-writing variant in the in-product agent’s call-operation, never an op#variant key', () => {
@@ -277,7 +277,7 @@ describe('document operations', () => {
 
     it('keeps the thumbnail link off the door and the drawing reads for whom their rows offer them', () => {
       expect(variantKeyOfRoute('document-thumbnail-get')).toBe('document-get#thumbnail')
-      expect(isOfferedTo('person', 'document-thumbnail-get')).toBe(false)
+      expect(isAnyValueOfferedTo('person', 'document-thumbnail-get')).toBe(false)
       expect(routedFor(outside, documentGet, { view: 'thumbnail', params: { id: DOCUMENT } })).toBe('refused')
       expect(routedFor(outside, documentRead, { how: 'calibrations', params: { id: DOCUMENT } })).toBe('refused')
       expect(routedFor(inProduct, documentGet, { view: 'status', params: { id: DOCUMENT } })).toBe('document-status')
@@ -317,13 +317,13 @@ describe('sensitive operations', () => {
     })
 
     it('offers every client what its rows offer, and a turn, which earns no grant, none of it', () => {
-      expect(isOfferedTo('person', 'project-member-add')).toBe(true)
-      expect(isOfferedTo('turn', 'project-member-add')).toBe(true)
+      expect(isAnyValueOfferedTo('person', 'project-member-add')).toBe(true)
+      expect(isAnyValueOfferedTo('turn', 'project-member-add')).toBe(true)
       expect(visibleVariants(inProduct, accessChange)).toEqual([])
       expect(visibleVariants(inProduct, controlChange)).toEqual([])
-      expect(isOfferedTo('person', 'hold-release')).toBe(true)
-      expect(isOfferedTo('person', 'organization-zdr-set')).toBe(false)
-      expect(isOfferedTo('person', 'organization-llm-credential-list')).toBe(false)
+      expect(isAnyValueOfferedTo('person', 'hold-release')).toBe(true)
+      expect(isAnyValueOfferedTo('person', 'organization-zdr-set')).toBe(false)
+      expect(isAnyValueOfferedTo('person', 'organization-llm-credential-list')).toBe(false)
     })
 
     it('refuses every sensitive act to a caller without the office’s opt-in, and a withheld one as if it did not exist', () => {

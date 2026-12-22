@@ -4,8 +4,7 @@
  * The Papierkorb against a REAL Postgres (migration 0115, ADR-0088), through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/folder-bin.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/folder-bin.integration.spec.ts
  *
  * Every rule here is a claim about SQL: which rows a listing leaves out, what
  * the triggers refuse, what the hold predicate covers, which answers the

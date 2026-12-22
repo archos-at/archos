@@ -321,15 +321,24 @@ class TestCostlyPatterns:
             retrieval.find_text("proj_1", r"(a|aa)+$", None, 5, user_regex=True, office_id="org_test")
 
     def test_a_pattern_cheap_per_chunk_but_costly_over_many_is_stopped_at_the_scan_deadline(self, monkeypatch):
-        monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_SECONDS", 0.3)
-        text = "Brandschutz " + "Wand aus Beton, a " * 330
-        records = [SimpleNamespace(id=str(n), payload={"text": text, "chunk_id": str(n)}) for n in range(60)]
-        fake = SimpleNamespace(scroll=lambda *a, **k: iter(records), text_index_sound=lambda scope: True)
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(retrieval, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_SECONDS", 3.0)
+        read = []
+
+        def scroll(*_a, **_k):
+            for n in range(60):
+                clock.now = n * 1.0
+                read.append(n)
+                yield SimpleNamespace(id=str(n), payload={"text": "Brandschutz", "chunk_id": str(n)})
+
+        fake = SimpleNamespace(scroll=scroll, text_index_sound=lambda scope: True)
         monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: fake)
 
         with pytest.raises(PatternTooCostly) as stopped:
-            retrieval.find_text("proj_1", r"\bbrandschutz\b(.*a){3}Z", None, 5, user_regex=True, office_id="org_test")
+            retrieval.find_text("proj_1", r"T90", None, 5, user_regex=True, office_id="org_test")
         assert stopped.value.scan is True
+        assert read == [0, 1, 2, 3]
 
     def test_a_scan_past_its_chunk_cap_is_stopped(self, monkeypatch):
         monkeypatch.setattr(retrieval, "USER_REGEX_SCAN_CHUNKS", 3)

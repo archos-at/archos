@@ -8,6 +8,9 @@ import { isUuidString } from '@/lib/ids'
 const trimmed = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined
 
+const positiveInt = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined
+
 export const normalizeOrigin = (value: unknown): CitationSource['origin'] | undefined => {
   if (typeof value !== 'string') return undefined
   const lower = value
@@ -36,18 +39,19 @@ const STORED_DOCUMENT_KEY = 'doc:id:'
 const storedDocumentIdOf = (wire: WireCitationSource): string | undefined => {
   if (asShelf(wire.shelf) === 'base') return undefined
   if (isUuidString(wire.stored_document_id)) return wire.stored_document_id
-  const key = wire.document_id?.trim()
+  const key = trimmed(wire.document_id)
   const id = key?.startsWith(STORED_DOCUMENT_KEY) ? key.slice(STORED_DOCUMENT_KEY.length) : undefined
   return isUuidString(id) ? id : undefined
 }
 
 const wireIdentity = (wire: WireCitationSource): string => {
-  if (wire.citation_key?.trim()) return `key:${wire.citation_key.trim().toLowerCase()}`
-  if (wire.url?.trim()) return `url:${wire.url.trim().toLowerCase()}`
-  if (wire.file_name?.trim()) {
-    return `file:${wire.file_name.trim().toLowerCase()}:${wire.page ?? ''}`
-  }
-  return `content:${(wire.content || wire.title || '').trim().toLowerCase().slice(0, 120)}`
+  const key = trimmed(wire.citation_key)
+  if (key) return `key:${key.toLowerCase()}`
+  const url = trimmed(wire.url)
+  if (url) return `url:${url.toLowerCase()}`
+  const file = trimmed(wire.file_name)
+  if (file) return `file:${file.toLowerCase()}:${wire.page ?? ''}`
+  return `content:${(trimmed(wire.content) ?? trimmed(wire.title) ?? '').toLowerCase().slice(0, 120)}`
 }
 
 export const citationFromWire = (
@@ -55,13 +59,10 @@ export const citationFromWire = (
   options?: { isCited?: boolean; id?: string; timestamp?: Date }
 ): CitationSource => {
   const origin = normalizeOrigin(wire.origin)
-  const url = typeof wire.url === 'string' && wire.url.trim() ? wire.url.trim() : undefined
-  const content =
-    (typeof wire.content === 'string' && wire.content.trim() && wire.content) ||
-    (wire.citation_key && wire.citation_key.trim()) ||
-    (wire.title && wire.title.trim()) ||
-    url ||
-    ''
+  const url = trimmed(wire.url)
+  const citationKey = trimmed(wire.citation_key)
+  const title = trimmed(wire.title)
+  const content = (trimmed(wire.content) && wire.content) || citationKey || title || url || ''
 
   return {
     id: options?.id ?? wireIdentity(wire),
@@ -70,22 +71,19 @@ export const citationFromWire = (
     timestamp: options?.timestamp ?? new Date(),
     isCited: options?.isCited,
     origin,
-    title: wire.title?.trim() || undefined,
-    citationKey: wire.citation_key?.trim() || undefined,
-    documentId: wire.document_id?.trim() || undefined,
+    title,
+    citationKey,
+    documentId: trimmed(wire.document_id),
     storedDocumentId: storedDocumentIdOf(wire),
-    collection: wire.collection?.trim() || undefined,
-    sourceType: wire.source_type?.trim() || undefined,
-    tool: wire.tool?.trim() || undefined,
-    fileName: wire.file_name?.trim() || undefined,
-    page: typeof wire.page === 'number' && Number.isFinite(wire.page) ? wire.page : undefined,
+    collection: trimmed(wire.collection),
+    sourceType: trimmed(wire.source_type),
+    tool: trimmed(wire.tool),
+    fileName: trimmed(wire.file_name),
+    page: positiveInt(wire.page),
     clause: trimmed(wire.clause ?? wire.punkt),
     snippet: trimmed(wire.snippet),
     score: typeof wire.score === 'number' && Number.isFinite(wire.score) ? wire.score : undefined,
-    number:
-      typeof wire.number === 'number' && Number.isInteger(wire.number) && wire.number > 0
-        ? wire.number
-        : undefined,
+    number: positiveInt(wire.number),
     kind: asSourceKind(wire.kind),
     shelf: asShelf(wire.shelf),
     lane: trimmed(modernizeLane(wire.lane)),
@@ -110,8 +108,8 @@ export const LEGACY_BINDING_STATUS: Readonly<Record<string, string>> = {
   unbekannt: 'unknown',
 }
 
-const bindingStatusOrUndefined = (value: string | null | undefined): string | undefined => {
-  const raw = value?.trim()
+const bindingStatusOrUndefined = (value: unknown): string | undefined => {
+  const raw = trimmed(value)
   const status = raw && Object.hasOwn(LEGACY_BINDING_STATUS, raw) ? LEGACY_BINDING_STATUS[raw] : raw
   return status && status !== 'unknown' ? status : undefined
 }

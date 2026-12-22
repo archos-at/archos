@@ -1,5 +1,5 @@
 import { AGENT_WAKE_LIFECYCLE, ANNOTATION_LIFECYCLE } from '@/lib/annotations/lifecycles'
-import { ASK_LIFECYCLE } from '@/lib/agent-asks/ask-wire'
+import { ASK_LIFECYCLE } from '@/lib/agent-asks/ask-states'
 import { CALIBRATION_LIFECYCLE } from '@/lib/drawing-calibrations/wire'
 import { MAIL_IMPORT_LIFECYCLE } from '@/lib/db/schema/mail-imports'
 import { DOCUMENT_READING_LIFECYCLE } from '@/lib/documents/reading-lifecycle'
@@ -64,7 +64,7 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
   {
     lifecycle: ASK_LIFECYCLE,
     what: 'A question another agent put to the agent, as an A2A task.',
-    where: 'bff/agent-asks/ask-wire.ts',
+    where: 'bff/agent-asks/ask-states.ts',
     column: 'agent_asks.state',
   },
   {

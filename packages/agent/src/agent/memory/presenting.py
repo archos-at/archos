@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 from typing import NoReturn
@@ -208,7 +209,7 @@ async def _restriction_of(content: str) -> RestrictionDecision:
     evidence = _turn_restriction_evidence()
     if not evidence.restricted:
         return RestrictionDecision(None)
-    [decision] = await restriction_decisions([content], evidence, llm=_turn_judge_llm())
+    [decision] = await restriction_decisions([content], evidence, llm=await asyncio.to_thread(_turn_judge_llm))
     return decision
 
 

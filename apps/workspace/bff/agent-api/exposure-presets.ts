@@ -39,7 +39,7 @@ export const APP_ONLY = {
   office: false,
   app: true,
   reason:
-    'pressed by the person on the agent’s card inside their own assistant (an MCP App); listed with `visibility: ["app"]`, so ' +
+    'called by a view inside the person’s own assistant (an MCP App), on the person’s press or to draw itself; listed with `visibility: ["app"]`, so ' +
     'the host keeps it from the model, and it runs the catalog operation it names through that operation’s route',
 } as const satisfies Exposure
 

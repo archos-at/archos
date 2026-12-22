@@ -4,8 +4,7 @@
  * The readers read released records (country-as-data, step 3), against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/project-intake/setup-records.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/project-intake/setup-records.integration.spec.ts
  *
  * The three countries of `setup-countries.fixtures.ts` (Austria's pack as an
  * operator proposes it, a synthetic Germany and Switzerland) are stored and

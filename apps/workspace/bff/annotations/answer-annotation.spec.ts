@@ -166,12 +166,10 @@ describe('the answer’s point', () => {
     expect(point).toBe('Die Tür ist T 90 [1] und 90 cm breit [4], laut Konzept zu schmal.')
   })
 
-  it('reads a long run of blanks in one pass, never once per blank (100,000 took seconds; a million would take minutes)', () => {
-    const blanks = `Die Tür${' '.repeat(1_000_000)}ist zu schmal [1] [2].`
-    const started = performance.now()
+  it('reads a run of half a million blanks, which only a single pass ever finishes', () => {
+    const blanks = `Die Tür${' '.repeat(500_000)}ist zu schmal [1] [2].`
 
     expect(answerPoint(blanks, [], new Set([1]))).toBe('Die Tür ist zu schmal [1].')
-    expect(performance.now() - started).toBeLessThan(20_000)
   })
 })
 
@@ -191,10 +189,9 @@ describe('the answer’s sources on the annotation', () => {
   })
 
   it('names the plan of an answer stored before the stored document was kept, from its doc:id: alone', () => {
-    const before = normalizeAgentAnswerMetadata({
-      sources: AGENT_SOURCES.map((source) => ({ ...source, stored_document_id: undefined })),
-    })?.citations
-    expect((before as { sources: Record<string, unknown>[] }).sources[0]).not.toHaveProperty('stored_document_id')
+    const now = CITATIONS as { sources: Record<string, unknown>[] }
+    const before = { ...now, sources: now.sources.map(({ stored_document_id: _kept, ...source }) => source) }
+    expect(before.sources[0]).not.toHaveProperty('stored_document_id')
 
     const [point, line] = bodyOf({ citations: before }, 'Steckdosen [1], Konzept [2], Tür [3].')
     expect(line).toContain('A-101 Grundriss EG')

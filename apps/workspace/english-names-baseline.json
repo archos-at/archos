@@ -19,7 +19,6 @@
   "bff/bim/rules.ts": 1,
   "bff/cache/index.spec.ts": 2,
   "bff/conversations/agent-answer-metadata.spec.ts": 1,
-  "bff/conversations/agent-answer-metadata.ts": 1,
   "bff/conversations/legacy-turn-event.ts": 1,
   "bff/conversations/message-provenance.spec.ts": 1,
   "bff/conversations/message-quote-stamps.spec.ts": 1,

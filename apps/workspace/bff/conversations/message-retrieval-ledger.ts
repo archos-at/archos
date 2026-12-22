@@ -95,7 +95,7 @@ function sanitizeEntry(input: unknown): RetrievalLedgerEntry | undefined {
     corpora: capList(input.corpora, MAX_CORPORA, MAX_CORPUS_CHARS) ?? [],
     docs,
     newDocs:
-      capList(input.new_docs, MAX_NEW_DOCS, MAX_NAME_CHARS)?.filter((name) => names.has(docKey(name))) ?? [],
+      capList(input.newDocs ?? input.new_docs, MAX_NEW_DOCS, MAX_NAME_CHARS)?.filter((name) => names.has(docKey(name))) ?? [],
     hits: docs.length,
     documents: names.size,
   }

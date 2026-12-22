@@ -504,7 +504,7 @@ export function DocumentRevisions({
           <CollapsibleTrigger asChild>
             <button data-attr="document-revisions-toggle"
               type="button"
-              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out outline-none [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
+              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
               data-testid="document-revisions-toggle"
             >
               <History className="size-3.5 shrink-0" aria-hidden />

@@ -135,9 +135,9 @@ class TestShelf:
             assert shelf_for_qualifier(shelf_qualifier(shelf)) is shelf
 
     def test_qualifiers_are_matched_case_insensitively(self):
-        assert shelf_for_qualifier("projektwissen") is Shelf.PROJECT
-        assert shelf_for_qualifier("  BÜROARCHIV  ") is Shelf.OFFICE_SHELF
-        assert shelf_for_qualifier("private sitzung") is Shelf.SESSION
+        assert shelf_for_qualifier("projektwissen") == Shelf.PROJECT
+        assert shelf_for_qualifier("  BÜROARCHIV  ") == Shelf.OFFICE_SHELF
+        assert shelf_for_qualifier("private sitzung") == Shelf.SESSION
 
     def test_an_unqualified_or_unknown_key_names_no_shelf(self):
         assert shelf_for_qualifier(None) is None
@@ -146,7 +146,7 @@ class TestShelf:
     def test_the_shelfs_retired_name_still_parses_and_is_never_written(self):
         assert shelf_qualifier(Shelf.OFFICE_SHELF) == "Bürobibliothek"
         for retired in ("Büroablage", "Büroarchiv"):
-            assert shelf_for_qualifier(retired) is Shelf.OFFICE_SHELF
+            assert shelf_for_qualifier(retired) == Shelf.OFFICE_SHELF
             assert retired not in SHELF_QUALIFIERS.values()
 
     @pytest.mark.parametrize("qualifier", ["Bürobibliothek", "Büroablage", "Büroarchiv"])
@@ -175,8 +175,8 @@ class TestLegacyShelfFallback:
 
 class TestLegacyShelfValue:
     def test_the_old_value_reads_as_the_office_shelf(self):
-        assert parse_shelf("archiv") is Shelf.OFFICE_SHELF
-        assert parse_shelf("office_shelf") is Shelf.OFFICE_SHELF
+        assert parse_shelf("archiv") == Shelf.OFFICE_SHELF
+        assert parse_shelf("office_shelf") == Shelf.OFFICE_SHELF
 
     def test_both_collection_prefixes_are_an_office_shelf(self):
         from agent.common.source_kinds import is_office_shelf_collection

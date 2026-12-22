@@ -17,9 +17,9 @@ TESTS = {
         '"""Imported by path, as ``packages/AGENTS.md`` asks."""\n'
         "STORED = ROOT / 'fixtures' / 'answers' / 'stored.json'"
     ),
-    "tests/test_config.py": "load('configs/config_oib_openrouter.yml')",
+    "tests/test_compose.py": "load('deploy/compose/docker-compose.yaml')",
     "packages/knowledge-layer/tests/test_schema.py": "read('schemas.json')",
-    "tests/test_gate.py": "DISK_INPUTS = ('apps/workspace/bff/project-intake/**', 'configs/packs/at.json')",
+    "tests/test_gate.py": "DISK_INPUTS = ('apps/workspace/bff/project-intake/**', 'packages/brand/identity.json')",
 }
 READERS = {"bff/authz/authz-coverage.spec.ts": None}
 DECLARED = {
@@ -69,6 +69,9 @@ def test_without_a_recorded_database_everything_runs(mod):
         ".github/actions/setup-bun/action.yml",
         "ci/pr_selection.py",
         "scripts/rls-test-db.sh",
+        "configs/sources/at/ris/source.yaml",
+        "configs/config_oib_openrouter.yml",
+        "contracts/wire/v2/turn-cancelled.jsonl",
     ],
 )
 def test_what_changes_how_every_python_test_runs_forces_the_full_suite(mod, path):
@@ -90,12 +93,12 @@ def test_an_eval_harness_is_python_testmon_sees(mod):
 
 
 def test_a_non_python_input_adds_every_test_that_names_it(mod):
-    mode, extra, _ = mod.decide_python(["configs/config_oib_openrouter.yml"], TESTS, recorded=True)
+    mode, extra, _ = mod.decide_python(["deploy/compose/docker-compose.yaml"], TESTS, recorded=True)
 
-    assert (mode, extra) == ("select", ["tests/test_config.py"])
+    assert (mode, extra) == ("select", ["tests/test_compose.py"])
 
 
-@pytest.mark.parametrize("path", ["apps/workspace/bff/project-intake/needs.ts", "configs/packs/at.json"])
+@pytest.mark.parametrize("path", ["apps/workspace/bff/project-intake/needs.ts", "packages/brand/identity.json"])
 def test_a_non_python_input_a_test_declares_selects_that_test(mod, path):
     assert mod.decide_python([path], TESTS, recorded=True)[:2] == ("select", ["tests/test_gate.py"])
 
@@ -270,10 +273,9 @@ def test_a_config_the_bff_reads_still_runs_the_disk_readers(mod):
     assert (mode, files) == ("select", list(READERS))
 
 
-def test_a_backend_fixture_runs_the_ui_specs_that_read_it(mod):
-    changed = ["tests/fixtures/skills_door/search_payload.json"]
-
-    assert mod.decide_ui(changed, READERS)[:2] == ("select", list(READERS))
+@pytest.mark.parametrize("path", ["tests/fixtures/skills_door/search_payload.json", "ci/browser_work_loops.json"])
+def test_a_file_outside_the_ui_runs_the_specs_that_read_it(mod, path):
+    assert mod.decide_ui([path], READERS)[:2] == ("select", list(READERS))
 
 
 def test_every_spec_bun_runs_is_one_the_selection_sees(mod):

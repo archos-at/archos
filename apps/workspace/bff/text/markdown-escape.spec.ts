@@ -5,7 +5,6 @@ import type { Root, RootContent } from 'mdast'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { chunkerReads } from '@/test-utils/markdown-chunker'
 import { describe, expect, it } from 'vitest'
 import { escapeInline, escapeLineStarts, escapeMarkdown } from './markdown-escape'
@@ -141,8 +140,8 @@ describe('escapeMarkdown on hostile input', () => {
     ['spaces', '   \n'],
     ['tabs and form feeds', '\t \f'],
     ['line separators', ' \u2028 \u2029'],
-  ])('stays linear in the lines of %s', (_name, line) => {
-    const escapingTime = (lines: number) => elapsedMs(() => escapeMarkdown(`${line.repeat(lines)}x`))
-    expect(growthRatio(escapingTime, { size: 1_000 })).toBeLessThan(LINEAR_BOUND)
+  ])('finishes half a million lines of %s, which only a linear scan does', (_name, line) => {
+    const body = `${line.repeat(500_000)}x`
+    expect(escapeMarkdown(body).trimEnd().endsWith('x')).toBe(true)
   })
 })

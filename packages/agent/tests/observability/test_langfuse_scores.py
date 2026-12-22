@@ -131,8 +131,6 @@ class TestEmit:
         queued = emit_scores(
             [RuntimeScore("citation-health", 1.0), RuntimeScore("made-up", 1.0)], writer="chat", trace_id=TRACE
         )
-        langfuse_scores._executor.shutdown(wait=True)
-        langfuse_scores._executor = langfuse_scores.ThreadPoolExecutor(max_workers=2)
 
         assert queued == 1
         assert posted == [("http://langfuse-web:3000", "citation-health")]

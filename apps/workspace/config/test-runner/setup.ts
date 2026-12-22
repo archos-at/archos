@@ -1,14 +1,21 @@
 import crypto from 'crypto'
 import { createElement } from 'react'
-import { beforeAll, afterEach, afterAll, vi } from 'vitest'
+import { beforeAll, beforeEach, afterEach, afterAll, expect, vi } from 'vitest'
+import { matchBrowserEvents } from './browser-parity'
+import { endCase, startCase } from './case-reset'
+import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 
 // specs). A `@vitest-environment node` spec renders nothing for a DOM matcher
 // DOM setup costs ~0.17 s per file (measured 2026-10-22 on empty specs).
 const hasDom = typeof document !== 'undefined'
-if (hasDom) await import('@testing-library/jest-dom/vitest')
-if (hasDom) (await import('@testing-library/react')).configure({ asyncUtilTimeout: 10_000 })
+if (hasDom) {
+  matchBrowserEvents()
+  await import('@testing-library/jest-dom/vitest')
+  const { configure } = await import('@testing-library/dom')
+  configure({ asyncUtilTimeout: 15_000 })
+}
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   AuthKitProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -71,9 +78,11 @@ vi.mock('@xyflow/react', async () => {
     ReactFlowProvider: ({ children }: { children: unknown }) => children,
     ReactFlow: ({
       nodes = [],
+      edges = [],
       nodeTypes = {},
     }: {
       nodes?: Array<{ id: string; type: string; data: unknown }>
+      edges?: Array<{ id: string; source: string; target: string }>
       nodeTypes?: Record<string, React.ComponentType<{ id: string; type: string; data: unknown }>>
     }) =>
       createElement(
@@ -81,8 +90,17 @@ vi.mock('@xyflow/react', async () => {
         null,
         ...nodes.map((n) => {
           const Comp = nodeTypes[n.type]
-          return Comp ? createElement(Comp, { key: n.id, id: n.id, type: n.type, data: n.data }) : null
+          return Comp
+            ? createElement(
+                'div',
+                { key: n.id, className: 'react-flow__node', 'data-id': n.id },
+                createElement(Comp, { id: n.id, type: n.type, data: n.data }),
+              )
+            : null
         }),
+        ...edges.map((e) =>
+          createElement('div', { key: e.id, className: 'react-flow__edge', 'data-id': e.id, 'data-source': e.source, 'data-target': e.target }),
+        ),
       ),
     useNodesInitialized: () => true,
     useUpdateNodeInternals: () => () => {},
@@ -93,6 +111,13 @@ vi.mock('@xyflow/react', async () => {
     }),
   }
 })
+
+if (hasDom) {
+  vi.mock('@/features/a2ui/renderer', async () => {
+    const loaded = await import('@/features/a2ui/react-catalog')
+    return { useRenderer: () => loaded }
+  })
+}
 
 vi.mock('external-svg-loader', () => ({}))
 
@@ -259,6 +284,7 @@ Number.prototype.toLocaleString = function (
 }
 
 refuseNetwork()
+runClockAhead(Number(process.env.SPEC_CLOCK_AHEAD_DAYS ?? 0), expect.getState().testPath)
 
 beforeAll(() => {
   refuseNetwork()
@@ -266,7 +292,10 @@ beforeAll(() => {
   sessionStorageMock.clear()
 })
 
+beforeEach(startCase)
+
 afterEach(() => {
+  endCase()
   resetHoverPopovers()
 })
 

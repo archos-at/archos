@@ -4,8 +4,7 @@
  * The change record (migration 0142, ADR-0109) against a REAL Postgres
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/changes/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/changes/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a create, an update, a delete and a reply each record and read back

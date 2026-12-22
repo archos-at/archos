@@ -33,14 +33,14 @@ const copyText = async (text: string, onDone: () => void, failedMessage: string)
 }
 
 export const COPY_ACTION_CLASSES = cn(
-  'inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-xs font-medium outline-none',
+  'inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-xs font-medium',
   'text-muted-foreground hover:text-foreground pointer-coarse:min-h-11',
   PRESSABLE,
   FOCUS_RING
 )
 
 export const COPY_ICON_CLASSES = cn(
-  'inline-flex size-6 shrink-0 items-center justify-center rounded-control outline-none pointer-coarse:size-11',
+  'inline-flex size-6 shrink-0 items-center justify-center rounded-control pointer-coarse:size-11',
   'text-muted-foreground hover:bg-hover hover:text-foreground',
   PRESSABLE,
   FOCUS_RING

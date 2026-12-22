@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
@@ -24,7 +25,7 @@ const photoConfig: AppConfig = {
 }
 
 const CONVERSATION_ID = 'dev-composer-conv'
-const VIEWER_ID = 'default-user'
+const VIEWER_ID = NO_SIGN_IN_USER_ID
 
 export default function ComposerPreviewPage() {
   if (process.env.NODE_ENV !== 'development') {

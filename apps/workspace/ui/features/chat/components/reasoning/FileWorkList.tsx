@@ -84,7 +84,7 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
         aria-label={t('thinking.files.openInput', { name: input.name })}
         onClick={open}
         className={cn(
-          'text-foreground rounded-control underline decoration-border underline-offset-2 outline-none transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
+          'text-foreground rounded-control underline decoration-border underline-offset-2 transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
           FOCUS_RING
         )}
       >
@@ -203,7 +203,7 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
             type="button"
             data-testid="file-work-toggle"
             className={cn(
-              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,max-content)_auto] justify-start items-center gap-x-2.5 rounded-control px-2 py-2 text-left text-[13px] leading-[19px] outline-none transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
+              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,max-content)_auto] justify-start items-center gap-x-2.5 rounded-control px-2 py-2 text-left text-[13px] leading-[19px] transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
               FOCUS_RING
             )}
           >

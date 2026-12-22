@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Camera, CheckCircle2, FileText, Loader2, Paperclip, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -185,7 +186,7 @@ export function DocumentRoleField({
               form.append('projectId', projectId)
               if (onConflict) form.append('onConflict', onConflict)
               if (batchId) form.append('uploadBatchId', batchId)
-              return fetch('/api/documents/upload', { method: 'POST', body: form })
+              return changeDocuments('/api/documents/upload', { method: 'POST', body: form })
             }
             let response = await send()
             const conflict = await nameConflictOfResponse(response)

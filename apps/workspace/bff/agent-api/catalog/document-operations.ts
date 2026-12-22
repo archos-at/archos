@@ -81,6 +81,7 @@ export const documentGet = mergeOperations({
     'version’s own file (`versionId` from document-version-get), up to 5 MiB; `quarantine` why upload screening ' +
     'holds the document and who may allow it; `run-file` the pages of a file a script-run returned (`id`: its ' +
     '`stagedFileId`), PDF or image, up to 5 MiB, while its link lives. What a document says: document-read, passage-read or knowledge-search.',
+  valueText: { 'page-picture': '`page-picture` is one page as a JPEG.' },
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
@@ -89,6 +90,7 @@ export const documentGet = mergeOperations({
     download: route(GET_ROUTES.download),
     preview: route(GET_ROUTES.preview),
     file: route(GET_ROUTES.file),
+    'page-picture': route(GET_ROUTES['page-picture']),
     thumbnail: route(GET_ROUTES.thumbnail),
     quarantine: route(GET_ROUTES.quarantine),
     'run-file': route(GET_ROUTES['run-file']),
@@ -124,7 +126,7 @@ export const documentRead = mergeOperations({
 export const documentFind = mergeOperations({
   name: 'document-find',
   domain: 'documents',
-  summary: 'Find documents by file name, check which file names a shelf already holds before an upload, find what a new file replaces or passages like one; complete or export a search',
+  summary: 'Find documents by file name, check which file names a shelf already holds before an upload, find what a new file replaces or passages like one; check quotes against their documents; complete or export a search',
   description:
     'Read-only lookups beside workspace-search. With `names` on one `shelf`, `mode`: `name` resolves exact file names to listing rows (a name without a ' +
     'match is absent); `name-match` says which names the shelf already holds, with id, size and content hash, before ' +
@@ -133,12 +135,17 @@ export const documentFind = mergeOperations({
     'project the person may read, grouped by project and document. `suggest` completes one workspace-search filter ' +
     'from the values the documents hold; `export` gives the documents a workspace-search question finds as a drawing ' +
     'register file (`format`: csv or xlsx). Search by meaning or content with workspace-search.',
+  valueText: {
+    quotes:
+      '`quotes` checks that `quotes` stand word for word in their documents, and on which page: do it before you answer from the person’s documents.',
+  },
   discriminator: 'mode',
   variants: {
     name: route(FIND_ROUTES.name),
     'name-match': route(FIND_ROUTES['name-match']),
     'revision-candidates': route(FIND_ROUTES['revision-candidates']),
     'similar-passage': route(FIND_ROUTES['similar-passage']),
+    quotes: route(FIND_ROUTES.quotes),
     suggest: route(FIND_ROUTES.suggest),
     export: route(FIND_ROUTES.export),
   },

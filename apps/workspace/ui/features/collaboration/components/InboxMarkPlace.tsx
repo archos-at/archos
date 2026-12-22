@@ -26,7 +26,7 @@ export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationV
     <Link
       href={href}
       className={cn(
-        'group/place border-base bg-card block overflow-hidden rounded-surface border outline-none',
+        'group/place border-base bg-card block overflow-hidden rounded-surface border',
         'hover:bg-sheet-hover focus-visible:ring-2 focus-visible:ring-ring/50'
       )}
       aria-label={t('inbox.page.openPlace', { sheet, number: mark.number })}

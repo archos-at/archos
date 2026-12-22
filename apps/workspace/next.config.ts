@@ -18,6 +18,8 @@ export const nextConfig: NextConfig = {
 
   agentRules: false,
 
+  allowedDevOrigins: ['127.0.0.1'],
+
   async redirects() {
     return [
       { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },

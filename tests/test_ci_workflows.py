@@ -47,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
         "cancelled": lambda: False,
         "success": lambda: True,
         "contains": lambda haystack, needle: needle in haystack,
+        "startsWith": lambda text, prefix: text.startswith(prefix),
         "fromJSON": json.loads,
     }
     return eval(text, {"__builtins__": {}}, names)  # noqa: S307 - our own workflow files
@@ -101,7 +102,7 @@ PULL_REQUEST_ONLY = ("infra-preview",)
 PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
+FULL_ONLY = ["agent-engine", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -113,17 +114,21 @@ def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
     assert all(runs(job, event="pull_request", outputs=full) for job in FULL_ONLY)
 
 
-def test_a_light_run_keeps_the_cheap_checks():
-    light = plan(event="pull_request", py_mode="select", ui_mode="select", depth="light")
+@pytest.mark.parametrize("mode", ["select", "full"])
+def test_a_light_run_runs_every_test_a_push_would_fail_on(mode):
+    light = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="light")
+    full = plan(event="pull_request", py_mode=mode, ui_mode=mode, depth="full")
 
-    for job in ["repo", "repo-tests", "release-notes", "semgrep", "backend-affected", "workspace", "site", "infra"]:
-        assert runs(job, event="pull_request", outputs=light), job
+    left_out = {job for job in JOBS if runs(job, event="pull_request", outputs=full)} - {
+        job for job in JOBS if runs(job, event="pull_request", outputs=light)
+    }
+    assert left_out == set(FULL_ONLY)
 
 
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "agent-engine", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
@@ -143,15 +148,27 @@ def test_only_a_full_run_leaves_the_green_marker_a_push_reuses():
     assert "needs.changes.outputs.depth == 'full'" in steps["Name the tree this run tested"]["if"]
 
 
-def test_a_pull_request_or_queue_diffs_its_whole_base_and_a_push_its_last_green_commit():
-    base = STEPS["filter"]["with"]["base"]
+GREEN = {"green": {"outputs": {"sha": "green"}}}
+
+
+@pytest.mark.parametrize("ref", ["refs/heads/develop", "refs/heads/release/promote-1"])
+@pytest.mark.parametrize("base", [STEPS["filter"]["with"]["base"], STEPS["pins"]["env"]["BASE"]])
+def test_a_pull_request_or_queue_diffs_its_whole_base(base, ref):
+    pull = {"ref": ref, "event": {"pull_request": {"base": {"sha": "base"}}}}
+    queue = {"ref": ref, "event": {"merge_group": {"base_sha": "queued"}}}
+
+    assert evaluate(base, github=pull, steps={}) == "base"
+    assert evaluate(base, github=queue, steps={}) == "queued"
+
+
+def test_a_push_diffs_its_last_green_commit_and_a_promotion_scans_the_pins_prod_does_not_run():
+    develop = {"ref": "refs/heads/develop", "event": {}}
+    promotion = {"ref": "refs/heads/release/promote-1", "event": {}}
     pins = STEPS["pins"]["env"]["BASE"]
 
-    assert (
-        base
-        == pins
-        == ("${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}")
-    )
+    assert evaluate(STEPS["filter"]["with"]["base"], github=promotion, steps=GREEN) == "green"
+    assert evaluate(pins, github=develop, steps=GREEN) == "green"
+    assert evaluate(pins, github=promotion, steps=GREEN) == "origin/prod"
 
 
 def test_a_merge_queue_run_is_full_and_pushes_the_images_its_push_adopts():

@@ -171,15 +171,15 @@ def search_folders(
     key = folder_key(folder)
     if key:
         extra.append(models.FieldCondition(key=FOLDER_FIELD, match=models.MatchValue(value=key)))
-    result = store.client.query_points(
+    points = store.query(
         store.alias(office[0]),
-        query=list(vector),
+        list(vector),
         using=DENSE,
         query_filter=ScopeRead(tuple(office), office_for(office)).filter(None, *extra, kind="folder"),
         limit=FOLDER_CANDIDATES + (1 if key else 0),
         with_payload=[SCOPE_FIELD, *_HIT_FIELDS],
     )
-    hits = [hit for point in result.points if (hit := _matching(point, question, key)) is not None]
+    hits = [hit for point in points if (hit := _matching(point, question, key)) is not None]
     return hits[:limit]
 
 

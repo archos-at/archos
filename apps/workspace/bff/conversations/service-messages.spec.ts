@@ -33,11 +33,9 @@ vi.mock('@/lib/sharing/service', () => ({ resolveParticipants: vi.fn() }))
 
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async () => new Map()) }))
 
-vi.mock('./restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_organizationId: string, _conversationId: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('./restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('./restricted-use')>()),
+)
 
 vi.mock('./cross-project-use', () => ({ restrictingOtherProjects: vi.fn(async () => []) }))
 

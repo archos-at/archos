@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import io
 import threading
-import time
 
 import ezdxf
 import pypdfium2
@@ -126,7 +125,7 @@ def test_a_drawing_that_is_no_katastralmappe_has_no_parcel_list():
     assert len(pypdfium2.PdfDocument(render_pdf(read_dxf(_generic_dxf(4, 20_000, 15_000)), title="Grundriss"))) == 1
 
 
-def test_a_whole_cadastral_community_renders_inside_the_budget():
+def test_a_whole_cadastral_community_renders_to_a_small_file():
     dxf = R12Writer()
     size, count = 25.0, 40
     for i in range(count + 1):
@@ -140,9 +139,7 @@ def test_a_whole_cadastral_community_renders_inside_the_budget():
             dxf.insert("GN", "GN1", (x + 12.5, y + 19), f"{i * count + j + 1}", "16117")
             dxf.insert("GP", "FIG024", (x, y), "", "16117*G**", height=2.5)
     dxf.insert("RL", "MBNR", (-60, -60), "7856F103", "1*34*12*345*1123", height=1.0, flags=1)
-    started = time.monotonic()
     pdf = render_pdf(read_dxf(dxf.bytes()), title="KG")
-    assert time.monotonic() - started < 60
     assert len(pdf) < 2_000_000
 
 

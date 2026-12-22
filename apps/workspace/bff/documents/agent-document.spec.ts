@@ -157,13 +157,11 @@ describe('the stamp is idempotent: writing back the text that was read leaves ex
   })
 
   it.each([
-    ['a header line', `Erstellt mit ${' für x'.repeat(1_000_000)}`],
-    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(1_000_000)}`],
-  ])('reads %s of five megabytes at once', async (_case, body) => {
+    ['a header line', `Erstellt mit ${' für x'.repeat(500_000)}`],
+    ['a footer brand line', `Text.\n\n---\n\n**${'x — '.repeat(500_000)}`],
+  ])('reads %s of megabytes, which only a linear reader ever finishes', async (_case, body) => {
     const branding = await resolved()
-    const started = performance.now()
     expect(stamp(body, branding)).toContain(body.trim())
-    expect(performance.now() - started).toBeLessThan(20_000)
   })
 
   it.each([

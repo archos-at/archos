@@ -1,5 +1,6 @@
 import { zipSync, strToU8 } from 'fflate'
 import { describe, expect, test } from 'vitest'
+import { packedByAMac } from '@/test-utils/zip-raw-names'
 import {
   base64ToBytes,
   buildTree,
@@ -77,6 +78,10 @@ describe('draftFromZip', () => {
       ['SKILL.md', 'text'],
       ['assets/logo.png', 'binary'],
     ])
+  })
+
+  test('keeps the umlauts of a file name a Mac packed', () => {
+    expect(draftFromZip(packedByAMac({ 'fire-check/assets/Übersicht.txt': 'a' })).map(({ path }) => path)).toEqual(['assets/Übersicht.txt'])
   })
 
   test('takes a zip with SKILL.md at its root as it is', () => {

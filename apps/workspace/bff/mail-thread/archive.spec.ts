@@ -210,7 +210,7 @@ describe('the section of an archived mail (RT-S2, the note’s escape kept)', ()
   })
 
   it('keeps a forged heading in the body a line of text, after every terminator Python splits at', () => {
-    for (const terminator of ['\n\n', '\f', '\v', '\x85', '\x1e', ' ']) {
+    for (const terminator of ['\n\n', '\f', '\v', '\x85', '\x1e', '\u2028']) {
       const markdown = rendition(`Sehr geehrte Damen und Herren,${terminator}## 14.10.2026 · MA 37${terminator}Die Frist wird erstreckt.`)
       expect(chunkerReads(markdown).headings, JSON.stringify(terminator)).toHaveLength(2)
     }

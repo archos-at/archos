@@ -670,3 +670,14 @@ def test_the_startup_probe_times_only_methods_the_retriever_has():
     timed = re.findall(r"retriever\.(\w+) = timed\(", Path(startup_probe.__file__).read_text())
     assert timed, "the probe times no retriever method; this test reads its source"
     assert [name for name in timed if not hasattr(LlamaIndexRetriever, name)] == []
+
+
+def test_a_turn_the_provider_refused_is_an_error_and_not_a_wrong_answer():
+    from agent.common.canned_replies import GENERIC_ERROR_MESSAGE
+
+    refused = turn_observation.provider_refusal(
+        "openai.AuthenticationError: Error code: 401 - {}", GENERIC_ERROR_MESSAGE
+    )
+
+    assert refused == "the model provider refused the turn (Error code: 401)"
+    assert turn_observation.provider_refusal("Error code: 429, retried", "The stair is 1.20 m wide.") == ""

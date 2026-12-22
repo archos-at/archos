@@ -49,7 +49,7 @@ export function InboxEntry({ item, current = false, onPick, className }: InboxEn
       data-testid="inbox-entry"
       data-focus-inset=""
       className={cn(
-        'relative flex w-full min-w-0 items-start gap-3 py-3 pl-6 pr-4 text-left outline-none transition-colors duration-snap motion-reduce:transition-none',
+        'relative flex w-full min-w-0 items-start gap-3 py-3 pl-6 pr-4 text-left transition-colors duration-snap motion-reduce:transition-none',
         'hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50',
         current && 'bg-selected hover:bg-selected',
         className

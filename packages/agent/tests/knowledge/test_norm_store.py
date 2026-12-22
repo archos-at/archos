@@ -56,6 +56,22 @@ def test_seed_from_yaml_if_empty_seeds_then_idempotent(store):
     assert version_again == 1
 
 
+def test_a_seed_entry_the_store_does_not_hold_is_named_at_boot(store, caplog):
+    store.put(_sample_norms_file())
+
+    assert store.seed_from_yaml_if_empty() is False
+
+    assert "bo-wien" in caplog.text and "/api/platform/norms" in caplog.text
+
+
+def test_a_store_that_holds_every_seed_entry_boots_quietly(store, caplog):
+    store.seed_from_yaml_if_empty()
+    caplog.clear()
+    store.seed_from_yaml_if_empty()
+
+    assert "does not hold" not in caplog.text
+
+
 def test_put_get_roundtrip_and_version_increment(store):
     norms = _sample_norms_file()
     v1 = store.put(norms)

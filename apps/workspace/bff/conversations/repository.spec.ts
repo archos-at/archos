@@ -355,8 +355,8 @@ describe('lastProjectActivityByUser', () => {
     })
   })
 
-  it('drops an unparseable aggregate rather than emitting an Invalid Date', async () => {
-    nextRows = [[PROJECT_ID, 'not-a-timestamp']]
+  it('leaves out a project the aggregate has no time for', async () => {
+    nextRows = [[PROJECT_ID, null]]
 
     expect(await lastProjectActivityByUser('org_1', 'user_me', [PROJECT_ID])).toEqual({})
   })

@@ -316,6 +316,36 @@ describe('SearchWorkspaceView', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: {} }))
   })
 
+  it('with nothing found, offers the spelling that finds something and says files are still being read; with hits, says it beside the count', async () => {
+    const onChange = vi.fn()
+    const view = (hits: boolean): ReactElement => {
+      const section = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, ...(hits ? {} : { hits: [], total: 0 }) }
+      return (
+        <SearchWorkspaceView
+          surface={{ kind: 'office' }}
+          state={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtwge' }}
+          onStateChange={onChange}
+          fieldValue="Fluchtwge"
+          onFieldChange={() => {}}
+          response={{ ...SEARCH_FIXTURE_RESPONSE, building: [], stillReading: 1, sections: { document: section }, ...(hits ? {} : { suggestion: 'Fluchtweg' }) }}
+          sections={{ document: sectionView(section) }}
+          loading={false}
+          failed={false}
+          onRetry={() => {}}
+          onLoadMore={() => {}}
+        />
+      )
+    }
+    const empty = german(view(false))
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Noch nichts gefunden')
+    expect(screen.getByTestId('search-empty')).toHaveTextContent('Meinten Sie „Fluchtweg“? Eine Datei wird noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig ist.')
+    await userEvent.click(screen.getByRole('button', { name: 'Nach „Fluchtweg“ suchen' }))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Fluchtweg' }))
+    empty.unmount()
+    german(view(true))
+    expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Datei wird noch gelesen$/)
+  })
+
   it('offers to clear the filters when they exclude everything, and keeps the words on a failed search', async () => {
     const onChange = vi.fn()
     const empty = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } } }

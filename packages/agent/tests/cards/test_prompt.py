@@ -1,4 +1,4 @@
-import pytest
+import tiktoken
 
 from agent.cards.card_doctrine import render_card_doctrine
 from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
@@ -49,7 +49,6 @@ class TestTheFramingStaysAffordable:
     MAX_FRAMING_TOKENS = 1_700
 
     def test_the_framing_stays_under_the_ceiling(self):
-        tiktoken = pytest.importorskip("tiktoken")
         encoding = tiktoken.get_encoding("cl100k_base")
 
         total = len(encoding.encode(build_card_generation_prompt()))
