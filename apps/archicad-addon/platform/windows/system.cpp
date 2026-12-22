@@ -45,6 +45,15 @@ bool fileExists (const std::string& path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+std::int64_t fileChangedAt (const std::string& path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA found = {};
+    if (!GetFileAttributesExW (wideText (path).c_str (), GetFileExInfoStandard, &found)) {
+        return 0;
+    }
+    return (static_cast<std::int64_t> (found.ftLastWriteTime.dwHighDateTime) << 32) | found.ftLastWriteTime.dwLowDateTime;
+}
+
 bool readSmallFile (const std::string& path, std::string& contents)
 {
     const Handle file (CreateFileW (wideText (path).c_str (), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));

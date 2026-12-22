@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { cadChange, cadRead } from './cad'
+import { cadChange, cadRead, cadShow } from './cad'
 import { layOut } from './page'
 import { table } from './table'
 
@@ -23,6 +23,12 @@ function said(layout: Printed | null): string {
 const GUID = 'A1B2C3D4-0000-4000-8000-000000000001'
 
 describe('the open model print', () => {
+  it('says in which window the elements are shown, and that the person does not see them there', () => {
+    expect(said(cadShow({ shown: 3, notFound: [], window: '3d', zoomed: true }))).toContain('Shown in Archicad, in the 3D window: 3 elements.')
+    expect(said(cadShow({ shown: 0, notFound: [], window: 'plan', zoomed: false }))).toContain('does not see them there')
+    expect(said(cadShow({ shown: 1, notFound: [] }))).toContain('Shown in Archicad: 1 element.')
+  })
+
   it('names in the overview everything a change can name', () => {
     const text = said(
       cadRead({
@@ -110,5 +116,15 @@ describe('the change print', () => {
     )
     expect(text).toContain('reason: Position Außen im 2. OG.')
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
+  })
+  it('gives the reason for walls unlike the others, and says when typed values replace a formula', () => {
+    const numbered = { guid: GUID, type: 'Door', elementId: 'T-01', story: 2, action: 'set', field: 'Doors/Number', before: '7', after: 'T2.01' }
+    const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [{ guid: GUID, what: 'W-09', unlike: 'no_composite' }], outcome: null }
+    const printed = (status: string, beforeStatus: string) =>
+      said(cadChange({ ...change, status, changes: [{ ...numbered, beforeStatus, afterStatus: 'own' }] }))
+    expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s)')
+    expect(printed('previewed', 'own')).not.toContain('formula')
+    expect(printed('applied', 'calculated')).not.toContain('formula')
+    expect(printed('previewed', 'own')).toContain('built unlike the others: it has no composite')
   })
 })

@@ -1,22 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CadClientProvider, CadDoorway } from '@/features/cad'
-import { fakeCadClient, isSceneName, SCENES, type CadScene, type SceneName } from '../_fixtures/cad'
+import { CadClientProvider, CadDoorway, CadSwitchedOff } from '@/features/cad'
+import { fakeCadClient, isSceneName, SCENES, sceneNamed, type SceneName } from '../_fixtures/cad'
 import { CadFrame } from '../_fixtures/cad-frame'
+import { useSceneHost } from '../_fixtures/cad-host'
 
 const WIDTHS = [320, 400, 480] as const
-
-const PROJECTS = [
-  'Wohnbau Lindengasse',
-  'Volksschule Hietzing',
-  'Umbau Praxis Mariahilf',
-  'Dachausbau Neubaugasse',
-  'Bürohaus Donaustadt',
-  'Kindergarten Aspern',
-  'Einfamilienhaus Mödling',
-]
 
 export function CadPalettePreview(): JSX.Element {
   const params = useSearchParams()
@@ -31,54 +22,19 @@ export function CadPalettePreview(): JSX.Element {
 }
 
 function Scene({ name }: { name: SceneName }): JSX.Element | null {
-  const scene: CadScene = SCENES[name]
+  const scene = sceneNamed(name)
   const client = useMemo(() => fakeCadClient(scene), [scene])
-  const [ready, setReady] = useState(false)
+  const ready = useSceneHost(scene)
   const [entered, setEntered] = useState<string | null>(null)
 
-  useEffect(() => {
-    const { host } = scene
-    if (host) {
-      window.CadHost = {
-        getStatus: () =>
-          Promise.resolve(
-            JSON.stringify({
-              type: 'status',
-              state: host,
-              personName: null,
-              organizationName: null,
-              projectName: null,
-              message: null,
-            })
-          ),
-        connect: () => Promise.resolve(null),
-        disconnect: () => Promise.resolve(null),
-        openInBrowser: () => Promise.resolve(null),
-      }
-    }
-    const real = window.fetch
-    window.fetch = (input, init) =>
-      String(input) === '/api/projects'
-        ? Promise.resolve(
-            Response.json(
-              PROJECTS.map((project, index) => ({ id: `project-${index}`, name: project }))
-            )
-          )
-        : real(input, init)
-    setReady(true)
-    return () => {
-      window.fetch = real
-      delete window.CadHost
-    }
-  }, [scene])
-
   if (!ready) return null
+  if (scene.switchedOff) return <CadSwitchedOff />
   return (
     <CadClientProvider value={client}>
       {entered ? (
-        <main className="p-6 text-sm">{`/app/projects/${entered}/chat`}</main>
+        <main className="p-6 text-sm">{`/app/projects/${entered}/chat?new=1`}</main>
       ) : (
-        <CadDoorway onProject={setEntered} />
+        <CadDoorway onProject={setEntered} office={scene.office} relink={scene.relink} />
       )}
     </CadClientProvider>
   )

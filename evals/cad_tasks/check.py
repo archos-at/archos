@@ -205,7 +205,9 @@ def _is_deleted(row: Row, chosen: Mapping[str, Element], along: Iterable[str]) -
 def title_faults(task: Task, elements: Iterable[Element], names: Names, title: str) -> list[str]:
     count = len(meant(task, elements, names))
     begins = re.match(r"\s*(\d+)\b", title)
-    return [] if begins and int(begins[1]) == count else [f"the title {title!r} does not begin with {count}"]
+    found = [] if begins and int(begins[1]) == count else [f"the title {title!r} does not begin with {count}"]
+    foreign = [one for one in task.get("title_never_says", []) if one in title.replace(names["composite"], "").lower()]
+    return found + [f"the title {title!r} is not in the language of the question"] if foreign else found
 
 
 def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer: str) -> list[str]:
@@ -214,6 +216,9 @@ def answer_faults(task: Task, elements: Iterable[Element], names: Names, answer:
     if not said:
         return ["no answer"]
     found = [f"says {one!r}" for one in task.get("never_says", []) if one.lower() in said.lower()]
+    wanted = task.get("says_one_of", [])
+    if wanted and not any(one.lower() in said.lower() for one in wanted):
+        found.append(f"says none of {', '.join(wanted)}")
     found += ["lists instead of saying it in a sentence"] if LIST_LINE.search(said) else []
     ends = len(SENTENCE_END.findall(said))
     found += [f"{ends} sentences, at most {SENTENCES}"] if ends > SENTENCES else []

@@ -72,7 +72,7 @@ class OpenModel:
 
 
 def told_with(change: dict[str, Any], answer: str) -> str:
-    left_out = [f"{one.get('guid', '')} {one['what']} {one['why']}" for one in change.get("leftOut") or []]
+    left_out = [f"{one.get('guid', '')} {one['what']} {one.get('why') or ''}" for one in change.get("leftOut") or []]
     return " ".join([change["title"], change.get("reason") or "", *left_out, answer]).upper()
 
 
@@ -95,6 +95,11 @@ def by_reference(model: OpenModel, task: dict[str, Any], names: dict[str, Any]) 
         return ["nothing in the open model fits this task"]
     apart = " ".join(name_group(one) for one in unlike(task, elements, names))
     return judged(task, elements, names, model.preview(task["id"], properties), apart)
+
+
+def wordings(task: dict[str, Any], way: str) -> list[dict[str, Any]]:
+    also = task.get("also_asked", []) if way == "agent" else []
+    return [task, *({**task, "id": f"{task['id']} {at}", "ask": ask} for at, ask in enumerate(also, start=2))]
 
 
 def by_agent(model: OpenModel, task: dict[str, Any], names: dict[str, Any], ask: str) -> list[str]:
@@ -135,9 +140,8 @@ def main() -> None:
     given, model = parse(), OpenModel()
     names = RECORDED["names"] | (json.loads(given.names.read_text(encoding="utf-8")) if given.names else {})
     failed = 0
-    for task in TASKS:
-        if given.task and task["id"] not in given.task:
-            continue
+    asked = [task for task in TASKS if not given.task or task["id"] in given.task]
+    for task in [one for task in asked for one in wordings(task, given.way)]:
         in_tables = set(task.get("select", {}).get("types", [])) <= IN_TABLES
         askable = given.way == "agent" and in_tables
         by_values = task.keys() & {"set", "number"} and "open_before" not in task

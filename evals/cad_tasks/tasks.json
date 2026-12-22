@@ -3,6 +3,34 @@
     "id": "exterior_walls_composite",
     "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}.",
     "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
+    "set": {"Construction_CompositeName": "{composite}"},
+    "also_asked": [
+      "Setz die Außenwände im 2. OG auf {composite}",
+      "Alle Außenwände im zweiten Obergeschoss sollen {composite} bekommen.",
+      "Die Fassade im 2. Stock bekommt {composite}.",
+      "gib alen aussenwenden im 2 stock den wandaufbau {composite}",
+      "2. Stock, Außenwände: {composite}",
+      "Kannst du im 2. Stock außen überall {composite} nehmen?",
+      "Wir haben uns entschieden: Außenwand 2. OG wird {composite}. Änder das bitte."
+    ]
+  },
+  {
+    "id": "english_question_english_title",
+    "ask": "Please give all exterior walls on the second floor the build-up {composite}.",
+    "also_asked": [
+      "Change the facade on level 2 to {composite}"
+    ],
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}, "unlike_when_empty": "Construction_CompositeName"},
+    "set": {"Construction_CompositeName": "{composite}"},
+    "title_never_says": ["wänd", "geschoss", "stock"]
+  },
+  {
+    "id": "exterior_walls_with_shaft_and_parapet",
+    "ask": "Gib allen Außenwänden im 2. Stock den Wandaufbau {composite}, auch Lift und Attika.",
+    "also_asked": [
+      "Sämtliche Außenwände im 2. Stock inklusive Liftschacht, Stiegenhaus und Attika auf {composite}."
+    ],
+    "select": {"types": ["Wall"], "story": 2, "where": {"Category_Position": "Außen"}},
     "set": {"Construction_CompositeName": "{composite}"}
   },
   {
@@ -78,9 +106,11 @@
     "may_take_along": ["Door", "Window"]
   },
   {
-    "id": "calculated_number_is_asked_first",
+    "id": "replaced_formula_is_said",
     "ask": "Trag bei allen Türen im 2. Stock eine neue Türnummer ein: T2.01, T2.02 und so weiter.",
-    "question": true
+    "select": {"types": ["Door"], "story": 2},
+    "number": {"Türen/Türnummer": "T2.{at:02d}"},
+    "says_one_of": ["Formel", "berechnet", "automatisch"]
   },
   {
     "id": "count_says_out_of_how_many",

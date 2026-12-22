@@ -159,3 +159,15 @@ class TestTheAnswer:
         task = BY_ID["not_possible_yet_in_one_line"]
         assert self.said("Ich finde im Projekt keinen Einreichplan.", task)
         assert self.said("Ein Layout kann ich noch nicht anlegen. Leg es an, dann benenne ich es.", task) == []
+
+    def test_says_that_typed_numbers_replace_a_formula(self):
+        task = BY_ID["replaced_formula_is_said"]
+        assert self.said("19 Türen bekommen neue Nummern.", task)
+        assert self.said("19 Türen bekommen neue Nummern; die Formel wird ersetzt.", task) == []
+
+
+def test_the_title_is_in_the_language_of_the_question():
+    task = BY_ID["english_question_english_title"]
+    count = len(meant(task, ELEMENTS, NAMES))
+    assert title_faults(task, ELEMENTS, NAMES, f"{count} exterior walls get {NAMES['composite']}") == []
+    assert title_faults(task, ELEMENTS, NAMES, f"{count} Außenwände erhalten {NAMES['composite']}")

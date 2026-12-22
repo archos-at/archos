@@ -85,7 +85,7 @@ void passesOnlyKnownMembersToThePage ()
     const std::string shown = statusLine (readConnectorLine (line).status);
     CHECK (shown.find ("secret") == std::string::npos);
     CHECK_EQUAL (shown, "{\"type\":\"status\",\"state\":\"connected\",\"personName\":\"J\xC3\xB6rg \xF0\x9F\x8F\xA0 \\\"x\\\"\\u000a\","
-        "\"organizationName\":null,\"projectName\":null,\"message\":null}");
+        "\"organizationName\":null,\"projectName\":null,\"message\":null,\"reason\":null}");
 }
 
 void acceptsOnlyPlainCodes ()

@@ -9,12 +9,22 @@ export interface PlanShape {
   closed: boolean
   role: PlanRole
   name?: string | null
+  base?: number
+  height?: number
+}
+
+export interface StoryBelow {
+  base: number
+  height: number
+  outlines: readonly (readonly Point[])[]
 }
 
 export interface StoryPlan {
   story: number | null
   storyName: string | null
   shapes: readonly PlanShape[]
+  height?: number
+  below?: readonly StoryBelow[]
 }
 
 export interface Frame {

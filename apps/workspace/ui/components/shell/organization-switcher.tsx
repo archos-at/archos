@@ -29,7 +29,7 @@ export interface OrganizationSwitch {
   switchTo: (organizationId: string) => Promise<void>
 }
 
-export function useOrganizationSwitch(): OrganizationSwitch {
+export function useOrganizationSwitch(after: string = AFTER_SWITCH): OrganizationSwitch {
   const { switchToOrganization } = useAuth()
   const [pending, setPending] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -46,9 +46,9 @@ export function useOrganizationSwitch(): OrganizationSwitch {
         setFailed(true)
         return
       }
-      window.location.assign(AFTER_SWITCH)
+      window.location.assign(after)
     },
-    [switchToOrganization],
+    [after, switchToOrganization],
   )
   return { pending, failed, switchTo }
 }

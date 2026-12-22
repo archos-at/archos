@@ -56,6 +56,12 @@ export interface WebPushConfig {
   subject: string;
 }
 
+/** Where the installers of the CAD add-on can be downloaded; empty means the workspace offers none. */
+export interface CadInstallersConfig {
+  windowsUrl: string;
+  macosUrl: string;
+}
+
 export interface SkillsConfig {
   minIntervalMinutes: number;
 }
@@ -68,7 +74,7 @@ function openrouterKeys(cfg: pulumi.Config): Record<ModelWorkload, pulumi.Output
 
 export function loadAppServices(
   cfg: pulumi.Config,
-): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; skills: SkillsConfig } {
+): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; cadInstallers: CadInstallersConfig; skills: SkillsConfig } {
   const jobPayloadKek = cfg.getSecret("jobPayloadKek");
   const allowPlaintextJobPayloads = bool(cfg, "allowPlaintextJobPayloads", false);
   if (jobPayloadKek === undefined && !allowPlaintextJobPayloads) {
@@ -125,6 +131,10 @@ export function loadAppServices(
       publicKey: cfg.get("webPushVapidPublicKey") ?? "",
       privateKey: cfg.getSecret("webPushVapidPrivateKey") ?? pulumi.output(""),
       subject: cfg.get("webPushSubject") ?? "",
+    },
+    cadInstallers: {
+      windowsUrl: cfg.get("cadInstallerWindowsUrl") ?? "",
+      macosUrl: cfg.get("cadInstallerMacosUrl") ?? "",
     },
     skills: {
       minIntervalMinutes: num(cfg, "skillMinIntervalMinutes", 15),

@@ -6,12 +6,16 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
-import type { CadChangeRow, CadModelView } from '@/lib/cad/wire'
+import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
+import { device } from '@/app/dev/_fixtures/cad-model'
 import { CadClientProvider } from '../hooks/client-context'
+import { useChangeSelection } from '../hooks/use-change-selection'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { NO_OFFICE } from '../lib/office'
 import { ChangeBody, ChangeDetails, type ChangeBodyProps } from './change-body'
+import { CadConnectionCard } from './connection-card'
 import { CadDoorway } from './doorway'
 import { ShownByAnswer } from './shown-by-answer'
 
@@ -71,6 +75,10 @@ const Opened = (props: ChangeBodyProps) => {
   )
 }
 
+const Chosen = ({ change: chosen }: { change: ChangeOnCard }) => (
+  <ChangeBody change={chosen} selection={useChangeSelection(chosen.id, chosen)} />
+)
+
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -116,6 +124,30 @@ describe('a change', () => {
     expect(await screen.findByText('In Archicad hervorgehoben')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Aufheben' }))
     await waitFor(() => expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
+  })
+
+  it('opens the 3D window for a change with a plan, and says so when nothing of it is visible there', async () => {
+    const own = client({ show: vi.fn(() => Promise.resolve({ shown: 0, notFound: 0 })) })
+    const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
+    draw(<Opened change={change({ picture: { plan, plans: [plan], composites: {} } })} />, own)
+    expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: '3d', zoom: true }))
+    expect(await screen.findByText('In Archicad gerade ausgeblendet')).toBeTruthy()
+  })
+
+  it('takes a wall out and back in on the story in space, and keeps that in the plan', () => {
+    const wall = (guid: string, y: number) => ({
+      guid, type: 'Wall', closed: true, role: 'changed' as const, base: 0, height: 2.8,
+      points: [[0, y], [4, y], [4, y + 0.4], [0, y + 0.4]] as [number, number][],
+    })
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall('guid-1', 0), wall('guid-2', 5), wall('guid-3', 10)] }
+    draw(<Chosen change={change({ picture: { plan, plans: [plan], composites: {} } })} />)
+    expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="changes"]')).toHaveLength(3)
+    fireEvent.click(screen.getAllByRole('checkbox', { name: /IW-2/ })[0])
+    expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="stays"]')).toHaveLength(1)
+    expect(screen.getAllByRole('checkbox', { name: /IW-2/ })[0].getAttribute('aria-checked')).toBe('false')
   })
 
   it('does not offer to show an element it has already deleted', () => {
@@ -321,7 +353,7 @@ describe('the doorway', () => {
     linkedProjectId: null,
     linkedProjectName: null,
   }
-  const showing = (models: CadModelView[]) => Promise.resolve({ devices: [], models })
+  const showing = (models: CadModelView[]) => Promise.resolve({ installers: [], devices: [], models })
 
   it('goes straight to the project a linked model belongs to', async () => {
     const onProject = vi.fn()
@@ -353,6 +385,100 @@ describe('the doorway', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Wohnbau Lindengasse/ }))
     await waitFor(() => expect(onProject).toHaveBeenCalledWith('p7'))
     expect(link).toHaveBeenCalledWith('p7', 'k')
+  })
+
+  it('makes the project after the name of the model, once, even when linking needs a second press', async () => {
+    const createProject = vi.fn(() => Promise.resolve('p9'))
+    const link = vi
+      .fn<CadClient['link']>()
+      .mockRejectedValueOnce(new ApiRequestError('x', 503, 'timeout', {}))
+      .mockResolvedValue(undefined)
+    draw(
+      <CadDoorway
+        onProject={vi.fn()}
+        office={{ ...NO_OFFICE, canCreateProjects: true }}
+        loadProjects={() => Promise.resolve([])}
+      />,
+      client({ createProject, link, connection: () => showing([model]) })
+    )
+    const make = await screen.findByRole('button', { name: 'Projekt „Lindengasse 12 Wohnbau“ anlegen' })
+    fireEvent.click(make)
+    await screen.findByRole('alert')
+    fireEvent.click(make)
+    await waitFor(() => expect(link).toHaveBeenCalledTimes(2))
+    expect(createProject).toHaveBeenCalledExactlyOnceWith('Lindengasse 12 Wohnbau')
+    expect(link).toHaveBeenLastCalledWith('p9', 'k')
+  })
+})
+
+describe('the way into the CAD program', () => {
+  const on = (platform: string, touchPoints = 0): void => {
+    Object.defineProperty(window.navigator, 'platform', { value: platform, configurable: true })
+    Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
+  }
+  const offer = (signed = false): CadConnectionView => ({
+    installers: [
+      { system: 'windows', signed },
+      { system: 'macos', signed },
+    ],
+    devices: [],
+    models: [],
+  })
+  const page = (view: CadConnectionView) =>
+    draw(<CadConnectionCard />, client({ connection: () => Promise.resolve(view) }))
+  const button = () => screen.findByRole('link', { name: /für Archicad laden/ })
+
+  it.each([
+    ['Win32', '/api/cad/installer/windows', /Trotzdem ausführen/],
+    ['MacIntel', '/api/cad/installer/macos', /Dennoch öffnen/],
+  ])('hands out the file for %s and says what the system will ask', async (platform, address, warning) => {
+    on(platform)
+    page(offer())
+    expect((await button()).getAttribute('href')).toBe(address)
+    expect(screen.getByText(warning)).toBeTruthy()
+  })
+
+  it('shows the file at once to a connected person who came for a newer one', async () => {
+    on('Win32')
+    window.location.hash = '#cad-connection'
+    page({ ...offer(), devices: [device()] })
+    expect(await button()).toBeTruthy()
+    window.location.hash = ''
+  })
+
+  it('keeps quiet about a warning a signed file does not raise', async () => {
+    on('Win32')
+    page(offer(true))
+    await button()
+    expect(screen.queryByText(/Trotzdem ausführen/)).toBeNull()
+  })
+
+  it('sends a person at a tablet to the right computer', async () => {
+    on('MacIntel', 5)
+    page(offer())
+    expect(await screen.findByText(/an dem Sie mit Archicad arbeiten/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /für Archicad laden/ })).toBeNull()
+  })
+
+  it('asks for the connection by itself on the first start only', async () => {
+    window.localStorage.clear()
+    const connect = vi.fn(() => Promise.resolve(null))
+    const status = JSON.stringify({ type: 'status', state: 'not-connected' })
+    window.CadHost = {
+      getStatus: () => Promise.resolve(status),
+      connect,
+      disconnect: () => Promise.resolve(null),
+      openInBrowser: () => Promise.resolve(null),
+    }
+    const createCode = () => Promise.resolve({ code: 'c', expiresAt: '2026-12-22T10:00:00Z' })
+    const own = () => client({ createCode, connection: () => Promise.resolve(offer()) })
+    const first = draw(<CadDoorway onProject={vi.fn()} />, own())
+    await waitFor(() => expect(connect).toHaveBeenCalledExactlyOnceWith('c'))
+    first.unmount()
+    draw(<CadDoorway onProject={vi.fn()} />, own())
+    await screen.findByRole('button', { name: 'Archicad verbinden' })
+    expect(connect).toHaveBeenCalledTimes(1)
+    delete window.CadHost
   })
 })
 

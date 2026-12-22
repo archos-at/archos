@@ -20,6 +20,8 @@ struct ConnectorStatus {
     OptionalText organizationName;
     OptionalText projectName;
     OptionalText message;
+    OptionalText reason;
+    OptionalText openProject;
 };
 
 struct ConnectorMessage {

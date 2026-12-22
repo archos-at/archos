@@ -11,7 +11,7 @@ export interface ElementToShow {
   ifcGlobalIds?: readonly string[]
 }
 
-export type ShownState = 'showing' | 'shown' | 'missing' | 'failed'
+export type ShownState = 'showing' | 'shown' | 'missing' | 'unseen' | 'failed'
 
 interface ShownStore {
   key: string | null
@@ -44,9 +44,14 @@ export function focusedKey(projectId: string): string | undefined {
   return focus?.projectId === projectId ? focus.projectKey : undefined
 }
 
+interface HowToShow {
+  zoom: boolean
+  window?: ShowRequest['window']
+}
+
 /** `show` stays until it is ended; `peek` lasts while the pointer rests on a row, then what was shown comes back. */
 export function useShowElement(projectId: string): {
-  show: (element: ElementToShow, how?: { zoom: boolean }) => void
+  show: (element: ElementToShow, how?: HowToShow) => void
   clear: () => void
   toggle: (element: ElementToShow) => void
   peek: (element: ElementToShow) => void
@@ -71,7 +76,7 @@ export function useShowElement(projectId: string): {
         )
         if (mine === turn && !quiet)
           useShownStore.setState({
-            state: key !== null && answer.shown === 0 ? 'missing' : 'shown',
+            state: key === null || answer.shown > 0 ? 'shown' : answer.notFound > 0 ? 'missing' : 'unseen',
           })
       } catch (error) {
         if (mine === turn && !quiet && !isAbort(error))
@@ -82,12 +87,13 @@ export function useShowElement(projectId: string): {
   )
 
   const paint = useCallback(
-    ({ key, guids = [], ifcGlobalIds = [] }: ElementToShow, how: { zoom: boolean; quiet: boolean }) =>
+    ({ key, guids = [], ifcGlobalIds = [] }: ElementToShow, how: HowToShow & { quiet: boolean }) =>
       void send(
         key,
         {
           mode: 'highlight',
           zoom: how.zoom,
+          ...(how.window ? { window: how.window } : {}),
           groups: [
             {
               color: HIGHLIGHT,
@@ -110,9 +116,9 @@ export function useShowElement(projectId: string): {
     held = element
   }, [])
   const show = useCallback(
-    (element: ElementToShow, { zoom } = { zoom: true }) => {
+    (element: ElementToShow, how: HowToShow = { zoom: true }) => {
       hold(element)
-      paint(element, { zoom, quiet: false })
+      paint(element, { ...how, quiet: false })
     },
     [hold, paint]
   )

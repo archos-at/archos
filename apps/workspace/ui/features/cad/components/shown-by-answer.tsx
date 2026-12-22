@@ -11,7 +11,7 @@ import { useShownStore } from '../hooks/shown-element'
 import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { HighlightToggle } from './highlight-toggle'
-import { StoryPlan } from './story-plan'
+import { StoryPicture } from './story-picture'
 
 /** The elements an answer highlighted in the CAD program: end the highlight, or show it again. */
 export function ShownByAnswer({ projectId, answerId }: { projectId: string; answerId: string }): JSX.Element | null {
@@ -65,7 +65,7 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   if (!plan || plan.shapes.length === 0) return toggleButton
   return (
     <div className="flex max-w-[26rem] min-w-0 flex-col gap-2">
-      <StoryPlan
+      <StoryPicture
         plan={plan}
         label={words.plan(plan)}
         toneOf={({ role }) => (role === 'context' ? null : 'changes')}

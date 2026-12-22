@@ -16,7 +16,7 @@ std::string utf8Text (const GS::UniString& text)
 
 GSErrCode registerMenu (short menu)
 {
-    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+    return ACAPI_MenuItem_RegisterMenu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
@@ -53,7 +53,7 @@ void turnOffContextMenu (DG::Browser& browser)
 
 GSErrCode registerMenu (short menu)
 {
-    return ACAPI_Register_Menu (menu, 0, MenuCode_Palettes, MenuFlag_Default);
+    return ACAPI_Register_Menu (menu, 0, MenuCode_UserDef, MenuFlag_Default);
 }
 
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler)
@@ -115,6 +115,23 @@ std::string currentProject ()
         return std::string ();
     }
     return utf8Text (*project.projectPath);
+}
+
+bool isFirstStartAfter (std::int64_t installedAt)
+{
+    const Int32 preferencesVersion = 1;
+    const GSSize expected = static_cast<GSSize> (sizeof (installedAt));
+    Int32 version = 0;
+    GSSize size = 0;
+    std::int64_t seen = 0;
+    if (ACAPI_GetPreferences (&version, &size, nullptr) == NoError && version == preferencesVersion && size == expected) {
+        ACAPI_GetPreferences (&version, &size, &seen);
+    }
+    if (seen == installedAt) {
+        return false;
+    }
+    ACAPI_SetPreferences (preferencesVersion, expected, &installedAt);
+    return true;
 }
 
 bool isDarkMode ()

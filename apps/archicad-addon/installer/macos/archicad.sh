@@ -2,6 +2,7 @@
 state="$root/Library/Application Support/WorkspacePanel"
 tapir_record="$state/tapir-installed-here"
 workspace_file="$state/workspace-address"
+replaced="$state/replaced-tapir"
 
 lowercase() {
     LC_ALL=C tr '[:upper:]' '[:lower:]'
@@ -70,11 +71,15 @@ find_archicads() {
     versions=()
     folders=()
     add_ons=()
+    unsuitable_archicad=""
     for folder in "$root/Applications"/* "$root/Applications"/*/*; do
         case "$folder" in *.app | *.app/*) continue ;; esac
         version="$(version_in_name "$(basename "$folder")")"
-        if [ ! -d "$folder" ] || [ -z "$version" ] || [ "$version" -lt "$first_archicad" ] || [ "$version" -gt "$last_archicad" ] ||
-            ! holds_program "$folder"; then
+        if [ ! -d "$folder" ] || [ -z "$version" ] || ! holds_program "$folder"; then
+            continue
+        fi
+        if [ "$version" -lt "$first_archicad" ] || [ "$version" -gt "$last_archicad" ]; then
+            if [ "$version" -gt "${unsuitable_archicad:-0}" ]; then unsuitable_archicad="$version"; fi
             continue
         fi
         found="$(add_ons_folder_in "$folder")"
@@ -107,6 +112,19 @@ fingerprint() {
 
 is_own_tapir() {
     [ -d "$1" ] && [ -f "$tapir_record" ] && grep -Fxq "$(fingerprint "$1") $1" "$tapir_record"
+}
+
+# Arguments: the Add-Ons folder and the version. Prints the place of an older Tapir that this installer renewed.
+renewed_tapir() {
+    local entry path
+    for entry in "$replaced"/*/; do
+        path="$(cat "$entry/path" 2> /dev/null || true)"
+        case "$path" in
+            "$1"/* | "$root"/Users/*"/Tapir/AC$2/"*)
+                if is_own_tapir "$path" || [ ! -e "$path" ]; then echo "$path"; fi
+                ;;
+        esac
+    done | sed -n 1p
 }
 
 forget_tapir() {
@@ -146,6 +164,12 @@ is_suitable_tapir() {
     [[ "$version" =~ ^$tapir_major\.[0-9]+\.[0-9]+$ ]]
 }
 
+is_older_tapir() {
+    local version
+    version="$(defaults read "$1/Contents/Info" CFBundleShortVersionString 2> /dev/null || true)"
+    ! is_suitable_tapir "$1" && ! [[ "$version" =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ && "${BASH_REMATCH[1]}" -gt "$tapir_major" ]]
+}
+
 person_at_the_screen() {
     local person
     person="$(stat -f %Su /dev/console)"
@@ -159,17 +183,62 @@ as_person() {
     launchctl asuser "$(id -u "$person")" sudo -u "$person" "$@"
 }
 
+is_unattended() {
+    [ -n "${COMMAND_LINE_INSTALL:-}" ] || ! person_at_the_screen > /dev/null
+}
+
+# Arguments: the person, the text in English and in German.
+in_language_of() {
+    case "$(as_person "$1" defaults read -g AppleLanguages | tr -d '[:space:]("')" in
+        de*) echo "$3" ;;
+        *) echo "$2" ;;
+    esac
+}
+
 # Arguments: the text in English and in German. The installer itself shows no reason, so without a command line a dialog does.
 tell_person() {
-    local person text="$1"
+    local person
     echo "$1"
-    if [ -n "${COMMAND_LINE_INSTALL:-}" ] || ! person="$(person_at_the_screen)"; then
+    if is_unattended; then
         return
     fi
-    case "$(as_person "$person" defaults read -g AppleLanguages | tr -d '[:space:]("')" in de*) text="$2" ;; esac
-    as_person "$person" osascript - "$text" > /dev/null << 'SCRIPT' || true
+    person="$(person_at_the_screen)"
+    as_person "$person" osascript - "$(in_language_of "$person" "$1" "$2")" > /dev/null << 'SCRIPT' || true
 on run argv
     display alert (item 1 of argv) giving up after 300
 end run
 SCRIPT
+}
+
+# Asks for Archicad to be closed and goes on by itself once it is. Fails when the person cancels or nobody closes it.
+wait_until_closed() {
+    local person dialog mark=workspace-panel-waits-for-archicad seconds=0
+    if is_unattended; then
+        return 1
+    fi
+    person="$(person_at_the_screen)"
+    as_person "$person" osascript - \
+        "$(in_language_of "$person" "Archicad is still open" "Archicad ist noch offen")" \
+        "$(in_language_of "$person" "Take your time to save, then close Archicad. The installation continues by itself." \
+            "Speichern Sie in Ruhe und schließen Sie Archicad. Danach geht die Installation von selbst weiter.")" \
+        "$(in_language_of "$person" "Cancel" "Abbrechen")" "$mark" > /dev/null 2>&1 << 'SCRIPT' &
+on run argv
+    display alert (item 1 of argv) message (item 2 of argv) buttons {item 3 of argv}
+end run
+SCRIPT
+    dialog=$!
+    while is_any_archicad_running > /dev/null; do
+        if ! kill -0 "$dialog" 2> /dev/null; then
+            is_any_archicad_running || return 0
+            return 1
+        fi
+        if [ "$seconds" -ge 540 ]; then
+            pkill -f "$mark" || true
+            return 1
+        fi
+        sleep 1
+        seconds=$((seconds + 1))
+    done
+    pkill -f "$mark" || true
+    wait "$dialog" 2> /dev/null || true
 }

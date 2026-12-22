@@ -1,0 +1,114 @@
+<Window x:Class="PanelSetup.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Width="920" Height="580" ResizeMode="CanMinimize" WindowStyle="None" WindowStartupLocation="CenterScreen"
+        Icon="/art/setup.ico" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal"
+        FontFamily="/fonts/#General Sans" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" CornerRadius="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style x:Key="Focus" TargetType="Control">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Rectangle Margin="-4" RadiusX="7" RadiusY="7" Stroke="{DynamicResource Ink}" StrokeThickness="2" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Main" TargetType="Button">
+      <Setter Property="Background" Value="{DynamicResource Ink}" />
+      <Setter Property="Foreground" Value="{DynamicResource Surface}" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" CornerRadius="4">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="{DynamicResource InkHover}" />
+        </Trigger>
+        <Trigger Property="IsPressed" Value="True">
+          <Setter Property="Opacity" Value="0.85" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="Corner" TargetType="Button">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="{TemplateBinding Background}" CornerRadius="4">
+              <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{DynamicResource Muted}"
+                    StrokeThickness="1.25" HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="True" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Background" Value="{DynamicResource Sunken}" />
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter Property="Background" Value="{DynamicResource Sunken}" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Grid x:Name="Stage" Width="920" Height="580" Background="{DynamicResource Surface}">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="420" />
+      <ColumnDefinition />
+    </Grid.ColumnDefinitions>
+    <Border ClipToBounds="True">
+      <Grid>
+        <Image x:Name="Photo" Source="/art/photo.jpg" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+               RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.4,0.5">
+          <Image.RenderTransform>
+            <ScaleTransform x:Name="Drift" />
+          </Image.RenderTransform>
+        </Image>
+        <Rectangle x:Name="Night" Fill="#170E07" />
+      </Grid>
+    </Border>
+    <Grid Grid.Column="1" Margin="56,52,56,56">
+      <Path x:Name="Wordmark" Fill="{DynamicResource Ink}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <StackPanel VerticalAlignment="Bottom">
+        <StackPanel x:Name="Words">
+          <TextBlock x:Name="Heading" FontSize="36" LineHeight="42" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" TextWrapping="Wrap" />
+          <TextBlock x:Name="Body" FontSize="17" LineHeight="26" LineStackingStrategy="BlockLineHeight" Margin="0,14,0,0" MinHeight="78"
+                     Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Height="56" Margin="0,30,0,0">
+          <Button x:Name="Action" Style="{StaticResource Main}" IsDefault="True" Click="Pressed" />
+          <Grid x:Name="Line" VerticalAlignment="Center" Height="3" ClipToBounds="True" Background="{DynamicResource Hairline}">
+            <Rectangle x:Name="Runner" Width="110" HorizontalAlignment="Left" Fill="{DynamicResource Ink}">
+              <Rectangle.RenderTransform>
+                <TranslateTransform x:Name="RunnerShift" X="-110" />
+              </Rectangle.RenderTransform>
+            </Rectangle>
+            <Rectangle x:Name="Reached" HorizontalAlignment="Left" Width="0" Fill="{DynamicResource Ink}" />
+          </Grid>
+        </Grid>
+      </StackPanel>
+    </Grid>
+    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0">
+      <Button x:Name="ToTaskbar" Style="{StaticResource Corner}" Tag="M0,0 H11" Click="Minimized" />
+      <Button x:Name="Leave" Style="{StaticResource Corner}" Tag="M0,0 L11,11 M11,0 L0,11" Click="Dismissed" />
+    </StackPanel>
+  </Grid>
+</Window>

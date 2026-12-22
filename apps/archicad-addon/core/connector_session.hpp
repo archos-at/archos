@@ -33,6 +33,7 @@ public:
 class ConnectorSession {
 public:
     static const std::int64_t QuietMs = 2000;
+    static const std::int64_t RetryMs = 60 * 1000;
 
     ConnectorSession (SessionHost& host, const Texts& texts);
 
@@ -43,6 +44,7 @@ public:
 
     bool connect (const std::string& code);
     bool disconnect ();
+    void projectShown (const std::string& path);
     std::string status () const;
 
 private:
@@ -51,6 +53,7 @@ private:
     SessionHost& host;
     const Texts& texts;
     ConnectorStatus lastStatus;
+    OptionalText openProject;
     RestartPolicy restarts;
     Phase phase = Phase::Idle;
     int launches = 0;
@@ -61,7 +64,7 @@ private:
     std::int64_t codeSentAtMs = 0;
 
     void restartOrGiveUp ();
-    void giveUp (const std::string& message);
+    void giveUp (const std::string& message, const std::string& reason);
     bool canAsk () const;
     bool askPerson (const Question& question);
     void askToConnect (const std::string& personName, const std::string& organizationName);

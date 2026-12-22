@@ -9,6 +9,8 @@ import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
+import { OpenModelProvider } from '@/features/cad'
+import { officeBesideModel } from '@/lib/cad/office'
 import { PersonalChatClient } from './personal-chat-client'
 
 interface PersonalChatPageProps {
@@ -39,7 +41,15 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       greetingName: session?.name ?? null,
       standing: steps && <FirstSteps {...steps} />,
     }
-    return <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />
+    const office = await officeBesideModel()
+    const chat = <PersonalChatClient canCollaborate={canCollaborate} arrival={arrival} />
+    return office ? (
+      <OpenModelProvider projectId={null} office={office}>
+        {chat}
+      </OpenModelProvider>
+    ) : (
+      chat
+    )
   })
 
 export default PersonalChatPage

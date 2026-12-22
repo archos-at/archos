@@ -14,12 +14,16 @@ const hostStatusSchema = z.object({
   state: z.enum(HOST_STATES),
   personName: z.string().nullish(),
   organizationName: z.string().nullish(),
-  projectName: z.string().nullish(),
+  openProject: z.string().nullish(),
+  reason: z.string().nullish(),
 })
 
 export interface HostStatus {
   state: HostState
-  projectName: string | null
+  organizationName: string | null
+  /** The project open in this very program: empty for one never saved, null from an add-on that does not say. */
+  openProject: string | null
+  reason: string | null
 }
 
 export interface CadHostBridge {
@@ -39,9 +43,9 @@ export function readHostStatus(line: unknown): HostStatus | null {
   if (typeof line !== 'string') return null
   try {
     const parsed = hostStatusSchema.safeParse(JSON.parse(line))
-    return parsed.success
-      ? { state: parsed.data.state, projectName: parsed.data.projectName ?? null }
-      : null
+    if (!parsed.success) return null
+    const { state, organizationName = null, openProject = null, reason = null } = parsed.data
+    return { state, organizationName, openProject, reason }
   } catch {
     return null
   }

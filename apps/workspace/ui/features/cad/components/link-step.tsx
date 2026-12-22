@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX } from 'react'
-import { ArrowRight, ExternalLink, FolderOpen } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { ArrowRight, ExternalLink, FolderOpen, FolderPlus } from 'lucide-react'
 import { listProjects, type ProjectListItem } from '@/adapters/api/projects-client'
+import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { LoadError } from '@/components/ui/load-error'
@@ -17,19 +18,22 @@ import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { problemOf, type CadProblem } from '../lib/client'
-import { rankProjects } from '../lib/project-match'
+import { projectNameFrom, rankProjects } from '../lib/project-match'
 
 export interface LinkStepProps {
   model: CadModelView
-  onLinked: () => Promise<void>
+  canCreate?: boolean
+  onLinked: (projectId: string) => unknown
   onOpenOutside: (path: string) => void
   loadProjects?: () => Promise<ProjectListItem[]>
 }
 
 const SEARCH_FROM = 6
+const CREATING = 'new'
 
 export function LinkStep({
   model,
+  canCreate = false,
   onLinked,
   onOpenOutside,
   loadProjects = listProjects,
@@ -55,25 +59,65 @@ export function LinkStep({
     }
   }, [loadProjects, round])
 
-  const name = model.projectName || t('connect.untitled')
-  const ranked = useMemo(
-    () => rankProjects(model.projectName, projects ?? [], query),
-    [model.projectName, projects, query]
-  )
+  useEffect(() => {
+    const again = (): void => {
+      if (document.visibilityState === 'visible') setRound((now) => now + 1)
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
 
-  const link = async (project: ProjectListItem): Promise<void> => {
+  const name = model.projectName || t('connect.untitled')
+  const ranked = useMemo(() => {
+    const all = projects ?? []
+    const now = query === '' ? all.find((project) => project.id === model.linkedProjectId) : undefined
+    return now
+      ? { likely: now, rest: all.filter((project) => project !== now) }
+      : rankProjects(model.projectName, all, query)
+  }, [model.projectName, model.linkedProjectId, projects, query])
+
+  const newName = projectNameFrom(model.projectName ?? '') || t('link.newName')
+  const created = useRef<string | null>(null)
+
+  const linkTo = async (mark: string, findProject: () => Promise<string>): Promise<void> => {
     if (linking) return
-    setLinking(project.id)
+    setLinking(mark)
     setProblem(null)
     try {
-      await client.link(project.id, model.projectKey)
-      await onLinked()
+      const projectId = await findProject()
+      await client.link(projectId, model.projectKey)
+      await onLinked(projectId)
     } catch (error) {
       setProblem(problemOf(error))
     } finally {
       setLinking(null)
     }
   }
+  const link = (project: ProjectListItem): Promise<void> =>
+    linkTo(project.id, () => Promise.resolve(project.id))
+  /** A second press after a failed link takes the project the first one made. */
+  const createAndLink = (): Promise<void> =>
+    linkTo(CREATING, async () => (created.current ??= await client.createProject(newName)))
+  const newProject = (
+    <BusyButton
+      type="button"
+      variant={projects?.length === 0 ? 'default' : 'secondary'}
+      size="sm"
+      className="h-auto min-h-8 max-w-full self-start whitespace-normal py-1.5 text-left"
+      busy={linking === CREATING}
+      blocked={linking !== null && linking !== CREATING}
+      busyLabel={t('link.creating')}
+      icon={<FolderPlus aria-hidden />}
+      onClick={() => void createAndLink()}
+      data-attr="cad-project-create"
+    >
+      {t('link.createNamed', { name: newName })}
+    </BusyButton>
+  )
 
   return (
     <div
@@ -91,7 +135,7 @@ export function LinkStep({
           {t(`problems.${problem}`)}
         </p>
       )}
-      {failed ? (
+      {failed && projects === null ? (
         <LoadError onRetry={() => setRound(round + 1)} />
       ) : projects === null ? (
         <div className="flex flex-col gap-1.5" aria-hidden>
@@ -101,21 +145,25 @@ export function LinkStep({
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-sm">{t('link.noneAtAll')}</p>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onOpenOutside('/app/projects')}
-            data-attr="cad-projects-open"
-          >
-            <ExternalLink aria-hidden />
-            {t('link.create')}
-          </Button>
+          {canCreate ? (
+            newProject
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onOpenOutside('/app/projects')}
+              data-attr="cad-projects-open"
+            >
+              <ExternalLink aria-hidden />
+              {t('link.create')}
+            </Button>
+          )}
         </div>
       ) : (
         <>
           {ranked.likely && (
             <section className="flex flex-col gap-1.5">
-              <SectionLabel as="h3">{t('link.likely')}</SectionLabel>
+              <SectionLabel as="h3">{t(model.linkedProjectId ? 'link.current' : 'link.likely')}</SectionLabel>
               <div className="bg-sheet rounded-control -mx-2 shadow-sm">
                 <ProjectRow project={ranked.likely} busy={linking} onPress={link} />
               </div>
@@ -149,6 +197,12 @@ export function LinkStep({
               </ul>
             )}
           </section>
+          {canCreate && (
+            <section className="flex flex-col gap-2">
+              <SectionLabel as="h3">{t('link.notThere')}</SectionLabel>
+              {newProject}
+            </section>
+          )}
         </>
       )}
     </div>

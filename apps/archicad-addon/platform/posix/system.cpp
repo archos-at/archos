@@ -46,6 +46,12 @@ bool fileExists (const std::string& path)
     return stat (path.c_str (), &found) == 0 && S_ISREG (found.st_mode);
 }
 
+std::int64_t fileChangedAt (const std::string& path)
+{
+    struct stat found = {};
+    return stat (path.c_str (), &found) == 0 ? static_cast<std::int64_t> (found.st_mtime) : 0;
+}
+
 bool readSmallFile (const std::string& path, std::string& contents)
 {
     const Descriptor file (open (path.c_str (), O_RDONLY | O_CLOEXEC));

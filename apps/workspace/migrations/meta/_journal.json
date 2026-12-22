@@ -2528,6 +2528,13 @@
       "when": 1797576300000,
       "tag": "0360_cad_change_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1797576360000,
+      "tag": "0361_open_model_skill",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 main() {
-    local here root path index panel
+    local here root path index panel entry person
     here="$(cd "$(dirname "$0")" && pwd)"
     root="${here%/Library/Application Support/WorkspacePanel}"
     . "$here/settings.sh"
@@ -32,6 +32,18 @@ main() {
                 echo "Changed since it was installed, so it stays: $path"
             fi
         done < "$tapir_record"
+    fi
+    for entry in "$replaced"/*/; do
+        path="$(cat "$entry/path" 2> /dev/null || true)"
+        if [ -n "$path" ] && [ ! -e "$path" ] && [ -d "$(dirname "$(dirname "$path")")" ]; then
+            echo "Putting back the Tapir that was here before: $path"
+            mkdir -p "$(dirname "$path")"
+            ditto "$entry/bundle" "$path"
+        fi
+    done
+    if person="$(person_at_the_screen)"; then
+        as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js" restore ||
+            echo "Tapir's onlineChecks could not be set back for $person"
     fi
     rm -rf "$state"
     if [ -z "$root" ]; then

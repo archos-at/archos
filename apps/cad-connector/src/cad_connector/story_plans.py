@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 import time
 from collections import Counter
@@ -10,9 +11,10 @@ from cad_connector.composite_builds import CompositeBuild
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import exists, flattened, leaves_of, read_details, row_of, same
 from cad_connector.element_reads import rows_of_story
-from cad_connector.instances import Cached, Instance
-from cad_connector.plan_shapes import Outline, faces_of, lies_on, odd_ones, outline_of
+from cad_connector.instances import Cached, Instance, Story
+from cad_connector.plan_shapes import Outline, Spot, faces_of, lies_on, odd_ones, outline_of
 from cad_connector.story_elements import DRAWN_TYPES, StoryElements
+from cad_connector.story_heights import UPRIGHT, Rise, rise_of, silhouettes, storey_height, storeys_under
 
 log = logging.getLogger(__name__)
 SHAPES = 1500
@@ -20,6 +22,7 @@ POINTS = 20_000
 ROOM_NAME = 100
 DETAILS_AT_ONCE = 100
 SURROUNDINGS_SECONDS = 0.8
+BELOW_SECONDS = 0.8
 PICTURE_SECONDS = 2.5
 BACK_TO_FRONT = ("Slab", "Zone", "Roof", "Column", "Wall", "Door", "Window")
 
@@ -54,28 +57,59 @@ async def read_plan(
     leaves = {guid: leaves_of(one) for guid, one in details.items() if guid in around.details or guid in marked}
     owned = {guid: leaves_of(details.get(_owner(details[guid]))) for guid in leaves}
     drawn = {guid: outline_of(details[guid]["type"], one, owned[guid]) for guid, one in leaves.items()}
+    stories = await instance.stories()
+    own = next((one for one in stories if one.index == story), None)
+    rises = {
+        guid: rise_of(details[guid]["type"], one, owned[guid], own.elevation) for guid, one in leaves.items() if own
+    }
     odd = odd_ones({guid: (details[guid]["type"], leaves[guid]) for guid in here if guid in leaves}) if compared else ()
-    new = [_shape(None, one.type, _outline_of_new(one), "changed") for one in creations if one.story == story]
-    affected = [
-        _shape(
-            guid,
-            details[guid]["type"],
-            drawn[guid],
-            "odd" if guid in odd else "changed",
-            zone_name_or_number(details[guid]),
-        )
-        for guid in here
-        if guid in leaves
+    new = [
+        _shape(None, one.type, _outline_of_new(one), "changed", rise=_rise_of_new(one, own))
+        for one in creations
+        if one.story == story
     ]
+
+    def placed(guid: str, role: str) -> dict | None:
+        one = details[guid]
+        return _shape(guid, one["type"], drawn[guid], role, zone_name_or_number(one), rises.get(guid))
+
+    affected = [placed(guid, "odd" if guid in odd else "changed") for guid in here if guid in leaves]
     context = [
-        _shape(one.guid, one.type, drawn[one.guid], "context", zone_name_or_number(details[one.guid]))
+        placed(one.guid, "context")
         for kind in DRAWN_TYPES
         for one in around.rows
         if one.type == kind and one.guid in around.details and one.guid not in marked
     ]
     shapes = _within_limits([*affected, *new, *context])
-    names = {one.index: one.name for one in await instance.stories()}
-    return {"story": story, "storyName": names.get(story), "shapes": shapes} if shapes else None
+    if not shapes:
+        return None
+    plan = {"story": story, "storyName": own.name if own else None, "shapes": shapes}
+    return plan | (await _building_around(instance, stories, own, shapes) if own else {})
+
+
+async def _building_around(instance: Instance, stories: Sequence[Story], own: Story, shapes: list[dict]) -> dict:
+    height = storey_height(stories, own)
+    upright = [one for one in shapes if one["type"] in UPRIGHT] or shapes
+    over = [spot for one in upright for spot in one["points"]]
+    below = await unless_it_fails("the storeys below", _storeys_below(instance, stories, own, over))
+    return ({"height": height} if height else {}) | ({"below": below} if below else {})
+
+
+async def _storeys_below(instance: Instance, stories: Sequence[Story], own: Story, over: Sequence[Spot]) -> list[dict]:
+    found: list[dict] = []
+    with contextlib.suppress(TimeoutError):
+        async with asyncio.timeout(BELOW_SECONDS):
+            for one in reversed(storeys_under(stories, own)):
+                around = await _surroundings(instance, one.index, ("Slab",))
+                slabs = [leaves_of(slab) for slab in around.details.values() if slab["type"] == "Slab"]
+                outlines, height = (
+                    silhouettes((outline_of("Slab", slab) for slab in slabs), over),
+                    storey_height(stories, one),
+                )
+                if outlines and height:
+                    base = round(one.elevation - own.elevation, 3)
+                    found.append({"base": base, "height": height, "outlines": outlines})
+    return found[::-1]
 
 
 async def _surroundings(instance: Instance, story: int, kinds: tuple[str, ...]) -> StoryElements:
@@ -113,11 +147,27 @@ def zone_name_or_number(detail: Mapping) -> str | None:
     return next((one.strip()[:ROOM_NAME] for one in given if isinstance(one, str) and one.strip()), None)
 
 
-def _shape(guid: str | None, kind: str, outline: Outline | None, role: str, name: str | None = None) -> dict | None:
+def _rise_of_new(one: Creation, own: Story | None) -> Rise | None:
+    if own is None:
+        return None
+    standing = {"zCoordinate": own.elevation, "sillHeight": 0.0, "offsetFromTop": 0.0}
+    given = one.place if one.place is not None else flattened(one.given)
+    host = leaves_of(one.host) or flattened(one.host)
+    return rise_of(one.type, {**standing, **given}, {**standing, **host}, own.elevation)
+
+
+def _shape(
+    guid: str | None,
+    kind: str,
+    outline: Outline | None,
+    role: str,
+    name: str | None = None,
+    rise: Rise | None = None,
+) -> dict | None:
     if outline is None:
         return None
     shape = {"guid": guid, "type": kind, "points": list(outline.points), "closed": outline.closed, "role": role}
-    return {**shape, "name": name} if name else shape
+    return shape | ({"name": name} if name else {}) | (rise.drawn() if rise else {})
 
 
 def _within_limits(shapes: Iterable[dict | None]) -> list[dict]:
