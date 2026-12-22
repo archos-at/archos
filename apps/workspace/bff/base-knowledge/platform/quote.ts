@@ -21,8 +21,9 @@ export function quoteLongEnough(quote: string): boolean {
   return normalized.length >= MIN_QUOTE_CHARS || normalized.split(' ').filter(Boolean).length >= MIN_QUOTE_WORDS
 }
 
+const withoutHyphenation = (text: string): string => normalizeForQuote(text).replace(/(?<=\p{L})-(?=\p{L})/gu, '')
+
 export function quoteFound(quote: string, text: string): boolean {
-  const needle = normalizeForQuote(quote)
   if (!quoteLongEnough(quote)) return false
-  return normalizeForQuote(text).includes(needle)
+  return withoutHyphenation(text).includes(withoutHyphenation(quote))
 }
