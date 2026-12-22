@@ -138,11 +138,45 @@
                       ]
                     },
                     {
-                      "<=": [
+                      "or": [
                         {
-                          "var": "use_units"
+                          "<=": [
+                            {
+                              "var": "use_units"
+                            },
+                            1
+                          ]
                         },
-                        2
+                        {
+                          "and": [
+                            {
+                              "<=": [
+                                {
+                                  "var": "use_units"
+                                },
+                                2
+                              ]
+                            },
+                            {
+                              "all": [
+                                {
+                                  "var": "uses"
+                                },
+                                {
+                                  "in": [
+                                    {
+                                      "var": ""
+                                    },
+                                    [
+                                      "residential",
+                                      "garage"
+                                    ]
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
                       ]
                     }
                   ]
@@ -343,6 +377,41 @@
                 },
                 "expect": {
                   "then": "at-oib-2023:GK1"
+                }
+              },
+              {
+                "facts": {
+                  "building_type": "building",
+                  "building_position": "freestanding",
+                  "access_three_sides": true,
+                  "storeys_above_ground": 2,
+                  "escape_level_m": 3.2,
+                  "gfa_above_ground": 350,
+                  "use_units": 2,
+                  "uses": [
+                    "residential",
+                    "garage"
+                  ]
+                },
+                "expect": {
+                  "then": "at-oib-2023:GK1"
+                }
+              },
+              {
+                "facts": {
+                  "building_type": "building",
+                  "building_position": "freestanding",
+                  "access_three_sides": true,
+                  "storeys_above_ground": 2,
+                  "escape_level_m": 3.2,
+                  "gfa_above_ground": 350,
+                  "use_units": 2,
+                  "uses": [
+                    "office"
+                  ]
+                },
+                "expect": {
+                  "then": "at-oib-2023:GK2"
                 }
               },
               {
