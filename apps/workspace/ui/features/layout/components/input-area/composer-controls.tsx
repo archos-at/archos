@@ -115,8 +115,8 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                         answer to its own question: the chat is the same, and a
                         person who decides then that nothing should be kept must
                         find the switch where it always is. */}
-            <div className={cn('contents', LEAVES_AT_REST)}>
             <TemporaryChatToggle
+              className={LEAVES_AT_REST}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
             />
@@ -130,13 +130,12 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <EffortDial
               ref={effortDial}
               onMenuEntry={setEffortInMenu}
-              className={EFFORT_IN_ROW}
+              className={cn(EFFORT_IN_ROW, LEAVES_AT_REST)}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
               hidden={controller.isResponseMode}
               focusOnHide={controller.textareaRef}
             />
-            </div>
 
             {/* Attach: the file picker with a mouse; on a touch screen a menu
                         that opens the camera, the photo library or the documents. */}

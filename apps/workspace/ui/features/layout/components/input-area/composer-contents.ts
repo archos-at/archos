@@ -3,6 +3,7 @@ import type { InputAreaController } from './use-input-area-controller'
 export const composerHoldsMaterial = (controller: InputAreaController): boolean =>
   controller.sessionFiles.length > 0 ||
   controller.isUploading ||
+  controller.isDictating ||
   Boolean(controller.composerSubject) ||
   Boolean(controller.composerExcerpt) ||
   Boolean(controller.slash.invokedSkill) ||

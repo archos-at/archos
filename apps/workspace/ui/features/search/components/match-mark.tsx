@@ -34,7 +34,7 @@ export function MatchedSegments({ segments, testId, keepUnits = true }: { segmen
       {segments.map((segment, index) =>
         segment.match ? (
           <MatchMark key={index} testId={testId}>
-            {segment.text}
+            {keepUnits ? segment.text : breakingAfterUnderscores(segment.text)}
           </MatchMark>
         ) : (
           <span key={index}>{keepUnits ? keepUnitsTogether(segment.text) : breakingAfterUnderscores(segment.text)}</span>

@@ -48,7 +48,7 @@ describe('leadUpToMatch', () => {
 
 describe('MatchedText', () => {
   it('lets a file name wrap after an underscore, with its text unchanged', () => {
-    const { container } = render(<MatchedText segments={[{ text: '02_Ausführungsplanung_Plan', match: false }]} />)
+    const { container } = render(<MatchedText segments={[{ text: '02_', match: false }, { text: 'Ausführungsplanung_Plan', match: true }]} />)
     expect(container.textContent).toBe('02_Ausführungsplanung_Plan')
     expect(Array.from(container.querySelectorAll('wbr')).map((point) => point.previousSibling?.textContent)).toEqual(['_', '_'])
   })
