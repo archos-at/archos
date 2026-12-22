@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installedChromium } from '../../../scripts/chromium.mjs';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(SITE, 'dist');
@@ -14,9 +15,8 @@ const ONLY = arg('--only', '/');
 const SESSION = `capture-${process.pid}`;
 const CALL_MS = 60_000;
 const env = { ...process.env };
-if (!env.AGENT_BROWSER_EXECUTABLE_PATH && existsSync('/opt/pw-browsers/chromium')) {
-  env.AGENT_BROWSER_EXECUTABLE_PATH = '/opt/pw-browsers/chromium';
-}
+const chromium = env.AGENT_BROWSER_EXECUTABLE_PATH || installedChromium();
+if (chromium) env.AGENT_BROWSER_EXECUTABLE_PATH = chromium;
 
 function ab(...args) {
   const r = spawnSync('agent-browser', ['--session', SESSION, ...args], {

@@ -30,12 +30,11 @@ and Node on your `PATH`, and [go-task](https://taskfile.dev) (`task`). See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for the install lines.
 
 ```bash
-task setup                              # 1. backend venv, UI, web and infra dependencies
-.venv/bin/prek install --force          # 2. git hooks (separate from setup)
-task verify                             # 3. the merge gate, the same tasks CI runs
+task setup                              # 1. every dependency, the agent skills and the git hooks
+task verify                             # 2. the merge gate, the same tasks CI runs
 
-cp deploy/.env.example deploy/.env      # 4. then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env
-docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -d --build   # 5. start the stack
+cp deploy/.env.example deploy/.env      # 3. then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env
+docker compose -f deploy/compose/docker-compose.yaml --env-file deploy/.env up -d --build   # 4. start the stack
 ```
 
 Open <http://localhost:3000>. The backend API is on port 8000.

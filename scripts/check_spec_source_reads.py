@@ -4,11 +4,12 @@
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
+
+from repo_files import repo_files
 
 ALLOWLIST = Path("ci/ast_guard_specs.txt")
 DOC = "docs/contributing/code-conventions.md#specs-test-behaviour"
@@ -280,8 +281,7 @@ def in_scope(path: str) -> bool:
 
 
 def tracked(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if in_scope(path) and (root / path).is_file()]
+    return [path for path in repo_files(root) if in_scope(path)]
 
 
 def load_allowlist(path: Path) -> list[str]:

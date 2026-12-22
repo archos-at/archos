@@ -16,8 +16,7 @@
  *
  * It serves `dist/` with the production server (`runtime/server.mjs`) on a free
  * port, so the pages are checked with the headers they ship with. Needs a
- * Chromium for Playwright: `bunx playwright install chromium` (CI adds
- * `--with-deps`).
+ * Chromium (scripts/chromium.mjs finds it).
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
@@ -25,6 +24,7 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
+import { chromiumPath } from '../../../scripts/chromium.mjs'
 import sharp from 'sharp'
 import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
 
@@ -172,7 +172,7 @@ try {
   for (const key of UNLISTED_ROUTES) routes.push(ROUTES[key].de, ROUTES[key].en)
   routes.push('/does-not-exist/', '/en/does-not-exist/', '/500/')
 
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ executablePath: chromiumPath({ own: chromium.executablePath() }) })
   const contexts = await Promise.all(
     WIDTHS.map((width) => browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })),
   )

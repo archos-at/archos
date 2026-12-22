@@ -6,11 +6,12 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 from pathlib import PurePosixPath
+
+from repo_files import repo_files
 
 BASELINE = Path("ci/brand_names_baseline.json")
 BRANDS = ("aiq", "archos", "piloti", "grid")
@@ -134,8 +135,7 @@ def is_content(path: str) -> bool:
 
 
 def tracked_files(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if not EXCLUDED.search(path) and (root / path).is_file()]
+    return [path for path in repo_files(root) if not EXCLUDED.search(path)]
 
 
 def measure(root: Path, paths: list[str]) -> dict[str, int]:

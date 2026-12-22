@@ -60,11 +60,10 @@ task. The scoped files are cheap and precise. Sort by reach, not by importance.
 | Root `AGENTS.md` | It bears on work in any part of the repo: setup, working style, release notes, documentation obligations |
 | `<scope>/AGENTS.md` | It bears only on that scope: its commands, its gates, its traps. The nearest scope that is still true of the whole rule wins — a rule about one package goes on the package, not on the service |
 | `docs/contributing/` or `docs/architecture/`, with a one-line pointer | It is project *knowledge* rather than a rule to act on |
-| [`gotchas.md`](gotchas.md) | It is a symptom somebody will arrive with |
 
 A rule that reaches one directory costs every session something when it sits at
 the root. Move it down. This is why the UI's authorization and card obligations
-live in `apps/workspace/AGENTS.md` and the pytest path trap lives in
+live in `apps/workspace/AGENTS.md` and the agent's tool rules live in
 `packages/agent/src/agent/AGENTS.md`, rather than all of them at the
 root where they started.
 
@@ -83,7 +82,7 @@ installed by `task agents:setup`. The three levers that matter most here:
   it says nothing about this one.
 - **A fixed bug is history.** "Installing only the policy pack used to break a
   fresh clone" stopped being an instruction the day `task setup` installed both.
-  Those belong in [gotchas.md](gotchas.md), which is indexed by symptom.
+  The check that keeps it fixed is the record.
 - **Say what to do, not what to avoid.** A prohibition makes the forbidden thing
   more available, not less. "Append new keys below the encrypted block" beats
   "do not reorder keys above them", and a ban earns its place only as a hard
@@ -130,9 +129,9 @@ which is only safe if the irreversible set is written down. It is a table in
   ([context earns its place](working-style.md#context-earns-its-place)).
 - `task lint:repo` runs `scripts/check_agent_docs.py`, `scripts/check_adrs.py`
   and `scripts/validate_skills.py`, and `scripts/check_doc_paths.py` on every
-  commit: a path in a code span of a guide must name a tracked file, and the
-  docs under `docs/architecture/` and `docs/contributing/` may not gain a dead
-  one (`ci/doc_paths_baseline.json`, shrink-only). A rename that kills a path
+  commit: a path in a code span of a guide must name a tracked file, and no
+  living doc may gain a dead one (`ci/doc_paths_baseline.json`, shrink-only) or a commit sha
+  (`ci/doc_commits_baseline.json`: a squash merge drops the branch's commits). A rename that kills a path
   fails the commit that renamed.
 - When a human has to intervene to tell an agent something this repo could have
   said, that is a failure signal, and the fix belongs in one of these files

@@ -1,6 +1,11 @@
 version: '3'
 
 tasks:
+  hooks:install:
+    desc: Install the git hooks every worktree of this clone shares; each commit then runs its own checkout's prek (task setup runs this)
+    cmds:
+      - bash scripts/checkout.sh hooks
+
   agents:setup:
     desc: Publish every skill in apm.yml into the harness directories it targets
     cmds:
@@ -15,7 +20,11 @@ tasks:
         if [ "$have" != "{{.AGENT_BROWSER_VERSION}}" ]; then
           npm i -g agent-browser@{{.AGENT_BROWSER_VERSION}}
         fi
-      - agent-browser doctor || true
+      - |
+        agent-browser doctor || {
+          chromium=$(node scripts/chromium.mjs) &&
+            echo "agents:browser: agent-browser found no Chrome that starts. Playwright's does: export AGENT_BROWSER_EXECUTABLE_PATH=$chromium"
+        } || true
 
   agents:audit:
     desc: Fail when apm.lock.yaml is stale against skills/, or the deployed skills have drifted

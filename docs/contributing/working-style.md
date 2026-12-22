@@ -326,7 +326,7 @@ lands in the repo in the same change: what you read in code, what a failure
 taught you, and every finding of a subagent, scout or consultant you ran (their
 reports die with the session). Re-check it in the code first. Write it where the
 next agent will already be looking (the doc for that area, the scoped
-`AGENTS.md`, the gotchas register, the ADR, the glossary), never in a new note.
+`AGENTS.md`, the ADR, the glossary), never in a new note.
 
 Reworking the project mail inbox (PR #831) in October 2026 began with eleven
 scouts and thirteen consultants reading the code for a day. Their reports turned
@@ -372,8 +372,7 @@ Rules that kept the parallel slices from colliding:
   `lib/db/schema/index.ts`, each i18n namespace, a shared service. A slice that
   needs one reports the exact lines instead of editing.
 * **Only the integrator touches git.** Builders make file changes; a shared
-  index means one builder's staged move lands in another's commit (see
-  [`gotchas.md`](gotchas.md)).
+  index means one builder's staged move lands in another's commit.
 * **Integrate as each slice reports**, with the checks run on the combined tree,
   rather than waiting for all of them.
 
@@ -435,15 +434,13 @@ skills, token cost per file). It cannot tell whether a line is still true.
 case: their `AGENTS.md` said every merge goes through the merge queue. The queue
 was paused for a day and the line was not updated, so agents followed wrong
 instructions for 21 hours. The queue lived in a GitHub setting, so no code check
-could see it. Ours: the `grid-app-authz-catalog` crash in
-[gotchas.md](gotchas.md), where WorkOS still held a permission the catalog had
+could see it. Ours: the `grid-app-authz-catalog` crash, where WorkOS still held a permission the catalog had
 dropped, and CI could not see the remote state. So a line about a GitHub
 setting, a WorkOS environment, a Langfuse project or a cluster says where that
 state lives, or which check reads it. It does not state the state as fact.
 
 **Every mistake leaves a test for the context.** Code gets a regression test.
-Context gets a case: the [correction ratchet](correction-ratchet.md), an entry
-in [gotchas.md](gotchas.md), a case in this file, and for a prompt the golden
+Context gets a case: the [correction ratchet](correction-ratchet.md), a case in this file, and for a prompt the golden
 run. When you rewrite or delete a line, re-check the case that produced it.
 
 **Ask the agent what its context got wrong, then verify.** The closing

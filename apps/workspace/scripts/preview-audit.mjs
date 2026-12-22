@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { chromium } from 'playwright-core'
+import { chromiumPath } from '../../../scripts/chromium.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const appRoot = join(here, '..')
@@ -104,7 +105,7 @@ export async function startDevServer() {
 }
 
 export async function auditRoutes({ routes, concurrency, executablePath, auditRoute }) {
-  const launch = () => chromium.launch({ executablePath: executablePath || undefined })
+  const launch = () => chromium.launch({ executablePath: chromiumPath({ named: executablePath, own: chromium.executablePath() }) })
   let browser
   let relaunching
   const liveBrowser = async () => {

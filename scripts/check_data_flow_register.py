@@ -8,7 +8,6 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -16,6 +15,7 @@ from dataclasses import field
 from pathlib import Path
 
 import yaml
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
@@ -297,10 +297,7 @@ PRUNED_DIRS = frozenset(
 def _tracked(roots: tuple[str, ...], repo_root: Path) -> list[Path] | None:
     if not (repo_root / ".git").exists():
         return None
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *roots], cwd=repo_root, capture_output=True, check=True
-    ).stdout.decode()
-    parts = [Path(name) for name in listed.split("\0") if name]
+    parts = [Path(name) for name in repo_files(repo_root, *roots)]
     return [repo_root / p for p in parts if not PRUNED_DIRS.intersection(p.parts)]
 
 

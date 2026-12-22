@@ -32,6 +32,12 @@ WORKDIR="$(mktemp -d)"
 PGDATA="$WORKDIR/pgdata"
 RUNTIME_PASSWORD="rls_test_pw"  # pragma: allowlist secret (throwaway cluster, destroyed on exit)
 
+if [ "${1:-}" = "--can-run" ]; then
+  rmdir "$WORKDIR"
+  [ -n "${PGBIN:-}" ] && [ -x "$PGBIN/initdb" ]
+  exit
+fi
+
 if [ -z "${PGBIN:-}" ] || [ ! -x "$PGBIN/initdb" ]; then
   echo "error: no PostgreSQL server binaries found. Install postgresql, or set PGBIN." >&2
   exit 1

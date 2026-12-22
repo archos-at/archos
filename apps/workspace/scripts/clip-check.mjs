@@ -16,9 +16,9 @@
  *
  * Exits 1 on any finding. Written for Dateien's round 6 (2026-11-10), whose previews looked right while dev cut the
  * findings box's lower edge under the path row and wrapped „Zurück zu / Index C“ inside its press.
- * Needs Playwright's Chromium (`bunx playwright-core install chromium`).
  */
 import { chromium } from 'playwright-core'
+import { chromiumPath } from '../../../scripts/chromium.mjs'
 
 const args = process.argv.slice(2)
 const BASE = args.find((arg) => arg.startsWith('--base='))?.slice('--base='.length) ?? 'http://localhost:3000'
@@ -154,7 +154,7 @@ const inPage = // Runs in the page (page.evaluate). Returns findings: cut text w
 const named = args.filter((arg) => !arg.startsWith('--'))
 const routes = named.length > 0 ? named : STATES
 const chrome = args.find((arg) => arg.startsWith('--chrome='))?.slice('--chrome='.length)
-const browser = await chromium.launch({ executablePath: chrome })
+const browser = await chromium.launch({ executablePath: chromiumPath({ named: chrome, own: chromium.executablePath() }) })
 let total = 0
 for (const [width, height] of WIDTHS) {
   const phone = width < 768

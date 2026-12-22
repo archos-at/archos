@@ -188,7 +188,7 @@ def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
 
 
 SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
-READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b""")
+READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b|\brepo_files\b""")
 
 
 def _tree_readers(test_files: dict[str, str]) -> set[str]:

@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from repo_files import repo_files
 
 DOC = Path("docs/deployment/environment-variables.md")
 
@@ -46,8 +47,7 @@ def undocumented(sources: dict[str, str], doc: str) -> dict[str, list[str]]:
 
 
 def _scoped_files() -> list[str]:
-    listed = subprocess.run(["git", "ls-files", "--", *SCOPE], capture_output=True, text=True, check=True)
-    return [path for path in listed.stdout.split() if ".spec." not in path and not path.endswith(".d.ts")]
+    return [path for path in repo_files(Path.cwd(), *SCOPE) if ".spec." not in path and not path.endswith(".d.ts")]
 
 
 def main() -> int:

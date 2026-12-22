@@ -82,7 +82,6 @@ Index: [`contributing/README.md`](contributing/README.md).
 | [Testing and verification](contributing/testing-and-verification.md) | `task verify` as the merge gate, CI's sharding, the security stack, visual evidence |
 | [Code conventions](contributing/code-conventions.md) | The `any` ban, coercing raw `sql<T>`, where shared helpers belong, capability doctrine |
 | [Release notes](contributing/release-notes.md) | writing a note, what makes it customer copy, publishing |
-| [Gotchas](contributing/gotchas.md) | Known failures by symptom. Read before debugging a surprise |
 | [Agent onboarding files](contributing/agent-onboarding-files.md) | What `AGENTS.md` and its `CLAUDE.md` bridge are for, and which rules belong where |
 | [Agent skills](contributing/agent-skills.md) | When a procedure is a skill rather than a document, how `.claude/` is generated, which skills are installed |
 | [Lifecycle matrix](contributing/lifecycle-matrix.md) | Every phase and edge of a very heavy surface with its fixture and check; instances in [`design/lifecycles/`](design/lifecycles/README.md) |

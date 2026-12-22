@@ -4,6 +4,8 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from venv_state import require_current
+
 ROOT = Path(__file__).resolve().parent.parent
 TS_PATH = ROOT / "apps" / "workspace" / "shared" / "agent-tools.generated.ts"
 DECLARATIONS = (
@@ -12,6 +14,7 @@ DECLARATIONS = (
 
 
 def load_declarations():
+    require_current()
     for entry_point in importlib.metadata.entry_points(group="nat.plugins"):
         entry_point.load()
     from agent.common.tool_declaration import live_declarations

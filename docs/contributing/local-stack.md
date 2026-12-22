@@ -250,5 +250,3 @@ the first row below.
 | The backend logs `Internal API health check could not reach http://127.0.0.1:3000` at boot | The backend starts before the UI, on purpose | Nothing; it is a warning |
 | A Playwright `goto` times out | `waitUntil: 'networkidle'` | `domcontentloaded`, then wait for a control |
 | Every page reloads every second or two; the title stays `Loading http://…`; Bombadil records no action | `next dev`'s HMR socket answers each new page with `"type":"restart"` for one client chunk, so the page reloads and reconnects into the same answer. Seen when Bombadil was the first browser to load a page `next dev` had not compiled (2026-12-02), and once after a Playwright load had compiled it; cause not traced. `explore` refuses `next dev` for this reason | `task local:down && task local:up`; the data stays |
-
-Anything else: [gotchas.md](gotchas.md), searched for the message you see.

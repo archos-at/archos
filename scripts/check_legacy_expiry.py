@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 from collections.abc import Iterator
 from datetime import date
 from datetime import timedelta
 from pathlib import Path
 from pathlib import PurePosixPath
+
+from repo_files import repo_files
 
 MARKER = "drop after release"
 OCCURRENCE = re.compile(MARKER + r"\W*")
@@ -21,12 +22,10 @@ FIX = "delete this legacy name and everything that reads it, or move the marker 
 
 
 def tracked_text(root: Path) -> Iterator[tuple[str, list[str]]]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout
-    for path in filter(None, out.split("\0")):
-        target = root / path
-        if "node_modules" in PurePosixPath(path).parts or not target.is_file():
+    for path in repo_files(root):
+        if "node_modules" in PurePosixPath(path).parts:
             continue
-        data = target.read_bytes()
+        data = (root / path).read_bytes()
         if MARKER.encode() not in data or b"\0" in data:
             continue
         try:

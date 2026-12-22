@@ -6,11 +6,11 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 import yaml
+from repo_files import repo_files
 
 INDEX = Path("docs/architecture/where-is-what.md")
 
@@ -32,7 +32,9 @@ PATH_SHAPE_RE = re.compile(r"^[A-Za-z0-9._\-/\[\]]+$")
 
 BASELINE = Path("ci/doc_paths_baseline.json")
 
-RATCHETED = ("docs/architecture/", "docs/contributing/")
+COMMITS_BASELINE = Path("ci/doc_commits_baseline.json")
+
+COMMIT_RE = re.compile(r"`(?=[0-9]*[a-f])(?=[a-f]*[0-9])([0-9a-f]{7,40})`")
 
 GENERATED = ("node_modules/", ".claude/", ".agents/", ".venv/", "apm_modules/")
 
@@ -52,8 +54,7 @@ DATED_NAME_RE = re.compile(r"\d{4}-\d{2}")
 
 
 def tracked_paths() -> set[str]:
-    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
-    files = set(out.splitlines())
+    files = set(repo_files(Path.cwd()))
     directories = {parent.as_posix() for f in files for parent in Path(f).parents if parent.as_posix() != "."}
     return files | directories
 
@@ -120,7 +121,7 @@ def dead_claims(doc: Path, suffixes: set[str]) -> list[str]:
 
 def scoped_docs(tracked: set[str]) -> tuple[list[Path], list[Path]]:
     guides = sorted(Path(p) for p in tracked if Path(p).name == "AGENTS.md" and Path(p).exists())
-    docs = sorted(Path(p) for p in tracked if p.startswith(RATCHETED) and p.endswith(".md") and Path(p).exists())
+    docs = [doc for doc in living_docs(tracked) if doc.name != "AGENTS.md"]
     return guides, docs
 
 
@@ -142,6 +143,22 @@ def check_scoped(errors: list[str], update: bool = False) -> None:
         if n > baseline.get(doc, 0):
             dead = ", ".join(f"`{c}`" for c in dead_claims(Path(doc), suffixes))
             errors.append(f"{doc}: {n} dead path(s), baseline {baseline.get(doc, 0)}: {dead}. Fix the new one.")
+
+
+def check_commits(errors: list[str], update: bool = False) -> None:
+    cited = {doc.as_posix(): COMMIT_RE.findall(doc.read_text(encoding="utf-8")) for doc in living_docs(tracked_paths())}
+    counts = {doc: len(commits) for doc, commits in cited.items() if commits}
+    if update:
+        COMMITS_BASELINE.write_text(json.dumps(counts, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return
+    baseline = json.loads(COMMITS_BASELINE.read_text(encoding="utf-8")) if COMMITS_BASELINE.exists() else {}
+    for doc, n in sorted(counts.items()):
+        if n > baseline.get(doc, 0):
+            commits = ", ".join(f"`{c}`" for c in cited[doc])
+            errors.append(
+                f"{doc}: {n} commit sha(s), baseline {baseline.get(doc, 0)}: {commits}. A squash merge drops a "
+                "branch's commits, so name the pull request (#1234) or what the change did."
+            )
 
 
 def _declared(taskfile: Path, prefix: str) -> set[str]:
@@ -175,7 +192,7 @@ def dead_tasks(text: str, declared: set[str]) -> list[str]:
     return sorted(claim for claim in task_claims(text) if not exists(claim))
 
 
-def task_docs(tracked: set[str]) -> list[Path]:
+def living_docs(tracked: set[str]) -> list[Path]:
     return sorted(
         Path(p)
         for p in tracked
@@ -188,7 +205,7 @@ def task_docs(tracked: set[str]) -> list[Path]:
 
 def check_tasks(errors: list[str]) -> None:
     declared = task_names()
-    for doc in task_docs(tracked_paths()):
+    for doc in living_docs(tracked_paths()):
         errors.extend(
             f"{doc}: `task {claim}` is no task in {TASKFILE} or its includes. "
             "Name the task it became (`task --list-all`), or drop the command."
@@ -206,7 +223,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.update:
         check_scoped([], update=True)
-        print(f"Wrote {BASELINE}.")
+        check_commits([], update=True)
+        print(f"Wrote {BASELINE} and {COMMITS_BASELINE}.")
         return 0
 
     if args.list:
@@ -217,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[str] = []
     claims = check(errors)
     check_scoped(errors)
+    check_commits(errors)
     check_tasks(errors)
 
     if errors:

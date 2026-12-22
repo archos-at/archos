@@ -127,3 +127,31 @@ def test_a_file_the_build_writes_is_no_dead_path(checker, tmp_path):
     doc.write_text("Rendered from `apps/website/src/data/changelog.json`, or `src/data/changelog.json`.\n")
 
     assert checker.dead_claims(doc, set()) == []
+
+
+def test_a_doc_outside_architecture_may_not_gain_a_dead_path(checker, tmp_path, monkeypatch):
+    monkeypatch.setattr(checker, "tracked_paths", lambda: {"docs/ux/a.md"})
+    monkeypatch.setattr(checker, "BASELINE", tmp_path / "baseline.json")
+    (tmp_path / "docs" / "ux").mkdir(parents=True)
+    (tmp_path / "docs" / "ux" / "a.md").write_text("See `gone/old.py`.", encoding="utf-8")
+    errors: list[str] = []
+
+    checker.check_scoped(errors)
+
+    assert len(errors) == 1 and "docs/ux/a.md" in errors[0]
+
+
+def test_a_doc_may_not_gain_a_commit_sha(checker, tmp_path, monkeypatch):
+    monkeypatch.setattr(checker, "tracked_paths", lambda: {"docs/ux/a.md"})
+    monkeypatch.setattr(checker, "COMMITS_BASELINE", tmp_path / "commits.json")
+    (tmp_path / "docs" / "ux").mkdir(parents=True)
+    doc = tmp_path / "docs" / "ux" / "a.md"
+    errors: list[str] = []
+
+    doc.write_text("Fixed in #2131, `deadbeef`, `1234567` px.", encoding="utf-8")
+    checker.check_commits(errors)
+    assert errors == []
+
+    doc.write_text("Fixed in `56ee3329`.", encoding="utf-8")
+    checker.check_commits(errors)
+    assert len(errors) == 1 and "#1234" in errors[0]

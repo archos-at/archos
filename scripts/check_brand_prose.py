@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections import Counter
 from datetime import date
@@ -14,6 +13,7 @@ from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
+from repo_files import repo_files
 
 BASELINE = Path("ci/brand_prose_baseline.json")
 MANIFEST = Path("ci/brand_history_manifest.txt")
@@ -190,8 +190,7 @@ def is_text(path: str) -> bool:
 
 
 def tracked_files(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.splitlines() if is_text(path) and (root / path).is_file()]
+    return [path for path in repo_files(root) if is_text(path)]
 
 
 def measure(root: Path, paths: list[str]) -> dict[str, int]:

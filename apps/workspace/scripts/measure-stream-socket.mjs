@@ -65,14 +65,14 @@
  * the production cost, and the React dev build. Compare runs on the same
  * server (before against after), never a dev number with a production one.
  *
- * Chromium comes from PLAYWRIGHT_BROWSERS_PATH (default /opt/pw-browsers) or
- * CHROMIUM_PATH; nothing here downloads a browser.
+ * scripts/chromium.mjs finds the browser; nothing here downloads one.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
+import { chromiumPath } from '../../../scripts/chromium.mjs'
 
 const args = process.argv.slice(2)
 const arg = (name, fallback) => {
@@ -107,16 +107,6 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 800, cpuThrottle: 1 },
 }
 const viewports = viewportArg === 'both' ? ['phone', 'desktop'] : [viewportArg]
-
-/** A Chromium binary already on disk: CHROMIUM_PATH, then the Playwright browsers directory. */
-const findChromium = () => {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers'
-  if (!existsSync(root)) return undefined
-  const dir = readdirSync(root).find((name) => /^chromium-\d+$/.test(name))
-  const candidate = dir ? join(root, dir, 'chrome-linux', 'chrome') : undefined
-  return candidate && existsSync(candidate) ? candidate : undefined
-}
 
 /** A WebKit build in the Playwright browsers directory, or undefined: nothing here downloads one. */
 const findWebkit = () => {
@@ -429,8 +419,7 @@ const launch = async () => {
     }
     return webkit.launch({ headless: true })
   }
-  const executablePath = findChromium()
-  return chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) })
+  return chromium.launch({ headless: true, executablePath: chromiumPath({ own: chromium.executablePath() }) })
 }
 
 const main = async () => {

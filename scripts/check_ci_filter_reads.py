@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import io
 import re
-import subprocess
 import sys
 import tokenize
 from pathlib import Path
 from pathlib import PurePosixPath
 
 import yaml
+from repo_files import repo_files
 from wcmatch import glob
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,8 +27,7 @@ TOKEN = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|`[^`\n]*`|[/,]|\S")
 
 
 def tracked() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [path for path in out.split("\0") if path]
+    return repo_files(ROOT)
 
 
 def harness_tests() -> set[str]:

@@ -203,7 +203,7 @@ repositories, use `bash archos/scripts/cloud-setup.sh --with-skills` (see
 | Piece | Runs | Does |
 |---|---|---|
 | [`scripts/cloud-setup.sh`](../../scripts/cloud-setup.sh) | once per environment snapshot, as root, before Claude starts | Installs go-task and `agent-browser` (one `npm i -g`, pinned), installs `uv` if missing, warms the `apm` CLI cache, reports `gh`. Needs no secrets |
-| `.claude/hooks/session-start.sh` | every `startup` and `resume` session (matcher `startup\|resume`, timeout 540 s), only when `CLAUDE_CODE_REMOTE=true` | Mirrors `task setup`: venv, the git hooks (`prek install --force`, when `.git/hooks/pre-commit` is not prek's), the four bun installs, `apm install --frozen` (22 skills into `.claude/skills` and `.agents/skills`), and, if missing, the pinned `agent-browser`. Each step records a hash of its lockfile and skips itself when it and its output are unchanged, so a warm start takes about a second |
+| `.claude/hooks/session-start.sh` | every `startup` and `resume` session (matcher `startup\|resume`, timeout 540 s), only when `CLAUDE_CODE_REMOTE=true` | Mirrors `task setup`: venv, the git hooks, the four bun installs, `apm install --frozen` (22 skills into `.claude/skills` and `.agents/skills`), and, if missing, the pinned `agent-browser`. Each step records a hash of its lockfile and skips itself when it and its output are unchanged, so a warm start takes about a second |
 
 The pins live in one place: `APM_VERSION` and `AGENT_BROWSER_VERSION` in
 `Taskfile.yml`, the go-task version in `.github/actions/setup-task`. Both
@@ -286,9 +286,5 @@ relying on detection. The name for the shared `.agents/skills/` path is
 `agent-skills` in a manifest, while the CLI's `--target` help also lists
 `agents`, which a manifest rejects.
 
-The same divergence is why `before-and-after` deploys as `.claude/skills/skill/`
-and harnesses offer it as "skill": apm names a deployed skill after its
-directory (named skill upstream), and the object form's `alias:` that would fix it
-is honoured by `install` and ignored by the `audit` replay, so `task agents:audit`
-reports permanent drift (confirmed on 0.28.0 and 0.31.0). The string form stays
-until the audit learns aliases; the skill still triggers on its description.
+A skill whose upstream directory is not its name (`before-and-after` ships in a directory named "skill") takes
+the object form with `alias:` in `apm.yml`; `install` and `audit` both follow it since 0.40.

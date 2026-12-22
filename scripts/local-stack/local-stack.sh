@@ -303,8 +303,7 @@ ui_up_production() {
 
 # Every prerequisite of `next dev`, each refused with its fix before anything starts.
 ui_preflight() {
-  [ -d "$LOCAL_STACK_UI_DIR/node_modules/next" ] ||
-    die "no node_modules in $LOCAL_STACK_UI_DIR (a fresh worktree has none). Fix: task workspace:install"
+  node "$LOCAL_STACK_UI_DIR/scripts/check-install.mjs" || exit 1
   local free_mb
   free_mb=$(df -Pm "$LOCAL_STACK_UI_DIR" | awk 'NR==2 {print $4}')
   if [ -n "$free_mb" ] && [ "$free_mb" -lt "$LOCAL_STACK_MIN_FREE_MB" ]; then

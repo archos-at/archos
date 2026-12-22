@@ -31,10 +31,10 @@ TIER_TASKS: dict[str, tuple[str, ...]] = {
     "cms": ("verify:cms",),
     "infra": ("infra:types", "infra:test"),
     "files": ("files:verify:if-rust",),
+    "migrations": ("db:test:rls:if-postgres",),
 }
 
 ALSO_RUN: dict[str, str] = {
-    "migrations": "task db:test:rls",
     "packages": "task pkg:test",
     "cms": "task cms:test:db",
     "files": "task files:test:proof",

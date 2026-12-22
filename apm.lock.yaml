@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-08T12:41:35.791105+00:00'
+generated_at: '2026-12-22T04:03:51.333839+00:00'
 apm_version: 0.40.0
 manifest_targets:
 - agent-skills
@@ -1432,6 +1432,7 @@ dependencies:
     source: LICENSE
     hash: sha256:014bb31e83d5c2e76aea1cc6e82217346ab41362f32cb355ad0f5c10aa0aeaff
 - repo_url: vercel-labs/before-and-after
+  alias: before-and-after
   name: before-and-after
   host: github.com
   resolved_commit: 8306d34f459b6704e08e6adb5829fcddb0dc3557
@@ -1441,21 +1442,21 @@ dependencies:
   is_virtual: true
   package_type: claude_skill
   deployed_files:
-  - .agents/skills/skill
-  - .agents/skills/skill/LICENSE
-  - .agents/skills/skill/SKILL.md
-  - .agents/skills/skill/scripts/format.mjs
-  - .claude/skills/skill
-  - .claude/skills/skill/LICENSE
-  - .claude/skills/skill/SKILL.md
-  - .claude/skills/skill/scripts/format.mjs
+  - .agents/skills/before-and-after
+  - .agents/skills/before-and-after/LICENSE
+  - .agents/skills/before-and-after/SKILL.md
+  - .agents/skills/before-and-after/scripts/format.mjs
+  - .claude/skills/before-and-after
+  - .claude/skills/before-and-after/LICENSE
+  - .claude/skills/before-and-after/SKILL.md
+  - .claude/skills/before-and-after/scripts/format.mjs
   deployed_file_hashes:
-    .agents/skills/skill/LICENSE: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
-    .agents/skills/skill/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
-    .agents/skills/skill/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
-    .claude/skills/skill/LICENSE: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
-    .claude/skills/skill/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
-    .claude/skills/skill/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
+    .agents/skills/before-and-after/LICENSE: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
+    .agents/skills/before-and-after/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
+    .agents/skills/before-and-after/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
+    .claude/skills/before-and-after/LICENSE: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
+    .claude/skills/before-and-after/SKILL.md: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
+    .claude/skills/before-and-after/scripts/format.mjs: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
   content_hash: sha256:e518892e7ffc9429e4d6d3e30bee51fdc725ec4d3d5adb7124df70b23f9c339c
   carried_licenses:
   - path: LICENSE
@@ -1605,6 +1606,42 @@ deployments:
   - ./skills/agents-board
   active_owner: ./skills/agents-board
   content_hash: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/before-and-after
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/before-and-after/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/before-and-after/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/before-and-after/scripts/format.mjs
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/blast-radius
@@ -4091,42 +4128,6 @@ deployments:
   content_hash: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/skill
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: null
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/skill/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/skill/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
-- kind: project-relative
-  target: agent-skills
-  value: .agents/skills/skill/scripts/format.mjs
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
-- kind: project-relative
-  target: agent-skills
   value: .agents/skills/technical-writing
   runtime: null
   scope: project
@@ -4368,6 +4369,42 @@ deployments:
   - ./skills/agents-board
   active_owner: ./skills/agents-board
   content_hash: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/before-and-after
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/before-and-after/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
+- kind: project-relative
+  target: claude
+  value: .claude/skills/before-and-after/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/before-and-after/scripts/format.mjs
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/before-and-after/skill
+  active_owner: vercel-labs/before-and-after/skill
+  content_hash: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
 - kind: project-relative
   target: claude
   value: .claude/skills/blast-radius
@@ -6852,42 +6889,6 @@ deployments:
   - ./skills/querying-product-analytics
   active_owner: ./skills/querying-product-analytics
   content_hash: sha256:695e84329f98a74656e26e65eb2afe4eb9426ee0afdbb7367d7c420720958d1c
-- kind: project-relative
-  target: claude
-  value: .claude/skills/skill
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: null
-- kind: project-relative
-  target: claude
-  value: .claude/skills/skill/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:e328fb0674dec4c1640fa17dbdb6834324dd53ec9ea43439e13e01e8b2598847
-- kind: project-relative
-  target: claude
-  value: .claude/skills/skill/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:324c12c490fbf13d098c2204487d75302e8aa55b578986019ac1c02d5c3e0d1c
-- kind: project-relative
-  target: claude
-  value: .claude/skills/skill/scripts/format.mjs
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/before-and-after/skill
-  active_owner: vercel-labs/before-and-after/skill
-  content_hash: sha256:573f4c0e66e4d7010fdcd928dcca10915460a17e4df489d443be0812477dba59
 - kind: project-relative
   target: claude
   value: .claude/skills/technical-writing

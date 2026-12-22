@@ -51,7 +51,7 @@ records why.
 
 ## Quick Start
 
-> **Prerequisites:** Complete the [main setup](../../README.md#quick-start) first (clone repo, run `./scripts/setup.sh`, obtain API keys).
+> **Prerequisites:** Complete the [main setup](../../README.md#quick-start) first (clone repo, run `task setup`, obtain API keys).
 
 > **Tip:** Instead of exporting env vars each time, add them to `deploy/.env` and use `dotenv -f deploy/.env run <command>` to run any command with those vars loaded automatically.
 

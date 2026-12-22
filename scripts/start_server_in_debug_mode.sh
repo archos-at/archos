@@ -38,7 +38,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ ! -d "$VENV_DIR" ]; then
-    echo "Virtual environment not found. Run ./scripts/setup.sh first."
+    echo "Virtual environment not found. Fix: task setup"
     exit 1
 fi
 
