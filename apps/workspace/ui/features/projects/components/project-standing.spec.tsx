@@ -30,7 +30,7 @@ describe('where a project stands, under its empty chat', () => {
         standing={{
           ...EMPTY,
           points: [
-            { id: 'a1', documentId: 'd1', documentName: 'Grundriss EG.pdf', text: 'Fluchtweg prüfen', dueOn: '2026-12-01', overdue: true, assignee: 'you' },
+            { id: 'a1', document: { id: 'd1', name: 'Grundriss EG.pdf' }, text: 'Fluchtweg prüfen', dueOn: '2026-12-01', overdue: true, assignee: 'you' },
           ],
         }}
       />
@@ -41,6 +41,16 @@ describe('where a project stands, under its empty chat', () => {
     expect(url.search).toContain('a1')
     expect(point).toHaveTextContent(/overdue since|überfällig seit/)
     expect(point).toHaveTextContent(/For you|Für Sie/)
+  })
+
+  test('a point from a chat opens as itself, not on a document', () => {
+    render(
+      <ProjectStanding
+        standing={{ ...EMPTY, points: [{ id: 'i1', document: null, text: 'Fluchtweg', dueOn: null, overdue: false, assignee: { name: 'Bert' } }] }}
+      />
+    )
+    expect(screen.getByTestId('standing-point')).toHaveAttribute('href', '/app/projects/p1/files/open-points?issue=i1')
+    expect(screen.getByTestId('standing-point')).toHaveTextContent(/Bert.*(From a chat|Aus einem Chat)/)
   })
 
   test('an empty project says what will appear, and still leads to both places', () => {

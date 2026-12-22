@@ -2140,7 +2140,9 @@ what is open on one sheet, and the Postfach what is waiting for one person;
 neither answers what is open in the project. **Offene Punkte** does:
 `/app/projects/[id]/files/open-points`, reached from the Dateien header beside
 the Papierkorb (on a phone from its ⋯), lists the live marks of every
-document of the project, grouped by document.
+document of the project, grouped by document. Above them, under „Aus Chats“,
+stand the open points handed over from an answer, which are on no document
+(`issues` in the same response, on the first page only; ADR-0228).
 
 **Why a page under Dateien and not a project section.** A section is a rail
 entry, a palette command, a `g` shortcut and a tour stop

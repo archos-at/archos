@@ -31,7 +31,7 @@ beforeEach(() => {
   rows.value = []
   access.mockReset().mockResolvedValue({})
   activity.mockReset().mockResolvedValue({})
-  marks.mockReset().mockResolvedValue({ marks: [] })
+  marks.mockReset().mockResolvedValue({ marks: [], issues: [] })
 })
 
 describe('where a project stands for the person who opens it', () => {
@@ -51,11 +51,26 @@ describe('where a project stands for the person who opens it', () => {
     const own = mark('own', '2026-12-20', 'me')
     marks.mockImplementation(async (_s: unknown, _p: unknown, query: { assignee?: string }) => ({
       marks: query.assignee ? [own] : [mark('late', '2026-12-09'), mark('today', '2026-12-10'), own, mark('none', null)],
+      issues: [],
     }))
     const { points } = await getProjectStanding(session, 'p1', NOW)
     expect(points.map((p) => p.id)).toEqual(['own', 'late', 'today'])
     expect(points.map((p) => p.overdue)).toEqual([false, true, false])
     expect(points[0]!.assignee).toBe('you')
+  })
+
+  test('a point handed over from a chat stands among the others by its date, on no document', async () => {
+    const { documentId: _d, documentName: _n, ...issue } = mark('handed', '2026-12-11', 'me')
+    marks.mockImplementation(async (_s: unknown, _p: unknown, query: { assignee?: string }) => ({
+      marks: query.assignee ? [mark('later', '2026-12-20', 'me')] : [mark('none', null)],
+      issues: [issue],
+    }))
+    const { points } = await getProjectStanding(session, 'p1', NOW)
+    expect(points.map((p) => [p.id, p.document?.id ?? null, p.assignee])).toEqual([
+      ['handed', null, 'you'],
+      ['later', 'd1', 'you'],
+      ['none', 'd1', null],
+    ])
   })
 
   test('nobody without access to the project reads it', async () => {

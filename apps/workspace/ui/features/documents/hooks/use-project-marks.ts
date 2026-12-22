@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listProjectAnnotations } from '@/lib/annotations/client'
+import type { ProjectIssueView } from '@/lib/project-issues/wire'
 import {
   MAX_PROJECT_MARKS_PAGE,
   PROJECT_MARKS_PAGE_SIZE,
@@ -12,11 +13,13 @@ import {
 
 export interface ProjectMarksState {
   marks: ProjectMarkView[]
+  issues: ProjectIssueView[]
   load: 'loading' | 'ready' | 'error'
   hasMore: boolean
   more: 'idle' | 'loading' | 'error'
   restricted: boolean | null
   retry: () => void
+  refresh: () => void
   loadMore: () => void
 }
 
@@ -28,6 +31,7 @@ export function useProjectMarks(
   const key = JSON.stringify(filters)
   const seeded = initial?.page && JSON.stringify(initial.filters) === key ? initial.page : null
   const [marks, setMarks] = useState<ProjectMarkView[]>(seeded?.marks ?? [])
+  const [issues, setIssues] = useState<ProjectIssueView[]>(seeded?.issues ?? [])
   const [cursor, setCursor] = useState<string | null>(seeded?.nextCursor ?? null)
   const [load, setLoad] = useState<ProjectMarksState['load']>(seeded ? 'ready' : 'loading')
   const [restricted, setRestricted] = useState<boolean | null>(seeded?.restricted ?? null)
@@ -54,6 +58,7 @@ export function useProjectMarks(
         .then((answer) => {
           if (latest.current !== read) return
           setMarks(answer.marks)
+          setIssues(answer.issues)
           setCursor(answer.nextCursor)
           setRestricted(answer.restricted ?? null)
           setLoad('ready')
@@ -99,5 +104,7 @@ export function useProjectMarks(
 
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
 
-  return { marks, load, restricted, hasMore: cursor !== null, more, retry, loadMore }
+  const refresh = useCallback(() => readFirst(true), [readFirst])
+
+  return { marks, issues, load, restricted, hasMore: cursor !== null, more, retry, refresh, loadMore }
 }

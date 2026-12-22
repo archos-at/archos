@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, desc, eq } from 'drizzle-orm'
-import { ASSIGNEE_ME } from '@/lib/annotations/project-types'
+import { NO_DUE_DATE } from '@/lib/annotations/project-repository'
+import { ASSIGNEE_ME, type ProjectMarksResponse } from '@/lib/annotations/project-types'
 import { listProjectAnnotations } from '@/lib/annotations/project-marks'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -60,7 +61,24 @@ export async function getProjectStanding(
   ])
   const lastHere = activity[projectId]
   const today = calendarDayIn(timeZone, now)
-  const marks = [...mine.marks, ...all.marks.filter((mark) => !mine.marks.some((own) => own.id === mark.id))]
+  const assigneeOf = (point: { assigneeUserId: string | null; assigneeName: string | null }): StandingPoint['assignee'] =>
+    point.assigneeUserId === userId ? 'you' : point.assigneeName ? { name: point.assigneeName } : null
+  const pointsOf = ({ marks, issues }: Pick<ProjectMarksResponse, 'marks' | 'issues'>): StandingPoint[] =>
+    [
+      ...marks.map((mark) => ({ ...mark, document: { id: mark.documentId, name: mark.documentName } })),
+      ...issues.map((issue) => ({ ...issue, document: null })),
+    ]
+      .sort((a, b) => (a.dueOn ?? NO_DUE_DATE).localeCompare(b.dueOn ?? NO_DUE_DATE))
+      .map((point) => ({
+        id: point.id,
+        document: point.document,
+        text: point.body,
+        dueOn: point.dueOn,
+        overdue: point.dueOn !== null && point.dueOn < today,
+        assignee: assigneeOf(point),
+      }))
+  const own = pointsOf(mine)
+  const points = [...own, ...pointsOf(all).filter((point) => !own.some((mark) => mark.id === point.id))]
 
   return {
     projectId,
@@ -72,16 +90,6 @@ export async function getProjectStanding(
         isNew: lastHere !== undefined && row.createdBy !== userId && row.createdAt.toISOString() > lastHere,
       })
     ),
-    points: marks.slice(0, PROJECT_STANDING_ROWS).map(
-      (mark): StandingPoint => ({
-        id: mark.id,
-        documentId: mark.documentId,
-        documentName: mark.documentName,
-        text: mark.body,
-        dueOn: mark.dueOn,
-        overdue: mark.dueOn !== null && mark.dueOn < today,
-        assignee: mark.assigneeUserId === userId ? 'you' : mark.assigneeName ? { name: mark.assigneeName } : null,
-      })
-    ),
+    points: points.slice(0, PROJECT_STANDING_ROWS),
   }
 }

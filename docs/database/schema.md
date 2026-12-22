@@ -1841,6 +1841,24 @@ A passage mark is a point on page 1 and no finding
 (`document_annotations_passage_is_a_pin`). The down deletes every passage mark
 with its thread.
 
+## project_issues (migration 0353, ADR-0228)
+
+An issue that stands on no document, handed over from an answer in a project's
+chat. Behind `secure_table`; who may read it is the project's `project:view`,
+checked in `bff/project-issues/service.ts`.
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id`, `project_id` | `text`, `uuid` | FK `projects (id, organization_id)`, ON DELETE CASCADE | |
+| `number` | `integer` | from 1, unique per project | given under an advisory lock on the project |
+| `body` | `text` | 1 to 2000 characters | what has to be settled |
+| `status` | `text` | `open`, `resolved`, `dismissed` | `closed_by` and `closed_at` are set exactly when it is not `open` |
+| `assignee_user_id`, `due_on` | `text`, `date` | | `idx_project_issues_due` serves the daily reminders |
+| `conversation_id`, `answer_message_id` | `text`, `uuid` | FK, ON DELETE SET NULL | the way back, given only to a reader who may open the chat |
+| `answer` | `jsonb` | object | the copy: `{ content, answeredAt, metadata: { citations, cards } }` |
+| `created_by`, `created_at`, `updated_at` | | | |
+
 ## document_annotations: the answer it was set from (migration 0321)
 
 „Als Anmerkung“ under an answer sets it on the plan it was about, once

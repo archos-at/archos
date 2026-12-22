@@ -10,6 +10,7 @@ import { documentFilesHref, reviewFilesHref } from '@/features/documents'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { CLAUSE_JOIN, formatDate } from '@/lib/format'
+import { projectIssueHref } from '@/lib/project-issues/wire'
 import { cn } from '@/lib/utils'
 import {
   PROJECT_STANDING_ROWS,
@@ -66,7 +67,7 @@ export function ProjectStanding({ standing }: { standing: Standing }): JSX.Eleme
           {CLAUSE_JOIN}
         </>
       )}
-      {point.documentName}
+      {point.document?.name ?? t('standing.fromChat')}
     </>
   )
 
@@ -99,7 +100,7 @@ export function ProjectStanding({ standing }: { standing: Standing }): JSX.Eleme
             {points.map((point) => (
               <li key={point.id}>
                 <Link
-                  href={reviewFilesHref(projectId, { documentId: point.documentId, annotationId: point.id })}
+                  href={point.document ? reviewFilesHref(projectId, { documentId: point.document.id, annotationId: point.id }) : projectIssueHref(projectId, point.id)}
                   className={ROW}
                   data-testid="standing-point"
                 >

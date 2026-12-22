@@ -1,0 +1,242 @@
+import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
+import { answerPoint } from '@/lib/annotations/answer-point'
+import type { DueRange } from '@/lib/annotations/project-repository'
+import { ApiError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
+import { PERMISSION_CHECKS_AT_ONCE, userHoldsProjectPermission } from '@/lib/authz/project-membership'
+import { requireProjectAccess } from '@/lib/authz/projects'
+import { assertMayWidenConversation } from '@/lib/conversations/audience-widening'
+import { findMessageInConversation } from '@/lib/conversations/repository'
+import type { ProjectIssueRow } from '@/lib/db/schema/project-issues'
+import { requireResourceAccess, resolveResourceAccess } from '@/lib/sharing/access'
+import { roleSatisfies } from '@/lib/sharing/registry'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import type { DirectoryPerson } from '@/lib/sharing/types'
+import { inPool } from '@/lib/utils/in-pool'
+import { onIssueClosed, onIssueHeld } from './notices'
+import {
+  findProjectIssue,
+  insertProjectIssue,
+  listOpenProjectIssues,
+  TooManyOpenIssuesError,
+  updateProjectIssue,
+  type ProjectIssueChanges,
+} from './repository'
+import {
+  ISSUE_REFUSAL,
+  MAX_OPEN_PROJECT_ISSUES,
+  type CreateProjectIssueRequest,
+  type HandedAnswer,
+  type IssueAssignee,
+  type ProjectIssueDetail,
+  type ProjectIssueView,
+  type UpdateProjectIssueRequest,
+} from './wire'
+
+type Directory = ReadonlyMap<string, DirectoryPerson>
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const nameOf = (directory: Directory, userId: string | null): string | null =>
+  userId ? (directory.get(userId)?.name ?? null) : null
+
+function toView(row: ProjectIssueRow, directory: Directory): ProjectIssueView {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    number: Number(row.number),
+    body: row.body,
+    status: row.status,
+    assigneeUserId: row.assigneeUserId,
+    assigneeName: nameOf(directory, row.assigneeUserId),
+    dueOn: row.dueOn,
+    createdBy: row.createdBy,
+    createdByName: nameOf(directory, row.createdBy),
+    createdAt: row.createdAt.toISOString(),
+    closedByName: nameOf(directory, row.closedBy),
+    closedAt: row.closedAt?.toISOString() ?? null,
+  }
+}
+
+const requireIssueWrite = (session: AuthorizedSession, projectId: string) =>
+  requireProjectAccess(session, projectId, DOCUMENT_WRITE_PERMISSIONS)
+
+async function refusedAsNo<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read
+  } catch (error) {
+    if (error instanceof ApiError && [403, 404, 409].includes(error.status)) return null
+    throw error
+  }
+}
+
+async function maySettle(organizationId: string, projectId: string, userId: string): Promise<boolean> {
+  for (const permission of DOCUMENT_WRITE_PERMISSIONS) {
+    if (await userHoldsProjectPermission({ organizationId }, projectId, userId, permission)) return true
+  }
+  return false
+}
+
+async function requireAssignee(session: AuthorizedSession, projectId: string, userId: string): Promise<void> {
+  if (await maySettle(session.organizationId, projectId, userId)) return
+  throw new UnprocessableError('That person cannot settle issues in this project.', {
+    field: 'assigneeUserId',
+    reason: ISSUE_REFUSAL.assigneeCannotAnswer,
+  })
+}
+
+export async function listIssueAssignees(session: AuthorizedSession, projectId: string): Promise<IssueAssignee[]> {
+  await requireIssueWrite(session, projectId)
+  const people = [...(await loadOrganizationDirectory(session.organizationId)).values()]
+  const allowed = await inPool(people, PERMISSION_CHECKS_AT_ONCE, (person) => maySettle(session.organizationId, projectId, person.userId))
+  return people
+    .filter((_, index) => allowed[index])
+    .map(({ userId, name, email }) => ({ userId, name, email, you: userId === session.userId }))
+    .sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name))
+}
+
+/** What the project may read of an answer: refused where making the whole chat visible to the project would be. */
+async function requireAnswerForProject(session: AuthorizedSession, conversationId: string): Promise<void> {
+  try {
+    await assertMayWidenConversation(session, conversationId, { kind: 'visibility' })
+  } catch (error) {
+    if (!(error instanceof ConflictError)) throw error
+    throw new ConflictError('This answer draws on material not everyone in the project may open, so it cannot be handed over.', {
+      reason: ISSUE_REFUSAL.notForTheProject,
+    })
+  }
+}
+
+const SHOWN_WITH_AN_ANSWER = ['citations', 'cards'] as const
+
+function handedAnswer(message: { content: string; metadata: unknown; createdAt: Date }): HandedAnswer {
+  const stored = isRecord(message.metadata) ? message.metadata : {}
+  return {
+    content: message.content,
+    answeredAt: message.createdAt.toISOString(),
+    metadata: Object.fromEntries(SHOWN_WITH_AN_ANSWER.flatMap((key) => (stored[key] === undefined ? [] : [[key, stored[key]]]))),
+  }
+}
+
+export async function handOverAnswer(
+  session: AuthorizedSession,
+  projectId: string,
+  input: CreateProjectIssueRequest
+): Promise<{ issue: ProjectIssueView }> {
+  await requireIssueWrite(session, projectId)
+  const access = await requireResourceAccess(session, 'conversation', input.conversationId, 'viewer')
+  if (!roleSatisfies(access.role, 'collaborator')) {
+    throw new ForbiddenError('A person who only reads this chat cannot hand its answers over.', { reason: ISSUE_REFUSAL.readsOnly })
+  }
+  if (access.container.projectId !== projectId) throw new NotFoundError('No chat of this project has that id.')
+  const message = await findMessageInConversation(input.conversationId, input.messageId)
+  if (!message || message.role !== 'assistant') throw new NotFoundError('No answer of this conversation has that id.')
+  await requireAnswerForProject(session, input.conversationId)
+  const assigneeUserId = input.assigneeUserId ?? null
+  if (assigneeUserId) await requireAssignee(session, projectId, assigneeUserId)
+  const answer = handedAnswer(message)
+  const body = input.body ?? answerPoint(answer.content, answer.metadata.cards, new Set())
+  if (!body) throw new UnprocessableError('The answer has no text to hand over: send body.', { reason: ISSUE_REFUSAL.noText })
+  const row = await insertProjectIssue({
+    organizationId: session.organizationId,
+    projectId,
+    body,
+    assigneeUserId,
+    dueOn: input.dueOn ?? null,
+    createdBy: session.userId,
+    conversationId: input.conversationId,
+    answerMessageId: message.id,
+    answer,
+  }).catch((error: unknown) => {
+    if (!(error instanceof TooManyOpenIssuesError)) throw error
+    throw new UnprocessableError(`A project carries at most ${MAX_OPEN_PROJECT_ISSUES} open issues from chats.`, { reason: ISSUE_REFUSAL.tooMany })
+  })
+  const byAgent = actingReaderIsAgent()
+  captureServer({
+    event: 'project_issue_created',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: { project_id: projectId, assigned: assigneeUserId !== null, to_self: assigneeUserId === session.userId, dated: row.dueOn !== null, by_agent: byAgent },
+  })
+  await onIssueHeld(row, { assigneeUserId, previous: null, actorUserId: session.userId, byAgent })
+  return { issue: toView(row, await loadOrganizationDirectory(session.organizationId)) }
+}
+
+async function chatOf(session: AuthorizedSession, row: ProjectIssueRow): Promise<ProjectIssueDetail['chat']> {
+  const { conversationId, answerMessageId } = row
+  if (!conversationId || !answerMessageId) return null
+  const access = await refusedAsNo(resolveResourceAccess(session, 'conversation', conversationId))
+  return access?.role && !access.contentLocked ? { conversationId, messageId: answerMessageId } : null
+}
+
+export async function readProjectIssue(session: AuthorizedSession, projectId: string, issueId: string): Promise<ProjectIssueDetail> {
+  await requireProjectAccess(session, projectId, 'project:view')
+  const row = await findProjectIssue(session.organizationId, projectId, issueId)
+  if (!row) throw new NotFoundError()
+  const [directory, writes, chat] = await Promise.all([
+    loadOrganizationDirectory(session.organizationId),
+    refusedAsNo(requireIssueWrite(session, projectId)),
+    chatOf(session, row),
+  ])
+  return { issue: toView(row, directory), canChange: writes !== null, answer: row.answer, chat }
+}
+
+const movedOn = () => new ConflictError('Somebody changed this issue a moment ago. Read it again.', { reason: ISSUE_REFUSAL.moved })
+
+export async function changeProjectIssue(
+  session: AuthorizedSession,
+  projectId: string,
+  issueId: string,
+  input: UpdateProjectIssueRequest
+): Promise<{ issue: ProjectIssueView }> {
+  await requireIssueWrite(session, projectId)
+  const existing = await findProjectIssue(session.organizationId, projectId, issueId)
+  if (!existing) throw new NotFoundError()
+  if (input.expectedStatus && input.expectedStatus !== existing.status) throw movedOn()
+  if (input.assigneeUserId) await requireAssignee(session, projectId, input.assigneeUserId)
+  const moves = input.status !== undefined && input.status !== existing.status
+  const changes: ProjectIssueChanges = {
+    ...(input.body !== undefined && { body: input.body }),
+    ...(input.assigneeUserId !== undefined && { assigneeUserId: input.assigneeUserId }),
+    ...(input.dueOn !== undefined && { dueOn: input.dueOn }),
+    ...(moves && {
+      status: input.status,
+      ...(input.status === 'open' ? { closedBy: null, closedAt: null } : { closedBy: session.userId, closedAt: new Date() }),
+    }),
+  }
+  const row = await updateProjectIssue(session.organizationId, projectId, issueId, existing.status, changes)
+  if (!row) throw movedOn()
+  if (row.status !== 'open' && moves) {
+    captureServer({
+      event: 'project_issue_closed',
+      distinctId: session.userId,
+      organizationId: session.organizationId,
+      properties: { project_id: projectId, status: row.status, by_agent: actingReaderIsAgent() },
+    })
+    await onIssueClosed(row, session.userId)
+  } else if (row.status === 'open' && (moves || row.assigneeUserId !== existing.assigneeUserId || row.dueOn !== existing.dueOn)) {
+    await onIssueHeld(row, {
+      assigneeUserId: row.assigneeUserId,
+      previous: moves ? null : existing.assigneeUserId,
+      actorUserId: session.userId,
+      byAgent: actingReaderIsAgent(),
+    })
+  }
+  return { issue: toView(row, await loadOrganizationDirectory(session.organizationId)) }
+}
+
+/** For a caller that has already checked `project:view`. */
+export async function openIssuesOf(
+  session: AuthorizedSession,
+  projectId: string,
+  filter: { assigneeUserId: string | null; due: DueRange | null }
+): Promise<ProjectIssueView[]> {
+  const rows = await listOpenProjectIssues(session.organizationId, projectId, filter)
+  if (rows.length === 0) return []
+  const directory = await loadOrganizationDirectory(session.organizationId)
+  return rows.map((row) => toView(row, directory))
+}

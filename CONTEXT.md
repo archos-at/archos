@@ -245,7 +245,10 @@ question or defect), a running number („Nummer 4“, what a meeting and its
 minutes name), at most one **assignee**, optionally a due date, of which the
 assignee is reminded when it is near and when it has passed, a status, and a
 thread of comments. Its status is *triage*, *open*, *resolved* or *dismissed*.
-Today every issue is anchored to one page of one revision, at a point or a
+An issue handed over from an answer in a project's chat stands on no document
+(„Aus Chats“): it carries a copy of that one answer with its sources, has no
+thread yet, and never opens the chat to anyone (ADR-0228). Every other
+issue is anchored to one page of one revision, at a point or a
 drawn region, and is set and discussed in the document itself (the one view),
 together and live. On a building model an issue is set on a view
 instead of a page (*Diese Ansicht anmerken*): it keeps the camera, the cut, what
@@ -268,7 +271,7 @@ _Avoid_: ticket; „Mangel“ or defect for every issue (a defect is one kind);
 comment, for the issue itself rather than an answer in its thread; open point,
 mark and note as names of the concept.
 _Code_: today `annotation` (`apps/workspace/bff/annotations/`,
-`document_annotations`) with
+`document_annotations`), and `project_issues` for one from an answer, with
 the statuses `proposed`, `open`, `resolved`, `dismissed`. The target is `issue`
 with the status `triage`, and `annotation` for the anchor alone
 ([`naming.md`](docs/contributing/naming.md#terms-under-review)).

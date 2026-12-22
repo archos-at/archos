@@ -2,6 +2,7 @@ import 'server-only'
 
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { isLive, type MarkMention } from './types'
+import type { DueReminder } from './due-day'
 import { wakeEndReasonKind } from './wake-end-reason'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
@@ -253,7 +254,7 @@ export async function onDueChanged(
   )
 }
 
-export type DueReminder = 'due_soon' | 'overdue'
+export type { DueReminder }
 
 export async function onMarkDue(
   input: MarkRef & { assigneeUserId: string; dueOn: string; reminder: DueReminder; markText: string | null }

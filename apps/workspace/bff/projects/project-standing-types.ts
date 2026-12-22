@@ -10,8 +10,8 @@ export interface StandingDocument {
 
 export interface StandingPoint {
   id: string
-  documentId: string
-  documentName: string
+  /** Null for a point handed over from a chat, which stands on no document. */
+  document: { id: string; name: string } | null
   text: string
   dueOn: string | null
   overdue: boolean
