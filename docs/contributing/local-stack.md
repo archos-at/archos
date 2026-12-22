@@ -208,7 +208,8 @@ task local:measure -- /app/inbox      # one page
 ```
 
 [`measure.cjs`](../../scripts/local-stack/measure.cjs) opens each page cold as
-anna with the processor slowed four times, in an office
+anna with the processor slowed four times, on the phone under a phone's browser
+name, since the server lays the files out by it, in an office
 [the seed](../../scripts/local-stack/seed-office.sql) fills once, and
 prints layout shift (CLS), the largest paint (LCP), serious and critical axe
 findings, sideways overflow and uncaught errors. It fails when a page is over
