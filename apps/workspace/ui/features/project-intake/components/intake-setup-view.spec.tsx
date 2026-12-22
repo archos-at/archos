@@ -279,7 +279,7 @@ describe('IntakeSetupView', () => {
       expect(names).toEqual([
         '1. Project',
         '2. Filing — 23 documents',
-        '3. Reading — 23 read',
+        '3. Evaluation — 23 evaluated',
         '4. Questions — 4 open',
         '5. Profile — 41 values',
       ])
@@ -289,10 +289,10 @@ describe('IntakeSetupView', () => {
 
     it('says how far the reading is while it runs, and that a failed one was interrupted', () => {
       const { unmount } = setup(INTAKE_READING)
-      expect(stepButton(/^3\. Reading/)).toHaveAccessibleName('3. Reading — 9 of 23')
+      expect(stepButton(/^3\. Evaluation/)).toHaveAccessibleName('3. Evaluation — 9 of 23 evaluated')
       unmount()
       setup(INTAKE_FAILED)
-      expect(stepButton(/^3\. Reading/)).toHaveAccessibleName('3. Reading — interrupted')
+      expect(stepButton(/^3\. Evaluation/)).toHaveAccessibleName('3. Evaluation — interrupted')
     })
 
     it('says a finished setup is finished', () => {

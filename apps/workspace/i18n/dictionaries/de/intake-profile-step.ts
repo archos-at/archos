@@ -192,8 +192,8 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     showLess: 'Weniger anzeigen',
     editor: 'Im Briefing-Editor bearbeiten',
     editorAria: 'Den Briefing-Editor für dieses Projekt öffnen',
-    empty: '{productName} hat noch keine Werte gefunden. Sie erscheinen hier, sobald die Erfassung Dokumente gelesen hat.',
-    reading: '{productName} liest noch. Weitere Werte kommen hinzu.',
+    empty: '{productName} hat noch keine Werte gefunden. Sie erscheinen hier, sobald die Erfassung Dokumente ausgewertet hat.',
+    reading: '{productName} wertet noch aus. Weitere Werte kommen hinzu.',
     building: 'Bauwerk {number}',
   },
   source: {

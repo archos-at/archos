@@ -2,7 +2,7 @@ export const intakeShell = {
   head: {
     eyebrow: 'Setup',
     later: 'Continue later',
-    laterAria: 'Close the setup. {productName} keeps reading, and the setup waits in the sidebar.',
+    laterAria: 'Close the setup. The evaluation goes on, and the setup waits in the sidebar.',
     stepMenu: 'Step {current} of {total}: {step}. Choose another step',
   },
   steps: {
@@ -10,7 +10,7 @@ export const intakeShell = {
     progress: 'Step {current} of {total}',
     project: 'Project',
     filing: 'Filing',
-    reading: 'Reading',
+    reading: 'Evaluation',
     questions: 'Questions',
     profile: 'Profile',
   },
@@ -19,8 +19,8 @@ export const intakeShell = {
   },
   notes: {
     documents: '{count, plural, one {# document} other {# documents}}',
-    read: '{count} read',
-    readOf: '{read} of {total}',
+    read: '{count} evaluated',
+    readOf: '{read} of {total} evaluated',
     failed: 'interrupted',
     open: '{count} open',
     values: '{count, plural, one {# value} other {# values}}',
@@ -45,7 +45,7 @@ export const intakeShell = {
     continue: 'Continue',
   },
   overview: {
-    reading: '{productName} is still reading',
+    reading: '{productName} is still evaluating',
     questions: '{count, plural, one {# question open} other {# questions open}}',
     review: 'Profile to check',
   },

@@ -147,7 +147,7 @@ describe('ProjectOverview', () => {
         setupProgress={{ status: 'reading', counts: null, openQuestions: 0 }}
       />
     )
-    expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still reading`)
+    expect(within(hero).getByRole('link', { name: /Continue setup/ })).toHaveTextContent(`${PRODUCT_NAME} is still evaluating`)
 
     rerender(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={ADMIN} />)
     expect(within(hero).queryByRole('link', { name: /Continue setup/ })).not.toBeInTheDocument()

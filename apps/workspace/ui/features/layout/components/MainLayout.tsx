@@ -268,7 +268,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
                   style={{ height: BELOW_COMPOSER }}
                   data-testid="below-composer"
                 >
-                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, 'max-h-full overflow-y-auto pb-4 *:pointer-events-auto')}>{standing}</div>
+                  <div className={cn(THREAD_COLUMN, THREAD_GUTTER, '*:pointer-events-auto')}>{standing}</div>
                 </div>
               )}
             </>

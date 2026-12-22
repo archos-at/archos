@@ -4,8 +4,10 @@ import { useEffect, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { documentFilesHref } from '@/features/documents'
+import { THREAD_COLUMN } from '@/components/ui/thread-column'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { cn } from '@/lib/utils'
 import type { FirstFindings as Findings } from '@/lib/projects/first-findings-types'
 
 const REFRESH_WHILE_READING_MS = 8000
@@ -30,7 +32,14 @@ export function FirstFindings({ findings, starters }: { findings: Findings; star
   const { projectId, documents } = findings
   useRefreshWhile(documents.some((document) => document.reading))
   return (
-    <div className="flex w-full flex-col gap-5" data-testid="first-findings">
+    <div
+      className={cn(
+        THREAD_COLUMN,
+        'flex flex-col gap-5',
+        'md:absolute md:inset-x-0 md:top-0 md:max-h-full md:overflow-y-auto md:px-4 md:pb-4 md:@min-[40rem]/chat:px-6'
+      )}
+      data-testid="first-findings"
+    >
       {starters}
       <section aria-label={t('documents')}>
         <h2 className="text-foreground flex h-8 items-center text-[13px] font-medium">{t('documents')}</h2>

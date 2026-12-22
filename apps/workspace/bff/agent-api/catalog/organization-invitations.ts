@@ -16,7 +16,7 @@ export const organizationInvitationOperations = [
   {
     name: 'organization-invitation-send',
     domain: 'organization',
-    summary: 'Invite a colleague to the organization by mail',
+    summary: 'Invite a colleague to the office by mail, as a member of the organization',
     description:
       'Sends `email` an invitation to join the organization with `roleSlug` (`member` when left out), one the caller holds ' +
       'every permission of. Refused with 409 `already-member` or `already-invited`. A project role comes after they joined, ' +

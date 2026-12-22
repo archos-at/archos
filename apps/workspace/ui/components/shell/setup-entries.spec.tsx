@@ -83,6 +83,32 @@ describe('SetupRailEntry', () => {
   })
 })
 
+describe('the setup stands once', () => {
+  const RAIL_SAYS_IT = /^md:group-has-\[(.+)\]\/sidebar-wrapper:hidden$/
+
+  const cardYields = (state: 'expanded' | 'collapsed', rail: ReactNode) => {
+    publish('p1', QUESTIONS)
+    const { container, unmount } = render(
+      <div data-slot="sidebar-wrapper">
+        <div data-slot="sidebar" data-state={state}>{rail}</div>
+        <SetupResumeCard projectId="p1" />
+      </div>
+    )
+    const selector = [...screen.getByTestId('setup-resume-card').classList]
+      .map((name) => RAIL_SAYS_IT.exec(name)?.[1]?.replaceAll('_', ' '))
+      .find(Boolean)
+    const yields = selector !== undefined && container.querySelector(selector) !== null
+    unmount()
+    return yields
+  }
+
+  it('in the open rail alone, and in the card where the rail is closed or says nothing of it', () => {
+    expect(cardYields('expanded', <SetupRailEntry projectId="p1" />)).toBe(true)
+    expect(cardYields('collapsed', <SetupRailEntry projectId="p1" />)).toBe(false)
+    expect(cardYields('expanded', null)).toBe(false)
+  })
+})
+
 describe('SetupResumeCard', () => {
   it('shows nothing without an unfinished setup', () => {
     render(<SetupResumeCard projectId="p1" />)
