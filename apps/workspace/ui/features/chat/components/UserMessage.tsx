@@ -70,7 +70,7 @@ export const UserMessage: FC<UserMessageProps> = ({
     mentions && mentions.length > 0 ? (
       <MentionText content={content} mentions={mentions} currentUserId={currentUserId} />
     ) : (
-      <MarkdownRenderer content={content} compact />
+      <MarkdownRenderer content={content} compact keepLineBreaks />
     )
   const quoted = answerExcerpt ? (
     <>

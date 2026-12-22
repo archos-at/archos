@@ -131,6 +131,9 @@ export function useFileWorkspaceView({
     mayReadAgain: canManage && writableHere,
   })
 
+  const topLevelOccupied = summaryTallies
+    ? (summaryTallies.direct.get(null)?.total ?? 0) > 0
+    : files.some((file) => (file.folderId ?? null) === null)
   const levelKey = tree.error ? null : selectedFolderId
   const levelOccupied =
     pagedView && summaryTallies
@@ -162,6 +165,7 @@ export function useFileWorkspaceView({
     filteredFiles: searchFiles,
     levelFiles,
     summaryTallies,
+    topLevelOccupied,
     folderStats,
     briefSurface,
     filterEmptyNotice,
