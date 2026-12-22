@@ -8680,6 +8680,10 @@
     "de": "Wenn die Suche in den Bauvorschriften keine Antwort auf Ihre Frage findet, teilt Piloti Ihnen jetzt mit, dass keine passende Textstelle gefunden wurde, statt anhand lose verwandter Texte zu antworten."
   },
   {
+    "en": "When the chat asks you a question and you answer it the moment it appears, your answer is no longer turned away.",
+    "de": "Wenn der Chat Ihnen eine Frage stellt und Sie antworten, sobald sie erscheint, wird Ihre Antwort nicht mehr zurückgewiesen."
+  },
+  {
     "en": "When the confidence check cannot run, the chip says so instead of showing a level.",
     "de": "Wenn die Konfidenzprüfung nicht ausgeführt werden kann, zeigt der Chip dies an, statt eine Stufe anzuzeigen."
   },
