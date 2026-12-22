@@ -106,8 +106,6 @@ tasks:
 
   setup:
     desc: Install every toolchain this repo needs (backend venv + UI + website + infra; the file service's crates where cargo is installed)
-    env:
-      UV_LINK_MODE: copy
     cmds:
       - uv sync --group dev
       - task: workspace:install

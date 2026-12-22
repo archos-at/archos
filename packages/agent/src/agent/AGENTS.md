@@ -7,8 +7,8 @@ protects, in [`agent-package.md`](../../../../docs/architecture/agent-package.md
 
 Pytest puts only this checkout's `agent` and `agent_host` first on the path; the
 other workspace packages come from the checkout that built the venv. Give a
-worktree its own venv (`UV_LINK_MODE=copy uv sync --group dev`) before trusting
-a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
+worktree its own venv (`uv sync --group dev`) before trusting
+a test run.
 
 ## Rules
 

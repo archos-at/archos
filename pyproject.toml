@@ -199,6 +199,7 @@ formatters = ["ruff-check", "ruff-format"]
 disable-timestamp = true
 
 [tool.uv]
+link-mode = "copy" # nltk refuses a corpus file with more than one hard link
 prerelease = "if-necessary-or-explicit"
 override-dependencies = [
     "authlib>=1.6.11,<2",
