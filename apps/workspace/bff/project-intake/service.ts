@@ -32,6 +32,7 @@ import { documentEvidence, reasonFromEvidence } from './evidence'
 import { computeNeeds } from './needs'
 import { readSetupRecords } from './setup-records'
 import { intakeStart } from './start'
+import { isBeingRead } from './reading-state'
 import { planRecord, planWithdraw, staticRefusal, type ScreenedValue } from './record'
 import { setupUnpublished } from './setup-scope'
 import { patchForKeys } from './profile-edits'
@@ -197,7 +198,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
 }
 
 async function reconcileStaleReading(row: ProjectIntakeRow, now: Date): Promise<ProjectIntakeRow> {
-  if (row.status !== 'reading' || !row.jobId || !row.startedAt) return row
+  if (!isBeingRead(row) || !row.jobId || !row.startedAt) return row
   if (now.getTime() - new Date(row.startedAt).getTime() < STALE_READING_AFTER_MS) return row
   let outcome: Awaited<ReturnType<typeof fetchBackendJobOutcome>>
   try {
@@ -269,9 +270,9 @@ async function startReading(
   trigger: IntakeTrigger
 ): Promise<ProjectIntakeRow> {
   await requireProfileWriter(session, projectId)
-  const row = await requireIntake(session.organizationId, projectId)
-  if (row.status === 'completed') throw intakeCompleted()
-  if (row.status === 'reading') {
+  const row = await reconcileStaleReading(await requireIntake(session.organizationId, projectId), new Date())
+  if (row.status === 'completed' && row.mode === 'closing') throw intakeCompleted()
+  if (isBeingRead(row)) {
     return (await requestIntakeRerun(session.organizationId, projectId)) ?? (await requireIntake(session.organizationId, projectId))
   }
   return beginReading(session, projectId, scope, trigger)
@@ -432,7 +433,7 @@ export async function requireCurrentReading(session: AuthorizedSession, projectI
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIntake(session.organizationId, projectId)
   if (!row) throw new NotFoundError('This project has no intake.')
-  if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+  if (!isBeingRead(row) || row.jobId !== jobId) throw staleReading()
   return row
 }
 
@@ -568,7 +569,7 @@ export async function finishIntakeReading(
     traceId: input.traceId,
   })
   if (!ended) throw staleReading()
-  await onIntakeReady({
+  if (ended.status !== 'completed') await onIntakeReady({
     organizationId,
     projectId,
     intakeId: ended.id,
@@ -594,7 +595,7 @@ export async function settleIntakeOutcome(
 ): Promise<ProjectIntakeRow | null> {
   const row = await findProjectIntakeByJobId(organizationId, jobId)
   if (!row) return null
-  if (row.status !== 'reading') return row
+  if (!isBeingRead(row)) return row
   const ended = await endIntakeReading(organizationId, row.projectId, jobId, {
     status: status === 'success' ? 'ready' : 'failed',
     now: new Date(),

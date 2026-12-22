@@ -36,6 +36,7 @@ describe('StartStep', () => {
   it('takes a question already while files are read', async () => {
     setup(READING_RUNNING)
     expect(screen.getByRole('heading', { name: 'Your documents are being read' })).toBeInTheDocument()
+    expect(screen.getByText('You can ask right away. The setup stays open until everything is read.')).toBeInTheDocument()
     const field = screen.getByRole('textbox', { name: 'Your question about the project' })
     await userEvent.type(field, '   {Enter}')
     expect(onAsk).not.toHaveBeenCalled()

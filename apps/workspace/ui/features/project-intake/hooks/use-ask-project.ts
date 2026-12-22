@@ -9,17 +9,16 @@ import { projectChatHref } from '../components/reading/reading-chat-band'
 export function useAskProject(projectId: string, setupOpen: boolean): (question: string) => void {
   const pathname = usePathname()
   const router = useRouter()
-  const send = useChatStore((state) => state.chatSendFn)
+  const askThroughComposer = useChatStore((state) => state.askThroughComposer)
   const [waiting, setWaiting] = useState<string | null>(null)
   const chat = projectChatHref(projectId)
 
   useEffect(() => {
     if (waiting === null || setupOpen) return
     if (pathname !== chat) return router.push(chat)
-    if (!send) return
     setWaiting(null)
-    send(waiting)
-  }, [chat, pathname, router, send, setupOpen, waiting])
+    askThroughComposer(waiting)
+  }, [askThroughComposer, chat, pathname, router, setupOpen, waiting])
 
   return useCallback((question) => setWaiting(question), [])
 }

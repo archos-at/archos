@@ -732,6 +732,7 @@ describe('startIntakeRun', () => {
   })
 
   it('records a rerun instead of a second reading while one runs', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ startedAt: new Date() }))
     vi.mocked(requestIntakeRerun).mockResolvedValue(intake({ rerunRequested: true }))
 
     await startIntakeRun(SESSION, PROJECT, { scope: 'new' })
@@ -774,11 +775,62 @@ describe('startIntakeRun', () => {
     expect(onIntakeReady).toHaveBeenCalledWith(expect.objectContaining({ recipientUserId: 'user_1', outcome: 'failed' }))
   })
 
-  it('refuses a finished review', async () => {
-    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'completed', completedAt: new Date(), completedBy: 'u' }))
+  it('reads a past project no more once it is finished', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(
+      intake({ status: 'completed', mode: 'closing', closing: { outcome: 'completed', endedOn: '2024-06' }, completedAt: new Date(), completedBy: 'u' })
+    )
     await expect(startIntakeRun(SESSION, PROJECT, { scope: 'new' })).rejects.toMatchObject({
       details: { reason: 'intake-completed' },
     })
+  })
+})
+
+describe('files that come after the setup is finished', () => {
+  const finished = (overrides: Partial<ProjectIntakeRow> = {}) =>
+    intake({ status: 'completed', completedAt: new Date(NOW), completedBy: 'user_1', finishedAt: new Date(NOW), ...overrides })
+  const laterReading = () => finished({ startedAt: new Date(), finishedAt: null })
+
+  it('are read after an upload, and the setup stays finished', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(finished())
+    vi.mocked(claimIntakeReading).mockResolvedValue(finished({ jobId: 'intake-job-2', finishedAt: null }))
+    vi.mocked(submitIntakeRun).mockResolvedValue('intake-job-2')
+    await runIntakeReadSlice(SESSION, { projectId: PROJECT })
+    expect(submitIntakeRun).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'intake-job-2', scope: 'new', trigger: 'upload' }))
+    expect((await startIntakeRun(SESSION, PROJECT, { scope: 'new' })).status).toBe('completed')
+  })
+
+  it('wait for the reading that runs, as before it was finished', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(laterReading())
+    vi.mocked(requestIntakeRerun).mockResolvedValue(laterReading())
+    await startIntakeRun(SESSION, PROJECT, { scope: 'new' })
+    expect(requestIntakeRerun).toHaveBeenCalledWith(ORG, PROJECT)
+    expect(submitIntakeRun).not.toHaveBeenCalled()
+  })
+
+  it('never overwrite what a person confirmed, and add what is new as a suggestion', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(laterReading())
+    const confirmed = { value: 'small', confidence: 'confirmed' as const, source: 'onboarding' as const, updatedAt: NOW }
+    useProfile({ ...emptyProfile(), facts: { 'building_type@bldg1': confirmed } })
+    const { results } = await recordIntakeValues(SESSION, PROJECT, JOB, [value('building_type@bldg1', 'building'), value('storeys_above_ground@bldg1', 4)])
+    expect(results.map((result) => result.outcome)).toEqual(['contradiction', 'suggested'])
+    expect(op('/facts/building_type@bldg1')?.value).toMatchObject({ value: 'small' })
+    expect(op('/assumptions/storeys_above_ground@bldg1')?.value).toMatchObject({ value: 4, source: 'agent_suggested' })
+  })
+
+  it('bring back no setup when they are read: no notice, and no second end of the setup', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(laterReading())
+    vi.mocked(endIntakeReading).mockResolvedValue(finished())
+    expect(await finishIntakeReading(SESSION, PROJECT, JOB, { summary: 'ok', documentsRead: [], traceId: null })).toEqual({ status: 'completed' })
+    expect(onIntakeReady).not.toHaveBeenCalled()
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it('leave the project finished when reading them fails, and tell nobody to set it up again', async () => {
+    vi.mocked(findProjectIntakeByJobId).mockResolvedValue(laterReading())
+    vi.mocked(endIntakeReading).mockResolvedValue(finished())
+    expect((await settleIntakeOutcome(ORG, JOB, 'failure'))?.status).toBe('completed')
+    expect(endIntakeReading).toHaveBeenCalledWith(ORG, PROJECT, JOB, expect.objectContaining({ status: 'failed' }))
+    expect(onIntakeReady).not.toHaveBeenCalled()
   })
 })
 

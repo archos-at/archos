@@ -5,6 +5,7 @@ export const intakeStart: typeof en.intakeStart = {
     read: 'Ihre Unterlagen sind gelesen',
     reading: 'Ihre Unterlagen werden gelesen',
   },
+  whileReading: 'Fragen können Sie schon jetzt. Die Einrichtung bleibt offen, bis alles gelesen ist.',
   facts: {
     documents: '{count, plural, one {# Dokument} other {# Dokumente}}',
     reading: 'liest noch, {read} von {total}',

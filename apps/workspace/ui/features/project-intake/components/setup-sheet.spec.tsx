@@ -4,26 +4,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_COMPLETED, INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { useChatStore } from '@/features/chat/store'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
 import { ProjectSetupSheet } from './setup-sheet'
 
-const address = vi.hoisted(() => ({ search: '', replace: vi.fn() }))
+const address = vi.hoisted(() => ({ search: '', pathname: '/app/projects/p1/files', replace: vi.fn() }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: address.replace, push: vi.fn() }),
-  usePathname: () => '/app/projects/p1/files',
+  usePathname: () => address.pathname,
   useSearchParams: () => new URLSearchParams(address.search),
 }))
 vi.mock('./intake-setup', () => ({
   NoIntakeSetup: () => <p>no intake</p>,
-  IntakeSetupSession: ({ onStepShown, onLeave }: IntakeSetupSessionProps) => (
+  IntakeSetupSession: ({ onStepShown, onLeave, onAsk }: IntakeSetupSessionProps) => (
     <section data-testid="setup-session">
       <button type="button" onClick={() => onStepShown?.('profile')}>
         show profile
       </button>
       <button type="button" onClick={onLeave}>
         leave
+      </button>
+      <button type="button" onClick={() => onAsk?.('Was fehlt?')}>
+        ask
       </button>
     </section>
   ),
@@ -57,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   client.complete.mockResolvedValue({ ...INTAKE_READY, status: 'completed' })
   address.search = ''
+  address.pathname = '/app/projects/p1/files'
   useSetupProgressStore.setState({ published: {} })
   client.get.mockResolvedValue(INTAKE_READY)
   client.saveStep.mockImplementation(async (_project, step) => step)
@@ -108,6 +113,18 @@ describe('ProjectSetupSheet', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'leave' }))
     expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files', { scroll: false })
     expect(client.complete).not.toHaveBeenCalled()
+  })
+
+  it('hands the question to the chat even when the setup could not be finished', async () => {
+    client.complete.mockRejectedValue(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    address.search = 'setup=reading'
+    address.pathname = '/app/projects/p1/chat'
+    const { rerender } = mount()
+    await userEvent.click(await screen.findByRole('button', { name: 'ask' }))
+    address.search = ''
+    rerender(sheet())
+    await waitFor(() => expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Was fehlt?', send: true }))
+    expect(client.complete).toHaveBeenCalledTimes(1)
   })
 
   it('writes the kept step into an address that only asks to resume', async () => {

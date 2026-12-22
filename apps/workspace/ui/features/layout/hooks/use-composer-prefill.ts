@@ -25,7 +25,7 @@ export function useComposerPrefill({
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
 
   useEffect(() => {
-    if (composerPrefill === null || disabled) return
+    if (composerPrefill === null || composerPrefill.send || disabled) return
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
     if (composerHasText && !composerPrefill.replace) {

@@ -7,36 +7,35 @@ const address = vi.hoisted(() => ({ pathname: '', push: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: address.push }), usePathname: () => address.pathname }))
 
 const CHAT = '/app/projects/p1/chat'
-const send = vi.fn()
+const asked = () => useChatStore.getState().composerPrefill
 
 describe('a question asked from the setup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     address.pathname = CHAT
-    useChatStore.setState({ chatSendFn: send })
+    useChatStore.setState({ composerPrefill: null })
   })
 
-  it('is sent once, and only after the setup is closed', () => {
+  it('is handed to the composer once, and only after the setup is closed', () => {
     const { result, rerender } = renderHook(({ open }) => useAskProject('p1', open), { initialProps: { open: true } })
     act(() => result.current('Was fehlt?'))
-    expect(send).not.toHaveBeenCalled()
+    expect(asked()).toBeNull()
     rerender({ open: false })
+    expect(asked()).toEqual({ text: 'Was fehlt?', send: true })
+    useChatStore.setState({ composerPrefill: null })
     rerender({ open: false })
-    expect(send).toHaveBeenCalledTimes(1)
-    expect(send).toHaveBeenCalledWith('Was fehlt?')
+    expect(asked()).toBeNull()
     expect(address.push).not.toHaveBeenCalled()
   })
 
   it('goes to the chat first from another page of the project', () => {
     address.pathname = '/app/projects/p1/files'
-    useChatStore.setState({ chatSendFn: null })
     const { result, rerender } = renderHook(({ open }) => useAskProject('p1', open), { initialProps: { open: false } })
     act(() => result.current('Was fehlt?'))
     expect(address.push).toHaveBeenCalledWith(CHAT)
+    expect(asked()).toBeNull()
     address.pathname = CHAT
     rerender({ open: false })
-    expect(send).not.toHaveBeenCalled()
-    act(() => useChatStore.setState({ chatSendFn: send }))
-    expect(send).toHaveBeenCalledTimes(1)
+    expect(asked()).toEqual({ text: 'Was fehlt?', send: true })
   })
 })

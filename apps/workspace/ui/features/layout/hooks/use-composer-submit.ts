@@ -226,6 +226,14 @@ export function useComposerSubmit({
     void handleSubmit(held)
   }, [held, readyToSend, disabled, release, handleSubmit])
 
+  const asked = useChatStore((state) => (state.composerPrefill?.send ? state.composerPrefill : null))
+  const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
+  useEffect(() => {
+    if (asked === null || arriving || consumeComposerPrefill() === null) return
+    if (disabled || isResponseMode || pendingCount > 0) return restoreUnsent(asked.text, currentConversationId, () => true)
+    void handleSubmit({ text: asked.text, mentions: [] })
+  }, [asked, arriving, consumeComposerPrefill, disabled, isResponseMode, pendingCount, restoreUnsent, currentConversationId, handleSubmit])
+
   const sendScreenedMasked = useCallback(() => {
     if (screeningHold === null) return
     setScreeningHold(null)

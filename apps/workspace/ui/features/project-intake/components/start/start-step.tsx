@@ -50,6 +50,7 @@ export function StartStep({ view, projectId, busy, canDecide, onDecide, onRefres
       <p role="status" className="text-muted-foreground mt-1.5 text-pretty text-sm" data-testid="setup-start-line">
         {startLine(view, t, locale)}
       </p>
+      {reading && <p className="text-muted-foreground mt-1 text-pretty text-[13px]">{t('whileReading')}</p>}
       {asksSite && (
         <SiteQuestion projectId={projectId} busy={busy} onDecide={onDecide} onRefresh={onRefresh} onLater={() => setSiteLater(true)} />
       )}

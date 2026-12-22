@@ -3,6 +3,7 @@ export const intakeStart = {
     read: 'Your documents have been read',
     reading: 'Your documents are being read',
   },
+  whileReading: 'You can ask right away. The setup stays open until everything is read.',
   facts: {
     documents: '{count, plural, one {# document} other {# documents}}',
     reading: 'still reading, {read} of {total}',
