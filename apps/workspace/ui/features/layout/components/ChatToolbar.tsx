@@ -93,6 +93,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   const canShare = Boolean(sharingState || (isSharingReachable && sharing.loadError))
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const { locale } = useLocale()
+  const sharedChat = useChatStore((s) => s.currentConversation?.shared === true)
   const updatedAt = useChatStore((s) => s.currentConversation?.updatedAt)
   const changedOn = updatedAt ? formatCalendarDate(new Date(updatedAt).toISOString(), locale) : null
   const [isEditingTitle, setIsEditingTitle] = useState(false)
@@ -117,7 +118,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
   )
   const hasStatus = hasPeople
   const canDelete = isAuthenticated && !!currentSessionId && !!onDeleteSession
-  const onlyReader = !hasPeople && (sharingState ? sharingState.visibility === 'private' : !isCollaborationEnabled)
+  const onlyReader = !hasPeople && (sharingState ? sharingState.visibility === 'private' : !isCollaborationEnabled && !sharedChat)
 
   const startEditingTitle = useCallback(() => {
     if (!canRename) return

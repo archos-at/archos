@@ -95,8 +95,10 @@ function isScriptFetchOfAPage(request: NextRequest): boolean {
   return request.headers.get('sec-fetch-dest') === 'empty' && !request.nextUrl.pathname.startsWith('/api/')
 }
 
+const AUTHKIT_RELOADS_ON = 'Failed to fetch'
+
 function signedOutAnswer(): Response {
-  return new NextResponse('signed out', { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } })
+  return new NextResponse(AUTHKIT_RELOADS_ON, { status: 401, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } })
 }
 
 function carriesVerifierCookie(response: Response): boolean {

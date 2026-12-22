@@ -1,0 +1,123 @@
+'use client'
+
+import { useId, useState, type JSX } from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { IssueFields, useIssuePeople } from '@/components/project-issue/issue-fields'
+import { BusyButton } from '@/components/ui/busy-button'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Textarea } from '@/components/ui/textarea'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { AnnotationRequestError } from '@/lib/annotations/client'
+import { createProjectIssue } from '@/lib/project-issues/client'
+import { ISSUE_REFUSAL, MAX_ISSUE_BODY, projectIssueHref } from '@/lib/project-issues/wire'
+
+const REFUSALS = {
+  [ISSUE_REFUSAL.notForTheProject]: 'handOver.notForTheProject',
+  [ISSUE_REFUSAL.assigneeCannotAnswer]: 'handOver.assigneeCannotAnswer',
+  [ISSUE_REFUSAL.readsOnly]: 'handOver.readsOnly',
+  [ISSUE_REFUSAL.tooMany]: 'handOver.tooMany',
+} as const
+
+type RefusalReason = keyof typeof REFUSALS
+const isRefusal = (reason: string | null): reason is RefusalReason => reason !== null && Object.hasOwn(REFUSALS, reason)
+
+const failureKey = (error: unknown): (typeof REFUSALS)[RefusalReason] | 'handOver.failed' =>
+  error instanceof AnnotationRequestError && isRefusal(error.reason) ? REFUSALS[error.reason] : 'handOver.failed'
+
+export interface HandedOver {
+  projectId: string
+  conversationId: string
+  messageId: string
+  text: string
+}
+
+export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: () => void }): JSX.Element {
+  const t = useTranslations(chatCopy)
+  const tFiles = useTranslations(filesCopy)
+  const router = useRouter()
+  const bodyId = useId()
+  const { projectId, conversationId, messageId } = from
+  const [body, setBody] = useState(() => from.text.slice(0, MAX_ISSUE_BODY))
+  const [assignee, setAssignee] = useState<{ userId: string; name: string } | null>(null)
+  const [dueOn, setDueOn] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<ReturnType<typeof failureKey> | null>(null)
+  const people = useIssuePeople(projectId, true)
+  const barred = people.failure instanceof AnnotationRequestError && [403, 404].includes(people.failure.status)
+  const said = barred ? 'handOver.notAllowed' : failure
+
+  const submit = async (): Promise<void> => {
+    setBusy(true)
+    setFailure(null)
+    try {
+      const issue = await createProjectIssue(projectId, {
+        conversationId,
+        messageId,
+        body: body.trim(),
+        assigneeUserId: assignee?.userId ?? null,
+        dueOn,
+      })
+      const { number } = issue
+      toast.success(assignee ? t('handOver.doneFor', { number, name: assignee.name }) : t('handOver.done', { number }), {
+        action: { label: t('handOver.show'), onClick: () => router.push(projectIssueHref(projectId, issue.id)) },
+      })
+      onClose()
+    } catch (error) {
+      setFailure(failureKey(error))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="sm:max-w-lg" data-testid="hand-over-dialog">
+        <DialogHeader>
+          <DialogTitle>{t('handOver.title')}</DialogTitle>
+          <DialogDescription>{t('handOver.description')}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submit()
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor={bodyId}>{tFiles('openPoints.issue.fields.body')}</FieldLabel>
+            <Textarea
+              id={bodyId}
+              value={body}
+              rows={4}
+              maxLength={MAX_ISSUE_BODY}
+              className="max-h-48"
+              onChange={(event) => setBody(event.target.value)}
+              data-testid="hand-over-body"
+            />
+          </Field>
+          <IssueFields people={barred ? { people: [], failure: null } : people} assignee={assignee} dueOn={dueOn} onAssignee={setAssignee} onDueOn={setDueOn} disabled={barred} />
+          {said && <FieldError data-testid="hand-over-error">{t(said)}</FieldError>}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={busy} data-attr="hand-over-cancel">
+              {t('handOver.cancel')}
+            </Button>
+            <BusyButton
+              type="submit"
+              busy={busy}
+              busyLabel={t('handOver.submitting')}
+              disabled={barred || body.trim() === ''}
+              data-attr="hand-over-submit"
+              data-testid="hand-over-submit"
+            >
+              {t('handOver.submit')}
+            </BusyButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -58,6 +58,7 @@ run          bff/sheets/repository.integration.spec.ts
 run          bff/annotations/repository.integration.spec.ts
 run          bff/person-inks/repository.integration.spec.ts
 run          bff/annotations/project-repository.integration.spec.ts
+run          bff/project-issues/repository.integration.spec.ts
 run          bff/annotations/site-photo-repository.integration.spec.ts
 run          bff/annotations/set-aside-repository.integration.spec.ts
 run          bff/annotations/view-frame.integration.spec.ts

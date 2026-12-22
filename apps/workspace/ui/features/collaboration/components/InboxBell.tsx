@@ -12,7 +12,7 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 import { useInboxBadge, useInboxList } from '../hooks/use-inbox'
 import { isOverdue, newestFirstOverdueOnTop } from '../lib/inbox-entry-order'
-import { isPlainClick } from '../lib/plain-click'
+import { isPlainClick } from '@/shared/utils/plain-click'
 import { InboxBadge } from './InboxBadge'
 import { InboxEntry } from './InboxEntry'
 

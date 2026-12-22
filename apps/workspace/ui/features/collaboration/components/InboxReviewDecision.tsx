@@ -13,7 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import { DocumentLifecycleError, type DocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
-import { isPlainClick } from '../lib/plain-click'
+import { isPlainClick } from '@/shared/utils/plain-click'
 
 export type InboxReviewClient = Pick<DocumentLifecycleClient, 'approve' | 'requestChanges' | 'reject'> &
   Partial<Pick<DocumentLifecycleClient, 'getVersion'>>
