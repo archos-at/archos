@@ -12,7 +12,7 @@ import {
 } from '@/lib/db/schema/connector-directory'
 import type { ConnectorIcon, ServerIdentity } from '../icon'
 import { orderInDomain, type Listing, type RegistryChange } from './listing'
-import { domainWords, searchVector, type WordQueries } from './words'
+import { nameOfDomain, searchVector, type Wanted } from './words'
 
 export const MAX_PER_DOMAIN = 3
 
@@ -62,14 +62,9 @@ export const selectBestKnown = (page: Page): Promise<FoundEntry[]> => selectFirs
 
 export const selectByDomain = (page: Page): Promise<FoundEntry[]> => selectFirstOfEach(entries.domain, eq(entries.publisherProven, true), page)
 
-export interface Wanted {
-  readonly label: string
-  readonly domain: string | null
-  readonly words: WordQueries
-}
-
-export async function selectMatching({ label, domain, words }: Wanted, { offset, limit }: Page): Promise<FoundEntry[]> {
-  const isNamed: SQL = domain ? sql`(${entries.label} = ${label} or ${entries.domain} = ${domain})` : sql`${entries.label} = ${label}`
+export async function selectMatching({ domains, label, words }: Wanted, { offset, limit }: Page): Promise<FoundEntry[]> {
+  const isTyped = inArray(entries.domain, [...domains])
+  const isNamed = eq(entries.label, label)
   const db = getDb()
   const matching = db.$with('matching').as(
     db
@@ -79,10 +74,10 @@ export async function selectMatching({ label, domain, words }: Wanted, { offset,
         orderInDomain: entries.orderInDomain,
         domain: entries.domain,
         popularity: entries.popularity,
-        fit: sql<number>`case when ${isNamed} then 0 when ${entries.words} @@ ${words.named}::tsquery then 1 else 2 end`.as('fit'),
+        fit: sql<number>`case when ${isTyped} then 0 when ${isNamed} then 1 when ${entries.words} @@ ${words.named}::tsquery then 2 else 3 end`.as('fit'),
       })
       .from(entries)
-      .where(and(isListed, sql`(${entries.words} @@ ${words.anywhere}::tsquery or ${isNamed})`)),
+      .where(and(isListed, or(sql`${entries.words} @@ ${words.anywhere}::tsquery`, isTyped, isNamed))),
   )
   const placed = db.$with('placed').as(
     db
@@ -127,7 +122,7 @@ const valuesOf = ({ id, publisherProven, title, description, domain, label, url,
   websiteUrl,
   icons: pictures,
   orderInDomain: orderInDomain({ publisherProven, id, domain, url }),
-  words: searchVector(`${title} ${domainWords(domain)}`, description),
+  words: searchVector([title, nameOfDomain(domain)], description),
   popularity: sql<number | null>`(select min(known.popularity) from ${entries} known where known.domain = ${domain})`,
 })
 

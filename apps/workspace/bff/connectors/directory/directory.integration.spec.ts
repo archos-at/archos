@@ -181,7 +181,8 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
       const stranger = by('someone', 'https://notion.com/')
       for (const servers of [[stranger, ...SERVERS], [...SERVERS, { ...stranger, name: 'zz.zz.someone/tools' }]]) {
         await rereadWith(...servers)
-        expect((await search('notion.com')).entries.map(({ id, title }) => [id, title])).toEqual([['com.notion/mcp', 'Notion']])
+        const there = (await search('notion.com')).entries.filter(({ domain }) => domain === 'notion.com')
+        expect(there).toMatchObject([{ id: 'com.notion/mcp', title: 'Notion' }])
         expect((await found('')).filter((id) => id.includes('notion'))).toEqual(['com.notion/mcp'])
         await expect(iconOf('notion.com')).rejects.toMatchObject({ status: 404 })
       }
@@ -256,8 +257,9 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
   it('puts whose name it is before whose title it is in, and both before who only mentions it', async () => {
     await read()
     expect(await found('Notion')).toEqual(['com.notion/mcp', 'app.notion/clips', 'com.planner/mcp', 'com.known/mcp', 'com.busy/mcp'])
-    expect(await found('notion.com')).toEqual(['com.notion/mcp'])
-    expect(await found('https://www.notion.com/product')).toEqual(['com.notion/mcp'])
+    const byName = ['com.notion/mcp', 'app.notion/clips', 'com.planner/mcp']
+    for (const query of ['notion.com', 'https://www.notion.com/product', 'mcp.notion.com', 'notion.so']) expect(await found(query)).toEqual(byName)
+    expect(await found('notion.app')).toEqual(['app.notion/clips', 'com.notion/mcp', 'com.planner/mcp'])
     expect(await found('noti')).toEqual(['com.notion/mcp', 'app.notion/clips', 'com.planner/mcp', 'com.known/mcp', 'com.busy/mcp'])
     expect(await found('drive cloud')).toEqual(['com.drive/mcp'])
     expect(await found('many')).toEqual(['com.many/files-1', 'com.many/files-2', 'com.many/files-3'])
@@ -265,6 +267,25 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     expect(await found('otion')).toEqual([])
     expect(await found('?!')).toEqual([])
     expect(await found('n')).toEqual(await found(''))
+  })
+
+  it('finds a service however its name is spaced, spelled or written as a domain', async () => {
+    sources.servers = [
+      { name: 'com.clickup/mcp', title: 'ClickUp' },
+      { name: 'org.elsewhere/up', title: 'Click here to look up' },
+      { name: 'com.google/drive', title: 'Google Drive' },
+      { name: 'io.github.someone/tools', remotes: [{ type: 'streamable-http', url: 'https://huggingface.co/mcp' }] },
+      { name: 'de.xn--mller-kva/mcp' },
+      { name: 'com.good-example/mcp', title: 'Tools' },
+    ]
+    sources.ranking = ['google.com', 'huggingface.co']
+    await read()
+    expect(await found('click up')).toEqual(['com.clickup/mcp', 'org.elsewhere/up'])
+    for (const query of ['googledrive', 'google drive', 'google-drive', 'drive google']) expect(await found(query)).toEqual(['com.google/drive'])
+    for (const query of ['Hugging Face', 'huggingface', 'hugging-face.com']) expect(await found(query)).toEqual(['huggingface.co'])
+    for (const query of ['Müller', 'mueller', 'müller.de', 'https://www.müller.de/start']) expect(await found(query)).toEqual(['de.xn--mller-kva/mcp'])
+    for (const query of ['good example', 'goodexample', 'good-example.com']) expect(await found(query)).toEqual(['com.good-example/mcp'])
+    expect((await search('Müller')).entries).toMatchObject([{ title: 'Müller', domain: 'müller.de', url: 'https://mcp.xn--mller-kva.de/mcp' }])
   })
 
   it('shows at most three of one publisher, and pages without a gap or a repeat', async () => {

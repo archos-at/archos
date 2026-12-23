@@ -65,7 +65,7 @@ describe('a publisher who proves a host below a domain', () => {
       publisherProven: true,
       title: 'Official Acme',
       domain: 'supplier.acme.com',
-      label: 'supplier.acme',
+      label: 'supplieracme',
     })
     expect(listed({ name: 'com.acme.supplier/mcp', remotes: [http('https://mcp.supplier.acme.com/mcp')] })?.title).toBe('Supplier Acme')
   })
@@ -139,6 +139,11 @@ describe('a server whose publisher does not prove the domain of its address', ()
     expect(strangers(url)).toBeNull()
   })
 
+  it('goes by its domain as people write it', () => {
+    expect(strangers('https://mcp.xn--mller-kva.de/mcp')).toMatchObject({ title: 'Müller', label: 'mueller', domain: 'xn--mller-kva.de' })
+    expect(strangers('https://good-example.com/mcp')).toMatchObject({ title: 'Good-example', label: 'goodexample' })
+  })
+
   it('comes after its owner’s, and by an address that does not depend on who was read first', () => {
     const addresses = ['https://acme.com/', 'https://api.acme.com/mcp', 'https://mcp.acme.com/mcp-server', 'https://mcp.acme.com/sse', 'https://mcp.acme.com/mcp']
     const entries = [
@@ -194,6 +199,7 @@ describe('what an entry is called', () => {
     ['com.example/example.com', 'Example'],
     ['com.example/docs-mcp', 'Example Docs'],
     ['com.good-example.api/mcp', 'Good Example'],
+    ['de.xn--mller-kva/mcp', 'Müller'],
   ])('%s without a title is %s', (name, title) => {
     expect(listed({ name })?.title).toBe(title)
   })

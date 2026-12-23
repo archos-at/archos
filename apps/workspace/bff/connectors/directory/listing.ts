@@ -1,16 +1,16 @@
-import { getDomain, getHostname, getPublicSuffix } from 'tldts'
+import { getDomain, getHostname } from 'tldts'
 import { z } from 'zod'
 import { BaseUrlRefused } from '@/lib/llm-credentials/base-url'
 import { singleLine, truncateGraphemes } from '@/lib/text/graphemes'
 import { connectorAddress } from '../address'
 import type { ConnectorSignIn } from '../vocabulary'
 import { MAX_CONNECTOR_NAME, MAX_CONNECTOR_URL } from '../wire'
+import { inOneWord, nameOfDomain, PUBLIC_SUFFIXES } from './words'
 
 const MAX_ID = 200
 const MAX_DESCRIPTION = 300
 const MAX_ICONS = 6
 const REMOTE_TYPE = 'streamable-http'
-const PUBLIC_SUFFIXES = { allowPrivateDomains: true }
 
 const headerSchema = z.object({
   name: z.string(),
@@ -120,32 +120,26 @@ export function orderInDomain({ publisherProven, id, domain, url }: Pick<Listing
   return `1${isNamedForIt ? 0 : 1}${String(url.length).padStart(LONGEST, '0')}${url} ${id}`
 }
 
-function labelOf(domain: string): string {
-  const ending = getPublicSuffix(domain, PUBLIC_SUFFIXES)
-  return ending ? domain.slice(0, -ending.length - 1) : domain
-}
-
 const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
 const SAYS_NOTHING = new Set(['mcp', 'server'])
 
-function titleFrom(id: string, domain: string, label: string): string {
-  const own = new Set([label, ...domain.split(/[-.]/)])
+function titleFrom(id: string, domain: string): string {
+  const own = new Set(domain.split(/[-.]/))
   const which = id.slice(id.indexOf('/') + 1).toLowerCase().split(/[-._]/)
   const telling = which.filter((word) => !SAYS_NOTHING.has(word) && !own.has(word))
-  return [...label.split(/[-.]/), ...telling].filter(Boolean).map(capitalized).join(' ')
+  return [...nameOfDomain(domain).split(/[-.]/), ...telling].filter(Boolean).map(capitalized).join(' ')
 }
 
 function ownListing(id: string, server: z.infer<typeof serverSchema>, domain: string, url: string, signIn: ConnectorSignIn): Listing {
   const { title = '', description = '', websiteUrl, icons = [] } = server
-  const label = labelOf(domain)
   return {
     id,
     publisherProven: true,
-    title: truncateGraphemes(singleLine(title) || titleFrom(id, domain, label), MAX_CONNECTOR_NAME, '…'),
+    title: truncateGraphemes(singleLine(title) || titleFrom(id, domain), MAX_CONNECTOR_NAME, '…'),
     description: truncateGraphemes(singleLine(description), MAX_DESCRIPTION, '…'),
     domain,
-    label,
+    label: inOneWord(nameOfDomain(domain)),
     url,
     signIn,
     websiteUrl: websiteUrl && isWithin(getHostname(websiteUrl) ?? '', domain) ? websiteUrl : null,
@@ -155,8 +149,8 @@ function ownListing(id: string, server: z.infer<typeof serverSchema>, domain: st
 
 /** Somebody listed a service that is not provably theirs. Nothing they wrote about it is kept: the domain speaks for itself. */
 function strangersListing(id: string, { url, domain }: Address): Listing {
-  const label = labelOf(domain)
-  return { id, publisherProven: false, title: capitalized(label), description: '', domain, label, url, signIn: 'automatic', websiteUrl: null, icons: [] }
+  const name = nameOfDomain(domain)
+  return { id, publisherProven: false, title: capitalized(name), description: '', domain, label: inOneWord(name), url, signIn: 'automatic', websiteUrl: null, icons: [] }
 }
 
 export function changeOf(record: unknown): RegistryChange | null {
