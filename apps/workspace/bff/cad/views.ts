@@ -5,7 +5,7 @@ import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-un
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
-import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView, CadWaiting } from './wire'
+import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
