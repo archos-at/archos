@@ -3,6 +3,7 @@ export {
   citationNumbers,
   citedLoci,
   citedPages,
+  documentClauses,
   documentPages,
   readPages,
   compareDocuments,

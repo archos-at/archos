@@ -31,14 +31,15 @@ const SIGNAL_ICON: Record<SourceSignal, LucideIcon> = {
   model: Ruler,
 }
 
-const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }> = ({
+const RoundLoci: FC<{ loci: RoundLocus[]; fileName: string; marked: boolean; repeatLabel: string }> = ({
   loci,
+  fileName,
   marked,
   repeatLabel,
 }) => {
   const t = useTranslations(chatCopy)
   const named = loci.flatMap((locus) => {
-    const label = locus.detail ? locusLabel(t, locus.detail) : ''
+    const label = locus.detail ? locusLabel(t, locus.detail, fileName) : ''
     return label ? [{ label, repeat: locus.repeat }] : []
   })
   if (named.length === 0) return null
@@ -87,7 +88,7 @@ export const SourceCard: FC<{
   const edition = documentEdition(fileName, doc.title)
   const named = edition ? { ...doc, title: documentShortName(fileName, doc.title) } : doc
   const location = loci
-    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).filter(Boolean).join(', ')
+    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail, fileName)] : [])).filter(Boolean).join(', ')
     : (documentLocation(t, doc) ?? '')
   const locationDetail = loci ? location : documentLocationDetail(t, doc)
   const kind = showAuthority ? (
@@ -194,7 +195,7 @@ export const SourceCard: FC<{
 
         {!brief && location && (
           <p className="text-muted-foreground mt-1.5 line-clamp-1 text-[13px] leading-[19px] tabular-nums" title={locationDetail}>
-            {loci ? <RoundLoci loci={loci} marked repeatLabel={t('thinking.node.roundDocRepeat')} /> : location}
+            {loci ? <RoundLoci loci={loci} fileName={fileName} marked repeatLabel={t('thinking.node.roundDocRepeat')} /> : location}
           </p>
         )}
         {/* A re-read says THAT, with its places on hover: the turn aggregate is
@@ -273,6 +274,7 @@ export const BareSourceCard: FC<{
             )}
             <RoundLoci
               loci={loci}
+              fileName={name}
               marked={!allRepeat}
               repeatLabel={t('thinking.node.roundDocRepeat')}
             />

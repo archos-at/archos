@@ -16,6 +16,9 @@ import { recordDocumentAccess } from '@/lib/download-log/service'
 import { isIfcModelsEnabled } from '@/lib/authz/feature-flags'
 import { MODEL_PICTURE_TYPE, pictureOfDocument, queueModelPicture } from '@/lib/bim/model-picture-store'
 import { isIfcFilename } from '@/lib/bim/types'
+import { isPage } from '@/lib/pages/page-document'
+import type { PageOpening } from '@/lib/pages/opening-wire'
+import { shownOpening } from '@/lib/pages/shown-opening'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
 import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, mediaTypeOf, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
@@ -241,11 +244,14 @@ export interface DocumentThumbnail {
   url: string | null
   /** The thumbnail is being drawn: ask again in a few seconds. */
   pending?: true
+  /** How a page starts: it has no image, its picture is drawn from these. */
+  opening?: PageOpening
 }
 
 export async function getDocumentThumbnail(session: AuthorizedSession, documentId: string): Promise<DocumentThumbnail> {
   const doc = await getAccessibleDocument(session, documentId)
   if (!hasPassedScreening(doc) || doc.fileId === null) return { url: null }
+  if (isPage(doc)) return { url: null, opening: await shownOpening(doc) }
 
   if (isIfcFilename(doc.filename)) {
     if (!isIfcModelsEnabled(session)) return { url: null }

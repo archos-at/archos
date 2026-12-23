@@ -7,6 +7,7 @@ import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
@@ -16,6 +17,7 @@ import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { useFileWorkspaceListing } from '../hooks/use-file-workspace-listing'
 import { useFileWorkspaceChanges } from '../hooks/use-file-workspace-changes'
 import { useFileWorkspacePreview } from '../hooks/use-file-workspace-preview'
+import { useFileWorkspaceNewPage } from '../hooks/use-file-workspace-new-page'
 import { useFileWorkspaceUploads } from '../hooks/use-file-workspace-uploads'
 import { useFileWorkspaceDrop } from '../hooks/use-file-workspace-drop'
 import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
@@ -28,6 +30,7 @@ import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
 import { usePasteShortcut } from '../hooks/use-paste-shortcut'
 import { useZipDownload, ZipDownloadContext } from '../hooks/use-zip-download'
+import { NewPageContext } from '../hooks/use-new-page'
 import { UploadIntoContext } from '../hooks/use-upload-into'
 import { useShowInFolder } from '../hooks/use-show-in-folder'
 import { useSearchWithin } from '../hooks/use-search-within'
@@ -60,6 +63,7 @@ import { FolderUploadDialog } from './folder-upload-dialog'
 import { NameConflictDialog } from './name-conflict/name-conflict-dialog'
 import { NameConflictAskContext } from '../hooks/use-name-conflict-prompt'
 import { ProjectUppyUpload } from './project-uppy-upload'
+import { PageImportDialog } from '../page-import/components/page-import-dialog'
 import { RevisionSeriesNotice } from './revision-series-notice'
 import { UploadTray } from './upload-tray'
 import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
@@ -67,6 +71,7 @@ import { UploadProblemAlert } from './upload-anyway'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
 import { FolderTreeColumn } from './folder-tree-column'
+import { useOfferNewPageInFiles } from '@/hooks/use-new-page-offer'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useFolderNavigation } from '../hooks/use-folder-navigation'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
@@ -131,6 +136,7 @@ function ShelfListing({
   renderLevelNotice,
 }: FileWorkspaceProps) {
   const t = useTranslations(filesCopy)
+  const tPages = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const phone = usePhoneLayout(initialPhone)
   const { canManage, canCollaborate } = shelf
@@ -163,6 +169,7 @@ function ShelfListing({
     copyItems,
     moved,
     shelfUpload,
+    pageImport,
     handleUpload,
     access,
     writableHere,
@@ -173,6 +180,9 @@ function ShelfListing({
     compareElement,
     selectFile,
   } = useFileWorkspacePreview({ shelf, state })
+  const { newPage: newPageInFolders, openPage } = useFileWorkspaceNewPage({ shelf, state, open: channel.open })
+  const newPage = canManage && writableHere ? newPageInFolders : undefined
+  useOfferNewPageInFiles(newPage ?? null)
   useCompletionToast(paneFiles, shelf)
   const errorToasts = useDocumentsStore((s) => s.errorToasts)
   useErrorToast(errorToasts ? error : null)
@@ -236,6 +246,7 @@ function ShelfListing({
         isUploading={isUploading}
         onSendByMail={shelf.inboundMail?.openAddress}
         onImportMailArchive={shelf.openMailImport}
+        onImportPages={() => pageImport.choose(selectedFolderId)}
         acceptsMailArchives={Boolean(shelf.takeMailArchives)}
         {...props}
       />
@@ -246,6 +257,7 @@ function ShelfListing({
   const rootToolsInMenu = phone && !tree.error
   const rootTools = usePhoneRootTools({
     active: rootToolsInMenu,
+    newPage,
     onStartSelection: !selection.active && !sliceOpen && !search.semantic.active && pickable.length > 0 ? () => startSelection() : undefined,
     onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
@@ -280,7 +292,8 @@ function ShelfListing({
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
-      upload={phone ? undefined : uploader({ allowFolders: true, pickFilesRef, pickFolderRef })}
+      newPage={newPage}
+      upload={phone ? undefined : uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef })}
       tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
       moreEntries={moreEntries}
       levelEntries={rootTools.entries}
@@ -290,7 +303,7 @@ function ShelfListing({
 
   const inSheet = shelf.source === 'office'
   const uploadFab =
-    phone && !selection.active ? uploader({ allowFolders: true, pickFilesRef, pickFolderRef, glyphOnly: true }) : undefined
+    phone && !selection.active ? uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef, glyphOnly: true }) : undefined
 
   const folderDestinations = useMemo(() => sortedFolderDestinations(folders), [folders])
   const { documentActionsAt } = access
@@ -376,6 +389,7 @@ function ShelfListing({
     <SelectionGroupProvider group={group}>
     <ZipDownloadContext.Provider value={zip}>
     <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
+    <NewPageContext.Provider value={canManage ? newPageInFolders : null}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -502,6 +516,7 @@ function ShelfListing({
               wrapFileRow={wrapFileRow}
               renderActions={renderDocumentActions}
               folderNav={folderNav}
+              newPage={newPage}
               uploadControl={uploader({
                 variant: 'default',
                 size: 'default',
@@ -548,6 +563,9 @@ function ShelfListing({
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       {rootTools.dialog}
+      <p role="status" className="sr-only">
+        {newPageInFolders.creating ? tPages('creating') : null}
+      </p>
       {group.moveSheet}
       {group.deleteDialog}
       <FolderDeleteConfirmDialog ask={tree.deleteConfirm} />
@@ -573,6 +591,12 @@ function ShelfListing({
       {/* A name another document already holds in the target folder, met at the
           server after the plan was shown (a race, a loose file, a move). */}
       <NameConflictDialog prompt={shelfUpload.conflictPrompt} />
+
+      <PageImportDialog
+        pageImport={pageImport}
+        onUploadAsFiles={(files, folderId) => handleUpload(files, { folderId, asFiles: true })}
+        onOpenPage={openPage}
+      />
 
       {/* What belongs in a folder (migration 0145), on both shelves. */}
       <FolderDescriptionDialog
@@ -612,6 +636,7 @@ function ShelfListing({
     </FolderCreateContext.Provider>
     </NameConflictAskContext.Provider>
     </FilingSuggestionsProvider>
+    </NewPageContext.Provider>
     </UploadIntoContext.Provider>
     </ZipDownloadContext.Provider>
     </SelectionGroupProvider>

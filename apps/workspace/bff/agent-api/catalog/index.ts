@@ -40,6 +40,7 @@ import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { pageOperations } from './pages'
 import { versionDraftOperations } from './version-drafts'
 import { annotationPhotoOperations } from './annotation-photos'
 import { modelMarkOperations } from './model-marks'
@@ -65,6 +66,7 @@ export type OperationName = (
   | typeof mailOperations
   | typeof reviewOperations
   | typeof versionDraftOperations
+  | typeof pageOperations
   | typeof annotationPhotoOperations
   | typeof reviewGuestOperations
   | typeof sheetRevisionOperations
@@ -107,6 +109,7 @@ const unordered: readonly AgentOperation[] = [
   ...mailOperations,
   ...reviewOperations,
   ...versionDraftOperations,
+  ...pageOperations,
   ...annotationPhotoOperations,
   ...reviewGuestOperations,
   ...sheetRevisionOperations,

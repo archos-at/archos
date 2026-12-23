@@ -23,6 +23,8 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/view/route.ts': { via: 'viewDocumentHtml' },
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
+  'documents/[id]/page/route.ts': { via: 'readWikiPage' },
+  'pages/route.ts': { exempt: 'creates a page and answers it through createPage, whose readWikiPage records the open.' },
   'documents/[id]/pages/[page]/picture/route.ts': { via: 'storedPagePicture' },
   'documents/upload-links/[id]/route.ts': { exempt: 'receives a file an agent or the file-drop view PUTs, and answers a browser’s preflight with headers alone; it hands out nothing.' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },

@@ -15,6 +15,7 @@ import { lawMap } from './law-map'
 import { bim } from './bim'
 import { knowledge } from './knowledge'
 import { research } from './research'
+import { pages } from './pages'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
@@ -82,6 +83,7 @@ export const en = {
   bim,
   knowledge,
   research,
+  pages,
   skills,
   jobs,
   tasks,

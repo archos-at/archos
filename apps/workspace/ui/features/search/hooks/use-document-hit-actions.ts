@@ -9,6 +9,7 @@ import { askAboutFile } from '@/features/documents/lib/ask-about-file'
 import { fileItemFromStatus, type DocumentShelfPlace } from '@/features/documents/lib/document-question'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { documentHitActionEntries } from '../lib/hit-actions'
 import { documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref } from '../lib/search-hrefs'
@@ -65,7 +66,7 @@ export function useDocumentHitActions(hit: DocumentHit): ActionMenuEntry[] {
         onAsk: () => {
           const place = documentShelfPlaceOf(hit)
           if (!place) return
-          const page = hit.passage?.page ?? null
+          const page = pageForReader(hit.filename, hit.passage?.page) ?? null
           askAboutFile({
             ...place,
             file: fileItemFromStatus({

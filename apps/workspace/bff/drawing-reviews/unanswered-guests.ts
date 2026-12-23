@@ -3,7 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { drawingReviewPeople, drawingReviews } from '@/lib/db/schema/drawing-reviews'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 
 export interface UnansweredGuest {
@@ -42,7 +42,7 @@ export async function listUnansweredGuests(organizationId: string, startedBy: st
   return rows.map(({ review, person, document }) => ({
     reviewId: review.id,
     documentId: review.documentId,
-    documentName: documentDisplayName(document),
+    documentName: documentTitle(document),
     personId: person.personId,
     name: person.name,
     note: review.note,

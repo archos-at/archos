@@ -1,4 +1,5 @@
 import { isDelimiterRow } from '@/lib/text/markdown-table'
+import { LEAF_DIRECTIVES, PERSON_DIRECTIVE } from '@/lib/text/page-directives'
 
 export function isOpenFence(lines: readonly string[], start: number, end: number): boolean {
   const last = lines.length
@@ -31,6 +32,16 @@ export function stabilizeStreamingMarkdown(raw: string): string {
   return closeOpenBold(holdHalfDirective(content))
 }
 
+const LEAF_BEGUN = /^(?:[\s>]|[-*+]\s|\d{1,9}[.)]\s)*::([a-z][a-z-]*)([[{].*)?$/
+const PERSON_BEGUN = new RegExp(String.raw`(?<![:\\]):${PERSON_DIRECTIVE}\[[^\]]{0,200}\](?:\{[^}]*)?$`)
+
+function isHalfLeafDirective(line: string): boolean {
+  const [, name, rest] = LEAF_BEGUN.exec(line) ?? []
+  if (name === undefined) return false
+  if (rest === undefined) return LEAF_DIRECTIVES.some((leaf) => leaf.startsWith(name))
+  return LEAF_DIRECTIVES.some((leaf) => leaf === name) && !rest.trimEnd().endsWith('}')
+}
+
 export function holdHalfDirective(content: string): string {
   const cut = content.lastIndexOf('\n') + 1
   const line = content.slice(cut)
@@ -39,6 +50,9 @@ export function holdHalfDirective(content: string): string {
   if (/^\s*:{2,}$/.test(line)) return openContainers(content.slice(0, cut)) > 0 && /:{3}/.test(line) ? content : content.slice(0, cut)
   if (/^\s*:{3,}[A-Za-z][\w-]*\[[^\]]*$/.test(line)) return content.slice(0, cut)
   if (/^\s*:{3,}[A-Za-z][\w-]*(?:\[[^\]]*\])?\{[^}]*$/.test(line)) return content.slice(0, cut)
+  if (isHalfLeafDirective(line)) return content.slice(0, cut)
+  const person = PERSON_BEGUN.exec(line)
+  if (person) return content.slice(0, cut + person.index)
   const from = line.lastIndexOf(']') + 1
   const inline = /(^|[^\w:]):[A-Za-z][\w-]{0,63}\[[^\]]*$/.exec(line.slice(from))
   return inline ? content.slice(0, cut + from + inline.index + inline[1].length) : content

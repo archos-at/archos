@@ -1,0 +1,52 @@
+---
+import { DRAFTING_TOOLS, type DraftingTool } from '../lib/drafting-tools';
+import { HEIGHT, heightOf, lines, NAMED, WIDTH } from '../lib/fan';
+
+interface Props {
+  from: string;
+  words: Record<DraftingTool, string>;
+}
+
+const { from, words } = Astro.props;
+const names = (Object.keys(DRAFTING_TOOLS) as DraftingTool[]).map((tool) => words[tool]);
+---
+
+<div class="fan">
+  <div class="fan-lines">
+    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+      {lines().map(({ d, named }, i) => <path class:list={{ named }} style={`--i:${i}`} pathLength="1" d={d} />)}
+    </svg>
+    <span class="fan-from small">{from}</span>
+  </div>
+  <ul class="heading-3" role="list">
+    {NAMED.map((line, i) => <li style={`top:${((heightOf(line) / HEIGHT) * 100).toFixed(2)}%;--i:${line}`}>{names[i]}</li>)}
+  </ul>
+</div>
+
+<style>
+  .fan { display: grid; grid-template-columns: minmax(0, 1fr) 270px; height: 520px; }
+  .fan-lines { position: relative; }
+  .fan svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .fan path { fill: none; stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .fan .named { stroke: var(--ink); stroke-width: 1.5; }
+  .fan-lines::after { content: ''; position: absolute; left: 0; top: 50%; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); translate: 0 -13px; }
+  .fan-from { position: absolute; left: 0; top: calc(50% + 24px); color: var(--ink-muted); }
+  .fan ul { position: relative; list-style: none; margin: 0; padding: 0; }
+  .fan li { position: absolute; left: var(--space-4); translate: 0 -50%; white-space: nowrap; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fan path { stroke-dasharray: 1; animation: fan-out 1500ms var(--ease-settle) calc(250ms + var(--i) * 9ms) backwards; }
+    .fan li { animation: fan-name var(--duration-slow) var(--ease-settle) calc(850ms + var(--i) * 9ms) backwards; }
+  }
+  @keyframes fan-out { from { stroke-dashoffset: 1; } }
+  @keyframes fan-name { from { opacity: 0; } }
+
+  @media (max-width: 903px) {
+    .fan { grid-template-columns: minmax(0, 1fr) 176px; height: 360px; }
+    .fan ul { font: var(--text-small); }
+    .fan path { stroke-width: 0.7; }
+    .fan .named { stroke-width: 1.2; }
+    .fan-lines::after { width: 16px; height: 16px; translate: 0 -8px; }
+    .fan-from { top: calc(-1 * var(--space-6)); }
+  }
+</style>

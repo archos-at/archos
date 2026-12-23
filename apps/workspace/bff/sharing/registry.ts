@@ -24,7 +24,7 @@ import {
   listDocumentIdsForProject,
   updateDocumentVisibilityInOrg,
 } from '@/lib/documents/repository'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
 
 export interface ResourceContainer {
@@ -167,7 +167,7 @@ const documentDescriptor: ShareableDescriptor = {
   describeRef: async (resourceId, organizationId) => {
     const row = await findDocumentTenancy(resourceId)
     if (!row || row.organizationId !== organizationId) return null
-    return { title: documentDisplayName(row) }
+    return { title: documentTitle(row) }
   },
   requireWriteAccess: async (session, resourceId) => {
     const row = await findDocumentTenancy(resourceId)

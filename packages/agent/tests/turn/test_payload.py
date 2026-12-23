@@ -148,6 +148,17 @@ class TestTheReviewCanvas:
         assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
 
+    def test_a_wake_about_words_answers_in_the_thread_that_woke_it(self):
+        trigger = {"kind": "thread_mention", "event_id": "r-1", "annotation_id": "a-1"}
+        passage = {"text": "Die Tür ist breit"}
+        woken = extract_turn_inputs(_message(focus_passage=passage, trigger=trigger, reply_in_thread=True))
+        not_asked_to = extract_turn_inputs(_message(focus_passage=passage, trigger=trigger))
+
+        assert woken.reply_in_thread is True and woken.surface == "annotation_thread"
+        assert woken.focus_passage is not None and woken.focus_passage.text == "Die Tür ist breit"
+        assert woken.focus_region is None
+        assert not_asked_to.reply_in_thread is False and not_asked_to.surface == "document_question"
+
     def test_an_element_is_lifted_and_the_turn_is_a_question_about_the_document(self):
         element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH", "ifc_class": "IfcDoor"}
         inputs = extract_turn_inputs(_message(focus_element=element))

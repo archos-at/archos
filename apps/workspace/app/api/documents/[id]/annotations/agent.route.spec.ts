@@ -87,7 +87,7 @@ const DOC_ID = '11111111-1111-4111-8111-111111111111'
 const MARK_ID = '44444444-4444-4444-8444-444444444444'
 const ANSWER = '66666666-6666-4666-8666-666666666666'
 const NOW = new Date('2026-10-13T08:00:00.000Z')
-const DOC_ROW = { id: DOC_ID, scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
+const DOC_ROW = { id: DOC_ID, filename: 'Plan.pdf', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 const NOTE = 'Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.'
 const MARK = { page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.1, kind: 'defect', body: 'Tür ohne Feuerwiderstandsklasse', basis: 'OIB-RL 2, Pkt. 3.4' }
 

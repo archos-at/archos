@@ -2056,6 +2056,10 @@
     "de": "Projektdokumente, die als Quelle einer Antwort dienen, öffnen sich jetzt neben der Unterhaltung direkt an der zitierten Seite und Stelle statt in einem separaten Viewer. Gesetzestexte des Basiswissens öffnen sich weiterhin in ihrem Reader."
   },
   {
+    "en": "A source that is a page or a text file now opens in the app at the quoted passage.",
+    "de": "Eine Quelle vom Typ Seite oder Textdatei wird jetzt in der App an der zitierten Textstelle geöffnet."
+  },
+  {
     "en": "A source that is a reading of a drawing says „Abgelesen, nicht gemessen“ and what was read, instead of a number such as „0,80 (dimension, high)“ and an English „Summary:“ line.",
     "de": "Eine Quelle, bei der ein Wert aus einer Zeichnung abgelesen wird, zeigt „Abgelesen, nicht gemessen“ und den abgelesenen Wert statt einer Zahl wie „0,80 (Maß, hoch)“ sowie einer englischen Zeile „Summary:“."
   },
@@ -2330,6 +2334,10 @@
   {
     "en": "ARCHOS on your Home Screen now always opens your workspace. After a sign-in ran out it could open our website instead; now it asks you to sign in.",
     "de": "ARCHOS auf Ihrem Startbildschirm öffnet jetzt immer Ihren Arbeitsbereich. Wenn Ihre Anmeldung abgelaufen ist, öffnet sich jetzt nicht mehr unsere Website, sondern Sie werden aufgefordert, sich anzumelden."
+  },
+  {
+    "en": "ARCHOS reads and writes the same pages when you ask for it. What it changed is marked, and you keep or undo it with one click.",
+    "de": "ARCHOS liest und schreibt dieselben Seiten, wenn Sie es dazu auffordern. Änderungen werden markiert und lassen sich mit einem Klick übernehmen oder rückgängig machen."
   },
   {
     "en": "ARCHOS runs scripts again: it can build files such as a PDF or a spreadsheet and compute over model data in one step. Since the chat update earlier today it had answered that it could not create the file.",
@@ -3466,6 +3474,10 @@
   {
     "en": "Blog posts now use the ARCHOS name, and their links no longer lead to pages that do not exist; old post addresses forward to the new ones.",
     "de": "Blogbeiträge verwenden jetzt den Namen ARCHOS, und ihre Links führen nicht mehr auf nicht vorhandene Seiten; alte Beitrags-URLs werden auf die neuen weitergeleitet."
+  },
+  {
+    "en": "Bring your pages over from Notion: drop the ZIP file Notion exports onto your files, and the pages arrive with their subpages, links, tables, pictures and attached files.",
+    "de": "Übernehmen Sie Ihre Seiten aus Notion: Ziehen Sie die ZIP-Datei mit den Notion-Exporten in Ihre Dateien. Die Seiten werden samt Unterseiten, Links, Tabellen, Bildern und Anhängen übernommen."
   },
   {
     "en": "Bringing a BCF file onto a model through a connected assistant without naming a file used to be refused as too large. It now says what is missing: the file, or a BCF document of the project.",
@@ -4672,6 +4684,10 @@
     "de": "Bei Fragen, die möglicherweise bereits in einem früheren Projekt beantwortet wurden, durchsucht Piloti jetzt von Anfang an die abgeschlossenen Projekte, die Ihrem am ähnlichsten sind, und findet sie auch anhand der Bauweise."
   },
   {
+    "en": "For a single page, ask an agent that is connected to both Notion and ARCHOS, such as Claude. It passes the page on as it is, and you find it here with its callouts, columns, tables and properties.",
+    "de": "Bitten Sie für eine einzelne Seite einen Agenten, der mit Notion und ARCHOS verbunden ist, etwa Claude. Dieser übernimmt die Seite unverändert, und Sie finden sie hier mit ihren Callouts, Spalten, Tabellen und Eigenschaften."
+  },
+  {
     "en": "For a very long text file, a note under the text now says that only the beginning is shown, so the last visible line no longer reads like the end of the document.",
     "de": "Bei einer sehr langen Textdatei steht jetzt unter dem Text, dass nur der Anfang angezeigt wird, damit die letzte sichtbare Zeile nicht wie das Ende des Dokuments wirkt."
   },
@@ -5240,6 +5256,10 @@
     "de": "In der „@“-Liste stehen jetzt zuerst die Personen, deren Name mit Ihrer Eingabe beginnt, und mit Enter erwähnen Sie die erste davon. Bei „@Le“ wurden bisher Kolleginnen und Kollegen, deren E-Mail-Adresse „le“ enthält, oben angezeigt, und mit Enter erwähnten Sie dann eine dieser Personen statt Lena."
   },
   {
+    "en": "In your files, each page shows how it starts as a small sheet, so you find the minutes, the checklist or the table by looking.",
+    "de": "In Ihren Dateien wird jede Seite als kleines Blatt angezeigt, sodass Sie Protokoll, Checkliste oder Tabelle auf einen Blick finden."
+  },
+  {
     "en": "Inbox notices about Piloti now say what it did, on which annotation in which document, and what you can do next. When Piloti could not work on an annotation, the notice says why, such as a used-up usage budget, instead of only that it did not finish.",
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
   },
@@ -5394,6 +5414,10 @@
   {
     "en": "Mail you send to a project's address from your own office address is now filed directly, as you, when your own domain signed it, it names the project's address in To or Cc, and you may file in the project. Forward the Behörde's letter and it is in the project, with anything lacking a clear place or carrying a warning waiting for you in the E-Mail-Eingang.",
     "de": "E-Mails, die Sie von Ihrer Büro-Adresse an die Adresse eines Projekts senden, werden jetzt direkt Ihnen zugeordnet, wenn Ihre eigene Domain sie signiert hat und die Projektadresse im An- oder Cc-Feld steht. Sie können die E-Mails im Projekt ablegen. Leiten Sie das Schreiben der Behörde weiter, und es landet im Projekt. Alles, was sich nicht eindeutig zuordnen lässt oder eine Warnung enthält, wartet im E-Mail-Eingang auf Sie."
+  },
+  {
+    "en": "Mark words on a page to set an annotation or to ask about them. The annotation stays on its sentence when somebody rewords it.",
+    "de": "Markieren Sie Wörter auf einer Seite, um eine Anmerkung hinzuzufügen oder eine Frage dazu zu stellen. Die Anmerkung bleibt dem Satz zugeordnet, auch wenn jemand ihn umformuliert."
   },
   {
     "en": "Markdown, text and CSV files can now be cited and opened by section or by lines rather than only as a whole file, and every part of a long table, spreadsheet or CSV keeps its column headings.",
@@ -7046,6 +7070,10 @@
   {
     "en": "Stopping an answer keeps exactly the text you saw at that moment, marked „Gestoppt“, with the citations it had.",
     "de": "Wenn Sie eine Antwort stoppen, bleibt genau der Text erhalten, den Sie in diesem Moment gesehen haben, mit der Markierung „Gestoppt“ und den bisherigen Quellenangaben."
+  },
+  {
+    "en": "Subscripts and superscripts in formulas are small again, in answers and in documents.",
+    "de": "Tief- und Hochstellungen in Formeln werden in Antworten und Dokumenten wieder klein dargestellt."
   },
   {
     "en": "Such an agent's scripts can now use the office's format skills for PowerPoint, Word, Excel and PDF the same way ARCHOS itself does, so the files it makes follow the same layouts.",
@@ -8844,6 +8872,10 @@
     "de": "Die Website fragt jetzt unaufdringlich, ob sie Analytics-Cookies setzen darf. Solange Sie keine Auswahl treffen und wenn Sie ablehnen, werden Besuche ohne Cookies gezählt. Sie können Ihre Auswahl unter „Cookie settings“ am Ende jeder Seite ändern."
   },
   {
+    "en": "The website now shows how to connect Claude, ChatGPT or Cursor to your office's projects, what your assistant can do there, and what stays with you.",
+    "de": "Die Website zeigt jetzt, wie Sie Claude, ChatGPT oder Cursor mit den Projekten Ihres Büros verbinden, was Ihr Assistent dort tun kann und was weiterhin in Ihrer Hand bleibt."
+  },
+  {
     "en": "The website now shows what Piloti is worth to an office before anyone signs anything. Enter how many planners would use it and what they earn, and the calculation gives the value per year, the hours it hands back and how quickly a seat pays for itself.",
     "de": "Die Website zeigt jetzt, welchen Wert Piloti für ein Büro hat, bevor jemand etwas unterschreibt. Geben Sie ein, wie viele Planer:innen Piloti nutzen würden und wie viel sie verdienen. Die Berechnung zeigt den Wert pro Jahr, die zurückgewonnenen Stunden und wie schnell sich ein Seat amortisiert."
   },
@@ -8970,6 +9002,10 @@
   {
     "en": "Two revisions can be compared side by side, overlaid with the changes in colour, or with a swipe. On request Piloti marks what changed on the drawing and says it in words.",
     "de": "Zwei Fassungen lassen sich nebeneinander, übereinandergelegt mit farbig hervorgehobenen Änderungen oder mit einem Wischregler vergleichen. Auf Wunsch markiert Piloti auf der Zeichnung, was sich geändert hat, und beschreibt es in Worten."
+  },
+  {
+    "en": "Type \"/\" for headings, checklists, tables, columns, callouts, toggles, images and the open points of a project, and \"@\" to link a page, a file, a project or a person. Every page shows which pages link to it, and pages can lie inside pages.",
+    "de": "Tippen Sie „/“ für Überschriften, Checklisten, Tabellen, Spalten, Callouts, Toggles, Bilder und offene Punkte eines Projekts und „@“, um eine Seite, eine Datei, ein Projekt oder eine Person zu verlinken. Jede Seite zeigt, welche Seiten auf sie verlinken, und Seiten können in anderen Seiten liegen."
   },
   {
     "en": "Type a page number to jump to it, turn pages with Page Up and Page Down, and zoom to fit the width or the whole page, or pinch to zoom in where the pointer is.",
@@ -10414,6 +10450,10 @@
   {
     "en": "You can now upload a ZIP file to a project's files or to the Archiv. Piloti unpacks it and files everything into the folders it contains, asking first about files that are already there, just as it does when you drop a folder.",
     "de": "Sie können jetzt eine ZIP-Datei in die Projektdateien oder ins Archiv hochladen. Piloti entpackt sie und legt die Dateien in den darin enthaltenen Ordnern ab. Bei Dateien, die bereits vorhanden sind, fragt Piloti zuerst nach – genau wie beim Ablegen eines Ordners."
+  },
+  {
+    "en": "You can now write pages in the files of a project, in the office library and in your own files: \"New page\" opens an empty one, and you type at once. A page saves itself, and what you wrote becomes the current version once you pause.",
+    "de": "Sie können jetzt Seiten in Projektdateien, in der Bürobibliothek und in Ihren eigenen Dateien schreiben: „Neue Seite“ öffnet eine leere Seite, und Sie können sofort losschreiben. Die Seite wird automatisch gespeichert, und Ihr Text wird zur aktuellen Version, sobald Sie eine Pause machen."
   },
   {
     "en": "You can preview the report as a PDF before you download it, in a panel you can drag as wide as you need. What you see is the document you get.",

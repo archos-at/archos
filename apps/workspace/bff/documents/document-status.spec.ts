@@ -22,7 +22,7 @@ import {
 } from './document-status'
 import { SURFACE_STATES, SURFACE_STATE_LABEL_KEYS, surfaceStateOf } from './surface-state'
 
-const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf']
+const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf', 'bff/pages']
 
 function filesUnder(dir: string, accept: (name: string) => boolean, found: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

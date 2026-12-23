@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
@@ -285,7 +286,8 @@ const verbAndObject = (
 ): { verb: string; object: string } => {
   const placed = placeVerbAndObject(t, action)
   if (placed) return placed
-  const { verb, target, pages } = action
+  const { verb, target } = action
+  const pages = isTextFileName(target) && !isClause(action.pages ?? '') ? undefined : action.pages
   const named = documentName(action)
   switch (verb) {
     case 'search':

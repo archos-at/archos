@@ -41,8 +41,12 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
-  'lib/annotations/repository.ts#insertDocumentAnnotations':
+  'lib/annotations/repository.ts#currentVersionHeld':
     "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current (`requireStillCurrent`): no row leaves it, and a row it cannot find refuses the insert.",
+  'lib/pages/repository.ts#replacePageLinks':
+    "Which of the documents a page links to exist in its office, so its links can be kept. Ids into `page_links`, nothing back; `refsFor` names a linked document only to a reader who may open it.",
+  'lib/pages/repository.ts#listChildPageIds':
+    'Which pages lie inside a page, in the order they were made. Ids only, to `readWikiPage`, whose `refsFor` keeps the ones the reader may open.',
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
@@ -189,6 +193,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
+  'lib/annotations/passage-marks.ts#followPassages|documentAnnotations':
+    'The marked words of a page `writePage` read for writing first (`requirePageToWrite`), to keep each mark on its sentence in the new text. Marks to an update, nothing to a person.',
   'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
@@ -226,6 +232,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/upload-screening/review.ts#releaseQuarantinedDocument': {
     makes: ['internal:quarantine-review'],
     why: 'Loads the row to ask `mayReviewQuarantine`; a non-reviewer gets 404.',
+  },
+  'lib/pages/settle.ts#settlePage': {
+    makes: ['internal:reloaded'],
+    why: 'The scheduled sweep that makes a quiet page current: reloads the document of a row `listPagesToSettle` named, to publish its draft once the text passes the check (no person).',
   },
   'lib/upload-batches/settle.ts#onQuarantined': {
     makes: ['internal:audit'],

@@ -12,7 +12,9 @@ import { carryInPlace, markCarryPlace } from './carry-repository'
 import type { CarryPlace } from './carry-wire'
 import { isMeasureShape } from './measure-shapes'
 import { keepMentions } from './mentions'
+import { passageOfRow } from './passage-wire'
 import { AlreadyCarriedError, AnnotationLimitReachedError, carryAnnotationToDocument, listDocumentAnnotations, type AnnotationRecord } from './repository'
+import { quotesStandingIn } from './standing-quotes'
 
 export interface ComparedPage {
   page: number
@@ -34,6 +36,7 @@ const keptShare = (mark: AnnotationRecord, page: number): CarriedPlace => ({ pag
 
 /** Where a pin lands on the newer Fassung: where the comparison placed it, else at its share of the paired page. */
 export function arrivalPlace(mark: AnnotationRecord, pages: readonly ComparedPage[] | null): Landing {
+  if (mark.anchor === 'passage') return { place: keptShare(mark, mark.page), carryPlace: 'placed' }
   if (!pages) return { place: keptShare(mark, mark.page), carryPlace: 'unchecked' }
   const pair = pages.find((page) => (page.olderPage ?? page.page) === mark.page)
   if (!pair) return { place: keptShare(mark, mark.page), carryPlace: 'sheet_gone' }
@@ -42,7 +45,7 @@ export function arrivalPlace(mark: AnnotationRecord, pages: readonly ComparedPag
 }
 
 export function carriedOnArrival(mark: AnnotationRecord, arrival: Arrival): boolean {
-  if (mark.status !== 'open' || mark.kind === 'change' || isMeasureShape(mark.shape) || mark.anchor !== 'page') return false
+  if (mark.status !== 'open' || mark.kind === 'change' || isMeasureShape(mark.shape) || mark.anchor === 'view') return false
   if (mark.delegatedBy || mark.carryDeclinedTo === arrival.newerVersionId) return false
   return arrival.newer.id !== arrival.older.id || (mark.versionId ?? null) !== arrival.newerVersionId
 }
@@ -79,6 +82,15 @@ async function carryOne(session: AuthorizedSession, arrival: Arrival, mark: Anno
   return id ? { id, carryPlace: landing.carryPlace, verdict: verdictOf(mark, fromThisPair ? pages : null) } : null
 }
 
+async function withTheirWords(arrival: Arrival, marks: readonly AnnotationRecord[]): Promise<AnnotationRecord[]> {
+  if (!marks.some((mark) => mark.anchor === 'passage')) return [...marks]
+  const stands = await quotesStandingIn(arrival.newer, arrival.newerVersionId)
+  return marks.filter((mark) => {
+    const passage = passageOfRow(mark)
+    return mark.anchor !== 'passage' || (passage !== null && stands(passage))
+  })
+}
+
 async function newestOf(session: AuthorizedSession, arrival: Arrival): Promise<{ arrival: Arrival; sure: boolean } | null> {
   const newer = (await replacingDocumentOf(session, arrival.newer)) ?? arrival.newer
   const newerVersionId = newer.publishedVersionId ?? null
@@ -93,7 +105,8 @@ export async function carryOnArrival(session: AuthorizedSession, compared: Arriv
   if (!newest) return []
   const { arrival } = newest
   const pages = newest.sure ? comparedPages : null
-  const marks = (await listDocumentAnnotations(session.organizationId, arrival.older.id)).filter((mark) => carriedOnArrival(mark, arrival))
+  const open = (await listDocumentAnnotations(session.organizationId, arrival.older.id)).filter((mark) => carriedOnArrival(mark, arrival))
+  const marks = await withTheirWords(arrival, open)
   const carried: Carried[] = []
   for (const mark of marks) {
     const done = await carryOne(session, arrival, mark, pages).catch((error: unknown) => {

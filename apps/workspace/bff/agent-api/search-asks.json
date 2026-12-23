@@ -777,6 +777,15 @@
         "Gebäudemodell eines IFC-Dokuments lesen"
       ]
     },
+    "document-read#page": {
+      "en": [
+        "read a page of the office wiki with its links",
+        "which pages link here"
+      ],
+      "de": [
+        "Seite mit ihren Verweisen lesen"
+      ]
+    },
     "document-read#rooms": {
       "en": [
         "list the rooms read on a PDF drawing"
@@ -1059,6 +1068,17 @@
         "Link zum Hochladen einer großen Datei"
       ]
     },
+    "document-upload#page": {
+      "en": [
+        "create a new page",
+        "create a page",
+        "write a page with the meeting notes"
+      ],
+      "de": [
+        "neue Seite anlegen",
+        "Seite anlegen"
+      ]
+    },
     "document-upload#revision": {
       "en": [
         "upload the next revision of a sheet"
@@ -1098,6 +1118,16 @@
       ],
       "de": [
         "Text des Entwurfs einer Version bearbeiten"
+      ]
+    },
+    "document-version-change#edit-page": {
+      "en": [
+        "add a paragraph to a page",
+        "edit a page"
+      ],
+      "de": [
+        "Text einer Seite ergänzen",
+        "Seite ergänzen"
       ]
     },
     "document-version-change#fork": {
