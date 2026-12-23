@@ -29,7 +29,8 @@ export const NOT_SHARED = 'not-shared'
 /** A model shared from a server names itself; a file opened under a new name or place does not, so the person is asked. */
 const namesItself = (model: CadModelView): boolean => model.projectKind === 'teamwork'
 
-export function useModelLink(model: CadModelView, onLinked: (projectId: string) => unknown): ModelLink {
+export function useModelLink(model: CadModelView, onLinked: (projectId: string) => unknown, sendsVersions = true): ModelLink {
+  const shares = sendsVersions
   const client = useCadClient()
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState<CadProblem | null>(null)
@@ -57,14 +58,15 @@ export function useModelLink(model: CadModelView, onLinked: (projectId: string) 
       const asks = !namesItself(model) && (model.linkedProjectId !== projectId || model.linkedModelId === null)
       const models = asks ? await client.models(projectId) : []
       if (models.length > 0) return setQuestion({ projectId, models })
-      await client.link(projectId, model.projectKey)
+      await (shares ? client.link(projectId, model.projectKey) : client.link(projectId, model.projectKey, { shares }))
       await onLinked(projectId)
     })
 
   const answer = (sameModelAs: string | null): Promise<void> =>
     run(sameModelAs ?? A_NEW_MODEL, async () => {
       if (!question) return
-      await client.link(question.projectId, model.projectKey, sameModelAs ? { sameModelAs } : undefined)
+      const choice = { ...(sameModelAs && { sameModelAs }), ...(!shares && { shares }) }
+      await client.link(question.projectId, model.projectKey, Object.keys(choice).length > 0 ? choice : undefined)
       await onLinked(question.projectId)
       setQuestion(null)
     })

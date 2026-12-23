@@ -432,7 +432,8 @@ export const cad: typeof en.cad = {
   },
   sharing: {
     sentence:
-      'Solange das Modell offen ist, wird jede neue Fassung davon ins Projekt kopiert. Alle Mitglieder des Projekts können sie öffnen. Ausschalten können Sie das in Ihrem Profil.',
+      'Solange das Modell offen ist, kommt jede Änderung als neue Fassung ins Projekt, auch von ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
+    sentenceOff: 'Ins Projekt kommt nichts. Fragen können Sie trotzdem, und geändert wird nur auf Ihren Wunsch. Einschalten können Sie es später in Ihrem Profil.',
     asks:
       'Neu: Solange „{model}“ in Archicad offen ist, kann jede neue Fassung davon von selbst ins Projekt kopiert werden. Alle Mitglieder des Projekts können sie dann öffnen.',
     share: 'Ins Projekt kopieren',
