@@ -1938,9 +1938,6 @@ body {
   table {
     --when-cut: list;
   }
-  table[data-stack] {
-    --label: 4.25rem;
-  }
   table:not([data-stack]) > * > tr > * {
     padding: 0.4375rem 0.25rem;
     font-size: 0.75rem;

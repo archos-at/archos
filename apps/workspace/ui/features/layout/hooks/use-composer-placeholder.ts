@@ -6,7 +6,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { researchCopy } from '@/i18n/namespaces/research'
 
-const PALETTE_QUERY = '(max-width: 22.5rem)'
+const PALETTE_QUERY = '(max-width: 21rem)'
 
 export interface ComposerStanding {
   placeholder?: string

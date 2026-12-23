@@ -87,7 +87,7 @@ describe('liveLine', () => {
     expect(liveLine(inModel('running', 'cad-read'), tDe, '')).toBe('Liest das offene Modell …')
     expect(liveLine(inModel('ok', 'cad-read'), tDe, '')).toBe('Wertet das Modell aus …')
     expect(liveLine(inModel('ok', 'cad-read', { query: 'Zone' }), tDe, '')).toBe('Wertet aus: Räume …')
-    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Probt die Änderung in Archicad …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Probt die Änderung …')
     expect(liveLine(inModel('ok', 'cad-change-preview'), tDe, '')).toBe('Fasst die Probe zusammen …')
     expect(liveLine(inModel('error', 'cad-change-preview'), tDe, '')).toBe('Wertet die Ergebnisse aus …')
   })
