@@ -1,7 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isCadConnectorEnabled, isIfcModelsEnabled } from '@/lib/authz/feature-flags'
-import { withFiledState } from '@/lib/bim/filed-state'
+import { withFiledState } from '@/lib/bim/with-filed-state'
 import { listAccessibleModels } from '@/lib/bim/model-service'
 import { calendarDayIn } from '@/lib/format'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
