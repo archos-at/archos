@@ -79,6 +79,7 @@ export const viewNow = async (session: AuthorizedSession, id: string): Promise<C
 
 type ConnectorAuditAction =
   | 'connector.added'
+  | 'connector.sign_in_way_changed'
   | 'connector.removed'
   | 'connector.signed_in'
   | 'connector.signed_out'

@@ -546,6 +546,33 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect(toAgent.url).toBe(SERVICE_URL)
   })
 
+  it('takes a registered app for the address a person already has, and keeps what they set there', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['share_file'], setting: 'blocked' }, REQUEST))
+
+    const again = await add(asker, { name: 'Office files', clientId: 'app-1', clientSecret: 'app-secret' })
+    expect(again).toMatchObject({ id, name: 'Office files', status: 'signed_out' })
+    expect(again.tools.find(({ name }) => name === 'share_file')?.setting).toBe('blocked')
+    expect(service.revoked).toHaveLength(1)
+    const { signInUrl } = await begin(asker, id)
+    expect(new URL(signInUrl ?? '').searchParams.get('client_id')).toBe('app-1')
+    await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_in' })
+    expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toContain('app-secret')
+  })
+
+  it('takes another way to sign in only for the person’s own connector', async () => {
+    const office = await add(admin, { forOffice: true })
+    const theirs = await add(colleague)
+    const own = await add(asker, { clientId: 'app-1' })
+
+    expect([office.id, theirs.id]).not.toContain(own.id)
+    expect(new URL((await begin(colleague, theirs.id)).signInUrl ?? '').searchParams.get('client_id')).not.toBe('app-1')
+    await expect(add(admin, { forOffice: true, clientId: 'app-2' })).rejects.toMatchObject({ status: 409 })
+    await expect(add(asker)).rejects.toMatchObject({ status: 409 })
+  })
+
   it('refuses the same address twice and an address inside our network', async () => {
     await add(asker)
     await expect(add(asker)).rejects.toMatchObject({ status: 409 })
