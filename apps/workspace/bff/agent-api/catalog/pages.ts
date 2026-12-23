@@ -27,7 +27,8 @@ export const pageOperations = [
     description:
       'Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text ' +
       '(`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. ' +
-      'It answers the `href` other pages link it by.',
+      'It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. ' +
+      'It answers the `href` other pages link it by, and what stayed behind.',
     method: 'POST',
     path: '/api/pages',
     shelfSelector: { in: 'body', required: true },
@@ -41,7 +42,7 @@ export const pageOperations = [
     description:
       'Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, ' +
       '`wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and ' +
-      'the refusal says what to send. It shows to everyone at once as your edit; a person keeps or undoes it.',
+      'the refusal says what to send. Notion-flavored Markdown fits here too. It shows to everyone at once as your edit; a person keeps or undoes it.',
     method: 'PATCH',
     path: '/api/documents/[id]/page',
     params: pageParams,

@@ -1,6 +1,4 @@
-import { closesCodeFence, openingCodeFence, type CodeFence } from '@/lib/text/code-fence'
-
-type Stretch = { readonly code: boolean; readonly text: string }
+import { stretchesOf } from '@/lib/text/code-fence'
 
 const CODE_SPAN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\$\$[\s\S]*?\$\$/g
 const COMMENT = /(?<!\\)<!--[\s\S]*?-->/g
@@ -58,26 +56,6 @@ function outsideCodeSpans(text: string, change: (text: string) => string): strin
     from = span.index + span[0].length
   }
   return out + change(text.slice(from))
-}
-
-export function stretchesOf(source: string): Stretch[] {
-  const stretches: { code: boolean; lines: string[] }[] = []
-  let fence: CodeFence | null = null
-  const add = (code: boolean, line: string) => {
-    const last = stretches[stretches.length - 1]
-    if (last?.code === code) last.lines.push(line)
-    else stretches.push({ code, lines: [line] })
-  }
-  for (const line of source.split('\n')) {
-    if (fence) {
-      add(true, line)
-      if (closesCodeFence(line, fence)) fence = null
-      continue
-    }
-    fence = openingCodeFence(line.replace(/^([ \t]*)[-*+] /, '$1  '))
-    add(fence !== null, line)
-  }
-  return stretches.map(({ code, lines }) => ({ code, text: lines.join('\n') }))
 }
 
 /** The page's own text with every link whole and every tag either understood or kept as the words it was typed as. */

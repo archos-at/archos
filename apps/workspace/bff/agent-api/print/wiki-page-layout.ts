@@ -1,6 +1,6 @@
 import { fencedBlock } from '@/lib/text/code-fence'
 import { isRecord } from '../json-record'
-import { isEmpty, oneLine } from './cell'
+import { isEmpty, oneLine, type Row } from './cell'
 import { at, type Chosen, column, dayColumn, titled } from './layout'
 import { recordsIn } from './table'
 
@@ -15,6 +15,19 @@ const PAGE_COLUMNS = [
   column('folder', 'folderId'),
 ]
 const RELATED_PAGE_COLUMNS = [column('relation'), column('title'), column('id'), column('href')]
+
+const WHAT_TO_DO: readonly (readonly [kinds: readonly unknown[], hint: (id: string) => string])[] = [
+  [['page'], (id) => `A page under it can follow: fetch it, add it with \`parentId: ${id}\`, then replace its address in this page’s text with the new \`href\` (\`edits\` with \`replaceAll\`).`],
+  [['file', 'embed', 'transcript'], () => 'Files, embeds and transcripts do not travel with text: tell the person which ones, so they drop them onto the page.'],
+  [['person', 'property'], () => 'These hold only references of the other tool, such as a person’s id: look the names up there and add them, or tell the person.'],
+  [['folder', 'database'], () => 'A folder or database stays a link to where it is.'],
+]
+
+export function whatStayedBehind(body: Row): string[] {
+  const kinds = recordsIn(body.leftOut).map(({ kind }) => kind)
+  const page = isRecord(body.page) ? body.page : body.saved
+  return WHAT_TO_DO.flatMap(([named, hint]) => (kinds.some((kind) => named.includes(kind)) ? [hint(String(at(page, 'id')))] : []))
+}
 
 export const wikiPage: Chosen = (body) => {
   const view = body.page

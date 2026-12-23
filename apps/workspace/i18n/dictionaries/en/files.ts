@@ -98,6 +98,7 @@ export const files = {
   thumbnail: {
     image: 'Image',
     unavailable: 'Preview unavailable',
+    emptyPage: 'Empty page',
   },
   documentTag: {
     correspondence: 'Correspondence',

@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DraftWriter } from '@/lib/documents/draft-writer'
+import { FETCHED_PAGE } from './fetched-page.fixtures'
 import type { EditPageRequest } from './page-wire'
 
 const mocks = vi.hoisted(() => ({
@@ -99,13 +100,13 @@ describe.skipIf(!url)('a page, against Postgres', () => {
   }
 
   const create = (title: string, more: { parentId?: string; markdown?: string; screeningRelease?: 'name' } = {}, who = anna) =>
-    as(who, () => service.createPage(who, { kind: 'project', projectId }, { title, ...more }, REQUEST))
+    as(who, async () => (await service.createPage(who, { kind: 'project', projectId }, { title, ...more }, REQUEST)).page)
   const read = (id: string, who = anna) => as(who, () => service.readPage(who, id))
   const save = async (id: string, markdown: string, who = anna, ifMatch?: string) => {
     const match = ifMatch ?? (await read(id, who)).contentHash
     return as(who, () => service.savePage(who, id, { markdown, ifMatch: match }))
   }
-  const edit = (id: string, change: EditPageRequest) => byTheAgent(() => as(anna, () => service.editPage(anna, id, change)))
+  const edit = (id: string, change: EditPageRequest) => byTheAgent(() => as(anna, async () => (await service.editPage(anna, id, change)).saved))
   const append = (id: string, text: string) => edit(id, { insert: [{ markdown: text, position: 'end' }] })
   const later = (minutes = 5) => new Date(Date.now() + minutes * 60_000)
   const settleAt = (when: Date) => withPlatformAccess('page settling', () => settle.settleQuietPages(when))
@@ -178,6 +179,18 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await read(page.id, bert)).toMatchObject({ id: page.id, mayEdit: true })
     expect(await read(page.id, session(VIEWER))).toMatchObject({ id: page.id, mayEdit: false, editRefusal: { reason: 'no-right' } })
     expect((await create('Unbenannte Seite')).title).toBe('Unbenannte Seite 2')
+  })
+
+  it('takes a page another tool’s fetch answered over in one call, as an edit to keep or undo, and says what stayed behind', async () => {
+    const { page, leftOut } = await byTheAgent(() =>
+      as(anna, () => service.createPage(anna, { kind: 'project', projectId }, { title: 'Jour fixe', markdown: FETCHED_PAGE }, REQUEST)),
+    )
+    expect(page).toMatchObject({ title: 'Jour fixe', standing: 'agent_edit' })
+    expect(page.markdown).toContain(':::callout{tone="tip"}\n**Zuerst lesen:** Hier steht alles.')
+    expect(page.markdown).not.toContain('<callout')
+    expect(leftOut).toContainEqual({ kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' })
+    expect(await edit(page.id, { insert: [{ markdown: '<b>Neu</b>', position: 'end' }] })).toMatchObject({ standing: 'agent_edit' })
+    expect((await read(page.id)).markdown.trimEnd()).toMatch(/\n\n\*\*Neu\*\*$/)
   })
 
   it('keeps every save in one draft, shows it to colleagues at once, and becomes current after a quiet while', async () => {
@@ -332,6 +345,17 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       await save(page.id, 'Konto AT61 1904 3002 3457 3201')
       expect((await byTheAgent(() => read(page.id))).markdown).toBe('Konto [IBAN entfernt]')
     })
+  })
+
+  it('is pictured by how its working copy starts, masked for an agent, and by nothing for who may not open it', async () => {
+    const { getDocumentThumbnail } = await import('@/lib/documents/document-delivery')
+    const pictured = (who: AuthorizedSession, id: string) => as(who, () => getDocumentThumbnail(who, id))
+    const { id } = await create('Bankdaten')
+    expect(await pictured(anna, id)).toEqual({ url: null, opening: [] })
+    await save(id, 'IBAN AT61 1904 3002 3457 3201')
+    expect(await pictured(bert, id)).toEqual({ url: null, opening: [{ kind: 'text', runs: [{ text: 'IBAN AT61 1904 3002 3457 3201' }] }] })
+    expect(JSON.stringify(await byTheAgent(() => pictured(anna, id)))).not.toContain('AT61 1904')
+    await expect(pictured(session('user_elsewhere', OTHER_ORG), id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
   it('stays a draft while it holds what the office keeps back, says so, and settles once that is gone', async () => {

@@ -4,6 +4,8 @@ export type CalloutTone = (typeof CALLOUT_TONES)[number]
 
 export const calloutTone = (tone: string | null | undefined): CalloutTone => CALLOUT_TONES.find((known) => known === tone) ?? 'note'
 
+export const TOGGLE_DIRECTIVE = 'details'
+
 export const COLUMNS_DIRECTIVE = 'columns'
 export const COLUMN_DIRECTIVE = 'column'
 export const MAX_COLUMNS = 4

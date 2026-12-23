@@ -100,6 +100,7 @@ export const files: typeof en.files = {
   thumbnail: {
     image: 'Bild',
     unavailable: 'Vorschau nicht verfügbar',
+    emptyPage: 'Leere Seite',
   },
   documentTag: {
     correspondence: 'Korrespondenz',

@@ -32,6 +32,8 @@ Preconditions:
 - **Mark.** Drag over words: `[data-testid="page-annotate"]` sets an Anmerkung, `[data-testid="page-ask"]` opens the chat with the words attached. Change some of the marked words and reload: the mark is still on them.
 - **Agent.** Ask the agent to add a paragraph while the page is open. With `LOCAL_STACK_LLM=fake` no answer edits a page. `[data-testid="page-agent-edit"]` shows what is new and what left; `page-agent-undo` brings the old text back.
 - **Import.** `agent-browser upload '[data-testid="project-upload-input"]' /path/to/export.zip` with a ZIP from Notion's `Markdown & CSV` export opens `[data-testid="page-import-dialog"]`; `page-import-start` creates the pages and `page-import-open` opens the top one.
+- **One page of another tool.** The agent sends the text a Notion fetch answered, unchanged, as `markdown` of `document-upload` `as: page`; the page opens with real blocks and the answer lists `leftOut`.
+- **Card.** In the files, a page's card shows its first blocks (`[data-testid="page-miniature"]`). Write in the page and close it: the card shows the new text at once.
 - **Settling.** A page that was quiet for two minutes becomes the current revision with the next sweep: `task local:sweep -- page-settling`.
 - **Side effect.** `curl -s -H "cookie: wos-session=$COOKIE" http://localhost:3000/api/documents/<page id>/page` answers the text, its `standing` and its links.
 

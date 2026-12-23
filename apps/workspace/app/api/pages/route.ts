@@ -6,7 +6,7 @@ import { createPage } from '@/lib/pages/service'
 export const POST = apiRoute(
   async ({ session, request }) => {
     const { scope, projectId, ...page } = await parseJsonBody(request, createPageRequestSchema)
-    return { page: await createPage(session, shelfOf({ scope, projectId }, request, session), page, request) }
+    return createPage(session, shelfOf({ scope, projectId }, request, session), page, request)
   },
   {
     authz: {

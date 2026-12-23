@@ -1,15 +1,9 @@
 import type { List, Nodes, Root, RootContent } from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'
-import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
-import { PAGE_LIMITS, normalizeDirectiveFences, scanDirectiveFences } from '@/lib/text/answer-directives'
+import { PAGE_LIMITS, scanDirectiveFences } from '@/lib/text/answer-directives'
+import { pageTree } from '@/lib/text/page-tree'
 import { withoutBlankEdges } from './page-text'
 import type { PageInsert } from './page-wire'
-
-const reader = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
 
 interface PageLines {
   readonly lines: readonly string[]
@@ -29,7 +23,7 @@ export type InsertedText =
   | { ok: false; reason: 'not_found' | 'unbalanced' | 'page_left_open' }
   | { ok: false; reason: 'found_more_than_once'; count: number }
 
-const read = (markdown: string): PageLines => ({ lines: markdown.split('\n'), tree: reader.parse(normalizeDirectiveFences(markdown, PAGE_LIMITS)) })
+const read = (markdown: string): PageLines => ({ lines: markdown.split('\n'), tree: pageTree(markdown).tree })
 
 const isBlank = (line: string): boolean => /^[ \t\r]*$/.test(line)
 const firstLineOf = (node: Nodes): number => node.position?.start.line ?? 0

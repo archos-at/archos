@@ -7,6 +7,7 @@ import { documentRoomChannel } from '../../hooks/use-document-room'
 import { roomEventSchema, type RoomEvent } from '@/lib/annotations/room-types'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageHold, PageStanding, PageView } from '@/lib/pages/page-wire'
+import { openingChanged } from '../../lib/page-openings'
 import { changesOfPage, showChanges, type ShownChange } from '../lib/changed-blocks'
 import { pageClient } from '../lib/page-client'
 import { changesBetween, editsToTake } from '../lib/page-merge'
@@ -144,9 +145,12 @@ export function usePageWriting(loaded: PageView): PageWriting {
     window.addEventListener('pagehide', leave)
     return () => {
       window.removeEventListener('pagehide', leave)
-      void saverRef.current?.stop().then(notifyDocumentsChanged)
+      void saverRef.current?.stop().then(() => {
+        openingChanged(id)
+        notifyDocumentsChanged()
+      })
     }
-  }, [])
+  }, [id])
 
   const decide = useCallback(
     async (keep: boolean) => {
@@ -155,6 +159,7 @@ export function usePageWriting(loaded: PageView): PageWriting {
       await saver.flush()
       await pageClient.decide(id, keep, saver.contentHash)
       await refresh()
+      openingChanged(id)
       notifyDocumentsChanged()
     },
     [id, refresh]

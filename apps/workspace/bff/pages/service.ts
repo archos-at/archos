@@ -32,10 +32,11 @@ import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { inPool } from '@/lib/utils/in-pool'
+import { takeOverChange, takeOverPage } from './fetched-page'
 import { changedBehindMask, changedText, refusalWords, type ChangedText, type ChangeRefusal } from './page-change'
 import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
 import { documentsNamedIn, EMPTY_PAGE_TEXT, storedPageText } from './page-text'
-import { PAGE_CHANGED, type CreatePageRequest, type EditPageRequest, type EditRefusal, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
+import { PAGE_CHANGED, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
 import { insertPage, listChildPageIds, listLinkedDocumentIds, passScreening, recordPageEdit, replacePageLinks } from './repository'
 import { holdsOn, maskedForAgent } from './screening'
 import { settleDraft, settlesAfter } from './settle'
@@ -168,7 +169,7 @@ export async function createPage(
   shelf: DocumentShelf,
   input: Pick<CreatePageRequest, 'title' | 'folderId' | 'parentId' | 'markdown' | 'screeningRelease'>,
   request: Request,
-): Promise<ReadPage> {
+): Promise<{ page: ReadPage; leftOut: readonly LeftOut[] }> {
   const writer = await draftWriter()
   const parent = input.parentId ? await requirePage(session, input.parentId) : null
   const parentShelf = parent ? documentShelf(parent) : null
@@ -198,8 +199,9 @@ export async function createPage(
   const document = await getAccessibleDocument(session, documentId, 'write')
   if (document.contentHash) await passScreening(documentId, session.organizationId, document.contentHash)
   await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parent?.id ?? null, editedBy: session.userId })
-  if (input.markdown?.trim()) await editPage(session, documentId, { wholeText: input.markdown }, request)
-  return readPage(session, documentId)
+  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
+  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
+  return { page: await readPage(session, documentId), leftOut }
 }
 
 export async function savePage(session: AuthorizedSession, documentId: string, { markdown, ifMatch }: SavePageRequest, request?: Request): Promise<PageSaved> {
@@ -216,14 +218,16 @@ export async function savePage(session: AuthorizedSession, documentId: string, {
   })
 }
 
-export async function editPage(session: AuthorizedSession, documentId: string, change: EditPageRequest, request?: Request): Promise<PageSaved> {
+export async function editPage(session: AuthorizedSession, documentId: string, asked: EditPageRequest, request?: Request): Promise<{ saved: PageSaved; leftOut: readonly LeftOut[] }> {
   const { organizationId } = session
-  return writePage(session, documentId, request, async (working, writer) => {
+  const { content: change, leftOut } = takeOverChange(asked)
+  const saved = await writePage(session, documentId, request, async (working, writer) => {
     const text = await storedText(organizationId, working.fileId)
     const changed = writer.by === 'person' ? changedText(text, change) : await changedAsAgentSees(organizationId, text, change)
     if (!changed.ok) throw changeRefused(changed.refusal)
     return changed.text
   })
+  return { saved, leftOut }
 }
 
 async function changedAsAgentSees(organizationId: string, text: string, change: EditPageRequest): Promise<ChangedText> {

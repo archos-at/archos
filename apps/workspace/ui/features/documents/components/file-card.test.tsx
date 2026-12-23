@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
-import { FileCard, ThumbnailWithFallback, resetThumbnailCache } from './file-card'
+import { FileCard, ThumbnailWithFallback } from './file-card'
+import { resetThumbnailCache } from '../lib/thumbnail-cache'
 import type { FileItem } from './project-file-workspace'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -436,15 +437,22 @@ describe('FileCard: an E-Mail-Verlauf', () => {
     expect(footer).not.toHaveTextContent(/MD|1 KB/i)
   })
 
-  it('leaves a Markdown file that is no Verlauf a Markdown file', () => {
+  it('leaves a Markdown file that is no Verlauf a Markdown file, its ending said once, by the format', () => {
     render(<FileCard file={{ ...verlauf, mailThread: null }} isSelected={false} onSelect={() => {}} locale="en" />)
-    expect(screen.getByTestId('file-card')).toHaveTextContent('Stellplatznachweis.md')
+    expect(screen.getByTestId('file-card')).toHaveTextContent('Stellplatznachweis')
+    expect(screen.getByTestId('file-card')).not.toHaveTextContent('.md')
     expect(screen.queryByTestId('mail-thread-file-facts')).not.toBeInTheDocument()
     expect(screen.getByTestId('file-card-footer')).toHaveTextContent('MD')
   })
 })
 
 describe('the card of a page', () => {
+  let restoreObservers: () => void
+  beforeEach(() => {
+    restoreObservers = installLayoutObservers()
+  })
+  afterEach(() => restoreObservers())
+
   it('goes by its title, says “Page” where a file says its format, and draws a page', async () => {
     server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
     render(<FileCard file={{ ...file('pg', 'Baubesprechung 12.md', 'text/markdown'), authoredBy: 'user' }} isSelected={false} onSelect={() => {}} locale="en" />)

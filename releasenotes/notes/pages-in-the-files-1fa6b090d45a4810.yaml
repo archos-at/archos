@@ -13,6 +13,9 @@ features:
     project or a person. Every page shows which pages link to it, and pages can
     lie inside pages.
   - >
+    In your files, each page shows how it starts as a small sheet, so you find
+    the minutes, the checklist or the table by looking.
+  - >
     ARCHOS reads and writes the same pages when you ask for it. What it changed
     is marked, and you keep or undo it with one click.
   - >
@@ -22,6 +25,10 @@ features:
     Bring your pages over from Notion: drop the ZIP file Notion exports onto
     your files, and the pages arrive with their subpages, links, tables,
     pictures and attached files.
+  - >
+    For a single page, ask an agent that is connected to both Notion and
+    ARCHOS, such as Claude. It passes the page on as it is, and you find it
+    here with its callouts, columns, tables and properties.
 improvements:
   - >
     A source that is a page or a text file now opens in the app at the quoted

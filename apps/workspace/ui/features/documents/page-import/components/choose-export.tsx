@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { ImportProblem, ImportStep } from './import-step'
 
 export function ChooseExport({ place, problem, onPick }: { place: string; problem: string | null; onPick: (file: File) => void }): JSX.Element {
@@ -37,6 +38,7 @@ export function ChooseExport({ place, problem, onPick }: { place: string; proble
         <li>{t('import.steps.export')}</li>
         <li>{t('import.steps.choose')}</li>
       </ol>
+      <p className="text-muted-foreground mt-4 text-sm">{t('import.onePage', { productName: PRODUCT_NAME })}</p>
       {problem && <ImportProblem>{problem}</ImportProblem>}
     </ImportStep>
   )

@@ -1,4 +1,4 @@
-import type { CalloutTone } from '../../pages/lib/page-elements'
+import type { CalloutTone } from '@/lib/text/page-directives'
 
 const EMOJI_TONES: Readonly<Record<CalloutTone, readonly string[]>> = {
   tip: ['💡', '✅', '✔', '👍', '🌟', '⭐', '✨'],

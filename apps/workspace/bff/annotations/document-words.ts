@@ -1,13 +1,7 @@
 import type { Nodes } from 'mdast'
-import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
-import { normalizeDirectiveFences, PAGE_LIMITS } from '@/lib/text/answer-directives'
 import { PERSON_DIRECTIVE } from '@/lib/text/page-directives'
+import { pageTree } from '@/lib/text/page-tree'
 
-const reader = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
 const HTML_BREAK = /^<br\s*\/?>$/i
 
 const writtenAs = (node: Nodes, source: string): string => source.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0)
@@ -50,8 +44,8 @@ function blocksIn(node: Nodes, source: string): string[] {
 }
 
 export function wordsOfMarkdown(markdown: string): string {
-  const source = normalizeDirectiveFences(markdown, PAGE_LIMITS)
-  return blocksIn(reader.parse(source), source)
+  const { source, tree } = pageTree(markdown)
+  return blocksIn(tree, source)
     .map((block) => block.trim())
     .filter((block) => block !== '')
     .join('\n')

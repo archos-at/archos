@@ -85,6 +85,29 @@ describe('how an agent learns to write a page', () => {
   })
 })
 
+describe('how an agent sees that a page of another tool fits', () => {
+  it.each(['wiki-add', 'wiki-edit'] as const)('%s says by its name which Markdown it takes', (name) => {
+    expect(operation(name).description).toContain('Notion-flavored Markdown')
+  })
+
+  it('is told what stayed behind, and how the pages under it follow', () => {
+    const leftOut = [
+      { kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' },
+      { kind: 'file', name: 'Plan', source: 'notion-file-block://c/d' },
+    ]
+    const text = printed('wiki-add', 201, { page: PAGE, leftOut }, { body: { title: 'Dach', scope: 'office_shelf' } })
+    expect(text).toContain('page | Aufgaben | https://app.example.com/p/2')
+    expect(text).toContain('file | Plan | notion-file-block://c/d')
+    expect(text).toContain(`parentId: ${ID}`)
+    expect(text).toContain('tell the person which ones')
+    expect(printed('wiki-edit', 200, { saved: { id: ID, standing: 'agent_edit', held: [], contentHash: 'h', draftVersionId: 'v' }, leftOut }, { params: { id: ID } })).toContain(`parentId: ${ID}`)
+  })
+
+  it('hears nothing of it when everything came along', () => {
+    expect(printed('wiki-add', 201, { page: PAGE, leftOut: [] }, { body: { title: 'Dach', scope: 'office_shelf' } })).not.toContain('tell the person')
+  })
+})
+
 describe('what an agent reads of a page', () => {
   it('is its exact text, where it is, what is around it and that it may be edited', () => {
     const text = printed('wiki-read', 200, { page: PAGE }, { params: { id: ID } })

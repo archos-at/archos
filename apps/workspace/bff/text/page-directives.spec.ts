@@ -16,6 +16,7 @@ describe('the names of the page elements', () => {
     expect([
       text.CALLOUT_DIRECTIVE,
       text.CALLOUT_TONES,
+      text.TOGGLE_DIRECTIVE,
       text.COLUMNS_DIRECTIVE,
       text.COLUMN_DIRECTIVE,
       text.MAX_COLUMNS,
@@ -27,6 +28,7 @@ describe('the names of the page elements', () => {
     ]).toEqual([
       editor.CALLOUT,
       editor.CALLOUT_TONES,
+      editor.TOGGLE,
       editor.COLUMNS,
       editor.COLUMN,
       editor.MAX_COLUMNS,

@@ -7,6 +7,13 @@ export const MAX_PAGE_TITLE = 180
 export const MAX_TEXT_EDITS = 50
 export const MAX_INSERTS = 20
 
+export const LEFT_OUT_KINDS = ['page', 'folder', 'database', 'file', 'embed', 'transcript', 'person', 'property'] as const
+export interface LeftOut {
+  readonly kind: (typeof LEFT_OUT_KINDS)[number]
+  readonly name: string
+  readonly source?: string
+}
+
 const pageMarkdown = z.string().max(MAX_PAGE_CHARACTERS)
 
 export const PAGE_STANDINGS = ['settled', 'typing', 'agent_edit', 'draft', 'in_review'] as const
@@ -21,7 +28,7 @@ export const createPageRequestSchema = z
     title: z.string().trim().min(1).max(MAX_PAGE_TITLE).describe('What the page is called, without an extension.'),
     folderId: z.string().uuid().nullable().optional().describe('A folder id from folder-list; left out, the parent page’s folder or the shelf’s root.'),
     parentId: z.string().uuid().optional().describe('The page this one is made in; both on one shelf.'),
-    markdown: pageMarkdown.optional().describe(`Its first text, without the title. ${PAGE_BLOCK_SYNTAX}`),
+    markdown: pageMarkdown.optional().describe(`Its first text, without the title; the text a Notion fetch answers goes in unchanged. ${PAGE_BLOCK_SYNTAX}`),
     screeningRelease: z
       .enum(['name'])
       .optional()

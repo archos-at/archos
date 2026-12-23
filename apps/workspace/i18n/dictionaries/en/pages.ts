@@ -143,6 +143,7 @@ export const pages = {
       export: 'In Notion, click ••• at the top right, then “Export”. Choose “Markdown & CSV” as the format and switch on “Include subpages” and “Create folders for subpages”.',
       choose: 'Choose the ZIP file from Notion here, without unpacking it.',
     },
+    onePage: 'Just one page? If your agent, such as Claude, is connected to both Notion and {productName}, send it the link and ask it to move the page over. Only the export brings pictures and files along.',
     choose: 'Choose ZIP file',
     reading: 'Reading the export',
     notFound: '“{name}” holds no pages from Notion. Choose the ZIP file Notion made when you exported.',

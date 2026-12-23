@@ -1,5 +1,5 @@
-import { calloutHead } from './callout-tone'
-import { stretchesOf } from './export-source'
+import { calloutHead } from '@/lib/pages/callout-tone'
+import { stretchesOf } from '@/lib/text/code-fence'
 import { CALLOUT, TOGGLE } from '../../pages/lib/page-elements'
 
 export const SUMMARY_MARK = '\uE000'

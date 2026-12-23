@@ -145,6 +145,7 @@ export const pages: typeof en.pages = {
       export: 'In Notion oben rechts auf ••• und dann auf „Exportieren“ klicken. Als Format „Markdown & CSV“ wählen, „Unterseiten einschließen“ und „Ordner für Unterseiten erstellen“ einschalten.',
       choose: 'Die ZIP-Datei von Notion hier auswählen, ohne sie zu entpacken.',
     },
+    onePage: 'Nur eine Seite? Ist Ihr Agent, etwa Claude, mit Notion und mit {productName} verbunden, schicken Sie ihm den Link und bitten ihn, die Seite zu übernehmen. Bilder und Dateien bringt nur der Export mit.',
     choose: 'ZIP-Datei auswählen',
     reading: 'Der Export wird gelesen',
     notFound: 'In „{name}“ sind keine Seiten aus Notion. Wählen Sie die ZIP-Datei, die Notion beim Exportieren erstellt hat.',
