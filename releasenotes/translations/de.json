@@ -7260,6 +7260,10 @@
     "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
   },
   {
+    "en": "The AI settings say in one plain sentence that AI providers keep nothing of your office's questions, documents and answers. The full detail opens under \"What exactly?\".",
+    "de": "In den KI-Einstellungen steht in einem einfachen Satz, dass KI-Anbieter keine Fragen, Dokumente oder Antworten Ihres Büros speichern. Die vollständigen Details finden Sie unter „Was genau?“"
+  },
+  {
     "en": "The ARCHOS agent can now create tasks, read the office's skills, correct a room outline, add a photo to an issue comment and import an Outlook archive. Each of its changes still arrives as a card you accept.",
     "de": "Der ARCHOS-Agent kann jetzt Aufgaben erstellen, die Skills des Büros lesen, einen Raumumriss korrigieren, einem Issue-Kommentar ein Foto hinzufügen und ein Outlook-Archiv importieren. Jede Änderung erscheint weiterhin als Karte, die Sie annehmen."
   },
