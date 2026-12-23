@@ -122,6 +122,8 @@ export const cad: typeof en.cad = {
   },
   change: {
     writes: 'Ändert: {fields}',
+    shifted: 'um {by} verschoben',
+    carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
     paints: '{fields}: neu {surface}',
     replacesFormula:
       '{count, plural, one {# Wert wird bisher berechnet und steht danach fest.} other {# Werte werden bisher berechnet und stehen danach fest.}}',
@@ -285,13 +287,13 @@ export const cad: typeof en.cad = {
   },
   shown: {
     show: 'Im Modell zeigen',
-    inSpace: 'In Archicad zeigen',
-    end: 'Aufheben',
+    inProgram: 'In Archicad zeigen',
+    end: 'Farben entfernen',
     showing: 'Wird in Archicad gezeigt',
     shown: 'In Archicad hervorgehoben',
     missing: 'Im geöffneten Modell nicht gefunden',
     unseen: 'In Archicad gerade ausgeblendet',
-    clear: 'Hervorhebung aufheben',
+    clear: 'Zeigt den Plan in Archicad wieder wie vorher. Am Modell ändert sich nichts.',
     pressOne: 'Anklicken zeigt eines allein in Archicad',
     byAnswer: '{elements} hervorgehoben',
   },

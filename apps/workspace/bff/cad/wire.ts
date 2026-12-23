@@ -90,6 +90,7 @@ export const cadInstanceSchema = z.object({
   modelRevision: z.string().max(200).nullable(),
   selection: cadSelectionSchema.nullable(),
   waiting: z.enum(CAD_WAITING).nullable().default(null),
+  highlighted: z.boolean().default(false),
   stateHash: projectKey.nullable().default(null),
 })
 export type CadInstanceReport = z.infer<typeof cadInstanceSchema>
@@ -320,6 +321,8 @@ export const cadRehearsalSchema = z.object({
   plan: z.unknown().optional(),
   composites: z.unknown().optional(),
   unlike: z.unknown().optional(),
+  fields: z.unknown().optional(),
+  carried: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000), note: z.string().max(300).nullable().optional() })
@@ -476,6 +479,7 @@ export interface CadModelView {
   cadVersion: string
   warning: string | null
   selection: CadSelection | null
+  highlighted: boolean
   linkedProjectId: string | null
   linkedProjectName: string | null
   linkedModelId: string | null

@@ -93,6 +93,7 @@ class Instance:
     revision_known: bool = False
     restless: Mapping[str, str] = field(default_factory=dict)
     selection: tuple[int, tuple[str, ...]] | None = None
+    highlighted: bool = False
     selection_types: dict[str, int] | None = None
     stories_cache: Cached[tuple[Story, ...]] | None = None
     catalogue_cache: Cached[PropertyCatalogue] | None = None
@@ -216,6 +217,7 @@ class Instance:
             model_revision=f"{self.instance_id[:8]}-{self.revision}" if self.revision_known else None,
             selection=selection and Selection(count=selection[0], guids=list(selection[1]), types=self.selection_types),
             waiting=self.archicad.waiting,
+            highlighted=self.highlighted,
             state_hash=self.copy.hash if self.copy else None,
         )
 

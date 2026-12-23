@@ -7,11 +7,12 @@ const MAX_LAYERS = 60
 const MAX_STORIES_BELOW = 60
 const MAX_OUTLINES = 8
 const MAX_UNLIKE = 5000
+const MAX_FIELDS = 200
+const MAX_CARRIED = 10
 
 const metres = z.number().finite()
 const outline = z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly()
 
-/** A story to draw, in metres, heights above its floor. */
 export const cadPlanSchema = z.object({
   story: z.number().int().nullable(),
   storyName: z.string().max(200).nullable(),
@@ -52,23 +53,37 @@ export const cadCompositesSchema = z
 
 export const compositeLayersSchema = z.record(z.string(), z.array(z.object({ name: z.string(), thickness: z.number() })))
 
+const cadFieldsSchema = z
+  .record(z.string().max(300), z.object({ name: z.string().max(300), measure: z.enum(['length', 'area', 'volume', 'angle']).nullable() }))
+  .refine((fields) => Object.keys(fields).length <= MAX_FIELDS, `At most ${MAX_FIELDS} fields`)
+export type CadFields = z.infer<typeof cadFieldsSchema>
+
+const cadCarriedSchema = z.array(z.object({ type: z.string().max(100), count: z.number().int().positive() })).max(MAX_CARRIED)
+export type CadCarried = z.infer<typeof cadCarriedSchema>
+
 export interface CadPicture {
   plan: CadPlan | null
   /** The wall, slab and roof builds the rows name, by that name. */
   composites: Record<string, CadComposite>
   unlike?: string[]
+  /** What the CAD program itself calls the properties the change writes, and what it measures them in. */
+  fields?: CadFields
+  carried?: CadCarried
 }
 
 const unlikeSchema = z.array(z.string().max(36)).max(MAX_UNLIKE)
 
-export const saysMoreThanItsPlan = ({ composites, unlike }: CadPicture): boolean => Object.keys(composites).length > 0 || Boolean(unlike?.length)
+export const saysMoreThanItsPlan = ({ composites, unlike, carried }: CadPicture): boolean =>
+  Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length)
 
 /** A drawing that cannot be read costs the drawing, never the answer it came with. */
-export function pictureOf({ plan, composites, unlike }: { plan?: unknown; composites?: unknown; unlike?: unknown }): CadPicture | null {
+export function pictureOf({ plan, composites, unlike, fields, carried }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
   const picture = {
     plan: cadPlanSchema.safeParse(plan).data ?? null,
     composites: cadCompositesSchema.safeParse(composites).data ?? {},
     unlike: unlikeSchema.safeParse(unlike).data,
+    fields: cadFieldsSchema.safeParse(fields).data,
+    carried: cadCarriedSchema.safeParse(carried).data,
   }
-  return picture.plan || saysMoreThanItsPlan(picture) ? picture : null
+  return picture.plan || picture.fields || saysMoreThanItsPlan(picture) ? picture : null
 }

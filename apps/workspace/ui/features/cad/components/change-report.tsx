@@ -20,7 +20,7 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { onlyAfter, summarize, withoutFlagsBeside, writtenFields } from '../lib/change-table'
+import { onlyAfter, readable, summarize, writtenFields, writtenRows } from '../lib/change-table'
 import { ShowInModel } from './show-in-model'
 
 const NAMED_CONFLICTS = 4
@@ -63,7 +63,7 @@ export function AppliedReport({
       )}
       {own.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-own-changed">
-          {t('change.ownChanged', { fields: words.adjusted(own) })}
+          {t('change.ownChanged', { fields: words.adjusted(readable(own)) })}
         </FactLine>
       )}
       {unexpected.length > 0 && (
@@ -116,10 +116,13 @@ export function BeforeApplying({
   rows: readonly CadChangeRow[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
   const { zones, takeBack, stays } = decisionOf(change)
   const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
-  const fields = [...new Set(writtenFields(withoutFlagsBeside(rows)).map(words.field))]
+  const written = writtenRows(readable(rows))
+  const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
+  const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
   const surface = words.surfaces(writtenFields(rows)) ? onlyAfter(rows) : null
   return (
@@ -127,13 +130,21 @@ export function BeforeApplying({
       {fields.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
-            ? t('change.writes', { fields: fields.join(', ') })
+            ? t('change.writes', { fields: words.adjusted(written) })
             : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
       {formulas > 0 && (
         <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
           {t('change.replacesFormula', { count: formulas })}
+        </FactLine>
+      )}
+      {carried.length > 0 && (
+        <FactLine icon={Link2} testId="cad-carried">
+          {t('change.carried', {
+            count: carried.reduce((sum, one) => sum + one.count, 0),
+            elements: new Intl.ListFormat(locale).format(carried.map((one) => words.count(one.type, one.count))),
+          })}
         </FactLine>
       )}
       {zones.planned > 0 && (
@@ -240,7 +251,7 @@ function ZonesLeft({ change }: { change: ChangeOnCard }): JSX.Element {
         })}{' '}
         <span className="font-normal">{t('change.zonesLeftDo', { count: zonesLeft.length })}</span>
       </FactLine>
-      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} inSpace />
+      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" />
     </div>
   )
 }
@@ -366,7 +377,7 @@ export function ConflictList({
             {conflict.field && seen !== now && (
               <span className="text-muted-foreground">
                 {': '}
-                {t('change.conflict', { field: words.field(conflict.field), seen, now })}
+                {seen ? t('change.conflict', { field: words.field(conflict.field), seen, now }) : `${words.field(conflict.field)} ${now}`}
               </span>
             )}
           </li>

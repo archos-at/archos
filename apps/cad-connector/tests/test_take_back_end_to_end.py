@@ -19,7 +19,7 @@ NOT_LAST = {"takenBack": False, "why": "not_last", "elements": []}
 def office(shared_office):
     archicad = shared_office.archicad
     before = archicad.elements, archicad.window, archicad.active_story
-    archicad.undo_steps = []
+    archicad.undo_steps, archicad.selection = [], ()
     archicad.person_edits(FIRST_DOOR, height=2.05)
     yield shared_office
     (archicad.elements, archicad.window, archicad.active_story), archicad.undo_steps = before, []
@@ -82,6 +82,14 @@ def test_the_person_sees_what_they_saw_before_it_was_taken_back(office):
     office.archicad.active_story = 2
     assert undone(office, found) == BACK
     assert (office.archicad.window, office.archicad.active_story) == ("FloorPlan", 2)
+
+
+@pytest.mark.parametrize("is_chosen", [False, True])
+def test_what_the_person_had_selected_is_selected_after_it_was_taken_back(office, is_chosen):
+    _, found = applied(office, steps=(widening(1.0),))
+    office.archicad.selection = chosen = (wall_of_the_door(office),) if is_chosen else ()
+    assert undone(office, found) == BACK
+    assert office.archicad.selection == chosen
 
 
 def test_a_way_back_nobody_knows_is_promised_to_nobody_and_offered_as_far_as_it_is_there(office):

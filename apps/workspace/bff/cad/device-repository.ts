@@ -180,8 +180,8 @@ export interface SyncChanges {
   model: boolean
 }
 
-const shown = (row: Pick<CadInstance, 'projectKey' | 'projectName' | 'warning' | 'cadVersion' | 'waiting'>) =>
-  JSON.stringify([row.projectKey, row.projectName, row.warning, row.cadVersion, row.waiting])
+const shown = (row: Pick<CadInstance, 'projectKey' | 'projectName' | 'warning' | 'cadVersion' | 'waiting' | 'highlighted'>) =>
+  JSON.stringify([row.projectKey, row.projectName, row.warning, row.cadVersion, row.waiting, row.highlighted])
 const picked = (selection: CadInstance['selection'] | undefined) => JSON.stringify(selection ? [selection.count, selection.guids] : null)
 
 function differences(before: readonly CadInstance[], reported: readonly CadInstanceReport[], since: Date): SyncChanges {
@@ -226,6 +226,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               modelRevision: instance.modelRevision,
               selection: instance.selection,
               waiting: instance.waiting,
+              highlighted: instance.highlighted,
               stateHash: instance.stateHash,
               lastSeenAt: now,
             }))
@@ -242,6 +243,7 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
               modelRevision: sql`excluded.model_revision`,
               selection: sql`excluded.selection`,
               waiting: sql`excluded.waiting`,
+              highlighted: sql`excluded.highlighted`,
               stateHash: sql`excluded.state_hash`,
               lastSeenAt: sql`excluded.last_seen_at`,
             },

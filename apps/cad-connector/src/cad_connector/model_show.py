@@ -195,6 +195,7 @@ async def _highlight(instance: Instance, colors: dict[str, list[int]]) -> None:
     if colors:
         asked["nonHighlightedColor"] = DIMMED
     _check(await instance.archicad.call("elements_highlight_elements", asked))
+    instance.highlighted = bool(colors)
 
 
 async def _select(instance: Instance, guids: list[str]) -> list[str]:

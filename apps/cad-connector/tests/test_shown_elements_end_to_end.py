@@ -45,6 +45,13 @@ def test_a_floor_plan_turns_to_the_story_of_the_elements(office):
     assert set(office.archicad.highlight.colors) == set(walls)
 
 
+def test_the_model_says_whether_colors_still_lie_over_the_drawing(office):
+    shown(office, of_kind(office, 0))
+    office.workspace.wait_for(lambda request: request.instances and request.instances[0].highlighted)
+    office.workspace.result("show", {"mode": "clear"})
+    office.workspace.wait_for(lambda request: request.instances and not request.instances[0].highlighted)
+
+
 def test_the_picture_has_the_color_of_each_group(office):
     red, green = of_kind(office, 0)
     groups = [{"color": "#d92d20", "guids": [red]}, {"color": "#12b76a", "guids": [green]}]

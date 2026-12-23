@@ -114,6 +114,8 @@ export const cad = {
   },
   change: {
     writes: 'Changes: {fields}',
+    shifted: 'moved by {by}',
+    carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
     paints: '{fields}: now {surface}',
     replacesFormula:
       '{count, plural, one {# value is calculated today and will be fixed.} other {# values are calculated today and will be fixed.}}',
@@ -272,13 +274,13 @@ export const cad = {
   },
   shown: {
     show: 'Show in the model',
-    inSpace: 'Show in Archicad',
-    end: 'Clear',
+    inProgram: 'Show in Archicad',
+    end: 'Remove colours',
     showing: 'Showing in Archicad',
     shown: 'Highlighted in Archicad',
     missing: 'Not found in the open model',
     unseen: 'Hidden in Archicad right now',
-    clear: 'Clear highlight',
+    clear: 'Shows the plan in Archicad as it was before. Nothing in the model changes.',
     pressOne: 'Click one to show it alone in Archicad',
     byAnswer: '{elements} highlighted',
   },

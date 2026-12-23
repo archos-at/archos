@@ -4,7 +4,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector.archicad_port import canonical
-from cad_connector.asked_elements import as_elements
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in, still_open
 from cad_connector.change_stages import Ran, Tried
@@ -12,6 +11,7 @@ from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.element_reads import everything_listed
+from cad_connector.hosted_openings import hosted_openings
 from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
@@ -20,8 +20,6 @@ from cad_connector.wall_sections import section_of
 from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow, Missed, NotConfirmed
 
 log = logging.getLogger(__name__)
-HOSTED = {"Wall": ("Door", "Window"), "Roof": ("Skylight",), "Shell": ("Skylight",)}
-HOSTS_FLAG = {"Door": "hasDoor", "Window": "hasWindow"}
 HIERARCHIES = ("Railing", "CurtainWall", "Stair", "Beam", "Column")
 STAIR_PARTS = ("Riser", "Tread")
 MARKER = "Object"
@@ -84,8 +82,8 @@ class Now:
 async def take_baseline(instance: Instance, plan: Plan) -> Baseline:
     others = await read_details(instance, [guid for guid in plan.elements if guid not in plan.drafts])
     watched = dict(plan.drafts) | _drafts(others)
-    hosted = await _hosted(instance, watched)
-    openings = await read_details(instance, [guid for guid in hosted if guid not in watched])
+    hosted = await hosted_openings(instance, watched)
+    openings = await read_details(instance, [one for some in hosted.values() for one in some if one not in watched])
     watched |= _drafts(openings)
     states = {(one.guid, one.prop.key): one.state for one in plan.changing}
     looks = looks_of({guid: (plan.details | others | openings)[guid] for guid in watched}, states)
@@ -100,29 +98,6 @@ async def take_baseline(instance: Instance, plan: Plan) -> Baseline:
 
 def _drafts(details: dict[str, dict]) -> dict[str, ElementDraft]:
     return {guid: ElementDraft.of(guid, one) for guid, one in details.items() if exists(one)}
-
-
-async def _hosted(instance: Instance, watched: dict[str, ElementDraft]) -> list[str]:
-    found: list[str] = []
-    for host, kinds in HOSTED.items():
-        for kind in kinds:
-            flag = HOSTS_FLAG.get(kind, "")
-            hosts = [guid for guid, one in watched.items() if one.kind == host and one.before.get(flag) is not False]
-            if hosts:
-                asked = {"elements": as_elements(hosts), "connectedElementType": kind}
-                found.extend(await _connected(instance, asked))
-    return found
-
-
-async def _connected(instance: Instance, asked: dict) -> list[str]:
-    try:
-        answer = await instance.archicad.call("elements_get_connected_elements", asked)
-    except CallFailed as error:
-        if error.code not in ("archicad", "refused"):
-            raise
-        return []
-    lists = [one.get("elements", []) for one in answer.get("connectedElements", [])]
-    return [one["elementId"]["guid"].upper() for some in lists for one in some]
 
 
 async def measure(

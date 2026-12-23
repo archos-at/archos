@@ -136,19 +136,34 @@ describe('a change', () => {
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toEqual(['guid-1', 'guid-2', 'guid-3'])
     expect(await screen.findByText('In Archicad hervorgehoben')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Aufheben' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Farben entfernen' }))
     await waitFor(() => expect(vi.mocked(own.show).mock.calls[1][1]).toMatchObject({ mode: 'clear' }))
   })
 
-  it('opens the 3D window for a change with a plan, and says so when nothing of it is visible there', async () => {
+  it('opens the view the card shows, and says so when nothing of it is visible there', async () => {
     const own = client({ show: vi.fn(() => Promise.resolve({ shown: 0, notFound: 0 })) })
     const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
     const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
     draw(<Opened change={change({ picture: { plan, composites: {} } })} />, own)
     expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
-    await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: '3d', zoom: true }))
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: 'plan', zoom: true }))
     expect(await screen.findByText('In Archicad gerade ausgeblendet')).toBeTruthy()
+  })
+
+  it('opens the 3D window from the picture in space, and the floor plan once the person turned to the plan', async () => {
+    const own = client()
+    const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const, base: 0, height: 2.8 }
+    const picture = { plan: { story: 1, storyName: '1. OG', shapes: [wall] }, composites: {} }
+    draw(<Opened change={change({ picture })} />, own)
+    const press = () => fireEvent.click(screen.getByRole('button', { name: /In Archicad zeigen|Farben entfernen/ }))
+    press()
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls.at(-1)?.[1]).toMatchObject({ window: '3d' }))
+    press()
+    fireEvent.click(screen.getByRole('radio', { name: 'Grundriss' }))
+    await screen.findByRole('button', { name: 'In Archicad zeigen' })
+    press()
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls.at(-1)?.[1]).toMatchObject({ window: 'plan' }))
   })
 
   it('takes a wall out and back in on the story in space, and keeps that in the plan', () => {
@@ -502,6 +517,7 @@ describe('the doorway', () => {
     cadVersion: '28',
     warning: null,
     selection: null,
+    highlighted: false,
     linkedProjectId: null,
     linkedProjectName: null,
     linkedModelId: null,
@@ -591,7 +607,7 @@ describe('the elements an answer highlighted', () => {
     const show = vi.fn(() => Promise.resolve({ shown: 57, notFound: 0 }))
     const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Aufheben' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Farben entfernen' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
     fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'highlight', zoom: true, groups: [], again: 'a1' })

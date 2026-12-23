@@ -1,5 +1,4 @@
 import asyncio
-import logging
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -7,13 +6,13 @@ from collections.abc import Callable, Mapping
 from cad_connector.asked_elements import as_elements
 from cad_connector.element_details import exists, read_details
 from cad_connector.instances import BeforeWriting, Instance
+from cad_connector.persons_selection import select_again, selected
 from cad_connector.phases import phase
 from cad_connector.story_plans import named_zones, still_as_before
 from cad_connector.undo_history import History
 from cad_connector.visible_story import StoryView, most_common_story, story_view
 from cad_connector.wire import CallFailed, ZonesInput
 
-log = logging.getLogger(__name__)
 UPDATE = "elements_update_zones"
 UPDATE_SECONDS = 10.0
 LOOK_SECONDS = 0.3
@@ -47,7 +46,7 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
     with phase("view"):
         await view.show(most_common_story(int(one["floorIndex"]) for one in zones.values()))
     with phase("ask"):
-        selected = await _selection(instance)
+        before = await selected(instance)
         asked = await _ask(instance, zones)
     if not asked:
         return zones
@@ -56,11 +55,8 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
     if len(left) == len(asked):
         return zones
     instance.changed()
-    try:
-        with phase("selection"):
-            await _select_again(instance, selected, asked)
-    except CallFailed as error:
-        log.info("The selection was not put back: %s", error.code)
+    with phase("selection"):
+        await select_again(instance, before, but_only_over=asked)
     return {guid: one for guid, one in zones.items() if guid in left or guid not in asked}
 
 
@@ -69,7 +65,7 @@ async def _left_after(instance: Instance, asked: Zones, seconds: float) -> Zones
     ends = time.monotonic() + seconds
     while True:
         await asyncio.sleep(LOOK_SECONDS)
-        done = not await _selection(instance)
+        done = not await selected(instance)
         left = await still_as_before(instance, asked)
         if done or len(left) < len(asked) or time.monotonic() >= ends:
             return left
@@ -98,21 +94,3 @@ async def _refusal(instance: Instance, zones: Zones) -> str | None:
             raise
         return error.message
     return None if result["success"] else result["error"]["message"]
-
-
-async def _selection(instance: Instance) -> list[str]:
-    answer = await instance.archicad.everything("elements_get_selected_elements", None, "elements")
-    return [one["elementId"]["guid"].upper() for one in answer["elements"]]
-
-
-async def _select_again(instance: Instance, before: list[str], zones: Zones) -> None:
-    """Only once the update ran: it works on what is selected then, and on every zone when nothing is."""
-    now = await _selection(instance)
-    if now == before or not zones.keys() >= set(now):
-        return
-    if now:
-        await instance.archicad.call("elements_deselect_all")
-    if before:
-        await instance.archicad.call(
-            "elements_change_selection_of_elements", {"addElementsToSelection": as_elements(before)}
-        )
