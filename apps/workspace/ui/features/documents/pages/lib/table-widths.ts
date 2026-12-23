@@ -10,6 +10,9 @@ const WHOLE = 100
 const NARROWEST = 3
 const NARROWEST_REM = 2.5
 const COLUMN_REM = 6
+const READABLE_REM = 6
+const ROOMY_REM = 9
+const PAGE_REM = 40
 const WIDTHS_ROW = /^[\s>]*\|((?: :?-+:? \|)+)\s*$/
 
 const sum = (values: ColumnWidths): number => values.reduce((total, value) => total + value, 0)
@@ -45,4 +48,9 @@ export function movedBorder(widths: ColumnWidths, column: number, by: number, na
 
 export const percentOf = (widths: ColumnWidths): string[] => widths.map((width) => `${(width / sum(widths)) * WHOLE}%`)
 
-export const roomFor = (widths: ColumnWidths): string => `${Math.max((NARROWEST_REM * sum(widths)) / Math.min(...widths), COLUMN_REM * widths.length)}rem`
+/** Wide enough that words stay whole where the page is narrow, never so wide that a table with one slim column leaves a page at desk width. */
+export function roomFor(widths: ColumnWidths): string {
+  const slimmest = sum(widths) / Math.min(...widths)
+  const readable = Math.min(READABLE_REM * slimmest, ROOMY_REM * widths.length, PAGE_REM)
+  return `${Math.max(readable, NARROWEST_REM * slimmest, COLUMN_REM * widths.length)}rem`
+}

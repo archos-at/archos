@@ -48,4 +48,6 @@ it('keeps the narrowest column readable on a narrow screen', () => {
   expect(percentOf([1, 3])).toEqual(['25%', '75%'])
   expect(roomFor([10, 90])).toBe('25rem')
   expect(roomFor([50, 50])).toBe('12rem')
+  expect(roomFor([32, 16, 25, 27])).toBe('36rem')
+  expect(roomFor([10, 18, 18, 18, 18, 18])).toBe('40rem')
 })
