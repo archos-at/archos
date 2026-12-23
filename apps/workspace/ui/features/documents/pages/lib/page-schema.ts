@@ -43,8 +43,8 @@ export const ToggleSummary = element('toggleSummary', 'div', {}, { content: 'inl
 export const Columns = element('columns', 'div', {}, { content: 'column{2,4}', isolating: true })
 export const Column = element('column', 'div', {}, { content: 'block+', group: '', isolating: true, selectable: false })
 export const OfficeBlock = element('officeBlock', 'div', { kind: '', label: '', attributes: null }, { content: 'block+', isolating: true })
-export const PageCard = element('pageCard', 'div', { href: '', label: '' })
-export const FileCard = element('fileCard', 'div', { href: '', label: '' })
+export const PageCardNode = element('pageCard', 'div', { href: '', label: '' })
+export const FileCardNode = element('fileCard', 'div', { href: '', label: '' })
 export const Contents = element('contents', 'div', {})
 export const OpenPoints = element('openPoints', 'div', { project: '', label: '' })
 export const Source = element('source', 'div', { value: '' })
@@ -107,8 +107,8 @@ export const PAGE_SCHEMA: Extensions = [
   Columns,
   Column,
   OfficeBlock,
-  PageCard,
-  FileCard,
+  PageCardNode,
+  FileCardNode,
   Contents,
   OpenPoints,
   Source,
