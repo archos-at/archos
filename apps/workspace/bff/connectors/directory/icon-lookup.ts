@@ -1,14 +1,17 @@
 import 'server-only'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
-import { ApiError } from '@/lib/api/errors'
+import { ApiError, NotFoundError } from '@/lib/api/errors'
 import { findIcon, type ConnectorIcon, type ServerIdentity } from '../icon'
 import { openOutbound } from '../outbound'
-import { saveDirectoryIcon, type EntryAtDomain } from './repository'
+import { saveDirectoryIcon, selectDirectoryIcon, type EntryAtDomain } from './repository'
 
+const ICON_FRESH_MS = 30 * 24 * 60 * 60 * 1000
 const LOOKUPS_AT_ONCE = 8
 const MAX_WAITING = 64
 
-const underway = new Map<string, Promise<ConnectorIcon | null>>()
+type Picture = Pick<ConnectorIcon, 'image' | 'type'>
+
+const underway = new Map<string, Promise<Picture | null>>()
 const waiting: Array<() => void> = []
 let running = 0
 
@@ -53,12 +56,19 @@ async function lookUp(entry: EntryAtDomain, server: ServerIdentity): Promise<Con
   }
 }
 
-/** Looks for a listed service's picture and keeps the answer. Whoever asks for the same one meanwhile gets that answer. */
-export function lookUpIcon(entry: EntryAtDomain, server: ServerIdentity): Promise<ConnectorIcon | null> {
-  const asked = `${entry.id} ${entry.domain}`
-  const same = underway.get(asked)
+async function readOrLookUp(id: string): Promise<Picture | null> {
+  const known = await selectDirectoryIcon(id)
+  if (!known) throw new NotFoundError('The directory has no such service')
+  const { entry, server, lookedAt, picture } = known
+  if (lookedAt !== null && Date.now() - lookedAt.getTime() < ICON_FRESH_MS) return picture
+  return (await inTurn(() => lookUp(entry, server))) ?? picture
+}
+
+/** A listed service's picture, looked for when nobody has yet. Whoever asks for the same one meanwhile gets that answer. */
+export function directoryIcon(id: string): Promise<Picture | null> {
+  const same = underway.get(id)
   if (same) return same
-  const found = inTurn(() => lookUp(entry, server)).finally(() => underway.delete(asked))
-  underway.set(asked, found)
+  const found = readOrLookUp(id).finally(() => underway.delete(id))
+  underway.set(id, found)
   return found
 }

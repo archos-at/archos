@@ -6,13 +6,12 @@ import { selectConnectorsAt } from '../repository'
 import { requireConnectors } from '../feature'
 import { directoryIconPath } from '../icon-path'
 import { MAX_DIRECTORY_OFFSET, type ConnectorDirectory, type ConnectorDirectoryQuery } from '../wire'
-import { lookUpIcon } from './icon-lookup'
-import { selectBestKnown, selectDirectoryIcon, selectMatching, selectReading, type Page } from './repository'
+import { directoryIcon } from './icon-lookup'
+import { selectBestKnown, selectMatching, selectReading, type Page } from './repository'
 import { wordQueriesOf } from './words'
 
 const DEFAULT_LISTED = 24
 const SEARCHED_FROM_CHARS = 2
-const ICON_FRESH_MS = 30 * 24 * 60 * 60 * 1000
 
 function select(query: string, page: Page) {
   if (query.length < SEARCHED_FROM_CHARS) return selectBestKnown(page)
@@ -46,11 +45,7 @@ export async function searchDirectory(session: AuthorizedSession, query: Connect
 
 export async function getDirectoryIcon(session: AuthorizedSession, id: string): Promise<{ image: Uint8Array; type: string }> {
   requireConnectors(session)
-  const known = await selectDirectoryIcon(id)
-  if (!known) throw new NotFoundError('The directory has no such service')
-  const { entry, server, lookedAt, picture } = known
-  const fresh = lookedAt !== null && Date.now() - lookedAt.getTime() < ICON_FRESH_MS
-  const icon = fresh ? picture : ((await lookUpIcon(entry, server)) ?? picture)
+  const icon = await directoryIcon(id)
   if (!icon) throw new NotFoundError('This service has no icon')
   return { image: Buffer.from(icon.image), type: icon.type }
 }
