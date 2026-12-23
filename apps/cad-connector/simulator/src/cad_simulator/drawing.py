@@ -71,7 +71,7 @@ def drawn_details(archicad: Archicad, given: dict) -> dict:
         details = one.get("details", {})
         if "rawText" in details:
             one["details"] = details | _shown_text(archicad, details)
-        elif one.get("type") == "Dimension":
+        elif details and one.get("type") == "Dimension":
             one["details"] = _dimension_details(details)
     return answer
 
