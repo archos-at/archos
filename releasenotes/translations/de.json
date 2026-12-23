@@ -10132,6 +10132,10 @@
     "de": "Wenn Ihr Login während des Speicherns oder Uploads abläuft, zeigt die Seite jetzt an, dass Sie abgemeldet sind, und öffnet den Login in einem neuen Tab. Ihre Eingaben bleiben erhalten und der Speichervorgang wird abgeschlossen, sobald Sie wieder angemeldet sind."
   },
   {
+    "en": "When {productName} asks you a question, the controls under your answer stand in one row on a phone and no longer spread over three. A single question is passed over with Skip alone.",
+    "de": "Wenn {productName} Ihnen eine Frage stellt, werden die Steuerelemente unter Ihrer Antwort auf dem Smartphone in einer Zeile statt auf drei verteilt angezeigt. Eine einzelne Frage wird nur mit „Skip“ übersprungen."
+  },
+  {
     "en": "When {productName} compares two versions of a drawing, it now names quantities that were added or removed, such as a new door. It used to be able to say that the drawings did not differ.",
     "de": "Wenn {productName} zwei Versionen einer Zeichnung vergleicht, benennt es jetzt hinzugefügte oder entfernte Elemente, etwa eine neue Tür. Zuvor konnte es nur sagen, dass sich die Zeichnungen nicht unterscheiden."
   },
