@@ -146,8 +146,8 @@ export function useModelViewController(options: ModelViewOptions) {
   const storey = view.storey ?? null
   const selectedGlobalId = view.element ?? null
 
-  const version = useStageVersion(modelId, model?.extractedAt ?? null)
-  const { elementsLoading, elementsError, reloadElements, source } = version
+  const version = useStageVersion(modelId, model)
+  const { elementsLoading, elementsError, reloadElements, source, header: drawn, newer, showNewer } = version
   const elementList = version.elements ?? NO_ELEMENTS
   const detail = useBimElementDetail(modelId, selectedGlobalId, version.readAt)
 
@@ -197,6 +197,7 @@ export function useModelViewController(options: ModelViewOptions) {
     sourceUrl: version.sourceUrl,
     newerSourceUrl: version.newerSourceUrl,
     onNewerShown: version.onNewerShown,
+    onNewerFailed: version.onNewerFailed,
     onReload: source.reload,
     elements: elementList,
     highlights,
@@ -288,8 +289,8 @@ export function useModelViewController(options: ModelViewOptions) {
     [measures, ready, viewport.measure]
   )
 
-  const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
-  const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
+  const levels = useMemo(() => stageLevels(drawn?.summary), [drawn?.summary])
+  const cutDefault = viewport.defaultCut(levelElevation(drawn?.summary, storey))
   const section = viewport.section
   const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
@@ -334,6 +335,9 @@ export function useModelViewController(options: ModelViewOptions) {
     elementsLoading || elementsError !== null
       ? 0
       : viewport.highlights.reduce((sum, group) => sum + group.unresolved.length, 0)
+  useEffect(() => {
+    if (unresolvedHighlights > 0 && newer === 'offered') showNewer()
+  }, [unresolvedHighlights, newer, showNewer])
   const cappedHighlights = (view.highlights ?? []).reduce(
     (sum, group) => sum + Math.max(0, (group.total ?? 0) - group.globalIds.length),
     0
@@ -524,7 +528,9 @@ export function useModelViewController(options: ModelViewOptions) {
     copyFailed,
     copyViewLink,
     detail,
-    drawnReadAt: version.readAt,
+    drawn,
+    newer,
+    showNewer,
     elementList,
     elementsError,
     elementsLoading,

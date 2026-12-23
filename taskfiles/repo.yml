@@ -83,10 +83,11 @@ tasks:
       - '{{.RELNOTES}} publish --no-translate'
 
   release:artifacts:present:
-    desc: Build the release-note artifacts only when a checkout lacks them (verify:fast runs it; the UI's types and specs read them)
+    desc: Build the release-note artifacts when a checkout lacks them or has newer notes (verify:fast runs it; the UI's types and specs read them)
     status:
       - test -f apps/workspace/bff/release-notes/release-notes.generated.json
       - test -f apps/website/src/data/changelog.json
+      - test -z "$(find releasenotes -newer apps/workspace/bff/release-notes/release-notes.generated.json -print -quit)"
     cmds:
       - task: release:artifacts
 

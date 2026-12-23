@@ -5,6 +5,7 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentMailOrigins, mailOriginsByVersion } from '@/lib/mail-thread/mail-origins'
 import type { Behind, DocumentVersionView } from './lifecycle-types'
+import { versionsCopiedAt } from './model-facts'
 import { behindOf } from './stale-draft'
 import { versionBytesReadableBy } from './version-content'
 import { latestRoundOf, latestRoundsFor } from './version-repository'
@@ -59,14 +60,17 @@ export async function readerVersionViews(
     rows.map((row) => row.id),
     session.organizationId,
   )
+  const copied = await versionsCopiedAt(session.organizationId, document, rows)
   const numbers = new Map(rows.map((row) => [row.id, row.versionNumber]))
   const numberOf = (versionId: string) => numbers.get(versionId) ?? null
   return rows.map((version) => {
     const mailOrigins = origins.get(version.id)
+    const copiedAt = copied.get(version.id)
     const behind = behindOf(version, document.publishedVersionId, numberOf)
     return {
       ...versionViewOf(version, rounds.get(version.id) ?? null, behind),
       bytesReadable: readable(version),
+      ...(copiedAt ? { copiedAt: copiedAt.toISOString() } : {}),
       ...(mailOrigins ? { mailOrigins } : {}),
     }
   })

@@ -38,10 +38,10 @@ export const cadInstall: typeof en = {
       changing: { label: 'Ändern', text: 'Ein Modell ändert sich nur, wenn die Person davor es bestätigt.' },
       copying: {
         label: 'Kopieren',
-        text: 'Gehört ein Modell zu einem Projekt, kommt von selbst eine Kopie dorthin. Ohne Projekt wird nichts kopiert.',
+        text: 'Gehört ein Modell zu einem Projekt, wird jede neue Fassung von selbst dorthin kopiert. Ohne Projekt wird nichts kopiert.',
         more: 'Was, wann, wer es sieht, wie Sie es abschalten',
       },
-      place: { label: 'Speicherort', text: '{place}. Dort liegen Projekte, Dateien und Kopien.', more: 'Mehr zur Datensicherheit' },
+      place: { label: 'Speicherort', text: '{place}. Dort liegen Projekte und Dateien mit allen Fassungen.', more: 'Mehr zur Datensicherheit' },
       models: {
         label: 'Künstliche Intelligenz',
         text: 'Eine Frage geht mit den nötigen Angaben aus dem Modell an ein Sprachmodell, auch außerhalb der EU.',

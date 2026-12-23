@@ -55,9 +55,9 @@ export function LinkedModelRow({
       data-sharing={shared?.sharing}
     >
       <div className="min-w-48 flex-1">
-        <p className="text-name truncate">{name}</p>
+        <p className="text-name [overflow-wrap:anywhere]">{name}</p>
         <div className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-2">
-          <span className="min-w-0 truncate">{t('office.copies.inProject', { project: model.linkedProjectName ?? '' })}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: model.linkedProjectName ?? '' })}</span>
           <Button
             type="button"
             variant="link"

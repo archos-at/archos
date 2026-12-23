@@ -56,7 +56,7 @@ describe('what the office sends its IT', () => {
 
   it('says before the yes that models are copied, and where to switch that off', () => {
     card(WINDOWS)
-    expect(before()).toContain('kommt von selbst eine Kopie dorthin. Ohne Projekt wird nichts kopiert.')
+    expect(before()).toContain('wird jede neue Fassung von selbst dorthin kopiert. Ohne Projekt wird nichts kopiert.')
     expect(screen.getByRole('link', { name: /wie Sie es abschalten/ }).getAttribute('href')).toBe('/app/organization/cad')
   })
 

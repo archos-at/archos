@@ -117,7 +117,7 @@ describe('a linked model', () => {
       Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
     )
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByText(/Letzte Kopie \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aktuelle Fassung: \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
     const copying = screen.getByRole('switch', { name: '„Haus B neu.pln“ ins Projekt kopieren' })
     expect(copying).toBeChecked()
     fireEvent.click(copying)
@@ -130,17 +130,17 @@ describe('a linked model', () => {
   it('says when copies come and who sees them, and what stays to be seen without', async () => {
     const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ sharing: 'paused' })]))
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/von selbst als Kopie ins Projekt, für alle dort sichtbar/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/von selbst als neue Fassung ins Projekt, für alle dort sichtbar/)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() =>
-      expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Kopie ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
+      expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Fassung ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
     )
   })
 
   it('says who switched it off, so that nobody wonders about a colleague', async () => {
     const switchedOff = { at: new Date().toISOString(), by: 'Bert Zweiter' }
     draw(row, { models: () => Promise.resolve([shared({ sharing: 'paused', switchedOff })]) })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Kopie/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Fassung/)
   })
 
   it('says that the office sees nothing where no copy was made before it was switched off', async () => {
@@ -150,13 +150,13 @@ describe('a linked model', () => {
 
   it('claims to be current only where that was found out', async () => {
     draw(row, { models: () => Promise.resolve([shared({ current: null })]) })
-    expect(await screen.findByText(/Letzte Kopie/)).not.toHaveTextContent('jetzt offen')
+    expect(await screen.findByText(/Aktuelle Fassung/)).not.toHaveTextContent('jetzt offen')
   })
 
   it('asks before it takes the model off its project, and says what stays', async () => {
     draw(row, { models: () => Promise.resolve([shared()]) })
     fireEvent.click(await screen.findByRole('button', { name: 'Falsches Projekt?' }))
-    expect(await screen.findByText(/Kopien, die schon dort liegen, bleiben/)).toBeInTheDocument()
+    expect(await screen.findByText(/Fassungen, die schon dort liegen, bleiben/)).toBeInTheDocument()
     expect(unlink).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Zuordnung aufheben' }))
     await waitFor(() => expect(unlink).toHaveBeenCalledOnce())

@@ -11,7 +11,7 @@ import { InspectorGroup } from '@/components/ui/inspector-group'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatDate } from '@/lib/format'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
 import { distinguishingTailLength } from '@/lib/text/middle-truncate'
 import { cn } from '@/lib/utils'
 import type { RevisionLinks, RevisionHistoryEntry } from '@/lib/documents/revision-links'
@@ -50,7 +50,8 @@ import {
   type VersionRow,
 } from '@/lib/documents/revision-timeline'
 import { requestRevisionLink } from '../lib/revision-request'
-import { changeCaptionFor, keepTogether } from '../lib/revision-rail-copy'
+import { isModelRead } from '../lib/in-flight-wording'
+import { changeCaptionFor, copiedFrom, keepTogether } from '../lib/revision-rail-copy'
 import { rowChange, rowHasContent } from '../lib/revision-row-content'
 import { DocumentArchiveAction } from './document-archive-action'
 import { DocumentReviewControls, type DocumentReviewControlsProps } from './document-review-controls'
@@ -116,6 +117,7 @@ export function DocumentRevisions({
 
   const { listing, loading, failed, pending, reviewers, act, restore } = useDocumentLifecycle({
     documentId: file.id,
+    contentHash: file.contentHash,
     withReviewers: viewer !== undefined,
     client,
     onChanged: onLifecycleChanged,
@@ -236,7 +238,7 @@ export function DocumentRevisions({
     return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
   }
 
-  const newestRead = documentReadFamily(file.status)
+  const newestRead = isModelRead(file.inFlight) ? 'readable' : documentReadFamily(file.status)
   const rows = buildRevisionTimeline({
     versions,
     publishedVersionId: listing?.publishedVersionId ?? null,
@@ -266,11 +268,13 @@ export function DocumentRevisions({
   const actLine = (act: VersionAct): string => {
     const key = act.key === 'uploaded' && file.authoredBy === 'agent' ? 'created' : act.key
     const who = person(act.actor)
+    const time = formatAbsoluteTime(act.when, locale)
+    if (act.key === 'copied') return `${copiedFrom(who, t)} · ${keepTogether(time)}`
     const name =
       who.kind === 'you' ? t('preview.revision.rail.byYou') : who.kind === 'name' ? who.name : t('preview.revision.rail.bySomeone')
     return t('preview.revision.rail.act', {
       act: t(`lifecycle.versions.${key}`),
-      name: keepTogether(`${name} · ${formatDate(act.when, locale)}`),
+      name: keepTogether(`${name} · ${time}`),
     })
   }
   const uploadedOn = (when: string | null): string[] =>
@@ -338,7 +342,7 @@ export function DocumentRevisions({
       <RevisionTimelineRow
         key={row.key}
         label={numberLabel(row.number)}
-        tag={row.newest ? ownTag : null}
+        tag={row.newest && !version.copiedAt ? ownTag : null}
         marker={row.current ? t('preview.revision.current') : null}
         badge={
           !row.newest && NOTABLE_ROW_STATES.has(version.state) ? (

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatMoment, formatShortDay, localCalendarDay } from '@/lib/format'
 import type { SheetRevision } from '@/lib/documents/sheet-revisions-wire'
 import { broughtLine, issuedDay, reviewLine } from '../../lib/sheet-revisions'
 
@@ -104,14 +104,22 @@ function RevisionRow({
   onCompare?: (revision: SheetRevision) => void
 }): JSX.Element {
   const t = useTranslations(filesCopy, 'review.revisions')
+  const { locale } = useLocale()
   const issued = issuedDay(revision)
+  const uploaded = formatMoment(revision.uploadedAt, locale)
   const head = [
-    issued.printed ? t('issued', { day: day(issued.day) }) : t('uploaded', { day: day(issued.day) }),
+    issued.printed ? t('issued', { day: day(issued.day) }) : t('uploaded', { day: uploaded }),
     revision.titleBlock.code ? t('code', { code: revision.titleBlock.code }) : null,
   ].filter(Boolean)
   const review = reviewLine(revision.review)
   const who = [
-    revision.uploadedByName ? t('uploadedBy', { name: revision.uploadedByName }) : null,
+    issued.printed
+      ? revision.uploadedByName
+        ? t('uploadedAtBy', { day: uploaded, name: revision.uploadedByName })
+        : t('uploaded', { day: uploaded })
+      : revision.uploadedByName
+        ? t('uploadedBy', { name: revision.uploadedByName })
+        : null,
     review.kind === 'until'
       ? t('reviewUntil', { day: day(review.day) })
       : review.kind === 'closed'

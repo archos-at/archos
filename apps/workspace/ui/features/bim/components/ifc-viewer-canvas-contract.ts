@@ -20,6 +20,7 @@ export interface IfcViewerCanvasProps {
   sourceUrl: string
   newerSourceUrl?: string | null
   onNewerShown?: () => void
+  onNewerFailed?: () => void
   elements: readonly BimViewerElement[]
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null

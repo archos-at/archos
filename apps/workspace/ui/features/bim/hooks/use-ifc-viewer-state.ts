@@ -15,6 +15,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     sourceUrl,
     newerSourceUrl = null,
     onNewerShown,
+    onNewerFailed,
     elements,
     colorOverrides,
     isolatedExpressIds = null,
@@ -63,6 +64,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   newerSourceUrlRef.current = newerSourceUrl
   const onNewerShownRef = useRef(onNewerShown)
   onNewerShownRef.current = onNewerShown
+  const onNewerFailedRef = useRef(onNewerFailed)
+  onNewerFailedRef.current = onNewerFailed
   const [trueNorth, setTrueNorth] = useState<TrueNorth | null>(null)
   const [axes, setAxes] = useState<readonly AxisLine[]>([])
   const [hovering, setHovering] = useState(false)
@@ -135,6 +138,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     newerSourceUrl,
     newerSourceUrlRef,
     onNewerShownRef,
+    onNewerFailedRef,
     drawnUrlRef,
     drawnVersion,
     setDrawnVersion,

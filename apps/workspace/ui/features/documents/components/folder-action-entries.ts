@@ -16,6 +16,7 @@ export interface FolderActionLabels {
   duplicate?: string
   copyTo?: string
   copyLink?: string
+  linkOpensFor?: string
   openNewTab?: string
 }
 
@@ -113,6 +114,7 @@ export function folderActionEntries({
       type: 'item',
       id: 'copy-link',
       label: labels.copyLink,
+      hint: labels.linkOpensFor,
       icon: Link2,
       onSelect: onCopyLink,
       testId: `folder-action-copy-link-${folder.id}`,

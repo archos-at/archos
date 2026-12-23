@@ -35,10 +35,10 @@ export const cadInstall = {
       changing: { label: 'Changing', text: 'A model only changes when the person in front of it confirms.' },
       copying: {
         label: 'Copying',
-        text: 'When a model belongs to a project, a copy goes there by itself. Without a project nothing is copied.',
+        text: 'When a model belongs to a project, each new version is copied there by itself. Without a project nothing is copied.',
         more: 'What, when, who sees it, how to switch it off',
       },
-      place: { label: 'Where it is kept', text: '{place}. Projects, files and copies are kept there.', more: 'More about data security' },
+      place: { label: 'Where it is kept', text: '{place}. Projects and files with all their versions are kept there.', more: 'More about data security' },
       models: {
         label: 'Artificial intelligence',
         text: 'A question goes to a language model with the details it needs from the model, also outside the EU.',

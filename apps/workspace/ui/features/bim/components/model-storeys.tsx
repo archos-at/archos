@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { storeyKey } from '../lib/model-index'
 import { formatLevelElevation, type StageLevel } from '../lib/stage-model'
 
-const STOREY_WORD = 'h-7 w-full justify-between gap-2 px-2 text-xs pointer-coarse:h-11'
+const STOREY_WORD = 'h-auto min-h-7 w-full justify-between gap-2 px-2 py-1 text-xs whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11'
 const SHOWN = 'bg-accent text-foreground'
 
 /** A plan always shows one storey, so „Alle“ stands only in 3D. */
@@ -48,12 +48,11 @@ export function ModelStoreys({
             key={level.name}
             aria-pressed={pressed}
             disabled={disabled || (plan && level.elevation === null)}
-            title={level.name}
             className={cn('text-muted-foreground', STOREY_WORD, pressed && SHOWN)}
             data-attr="model-storey"
             onClick={() => onSelect(pressed && !plan ? null : level.name)}
           >
-            <span className="truncate">{level.name}</span>
+            <span className="min-w-0 text-left [overflow-wrap:anywhere]">{level.name}</span>
             {level.elevation !== null && (
               <span className="text-muted-foreground shrink-0 tabular-nums">
                 {formatLevelElevation(level.elevation, locale)}
