@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -338,10 +339,15 @@ const pdf = async ({ query, request }) => ({
   stream: await converted('pdf', query.get('name') ?? '', request),
 })
 
-async function picture({ org, params }) {
+const ofTheWorkspace = createRequire(path.resolve(import.meta.dirname, '../../apps/workspace/package.json'))
+
+async function picture({ org, params, query }) {
   const file = fileIn(org, params.id)
   if (kindOf(file) !== 'image') throw notBuilt('drawing a page')
-  return { status: 200, headers: { 'content-type': 'image/jpeg' }, stream: await converted('jpg', '.png', fs.createReadStream(bytesAt(file.id))) }
+  const longSide = Number(query.get('long_side') ?? 1600)
+  const fitted = { width: longSide, height: longSide, fit: 'inside', withoutEnlargement: true }
+  const drawn = await ofTheWorkspace('sharp')(bytesAt(file.id)).flatten({ background: '#fff' }).resize(fitted).jpeg({ quality: 85 }).toBuffer()
+  return { status: 200, headers: { 'content-type': 'image/jpeg' }, stream: Readable.from([drawn]) }
 }
 
 function documentIn(org, id) {
