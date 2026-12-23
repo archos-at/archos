@@ -64,6 +64,30 @@ describe('adding a connector', () => {
     expect(api.addConnector).toHaveBeenCalledWith({ name: 'Notes', url: 'https://notizen.example/mcp', responsibilityConfirmed: true })
   })
 
+  test('stays as it is while the page of the service is on its way', async () => {
+    open()
+    leaveForSignIn.mockReturnValue(new Promise(() => {}))
+    api.signInToConnector.mockResolvedValue({ connector: added, needs: 'browser', signInUrl: 'https://notizen.example/authorize' })
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+    await waitFor(() => expect(leaveForSignIn).toHaveBeenCalled())
+    await userEvent.click(submit())
+
+    expect(api.addConnector).toHaveBeenCalledOnce()
+  })
+
+  test('shows the connector to who is still here or came back instead', async () => {
+    open()
+    leaveForSignIn.mockResolvedValue(undefined)
+    api.signInToConnector.mockResolvedValue({ connector: added, needs: 'browser', signInUrl: 'https://notizen.example/authorize' })
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
+  })
+
   test('is done where the service needs no sign-in', async () => {
     open()
     const ready = { ...added, status: 'signed_in' as const }
@@ -123,6 +147,69 @@ describe('adding a connector', () => {
 
     expect(await screen.findByText(text)).toBeInTheDocument()
     expect(screen.getByLabelText('Address of the MCP server')).toHaveAccessibleDescription(text)
+  })
+
+  test('a refused key is said even where its field was folded away', async () => {
+    open()
+    api.signInToConnector.mockRejectedValue(new ApiRequestError('refused', 409, 'connector-signed-out'))
+    await fill()
+    await userEvent.click(screen.getByTestId('connector-form-advanced'))
+    await userEvent.click(screen.getByLabelText('With an API key'))
+    await userEvent.type(screen.getByLabelText('Your API key'), 'wrong')
+    await accept()
+    await userEvent.click(screen.getByTestId('connector-form-advanced'))
+    await userEvent.click(submit())
+
+    expect(await screen.findByText('The service does not accept this key.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your API key')).toHaveValue('wrong')
+  })
+
+  test('says that there are too many instead of asking to try again', async () => {
+    open()
+    api.addConnector.mockRejectedValue(new ApiRequestError('full', 409, 'connector-limit'))
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    expect(await screen.findByText('No more connectors can be added. Remove one you no longer need first.')).toBeInTheDocument()
+  })
+
+  test('looks again at what is allowed where the office stopped it in the meantime', async () => {
+    open()
+    api.addConnector.mockRejectedValue(new ApiRequestError('forbidden', 403))
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    await waitFor(() => expect(onListChanged).toHaveBeenCalled())
+  })
+})
+
+describe('giving a connector that is there a registered app', () => {
+  const again = { ...CONNECTOR_FIXTURES.notes, status: 'signed_out' as const }
+  const openAgain = async (): Promise<void> => {
+    open({ adding: { isOpen: true, start: 'form', again, attempt: 1, open: vi.fn(), close: vi.fn() }, connectors: [again] })
+    api.addConnector.mockResolvedValue(again)
+    await userEvent.type(screen.getByLabelText('Client ID'), 'app-1')
+    await accept()
+    await userEvent.click(submit())
+  }
+
+  test('adds the app to it at its address, and never takes it away first', async () => {
+    api.signInToConnector.mockResolvedValue({ connector: again, needs: 'none' })
+    await openAgain()
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(again))
+    expect(api.addConnector).toHaveBeenCalledWith({ name: again.name, url: again.url, clientId: 'app-1', responsibilityConfirmed: true })
+    expect(api.removeConnector).not.toHaveBeenCalled()
+  })
+
+  test('keeps it where the service does not answer', async () => {
+    api.signInToConnector.mockRejectedValue(new ApiRequestError('down', 502, 'connector-unreachable'))
+    await openAgain()
+
+    expect(await screen.findByText('No MCP server answers at this address.')).toBeInTheDocument()
+    expect(api.removeConnector).not.toHaveBeenCalled()
   })
 })
 

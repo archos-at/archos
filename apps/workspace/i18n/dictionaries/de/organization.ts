@@ -643,7 +643,7 @@ export const organization: typeof en.organization = {
     description:
       'Mitglieder können Dienste mit einem MCP-Server selbst verbinden. {productName} verwendet sie nur für die Person, die den Konnektor hinzugefügt hat. Sie bestätigt, dass sie dafür verantwortlich ist.',
     label: 'Mitglieder dürfen eigene Konnektoren hinzufügen',
-    hint: 'Ausgeschaltet sind schon hinzugefügte pausiert. Konnektoren, die das Büro für alle hinzufügt, bleiben.',
+    hint: 'Wenn das ausgeschaltet ist, sind schon hinzugefügte Konnektoren pausiert. Konnektoren, die das Büro für alle hinzufügt, bleiben.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     readOnly: 'Nur Organisations-Admins können das ändern.',

@@ -49,13 +49,14 @@ export function ConnectorsWindow(): JSX.Element {
   const picked = all.find((connector) => connector.id === openId) ?? null
   const shown = picked ?? (onePane ? null : (all[0] ?? null))
   const reading = onePane && picked !== null
+  const openFromList = (id: string): void => (onePane && !reading ? router.push(hrefOf(id), { scroll: false }) : select(id))
 
   useEffect(() => {
     if (!list || (!connectedId && !returnedProblem)) return
     const connector = list.connectors.find((one) => one.id === openId)
     if (connectedId && connector) toast.success(t('connected', { name: connector.name }), { id: 'connector-return' })
     if (returnedProblem && connector) setProblem({ id: connector.id, problem: returnedProblem })
-    if (returnedProblem && !connector) toast.error(t('problem.lapsed'), { id: 'connector-return' })
+    if (returnedProblem && !connector) toast.error(t(returnedProblem === 'lapsed' ? 'problem.lapsed' : 'errors.signIn'), { id: 'connector-return' })
     select(connector?.id ?? null)
   }, [list, connectedId, returnedProblem, openId, select, t])
 
@@ -78,7 +79,7 @@ export function ConnectorsWindow(): JSX.Element {
   useEffect(() => {
     if (!loaded) return
     if (readingId) {
-      listIsBehind.current = listIsBehind.current !== null
+      if (!lastRead.current) listIsBehind.current = listIsBehind.current !== null
       if (listIsBehind.current) focusIn('[data-testid="connectors-back"]')
     } else {
       listIsBehind.current = false
@@ -166,13 +167,13 @@ export function ConnectorsWindow(): JSX.Element {
           }}
           onOpenConnector={(id) => {
             closeAdding()
-            select(id)
+            openFromList(id)
           }}
           onListChanged={() => void load()}
           onAdded={(connector) => {
             connectors.put(connector)
             closeAdding()
-            select(connector.id)
+            openFromList(connector.id)
             if (connector.status === 'signed_in') toast.success(t('connected', { name: connector.name }))
           }}
         />

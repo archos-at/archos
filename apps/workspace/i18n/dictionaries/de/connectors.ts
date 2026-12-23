@@ -64,6 +64,8 @@ export const connectors: typeof en.connectors = {
       '{name} nimmt nur eine registrierte App an. Die Administration Ihres Büros muss den Konnektor mit einer Client-ID neu hinzufügen.',
   },
   errors: {
+    signIn: 'Die Anmeldung hat nicht geklappt. Versuchen Sie es noch einmal.',
+    gone: '{name} wurde inzwischen entfernt.',
     disconnect: 'Die Abmeldung hat nicht geklappt. Versuchen Sie es noch einmal.',
     refresh: 'Die Werkzeuge konnten nicht neu geladen werden. Versuchen Sie es noch einmal.',
     remove: 'Der Konnektor konnte nicht entfernt werden. Versuchen Sie es noch einmal.',
@@ -104,9 +106,9 @@ export const connectors: typeof en.connectors = {
     blocked: 'Gesperrt',
     mixed: 'Gemischt',
     label: '{setting}: Einstellung für {tool}',
-    groupLabel: '{setting}: Einstellung für alle {group}',
+    groupLabel: '{setting}: Einstellung für die Gruppe „{group}“',
     hint: {
-      allow: 'Läuft, ohne Sie zu fragen.',
+      allow: 'Läuft, ohne Sie zu fragen. Nur ein Chat, der vertrauliche Unterlagen gelesen hat, fragt trotzdem.',
       approval: 'Fragt Sie vor jeder Verwendung.',
       ask: 'Fragt Sie jedes Mal, auch wo {productName} sonst ohne Nachfrage arbeiten darf.',
       blocked: '{productName} kann es nicht verwenden.',
@@ -173,6 +175,7 @@ export const connectors: typeof en.connectors = {
     urlRefused: 'Diese Adresse lässt sich nicht verwenden. Sie muss mit https:// beginnen und im Internet erreichbar sein.',
     unreachable: 'Unter dieser Adresse antwortet kein MCP-Server.',
     exists: 'Es gibt schon einen Konnektor mit dieser Adresse.',
+    limit: 'Mehr Konnektoren sind nicht möglich. Entfernen Sie zuerst einen, den Sie nicht mehr brauchen.',
     advanced: 'Erweitert',
     signIn: 'So meldet der Dienst Personen an',
     automatic: 'Auf seiner eigenen Seite',

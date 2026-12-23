@@ -61,6 +61,8 @@ export const connectors = {
       '{name} only accepts a registered app. An administrator of your office has to add the connector again with a client ID.',
   },
   errors: {
+    signIn: 'The sign-in did not work. Try again.',
+    gone: '{name} has been removed in the meantime.',
     disconnect: 'You could not be signed out. Try again.',
     refresh: 'The tools could not be reloaded. Try again.',
     remove: 'The connector could not be removed. Try again.',
@@ -101,9 +103,9 @@ export const connectors = {
     blocked: 'Blocked',
     mixed: 'Mixed',
     label: '{setting}: setting for {tool}',
-    groupLabel: '{setting}: setting for all {group}',
+    groupLabel: '{setting}: setting for the group “{group}”',
     hint: {
-      allow: 'Runs without asking you.',
+      allow: 'Runs without asking you. Only a chat that has read confidential sources still asks.',
       approval: 'Asks you before each use.',
       ask: 'Asks you before every use, even where {productName} may otherwise work without asking.',
       blocked: '{productName} cannot use it.',
@@ -170,6 +172,7 @@ export const connectors = {
     urlRefused: 'This address cannot be used. It has to start with https:// and be reachable on the internet.',
     unreachable: 'No MCP server answers at this address.',
     exists: 'There is already a connector with this address.',
+    limit: 'No more connectors can be added. Remove one you no longer need first.',
     advanced: 'Advanced',
     signIn: 'How the service signs people in',
     automatic: 'On its own page',
