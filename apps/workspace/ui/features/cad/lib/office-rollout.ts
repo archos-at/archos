@@ -1,6 +1,7 @@
 import type { Translator } from '@/i18n'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
+import { OFFICE_CAD_PATH } from './office'
 
 export const fileAddress = (system: CadSystem): string => `/api/cad/installer/${system}`
 
@@ -17,7 +18,7 @@ export function silentCommand({ system, fileName }: CadInstaller, origin: string
 }
 
 export const removalCommand = (system: CadSystem): string =>
-  system === 'windows' ? `"%ProgramFiles%\\${PRODUCT_NAME} for Archicad\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
+  system === 'windows' ? `"%ProgramFiles%\\${PRODUCT_NAME} in Archicad\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
 
 /** The whole e-mail to the office's IT: what a technician would otherwise write back to ask. */
 export function rolloutText(installers: readonly CadInstaller[], origin: string, t: Translator): string {
@@ -26,9 +27,9 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
   const listed = (lines: string[]): string => lines.map((line) => `- ${line}`).join('\n')
   return [
     say('title'),
-    ...installers.map((one) => `${say('file', { system: named(one.system), file: one.fileName })}\n${silentCommand(one, origin)}`),
+    ...installers.map((one) => `${say('file', { system: named(one.system), address: one.address })}\n${silentCommand(one, origin)}`),
     `${say('before')}\n${listed([say('versions'), say('rights'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`))])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens')])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens'), say('copies', { address: `${origin}${OFFICE_CAD_PATH}` })])}`,
     `${say('later')}\n${listed([say('update'), ...installers.map(({ system }) => `${say('remove', { system: named(system) })}\n  ${removalCommand(system)}`)])}`,
   ].join('\n\n')
 }

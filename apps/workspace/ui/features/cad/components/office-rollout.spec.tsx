@@ -4,8 +4,8 @@ import { I18nProvider } from '@/i18n'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
 import { OfficeRolloutCard } from './office-rollout'
 
-const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe' }
-const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg' }
+const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null }
+const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null }
 
 const card = (...installers: CadInstaller[]) =>
   render(
@@ -23,6 +23,8 @@ describe('what the office sends its IT', () => {
   it('answers in one text what a technician would ask back', () => {
     card(WINDOWS)
     for (const answer of [
+      'Datei laden von https://files.example.test/setup.exe',
+      `${window.location.origin}/app/organization/cad`,
       `setup.exe /VERYSILENT /WORKSPACE=${window.location.origin}`,
       'Archicad 25 bis 30 ist installiert und geschlossen',
       'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
@@ -30,7 +32,7 @@ describe('what the office sends its IT', () => {
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       'Aktualisieren:',
-      'for Archicad\\remove.exe" /VERYSILENT',
+      'in Archicad\\remove.exe" /VERYSILENT',
     ])
       expect(text()).toContain(answer)
     expect(text()).not.toContain('Mac')
@@ -41,6 +43,13 @@ describe('what the office sends its IT', () => {
     expect(text()).toContain('Die Windows-Datei ist noch nicht signiert')
     expect(text()).not.toContain('Die Mac-Datei ist noch nicht signiert')
     expect(text()).toContain('uninstall.sh')
+  })
+
+  it('says before the yes that models are copied, and where to switch that off', () => {
+    card(WINDOWS)
+    const first = screen.getByTestId('cad-rollout-before')
+    expect(first.textContent).toContain('wird es von selbst dorthin kopiert')
+    expect(screen.getByRole('link', { name: /wie Sie es abschalten/ }).getAttribute('href')).toBe('/app/organization/cad')
   })
 
   it('answers both presses', async () => {

@@ -9,6 +9,8 @@ export interface OfficeComputerView {
   connectedAt: string
   lastSeenAt: string | null
   live: boolean
+  version: string | null
+  newerVersion: string | null
   /** The projects of the models last open on it, as far as the reader may open them. */
   projects: { id: string; name: string }[]
   hiddenProjects: number

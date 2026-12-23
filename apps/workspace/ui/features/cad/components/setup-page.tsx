@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
-import { DEVICES_PATH, type CadOffice } from '../lib/office'
+import { DEVICES_PATH, OFFICE_CAD_PATH, type CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
 import { InstallerOffer } from './installer-offer'
 import { LinkStep } from './link-step'
@@ -59,16 +59,19 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
         <div className="flex flex-col gap-2">
           <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{t('setup.title')}</h1>
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
+          {known?.sharesModels && (
+            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
+              {t('setup.copies')}{' '}
+              <Link href={office.managesOffice ? OFFICE_CAD_PATH : DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-more">
+                {t('setup.copiesMore')}
+              </Link>
+            </p>
+          )}
         </div>
       )}
       {asks && <h1 className="sr-only">{t('setup.title')}</h1>}
       <div data-testid="cad-setup" data-state={getsFile ? 'file' : station.kind} className="flex min-w-0 flex-col gap-5">
         {getsFile && <InstallerOffer installers={installers} />}
-        {getsFile && known.sharesModels && (
-          <p className="text-meta text-muted-foreground text-pretty" data-testid="cad-setup-copies">
-            {t('setup.copies')}
-          </p>
-        )}
         {asks && station.kind === 'several' ? (
           <ModelPicker
             models={station.models}

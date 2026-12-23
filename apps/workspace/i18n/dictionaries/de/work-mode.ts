@@ -10,6 +10,7 @@ export const workMode: typeof en.workMode = {
       hint: 'Was sicher ist und sich zurücknehmen lässt, geschieht gleich. Alles andere fragt weiter.',
     },
   },
+  start: 'Sicheres geschieht gleich und lässt sich zurücknehmen. Alles andere wartet auf Ihr Ja.',
   scope: 'Gilt in allen Ihren Chats.',
   officeOff: 'Ihr Büro hat „Machen und berichten“ ausgeschaltet.',
   saveFailed: 'Das ließ sich nicht speichern. Bitte versuchen Sie es erneut.',

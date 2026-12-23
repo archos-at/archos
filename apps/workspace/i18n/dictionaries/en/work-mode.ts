@@ -8,6 +8,7 @@ export const workMode = {
       hint: 'What is safe and can be taken back happens right away. Everything else still asks.',
     },
   },
+  start: 'Safe work is done right away and can be taken back. Everything else waits for your yes.',
   scope: 'Applies in all your chats.',
   officeOff: 'Your office has “Do it and report” switched off.',
   saveFailed: 'That could not be saved. Please try again.',

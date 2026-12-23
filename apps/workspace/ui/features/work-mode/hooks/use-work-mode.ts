@@ -42,3 +42,5 @@ export function useWorkMode(turnRunning: boolean): { view: WorkModeView | null; 
   }, [])
   return { view, choose }
 }
+
+export const useWorksWithoutAsking = (): boolean => useHeld((held) => held.view?.mode === 'report')

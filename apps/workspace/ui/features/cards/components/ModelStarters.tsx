@@ -8,9 +8,10 @@ import {
   ClipboardCheck,
   DoorOpen,
   Layers,
-  ListChecks,
+  ListOrdered,
   MessageSquare,
   MousePointer2,
+  PaintBucket,
   SquareDashed,
   TextSearch,
   type LucideIcon,
@@ -19,8 +20,10 @@ import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { DOORWAY_PATH, useElementWords, useOpenModel } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
+import { useWorksWithoutAsking } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { workModeCopy } from '@/i18n/namespaces/work-mode'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { OpenModelMarks } from './OpenModelMarks'
@@ -33,8 +36,9 @@ const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
   zone: SquareDashed,
   selection: MousePointer2,
   summary: TextSearch,
-  missing: ListChecks,
+  show: PaintBucket,
   check: ClipboardCheck,
+  change: ListOrdered,
   overview: Layers,
 }
 
@@ -101,8 +105,15 @@ export function ModelStarters({
           )
         })}
       </div>
+      <p className="text-muted-foreground text-center text-xs text-balance"><WhoDecides /></p>
     </div>
   )
+}
+
+function WhoDecides(): string {
+  const cad = useTranslations(cadCopy)
+  const mode = useTranslations(workModeCopy)
+  return useWorksWithoutAsking() ? mode('start') : cad('starters.onlyWithYou')
 }
 
 /** The way back to what the person did last, and out of a project that is not the model's. */

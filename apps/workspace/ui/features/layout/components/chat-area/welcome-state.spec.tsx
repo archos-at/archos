@@ -1,5 +1,6 @@
 import { act, render, screen } from '@/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { OpenSetupsProvider } from '@/components/shell/setup-progress'
 import { useChatStore } from '@/features/chat/store'
 import { markConversationMinted, resetConversationsOnServer } from '@/features/chat/conversation-on-server'
 import { resetTemporarySettling, setConversationTemporary } from '@/features/chat/lib/temporary-conversation'
@@ -10,6 +11,7 @@ const auth = {
   isLoading: false,
   absence: null as null | 'signed-out' | 'without-organization',
 }
+vi.mock('next/navigation', () => ({ usePathname: () => '/app/projects/p-1/chat', useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => auth }))
 
 describe('WelcomeState', () => {
@@ -20,6 +22,18 @@ describe('WelcomeState', () => {
     expect(screen.getByTestId('new-chat-only-you')).toHaveTextContent('Only you see this chat.')
     expect(screen.queryByText(/drafts/i)).not.toBeInTheDocument()
     expect(screen.queryByTestId('inbound-mail-waiting-line')).not.toBeInTheDocument()
+  })
+
+  test('an open setup is offered in the browser and stays out of the way beside a drawing', () => {
+    act(() => useChatStore.setState({ projectId: 'p-1' }))
+    const start = <OpenSetupsProvider value={{ 'p-1': 'questions' }}><WelcomeState isAuthenticated /></OpenSetupsProvider>
+    const { unmount } = render(start)
+    expect(screen.getByTestId('setup-resume-card')).toBeInTheDocument()
+    unmount()
+
+    vi.stubGlobal('CadHost', {})
+    render(start)
+    expect(screen.queryByTestId('setup-resume-card')).not.toBeInTheDocument()
   })
 
   test('while the sign-in is still loading it greets, and never shows a signed-in person the sign-in prompt', () => {
@@ -71,6 +85,7 @@ afterEach(() => {
   act(() => {
     resetConversationsOnServer()
     resetTemporarySettling()
-    useChatStore.setState({ currentConversation: null, conversations: [] })
+    useChatStore.setState({ currentConversation: null, conversations: [], projectId: null })
   })
+  vi.unstubAllGlobals()
 })

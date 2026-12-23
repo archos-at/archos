@@ -27,7 +27,7 @@ function computersLine(computers: NonNullable<CadStanding['computers']>): string
 }
 
 const REMOVING =
-  `- removing it: disconnect the computer at ${CONNECTIONS}; uninstall it with Archicad closed, on Windows under Settings, Apps, "${PRODUCT_NAME} for Archicad", ` +
+  `- removing it: disconnect the computer at ${CONNECTIONS}; uninstall it with Archicad closed, on Windows under Settings, Apps, "${PRODUCT_NAME} in Archicad", ` +
   'on a Mac with `sudo "/Library/Application Support/WorkspacePanel/uninstall.sh"`. Models stay as they are'
 
 const NEVER_BY_ITSELF = '- it never changes a model by itself: every change is shown first and waits for the asker to press yes'

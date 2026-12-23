@@ -107,7 +107,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const computers = await office.listOfficeComputers(ANNA)
     expect(computers.map(({ person }) => person.id).sort()).toEqual([BEN.userId, CLEO.userId])
     expect(computers.find(({ id }) => id === machine.id)).toMatchObject({
-      person: { name: `Name of ${BEN.userId}` }, mine: false, model: 'Lenovo ThinkPad X1', platform: 'windows', name: 'WIN-7RV6V9CBM0T', live: true,
+      person: { name: `Name of ${BEN.userId}` }, mine: false, model: 'Lenovo ThinkPad X1', platform: 'windows', name: 'WIN-7RV6V9CBM0T', live: true, version: expect.stringMatching(/^\d/), newerVersion: null,
       projects: [{ id: projectId, name: 'Lindengasse' }], hiddenProjects: 0,
     })
     expect(JSON.stringify(computers)).not.toContain('credential')

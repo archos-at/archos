@@ -117,7 +117,7 @@ def main() -> None:
     stage(folder, settings, args.panels, args.tapir, args.connector)
     if args.stage_only:
         return
-    title = f"{identity['name']} for Archicad"
+    title = f"{identity['name']} in Archicad"
     write_pages(folder / "resources", identity["name"], title)
     target = args.out / "-".join(marks) / f"workspace-panel-setup-{pins['version']}.pkg"
     target.parent.mkdir(parents=True, exist_ok=True)

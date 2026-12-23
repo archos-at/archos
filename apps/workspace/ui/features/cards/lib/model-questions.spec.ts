@@ -8,8 +8,8 @@ it('asks about the kind of element that is selected, else about the selection, e
   expect(questionsFor(selected(3, { Wall: 2, Door: 1 }))[0]).toBe('selection')
   expect(questionsFor(selected(3, { Morph: 3 }))[0]).toBe('selection')
   expect(questionsFor(selected(120))[0]).toBe('selection')
-  expect(questionsFor(selected(0, {}))).toEqual(['check', 'missing', 'overview'])
-  expect(questionsFor(null)).toEqual(['check', 'missing', 'overview'])
+  expect(questionsFor(selected(0, {}))).toEqual(['show', 'check', 'change'])
+  expect(questionsFor(null)).toEqual(['show', 'check', 'change'])
 })
 
 it('offers no question about every element of a very large selection', () => {

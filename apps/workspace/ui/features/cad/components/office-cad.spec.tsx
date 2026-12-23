@@ -38,7 +38,7 @@ describe('the computers of the office', () => {
     draw(<OfficeComputersCard seesAll client={office} />)
     fireEvent.click(await screen.findByRole('button', { name: /Lenovo ThinkPad X1 Carbon, Jonas Weiß/ }))
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Lenovo ThinkPad X1 Carbon, Jonas Weiß')
+    expect(dialog).toHaveTextContent('Lenovo ThinkPad X1 Carbon · Windows · im Netzwerk „NB-0417“, Jonas Weiß')
     expect(dialog).toHaveTextContent('Was noch wartet, wird nicht ausgeführt.')
     expect(dialog).toHaveTextContent('Die Anmeldung im Browser.')
     expect(within(dialog).getByRole('link', { name: 'Personen & Zugriff' })).toHaveAttribute('href', '/app/organization/access')
@@ -46,6 +46,14 @@ describe('the computers of the office', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Verbindung beenden' }))
     await waitFor(() => expect(office.endComputer).toHaveBeenCalledExactlyOnceWith('computer-2'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('says which version a computer has, and when a newer one is there for it', async () => {
+    draw(<OfficeComputersCard seesAll client={client()} />)
+    const [current, older] = await screen.findAllByTestId('office-computer')
+    expect(current).toHaveTextContent('Version 1.0.0')
+    expect(current).not.toHaveTextContent('verfügbar')
+    expect(older).toHaveTextContent('Version 0.9.2 · neue Version 1.0.0 verfügbar')
   })
 
   it('leads the reader to their own sign-ins when the computer is theirs', async () => {
