@@ -2605,6 +2605,13 @@
       "when": 1797576960000,
       "tag": "0371_cad_office_computers",
       "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797835800000,
+      "tag": "0372_work_mode",
+      "breakpoints": true
     }
   ]
 }

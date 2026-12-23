@@ -295,6 +295,14 @@ const checkedQuotes: Chosen = (body) => {
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
+const officeWorkMode: Chosen = (body) =>
+  typeof body.on === 'boolean' ? { noun: 'settings', rows: [body], columns: [column('safe changes may be done without asking', 'on')] } : null
+
+const workMode: Chosen = (body) =>
+  typeof body.mode === 'string'
+    ? { noun: 'settings', rows: [body], columns: [column('mode'), column('the office allows report', 'allowed')] }
+    : null
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-get': projectRecord,
   'project-overview-get': overview,
@@ -336,6 +344,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'organization-model-sharing-get': modelSharing,
+  'organization-work-mode-get': officeWorkMode,
+  'work-mode-get': workMode,
   'organization-computers-get': connectedComputers,
   'organization-model-copies-get': modelCopies,
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),

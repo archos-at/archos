@@ -10,6 +10,7 @@ export interface AppliedProposal extends OwnShelfRecord {
   readonly session: AuthorizedSession
   readonly projectId?: string | null
   readonly proposalId?: string
+  readonly byMode?: boolean
 }
 
 export function appliesOwnShelf(applied: AppliedProposal): boolean {
@@ -19,7 +20,7 @@ export function appliesOwnShelf(applied: AppliedProposal): boolean {
 
 export function applierOrigin(applied: AppliedProposal): ActingOrigin {
   if (!applied.proposalId) return {}
-  const decisionSource = actingDecision()?.decisionSource
+  const decisionSource = applied.byMode ? ('mode' as const) : actingDecision()?.decisionSource
   return {
     proposalId: applied.proposalId,
     ...(decisionSource ? { decisionSource } : {}),

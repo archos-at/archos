@@ -24,8 +24,10 @@ import { DOORWAY_PATH, useCopyStand, useElementWords, useOpenModel, useShowEleme
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
+import { useWorksWithoutAsking } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { workModeCopy } from '@/i18n/namespaces/work-mode'
 import type { FiledModel } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
@@ -177,9 +179,15 @@ export function ModelStarters({
           <QuestionTile key={kind} icon={ICONS[kind]} short={t(`starters.short.${kind}`)} question={t(`starters.questions.${kind}`, { model: name })} />
         ))}
       </div>
-      <p className="text-muted-foreground text-center text-xs text-balance">{t('starters.onlyWithYou')}</p>
+      <p className="text-muted-foreground text-center text-xs text-balance"><WhoDecides /></p>
     </div>
   )
+}
+
+function WhoDecides(): string {
+  const cad = useTranslations(cadCopy)
+  const mode = useTranslations(workModeCopy)
+  return useWorksWithoutAsking() ? mode('start') : cad('starters.onlyWithYou')
 }
 
 /** The way back to what the person did last, and out of a project that is not the model's. */

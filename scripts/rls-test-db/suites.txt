@@ -15,6 +15,7 @@ run          bff/bim/model-kinds-repository.integration.spec.ts
 run          bff/cad/cad.integration.spec.ts
 run          bff/cad/office-computers.integration.spec.ts
 run          bff/cad/change-approval.integration.spec.ts
+run          bff/cad/change-autonomy.integration.spec.ts
 run          bff/cad/states/states.integration.spec.ts
 run          bff/cad/states/issued-states.integration.spec.ts
 run          bff/documents/model-facts.integration.spec.ts
@@ -79,6 +80,7 @@ run          bff/review-meetings/repository.integration.spec.ts
 run          bff/annotation-photos/repository.integration.spec.ts
 run          bff/guest-review/guest-api.integration.spec.ts
 run          bff/proposals/repository.integration.spec.ts
+run          bff/autonomy/plain.integration.spec.ts
 run          bff/agent-api/operation-proposals.integration.spec.ts
 run          bff/agent-api/read-gate.integration.spec.ts
 run          bff/project-intake/repository.integration.spec.ts

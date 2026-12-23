@@ -1,6 +1,7 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { TakenBack } from '@/lib/autonomy/wire'
 import type { DbExecutor } from '@/lib/db/executor'
 import { cadChanges } from '@/lib/db/schema/cad'
 import { conversations } from '@/lib/db/schema/conversations'
@@ -14,14 +15,15 @@ export type DecidedProposalStatus = (typeof DECIDED_PROPOSAL_STATUSES)[number]
 export interface DecidedProposalRow {
   id: string
   kind: string
-  status: DecidedProposalStatus
+  /** `failed` only where it was carried out without asking and taken back by itself. */
+  status: DecidedProposalStatus | 'failed'
   payload: unknown
   decidedAt: Date
   takenBack: boolean
 }
 
-const isDecidedStatus = (status: string): status is DecidedProposalStatus =>
-  (DECIDED_PROPOSAL_STATUSES as readonly string[]).includes(status)
+const isDecidedStatus = (status: string, takenBack: TakenBack | undefined): status is DecidedProposalRow['status'] =>
+  (DECIDED_PROPOSAL_STATUSES as readonly string[]).includes(status) || (status === 'failed' && takenBack === 'by_mode')
 
 export async function listRecentDecidedProposals(
   projectId: string,
@@ -36,6 +38,7 @@ export async function listRecentDecidedProposals(
       status: proposedChanges.status,
       payload: proposedChanges.payload,
       decidedAt: proposedChanges.decidedAt,
+      facts: proposedChanges.decisionFacts,
     })
     .from(proposedChanges)
     .innerJoin(
@@ -49,7 +52,7 @@ export async function listRecentDecidedProposals(
       and(
         eq(proposedChanges.organizationId, organizationId),
         eq(proposedChanges.projectId, projectId),
-        inArray(proposedChanges.status, [...DECIDED_PROPOSAL_STATUSES]),
+        or(inArray(proposedChanges.status, [...DECIDED_PROPOSAL_STATUSES]), sql`${proposedChanges.decisionFacts}->>'takenBack' = 'by_mode'`),
         isNull(conversations.deletedAt),
         conversationOpenToProjectReaders(),
       ),
@@ -59,7 +62,7 @@ export async function listRecentDecidedProposals(
   const changeIds = rows.flatMap((row) => appliedModelChangeOf(row.kind, row.payload) ?? [])
   const takenBack = await modelChangesTakenBack(projectId, organizationId, changeIds, db)
   return rows.flatMap((row) =>
-    isDecidedStatus(row.status) && row.decidedAt
+    isDecidedStatus(row.status, row.facts?.takenBack) && row.decidedAt
       ? [
           {
             id: String(row.id),
@@ -67,7 +70,7 @@ export async function listRecentDecidedProposals(
             status: row.status,
             payload: row.payload,
             decidedAt: new Date(row.decidedAt),
-            takenBack: takenBack.has(appliedModelChangeOf(row.kind, row.payload) ?? ''),
+            takenBack: Boolean(row.facts?.takenBack) || takenBack.has(appliedModelChangeOf(row.kind, row.payload) ?? ''),
           },
         ]
       : [],

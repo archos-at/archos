@@ -115,6 +115,7 @@ describe('/api/auth/websocket-scope', () => {
     const res = await GET(req)
 
     expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ userId: 'user_1', typedByPerson: true })
     expect(mockResolveConversationContext).toHaveBeenCalledWith(
       session,
       { projectId: 'proj-1', conversationId: undefined, kind: 'chat' },

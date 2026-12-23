@@ -33,9 +33,15 @@ export function requireOwnCard(what: string): void {
 export function callDecisionSource(): PersonDecisionSource | 'agent' {
   const acting = actingDecision()
   if (!acting) return 'app'
+  if (acting.decisionSource === 'mode') return 'agent'
   if (acting.proposalId) return 'app'
   if (acting.decisionSource === 'elicitation' || acting.decisionSource === 'app') return acting.decisionSource
   return 'agent'
+}
+
+/** For what may also run on the person's standing yes, once the platform weighed the facts of this very call. */
+export function requireDecision(what: string): void {
+  if (actingDecision()?.decisionSource !== 'mode') requirePersonDecision(what)
 }
 
 export function requirePersonDecision(what: string): PersonDecisionSource {

@@ -420,7 +420,7 @@ export const cad = {
   sharing: {
     sentence:
       'While the model is open, each change goes to the project as a new version, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
-    sentenceOff: 'Nothing goes to the project. You can still ask, and only what you ask for is changed. You can switch it on later in your profile.',
+    sentenceOff: 'Nothing goes to the project. You can still ask, and only what you confirm, or allow beforehand, is changed. You can switch it on later in your profile.',
     asks:
       'New: while “{model}” is open in Archicad, each new version of it can be copied to the project by itself. All members of the project can then open it.',
     share: 'Copy to the project',
@@ -458,7 +458,7 @@ export const cad = {
     allOfOffice: 'All computers of the office',
     about: {
       title: 'Good to know',
-      model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
+      model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm, or allow beforehand, is changed.' },
       installed: {
         label: 'Installed',
         text: '“{productName} in Archicad” and Tapir, the open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
@@ -573,7 +573,7 @@ export const cad = {
   },
   setup: {
     title: '{productName} in Archicad',
-    lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
+    lead: 'Ask, check and change, right in your open model. Only what you confirm, or allow beforehand, is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
     copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and nothing is copied before that. From then on each new version is copied there by itself in 3D, and everyone in the project can open it.',
     copiesOff: 'You can switch that off for each model, at any time in the files of the project under “Details” or, while it is open in Archicad,',

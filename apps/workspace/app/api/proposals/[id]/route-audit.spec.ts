@@ -189,6 +189,7 @@ describe('the audit trail of a proposal', () => {
           memoryScope: null,
           onBehalfOf: 'user_2',
           messageId: MESSAGE,
+          through: 'person',
         },
       },
     ])

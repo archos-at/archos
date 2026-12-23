@@ -19,6 +19,7 @@ export const PROPOSAL_DECISION_OPERATIONS: ReadonlySet<string> = new Set([
   'proposal-apply',
   'proposal-dismiss',
   'agent-change-undo',
+  'proposal-take-back',
 ])
 
 export const PROPOSAL_DECISION_REFUSAL =
@@ -77,18 +78,24 @@ export async function dismissOperation(payload: OperationPayload, session: Autho
   await findOperation(payload.operation)?.onDismissed?.(session, payload.input)
 }
 
-const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
+export const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
   op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
 
 const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
 
-export async function applyOperation(
-  payload: OperationPayload,
-  context: AppliedProposal & { without?: readonly string[] }
-): Promise<ProposedChangeResult[]> {
+export interface OperationRun {
+  results: ProposedChangeResult[]
+  answer?: OperationResult
+}
+
+export async function applyOperation(payload: OperationPayload, context: AppliedProposal & { without?: readonly string[] }): Promise<ProposedChangeResult[]> {
+  return (await runProposedOperation(payload, context)).results
+}
+
+export async function runProposedOperation(payload: OperationPayload, context: AppliedProposal & { without?: readonly string[] }): Promise<OperationRun> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
-  if ('reason' in found) return failed(label, found.reason)
+  if ('reason' in found) return { results: failed(label, found.reason) }
   try {
     const proposed = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
     const input = found.op.takesWithout ? { ...proposed, body: { without: context.without ?? [] } } : proposed
@@ -96,9 +103,9 @@ export async function applyOperation(
     const end = endOf(found.op, result)
     if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
     const answer = found.op.keepsAnswerOnProposal && isRecord(result.body) ? { answer: result.body } : {}
-    return end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason)
+    return { results: end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason), answer: result }
   } catch (error) {
-    if (error instanceof OperationInputError) return failed(label, error.message)
+    if (error instanceof OperationInputError) return { results: failed(label, error.message) }
     throw error
   }
 }

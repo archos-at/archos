@@ -1,15 +1,19 @@
-import { fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { readWorkMode } from '@/adapters/api/work-mode-client'
 import { fakeCadClient, PROJECT_ID, sceneNamed, type SceneName } from '@/app/dev/_fixtures/cad'
 import { useSceneHost } from '@/app/dev/_fixtures/cad-host'
 import { useChatStore } from '@/features/chat/store'
+import { lookAgain } from '@/features/work-mode/hooks/use-work-mode'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { render, screen } from '@/test-utils'
 import { CadClientProvider, OpenModelProvider, type CadClient } from '@/features/cad'
 import type { FiledModel } from '@/lib/cad/states/state-wire'
 import { ColoursInProgram, FiledModelStarters, ModelStart, ModelStarters } from './ModelStarters'
+
+vi.mock('@/adapters/api/work-mode-client', () => ({ readWorkMode: vi.fn(), saveWorkMode: vi.fn() }))
 
 const send = vi.fn()
 beforeEach(() => {
@@ -29,6 +33,14 @@ test('starts with one thing to see, one to check and one to change, and says who
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: null }} />)
   expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Colour walls', 'Check model', 'Number doors'])
   expect(screen.getByText('Only what you confirm is changed.')).toBeTruthy()
+})
+
+test('says what happens right away to a person who has safe work done without asking', async () => {
+  vi.mocked(readWorkMode).mockResolvedValue({ mode: 'report', allowed: true })
+  act(lookAgain)
+  render(<ModelStarters model={{ projectName: 'Lindengasse', selection: null }} />)
+  expect(await screen.findByText(/Safe work is done right away/)).toBeTruthy()
+  expect(screen.queryByText('Only what you confirm is changed.')).toBeNull()
 })
 
 test('says what is selected and starts with it', () => {

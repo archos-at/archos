@@ -29,6 +29,8 @@ export interface RequestContextInput {
   contextTransport?: 'bff'
   requester?: RequestPerson | null
   contextKind?: SignedContextKind | null
+  /** The person sent this turn from the app themselves. Absent where an outside agent, a mark or a schedule started it in their name. */
+  typedByPerson?: true
 }
 
 export const SIGNED_CONTEXT_KINDS = ['run', 'headless', 'external'] as const
@@ -188,6 +190,9 @@ export function buildRequestContextEnvelopePayload(input: RequestContextInput): 
   if (input.contextKind) {
     payload.contextKind = input.contextKind
   }
+  if (input.typedByPerson) {
+    payload.typedByPerson = true
+  }
 
   return payload
 }
@@ -240,6 +245,7 @@ export interface VerifiedRequestContext {
   issuedAt: number
   collectionScope: readonly string[]
   contextKind: EnvelopeContextKind
+  typedByPerson?: true
 }
 
 function scopeNames(raw: unknown): string[] {
@@ -301,6 +307,7 @@ export function verifyRequestContextEnvelope(
     issuedAt,
     collectionScope: scopeNames(fields.collectionScope),
     contextKind,
+    ...(fields.typedByPerson === true && contextKind === 'chat' ? { typedByPerson: true as const } : {}),
   }
 }
 

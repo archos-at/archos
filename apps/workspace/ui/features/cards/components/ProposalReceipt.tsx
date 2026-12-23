@@ -3,6 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
+import { AskedBecause } from '@/features/work-mode'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
@@ -132,6 +133,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       {eyebrow}
       {title && <p className="text-foreground text-sm font-medium">{title}</p>}
       {open}
+      <AskedBecause decision={proposal?.decision} />
 
       {/* Why there is nothing to press, stated where the buttons would be:
           the object could not be read, or the server says this reader may not

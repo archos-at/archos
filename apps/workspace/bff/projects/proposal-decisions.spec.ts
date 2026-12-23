@@ -241,6 +241,14 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     expect(block).toContain('[accepted | files | 2026-09-02] "Rename (a.pdf → b.pdf) (partially applied)"')
   })
 
+  it('says so when something done without asking was taken back by itself', async () => {
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([
+      row({ kind: 'operation', status: 'failed', payload: { summary: 'Neuer Aufbau' }, takenBack: true }),
+    ])
+    const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
+    expect(block).toContain('"Neuer Aufbau (done without asking, came out otherwise, taken back by itself)"')
+  })
+
   it('says so when an accepted change was taken back since', async () => {
     vi.mocked(listRecentDecidedProposals).mockResolvedValue([
       row({ kind: 'operation', payload: { summary: 'Neuer Aufbau' }, takenBack: true }),

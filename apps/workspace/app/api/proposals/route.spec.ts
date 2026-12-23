@@ -163,6 +163,8 @@ const row = (id: string, extra: Partial<ProposedChangeRow> = {}): ProposedChange
   applyingSince: null,
   originTraceId: 'trace-filing',
   ownShelfOf: null,
+  decisionSource: null,
+  decisionFacts: null,
   ...extra,
 })
 

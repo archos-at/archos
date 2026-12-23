@@ -892,6 +892,155 @@
             "canOnlyDismiss": {
               "const": true
             },
+            "decision": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "through": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "always_asks",
+                              "deletes_elements",
+                              "not_rehearsed",
+                              "overwrites_formulas",
+                              "no_way_back",
+                              "outdated",
+                              "comes_back",
+                              "changes_readers",
+                              "changes_for_office",
+                              "renames_on_clash",
+                              "could_not_run",
+                              "not_established"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "measured": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "as_announced",
+                            "otherwise",
+                            "unknown",
+                            "nothing_changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "differs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "not_confirmed",
+                              "touched_more",
+                              "no_way_back",
+                              "not_as_asked"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "takenBack": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "by_mode",
+                            "by_person"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canTakeBack": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "through",
+                    "running",
+                    "asks",
+                    "measured",
+                    "differs",
+                    "takenBack",
+                    "canTakeBack"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "file_operation"
             },
@@ -1274,6 +1423,155 @@
             "canOnlyDismiss": {
               "const": true
             },
+            "decision": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "through": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "always_asks",
+                              "deletes_elements",
+                              "not_rehearsed",
+                              "overwrites_formulas",
+                              "no_way_back",
+                              "outdated",
+                              "comes_back",
+                              "changes_readers",
+                              "changes_for_office",
+                              "renames_on_clash",
+                              "could_not_run",
+                              "not_established"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "measured": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "as_announced",
+                            "otherwise",
+                            "unknown",
+                            "nothing_changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "differs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "not_confirmed",
+                              "touched_more",
+                              "no_way_back",
+                              "not_as_asked"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "takenBack": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "by_mode",
+                            "by_person"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canTakeBack": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "through",
+                    "running",
+                    "asks",
+                    "measured",
+                    "differs",
+                    "takenBack",
+                    "canTakeBack"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "memory"
             },
@@ -1517,6 +1815,155 @@
             "canOnlyDismiss": {
               "const": true
             },
+            "decision": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "through": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "always_asks",
+                              "deletes_elements",
+                              "not_rehearsed",
+                              "overwrites_formulas",
+                              "no_way_back",
+                              "outdated",
+                              "comes_back",
+                              "changes_readers",
+                              "changes_for_office",
+                              "renames_on_clash",
+                              "could_not_run",
+                              "not_established"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "measured": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "as_announced",
+                            "otherwise",
+                            "unknown",
+                            "nothing_changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "differs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "not_confirmed",
+                              "touched_more",
+                              "no_way_back",
+                              "not_as_asked"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "takenBack": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "by_mode",
+                            "by_person"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canTakeBack": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "through",
+                    "running",
+                    "asks",
+                    "measured",
+                    "differs",
+                    "takenBack",
+                    "canTakeBack"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "project_profile"
             },
@@ -1746,6 +2193,155 @@
             },
             "canOnlyDismiss": {
               "const": true
+            },
+            "decision": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "through": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "always_asks",
+                              "deletes_elements",
+                              "not_rehearsed",
+                              "overwrites_formulas",
+                              "no_way_back",
+                              "outdated",
+                              "comes_back",
+                              "changes_readers",
+                              "changes_for_office",
+                              "renames_on_clash",
+                              "could_not_run",
+                              "not_established"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "measured": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "as_announced",
+                            "otherwise",
+                            "unknown",
+                            "nothing_changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "differs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "not_confirmed",
+                              "touched_more",
+                              "no_way_back",
+                              "not_as_asked"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "takenBack": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "by_mode",
+                            "by_person"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canTakeBack": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "through",
+                    "running",
+                    "asks",
+                    "measured",
+                    "differs",
+                    "takenBack",
+                    "canTakeBack"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "kind": {
               "const": "operation"
@@ -2000,6 +2596,155 @@
             "canOnlyDismiss": {
               "const": true
             },
+            "decision": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "through": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "asks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "always_asks",
+                              "deletes_elements",
+                              "not_rehearsed",
+                              "overwrites_formulas",
+                              "no_way_back",
+                              "outdated",
+                              "comes_back",
+                              "changes_readers",
+                              "changes_for_office",
+                              "renames_on_clash",
+                              "could_not_run",
+                              "not_established"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "measured": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "as_announced",
+                            "otherwise",
+                            "unknown",
+                            "nothing_changed"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "differs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "not_confirmed",
+                              "touched_more",
+                              "no_way_back",
+                              "not_as_asked"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "type": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code"
+                        ]
+                      }
+                    },
+                    "takenBack": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "by_mode",
+                            "by_person"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canTakeBack": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "through",
+                    "running",
+                    "asks",
+                    "measured",
+                    "differs",
+                    "takenBack",
+                    "canTakeBack"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "kind": {
               "const": "office_shelf_norm"
             },
@@ -2253,6 +2998,155 @@
                 },
                 "canOnlyDismiss": {
                   "const": true
+                },
+                "decision": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "through": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "asks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "always_asks",
+                                  "deletes_elements",
+                                  "not_rehearsed",
+                                  "overwrites_formulas",
+                                  "no_way_back",
+                                  "outdated",
+                                  "comes_back",
+                                  "changes_readers",
+                                  "changes_for_office",
+                                  "renames_on_clash",
+                                  "could_not_run",
+                                  "not_established"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "measured": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "as_announced",
+                                "otherwise",
+                                "unknown",
+                                "nothing_changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "differs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_confirmed",
+                                  "touched_more",
+                                  "no_way_back",
+                                  "not_as_asked"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "takenBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "by_mode",
+                                "by_person"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canTakeBack": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "through",
+                        "running",
+                        "asks",
+                        "measured",
+                        "differs",
+                        "takenBack",
+                        "canTakeBack"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "kind": {
                   "const": "file_operation"
@@ -2636,6 +3530,155 @@
                 "canOnlyDismiss": {
                   "const": true
                 },
+                "decision": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "through": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "asks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "always_asks",
+                                  "deletes_elements",
+                                  "not_rehearsed",
+                                  "overwrites_formulas",
+                                  "no_way_back",
+                                  "outdated",
+                                  "comes_back",
+                                  "changes_readers",
+                                  "changes_for_office",
+                                  "renames_on_clash",
+                                  "could_not_run",
+                                  "not_established"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "measured": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "as_announced",
+                                "otherwise",
+                                "unknown",
+                                "nothing_changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "differs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_confirmed",
+                                  "touched_more",
+                                  "no_way_back",
+                                  "not_as_asked"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "takenBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "by_mode",
+                                "by_person"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canTakeBack": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "through",
+                        "running",
+                        "asks",
+                        "measured",
+                        "differs",
+                        "takenBack",
+                        "canTakeBack"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "kind": {
                   "const": "memory"
                 },
@@ -2879,6 +3922,155 @@
                 "canOnlyDismiss": {
                   "const": true
                 },
+                "decision": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "through": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "asks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "always_asks",
+                                  "deletes_elements",
+                                  "not_rehearsed",
+                                  "overwrites_formulas",
+                                  "no_way_back",
+                                  "outdated",
+                                  "comes_back",
+                                  "changes_readers",
+                                  "changes_for_office",
+                                  "renames_on_clash",
+                                  "could_not_run",
+                                  "not_established"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "measured": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "as_announced",
+                                "otherwise",
+                                "unknown",
+                                "nothing_changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "differs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_confirmed",
+                                  "touched_more",
+                                  "no_way_back",
+                                  "not_as_asked"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "takenBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "by_mode",
+                                "by_person"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canTakeBack": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "through",
+                        "running",
+                        "asks",
+                        "measured",
+                        "differs",
+                        "takenBack",
+                        "canTakeBack"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "kind": {
                   "const": "project_profile"
                 },
@@ -3108,6 +4300,155 @@
                 },
                 "canOnlyDismiss": {
                   "const": true
+                },
+                "decision": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "through": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "asks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "always_asks",
+                                  "deletes_elements",
+                                  "not_rehearsed",
+                                  "overwrites_formulas",
+                                  "no_way_back",
+                                  "outdated",
+                                  "comes_back",
+                                  "changes_readers",
+                                  "changes_for_office",
+                                  "renames_on_clash",
+                                  "could_not_run",
+                                  "not_established"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "measured": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "as_announced",
+                                "otherwise",
+                                "unknown",
+                                "nothing_changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "differs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_confirmed",
+                                  "touched_more",
+                                  "no_way_back",
+                                  "not_as_asked"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "takenBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "by_mode",
+                                "by_person"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canTakeBack": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "through",
+                        "running",
+                        "asks",
+                        "measured",
+                        "differs",
+                        "takenBack",
+                        "canTakeBack"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "kind": {
                   "const": "operation"
@@ -3361,6 +4702,155 @@
                 },
                 "canOnlyDismiss": {
                   "const": true
+                },
+                "decision": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "through": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "running": {
+                          "type": "boolean"
+                        },
+                        "asks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "always_asks",
+                                  "deletes_elements",
+                                  "not_rehearsed",
+                                  "overwrites_formulas",
+                                  "no_way_back",
+                                  "outdated",
+                                  "comes_back",
+                                  "changes_readers",
+                                  "changes_for_office",
+                                  "renames_on_clash",
+                                  "could_not_run",
+                                  "not_established"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "measured": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "as_announced",
+                                "otherwise",
+                                "unknown",
+                                "nothing_changed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "differs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "not_confirmed",
+                                  "touched_more",
+                                  "no_way_back",
+                                  "not_as_asked"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "takenBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "by_mode",
+                                "by_person"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "canTakeBack": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "through",
+                        "running",
+                        "asks",
+                        "measured",
+                        "differs",
+                        "takenBack",
+                        "canTakeBack"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "kind": {
                   "const": "office_shelf_norm"

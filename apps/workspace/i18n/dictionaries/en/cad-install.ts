@@ -49,7 +49,7 @@ export const cadInstall = {
       computer: {
         name: 'On the computers in the office',
         stays: 'The Archicad file stays here.',
-        changes: 'It only changes when the person in front of it confirms. In Archicad, that can be undone like any other change.',
+        changes: '{productName} asks the person in front of it before changing it. Only whoever chooses “Do it and report” has safe work done without asking. You switch that off for everyone in the settings. Every change can be undone in Archicad.',
       },
       workspace: {
         name: 'At {productName}, in {place}',

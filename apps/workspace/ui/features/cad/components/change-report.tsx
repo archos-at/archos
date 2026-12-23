@@ -36,17 +36,32 @@ export function AppliedReport({
   change: ChangeOnCard
   onChanged?: () => void | Promise<void>
 }): JSX.Element | null {
+  const { revertible, revertedBy } = decisionOf(change)
+  const takingBack = useTakingBack(change)
+  if (revertedBy) return <AppliedFacts change={change} />
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <AppliedFacts change={change} />
+      {(revertible || takingBack) && onChanged ? (
+        <TakeBackButton change={change} onChanged={onChanged} />
+      ) : (
+        <UndoStep change={change} />
+      )}
+    </div>
+  )
+}
+
+export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { revertible, revertedBy, stays } = decisionOf(change)
+  const { revertedBy, stays } = decisionOf(change)
   const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
   const missed = change.outcome?.missed ?? []
   const unverified = (change.outcome?.unverified ?? 0) - missed.length
   const followedWords = useFollowedWords(followed)
-  const takingBack = useTakingBack(change)
   if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col items-start gap-2 empty:hidden">
       <NotDone missed={missed} />
       {unverified > 0 && (
         <FactLine icon={AlertTriangle} tone="warning">
@@ -74,11 +89,6 @@ export function AppliedReport({
         </FactLine>
       )}
       <AppliedZones change={change} />
-      {(revertible || takingBack) && onChanged ? (
-        <TakeBackButton change={change} working={takingBack} onChanged={onChanged} />
-      ) : (
-        <UndoStep change={change} />
-      )}
     </div>
   )
 }
@@ -273,16 +283,15 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 
-function TakeBackButton({
+export function TakeBackButton({
   change,
-  working,
   onChanged,
 }: {
   change: ChangeOnCard
-  working: boolean
   onChanged: () => void | Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const working = useTakingBack(change)
   const { problem, refused, run } = useTakeBack(change, onChanged)
   return (
     <>
@@ -302,7 +311,7 @@ function TakeBackButton({
           working={t('change.takingBack')}
         />
       </Button>
-      <div role="status" className="flex flex-col gap-1 empty:hidden">
+      <div role="status" className="flex basis-full flex-col gap-1 empty:hidden">
         {refused && (
           <>
             <p className="text-sm">{t('change.notTakenBack')}</p>

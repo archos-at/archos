@@ -53,6 +53,7 @@ import { savedSearchOperations } from './saved-searches'
 import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
+import { workModeOperations } from './work-mode'
 
 export type OperationName = (
   | typeof projectsOperations
@@ -95,6 +96,7 @@ export type OperationName = (
   | typeof platformKnowledgeOperations
   | typeof platformSkillOperations
   | typeof platformSourceOperations
+  | typeof workModeOperations
 )[number]['name']
 
 const unordered: readonly AgentOperation[] = [
@@ -138,6 +140,7 @@ const unordered: readonly AgentOperation[] = [
   ...platformKnowledgeOperations,
   ...platformSkillOperations,
   ...platformSourceOperations,
+  ...workModeOperations,
 ]
 
 export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(

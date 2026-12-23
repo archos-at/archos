@@ -7,6 +7,7 @@ import {
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
+  toldByItsChange,
 } from './workspace-block'
 
 const facts = (overrides: Partial<WorkspaceFacts> = {}): WorkspaceFacts => ({
@@ -53,6 +54,16 @@ describe('renderWorkspaceBlock', () => {
     expect(block).toContain('- c · applied · memory: remember: Statik macht Büro Leitner')
   })
 
+  it('says what was taken back, by itself or by the person, and never what it had made', () => {
+    const made = { kind: 'operation', summary: 'Create a folder (name: Fotos)', outcome: 'created f1' } as const
+    const block = renderWorkspaceBlock(
+      facts({ proposals: [{ ...made, id: 'a', status: 'failed', takenBack: 'by_mode' }, { ...made, id: 'b', status: 'applied', takenBack: 'by_person' }] })
+    )
+    expect(block).toContain('- a · carried out without asking, came out otherwise than announced, and TAKEN BACK by itself · operation: Create a folder')
+    expect(block).toContain('- b · applied, then TAKEN BACK by the person · operation: Create a folder')
+    expect(block).not.toContain('created f1')
+  })
+
   it('says what became of the model changes of this conversation', () => {
     const block = renderWorkspaceBlock(facts({ modelChanges: ['c1 · "Wände höher" · NOT applied: dismissed by the person'] }))
     expect(block).toContain('this is what happened, whatever was said earlier):\n- c1 · "Wände höher" · NOT applied: dismissed by the person')
@@ -63,6 +74,13 @@ describe('renderWorkspaceBlock', () => {
     const payload = { operation: 'cad-change-apply', input: { params: { id: 'p1', changeId: 'c1' } } }
     expect(appliedModelChangeOf('operation', payload)).toBe('c1')
     expect(appliedModelChangeOf('operation', { ...payload, operation: 'project-rename' })).toBeNull()
+  })
+
+  it('tells a model change once, and a second time only where it was taken back by itself', () => {
+    const row = { kind: 'operation', payload: { operation: 'cad-change-apply', input: { params: { id: 'p1', changeId: 'c1' } } } } as const
+    expect(toldByItsChange(row, new Set(['c1']))).toBe(true)
+    expect(toldByItsChange(row, new Set(['c2']))).toBe(false)
+    expect(toldByItsChange({ ...row, decisionFacts: { asks: [], takenBack: 'by_mode' } }, new Set(['c1']))).toBe(false)
   })
 
   it('puts the office conventions last, and is unchanged without them', () => {

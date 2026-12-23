@@ -80,13 +80,13 @@ export function AddresseeIndicator({
           data-attr="mention-someone-open"
           title={t('mentions.addressee.mentionSomeone')}
           onClick={onMentionSomeone}
-          className="text-muted-foreground -ml-2 shrink-0 gap-1 rounded-control px-2 text-xs font-medium"
+          className="text-muted-foreground -ml-2 shrink-0 gap-1 rounded-control @max-[20.5rem]:pointer-coarse:hidden px-2 text-xs font-medium"
         >
           <AtSign className="size-3.5 shrink-0" aria-hidden />
-          {/* Folds to the `@` where the composer card is under 28rem (a phone), so
-              the offer shares the row with the actions; the name stays for the
-              screen reader, and the title for a pointer. */}
-          <span className="sr-only @md:not-sr-only">{t('mentions.addressee.mentionSomeone')}</span>
+          {/* Folds to the `@` where the composer card is under 42rem, so the
+              offer shares the row with the work mode and the actions; the name
+              stays for the screen reader, and the title for a pointer. */}
+          <span className="sr-only @2xl:not-sr-only">{t('mentions.addressee.mentionSomeone')}</span>
         </Button>
       )}
     </p>

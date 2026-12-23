@@ -433,7 +433,7 @@ export const cad: typeof en.cad = {
   sharing: {
     sentence:
       'Solange das Modell offen ist, kommt jede Änderung als neue Fassung ins Projekt, auch von ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
-    sentenceOff: 'Ins Projekt kommt nichts. Fragen können Sie trotzdem, und geändert wird nur auf Ihren Wunsch. Einschalten können Sie es später in Ihrem Profil.',
+    sentenceOff: 'Ins Projekt kommt nichts. Fragen können Sie trotzdem, und geändert wird nur, was Sie bestätigen oder vorab erlauben. Einschalten können Sie es später in Ihrem Profil.',
     asks:
       'Neu: Solange „{model}“ in Archicad offen ist, kann jede neue Fassung davon von selbst ins Projekt kopiert werden. Alle Mitglieder des Projekts können sie dann öffnen.',
     share: 'Ins Projekt kopieren',
@@ -471,7 +471,7 @@ export const cad: typeof en.cad = {
     allOfOffice: 'Alle Rechner des Büros',
     about: {
       title: 'Gut zu wissen',
-      model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen.' },
+      model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen oder vorab erlauben.' },
       installed: {
         label: 'Installiert',
         text: '„{productName} in Archicad“ und Tapir, die quelloffene Erweiterung, über die {productName} mit Archicad spricht. Daher stehen in Archicad die Menüs „{productName}“ und „Tapir“.',
@@ -589,7 +589,7 @@ export const cad: typeof en.cad = {
   },
   setup: {
     title: '{productName} in Archicad',
-    lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
+    lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen oder vorab erlauben.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
     copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu, vorher wird nichts kopiert. Dorthin wird dann von selbst jede neue Fassung in 3D kopiert, die alle im Projekt öffnen können.',
     copiesOff: 'Abschalten lässt sich das für jedes Modell, jederzeit in der Ablage des Projekts unter „Details“ oder, solange es in Archicad offen ist,',

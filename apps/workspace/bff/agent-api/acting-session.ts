@@ -26,7 +26,8 @@ interface ActingCall {
   readonly turn?: ActingTurn
 }
 
-export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified'
+/** `mode`: nobody was asked; the person's standing yes covers this very call. */
+export type ActingDecisionSource = 'elicitation' | 'app' | 'app-unverified' | 'mode'
 
 export interface ActingOrigin {
   readonly proposalId?: string

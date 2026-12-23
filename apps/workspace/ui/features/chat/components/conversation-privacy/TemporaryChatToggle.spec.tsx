@@ -144,13 +144,14 @@ describe('TemporaryChatToggle', () => {
     expect(screen.queryByTestId('temporary-chat-toggle')).not.toBeInTheDocument()
   })
 
-  test.each([false, true])('says „Temporary“ beside its glyph whether on or off (on: %s), never a lone glyph', (pressed) => {
+  test.each([false, true])('says „Temporary“ whether on or off (on: %s), and on a phone its glyph instead of the word', (pressed) => {
     render(<TemporaryChatToggleView pressed={pressed} onPressedChange={vi.fn()} />)
 
     const word = screen.getByTestId('temporary-chat-word')
     expect(word).toHaveTextContent('Temporary')
+    expect(word).toHaveClass('phone:hidden')
     expect(word).not.toHaveClass('opacity-0', '@max-sm:hidden')
-    expect(screen.getByTestId('temporary-chat-glyph')).toHaveClass('@max-sm:hidden')
+    expect(screen.getByTestId('temporary-chat-glyph')).toHaveClass('@max-sm:hidden', 'phone:block')
     expect(toggle()).toHaveAttribute('aria-label', pressed ? 'Turn off temporary chat' : 'Turn on temporary chat')
   })
 

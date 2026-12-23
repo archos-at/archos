@@ -194,6 +194,12 @@ function describePayload(kind: string, payload: unknown): { kind: string; conten
   return null
 }
 
+function whatBecameOf({ status, takenBack }: DecidedProposalRow): string | undefined {
+  if (status === 'failed') return ' (done without asking, came out otherwise, taken back by itself)'
+  if (takenBack) return ' (taken back since)'
+  return status === 'partially_applied' ? ' (partially applied)' : undefined
+}
+
 function decisionOfRow(row: DecidedProposalRow): DecidedProposal | null {
   const described = describePayload(row.kind, row.payload)
   if (!described || Number.isNaN(row.decidedAt.getTime())) return null
@@ -202,7 +208,7 @@ function decisionOfRow(row: DecidedProposalRow): DecidedProposal | null {
   return {
     decidedAt,
     item: { tags: [verdict, described.kind, decidedAt.slice(0, 10)], content: described.content },
-    suffix: row.takenBack ? ' (taken back since)' : row.status === 'partially_applied' ? ' (partially applied)' : undefined,
+    suffix: whatBecameOf(row),
     maxChars: ROW_LINE_MAX_CHARS,
   }
 }

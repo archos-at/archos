@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SkillsSection } from '@/features/skills/components/skills-section'
 import {
@@ -14,6 +15,8 @@ import {
 import { getOrgInstructions } from '@/lib/org-instructions/service'
 import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
+import { workWithoutAskingOn } from '@/lib/organizations/work-without-asking'
+import { OfficeWorkModeCard } from '@/features/work-mode'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
@@ -77,6 +80,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
       instructionsError = true
     }
 
+    const workMode = await workWithoutAskingOn(session.organizationId).catch(() => null)
     const createdLabel = overview
       ? new Date(overview.createdAt).toLocaleDateString(locale, {
           year: 'numeric',
@@ -180,6 +184,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </CardContent>
           </Card>
         )}
+        {workMode !== null && <OfficeWorkModeCard canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} initial={workMode} />}
         {settings && (
           <Card>
             <CardHeader>

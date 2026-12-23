@@ -97,6 +97,7 @@ export const documentsOperations = [
     params: documentParams,
     body: renameDocumentSchema,
     idempotent: true,
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).renameStandsAlone,
     load: () => import('@/app/api/documents/[id]/route'),
   },
   {
@@ -313,6 +314,7 @@ export const documentsOperations = [
     params: documentParams,
     body: moveDocumentSchema,
     idempotent: true,
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).moveStandsAlone,
     load: () => import('@/app/api/documents/[id]/folder/route'),
   },
   {

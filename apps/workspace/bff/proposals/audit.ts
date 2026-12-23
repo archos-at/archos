@@ -61,6 +61,13 @@ export function auditProposalCreated(
   })
 }
 
+function decisionMetadata({ decisionSource, decisionFacts }: ProposedChangeRow): Record<string, string | null> {
+  const through = decisionSource ?? 'person'
+  if (!decisionFacts) return { through }
+  const { asks, facts, measured = null, takenBack = null } = decisionFacts
+  return { through, asked: asks.map(({ code }) => code).join(',') || null, facts: JSON.stringify(facts), measured, takenBack }
+}
+
 export function auditProposalDecided(session: AuthorizedSession, row: ProposedChangeRow): void {
   const facts = storedFacts(row)
   const results = row.results ?? []
@@ -80,6 +87,7 @@ export function auditProposalDecided(session: AuthorizedSession, row: ProposedCh
       memoryScope: results.find((result) => result.scope)?.scope ?? facts.memoryScope,
       onBehalfOf: row.onBehalfOf,
       messageId: row.originMessageId,
+      ...decisionMetadata(row),
     },
   })
 }

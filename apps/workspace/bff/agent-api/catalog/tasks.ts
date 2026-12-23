@@ -67,6 +67,7 @@ export const tasksOperations = [
     path: '/api/projects/[id]/tasks',
     params: projectParams,
     body: createJobSchema,
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).taskStandsAlone,
     load: () => import('@/app/api/projects/[id]/tasks/route'),
   },
   {

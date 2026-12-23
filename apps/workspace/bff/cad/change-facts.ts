@@ -22,7 +22,7 @@ const zoneNames = (zones: readonly CadOutdatedZone[]): string => {
 
 function appliedWords({ changes, outcome, leftOutRows }: DecidedChange): string[] {
   const { verified, unverified, alsoChanged = [], missed = [], notConfirmed = [], outdatedZones = [], updatedZones = [], zonesFollow = false, answered = 0 } = outcome ?? {}
-  const words = [`applied by the person to ${elementsIn(changes)} element(s)`]
+  const words = [`applied to ${elementsIn(changes)} element(s)`]
   if (verified !== undefined) words.push(`${verified} of ${verified + (unverified ?? 0)} value(s) read back as asked`)
   if (answered > 0) words.push(`${answered} step(s) carried out by Archicad's own word, which cannot be read back`)
   if (missed.length > 0) words.push(`NOT written: ${missed.slice(0, MISSED_SHOWN).map(({ guid, message, note }) => `${guid === null ? (note ?? 'a step') : nameOf(changes, guid)} (${message})`).join(', ')}`)
@@ -59,12 +59,12 @@ function standing(change: DecidedChange, revert: DecidedChange | undefined): str
     case 'applied':
       break
   }
-  if (revert?.status === 'applied') return ['applied, then TAKEN BACK by the person: the elements have their former values again', ...(change.stays.length > 0 ? [`still there: ${change.stays.join(', ')}`] : [])]
+  if (revert?.status === 'applied') return ['applied, then TAKEN BACK: the elements have their former values again', ...(change.stays.length > 0 ? [`still there: ${change.stays.join(', ')}`] : [])]
   const takingBack =
     revert?.status === 'applying'
       ? ['being taken back right now']
       : revert?.status === 'unknown'
-        ? ['the person tried to take it back, and it is UNKNOWN whether that was written: read the elements first']
+        ? ['it was to be taken back, and it is UNKNOWN whether that was written: read the elements first']
         : []
   return [...appliedWords(change), ...takingBack]
 }

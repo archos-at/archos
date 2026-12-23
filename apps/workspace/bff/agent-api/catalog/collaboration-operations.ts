@@ -10,6 +10,7 @@ import { reviewOperations } from './review'
 import { reviewGuestOperations } from './review-guests'
 import { projectIssueOperations } from './project-issues'
 import { routeNamed } from './route-named'
+import { workModeOperations } from './work-mode'
 
 const ROUTES = [
   ...collaborationOperations,
@@ -21,6 +22,7 @@ const ROUTES = [
   ...projectIssueOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
+  ...workModeOperations,
 ] as const
 
 type CollaborationRouteName = (typeof ROUTES)[number]['name']
@@ -71,6 +73,7 @@ export const proposalChange = mergeOperations({
     apply: route(PROPOSAL_CHANGE.apply),
     dismiss: route(PROPOSAL_CHANGE.dismiss),
     'undo-change': route(PROPOSAL_CHANGE['undo-change']),
+    'take-back': route(PROPOSAL_CHANGE['take-back']),
   },
 })
 

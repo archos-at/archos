@@ -24,7 +24,8 @@ function endOfChange({ ok, status, body }: OperationResult): ProposalEnd {
     const reason = isRecord(answer.details) ? answer.details.reason : undefined
     return status === 404 || DECIDED_FOR_GOOD.has(reason) ? { as: 'failed', reason: String(answer.error ?? 'It could not be done.') } : { as: 'waiting' }
   }
-  if (answer.status === 'applied' || answer.status === 'applying') return { as: 'done' }
+  if (answer.status === 'applied') return { as: 'done' }
+  if (answer.status === 'applying') return { as: 'done', endNotSeenYet: true }
   const error = isRecord(answer.outcome) && isRecord(answer.outcome.error) ? answer.outcome.error.message : undefined
   return { as: 'failed', reason: String(error ?? 'Nothing was changed.') }
 }
@@ -67,8 +68,8 @@ export const cadOperations = [
     summary: 'Preview a change to the open Archicad model',
     description:
       'Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then ' +
-      'sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so ' +
-      'never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets ' +
+      'sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one. ' +
+      'Say that it is done only where the answer says so. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets ' +
       'values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names ' +
       'its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what ' +
       'Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step ' +
@@ -114,7 +115,7 @@ export const cadOperations = [
     name: 'cad-change-apply',
     summary: 'Apply a previewed change in Archicad',
     description:
-      'Writes exactly the previewed change into the open model, then reads it back. The person decides it. Refused ' +
+      'Writes exactly the previewed change into the open model, then reads it back. The person decides it, or lets safe ones be done at once. Refused ' +
       'as `drift` when the model changed since: preview again. `status` in the answer is what happened: `applied`, `refused` ' +
       '(nothing written), or `unknown`, when the connection broke while writing: read the values, never apply it again blindly.',
     method: 'POST',
@@ -125,6 +126,7 @@ export const cadOperations = [
     personDecides: true,
     onlyAskerDecides: true,
     takesWithout: true,
+    standsAlone: async () => (await import('@/lib/cad/change-autonomy')).changeStandsAlone,
     endsProposal: endOfChange,
     onDismissed: async (session, input) => {
       const { dismissChange } = await import('@/lib/cad/change-service')

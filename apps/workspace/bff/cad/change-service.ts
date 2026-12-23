@@ -1,5 +1,5 @@
 import 'server-only'
-import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-decision'
+import { requireDecision, requireOwnCard } from '@/lib/agent-api/person-decision'
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -292,7 +292,7 @@ export async function applyChange(
   changeId: string,
   { without }: CadApplyRequest = { without: [] }
 ): Promise<CadChangeView> {
-  requirePersonDecision('applying a change to the open model')
+  requireDecision('applying a change to the open model')
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS
@@ -375,7 +375,7 @@ async function settleUndone(owner: CadOwner, change: CadChange, { takenBack, ele
 }
 
 export async function revertChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
-  requirePersonDecision('taking back a change in the open model')
+  requireDecision('taking back a change in the open model')
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
   const endsAt = Date.now() + DECISION_WAIT_MS

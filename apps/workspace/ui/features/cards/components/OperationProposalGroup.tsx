@@ -24,16 +24,19 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
   const t = useTranslations(chatCopy)
   const transport = useProposalTransport()
   const [readiness, setReadiness] = useState<ReadonlyMap<string, ProposalReadiness>>(() => new Map())
+  const [asked, setAsked] = useState(false)
   const [applied, setApplied] = useState(0)
   const [busy, setBusy] = useState(false)
   const [refusals, setRefusals] = useState<readonly string[]>([])
   const [unknown, setUnknown] = useState(false)
   const report = useCallback((proposalId: string, state: ProposalReadiness) => {
+    if (state !== 'decided') setAsked(true)
     setReadiness((now) => (now.get(proposalId) === state ? now : new Map(now).set(proposalId, state)))
   }, [])
   const group = useMemo<ProposalGroup>(() => ({ report, applied }), [report, applied])
   const ids = [...readiness].filter(([, state]) => state === 'ready').map(([id]) => id)
   const waiting = [...readiness.values()].includes('waiting')
+  const nothingToDecide = !asked && readiness.size >= count
 
   const applyAll = async () => {
     if (busy || ids.length === 0 || !transport.applyMany) return
@@ -53,15 +56,19 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
 
   return (
     <div className="flex flex-col gap-2" data-testid="operation-proposal-group">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionLabel>{t('cards.operationProposal.group.title', { count })}</SectionLabel>
-        {transport.applyMany && (
-          <Button size="sm" onClick={() => void applyAll()} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
-            {busy ? t('cards.operationProposal.group.applying') : t('cards.operationProposal.group.acceptAll')}
-          </Button>
-        )}
-      </div>
-      <p className="card-caption text-muted-foreground">{t('cards.operationProposal.group.note')}</p>
+      {!nothingToDecide && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SectionLabel>{t('cards.operationProposal.group.title', { count })}</SectionLabel>
+            {transport.applyMany && (
+              <Button size="sm" onClick={() => void applyAll()} disabled={busy || ids.length === 0} data-testid="operation-proposal-apply-all">
+                {busy ? t('cards.operationProposal.group.applying') : t('cards.operationProposal.group.acceptAll')}
+              </Button>
+            )}
+          </div>
+          <p className="card-caption text-muted-foreground">{t('cards.operationProposal.group.note')}</p>
+        </>
+      )}
       {ids.length === 0 && waiting && (
         <p className="card-caption text-muted-foreground" data-testid="operation-proposal-group-waiting">
           {t('cards.operationProposal.group.nothingReady')}

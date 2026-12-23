@@ -71,6 +71,8 @@ export interface AgentPrincipal {
   sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
   runProposals?: ProposalBudget
+  /** The turn is one the person sent from the app, so their standing yes may count in it. */
+  typedByPerson?: true
 }
 
 export const SENSITIVE_OPT_IN_FLAGS: Readonly<Record<Sensitivity, KnownFeatureFlag>> = {
@@ -291,6 +293,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       ...runProposalsOf(request, session),
       decision,
       signedTurn: signedTurnOf(request, decision),
+      ...(context.typedByPerson ? { typedByPerson: true as const } : {}),
     }
   } catch (error) {
     if (error instanceof ApiError) {

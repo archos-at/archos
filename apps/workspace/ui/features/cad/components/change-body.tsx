@@ -109,7 +109,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
 const titleTellsMore = ({ status, changes, outcome }: ChangeOnCard): boolean =>
   status === 'applied' && ((outcome?.answered ?? 0) > 0 || summarize(changes).elements === 0)
 
-function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
+export function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   if (change.status !== 'applying' && !change.waiting) return null
   return (
@@ -198,7 +198,8 @@ function withoutCount(title: string, count: number): string {
 export function ChangeDetails({
   change,
   selection,
-}: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
+  pictured = false,
+}: Pick<ChangeBodyProps, 'change' | 'selection'> & { pictured?: boolean }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { id, projectId, status, changes, title, outcome } = change
   const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
@@ -234,7 +235,10 @@ export function ChangeDetails({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="flex min-w-0 flex-col gap-3 pt-2">
-            {status !== 'previewed' && !titleTellsMore(change) && (
+            {pictured && planned && (
+              <ChangePicture change={change} action={(view) => <ShowChange change={change} view={view} />} />
+            )}
+            {status !== 'previewed' && !pictured && !titleTellsMore(change) && (
               <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
             )}
             {reason && (

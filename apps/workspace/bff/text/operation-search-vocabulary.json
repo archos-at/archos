@@ -97,6 +97,7 @@
     "benachrichtig": ["inbox"],
     "ungelesen": ["unread"],
     "gelesen": ["read"],
+    "arbeitsmodus": ["work", "mode"],
     "aufgabe": ["task", "job"],
     "auftrag": ["task", "job"],
     "auftraeg": ["task", "job"],

@@ -11,9 +11,14 @@ const change = (over: Partial<DecidedChange> = {}): DecidedChange => ({
 const applied = { status: 'applied', outcome: { verified: 3, unverified: 0 } } as const
 
 describe('changeFact', () => {
+  it('tells what was done on the standing yes from what the person pressed', () => {
+    expect(changeFact(change(applied))).toContain('applied to 2 element(s)')
+    expect(changeFact(change(applied), change({ status: 'applied' }))).toContain('TAKEN BACK')
+  })
+
   it('says what was applied, left out and changed along with it', () => {
     const fact = changeFact(change({ ...applied, outcome: { verified: 3, unverified: 0, alsoChanged: [row(9)] }, leftOutRows: [row(3), row(3, { field: 'Dicke' })] }))
-    expect(fact).toBe('c1 · "Wände höher" · applied by the person to 2 element(s) · 3 of 3 value(s) read back as asked · left out by the person and NOT changed: W-3 · changed along with it, unannounced: W-9')
+    expect(fact).toBe('c1 · "Wände höher" · applied to 2 element(s) · 3 of 3 value(s) read back as asked · left out by the person and NOT changed: W-3 · changed along with it, unannounced: W-9')
   })
 
   it('says which rooms were updated along with it, and names those that were not', () => {
@@ -46,12 +51,12 @@ describe('changeFact', () => {
     ['unknown', change({ status: 'unknown' }), 'UNKNOWN whether it was written'],
   ])('never lets a change that is %s pass for applied', (_, one, words) => {
     expect(changeFact(one)).toContain(words)
-    expect(changeFact(one)).not.toContain('applied by the person')
+    expect(changeFact(one)).not.toContain('applied to')
   })
 
   it('says a change was taken back, and that a failed try to take it back left it applied', () => {
     expect(changeFact(change(applied), change({ status: 'applied' }))).toContain('TAKEN BACK')
     expect(changeFact(change({ ...applied, stays: ['Ordner „Einreichung“'] }), change({ status: 'applied' }))).toContain('still there: Ordner „Einreichung“')
-    expect(changeFact(change(applied), change({ status: 'refused' }))).toContain('applied by the person to 2')
+    expect(changeFact(change(applied), change({ status: 'refused' }))).toContain('applied to 2')
   })
 })

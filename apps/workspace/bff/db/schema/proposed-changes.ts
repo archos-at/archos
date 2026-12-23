@@ -9,6 +9,7 @@ import {
   type ProposedChangeResult,
   type ProposedChangeStatus,
 } from '@/lib/proposals/types'
+import { DECISION_SOURCES, type DecisionFacts, type DecisionSource } from '@/lib/autonomy/wire'
 import { conversations } from './conversations'
 import { projects } from './projects'
 import { AGENT_KINDS } from '@/lib/agent-kind'
@@ -43,6 +44,8 @@ export const proposedChanges = pgTable(
     applyingSince: timestamp('applying_since', { withTimezone: true }),
     originTraceId: text('origin_trace_id'),
     ownShelfOf: text('own_shelf_of'),
+    decisionSource: text('decision_source').$type<DecisionSource>(),
+    decisionFacts: jsonb('decision_facts').$type<DecisionFacts>(),
   },
   (table) => ({
     projectFk: foreignKey({
@@ -114,6 +117,14 @@ export const proposedChanges = pgTable(
     ownShelfOfProposer: check(
       'proposed_changes_own_shelf_of_proposer',
       sql`${table.ownShelfOf} IS NULL OR (${table.ownShelfOf} = ${table.onBehalfOf} AND ${table.projectId} IS NULL AND ${table.kind} = 'operation' AND ${table.originConversationId} IS NOT NULL)`
+    ),
+    decisionSourceKnown: check(
+      'proposed_changes_decision_source_known',
+      sql`${table.decisionSource} IS NULL OR ${table.decisionSource} IN (${list(DECISION_SOURCES)})`
+    ),
+    modeStatesFacts: check(
+      'proposed_changes_mode_states_facts',
+      sql`${table.decisionSource} IS DISTINCT FROM 'mode' OR (${table.decisionFacts} IS NOT NULL AND ${table.kind} = 'operation' AND ${table.originConversationId} IS NOT NULL)`
     ),
     claimWhileProposed: check(
       'proposed_changes_claim_while_proposed',

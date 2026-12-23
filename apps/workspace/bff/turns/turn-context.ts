@@ -37,6 +37,7 @@ export interface TurnContext {
   budget?: TurnBudget
   requester?: RequestPerson
   contextKind?: SignedContextKind
+  typedByPerson?: true
 }
 
 export class TurnBudgetExhaustedError extends Error {

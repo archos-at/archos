@@ -53,6 +53,7 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { workMode } from './work-mode'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
@@ -117,6 +118,7 @@ export const de: Dictionary = {
   mailThread,
   search,
   whatsNew,
+  workMode,
   mcpApps,
   sheetReview,
   reviewMeetings,

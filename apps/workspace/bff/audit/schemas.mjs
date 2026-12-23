@@ -572,7 +572,16 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
       memoryScope: 'string',
       onBehalfOf: 'string',
       messageId: 'string',
+      through: 'string',
+      facts: 'string',
+      asked: 'string',
+      measured: 'string',
+      takenBack: 'string',
     },
+  },
+  'agent.work_mode.chosen': {
+    targets: [{ type: 'user' }],
+    metadata: { mode: 'string', previous: 'string', missed: 'string' },
   },
   'agent.mark.decided': {
     targets: [{ type: 'document_annotation' }, { type: 'document' }, { type: 'project' }],

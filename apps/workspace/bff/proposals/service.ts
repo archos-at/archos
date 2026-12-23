@@ -29,6 +29,7 @@ import {
   summaryOf,
   type KindPayload,
 } from './kinds'
+import { decisionView } from '@/lib/autonomy/decision-view'
 import { publishProposalDecided } from './live'
 import {
   claimProposedChange,
@@ -61,7 +62,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 
 export const APPLY_CLAIM_TTL_MS = 5 * 60 * 1000
 
-const staleBefore = (now = Date.now()) => new Date(now - APPLY_CLAIM_TTL_MS)
+export const staleBefore = (now = Date.now()) => new Date(now - APPLY_CLAIM_TTL_MS)
 
 const claimIsLive = (row: ProposedChangeRow, now = Date.now()) =>
   row.applyingSince !== null && row.applyingSince.getTime() >= now - APPLY_CLAIM_TTL_MS
@@ -80,6 +81,8 @@ export interface CreateProposalInput {
   originCardIndex?: number | null
   originTraceId?: string | null
   ownShelfOf?: string | null
+  /** Nothing waits for the person yet: `announceWaiting` tells them once it does. */
+  unannounced?: boolean
 }
 
 export async function createProposal(session: AuthorizedSession, input: CreateProposalInput): Promise<ProposedChangeRow> {
@@ -120,6 +123,11 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
     return row
   }
   auditProposalCreated(session, row, typed)
+  if (!input.unannounced) announceWaiting(row, typed)
+  return row
+}
+
+export function announceWaiting(row: ProposedChangeRow, typed = parseKindPayload(row.kind, row.payload)): void {
   bestEffortInBackground('attention (created)', () =>
     onProposalCreated({
       organizationId: row.organizationId,
@@ -131,10 +139,9 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
       variant: noticeVariantOf(typed),
     })
   )
-  return row
 }
 
-function afterDecision(session: AuthorizedSession, row: ProposedChangeRow): void {
+export function afterDecision(session: AuthorizedSession, row: ProposedChangeRow): void {
   const status = row.status
   if (status === 'proposed') return
   bestEffortInBackground('live publish', () => publishProposalDecided(row.id, status))
@@ -144,8 +151,9 @@ function afterDecision(session: AuthorizedSession, row: ProposedChangeRow): void
     event: 'proposal_decided',
     distinctId: session.userId,
     organizationId: row.organizationId,
-    properties: { kind: row.kind, status, scope: row.scope },
+    properties: { kind: row.kind, status, scope: row.scope, through: row.decisionSource ?? 'person' },
   })
+  if (row.decisionSource === 'mode') return
   const decision: Decision | null =
     status === 'dismissed' ? 'dismissed' : status === 'failed' ? null : 'accepted'
   if (!decision) return
@@ -234,6 +242,11 @@ async function mayDecide(session: AuthorizedSession, row: ProposedChangeRow): Pr
   }
 }
 
+export async function requireMayDecide(session: AuthorizedSession, row: ProposedChangeRow): Promise<void> {
+  await requireDecider(session, row)
+  await requireTargetsOfOperationReadable(session, row)
+}
+
 async function requireTargetsOfOperationReadable(session: AuthorizedSession, row: ProposedChangeRow): Promise<void> {
   if (row.kind !== 'operation') return
   const typed = parseKindPayload(row.kind, row.payload)
@@ -301,6 +314,7 @@ async function toView(
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
     results: row.results ?? null,
     canDecide,
+    decision: decisionView(row, claimIsLive(row), askedFor(session, row)),
     ...(decider && !canDecide && askedFor(session, row) ? { canOnlyDismiss: true as const } : {}),
   }
   const projectId = row.scope === 'project' ? projectOf(row) : row.projectId
@@ -346,8 +360,7 @@ export async function applyProposal(
   requirePersonDecision('Applying a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
-  await requireDecider(session, row)
-  await requireTargetsOfOperationReadable(session, row)
+  await requireMayDecide(session, row)
   if (options.without) requireTakesWithout(row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!claim) {

@@ -51,7 +51,7 @@ export const cadInstall: typeof en = {
       computer: {
         name: 'Auf den Rechnern im Büro',
         stays: 'Die Archicad-Datei bleibt hier.',
-        changes: 'Geändert wird sie nur, wenn die Person davor es bestätigt. In Archicad lässt sich das rückgängig machen wie jede andere Änderung.',
+        changes: '{productName} fragt die Person davor, bevor es sie ändert. Nur wer „Machen und berichten“ wählt, bekommt Sicheres ohne Nachfrage erledigt. Das schalten Sie in den Einstellungen für alle ab. Jede Änderung lässt sich in Archicad rückgängig machen.',
       },
       workspace: {
         name: 'Bei {productName}, in {place}',

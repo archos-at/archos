@@ -21,6 +21,7 @@ import {
 } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
+import { ranByMode, SwitchPutBack } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -31,6 +32,7 @@ import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { useStateInView } from '../hooks/use-state-in-view'
 import { filingAnswerOf, filingOf, proposedChangeOf } from '../lib/cad-proposal'
+import { CadModeReceipt, isToldInOneLine } from './CadModeReceipt'
 import type { OperationReceiptProps } from './operation-receipts'
 import { ProposalReceipt } from './ProposalReceipt'
 import { OperationReceipt } from './ProposalReceipts'
@@ -60,6 +62,7 @@ function ChangeProposal({
   const selection = useChangeSelection(changeId, change)
   const inChat = useHtmlViewAsk() !== null
   const sendInChat = useChatStore((state) => state.sendOrPrefill)
+  const onAsk = inChat ? sendInChat : undefined
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
@@ -68,12 +71,19 @@ function ChangeProposal({
     if (refused) void reload()
   }, [refused, reload])
 
+  const decision = server.proposal?.decision
   const withdrawn = change ? closedOf(change) : null
   const ended = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
   const closed = ended && !(decided && change?.status === 'previewed') ? ended : null
   const gone = server.problem === 'load' && refused === 'gone' && (change ? change.status === 'previewed' : problem === 'gone')
   const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
   const card = useStateInView<HTMLDivElement>(change && (closed ?? `${stage}:${change.revertedBy !== null}`))
+  if (change && ranByMode(decision) && isToldInOneLine(change, decision))
+    return (
+      <div ref={card} className={CARD_WIDTH}>
+        <CadModeReceipt change={change} decision={decision} status={status} onAsk={onAsk} onChanged={reload} />
+      </div>
+    )
   if (closed || gone)
     return (
       <div ref={card} className={CARD_WIDTH}>
@@ -93,7 +103,8 @@ function ChangeProposal({
             <NotStarted title={change.title} />
           ) : (
             <>
-              <ChangeBody change={told} onAsk={inChat ? sendInChat : undefined} onChanged={reload} />
+              <ChangeBody change={told} onAsk={onAsk} onChanged={reload} />
+              <SwitchPutBack decision={decision} />
               <ChangeDetails change={told} />
             </>
           )}

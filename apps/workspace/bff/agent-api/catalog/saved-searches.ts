@@ -44,6 +44,7 @@ export const savedSearchOperations = [
     path: '/api/search/saved',
     body: createSavedSearchSchema,
     examples: [CREATE_EXAMPLE],
+    standsAlone: async () => (await import('@/lib/autonomy/plain')).savedSearchStandsAlone,
     load: () => import('@/app/api/search/saved/route'),
   },
   {
