@@ -9,13 +9,17 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 export const MoreInPlace = ({
   label,
   'data-attr': dataAttr,
+  open,
+  onOpenChange,
   children,
 }: {
   label: string
   'data-attr': string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }): JSX.Element => (
-  <Collapsible className="group/more flex min-w-0 flex-col">
+  <Collapsible open={open} onOpenChange={onOpenChange} className="group/more flex min-w-0 flex-col">
     <CollapsibleTrigger asChild>
       <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
         <ChevronRight

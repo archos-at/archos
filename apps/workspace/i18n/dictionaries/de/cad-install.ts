@@ -17,10 +17,18 @@ export const cadInstall: typeof en = {
   stepStart: 'Archicad starten. {productName} öffnet sich darin von selbst.',
   stepSignIn: 'Dort einmal anmelden.',
   warning: {
-    windows:
-      'Windows kennt die Datei noch nicht und fragt nach: „Weitere Informationen“, dann „Trotzdem ausführen“.',
-    macos:
-      'macOS hält die Datei zuerst zurück: Systemeinstellungen, „Datenschutz & Sicherheit“, ganz unten „Dennoch öffnen“.',
+    windows: {
+      lead: 'Beim Öffnen zeigt Windows ein blaues Fenster. Das ist normal: Unsere Datei trägt noch keine digitale Signatur. Drücken Sie nacheinander:',
+      order: 'Zuerst „{first}“, dann „{second}“',
+      first: { shows: 'Der Computer wurde durch Windows geschützt', press: 'Weitere Informationen' },
+      second: { shows: 'Herausgeber: Unbekannter Herausgeber', press: 'Trotzdem ausführen' },
+    },
+    macos: {
+      lead: 'Beim Öffnen hält macOS die Datei zuerst zurück. Das ist normal: Sie trägt noch keine digitale Signatur. So geht es weiter:',
+      order: 'Zuerst „{first}“, dann „{second}“',
+      first: { shows: 'macOS hat die Datei nicht geöffnet', press: 'Fertig' },
+      second: { shows: 'Systemeinstellungen, „Datenschutz & Sicherheit“, ganz unten', press: 'Dennoch öffnen' },
+    },
   },
   notYet: {
     windows: 'Für Windows gibt es {productName} in Archicad noch nicht.',
@@ -32,27 +40,49 @@ export const cadInstall: typeof en = {
   others: 'Für einen anderen Rechner:',
   office: {
     open: 'Für das ganze Büro einrichten',
-    card: 'Auf allen Rechnern des Büros einrichten. Das macht Ihre IT.',
-    before: {
-      title: 'Bevor Sie Ja sagen',
-      changing: { label: 'Ändern', text: 'Ein Modell ändert sich nur, wenn die Person davor es bestätigt.' },
-      copying: {
-        label: 'Kopieren',
-        text: 'Gehört ein Modell zu einem Projekt, kommt von selbst eine Kopie dorthin. Ohne Projekt wird nichts kopiert.',
-        more: 'Was, wann, wer es sieht, wie Sie es abschalten',
+    card: 'Ein Fenster in Archicad. Ihr Team fragt dort nach dem offenen Modell und lässt es prüfen oder ändern.',
+    where: {
+      title: 'Was wo geschieht',
+      computer: {
+        name: 'Auf den Rechnern im Büro',
+        stays: 'Die Archicad-Datei bleibt hier.',
+        changes: 'Geändert wird sie nur, wenn die Person davor es bestätigt.',
       },
-      place: { label: 'Speicherort', text: '{place}. Dort liegen Projekte, Dateien und Kopien.', more: 'Mehr zur Datensicherheit' },
+      workspace: {
+        name: 'Bei {productName}, in {place}',
+        copy: 'Gehört ein Modell zu einem Projekt, kommt von selbst eine 3D-Kopie hierher.',
+        without: 'Ohne Projekt wird nichts kopiert.',
+        more: 'Was kopiert wird',
+        security: 'Mehr zur Datensicherheit',
+      },
       models: {
-        label: 'Künstliche Intelligenz',
-        text: 'Eine Frage geht mit den nötigen Angaben aus dem Modell an ein Sprachmodell, auch außerhalb der EU.',
-        keptNot: 'Dort wird nichts davon gespeichert und nichts damit trainiert.',
-        kept: 'Der Anbieter darf sie nach den jetzigen Einstellungen Ihres Büros speichern.',
+        name: 'Beim Anbieter der künstlichen Intelligenz, auch außerhalb der EU',
+        asked: 'Jede Frage geht hierher, mit den nötigen Angaben aus dem Modell.',
+        keptNot: 'Nichts davon wird gespeichert oder zum Trainieren verwendet.',
+        kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
         more: 'Einstellungen dazu',
       },
-      contract: { label: 'Vertrag', text: 'Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag.', more: 'Alle beteiligten Dienstleister' },
-      people: { label: 'Zugang', text: 'Jede Person meldet sich einmal mit ihrem eigenen Zugang an. Wer noch keinen hat, braucht zuerst eine Einladung.', more: 'Personen einladen' },
     },
-    body: 'Schicken Sie Ihrer IT diesen Text. Der Link zur Datei steht darin.',
+    mine: {
+      title: 'Das machen Sie',
+      contract: 'Den Datenschutz prüfen. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag.',
+      providers: 'Alle beteiligten Dienstleister',
+      people: 'Einladen, wer noch keinen Zugang hat.',
+      invite: 'Personen einladen',
+      send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
+    },
+    its: {
+      title: 'Das macht Ihre IT',
+      install: 'Die Datei auf jedem Rechner einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein.',
+      start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
+    },
+    stop: {
+      title: 'So beenden Sie es wieder',
+      computer: { text: 'Für einen Rechner, etwa wenn jemand das Büro verlässt:', more: 'Verbindung beenden' },
+      copies: { text: 'Für die Kopien:', more: 'Abschalten oder löschen' },
+      all: 'Für alle: Ihre IT entfernt {productName} von den Rechnern. Wie das geht, steht im selben Text. Ihre Archicad-Dateien bleiben.',
+    },
+    read: 'Text zuerst lesen',
     file: 'Datei für {system} laden',
     copy: 'Text kopieren',
     copied: 'Kopiert. Fügen Sie ihn in eine E-Mail ein.',
@@ -64,9 +94,10 @@ export const cadInstall: typeof en = {
       versions: 'Archicad 25 bis 30 ist installiert und geschlossen. Läuft es, ändert dieser Befehl nichts. Wer die Datei selbst öffnet, wird gebeten, Archicad zu schließen.',
       rights: 'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner genügt, für alle Personen daran.',
       unsigned: {
-        windows: 'Die Windows-Datei ist noch nicht signiert. Windows oder der Virenschutz kann davor warnen.',
+        windows: 'Die Windows-Datei ist noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster: „Weitere Informationen“, dann „Trotzdem ausführen“. Auch der Virenschutz kann warnen.',
         macos: 'Die Mac-Datei ist noch nicht signiert. macOS kann sie zurückhalten.',
       },
+      checksum: '{system}: Diese Prüfsumme (SHA-256) muss der Befehl darunter zeigen, sonst ist es nicht unsere Datei:',
       after: 'Hat es geklappt?',
       result: {
         windows:

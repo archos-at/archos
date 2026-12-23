@@ -1,0 +1,96 @@
+'use client'
+
+import type { JSX, ReactNode } from 'react'
+import Link from 'next/link'
+import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { OfficeFacts } from '@/lib/cad/setup-wire'
+import { usePublicSiteUrl } from '@/shared/context'
+import { publicSiteLink } from '@/shared/public-site'
+import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH } from '../lib/office'
+
+/** One question of the person who has to decide, with its answer below. */
+export const OfficeQuestion = ({ title, children }: { title: string; children: ReactNode }): JSX.Element => (
+  <section className="flex min-w-0 flex-col gap-3">
+    <h3 className="text-sm font-medium">{title}</h3>
+    {children}
+  </section>
+)
+
+export const More = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data-attr': string; children: ReactNode }): JSX.Element => {
+  const outside = href.startsWith('https:') ? { target: '_blank', rel: 'noopener' } : {}
+  return (
+    <Link href={href} className="text-foreground underline underline-offset-4" data-attr={dataAttr} {...outside}>
+      {children}
+    </Link>
+  )
+}
+
+/** Three places, in the order the data travels: what stays, what is copied and what is asked. */
+export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element {
+  const t = useTranslations(cadCopy, 'install.office.where')
+  const { locale } = useLocale()
+  const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
+  return (
+    <OfficeQuestion title={t('title')}>
+      <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
+        <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
+        <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copy'), t('workspace.without')]}>
+          <More href={OFFICE_COPIES_PATH} data-attr="cad-rollout-copies">
+            {t('workspace.more')}
+          </More>
+          {security && (
+            <More href={security} data-attr="cad-rollout-security">
+              {t('workspace.security')}
+            </More>
+          )}
+        </Place>
+        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
+          <More href={MODELS_PATH} data-attr="cad-rollout-models">
+            {t('models.more')}
+          </More>
+        </Place>
+      </ol>
+    </OfficeQuestion>
+  )
+}
+
+const Place = ({ icon: Icon, name, lines, children }: { icon: LucideIcon; name: string; lines: string[]; children?: ReactNode }): JSX.Element => (
+  <li className="bg-desk rounded-surface flex min-w-0 flex-col gap-2 p-4 text-sm">
+    <p className="flex gap-2 font-medium text-pretty @xl:flex-col">
+      <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden />
+      {name}
+    </p>
+    {lines.map((line) => (
+      <p key={line} className="text-pretty">
+        {line}
+      </p>
+    ))}
+    {children && <p className="mt-auto flex flex-col items-start gap-1 pt-1">{children}</p>}
+  </li>
+)
+
+/** A way back for one computer, for the copies and for everything. */
+export function HowToStop(): JSX.Element {
+  const t = useTranslations(cadCopy, 'install.office.stop')
+  return (
+    <OfficeQuestion title={t('title')}>
+      <ul className="flex flex-col gap-2 text-sm" data-testid="cad-rollout-stop">
+        <li className="text-pretty">
+          {t('computer.text')}{' '}
+          <More href={OFFICE_COMPUTERS_PATH} data-attr="cad-rollout-computers">
+            {t('computer.more')}
+          </More>
+        </li>
+        <li className="text-pretty">
+          {t('copies.text')}{' '}
+          <More href={OFFICE_COPIES_PATH} data-attr="cad-rollout-copies-off">
+            {t('copies.more')}
+          </More>
+        </li>
+        <li className="text-pretty">{t('all')}</li>
+      </ul>
+    </OfficeQuestion>
+  )
+}

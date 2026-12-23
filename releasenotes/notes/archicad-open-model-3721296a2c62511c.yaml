@@ -20,8 +20,9 @@ operators:
     macOS is built, but nobody has opened it in Archicad on a Mac yet, so do not offer it to offices.
   - >
     The page /app/cad offers the installer once CAD_INSTALLER_WINDOWS_URL or CAD_INSTALLER_MACOS_URL holds an https
-    address; keep the folder "unsigned" in it, so the page explains the warning. An administrator finds a text for the
-    office's IT there, with the silent installation.
+    address; keep the folder "unsigned" in it, so the page shows the warning Windows gives, and end it with
+    #sha256= and the checksum, so an office's IT can compare the file. An administrator finds what the office has to
+    know under Organization, Archicad & computers, with a text for its IT.
   - >
     The platform skill open-model says how the agent works in an open Archicad model. It is on for every organization
     and can be edited in Platform, Skills.

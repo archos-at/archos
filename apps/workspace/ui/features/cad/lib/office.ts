@@ -18,7 +18,11 @@ export const DEVICES_PATH = '/app/profile#cad-connection'
 export const OFFICE_CAD_PATH = '/app/organization/cad'
 export const MODELS_PATH = '/app/organization/models'
 export const ROLLOUT_ANCHOR = 'cad-rollout'
-export const ROLLOUT_PATH = `/app/organization#${ROLLOUT_ANCHOR}`
+export const ROLLOUT_PATH = `${OFFICE_CAD_PATH}#${ROLLOUT_ANCHOR}`
+export const COMPUTERS_ANCHOR = 'office-computers'
+export const OFFICE_COMPUTERS_PATH = `${OFFICE_CAD_PATH}#${COMPUTERS_ANCHOR}`
+export const COPIES_ANCHOR = 'office-copies'
+export const OFFICE_COPIES_PATH = `${OFFICE_CAD_PATH}#${COPIES_ANCHOR}`
 export const PEOPLE_PATH = '/app/organization/access'
 /** Where a person ends their own sign-ins in browsers. */
 export const SESSIONS_PATH = '/app/profile#sessions'

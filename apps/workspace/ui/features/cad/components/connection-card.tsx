@@ -20,7 +20,7 @@ import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_CAD_PATH } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_COMPUTERS_PATH } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
@@ -66,7 +66,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
           {managesOffice && (
             <>
               {' '}
-              <Link href={OFFICE_CAD_PATH} className="text-foreground underline underline-offset-4">
+              <Link href={OFFICE_COMPUTERS_PATH} className="text-foreground underline underline-offset-4">
                 {t('connect.allOfOffice')}
               </Link>
             </>

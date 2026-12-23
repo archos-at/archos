@@ -17,7 +17,7 @@ import type { OfficeComputerView } from '@/lib/cad/office-wire'
 import { cn } from '@/lib/utils'
 import { useComputerSaid } from '../hooks/use-computer-said'
 import { useLiveResource } from '../hooks/use-live-resource'
-import { DEVICES_PATH } from '../lib/office'
+import { COMPUTERS_ANCHOR, DEVICES_PATH } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 
 export interface OfficeComputersCardProps {
@@ -29,7 +29,7 @@ export interface OfficeComputersCardProps {
 export function OfficeComputersCard({ seesAll, client }: OfficeComputersCardProps): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <Card data-testid="office-computers">
+    <Card id={COMPUTERS_ANCHOR} data-testid="office-computers" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />

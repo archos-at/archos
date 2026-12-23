@@ -8,6 +8,7 @@ export interface CadInstaller {
   /** Where the file lies; it opens without an account, so it can be passed on. */
   address: string
   version: string | null
+  sha256: string | null
 }
 
 /** What whoever answers for the office's data asks before agreeing. */

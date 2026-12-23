@@ -59,7 +59,7 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
         {header}
         {isCadConnectorEnabled(session) && (
           <Link
-            href="/app/organization/cad"
+            href="/app/organization/cad#office-computers"
             className="text-muted-foreground hover:text-foreground flex items-center gap-2 self-start text-sm underline underline-offset-4"
             data-attr="access-to-computers"
           >
