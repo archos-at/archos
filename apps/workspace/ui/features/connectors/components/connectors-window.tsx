@@ -14,7 +14,7 @@ import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { cn } from '@/lib/utils'
-import { useAdding } from '../hooks/use-adding'
+import { AGAIN_BECAUSE, useAdding } from '../hooks/use-adding'
 import { useConnectors } from '../hooks/use-connectors'
 import { problemFrom, type SignInProblem } from '../lib/sign-in-problem'
 import { AddConnectorDialog } from './add-connector-dialog'
@@ -37,7 +37,7 @@ export function ConnectorsWindow(): JSX.Element {
   const { list, failed, load } = connectors
   const [problem, setProblem] = useState<{ id: string; problem: SignInProblem } | null>(null)
   const adding = useAdding()
-  const { close: closeAdding } = adding
+  const { open: openAdding, close: closeAdding } = adding
 
   const hrefOf = useCallback((id: string | null): string => (id ? `${pathname}?connector=${encodeURIComponent(id)}` : pathname), [pathname])
   const select = useCallback((id: string | null): void => router.replace(hrefOf(id), { scroll: false }), [router, hrefOf])
@@ -54,10 +54,11 @@ export function ConnectorsWindow(): JSX.Element {
     if (!list || (!connectedId && !returnedProblem)) return
     const connector = list.connectors.find((one) => one.id === openId)
     if (connectedId && connector) toast.success(t('connected', { name: connector.name }), { id: 'connector-return' })
-    if (returnedProblem && connector) setProblem({ id: connector.id, problem: returnedProblem })
+    if (returnedProblem === 'app-refused' && connector && !connector.forOffice) openAdding('form', { connector, because: AGAIN_BECAUSE[returnedProblem] })
+    else if (returnedProblem && connector) setProblem({ id: connector.id, problem: returnedProblem })
     if (returnedProblem && !connector) toast.error(t('problem.lapsed'), { id: 'connector-return' })
     select(connector?.id ?? null)
-  }, [list, connectedId, returnedProblem, openId, select, t])
+  }, [list, connectedId, returnedProblem, openId, select, openAdding, t])
 
   useEffect(() => {
     const cameBack = (event: PageTransitionEvent): void => {
@@ -145,7 +146,7 @@ export function ConnectorsWindow(): JSX.Element {
                   connectors={connectors}
                   problem={problem?.id === shown.id ? problem.problem : null}
                   onProblem={(next) => setProblem(next && { id: shown.id, problem: next })}
-                  onNeedsApp={(connector) => adding.open('form', connector)}
+                  onAddAgain={(again) => openAdding('form', again)}
                   onRemoved={() => select(null)}
                   focusAfterwards={() => root.current?.focus()}
                 />

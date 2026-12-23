@@ -30,6 +30,7 @@ vi.mock('@/adapters/api/connectors-client', () => api)
 vi.mock('../lib/leave-for-sign-in', () => ({ leaveForSignIn }))
 
 import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import type { ConnectorList, ConnectorView } from '@/lib/connectors/wire'
 import { CONNECTOR_FIXTURES, connectorListFixture, directoryFixture } from '../fixtures'
 import { ConnectorsWindow } from './connectors-window'
@@ -265,13 +266,37 @@ describe('one connector', () => {
     expect(screen.queryByTestId('connector-office-manage')).not.toBeInTheDocument()
   })
 
-  test('one of the office that wants a registered app leads to who manages the office, not to the form', async () => {
+  test.each([
+    ['registered-app', 'An administrator of your office has to add the connector again with a client ID.'],
+    ['key', 'An administrator of your office has to add the connector again and choose “With an API key”.'],
+  ])('one of the office that needs another sign-in leads to who manages the office, not to the form: %s', async (needs, text) => {
     await open(`connector=${surveying.id}`, connectorListFixture({ connectors: [{ ...surveying, status: 'signed_out', mayRemove: true }] }))
-    api.signInToConnector.mockResolvedValue({ connector: { ...surveying, status: 'signed_out' }, needs: 'registered-app' })
+    api.signInToConnector.mockResolvedValue({ connector: { ...surveying, status: 'signed_out' }, needs, signInUrl: null })
     await userEvent.click(screen.getByTestId('connector-sign-in'))
 
-    expect(await screen.findByTestId('connector-problem')).toHaveTextContent('An administrator of your office has to add the connector again')
+    expect(await screen.findByTestId('connector-problem')).toHaveTextContent(text)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['registered-app', 'With a registered app'],
+    ['key', 'With an API key'],
+  ])('one’s own that needs another sign-in is added again with it: %s', async (needs, way) => {
+    await open(`connector=${notes.id}`)
+    api.signInToConnector.mockResolvedValue({ connector: notes, needs, signInUrl: null })
+    await userEvent.click(screen.getByTestId('connector-sign-in'))
+
+    expect(await screen.findByTestId('connector-form-note')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue(notes.name)
+    expect(screen.getByLabelText(way)).toBeChecked()
+  })
+
+  test('says that the sign-in page names itself differently', async () => {
+    await open(`connector=${notes.id}`)
+    api.signInToConnector.mockRejectedValue(new ApiRequestError('refused', 502, 'connector-issuer-mismatch'))
+    await userEvent.click(screen.getByTestId('connector-sign-in'))
+
+    expect(await screen.findByTestId('connector-problem')).toHaveTextContent(`The sign-in page of ${notes.name} names another address than the service does.`)
   })
 })
 
@@ -305,6 +330,20 @@ describe('coming back from the sign-in', () => {
 
     expect(await screen.findByTestId('connector-tools-read')).toBeInTheDocument()
     expect(screen.queryByTestId('connector-unread')).not.toBeInTheDocument()
+  })
+
+  test('a registered app the service refused can be corrected at once', async () => {
+    await open(`problem=app-refused&connector=${notes.id}`)
+
+    expect(await screen.findByTestId('connector-form-note')).toHaveTextContent('Check the client ID and the secret.')
+    expect(screen.getByLabelText('Client ID')).toBeInTheDocument()
+  })
+
+  test('a registered app of the office is for who manages the office to correct', async () => {
+    await open(`problem=app-refused&connector=${surveying.id}`, connectorListFixture({ connectors: [{ ...surveying, status: 'signed_out' }] }))
+
+    expect(await screen.findByTestId('connector-problem')).toHaveTextContent('An administrator of your office has to add the connector again with the right client ID and secret.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   test('a sign-in that took too long names no connector', async () => {

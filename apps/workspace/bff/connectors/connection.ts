@@ -1,5 +1,5 @@
 import 'server-only'
-import { SdkHttpError } from '@modelcontextprotocol/client'
+import { IssuerMismatchError, SdkHttpError } from '@modelcontextprotocol/client'
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { ApiError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent, type AuditMetadata } from '@/lib/audit/service'
@@ -9,7 +9,7 @@ import { BaseUrlRefused } from '@/lib/llm-credentials/base-url'
 import { memberConnectorsAllowed } from '@/lib/organizations/member-connectors'
 import { accessFor, expired } from './access'
 import { saveTools } from './accounts'
-import { ConnectorAddressError, ConnectorSignInError, ConnectorUnreachableError, foundIn } from './errors'
+import { ConnectorAddressError, ConnectorIssuerError, ConnectorSignInError, ConnectorUnreachableError, foundIn } from './errors'
 import { requireConnectors } from './feature'
 import { findIcon, type ServerIdentity } from './icon'
 import { openOutbound, type Outbound } from './outbound'
@@ -112,6 +112,7 @@ export async function reaching<T>(person: Person, connection: Connection, run: (
     if (foundIn(error, SignInNeeded) || foundIn(error, SdkHttpError)?.status === 401) throw await expired(person, connection)
     const refused = foundIn(error, BaseUrlRefused)
     if (refused) throw new ConnectorAddressError(refused.message)
+    if (foundIn(error, IssuerMismatchError)) throw new ConnectorIssuerError(connection.connector.name)
     console.warn(`[connectors] ${hostOf(connection.connector.url)} failed: ${error instanceof Error ? error.name : 'unknown'}`)
     throw new ConnectorUnreachableError(connection.connector.name)
   } finally {

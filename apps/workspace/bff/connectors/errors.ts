@@ -25,6 +25,24 @@ export class ConnectorUnreachableError extends ApiError {
   }
 }
 
+export class ConnectorAppRefusedError extends ApiError {
+  constructor(connector: string) {
+    super(409, 'CONNECTOR_APP_REFUSED', `${connector} does not accept the registered app this connector was added with.`, {
+      reason: 'connector-app-refused',
+      connector,
+    })
+  }
+}
+
+export class ConnectorIssuerError extends ApiError {
+  constructor(connector: string) {
+    super(502, 'CONNECTOR_ISSUER_MISMATCH', `The sign-in page of ${connector} names another address than the service does, so nobody is signed in there.`, {
+      reason: 'connector-issuer-mismatch',
+      connector,
+    })
+  }
+}
+
 export class ConnectorAddressError extends ApiError {
   constructor(message: string) {
     super(400, 'CONNECTOR_ADDRESS', message, { reason: 'connector-address' })

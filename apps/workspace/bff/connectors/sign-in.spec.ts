@@ -1,9 +1,10 @@
 /**
  * @vitest-environment node
  */
+import { IssuerMismatchError } from '@modelcontextprotocol/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SERVICE_URL, json, outsideService } from './outside-service.fixtures'
-import { RegisteredAppNeeded, SignInLapsed, clientMetadataDocument, finishSignIn, renewSignIn, revokeSignIn, startSignIn } from './sign-in'
+import { OtherSignInNeeded, SignInLapsed, clientMetadataDocument, finishSignIn, renewSignIn, revokeSignIn, startSignIn } from './sign-in'
 
 describe('signing in to a service', () => {
   beforeEach(() => vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example/callback'))
@@ -41,9 +42,44 @@ describe('signing in to a service', () => {
 
   it('says when the service wants a registered app, and uses one it is given', async () => {
     const service = outsideService({ registersApps: false })
-    await expect(startSignIn(SERVICE_URL, null, 's', service.fetch)).rejects.toBeInstanceOf(RegisteredAppNeeded)
+    await expect(startSignIn(SERVICE_URL, null, 's', service.fetch)).rejects.toMatchObject({ needs: 'registered-app' })
     const { signInUrl } = await startSignIn(SERVICE_URL, { clientId: 'office-app', clientSecret: 'hush' }, 's', service.fetch)
     expect(new URL(signInUrl).searchParams.get('client_id')).toBe('office-app')
+  })
+
+  it('says when the service has no sign-in page and wants a key', async () => {
+    const service = outsideService({ signIn: false, key: 'secret-key' })
+    await expect(startSignIn(SERVICE_URL, null, 's', service.fetch)).rejects.toMatchObject({ needs: 'key' })
+  })
+
+  it.each([503, 429])('asks for nothing else while the service cannot register apps for the moment: %s', async (status) => {
+    const service = outsideService()
+    service.answerFromNowOn('/register', () => json({ error: 'later' }, status))
+    await expect(startSignIn(SERVICE_URL, null, 's', service.fetch)).rejects.not.toBeInstanceOf(OtherSignInNeeded)
+  })
+
+  it.each([null, { clientId: 'office-app', clientSecret: null }])('sends nobody to a sign-in server that names itself differently, with the app %o', async (app) => {
+    const service = outsideService()
+    service.describeSignInDifferently({ issuer: 'https://other.example' })
+    await expect(startSignIn(SERVICE_URL, app, 's', service.fetch)).rejects.toBeInstanceOf(IssuerMismatchError)
+  })
+
+  it.each([
+    [['client_secret_basic', 'none'], 'none'],
+    [['client_secret_basic', 'client_secret_post'], 'client_secret_post'],
+    [['client_secret_basic'], 'client_secret_basic'],
+  ])('registers the way the service accepts apps: %o', async (supported, method) => {
+    const service = outsideService()
+    service.describeSignInDifferently({ token_endpoint_auth_methods_supported: supported })
+    let registered: Record<string, unknown> = {}
+    service.answerFromNowOn('/register', async (request) => {
+      registered = (await request.json()) as Record<string, unknown>
+      return json({ ...registered, client_id: 'app-1', ...(method === 'none' ? {} : { client_secret: 'hush' }) }, 201)
+    })
+    const { record } = await startSignIn(SERVICE_URL, null, 's', service.fetch)
+    expect(registered.token_endpoint_auth_method).toBe(method)
+    expect(record.client?.client_secret).toBe(method === 'none' ? undefined : 'hush')
+    expect(clientMetadataDocument().token_endpoint_auth_method).toBe('none')
   })
 
   it('keeps the tokens and drops the proof once the person said yes', async () => {

@@ -5,6 +5,7 @@ import { z } from 'zod'
 export const SERVICE_URL = 'https://service.example/mcp'
 const RESOURCE_METADATA = 'https://service.example/.well-known/oauth-protected-resource/mcp'
 const LOGIN = 'https://login.example'
+const LOGIN_METADATA_PATH = '/.well-known/oauth-authorization-server'
 
 interface Behaviour {
   signIn?: boolean
@@ -136,7 +137,7 @@ export function outsideService({
       }
     }
     if (origin === LOGIN) {
-      if (pathname === '/.well-known/oauth-authorization-server') {
+      if (pathname === LOGIN_METADATA_PATH) {
         return json({
           issuer: LOGIN,
           authorization_endpoint: `${LOGIN}/authorize`,
@@ -193,6 +194,9 @@ export function outsideService({
     },
     answerFromNowOn: (path: string, answer: Answer) => {
       otherwise.set(path, answer)
+    },
+    describeSignInDifferently: (changed: Record<string, unknown>) => {
+      otherwise.set(LOGIN_METADATA_PATH, async (_request, usual) => json({ ...(await (await usual()).json()), ...changed }))
     },
     withdrawAccess: () => {
       accessWithdrawn = true
