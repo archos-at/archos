@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 UNDEFINED = object()
 NOT_AVAILABLE = object()
+NOT_EVALUATED = object()
+WITHOUT_VALUE = (UNDEFINED, NOT_AVAILABLE, NOT_EVALUATED)
 MEASURES = {"length": "Length", "area": "Area", "volume": "Volume", "angle": "Angle"}
 PLAIN_TYPES = {"integer": "Integer", "string": "String", "boolean": "Boolean"}
 NUMERIC = {"number", "integer", *MEASURES}
@@ -52,7 +54,7 @@ class Property:
 
 def _composite_name(element: "Element") -> Any:
     guid = element.details.get("compositeId", {}).get("guid", "").upper()
-    return NAME_OF.get(guid) or element.values.get(MADE_NAME, NOT_AVAILABLE)
+    return NAME_OF.get(guid) or element.values.get(MADE_NAME, NOT_EVALUATED)
 
 
 def _layer_name(element: "Element") -> str:
@@ -169,7 +171,7 @@ PROPERTIES = (
 
 
 def display_text(prop: Property, value: Any) -> str:
-    if value is NOT_AVAILABLE:
+    if value is NOT_AVAILABLE or value is NOT_EVALUATED:
         return ""
     if value is UNDEFINED:
         return "<Undefined>"

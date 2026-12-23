@@ -312,6 +312,7 @@ class Missed(Wire):
     guid: str | None
     field: str | None
     message: str
+    note: str | None = None
 
 
 class Unrehearsed(Wire):

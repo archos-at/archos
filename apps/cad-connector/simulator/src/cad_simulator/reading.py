@@ -9,10 +9,19 @@ from cad_simulator.attributes import (
     attribute_guid,
 )
 from cad_simulator.building import STORIES, Element
-from cad_simulator.properties import NOT_AVAILABLE, NUMERIC, PROPERTIES, UNDEFINED, Property
+from cad_simulator.properties import (
+    NOT_AVAILABLE,
+    NOT_EVALUATED,
+    NUMERIC,
+    PROPERTIES,
+    UNDEFINED,
+    WITHOUT_VALUE,
+    Property,
+)
 
 BY_GUID = {one.guid: one for one in PROPERTIES}
 STORY_NAMES = {one.index: one.name for one in STORIES}
+CANNOT_EVALUATE = -2130312908
 COMPARISONS: dict[str, Callable] = {
     "equals": lambda actual, expected: actual == expected,
     "notEquals": lambda actual, expected: actual != expected,
@@ -30,8 +39,8 @@ FIELDS: dict[str, Callable[[Element], str]] = {
     "RenovationStatus": lambda one: "New",
 }
 STATES: dict[str, Callable[[object], bool]] = {
-    "hasValue": lambda value: value is not NOT_AVAILABLE and value is not UNDEFINED,
-    "hasAnyValue": lambda value: value is not NOT_AVAILABLE and value is not UNDEFINED,
+    "hasValue": lambda value: value not in WITHOUT_VALUE,
+    "hasAnyValue": lambda value: value not in WITHOUT_VALUE,
     "isUndefined": lambda value: value is UNDEFINED,
     "isUserUndefined": lambda value: value is UNDEFINED,
     "isNotAvailable": lambda value: value is NOT_AVAILABLE,
@@ -159,6 +168,8 @@ def typed_property_values(archicad: Archicad, given: dict) -> dict:
 def _typed(element: Element, prop: Property | None) -> dict:
     if prop is None:
         return CommandError("The property is not found.").as_item()
+    if prop.read(element) is NOT_EVALUATED:
+        return CommandError("The property could not be evaluated for the element.", CANNOT_EVALUATE).as_item()
     return {"propertyValue": properties.typed_value(prop, prop.read(element)), "isDefault": prop.is_default(element)}
 
 

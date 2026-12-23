@@ -38,6 +38,8 @@ describe('changeFact', () => {
   it('names what the machine could not write', () => {
     const missed = [{ guid: 'g1', field: 'Höhe', message: 'The label shows: EI 60' }]
     expect(changeFact(change({ ...applied, outcome: { verified: 2, unverified: 1, missed } }))).toContain('NOT written: W-1 (The label shows: EI 60)')
+    const step = [{ guid: null, field: null, message: 'No such layout.', note: 'Der Grundriss kommt auf das Blatt.' }]
+    expect(changeFact(change({ ...applied, outcome: { verified: 1, unverified: 1, missed: step } }))).toContain('NOT written: Der Grundriss kommt auf das Blatt. (No such layout.)')
   })
 
   it.each([

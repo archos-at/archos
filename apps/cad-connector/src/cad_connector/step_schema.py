@@ -29,7 +29,7 @@ def holds_reference(value: Any) -> bool:
 
 def params_of(schema: Mapping) -> Mapping:
     """The parameters a command takes, by name."""
-    return _resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {})).get("properties", {})
+    return resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {})).get("properties", {})
 
 
 def params_problem(schema: Mapping, params: dict) -> str | None:
@@ -41,7 +41,7 @@ def params_problem(schema: Mapping, params: dict) -> str | None:
 
 
 def _problems(schema: Mapping, value: Any, path: str, definitions: Mapping) -> Iterator[str]:
-    schema = _resolved(schema, definitions)
+    schema = resolved(schema, definitions)
     if is_reference(value):
         return
     if choices := schema.get("anyOf") or schema.get("oneOf"):
@@ -73,7 +73,7 @@ def _choice_problems(choices: list, value: Any, path: str, definitions: Mapping)
     if not all(found):
         return
     given = set(value) if isinstance(value, dict) else set()
-    kinds = [_resolved(one, definitions) for one in choices]
+    kinds = [resolved(one, definitions) for one in choices]
     told = [at for at, one in enumerate(kinds) if one.get("type") != "null"]
     best = max(told, key=lambda at: len(given & set(kinds[at].get("properties", {}))))
     yield from found[best]
@@ -126,7 +126,7 @@ def _is_a(kind: str, value: Any) -> bool:
     return isinstance(value, {"object": dict, "array": list, "string": str}[kind])
 
 
-def _resolved(schema: Mapping, definitions: Mapping) -> Mapping:
+def resolved(schema: Mapping, definitions: Mapping) -> Mapping:
     while "$ref" in schema:
         schema = definitions[schema["$ref"].removeprefix("#/$defs/")]
     return schema

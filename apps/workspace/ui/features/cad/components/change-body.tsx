@@ -160,11 +160,13 @@ function ChangeHeadline({
   const said = revertedBy
     ? t('change.takenBack')
     : status === 'applied'
-      ? total === 0
-        ? t('change.doneAll')
-        : missing > 0
-          ? t('change.done', { elements: words.part(type, total - missing, total) })
-          : t('change.done', { elements: words.count(type, total) })
+      ? outcome?.missed?.length
+        ? t('change.donePartly')
+        : total === 0
+          ? t('change.doneAll')
+          : missing > 0
+            ? t('change.done', { elements: words.part(type, total - missing, total) })
+            : t('change.done', { elements: words.count(type, total) })
       : t(`change.states.${status}`)
   return (
     <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
@@ -326,6 +328,7 @@ function Outcome({
 }
 
 const NEXT_STEPS = {
+  partly: { attr: 'cad-change-finish', label: 'change.finish', ask: 'change.finishAsk' },
   refused: { attr: 'cad-change-propose-again', label: 'change.proposeAgain', ask: 'change.proposeAgainAsk' },
   unknown: { attr: 'cad-change-look-up', label: 'change.lookUp', ask: 'change.lookUpAsk' },
 } as const
@@ -338,9 +341,10 @@ function NextStep({
   onAsk?: AskAgent
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { status, title } = change
-  if (!onAsk || (status !== 'refused' && status !== 'unknown')) return null
-  const { attr, label, ask } = NEXT_STEPS[status]
+  const { status, title, outcome, revertedBy } = change
+  const next = status === 'applied' && outcome?.missed?.length && !revertedBy ? 'partly' : status
+  if (!onAsk || !(next === 'partly' || next === 'refused' || next === 'unknown')) return null
+  const { attr, label, ask } = NEXT_STEPS[next]
   return (
     <Button
       type="button"

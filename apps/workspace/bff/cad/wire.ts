@@ -194,7 +194,7 @@ const changeFields = z.strictObject({
     .array(step)
     .max(CAD_LIMITS.steps)
     .default([])
-    .describe('Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. A later step names what an earlier one makes with `{"resultOf": {"commandIndex": 0, "path": "elements[0].elementId"}}` in place of the value.'),
+    .describe('Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. A later step names what an earlier one makes with `{"resultOf": {"commandIndex": 0, "path": "elements[0].elementId"}}` in place of the value; `view: command` lists the paths of a command as `answers`.'),
 })
 export const cadChangeInputSchema = changeFields.refine(
   (change) => change.properties.length + change.steps.length > 0,
@@ -322,7 +322,7 @@ export const cadRehearsalSchema = z.object({
   unlike: z.unknown().optional(),
 })
 
-const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000) })
+const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000), note: z.string().max(300).nullable().optional() })
 
 export const cadAppliedSchema = z.object({
   changes: z.array(cadChangeRowSchema).max(5000),

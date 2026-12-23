@@ -7,7 +7,7 @@ from uuid import uuid4
 from cad_simulator.archicad import FLOOR_PLAN, Archicad, CommandError
 from cad_simulator.attributes import DRAWING_LAYER, LAYERS
 from cad_simulator.building import PROPERTY, STORIES, Element
-from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED, display_text
+from cad_simulator.properties import NOT_AVAILABLE, WITHOUT_VALUE, display_text
 from cad_simulator.reading import details_of_elements, given_guids, place_in_wall, property_for
 
 SUCCESS = {"success": True}
@@ -97,7 +97,7 @@ def _shown_text(archicad: Archicad, details: dict) -> dict:
 def _value(owner: Element | None, guid: str) -> str:
     prop = property_for(guid)
     value = NOT_AVAILABLE if owner is None else prop.read(owner)
-    return "#" if value in (NOT_AVAILABLE, UNDEFINED) else display_text(prop, value)
+    return "#" if value in WITHOUT_VALUE else display_text(prop, value)
 
 
 def _each(archicad: Archicad, items: Sequence[dict], step: str, change: Callable[[Archicad, dict], dict]) -> list[dict]:

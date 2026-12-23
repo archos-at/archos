@@ -272,6 +272,17 @@ describe('a change', () => {
     expect(onAsk.mock.calls[0][0]).toContain('Ändere dabei nichts')
   })
 
+  it('names the step that was not carried out and lets the agent do the rest', () => {
+    const onAsk = vi.fn()
+    const missed = [{ guid: null, field: null, message: 'No such layout.', note: 'Der Grundriss kommt auf das Blatt.' }]
+    draw(<Opened change={change({ status: 'applied', outcome: { verified: 1, unverified: 1, missed } })} onAsk={onAsk} />)
+    expect(screen.getByText('Nur teilweise übernommen')).toBeTruthy()
+    expect(screen.getByTestId('cad-not-done').textContent).toContain('Der Grundriss kommt auf das Blatt.')
+    expect(screen.queryByText(/ließ sich nicht bestätigen/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Rest nachholen' }))
+    expect(onAsk.mock.calls[0][0]).toContain('was noch fehlt')
+  })
+
   it('asks the agent for a new proposal once a change was refused', () => {
     const onAsk = vi.fn()
     const { container } = draw(<Opened change={change({ status: 'refused' })} onAsk={onAsk} />)

@@ -74,6 +74,21 @@ def test_a_text_condition_selects(shared_office, operator, value, holds):
     assert guids(found) == kept != set()
 
 
+def test_what_archicad_cannot_evaluate_counts_as_empty(shared_office):
+    walls = [one for one in shared_office.archicad.elements.values() if one.kind == "Wall"]
+    layered = {one.guid for one in walls if one.details["structureType"] == "Composite"}
+    plain = {one.guid for one in walls} - layered
+
+    def found(operator: str, **more) -> dict:
+        where = [{"property": "Construction_CompositeName", "operator": operator}]
+        return shared_office.workspace.result("elements", {"types": ["Wall"], "where": where, "limit": 500} | more)
+
+    assert guids(found("empty")) == plain != set()
+    assert guids(found("notEmpty")) == layered
+    pages = [found("empty", limit=5, offset=at) for at in range(0, len(plain), 5)]
+    assert ({one["total"] for one in pages}, set().union(*map(guids, pages))) == ({len(plain)}, plain)
+
+
 def _kinds_of_walls(office, limit: int) -> dict:
     asked = {"types": ["Wall"], "stories": [2], "limit": limit}
     groups = office.workspace.result("elements", asked)["groups"]
@@ -163,6 +178,12 @@ def test_a_command_shows_the_schema_of_one_step(shared_office):
     found = shared_office.workspace.result("command", {"name": "elements_move_elements"})
     assert found["access"] == "change"
     assert "elementsWithMoveVectors" in found["schema"]["properties"]
+    assert "answers" not in found
+
+
+def test_a_command_shows_what_a_later_step_can_name_of_its_answer(shared_office):
+    found = shared_office.workspace.result("command", {"name": "navigator_create_layout"})
+    assert found["answers"] == ["databases[0].databaseId.guid"]
 
 
 def test_a_read_command_answers_its_whole_list_at_once(shared_office):

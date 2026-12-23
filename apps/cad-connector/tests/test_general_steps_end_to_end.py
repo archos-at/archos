@@ -160,6 +160,14 @@ def test_a_reference_to_what_is_not_there_is_refused_before_anything_runs(open_o
     assert "an earlier step" in open_office.workspace.error("rehearse", change(steps=(wrong,)))["message"]
 
 
+def test_a_reference_the_answer_cannot_hold_is_refused_with_what_it_does_hold(open_office):
+    guessed = {"resultOf": {"commandIndex": 0, "path": "layouts[0].layoutDatabaseId"}}
+    steps = (filing("Einreichung", "Ein Ordner."), filing("Pläne", "Noch einer.", parentNavigatorItemId=guessed))
+    message = open_office.workspace.error("rehearse", change(steps=steps))["message"]
+    assert "step 1, view_create_view_map_folder, does not answer layouts[0].layoutDatabaseId" in message
+    assert "It answers navigatorItemId.guid." in message
+
+
 def test_copies_are_found_in_the_model(open_office):
     params = {"elements": [{"elementId": {"guid": FIRST_DOOR}}], "offset": {"x": 1, "y": 0, "z": 0}, "count": 3}
     found, wanted = previewed(open_office, step(COPY, params, "Drei Kopien der Tür."))
@@ -180,6 +188,7 @@ def test_a_refused_item_is_told_and_what_came_after_is_not_tried(open_office, mo
         other.guid: "The element cannot be edited: its layer is hidden.",
         None: "This was not carried out.",
     }
+    assert {one["guid"]: one["note"] for one in result["missed"]}[None] == "Ein Ordner."
     assert open_office.archicad.view_folders == {}
 
 

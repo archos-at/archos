@@ -380,6 +380,9 @@ function markedElsewhere(marked: unknown, stories: unknown): string[] {
   return [`marked in all: ${String(marked)}, which is the number to tell the person. The others are seen once they open that story: ${counts.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}`]
 }
 
+const matchedNothing = (colors: unknown): string[] =>
+  Array.isArray(colors) ? colors.map((color) => `No element matches the group in ${String(color)}, so this color is nowhere in the model.`) : []
+
 export function cadShow(body: Row): Layout | null {
   if (typeof body.shown !== 'number') return null
   const missing = Array.isArray(body.notFound) ? body.notFound : []
@@ -388,7 +391,7 @@ export function cadShow(body: Row): Layout | null {
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
     head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
-    facts: markedElsewhere(body.marked, body.alsoMarkedOnStories),
+    facts: [...matchedNothing(body.matchedNothing), ...markedElsewhere(body.marked, body.alsoMarkedOnStories)],
     notes:
       body.zoomed === false
         ? ['The person does not see them there: they are on another story, hidden or cut away. Say so, and offer the other `window`.']
