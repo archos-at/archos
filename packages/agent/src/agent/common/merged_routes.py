@@ -31,14 +31,14 @@ def merged_operations() -> dict[str, dict[str, Any]]:
 
 
 def _place_of(name: str, places: dict[str, Any]) -> tuple[str, str] | None:
-    renamed = places.get("renamed", {}).get(name)
-    if renamed is not None:
-        slot, _, key = renamed.partition(".")
-        return slot, key
+    renamed = {shown: tuple(place.split(".", 1)) for shown, place in places.get("renamed", {}).items()}
+    if name in renamed:
+        return renamed[name]
     for slot in ("params", "query"):
         if name in places.get(slot, ()):
             return slot, name
-    return ("body", name) if places.get("body") else None
+    by_slot_name = next((place for place in renamed.values() if place[1] == name), None)
+    return by_slot_name or (("body", name) if places.get("body") else None)
 
 
 def _is_slot(name: str, value: Any) -> bool:

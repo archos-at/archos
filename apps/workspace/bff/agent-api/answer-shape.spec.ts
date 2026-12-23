@@ -150,7 +150,7 @@ describe('a page', () => {
 
   it('pages a search one kind at a time', () => {
     const text = printed(op('workspace-search'), { sections: { document: { hits: [row(1)], total: 9, nextCursor: 'c-2' } } }, { body: { text: 'door' } })
-    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"text":"door","kinds":["document"],"cursor":"c-2"}}')
+    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"query":"door","kinds":["document"],"cursor":"c-2"}}')
     expect(text).toMatch(/^1 of 9 hits/)
   })
 })

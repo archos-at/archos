@@ -108,6 +108,13 @@ function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Fla
   return elsewhere.length === 1 ? (elsewhere[0] as Flat) : elsewhere.length > 1 ? null : valueFromFields(op, given, values)
 }
 
+function withFittingValue(op: DoorOperation, given: Flat, shows: ShownValue): Flat {
+  if (!isMerged(op) || op.defaultValue === undefined || given[op.discriminator] !== undefined) return given
+  const result = judged(op, given, shows)
+  if (!('faults' in result) || result.faults.length === 0) return given
+  return valueFromFields(op, given, Object.keys(op.variants).filter(shows)) ?? given
+}
+
 const SHELF_NAMES: ReadonlySet<string> = new Set(['shelf', 'projectid', 'project', 'scope', 'shelfid'])
 
 function repairedShelf(given: Flat): Flat | null {
@@ -140,7 +147,7 @@ function laidOut({ route, place, input }: Placed): Flat | null {
 }
 
 export function corrected(op: DoorOperation, given: Flat, shows: ShownValue = EVERY): Correction {
-  let current = given
+  let current = withFittingValue(op, given, shows)
   let advice: ReadonlyMap<string, string> | null = null
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const result = judged(op, current, shows)

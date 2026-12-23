@@ -20,8 +20,8 @@ export const taskGet = mergeOperations({
   domain: 'tasks',
   summary: 'Read a project’s tasks and task runs: the list, one task, its runs, one run with its report',
   description:
-    'Tasks are standing, one-off or manual prompts the agent runs in a project (`id`, a project ' +
-    'id); a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
+    'Tasks are standing, one-off or manual prompts the agent runs in a project (`projectId`); ' +
+    'a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
     'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
     'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
     'or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
@@ -42,7 +42,7 @@ export const taskChange = mergeOperations({
   domain: 'tasks',
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
   description:
-    'Tasks of one project (`id`, a project id; `taskId` and `runId` from task-get), by `act`. ' +
+    'Tasks of one project (`projectId`; `taskId` and `runId` from task-get), by `act`. ' +
     'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
     '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',

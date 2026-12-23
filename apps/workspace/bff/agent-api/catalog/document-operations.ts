@@ -49,7 +49,7 @@ export const documentList = mergeOperations({
     '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, of one ' +
     '`shelf`, narrowed by `folderId`, `q` ' +
     'or `state`; their ids feed document-get, document-read and document-update. `summary` counts them per folder ' +
-    'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`id`, a project id): ' +
+    'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`projectId`): ' +
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
     '`uploads` says who brought how many files into a project and when; `upload-batch` what one upload held and what ' +
     'the screening kept back (`id`, the batch id; only its uploader reads it); `arriving` which of the person’s uploads are still being read. `quarantine` lists the ' +
@@ -163,7 +163,7 @@ export const documentUpload = mergeOperations({
     '(`fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`id`, ' +
     'the older document); `draft` replaces the file of a draft version that is not text (`id`, `versionId` ' +
     'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
-    '(`id`, a project id; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
+    '(`projectId`; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
     'office’s base knowledge, read once a person confirms it; `edition` a newer edition of a base-knowledge entry ' +
     '(`entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
     'PUTs the bytes to it, then files them with `as: file` and the `stagedFileId` it answered. Follow a stored file’s reading with ' +
@@ -211,8 +211,8 @@ export const documentUpdate = mergeOperations({
     '(`folderId` from folder-list, null for the shelf’s root); `tags` replaces its tags from the fixed vocabulary; ' +
     '`archive` takes it out of the working set, file and versions kept, and `unarchive` brings it back; `bin` deletes ' +
     'it restorably into its shelf’s bin and `restore` brings it back; `delete-permanently` erases it with its versions ' +
-    'and cannot be undone; `request-allow` asks the reviewers to let a held upload through. On a project (`id`, ' +
-    'a project id): `role` declares which document is the building permit, the site plan and so on (`documentId`, ' +
+    'and cannot be undone; `request-allow` asks the reviewers to let a held upload through. On a project ' +
+    '(`projectId`): `role` declares which document is the building permit, the site plan and so on (`documentId`, ' +
     '`role`), `role-clear` removes one binding (`bindingId` from project-get `view: document-roles`), `cleanup` ' +
     'bins the documents the person chose from project-check `check: cleanup`. Read it again with document-reingest; ' +
     'many documents at once with file-run-start.',

@@ -2,9 +2,10 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { AGENT_OPERATIONS, doorCallOf, findDoorOperation, variantOfRoute } from './catalog'
+import { z } from 'zod'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, doorCallOf, findDoorOperation, variantOfRoute } from './catalog'
 import { flatInputSchemaOf, flatVariantSchemaOf } from './discovery-input-schema'
-import { SLOTS, flatFieldsOf, flatNameOf, laidFlat, placeFields, slotFieldsOf } from './flat-input'
+import { PROJECT_ID, SLOTS, flatFieldsOf, flatNameOf, laidFlat, placeFields, slotFieldsOf } from './flat-input'
 import { faultsOf } from './input-faults'
 import { isIdField, sourceWords } from './id-sources'
 import { describedWords } from './input-words'
@@ -46,6 +47,33 @@ describe('every field has one flat name', () => {
       Object.keys(op.flatNames ?? {}).flatMap((path) => (keysOf(op).some(({ slot, key }) => `${slot}.${key}` === path) ? [] : [`${name}: ${path}`])),
     )
     expect(dangling).toEqual([])
+  })
+})
+
+describe('a project goes by one name', () => {
+  const saysProject = (text: string | undefined): boolean => /^the project(?:’s)? id\b/i.test(text ?? '')
+
+  it('no operation asks for a project’s id under another name than projectId', () => {
+    const others = routes.flatMap(([name, op]) =>
+      SLOTS.flatMap((slot) =>
+        [...(slotFieldsOf(op, slot)?.known ?? [])]
+          .filter(([key, { schemas }]) => flatNameOf(op, slot, key) !== PROJECT_ID && schemas.some((schema) => saysProject(z.globalRegistry.get(schema)?.description)))
+          .map(([key]) => `${name}: ${slot}.${key}`),
+      ),
+    )
+    expect(others).toEqual([])
+  })
+
+  it('no description calls a project’s id anything else', () => {
+    const texts = [...AGENT_OPERATIONS, ...DOOR_OPERATIONS].map(({ name, description }) => ({ name, description }))
+    expect(texts.filter(({ description }) => /`id`,? (?:a project|from project-list)|project \(`id`\)/.test(description)).map(({ name }) => name)).toEqual([])
+  })
+
+  it('takes the names a call used before', () => {
+    const [members, search] = ['project-member-add', 'workspace-search'].map((name) => AGENT_OPERATIONS.find((op) => op.name === name))
+    if (!members || !search) throw new Error('both operations exist')
+    expect(placeFields(members, { id: 'p1', userId: 'u1', role: 'viewer' })).toEqual(placeFields(members, { projectId: 'p1', userId: 'u1', role: 'viewer' }))
+    expect(placeFields(search, { text: 'fire door' })).toEqual(placeFields(search, { query: 'fire door' }))
   })
 })
 
