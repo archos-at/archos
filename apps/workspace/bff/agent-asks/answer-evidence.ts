@@ -1,7 +1,7 @@
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
 import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citations/model'
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'

@@ -1,5 +1,5 @@
-import { bestPlace, passageFinder, quoteOf, type PassagePlace, type TextSpan } from './find-passage'
-import { MAX_PASSAGE_CHARS, type Passage } from './passage-wire'
+import { bestPlace, passageFinder, type PassagePlace, type TextSpan } from './find-passage'
+import { MAX_PASSAGE_CHARS, quoteOf, type Passage } from './passage-wire'
 import { alignWords, NO_PARTNER, type Word, type WordAlignment } from './word-alignment'
 
 interface WordRange {

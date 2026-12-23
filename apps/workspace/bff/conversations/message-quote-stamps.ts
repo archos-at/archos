@@ -1,4 +1,4 @@
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 
 export type QuoteStampStatus = 'verbatim' | 'not_found' | 'unchecked'
 

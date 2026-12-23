@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { isTextFileName, pageForReader, passageForReader, passageInWords } from './text-source'
+import { mimeTypeForFileName } from '@/shared/config/file-upload'
+import { surfaceOf } from './file-surface'
+import { passageForReader, passageInWords } from './passage-in-words'
+import { isTextFileName, pageForReader } from './text-file-name'
 
 describe('a file read as text has no pages a reader knows', () => {
   it.each(['Protokoll.md', 'NOTIZ.MD', 'Mail.txt', 'Räume.csv'])('knows %s by its name', (fileName) => {
@@ -11,6 +14,11 @@ describe('a file read as text has no pages a reader knows', () => {
   it.each(['Plan.pdf', 'Baubeschreibung.docx', 'Flächen.xlsx', 'Ohne Endung', undefined])('leaves the page of %s', (fileName) => {
     expect(isTextFileName(fileName)).toBe(false)
     expect(pageForReader(fileName, 2)).toBe(2)
+  })
+
+  it.each(['md', 'txt', 'csv', 'pdf', 'docx', 'xlsx', 'pptx', 'html', 'json', 'png', 'jpg', 'webp', 'ifc', 'bcf', 'dxf', 'eml', 'zip'])('says of .%s what the viewer opens it as', (ending) => {
+    const filename = `Datei.${ending}`
+    expect(isTextFileName(filename)).toBe(surfaceOf({ filename, contentType: mimeTypeForFileName(filename) }).kind === 'text')
   })
 
   it('reads the marks of a Markdown passage as plain words, and no other file', () => {

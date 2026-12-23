@@ -1,6 +1,5 @@
-import { surfaceOf } from '@/lib/documents/file-surface'
-import { isRenditionSource } from '@/lib/documents/preview-types'
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isRenditionSource, isTextFile } from '@/lib/documents/preview-types'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import type { CitationLocus, CitationTarget, CitedDocument } from '../../lib/citations'
 
 export type DocumentTarget = Extract<CitationTarget, { kind: 'document' }>
@@ -17,7 +16,7 @@ export const isRenditionTarget = (target: DocumentTarget): boolean =>
   target.document.type === 'stored' && isRenditionSource(target.document)
 
 export const isTextTarget = ({ document }: DocumentTarget): boolean =>
-  document.type === 'stored' ? surfaceOf(document).kind === 'text' : isTextFileName(document.fileName)
+  document.type === 'stored' ? isTextFile(document) : isTextFileName(document.fileName)
 
 export const asDownloadTarget = (target: DocumentTarget): DownloadTarget | null =>
   target.document.type === 'stored'

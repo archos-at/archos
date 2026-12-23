@@ -1,7 +1,7 @@
 import { getTextSerializersFromSchema } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
-import { MAX_PASSAGE_CHARS, type Passage } from '@/lib/annotations/passage-wire'
-import { quoteOf, type TextSpan } from '../../lib/passage-anchor'
+import { MAX_PASSAGE_CHARS, quoteOf, type Passage } from '@/lib/annotations/passage-wire'
+import type { TextSpan } from '../../lib/passage-anchor'
 
 export interface PagePlace {
   readonly from: number

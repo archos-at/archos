@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { MAX_VIEWER_PASSAGE_CHARS, type WireEvent } from '@/adapters/api/wire-v2'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { surfaceOf } from '@/lib/documents/file-surface'
+import { isTextFile } from '@/lib/documents/preview-types'
 
 export const VIEWER_ACTION_NAMES = [
   'open_document',
@@ -286,7 +286,7 @@ export const citationViewerAction = (cited: {
   passage?: string | null
   regions?: readonly CitedRegion[] | null
 }): ViewerActionCall => {
-  const isTextual = surfaceOf({ contentType: cited.contentType, filename: cited.documentName }).kind === 'text'
+  const isTextual = isTextFile({ contentType: cited.contentType, filename: cited.documentName })
   const page = isTextual ? null : (cited.page ?? null)
   const base = {
     document_id: cited.documentId,

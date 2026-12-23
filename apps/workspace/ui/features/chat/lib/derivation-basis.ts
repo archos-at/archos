@@ -1,6 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   citationNumbers,
   citedLoci,

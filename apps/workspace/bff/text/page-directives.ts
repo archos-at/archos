@@ -22,6 +22,9 @@ export const CONTENTS_DIRECTIVE = 'contents'
 export const OPEN_POINTS_DIRECTIVE = 'open-points'
 export const PERSON_DIRECTIVE = 'person'
 
+export const BLOCK_OPENER = /^([ \t]*)(:{3,})[ \t]*([A-Za-z][\w-]*)(.*)$/
+export const BLOCK_CLOSER = /^([ \t]*)(:{3,})[ \t]*$/
+
 export const LEAF_DIRECTIVES = [PAGE_CARD_DIRECTIVE, FILE_CARD_DIRECTIVE, CONTENTS_DIRECTIVE, OPEN_POINTS_DIRECTIVE] as const
 
 const WITHIN_BRACKETS = String.raw`(?:\\.|\[(?:\\.|[^[\]\\\n]){0,200}\]|[^[\]\\\n])`

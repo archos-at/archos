@@ -10,7 +10,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { cn } from '@/lib/utils'
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   answerDocuments,
   citationNumbers,

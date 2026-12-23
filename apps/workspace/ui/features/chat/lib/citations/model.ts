@@ -15,7 +15,7 @@ import {
   type SourceTint,
 } from '@/lib/source-kinds'
 import { documentDisplayName } from '../document-names'
-import { isTextFileName, pageForReader } from '@/lib/documents/text-source'
+import { isTextFileName, pageForReader } from '@/lib/documents/text-file-name'
 
 export type CitationOrigin = 'kb' | 'ris' | 'web'
 

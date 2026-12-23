@@ -4,7 +4,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import { versionBytesPassedScreening } from '@/lib/documents/document-reader'
 import { answered, firstBytes } from '@/lib/documents/file-answers'
 import { fileOf } from '@/lib/documents/file-of'
-import { surfaceOf } from '@/lib/documents/file-surface'
+import { isTextFile } from '@/lib/documents/preview-types'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { files } from '@/lib/files/client'
 import { isPage } from '@/lib/pages/page-document'
@@ -16,7 +16,7 @@ import type { Passage } from './passage-wire'
 const MOST_BYTES_READ = 1024 * 1024
 
 async function shownTextOf(document: Document, versionId: string): Promise<string | null> {
-  if (surfaceOf(document).kind !== 'text') return null
+  if (!isTextFile(document)) return null
   const version = await findDocumentVersion(versionId, document.id, document.organizationId)
   if (!version || !versionBytesPassedScreening(document, version)) return null
   const answer = await answered(files.bytes(document.organizationId, fileOf(version), { range: `bytes=0-${MOST_BYTES_READ}` }))

@@ -7,7 +7,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
 import { findingCounts, hasFindingStatuses } from '@/lib/conversations/message-findings'
 import { cn } from '@/lib/utils'
-import { pageForReader } from '@/lib/documents/text-source'
+import { pageForReader } from '@/lib/documents/text-file-name'
 
 const STATUS_ICON: Record<FindingStatus, typeof CircleCheck> = {
   met: CircleCheck,

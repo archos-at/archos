@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { findPassage, quoteOf } from './find-passage'
+import { findPassage } from './find-passage'
 import { wordsOfMarkdown } from './document-words'
 import { movedPassage } from './moved-passage'
-import { MAX_PASSAGE_CHARS, PASSAGE_CONTEXT_CHARS, type Passage } from './passage-wire'
+import { MAX_PASSAGE_CHARS, PASSAGE_CONTEXT_CHARS, quoteOf, type Passage } from './passage-wire'
 
 function quoted(markdown: string, exact: string, nth = 0): Passage {
   const text = wordsOfMarkdown(markdown)

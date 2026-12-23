@@ -17,7 +17,8 @@ import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import { EVIDENCE_INK } from '@/shared/cards/look'
-import { isTextFileName, passageInWords } from '@/lib/documents/text-source'
+import { passageInWords } from '@/lib/documents/passage-in-words'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   documentClauses,
   documentPages,

@@ -1,6 +1,6 @@
-import { stripDirectives } from './answer-directives'
 import { closesCodeFence, openingCodeFence, type CodeFence } from './code-fence'
 import { isDelimiterRow } from './markdown-table'
+import { leafDirectiveText, withPersonsNamed } from './page-directives'
 
 export const withoutMarks = (markdown: string): string =>
   markdown
@@ -21,6 +21,16 @@ const STRUCK = /~~(.+?)~~/g
 const UNPAIRED = /\*\*|~~/g
 const ESCAPED = /\\([!-/:-@[-`{-~])/g
 
+const BLOCK_LINE = /^[ \t>]*:{3,}[ \t]*(?:[a-z][a-z-]*(?:\[([^\]\n]*)\])?(?:\{[^}\n]*\})?)?[ \t]*$/
+const MARKED_WORDS = /(?<![:\\\w]):[a-z][a-z-]*\[([^\]\n]*)\](?:\{[^}\n]*\})?/g
+
+const withoutElements = (line: string): string => {
+  const block = line.includes(':::') ? BLOCK_LINE.exec(line) : null
+  if (block) return block[1] ?? ''
+  const leaf = leafDirectiveText(line)
+  return withPersonsNamed(leaf ? leaf.markers + leaf.text : line).replace(MARKED_WORDS, '$1')
+}
+
 const cellsOf = (row: string): string =>
   row
     .replace(/^\||\|$/g, '')
@@ -39,7 +49,7 @@ const lineInWords = (line: string): string => {
 export function markdownInWords(markdown: string): string {
   const lines: string[] = []
   let fence: CodeFence | null = null
-  for (const line of stripDirectives(markdown).split('\n')) {
+  for (const line of markdown.split('\n')) {
     if (fence) {
       if (closesCodeFence(line, fence)) fence = null
       else lines.push(line)
@@ -47,7 +57,7 @@ export function markdownInWords(markdown: string): string {
     }
     fence = openingCodeFence(line)
     if (fence || isDelimiterRow(line)) continue
-    lines.push(lineInWords(line))
+    lines.push(lineInWords(withoutElements(line)))
   }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }

@@ -1,6 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
-import { isTextFileName } from '@/lib/documents/text-source'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'

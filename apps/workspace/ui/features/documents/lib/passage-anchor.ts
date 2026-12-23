@@ -1,6 +1,6 @@
 import type { TextSpan } from '@/lib/annotations/find-passage'
 
-export { findPassage, quoteOf, type TextSpan } from '@/lib/annotations/find-passage'
+export { findPassage, type TextSpan } from '@/lib/annotations/find-passage'
 
 interface TextNodes {
   text: string

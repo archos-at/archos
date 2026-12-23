@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { pageForReader } from '@/lib/documents/text-source'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { DocumentEvidence, IntakeView, Suggestion } from '@/lib/project-intake/types'
 import { documentValues } from './reading-milestones'
 

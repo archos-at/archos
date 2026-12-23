@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
-import { PAGE_LIMITS, normalizeDirectiveFences } from '@/lib/text/answer-directives'
+import { PAGE_LIMITS, normalizeDirectiveFences } from '@/lib/text/directive-fences'
 import { blockToMdast, isEmptyParagraph } from './blocks-to-markdown'
 import { blockOrSource, readingOf } from './markdown-to-blocks'
 import { parseMarkdown, writeMarkdown } from './page-syntax'

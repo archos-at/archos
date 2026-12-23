@@ -1,6 +1,6 @@
 import type { List, Nodes, Root, RootContent } from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'
-import { PAGE_LIMITS, scanDirectiveFences } from '@/lib/text/answer-directives'
+import { PAGE_LIMITS, scanDirectiveFences } from '@/lib/text/directive-fences'
 import { pageTree } from '@/lib/text/page-tree'
 import { withoutBlankEdges } from './page-text'
 import type { PageInsert } from './page-wire'

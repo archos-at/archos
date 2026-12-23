@@ -10,7 +10,7 @@ import { ProjectInitialsTile } from '@/components/projects/project-atoms'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import { documentTitle } from '@/lib/documents/display-name'
-import { passageForReader } from '@/lib/documents/text-source'
+import { passageForReader } from '@/lib/documents/passage-in-words'
 import type {
   SimilarDocument,
   SimilarGroup,

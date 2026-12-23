@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { pageForReader } from '@/lib/documents/text-source'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import {
   autoPreference,
   setViewerActionsAuto,

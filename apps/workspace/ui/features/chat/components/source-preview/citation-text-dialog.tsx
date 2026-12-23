@@ -24,8 +24,8 @@ import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import type { DocumentText } from '@/lib/documents/text-client'
 import type { SourceTint } from '@/lib/source-kinds'
 import { cn } from '@/lib/utils'
-import { mimeTypeForFileName } from '@/shared/config/file-upload'
-import { passageInWords } from '@/lib/documents/text-source'
+import { passageInWords } from '@/lib/documents/passage-in-words'
+import { textTypeNamed } from '@/lib/documents/text-file-name'
 import type { CitationLocus, CitationRef } from '../../lib/citations'
 import { CitedPassageBox } from './cited-passage-box'
 import { asDownloadTarget, type DocumentTarget } from './document-target'
@@ -46,7 +46,7 @@ export const CitationTextDialog: FC<{
   useBackCloses(true, onClose)
   const { document } = target
   const fileName = document.type === 'stored' ? document.filename : document.fileName
-  const contentType = document.type === 'stored' ? document.contentType : mimeTypeForFileName(fileName)
+  const contentType = document.type === 'stored' ? document.contentType : textTypeNamed(fileName)
   const passage = activeLocus?.snippet ?? target.snippet
   const signal: SourceTint = citation?.document.tint ?? (document.type === 'base' ? 'law' : 'project')
   const downloadTarget = asDownloadTarget(target)

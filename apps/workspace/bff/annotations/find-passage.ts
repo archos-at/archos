@@ -1,4 +1,4 @@
-import { PASSAGE_CONTEXT_CHARS, type Passage } from './passage-wire'
+import type { Passage } from './passage-wire'
 
 export interface TextSpan {
   start: number
@@ -72,11 +72,3 @@ export const bestPlace = (places: readonly PassagePlace[]): TextSpan | null =>
 
 /** Where the quoted words stand in the text; where they stand twice, the place whose neighbours match the quote's best. */
 export const findPassage = (text: string, passage: Passage): TextSpan | null => bestPlace(passageFinder(text)(passage))
-
-export function quoteOf(text: string, span: TextSpan): Passage {
-  return {
-    exact: text.slice(span.start, span.end),
-    prefix: text.slice(Math.max(0, span.start - PASSAGE_CONTEXT_CHARS), span.start),
-    suffix: text.slice(span.end, span.end + PASSAGE_CONTEXT_CHARS),
-  }
-}

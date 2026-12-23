@@ -1,7 +1,7 @@
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { quoteLine, sourceLine, styleFor, toCslItem as styledCslItem, type CitedSource, type CslItem } from '@/shared/citation-style'
-import { passageInWords } from '@/lib/documents/text-source'
+import { passageInWords } from '@/lib/documents/passage-in-words'
 import { refHost, refNumber, refPage, type CitationRef } from './citations'
 
 export type { CslItem } from '@/shared/citation-style'

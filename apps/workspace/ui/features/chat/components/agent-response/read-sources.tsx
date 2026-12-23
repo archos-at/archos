@@ -4,7 +4,7 @@ import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { pageForReader } from '@/lib/documents/text-source'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { CitationSource } from '../../types'
 
 const MAX_READ_SOURCES = 8

@@ -1,6 +1,6 @@
 import type { DocBlock } from './blocks'
 import { cell } from './blocks'
-import { pageForReader } from '@/lib/documents/text-source'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 
 type Translator = (key: string, values?: Record<string, string | number>) => string

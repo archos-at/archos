@@ -3,11 +3,11 @@ import type { Shelf } from '@/lib/source-kinds'
 import { citedLoci, type CitationLocus, type CitedDocument } from './model'
 import { isHttpUrl } from './text'
 import { parseKbLocator, type KbCitationLocator } from './locator'
-import { surfaceOf } from '@/lib/documents/file-surface'
 import {
   isIndexedFromRendition,
   isInlinePreviewable,
   isRenditionSource,
+  isTextFile,
 } from '@/lib/documents/preview-types'
 
 export interface StoredDocumentRef {
@@ -68,12 +68,12 @@ const renditionPage = (filename: string, locus: CitationLocus | undefined): numb
 }
 
 const pageIn = (stored: StoredDocumentRef, locus: CitationLocus | undefined): number | undefined => {
-  if (surfaceOf(stored).kind === 'text') return undefined
+  if (isTextFile(stored)) return undefined
   return isRenditionSource(stored) ? renditionPage(stored.filename, locus) : locus?.page
 }
 
 const opensInView = (stored: StoredDocumentRef): boolean =>
-  isInlinePreviewable(stored.contentType) || isRenditionSource(stored) || surfaceOf(stored).kind === 'text'
+  isInlinePreviewable(stored.contentType) || isRenditionSource(stored) || isTextFile(stored)
 
 const supersededByOf = (row: StoredDocumentRef): { supersededBy?: RevisionRef } =>
   row.supersededBy ? { supersededBy: row.supersededBy } : {}
