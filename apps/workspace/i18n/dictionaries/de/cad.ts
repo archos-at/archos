@@ -468,6 +468,20 @@ export const cad: typeof en.cad = {
     untitled: 'Ohne Titel',
     onlyYours: 'Hier stehen nur Ihre eigenen Rechner. Wer die Personen im Büro verwaltet, sieht sie auch, samt der letzten Verbindung.',
     allOfOffice: 'Alle Rechner des Büros',
+    about: {
+      title: 'Gut zu wissen',
+      model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen.' },
+      installed: {
+        label: 'Installiert',
+        text: '„{productName} in Archicad“ und Tapir, die quelloffene Erweiterung, über die {productName} mit Archicad spricht. Daher stehen in Archicad die Menüs „{productName}“ und „Tapir“.',
+      },
+      removal: {
+        label: 'Entfernen',
+        windows: 'In den Windows-Einstellungen unter „Installierte Apps“.',
+        macos: 'Auf dem Mac hilft Ihre IT.',
+        text: 'Archicad ist danach wieder, wie es vorher war. Ihre Archicad-Dateien und alles, was schon im Projekt liegt, bleiben.',
+      },
+    },
     description:
       'Verbinden Sie Archicad auf Ihrem Rechner, damit {productName} das geöffnete Modell lesen, prüfen und ändern kann. Jede Änderung wartet auf Ihr Ja.',
     here: 'Hier verbinden',

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Activity, useEffect, useRef, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -543,6 +543,26 @@ describe('the doorway', () => {
     )
     await waitFor(() => expect(onProject).toHaveBeenCalledWith('p1'))
     expect(onProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes there again when the kept page is shown a second time', async () => {
+    const onProject = vi.fn()
+    const Kept = () => {
+      const [away, setAway] = useState(false)
+      return (
+        <>
+          <button onClick={() => setAway(!away)}>turn the page</button>
+          <Activity mode={away ? 'hidden' : 'visible'}>
+            <CadDoorway onProject={onProject} />
+          </Activity>
+        </>
+      )
+    }
+    draw(<Kept />, client({ connection: () => showing([{ ...model, linkedProjectId: 'p1' }]) }))
+    await waitFor(() => expect(onProject).toHaveBeenCalledOnce())
+    fireEvent.click(screen.getByText('turn the page'))
+    fireEvent.click(screen.getByText('turn the page'))
+    await waitFor(() => expect(onProject).toHaveBeenCalledTimes(2))
   })
 
   it('asks once which project the model belongs to, then goes there', async () => {

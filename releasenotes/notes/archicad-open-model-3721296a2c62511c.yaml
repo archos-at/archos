@@ -17,7 +17,13 @@ features:
   - >
     You can ask for anything Archicad offers to other programs, such as views, layouts, door parameters or stairs. What
     Archicad cannot try out beforehand stands on the card in plain words.
+  - >
+    Inside Archicad, your own menu leads to a page that says which computers are connected, what was installed with
+    ARCHOS and how to remove it again.
 operators:
+  - >
+    An installer built without Graphisoft's developer ID runs only in Archicad's demo mode. It says so, and it puts an
+    entry into the start menu that opens Archicad like that.
   - >
     Nobody sees this until the WorkOS flag cad-connector is created and switched on for an organization. The package for
     macOS is built, but nobody has opened it in Archicad on a Mac yet, so do not offer it to offices.
