@@ -80,6 +80,13 @@ describe('knowledgeContextForTurn', () => {
     expect(loadGraph.mock.calls.map(([organizationId]) => organizationId)).toEqual(['org_a', 'org_b'])
   })
 
+  it('carries the time zone of the office’s place, so the agent’s today is the day on the office’s wall', async () => {
+    officeTimeZone.mockResolvedValue('Europe/Lisbon')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Lisbon')
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Vienna')
+  })
+
   it('names the context’s shape in its cache key, so a deploy that changes the shape reads no context the old code cached', () => {
     const grown = knowledgeContextSchema.extend({ periods: z.array(z.string()).optional() })
     expect(shapeOf(grown)).not.toBe(shapeOf(knowledgeContextSchema))

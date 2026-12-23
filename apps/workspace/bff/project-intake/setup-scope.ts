@@ -1,3 +1,4 @@
+import { officeDay } from '@/lib/format'
 import { selectRecord, selectRuleset, type StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { SHIPPED_SETUP_RECORDS } from '@/lib/base-knowledge/rulesets/shipped'
 import type { DecisionTable } from '@/lib/base-knowledge/wire/ruleset'
@@ -17,8 +18,6 @@ export interface SetupScopeOptions {
   on?: string
   lawWithheld?: boolean
 }
-
-const today = () => new Date().toISOString().slice(0, 10)
 
 function stringOf(entry: { value: unknown } | undefined): string | null {
   return typeof entry?.value === 'string' && entry.value.trim() ? entry.value.trim() : null
@@ -47,7 +46,7 @@ export function setupScopeOf(
   options: SetupScopeOptions
 ): SetupScope {
   const { records } = options
-  const on = options.on ?? today()
+  const on = options.on ?? officeDay()
   const located = options.location?.federalState ?? null
   const site = siteCountry(profile)
   const country =
@@ -113,7 +112,7 @@ function definitionsInForce(records: readonly StoredRuleset[], on: string): Arra
   )
 }
 
-export function subdivisionTerritories(records: readonly StoredRuleset[], on: string = today()): Readonly<Record<string, string>> {
+export function subdivisionTerritories(records: readonly StoredRuleset[], on: string = officeDay()): Readonly<Record<string, string>> {
   const found = new Map<string, string | null>()
   for (const { payload } of definitionsInForce(records, on))
     for (const option of payload.subdivisions?.options ?? []) {
@@ -132,7 +131,7 @@ export interface AssumedSubdivision {
 export function assumedSubdivisionOf(
   records: readonly StoredRuleset[],
   homeCountry: string | null,
-  on: string = today(),
+  on: string = officeDay(),
   fallback: readonly StoredRuleset[] = SHIPPED_SETUP_RECORDS
 ): AssumedSubdivision | null {
   if (!homeCountry || !/^[A-Z]{2}$/.test(homeCountry)) return null
@@ -142,7 +141,7 @@ export function assumedSubdivisionOf(
   return subdivisions && option ? { factKey: subdivisions.factKey, token: option.token, territoryId: option.territoryId } : null
 }
 
-export function subdivisionLabels(records: readonly StoredRuleset[], on: string = today()): Readonly<Record<string, string>> {
+export function subdivisionLabels(records: readonly StoredRuleset[], on: string = officeDay()): Readonly<Record<string, string>> {
   return Object.fromEntries(
     definitionsInForce(records, on).flatMap(({ payload }) => (payload.subdivisions?.options ?? []).map((option) => [option.territoryId, option.label]))
   )
@@ -150,14 +149,14 @@ export function subdivisionLabels(records: readonly StoredRuleset[], on: string 
 
 export function addressRegistersOf(
   records: readonly StoredRuleset[],
-  on: string = today()
+  on: string = officeDay()
 ): Array<{ country: string; register: AddressRegisterRecord }> {
   return definitionsInForce(records, on).flatMap(({ countries, payload }) =>
     payload.addressRegister && countries.length === 1 ? [{ country: countries[0], register: payload.addressRegister }] : []
   )
 }
 
-export function hasSetupRecords(records: readonly StoredRuleset[], country: string, on: string = today()): boolean {
+export function hasSetupRecords(records: readonly StoredRuleset[], country: string, on: string = officeDay()): boolean {
   return definitionsInForce(records, on).some(({ countries }) => countries.includes(country))
 }
 

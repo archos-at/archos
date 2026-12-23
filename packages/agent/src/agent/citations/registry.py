@@ -5,8 +5,6 @@ import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC
-from datetime import datetime
 from urllib.parse import parse_qs
 
 from agent.citations.citation_keys import ParsedURL
@@ -18,6 +16,7 @@ from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.citations.entries import split_url
 from agent.common.grounding_block import SourceRegion
+from agent.common.office_day import office_today
 from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
@@ -165,7 +164,7 @@ class SourceRegistry:
         held_by_url: SourceEntry | None = None
         held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
-            entry.retrieved_at = datetime.now(UTC).date().isoformat()
+            entry.retrieved_at = office_today().isoformat()
         if entry.url:
             raw = entry.url
             normalized = normalize_url(raw)

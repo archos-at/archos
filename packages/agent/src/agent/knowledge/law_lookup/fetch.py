@@ -4,6 +4,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 
+from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.cache import fetch_document_cached
 from agent.knowledge.law_lookup.candidates import Candidate
 from agent.knowledge.law_lookup.client import Document
@@ -37,7 +38,8 @@ async def fetch_documents(
 
 async def _read_round(client, targets, trace: LookupTrace, ttl: int, read: list) -> list[tuple[int, Candidate]]:
     results = await asyncio.gather(
-        *(fetch_document_cached(client, candidate.url, ttl) for _rank, candidate in targets), return_exceptions=True
+        *(fetch_document_cached(client, candidate.url, ttl, _read_on(candidate)) for _rank, candidate in targets),
+        return_exceptions=True,
     )
     fallbacks = []
     for (rank, candidate), result in zip(targets, results, strict=True):
@@ -48,6 +50,10 @@ async def _read_round(client, targets, trace: LookupTrace, ttl: int, read: list)
         if candidate.fallback is not None and candidate.fallback.url not in trace.fetched:
             fallbacks.append((rank, candidate.fallback))
     return fallbacks
+
+
+def _read_on(candidate: Candidate) -> str:
+    return "" if candidate.version_date else today().isoformat()
 
 
 def _keep(rank: int, candidate: Candidate, document: Document, trace: LookupTrace, read: list) -> None:

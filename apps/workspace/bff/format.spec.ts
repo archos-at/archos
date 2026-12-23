@@ -9,7 +9,16 @@ import {
   formatDayRange,
   formatMetres,
   formatUsd,
+  officeDay,
 } from './format'
+
+describe('officeDay', () => {
+  test('turns at midnight on the office’s wall, not at midnight UTC', () => {
+    expect(officeDay(new Date('2026-12-22T22:59:00Z'))).toBe('2026-12-22')
+    expect(officeDay(new Date('2026-12-22T23:39:00Z'))).toBe('2026-12-23')
+    expect(officeDay(new Date('2026-07-14T22:01:00Z'))).toBe('2026-07-15')
+  })
+})
 
 describe('formatUsd', () => {
   test('shows a sub-cent cost as "< $0.01", not as free', () => {

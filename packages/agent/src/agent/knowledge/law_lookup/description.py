@@ -53,9 +53,11 @@ def describe(law: LawSource) -> str:
         f"Omitted with a law that has "
         f"sections, returns its table of contents as an index, never a guess; a provision not printed is named "
         f"with the reason.\n"
-        f"`query`: search terms in {language} only when the law is not named or not addressable; never parsed for a "
-        f"section, date or {word}.\n"
-        f"`jurisdiction`: the {word} ({examples}, …, or its territory id); omitted, this turn's project site or the "
+        f"`query`: search words in {language}, answered with the text of the provisions that hold every one of them, "
+        f"in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and "
+        f"it is never parsed for a section, date or {word}.\n"
+        f"`jurisdiction`: the {word} ({examples}, …, or its territory id), or {law.source.territory} for national law; "
+        f"omitted, this turn's project site or the "
         f"office's default place; an unknown or ambiguous value is refused with the names it accepts.\n"
         f"`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past "
         f"day reads only that day's versions (a miss rather than today's text).\n"
@@ -80,11 +82,11 @@ _PROVISIONS_DESCRIPTION = (
     '"§§ 75 and 81 ABGB"; each is cut out by its number and subsection.'
 )
 _QUERY_DESCRIPTION = (
-    "Search terms in the law’s language only when the law is not named or not addressable; "
-    "never parsed for a section, date or jurisdiction."
+    "Search words in the law’s language; the answer is the text of the provisions that hold every one of them. "
+    "Never parsed for a section, date or jurisdiction."
 )
 _JURISDICTION_DESCRIPTION = (
-    "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this "
+    "The state, or the country for national law (a full name, alias or territory id), or empty for this "
     "turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the "
     "names it accepts. Never guessed from `query`."
 )

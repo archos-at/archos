@@ -91,7 +91,9 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   'was', 'we', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'with', 'you', 'your',
   'als', 'auf', 'aus', 'bei', 'bitte', 'das', 'dem', 'den', 'der', 'des', 'die', 'ein', 'eine', 'einem', 'einen', 'einer',
   'eines', 'es', 'fuer', 'gibt', 'hat', 'ich', 'im', 'ist', 'mir', 'mit', 'sagt', 'sind', 'und', 'unser', 'unsere',
-  'von', 'vom', 'was', 'welche', 'welcher', 'welches', 'wer', 'wie', 'wir', 'zu', 'zum', 'zur',
+  'diesem', 'diesen', 'dieser', 'dieses', 'er', 'ihre', 'ihren', 'ins', 'kann', 'mein', 'meine', 'meinem', 'meinen', 'meiner', 'nach', 'um',
+  'auch', 'mal', 'noch', 'nur', 'viele', 'vieler', 'von', 'vom', 'war', 'was', 'wem', 'wen', 'welche', 'welcher', 'welches', 'wer', 'werden', 'wie', 'wir', 'wird', 'wurde',
+  'zu', 'zum', 'zur',
 ])
 
 export function stemSearchWord(word: string): string {
@@ -187,6 +189,18 @@ export function nameCoverageOf(query: string): (name: string) => number {
     const tokens = new Set(wordsOf(name))
     return groups.filter((group) => group.some((word) => tokens.has(word))).length
   }
+}
+
+export function objectsNoOperationKnows(query: string, corpus: readonly SearchableOperation[]): string[] {
+  const operations = corpus.map(indexOperation)
+  const actions = new Set(operations.flatMap(({ lead }) => (lead === undefined ? [] : [stemSearchWord(lead)])))
+  const named = (word: string) => operations.some(({ name, summary }) => contains(name, word) || contains(summary, word))
+  const mentioned = (word: string) => operations.some(({ description }) => contains(description, word))
+  const groups = rankedWordGroups(query)
+  const isAsked = (group: string[], place: number) => (place === 0 || place === groups.length - 1) && group.some((word) => actions.has(stemSearchWord(word)))
+  const objects = groups.filter((group, place) => !isAsked(group, place))
+  const unknown = objects.filter((group) => !group.some((word) => named(word) || mentioned(word)))
+  return objects.some((group) => group.some(named)) ? [] : unknown.flatMap(([word]) => (word === undefined ? [] : [word]))
 }
 
 export function operationScorer(
