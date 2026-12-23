@@ -17,23 +17,39 @@ void runLoopFor (double seconds)
     }
 }
 
-void runsTasksOnTheMainThreadInOrder ()
+void runsPostedTasksOnTheMainThreadInOrder ()
 {
     const std::unique_ptr<MainThread> thread = MainThread::create ();
     const std::thread::id here = std::this_thread::get_id ();
     std::string order;
     bool onMainThread = false;
-    thread->postLater (50, [&order] { order += "c"; });
     std::thread ([&] {
         thread->post ([&] {
             onMainThread = std::this_thread::get_id () == here;
             order += "a";
             thread->post ([&order] { order += "b"; });
         });
+        thread->post ([&order] { order += "c"; });
     }).join ();
     runLoopFor (0.5);
-    CHECK_EQUAL (order, "abc");
+    CHECK_EQUAL (order, "acb");
     CHECK (onMainThread);
+}
+
+void runsALaterTaskNoSoonerThanItsDelay ()
+{
+    const std::unique_ptr<MainThread> thread = MainThread::create ();
+    const CFAbsoluteTime postedAt = CFAbsoluteTimeGetCurrent ();
+    double ranAfter = -1;
+    int runs = 0;
+    thread->postLater (50, [&] {
+        ranAfter = CFAbsoluteTimeGetCurrent () - postedAt;
+        ++runs;
+    });
+    thread->post ([] {});
+    runLoopFor (0.5);
+    CHECK_EQUAL (runs, 1);
+    CHECK (ranAfter >= 0.05);
 }
 
 void goesOnWhileATaskShowsADialog ()
@@ -67,7 +83,8 @@ void runsNothingAfterItsEnd ()
 
 int main ()
 {
-    runsTasksOnTheMainThreadInOrder ();
+    runsPostedTasksOnTheMainThreadInOrder ();
+    runsALaterTaskNoSoonerThanItsDelay ();
     goesOnWhileATaskShowsADialog ();
     runsNothingAfterItsEnd ();
     return checks::report ("macos main thread");
