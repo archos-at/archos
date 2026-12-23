@@ -104,7 +104,7 @@ def _move(archicad: Archicad, given: dict) -> dict:
 
 
 def _move_alone(archicad: Archicad, given: dict) -> dict:
-    element = archicad.element(given["elementId"]["guid"])
+    element = archicad.element_here(given["elementId"]["guid"])
     vector = given["moveVector"]
     if element.hidden:
         raise CommandError("The element cannot be edited: its layer is hidden.")
@@ -112,8 +112,8 @@ def _move_alone(archicad: Archicad, given: dict) -> dict:
     for name in ("begCoordinate", "endCoordinate", "stampPosition", "origin"):
         if name in element.details:
             moved[name] = _shifted(element.details[name], vector)
-    if "polygonOutline" in element.details:
-        moved["polygonOutline"] = [_shifted(one, vector) for one in element.details["polygonOutline"]]
+    for name in {"polygonOutline", "coordinates"} & element.details.keys():
+        moved[name] = [_shifted(one, vector) for one in element.details[name]]
     if "zCoordinate" in element.details:
         moved["zCoordinate"] = element.details["zCoordinate"] + vector["z"]
     if "centerOffset" in element.details:

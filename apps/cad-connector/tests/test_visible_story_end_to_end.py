@@ -2,13 +2,16 @@ import time
 
 import pytest
 
-from cad_simulator.building import FIRST_DOOR
+from cad_simulator.attributes import WALL_LAYER
+from cad_simulator.building import FIRST_DOOR, Element
 from cad_simulator.drawing import draw_ground_floor
-from change_requests import BRICK_WALL, MOVE, change, moving, rehearsed, setting
+from change_requests import BRICK_WALL, MOVE, NOWHERE, change, moving, rehearsed, setting
 from drawing_requests import measuring, placing_each, rewriting
 
 pytestmark = pytest.mark.e2e
 CONTINUES, TAKES_BACK = "person_continues", "person_takes_back"
+SPLIT = "elements_split_elements"
+CLOSE = {"xMin": 1.0, "yMin": 2.0, "xMax": 5.0, "yMax": 4.0}
 
 
 @pytest.fixture
@@ -18,7 +21,7 @@ def office(shared_office):
     before = archicad.elements
     yield shared_office
     archicad.elements, archicad.keeps_its_window, archicad.window = before, False, "3DModel"
-    archicad.refused_windows = ()
+    archicad.refused_windows, archicad.selection, archicad.plan_area = (), (), None
 
 
 def on_story(office, story: int, kind: str = "Wall") -> str:
@@ -33,6 +36,14 @@ def wall(story: int | None = None, z: float | None = None) -> dict:
 
 def building(*walls: dict) -> dict:
     return change(steps=({"command": "elements_create_walls", "params": {"wallsData": list(walls)}},))
+
+
+def splitting(office, *guids: str) -> dict:
+    first = office.archicad.elements[guids[0]].details
+    x, y = ((first["begCoordinate"][axis] + first["endCoordinate"][axis]) / 2 for axis in "xy")
+    line = {"begin": {"x": x - 1, "y": y - 1}, "end": {"x": x + 1, "y": y + 1}}
+    elements = [{"elementId": {"guid": guid}} for guid in guids]
+    return {"command": SPLIT, "params": {"elements": elements, "line": line}, "note": "Die Wand wird geteilt."}
 
 
 def applied(office, wanted: dict) -> dict:
@@ -55,18 +66,43 @@ CHANGES = {
     "walls": lambda office, *stories: building(*(wall(one) for one in stories)),
     "walls by height": lambda office, *stories: building(*(wall(z=one * 3.0) for one in stories)),
     "moved walls": lambda office, *stories: change(steps=tuple(moving(on_story(office, one)) for one in stories)),
+    "split walls": lambda office, *stories: change(
+        steps=tuple(splitting(office, on_story(office, one)) for one in stories)
+    ),
 }
 
 
 @pytest.mark.parametrize("kind", CHANGES)
-def test_what_goes_on_a_hidden_story_is_written_there_without_a_question(office, kind):
-    wanted = CHANGES[kind](office, 2)
-    basis = rehearsed(office, wanted)
-    assert view(office) == ("FloorPlan", 0)
+def test_what_goes_on_a_hidden_story_is_written_there_and_the_person_stays_where_they_were(office, kind):
+    chosen = on_story(office, 0)
+    office.archicad.person_selects(chosen)
+    office.archicad.plan_area = CLOSE
+    basis = rehearsed(office, CHANGES[kind](office, 2))
+    assert (view(office), office.archicad.selection) == (("FloorPlan", 0), (chosen,))
     found = office.workspace.result("apply", basis)
     assert (found["verified"], found["unverified"]) == (len(found["changes"]), 0)
     assert office.archicad.questions_asked == 0
-    assert view(office) == ("FloorPlan", 2)
+    assert (view(office), office.archicad.selection) == (("FloorPlan", 0), (chosen,))
+    assert office.archicad.plan_area == CLOSE
+
+
+def test_one_step_that_splits_walls_of_several_stories_is_refused(office):
+    walls = [on_story(office, one) for one in (0, 2)]
+    error = office.workspace.error("rehearse", change(steps=(splitting(office, *walls),)))
+    assert (error["code"], "for the stories 0, 2. Give one step for each story." in error["message"]) == (
+        "invalid",
+        True,
+    )
+
+
+def test_a_line_in_a_section_is_moved_in_that_section(office):
+    line = {"coordinates": [{"x": 1.0, "y": 1.0}, {"x": 5.0, "y": 1.0}], "zCoordinate": 0.0}
+    office.archicad.put(Element(NOWHERE, "PolyLine", "", 0, WALL_LAYER, line, window="Section"))
+    office.archicad.window = "Section"
+    count = office.archicad.commands_run.count("ChangeWindow")
+    found = applied(office, change(steps=(moving(NOWHERE),)))
+    assert (found["verified"], found["unverified"]) == (len(found["changes"]), 0)
+    assert office.archicad.commands_run.count("ChangeWindow") == count
 
 
 def test_new_labels_on_several_stories_go_story_by_story_and_the_view_comes_back(office):
@@ -94,7 +130,7 @@ def test_another_window_comes_back_after_the_change(office, window):
     office.archicad.window = window
     found = applied(office, measuring((0.0, None), (6.0, None), floor=1))
     assert (found["verified"], office.archicad.questions_asked) == (1, 0)
-    assert view(office)[0] == window
+    assert view(office) == (window, 0 if window == "3DModel" else 1)
 
 
 def test_a_window_archicad_refuses_to_open_again_is_replaced_by_the_3d_window(office):
@@ -190,7 +226,7 @@ def test_a_copy_goes_on_the_story_of_its_original(office):
     step["params"]["elementsWithMoveVectors"][0]["copy"] = True
     assert step["command"] == MOVE
     applied(office, change(steps=(step,)))
-    assert (office.archicad.questions_asked, view(office)) == (0, ("FloorPlan", 1))
+    assert (office.archicad.questions_asked, view(office)) == (0, ("FloorPlan", 0))
     assert office.archicad.elements[FIRST_DOOR].story == 0
 
 

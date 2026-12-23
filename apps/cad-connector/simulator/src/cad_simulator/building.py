@@ -41,6 +41,7 @@ class Element:
     stamp: int = 1
     hidden: bool = False
     former: bool = False
+    window: str = "FloorPlan"
 
     @property
     def thickness(self) -> float:

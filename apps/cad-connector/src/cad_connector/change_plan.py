@@ -32,6 +32,7 @@ SET_PROPERTIES = "SetPropertyValuesOfElements"
 DRY_RUN, DATABASE = "dryRun", "databaseId"
 COPIES = ("Copy", "RotateCopy", "Duplicate", "Clone")
 CREATES = ("Create", "Insert", "Place", *COPIES)
+PLACES_ANEW = ("Align", "Distribute", "Recreate", "Scale", "Split")
 NOTE_NEEDED = (
     "Archicad cannot rehearse this command, so its preview cannot show what it does. Add `note`: one sentence in the "
     "person's language that says what this step does to which things. They decide on that sentence."
@@ -137,6 +138,14 @@ class PlannedStep:
     @property
     def makes_copies(self) -> bool:
         return self.title.startswith(COPIES)
+
+    @property
+    def places_anew(self) -> bool:
+        return self.title.startswith(PLACES_ANEW)
+
+    @property
+    def places(self) -> bool:
+        return self.action == "create" or self.places_anew
 
     def touched(self) -> list[str]:
         own = [guid for guid in map(own_guid, self.items) if guid]

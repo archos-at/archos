@@ -114,7 +114,7 @@ class Archicad:
     layer_states: dict[int, dict] = field(default_factory=shown_layers)
     layers_after_renaming: dict[int, dict] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
-    plan_area: dict[str, float] | None = None
+    areas: dict[str, dict[str, float]] = field(default_factory=dict)
     camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))
     drawn_camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))
     is_perspective: bool = True
@@ -136,6 +136,20 @@ class Archicad:
         if found is None:
             raise CommandError("The element does not exist in the project.", BAD_ELEMENT)
         return found
+
+    def element_here(self, guid: str) -> Element:
+        found = self.element(guid)
+        if found.window not in (FLOOR_PLAN_WINDOW, self.window):
+            raise CommandError("The element is in another database than the current one. Activate its window first.")
+        return found
+
+    @property
+    def plan_area(self) -> dict[str, float] | None:
+        return self.areas.get(FLOOR_PLAN_WINDOW)
+
+    @plan_area.setter
+    def plan_area(self, area: dict[str, float] | None) -> None:
+        self.areas = {} if area is None else {**self.areas, FLOOR_PLAN_WINDOW: area}
 
     def put(self, element: Element) -> None:
         self.elements = {**self.elements, element.guid: element}

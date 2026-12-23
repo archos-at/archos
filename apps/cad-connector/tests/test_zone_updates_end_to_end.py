@@ -78,9 +78,11 @@ def guids(listed: list[dict]) -> set[str]:
     return {one["guid"] for one in listed}
 
 
-def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_change(office):
+@pytest.mark.parametrize("here", [0, STORY])
+def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_change(office, here):
     rooms, before = rooms_beside_it(office), outlines(office)
-    office.archicad.person_selects(next(iter(of_kind(office, "Door"))).guid)
+    office.archicad.active_story = here
+    office.archicad.person_selects(next(iter(of_kind(office, "Door", here))).guid)
     selected = office.archicad.selection
     preview = office.workspace.result("rehearse", rebuilt(office))
     assert (guids(preview["outdatedZones"]), office.archicad.zone_updates) == (rooms, [])
@@ -95,7 +97,7 @@ def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_chan
     assert {guid for guid in now if now[guid] != before[guid]} == rooms
     assert {min(at["y"] for at in now[guid]) for guid in rooms} == {0.52}
     assert [one.name for one in office.archicad.undo_steps] == [found["undoName"], zones.UPDATE_NAME]
-    assert office.archicad.selection == selected
+    assert (office.archicad.active_story, office.archicad.selection) == (here, selected)
 
 
 def test_a_wall_put_elsewhere_brings_the_rooms_on_both_its_sides_along(office):

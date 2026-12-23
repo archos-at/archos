@@ -19,7 +19,8 @@ TYPES = {
     "AssociativeDimensions": "Dimension",
 }
 OPENINGS = {"CreateDoors": "door", "CreateWindows": "window"}
-OWNERS = ("ownerWallId", "parentElementId")
+OWNER_WALL = "ownerWallId"
+OWNERS = (OWNER_WALL, "ownerId", "parentElementId")
 SIZES = ("width", "height", "depth", "sillHeight", "thickness")
 NAMED = {
     "layerIndex": LAYER_KEY,
@@ -74,7 +75,7 @@ class Creation:
         if self.original is not None:
             return {"copyOf": self.original.get("id") or self.type}
         size: dict[str, Any] = {}
-        if self.host.get("id") and self.type != "Label":
+        if self.host.get("id") and OWNER_WALL in self.given:
             size["hostWall"] = self.host["id"]
         begin, end = self.given.get("begCoordinate"), self.given.get("endCoordinate")
         if _is_point(begin) and _is_point(end):
@@ -138,6 +139,10 @@ def created_type(title: str) -> str:
 
 def host_guids(items: Iterable[Mapping]) -> list[str]:
     return [guid for guid in map(_plain, map(_owner, items)) if guid]
+
+
+def host_or_own_guid(item: Mapping) -> str | None:
+    return _plain(_owner(item)) or _plain(item.get("elementId"))
 
 
 def _owner(item: Mapping) -> Any:
