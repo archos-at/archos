@@ -1,5 +1,5 @@
-import { wasMintedHere, wasOnServerBefore } from '../conversation-on-server'
-import { isOnlyInThisBrowser } from './unsaved-chats'
+import { wasMintedHere, wasOnServerBefore } from './conversation-on-server'
+import { isOnlyInThisBrowser } from './lib/unsaved-chats'
 
 /** The chats this browser holds that still exist: a list kept here may name one deleted elsewhere. */
 export function confirmedOnSide<T extends { id: string; createdAt: Date; untouched: boolean }>(

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { act, renderHook } from '@/test-utils'
-import { serverSideKey, useChatStore } from '../store'
-import type { Conversation } from '../types'
-import { useLastChat } from './use-last-chat'
+import { serverSideKey, useChatStore } from './store'
+import type { Conversation } from './types'
+import { useLastChat } from './last-chat'
 
 const HOUR = 3_600_000
 const LONG_AGO = Date.parse('2026-12-01T09:00:00Z')

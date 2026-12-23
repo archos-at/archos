@@ -1,7 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import type { JSX } from 'react'
 import { HeightArrival } from '@/components/motion/height-arrival'
-import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
+import { AnswerCardItem } from '@/features/cards'
 import { leadingIndices } from '@/shared/cards/leading-cards'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { CardSlot } from '../CardSlotArrival'
