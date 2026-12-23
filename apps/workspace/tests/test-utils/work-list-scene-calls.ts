@@ -38,6 +38,13 @@ export const failedCallScene = (): TimedStep[] =>
     ]),
   ].sort((a, b) => a.at - b.at)
 
+export const nothingWorkedScene = (): TimedStep[] =>
+  [
+    retrievalOf(0, 1, 'Die Stützen im Erdgeschoss in Archicad lesen.'),
+    ...call('call:n1', 100, 600, { round: 1, verb: 'workspace', target: 'cad-read', operation: 'cad-read', status: 'error' }),
+    ...call('call:n2', 120, 600, { round: 1, verb: 'workspace', target: 'cad-read', operation: 'cad-read', status: 'error' }),
+  ].sort((a, b) => a.at - b.at)
+
 export const retriedCallScene = (): TimedStep[] =>
   [
     ...failedCallScene(),

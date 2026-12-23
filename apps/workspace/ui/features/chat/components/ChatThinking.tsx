@@ -256,6 +256,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     endedAs,
     asksBack: answerAsksBack(answerText, citedCount),
     worst,
+    nothingWorked: overview.failed > 0 && overview.succeeded === 0 && citedCount === 0,
   })
   const statusLabel: Record<HeaderStatus, string> = {
     live: answering ? t('thinking.working') : t('thinking.inProgress'),

@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-23
+fixes:
+  - >
+    When every step of an answer failed, for example because the model was not open in Archicad, the answer's header
+    showed a green tick. It now shows a warning sign.

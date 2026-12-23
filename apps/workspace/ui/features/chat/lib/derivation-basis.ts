@@ -426,6 +426,7 @@ export interface DerivationOverview {
   steps: number
   cited: number
   failed: number
+  succeeded: number
   open: number
   researched: boolean
   single: WorkRow | null
@@ -449,6 +450,7 @@ export function derivationOverview(
     steps: rounds.length,
     cited: cards.filter(isCited).length,
     failed: settled.filter((row) => row.action.status === 'error').length,
+    succeeded: settled.filter((row) => row.action.status === 'ok').length,
     open: settled.filter((row) => row.action.status === 'empty' || isInterrupted(row)).length,
     researched:
       cards.length > 0 ||

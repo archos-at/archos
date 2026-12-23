@@ -13,6 +13,7 @@ import {
   givenUpCallScene,
   mockupCitations,
   mockupScene,
+  nothingWorkedScene,
   retriedCallScene,
   singleReadCitations,
   singleReadScene,
@@ -84,6 +85,13 @@ describe('ChatThinking', () => {
 
       rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+    })
+
+    test('a turn whose every call failed shows a warning, never the green tick', () => {
+      const { container } = render(<ChatThinking steps={foldScene(nothingWorkedScene())} isThinking={false} />)
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 calls failed')
+      expect(container.querySelector('.text-success')).toBeNull()
+      expect(container.querySelector('.text-warning')).not.toBeNull()
     })
 
     test('a call just refused shows no failure while the turn works', () => {
