@@ -1,16 +1,14 @@
 import { contrast, ratio, TEXT_CONTRAST } from './color.mjs'
 import { readFont } from './font.mjs'
-import { languageOf } from './language.mjs'
 import { FACE_SLOTS, FONT_KEY, TEMPLATE_SLOTS, isFolderPath } from './slots.mjs'
 
 const TEXT_SLOTS = ['text', 'ink', 'muted', 'faint']
 const GROUNDS = ['paper', 'band']
 const ZIP = [0x50, 0x4b]
 
-export function contrastProblems({ color, language }) {
+export function contrastProblems({ color }) {
   const problems = []
-  const slots = languageOf({ language }).accent === 'findings' ? TEXT_SLOTS : [...TEXT_SLOTS, 'accent']
-  for (const slot of slots) {
+  for (const slot of TEXT_SLOTS) {
     for (const ground of GROUNDS) {
       const [fore, back] = [color[slot].value, color[ground].value]
       if (contrast(fore, back) < TEXT_CONTRAST) {

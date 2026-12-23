@@ -2,6 +2,7 @@
 
 import { useState, type DragEvent, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
+import { CircleAlert } from 'lucide-react'
 import type { DesignJson } from '@/adapters/api/design-systems-client'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,7 @@ import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import { cn } from '@/lib/utils'
 import { carryToChat } from '@/shared/carried-to-chat'
-import { isLookFile } from '../lib/look-files'
+import { takeLookFiles } from '../lib/look-files'
 import { LookFileButton } from './look-file-button'
 import { LookStage } from './look-stage'
 
@@ -40,6 +41,7 @@ export function LookInvitation({
   const t = useTranslations(designSystemsCopy)
   const router = useRouter()
   const [dragging, setDragging] = useState(false)
+  const [refused, setRefused] = useState<readonly string[]>([])
   const kind = projectId ? 'project' : 'office'
   const takesFiles = canManage && designsInChat
 
@@ -52,11 +54,12 @@ export function LookInvitation({
     event.preventDefault()
     setDragging(true)
   }
-  const drop = (event: DragEvent): void => {
+  const drop = async (event: DragEvent): Promise<void> => {
     event.preventDefault()
     setDragging(false)
-    const files = Array.from(event.dataTransfer.files).filter(isLookFile)
-    if (files.length > 0) start(files)
+    const dropped = await takeLookFiles(Array.from(event.dataTransfer.files))
+    setRefused(dropped.refused)
+    if (dropped.taken.length > 0) start(dropped.taken)
   }
 
   const title = projectId
@@ -69,7 +72,7 @@ export function LookInvitation({
     <div className="flex max-w-[44rem] flex-col gap-6" data-testid="look-invitation">
       <div
         className="relative"
-        {...(takesFiles ? { onDragOver: over, onDragLeave: () => setDragging(false), onDrop: drop } : {})}
+        {...(takesFiles ? { onDragOver: over, onDragLeave: () => setDragging(false), onDrop: (event: DragEvent) => void drop(event) } : {})}
       >
         <LookStage design={design} className={cn('sm:p-8', dragging && 'ring-foreground ring-2')} />
         {dragging ? (
@@ -80,11 +83,17 @@ export function LookInvitation({
       </div>
       {canManage ? (
         <div className="flex flex-col gap-4">
+          {refused.length > 0 ? (
+            <p role="alert" className="text-destructive flex items-start gap-1.5 text-sm" data-testid="look-files-refused">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {t('invite.notReadable', { files: refused.join(', ') })}
+            </p>
+          ) : null}
           <h2 className="text-xl font-medium text-balance">{title}</h2>
           <div className="flex flex-wrap items-center gap-2">
             {designsInChat ? (
               <>
-                <LookFileButton className={STACKED} onFiles={start} />
+                <LookFileButton className={STACKED} onFiles={start} onRefused={setRefused} />
                 <Button
                   variant="secondary"
                   className={STACKED}

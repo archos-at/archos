@@ -30,11 +30,12 @@ before any search and before any question about taste.
 - **They start without one.** Look for yourself with `files-browse` and
   `document-list`: a letterhead, a template, a recent report, on the office shelf
   first. Found something good: use it and say which file it was. Found nothing: one
-  last `ask_user` with one question, "Which one feels like you?", and three directions
+  last `ask_user`, "Which one feels like you?", with three directions
   an office like theirs would really choose. Each option: a `label` of two or three
   words, `colors` with paper, ink and accent in this order, and `face`. Make the three
   far apart, in typeface, paper and accent, and give each its own `language` when you
-  draft it.
+  draft it. The same call may carry one second question they can skip: "Is there
+  something your office always does, or never does?" The answer goes into the words.
 
 Never ask what the look is for, what must not change, or for the values of a slot. A
 change to a look they have ("calmer", "our new blue") needs no question at all.
@@ -43,9 +44,21 @@ Say no plan and write no list of steps: one short sentence on what you are looki
 is enough until the draft stands.
 
 `design-system-get` `view: resolved` (with `projectId` for a project's look) says what
-is in use: `scope: platform` means the office has none of its own. `document-look` on
-the first page of the source shows what an import cannot read: where the logo stands,
-how much stays white, whether hierarchy comes from size, weight or colour.
+is in use: `scope: platform` means the office has none of its own.
+
+`document-look` on the first page of the source, and on a page with a table, shows what
+an import cannot read. Go through the page in this order and write down each:
+
+1. header and footer: what stands where
+2. title: size against the text, upper or lower case, alignment, colour, space above
+3. left edge and column
+4. table: head, lines, fill
+5. key figures
+6. pictures
+7. page number
+
+Each goes into a choice or into a sentence of the words. `notes` of the import names what
+it saw and had no slot for: those belong into the words too.
 
 ## Draft
 
@@ -55,11 +68,14 @@ source is null is the platform's default and not the office's: decide it to go w
 what you saw. Never pass a default off as something you found.
 
 - **Colour.** Few. `accent` is the office's one signal colour; `ink`, `text`,
-  `muted` and `band` carry the page. `lifted` lists colours that were too light to
-  read and what they became: tell the person when one is a brand colour.
+  `muted` and `band` carry the page. Take a brand colour exactly as it is, light ones
+  too: areas and marks use it as given, and text gets a darker tone of it by itself.
+  `lifted` lists the other colours that were too light to read and what they became.
 - **Files.** Each found file has a `documentId`, a `path` and often a `slot`. To use
   it, pass `{documentId, path}` in `fromDocuments` and write the `path` into that slot
-  of `design` (`assets.logo`, `templates.docx`). A face goes into
+  of `design` (`assets.logo`, `templates.docx`). A logo that is a picture (PNG, JPEG)
+  comes wrapped as an SVG and works like one. A Word template keeps its page, header,
+  footer and styles in every Word file; the choices fill what it leaves open. A face goes into
   `type.heading.files` or `type.body.files` under its weight, with `family` and
   `weight` to match.
 - **Fonts and licences.** Use a face only when its file is whole (`subset` is not
@@ -71,16 +87,24 @@ what you saw. Never pass a default off as something you found.
   bookish), EB Garamond (classic). Take the one closest to theirs. A look of its own in
   the standard face is only the standard look in another colour.
 - **Name.** `name` is the office's own name, or the project's: it is printed on the pages.
-- **Design language.** `language` in `design` says how this office designs, in four
-  choices, all set: `titles` (`quiet`, `strong`), `accent` (`findings`, `figures`,
-  `titles`: what the colour is for beside findings), `tables` (`lines`, `bands`,
-  `grid`) and `corners` (`square`, `round`). Read them off what you saw in their file, not off what you would
-  choose. An `accent` for `figures` or `titles` has to be readable as text.
+- **Design language.** `language` in `design` says how this office designs, in seven
+  choices. Set all of them, read off what you saw in their file and not off what you
+  would choose:
+
+  | Choice | One of |
+  |---|---|
+  | `titles` | `quiet`, `strong` |
+  | `align` | `left`, `center`: the title of a document, slide or sheet |
+  | `accent` | `findings`, `figures`, `titles`: the one job of the colour |
+  | `tables` | `lines`, `bands`, `grid`, `head` (head row filled with the accent) |
+  | `figures` | `band`, `plain` (no ground, no box) |
+  | `corners` | `square`, `round` |
+  | `logo` | `top-left`, `top-right`, `bottom-left`, `bottom-right`; the page number takes the other side |
 - **Their own words.** What no choice covers goes into `readme`, in a few plain
-  sentences in their language: where the logo stands, titles in lower case, what this
-  office never does. These words win over every style rule of the format skills, so
-  write only what the file shows or the person said, never your own taste. Nothing
-  to say: leave it empty.
+  sentences in their language: titles in lower case, photos to the edge, what this
+  office never does. These words come before the choices and before every style rule of
+  the format skills, so write only what the file shows or the person said, never your
+  own taste. Nothing to say: leave it empty.
 
 Start each draft from the one before it, with the same `from` and `fromDocuments`,
 because nothing is stored until a draft is accepted.
@@ -91,6 +115,9 @@ because nothing is stored until a draft is accepted.
    names the slot.
 2. `view: draft-preview` with `format: pdf`, and with `format: pptx` when the office
    presents. Each answers a `stagedFileId`.
+   The samples show slots and choices, never the words. For a wish that lives in the
+   words, make one page yourself with `script-run` in the draft's look, and look at
+   that. If you could not, tell the person which wish the pages do not show.
 3. `document-look` with that `run_file`, beside what you saw of the office's own
    file. Would a colleague take the two for the same office? Check the title against
    the text, the logo's place and size, the accent on paper, the table, the margins.
@@ -119,7 +146,7 @@ propose the new draft; it takes the place of the earlier one. Say what you chang
 in their words. After a `create` was applied, later changes are `update`s of that
 system.$b$,
   $m${"agents":"researcher","title":"Designing the office's look"}$m$::jsonb,
-  true, 'always', '6a87b2af1223ad86691621900bed8c93e83f4c0cf7202ba293a5aa4c273c1e63', 'migration'
+  true, 'always', '188080ffc39974d5e00a8a98d4b38fbf7efa8822de4f8209a2345ee625f0b37e', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -163,11 +190,12 @@ before any search and before any question about taste.
 - **They start without one.** Look for yourself with `files-browse` and
   `document-list`: a letterhead, a template, a recent report, on the office shelf
   first. Found something good: use it and say which file it was. Found nothing: one
-  last `ask_user` with one question, "Which one feels like you?", and three directions
+  last `ask_user`, "Which one feels like you?", with three directions
   an office like theirs would really choose. Each option: a `label` of two or three
   words, `colors` with paper, ink and accent in this order, and `face`. Make the three
   far apart, in typeface, paper and accent, and give each its own `language` when you
-  draft it.
+  draft it. The same call may carry one second question they can skip: "Is there
+  something your office always does, or never does?" The answer goes into the words.
 
 Never ask what the look is for, what must not change, or for the values of a slot. A
 change to a look they have ("calmer", "our new blue") needs no question at all.
@@ -176,9 +204,21 @@ Say no plan and write no list of steps: one short sentence on what you are looki
 is enough until the draft stands.
 
 `design-system-get` `view: resolved` (with `projectId` for a project's look) says what
-is in use: `scope: platform` means the office has none of its own. `document-look` on
-the first page of the source shows what an import cannot read: where the logo stands,
-how much stays white, whether hierarchy comes from size, weight or colour.
+is in use: `scope: platform` means the office has none of its own.
+
+`document-look` on the first page of the source, and on a page with a table, shows what
+an import cannot read. Go through the page in this order and write down each:
+
+1. header and footer: what stands where
+2. title: size against the text, upper or lower case, alignment, colour, space above
+3. left edge and column
+4. table: head, lines, fill
+5. key figures
+6. pictures
+7. page number
+
+Each goes into a choice or into a sentence of the words. `notes` of the import names what
+it saw and had no slot for: those belong into the words too.
 
 ## Draft
 
@@ -188,11 +228,14 @@ source is null is the platform's default and not the office's: decide it to go w
 what you saw. Never pass a default off as something you found.
 
 - **Colour.** Few. `accent` is the office's one signal colour; `ink`, `text`,
-  `muted` and `band` carry the page. `lifted` lists colours that were too light to
-  read and what they became: tell the person when one is a brand colour.
+  `muted` and `band` carry the page. Take a brand colour exactly as it is, light ones
+  too: areas and marks use it as given, and text gets a darker tone of it by itself.
+  `lifted` lists the other colours that were too light to read and what they became.
 - **Files.** Each found file has a `documentId`, a `path` and often a `slot`. To use
   it, pass `{documentId, path}` in `fromDocuments` and write the `path` into that slot
-  of `design` (`assets.logo`, `templates.docx`). A face goes into
+  of `design` (`assets.logo`, `templates.docx`). A logo that is a picture (PNG, JPEG)
+  comes wrapped as an SVG and works like one. A Word template keeps its page, header,
+  footer and styles in every Word file; the choices fill what it leaves open. A face goes into
   `type.heading.files` or `type.body.files` under its weight, with `family` and
   `weight` to match.
 - **Fonts and licences.** Use a face only when its file is whole (`subset` is not
@@ -204,16 +247,24 @@ what you saw. Never pass a default off as something you found.
   bookish), EB Garamond (classic). Take the one closest to theirs. A look of its own in
   the standard face is only the standard look in another colour.
 - **Name.** `name` is the office's own name, or the project's: it is printed on the pages.
-- **Design language.** `language` in `design` says how this office designs, in four
-  choices, all set: `titles` (`quiet`, `strong`), `accent` (`findings`, `figures`,
-  `titles`: what the colour is for beside findings), `tables` (`lines`, `bands`,
-  `grid`) and `corners` (`square`, `round`). Read them off what you saw in their file, not off what you would
-  choose. An `accent` for `figures` or `titles` has to be readable as text.
+- **Design language.** `language` in `design` says how this office designs, in seven
+  choices. Set all of them, read off what you saw in their file and not off what you
+  would choose:
+
+  | Choice | One of |
+  |---|---|
+  | `titles` | `quiet`, `strong` |
+  | `align` | `left`, `center`: the title of a document, slide or sheet |
+  | `accent` | `findings`, `figures`, `titles`: the one job of the colour |
+  | `tables` | `lines`, `bands`, `grid`, `head` (head row filled with the accent) |
+  | `figures` | `band`, `plain` (no ground, no box) |
+  | `corners` | `square`, `round` |
+  | `logo` | `top-left`, `top-right`, `bottom-left`, `bottom-right`; the page number takes the other side |
 - **Their own words.** What no choice covers goes into `readme`, in a few plain
-  sentences in their language: where the logo stands, titles in lower case, what this
-  office never does. These words win over every style rule of the format skills, so
-  write only what the file shows or the person said, never your own taste. Nothing
-  to say: leave it empty.
+  sentences in their language: titles in lower case, photos to the edge, what this
+  office never does. These words come before the choices and before every style rule of
+  the format skills, so write only what the file shows or the person said, never your
+  own taste. Nothing to say: leave it empty.
 
 Start each draft from the one before it, with the same `from` and `fromDocuments`,
 because nothing is stored until a draft is accepted.
@@ -224,6 +275,9 @@ because nothing is stored until a draft is accepted.
    names the slot.
 2. `view: draft-preview` with `format: pdf`, and with `format: pptx` when the office
    presents. Each answers a `stagedFileId`.
+   The samples show slots and choices, never the words. For a wish that lives in the
+   words, make one page yourself with `script-run` in the draft's look, and look at
+   that. If you could not, tell the person which wish the pages do not show.
 3. `document-look` with that `run_file`, beside what you saw of the office's own
    file. Would a colleague take the two for the same office? Check the title against
    the text, the logo's place and size, the accent on paper, the table, the margins.
@@ -251,7 +305,7 @@ slots, change those and leave the rest exactly as it was. Then check, look and
 propose the new draft; it takes the place of the earlier one. Say what you changed,
 in their words. After a `create` was applied, later changes are `update`s of that
 system.
-$f$, 'UTF8'), 6739, '8f35e14d00d635da609fc834a9be7a2858d70ab3d0f339769afce670896a2166', true
+$f$, 'UTF8'), 8059, '31c85eec4849de0628507993b19688b077934b4b2a2a3f9c3d09fb10c30af1a4', true
 FROM "platform_skills"
 WHERE "name" = 'office-look';
 --> statement-breakpoint

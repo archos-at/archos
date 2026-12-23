@@ -1,17 +1,15 @@
 'use client'
 
-import { type JSX, type KeyboardEvent, useEffect, useRef } from 'react'
+import { type JSX, type KeyboardEvent, type MouseEvent, useEffect, useRef } from 'react'
 import { Check, ChevronLeft, ChevronRight, FileUp, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StoredQuestion, StoredQuestionOption } from '@/lib/conversations/message-prompt'
-import type { OpenQuestions } from '../hooks/use-agent-questions'
-import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
+import type { OpenQuestions } from '../hooks/use-question-drafts'
 import { answersFromReply } from '../lib/question-reply'
 
-const LOOK_FILES = '.docx,.pptx,.pdf'
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 const ANSWERS = '[data-answer]'
 
@@ -20,15 +18,31 @@ interface QuestionPanelProps {
   onPick: (option: string) => void
   onGoTo: (index: number) => void
   onSkipRest: () => void
-  onFiles: (files: File[]) => void
+  onFiles?: (files: File[]) => void
+  acceptedFiles?: string
+  office?: OfficeOnCover
 }
+
+interface OfficeOnCover {
+  name: string | null
+  familyOf: (face: string) => string
+}
+
+const NO_OFFICE: OfficeOnCover = { name: null, familyOf: (face) => `"${face}", sans-serif` }
+
+/** The second press of a double click lands on the next question, which it does not answer. */
+const oncePerClick =
+  (choose: () => void) =>
+  (event: MouseEvent): void => {
+    if (event.detail < 2) choose()
+  }
 
 const typesElsewhere = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]') !== null
 
 /** The agent's open question on top of the composer, whose field takes the answer in the person's own words. */
-export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }: QuestionPanelProps): JSX.Element {
+export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, acceptedFiles, office = NO_OFFICE }: QuestionPanelProps): JSX.Element {
   const t = useTranslations(chatCopy)
   const { asked, at, total, draft, files } = questions
   const looks = asked.options.length > 0 && asked.options.every((option) => (option.colors?.length ?? 0) >= 3)
@@ -36,9 +50,7 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const field = document.activeElement
-    const free = field === document.body || (field instanceof HTMLTextAreaElement && field.value === '')
-    if (free && window.matchMedia?.('(pointer: fine)').matches) {
+    if (document.activeElement === document.body && window.matchMedia?.('(pointer: fine)').matches) {
       answers.current?.querySelector<HTMLElement>(ANSWERS)?.focus({ preventScroll: true })
     }
   }, [questions.id, at])
@@ -74,7 +86,7 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
     >
       <header className="flex items-start gap-2 pl-2">
         <div className="min-w-0 flex-1 py-1.5" aria-live="polite">
-          {asked.header ? <p className="text-muted-foreground text-xs">{asked.header}</p> : null}
+          {asked.header ? <p className="text-muted-foreground truncate text-xs">{asked.header}</p> : null}
           <h3 className="text-sm font-medium text-pretty">{asked.question}</h3>
         </div>
         <div className="text-muted-foreground flex shrink-0 items-center">
@@ -117,57 +129,60 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles }
           </Button>
         </div>
       </header>
-      <div
-        ref={answers}
-        role="group"
-        aria-label={asked.question}
-        onKeyDown={walk}
-        className={cn(
-          'max-h-[45dvh] overflow-y-auto overscroll-contain',
-          looks && 'sm:grid sm:grid-cols-3 sm:gap-3 sm:p-2'
-        )}
-      >
-        {asked.options.map((option, index) => {
-          const Answer = looks ? LookAnswer : AnswerRow
-          return (
-          <Answer
-            key={option.label}
-            place={index + 1}
-            several={asked.multiSelect}
-            picked={draft.picked.includes(option.label)}
-            option={option}
-            onChoose={() => onPick(option.label)}
-          />
-          )
-        })}
-        {asked.takesFile ? (
-          <>
-            <AnswerRow
-              place={asked.options.length + 1}
-              picked={files.length > 0}
-              option={{
-                label: t('agentPrompt.questions.upload'),
-                description: files.join(', ') || t('agentPrompt.questions.uploadHint'),
-              }}
-              icon={<FileUp className="size-3.5" aria-hidden />}
-              onChoose={() => fileInput.current?.click()}
-            />
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              aria-label={t('agentPrompt.questions.upload')}
-              accept={LOOK_FILES}
-              multiple
-              onChange={(event) => {
-                const picked = Array.from(event.target.files ?? [])
-                event.target.value = ''
-                if (picked.length > 0) onFiles(picked)
-              }}
-            />
-          </>
-        ) : null}
-      </div>
+      {asked.options.length > 0 || asked.takesFile ? (
+        <div
+          ref={answers}
+          role="group"
+          aria-label={asked.question}
+          onKeyDown={walk}
+          className={cn(
+            'max-h-(--answers-height,45dvh) overflow-y-auto overscroll-contain',
+            looks && 'sm:grid sm:grid-cols-3 sm:gap-3 sm:p-2'
+          )}
+        >
+          {asked.options.map((option, index) => {
+            const Answer = looks ? LookAnswer : AnswerRow
+            return (
+              <Answer
+                key={option.label}
+                place={index + 1}
+                several={asked.multiSelect}
+                picked={draft.picked.includes(option.label)}
+                option={option}
+                office={office}
+                onChoose={() => onPick(option.label)}
+              />
+            )
+          })}
+          {asked.takesFile ? (
+            <>
+              <AnswerRow
+                place={asked.options.length + 1}
+                picked={files.length > 0}
+                option={{
+                  label: t('agentPrompt.questions.upload'),
+                  ...(files.length > 0 ? { description: files.join(', ') } : {}),
+                }}
+                icon={<FileUp className="size-3.5" aria-hidden />}
+                onChoose={() => fileInput.current?.click()}
+              />
+              <input
+                ref={fileInput}
+                type="file"
+                hidden
+                aria-label={t('agentPrompt.questions.upload')}
+                accept={acceptedFiles}
+                multiple
+                onChange={(event) => {
+                  const picked = Array.from(event.target.files ?? [])
+                  event.target.value = ''
+                  if (picked.length > 0) onFiles?.(picked)
+                }}
+              />
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   )
 }
@@ -178,6 +193,7 @@ interface AnswerProps {
   picked: boolean
   option: StoredQuestionOption
   icon?: JSX.Element
+  office?: OfficeOnCover
   onChoose: () => void
 }
 
@@ -196,7 +212,7 @@ function AnswerRow({
       data-attr="chat-question-choose"
       aria-pressed={picked}
       aria-keyshortcuts={place < 10 ? String(place) : undefined}
-      onClick={onChoose}
+      onClick={oncePerClick(onChoose)}
       className={cn(
         'hover:bg-hover focus-visible:bg-hover focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none! focus-visible:ring-2 focus-visible:ring-inset',
         picked && 'bg-hover'
@@ -213,7 +229,10 @@ function AnswerRow({
         {picked ? <Check className="size-3.5" /> : (icon ?? (several ? null : place))}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm">{option.label}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          {option.label}
+          {option.recommended ? <Recommended /> : null}
+        </span>
         {option.description ? (
           <span className="text-muted-foreground block text-xs text-pretty">{option.description}</span>
         ) : null}
@@ -233,9 +252,12 @@ function AnswerRow({
   )
 }
 
-/** An answer that stands for a look, drawn as its cover: paper, ink and accent, in its typeface. */
-function LookAnswer({ place, picked, option, onChoose }: AnswerProps): JSX.Element {
-  const { officeName } = useOfficeLook()
+function Recommended(): JSX.Element {
+  const t = useTranslations(chatCopy)
+  return <span className="text-muted-foreground text-xs">{t('agentPrompt.questions.recommended')}</span>
+}
+
+function LookAnswer({ place, picked, option, office = NO_OFFICE, onChoose }: AnswerProps): JSX.Element {
   const [paper, ink, accent] = option.colors ?? []
   return (
     <button
@@ -244,7 +266,7 @@ function LookAnswer({ place, picked, option, onChoose }: AnswerProps): JSX.Eleme
       data-attr="chat-question-choose"
       aria-pressed={picked}
       aria-keyshortcuts={place < 10 ? String(place) : undefined}
-      onClick={onChoose}
+      onClick={oncePerClick(onChoose)}
       className="group/look flex w-full items-center gap-3 p-1 text-left outline-none! max-sm:min-h-15 sm:flex-col sm:items-stretch sm:gap-2 sm:p-0"
     >
       <span
@@ -257,15 +279,16 @@ function LookAnswer({ place, picked, option, onChoose }: AnswerProps): JSX.Eleme
       >
         <span
           className="line-clamp-2 text-[11px] leading-tight sm:text-xl"
-          style={{ fontFamily: option.face ? faceFamily(option.face) : undefined }}
+          style={{ fontFamily: option.face ? office.familyOf(option.face) : undefined }}
         >
-          {officeName ?? option.label}
+          {office.name ?? option.label}
         </span>
         <span className="block h-0.5 w-4 shrink-0 sm:h-1 sm:w-8" style={{ backgroundColor: accent }} />
         {picked ? <Check className="absolute top-1.5 right-1.5 size-4 sm:top-3 sm:right-3" /> : null}
       </span>
       <span className="min-w-0 text-sm">
         {option.label}
+        {option.recommended ? <span className="block"><Recommended /></span> : null}
         {option.description ? <span className="sr-only">, {option.description}</span> : null}
       </span>
     </button>
@@ -294,7 +317,7 @@ export function AskedQuestions({
         {rows.map(({ question, answer }, index) => (
           <div key={index}>
             <dt className="text-muted-foreground text-xs">{question}</dt>
-            {answer ? <dd className="text-sm break-words">{answer}</dd> : null}
+            {answer ? <dd className="text-sm break-words whitespace-pre-line">{answer}</dd> : null}
           </div>
         ))}
       </dl>

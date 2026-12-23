@@ -1,5 +1,6 @@
-export { OfficeLookProvider, useLookOffered, useOfficeLook } from './office-look-provider'
+export { OfficeLookProvider, useLookOffered, useOfficeLook, type LookOffer } from './office-look-provider'
 export { DesignSystemSamplePage } from '../components/design-system-sample-page'
 export { LookFileButton } from '../components/look-file-button'
+export { exampleLook, standardLook } from '../lib/example-look'
 export { APPEARANCE_PATH } from '../lib/appearance-path'
 export { holdsNewestFile } from '../lib/last-file-draft'

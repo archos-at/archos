@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import standard from '@/shared/document-design/default/design.json'
 import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
 import { changesBetween, newestFileTitle } from './design-proposal'
-import { chooseTypeface, familiesFor } from './typeface-choice'
+import { chooseTypeface, letteringsFor } from './typeface-choice'
 import { holdsNewestFile } from './last-file-draft'
 
 const base = standard as unknown as DesignJson
@@ -27,7 +27,6 @@ describe('what a draft changes', () => {
     ['templates', (design) => void (design.templates.docx = 'templates/own.dotx')],
     ['fontFiles', (design) => void (faces(design).body.files['700'] = 'fonts/other.ttf')],
     ['licences', (design) => void (faces(design).body.licence.embed = !faces(design).body.licence.embed)],
-    ['usage', (design) => void ((design.color.ink as ColorSlot).usage = 'other')],
     ['details', (design) => void (design.somethingNew = 1)],
   ])('names %s when only that moves', (part, edit) => {
     expect(changesBetween(base, edited(edit))).toEqual({ shown: [], also: [part] })
@@ -49,13 +48,13 @@ describe('what a draft changes', () => {
 
 it('a picked typeface sets titles and text, with the weight its titles are drawn in', () => {
   const design = structuredClone(base)
-  chooseTypeface(design, 'Source Serif 4')
+  chooseTypeface(design, 'Source Serif 4', structuredClone(design))
   expect([faces(design).heading, faces(design).body].map(({ family, weight }) => [family, weight])).toEqual([
     ['Source Serif 4', 400],
     ['Source Serif 4', 400],
   ])
   expect(changesBetween(base, design).shown).toEqual([{ kind: 'typeface', before: 'General Sans', after: 'Source Serif 4' }])
-  expect(familiesFor(base)[0]).toBe('General Sans')
+  expect(letteringsFor(base, base)[0]).toBe('General Sans')
 })
 
 it('the offer belongs under the newest file alone, and goes once a look was drafted', () => {

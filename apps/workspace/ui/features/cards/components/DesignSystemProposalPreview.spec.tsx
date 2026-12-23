@@ -149,12 +149,11 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     const { container } = renderCard(input)
 
     const changes = await screen.findByTestId('design-system-proposal')
-    await waitFor(() => expect(within(changes).getByText('Highlight')).toBeInTheDocument())
+    await waitFor(() => expect(within(changes).getByText('Colour')).toBeInTheDocument())
     expect(within(changes).getByText('from #c42b1c to #1d4ed8')).toBeInTheDocument()
     expect(within(changes).getByTestId('design-system-proposal-also')).toHaveTextContent('Also changes: lines and surfaces')
     const page = screen.getByTestId('design-system-sample-page').innerHTML
     expect(page).toContain('#1d4ed8')
-    expect(page).toContain('background-color: #e8edfb')
     expect(container).not.toHaveTextContent('"color"')
     expect(container).not.toHaveTextContent('design-system-update')
 
@@ -165,21 +164,22 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     expect(requests).toContain(`GET /api/design-systems/${SYSTEM_ID}`)
   })
 
-  it('keeps the accent ground a proposal sets beside a new accent', async () => {
-    const design = proposedDesign((next) => {
-      ;(next.color.accent as { value: string }).value = '#1d4ed8'
-      ;(next.color.accentSoft as { value: string }).value = '#f0f4ff'
-    })
-    const input = { params: { id: SYSTEM_ID }, body: { design, readme: README } }
+  it('draws the choices a draft leaves out as they are saved', async () => {
+    const design = proposedDesign((next) => void (next.language = { tables: 'grid' }))
+    const input = { params: { id: SYSTEM_ID }, body: { design } }
     serve(proposal(input))
-    serveSaved()
-    renderCard(input)
-
-    const changes = await screen.findByTestId('design-system-proposal')
-    await waitFor(() => expect(within(changes).getByText('Highlight')).toBeInTheDocument())
-    expect(screen.getByTestId('design-system-sample-page').innerHTML).toContain(
-      'background-color: #f0f4ff'
+    server.use(
+      http.get(`/api/design-systems/${SYSTEM_ID}`, () =>
+        HttpResponse.json({
+          designSystem: { id: SYSTEM_ID, revision: 'r', design: { ...saved(), language: { accent: 'titles', figures: 'plain' } }, readme: README, files: [] },
+        })
+      )
     )
+    renderCard(input)
+    expect(await screen.findByText('Tables: Grid')).toBeInTheDocument()
+    const page = screen.getByTestId('design-system-sample-page')
+    expect(page.querySelector('[data-figures]')).toHaveAttribute('data-figures', 'plain')
+    expect(screen.queryByText(/^Key figures: /)).not.toBeInTheDocument()
   })
 
   it('shows new instructions as sentences, and needs no second press to be used', async () => {
@@ -243,6 +243,27 @@ describe('a proposed change to the office’s appearance, in the chat', () => {
     expect(await screen.findByTestId('design-system-proposal-files')).toHaveTextContent(
       'Taken from your files: logo and fonts'
     )
+  })
+
+  it('draws the logo it takes out of a document, before anything is saved', async () => {
+    const documentId = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+    const design = proposedDesign((next) => void (next.assets.logo = 'assets/logo.svg'))
+    const input = { body: { from: SYSTEM_ID, design, fromDocuments: [{ documentId, path: 'assets/logo.svg' }] } }
+    const asked: string[] = []
+    serve(proposal(input, 'design-system-create'))
+    server.use(
+      http.get(`/api/design-systems/${SYSTEM_ID}`, ({ request }) => {
+        const query = new URL(request.url).searchParams
+        if (!query.has('path')) return HttpResponse.json({ designSystem: { id: SYSTEM_ID, revision: 'r', design: saved(), readme: README, files: [] } })
+        asked.push(`${query.get('documentId')} ${query.get('path')}`)
+        return new HttpResponse('<svg/>')
+      })
+    )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:logo')
+    renderCard(input, 'design-system-create')
+    const page = await screen.findByTestId('design-system-sample-page')
+    await waitFor(() => expect(page.querySelector('img')).toHaveAttribute('src', 'blob:logo'))
+    expect(asked).toEqual([`${documentId} assets/logo.svg`])
   })
 
   it('starts the next round in the chat, and folds a draft once a newer one follows', async () => {

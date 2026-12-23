@@ -19,12 +19,13 @@ class QuestionOption(_Model):
     label: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=300)
     colors: list[Annotated[str, Field(pattern=HEX_COLOR)]] = Field(default_factory=list, max_length=6)
+    recommended: bool = Field(default=False, description="The one the agent would choose.")
     face: str | None = Field(default=None, max_length=64, description="The typeface family a look is set in.")
 
 
 class Question(_Model):
     question: str = Field(min_length=1)
-    header: str | None = Field(default=None, max_length=24)
+    header: str | None = Field(default=None, max_length=80)
     options: list[QuestionOption] = Field(default_factory=list, max_length=6)
     multi_select: bool = False
     takes_file: bool = False

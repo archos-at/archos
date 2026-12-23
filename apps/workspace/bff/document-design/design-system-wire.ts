@@ -35,6 +35,10 @@ export const designSystemGetQuerySchema = z.object({
     .max(256)
     .optional()
     .describe('A `files[].path`: answers that file’s bytes instead.'),
+  documentId: z
+    .guid()
+    .optional()
+    .describe('With `path`: that file as `view: import` finds it in this stored document, before a save takes it.'),
 })
 export type DesignSystemGetQuery = z.infer<typeof designSystemGetQuerySchema>
 
@@ -49,10 +53,10 @@ const storedId = (from: string) => z.string().trim().guid('A stored design syste
 const designField = z
   .record(z.string(), z.unknown())
   .describe(
-    `The whole design.json, as design-system-get answers \`design\`. Naming ${TYPEFACES.map(({ family }) => family).join(', ')} as a \`family\` in \`type.heading\` or \`type.body\` is enough: the files and the licence are added. \`language\` holds the design language, all four of ${LANGUAGE_AXES.map((axis) => `\`${axis}\` (${LANGUAGE[axis].join(', ')})`).join(', ')}: how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look.`,
+    `The whole design.json, as design-system-get answers \`design\`. Naming ${TYPEFACES.map(({ family }) => family).join(', ')} as a \`family\` in \`type.heading\` or \`type.body\` is enough: the files and the licence are added. \`language\` holds the design language, and a choice you leave out stays as it is: ${LANGUAGE_AXES.map((axis) => `\`${axis}\` (${LANGUAGE[axis].join(', ')})`).join(', ')}.`,
   )
 
-const readmeField = z.string().max(README_MAX_CHARS).describe('The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine.')
+const readmeField = z.string().max(README_MAX_CHARS).describe('The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`.')
 
 const fromField = z
   .string()
@@ -120,7 +124,12 @@ export const designSystemCreateSchema = z.object({
 export type DesignSystemCreateInput = z.infer<typeof designSystemCreateSchema>
 
 export const designSystemUpdateSchema = z
-  .object({ design: designField.optional(), readme: readmeField.optional(), fromDocuments: fromDocumentsField.optional() })
+  .object({
+    design: designField.optional(),
+    readme: readmeField.optional(),
+    fromDocuments: fromDocumentsField.optional(),
+    revision: z.string().trim().min(1).max(128).optional().describe('The `revision` you read before your change: a 409 instead of overwriting what somebody saved since.'),
+  })
   .refine(
     (input) => input.design !== undefined || input.readme !== undefined || input.fromDocuments !== undefined,
     'Send `design`, `readme`, `fromDocuments` or several of them.',

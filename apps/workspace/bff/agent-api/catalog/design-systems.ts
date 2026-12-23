@@ -31,7 +31,7 @@ export const designSystemOperations = [
       'Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the ' +
       'system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` ' +
       '(`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each ' +
-      'with `usage`) and `readme` (the rules): enough to set a file in it. Fonts, logo and compiled files: ' +
+      'with `usage`), `rules` (what to make a file by) and `readme` (the office’s own words, the part of them to edit): enough to set a file in it. Fonts, logo and compiled files: ' +
       'design-system-get `view: one` by `id`.',
     method: 'GET',
     path: '/api/design-systems/resolved',
@@ -114,7 +114,7 @@ export const designSystemOperations = [
     description:
       'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new ' +
       '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with ' +
-      'design-system-change `act: file-put` first. ' +
+      'design-system-change `act: file-put` first. Send the `revision` you read: 409 if somebody saved since. ' +
       SAVED,
     method: 'PATCH',
     path: '/api/design-systems/[id]',

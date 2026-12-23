@@ -4,28 +4,29 @@ import type { OpenQuestions } from '@/features/chat/agent-questions'
 interface ComposerQuestionsInput {
   questions: OpenQuestions | null
   message: string
-  isUploading: boolean
-  write: (text: string) => void
+  /** Whatever waits to be sent was built from the answers as they were. */
+  dropWaiting: () => void
+  sendReply: (reply: string) => void
   textareaRef: RefObject<HTMLTextAreaElement | null>
 }
 
-/** Steps through the agent's questions, with the field holding the own words of the one shown. */
-export function useComposerQuestions({ questions, message, isUploading, write, textareaRef }: ComposerQuestionsInput) {
-  const show = (own: string | null): void => {
-    write(own ?? '')
-    if (own === null) textareaRef.current?.focus()
+/** Steps through the agent's questions, whose own words the field holds in place of the chat's draft. */
+export function useComposerQuestions({ questions, message, dropWaiting, sendReply, textareaRef }: ComposerQuestionsInput) {
+  const take = (step: () => string | null | void): void => {
+    dropWaiting()
+    const reply = step()
+    if (typeof reply !== 'string') return
+    textareaRef.current?.focus()
+    sendReply(reply)
   }
   return {
-    canSend: questions ? questions.isAnswered(message) && !isUploading : message.trim() !== '',
+    canSend: questions ? questions.isAnswered : message.trim() !== '',
     questionPanel: questions && {
       questions,
-      onPick: (option: string) => show(questions.pick(option, message)),
-      onGoTo: (index: number) => show(questions.goTo(index, message)),
-      onSkip: () => show(questions.skip()),
-      onSkipRest: () => {
-        questions.skipRest(message)
-        show(null)
-      },
+      onPick: (option: string) => take(() => questions.pick(option)),
+      onGoTo: (index: number) => take(() => questions.goTo(index)),
+      onSkip: () => take(questions.skip),
+      onSkipRest: () => take(questions.skipRest),
     },
   }
 }

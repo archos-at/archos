@@ -11845,7 +11845,7 @@
     }
   },
   "tool:chat:ask_user": {
-    "description": "Ask the person up to 4 multiple-choice questions in the middle of your answer, wait for their answers, and continue this same turn with what they chose. They see one card per question with the options as buttons, can always write their own answer or leave a question to you, and send all answers together.\n\nTwo occasions. A choice only the person can make and no assumption is safe: the two IFC models in the project, two document versions that both match, readings of an ambiguous question that need different lookups. Or a piece of work that is theirs to shape, such as a look, a brief or a concept: then interview them before you start, two to four questions, each option something concrete you would really do, taken from what you read in their files.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. Put everything you need into one call; a second call in the same turn is only for what the answers opened, and a third is refused. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\nEach of `questions`: `question`, one short sentence in the person's language, without what you found so far, which belongs in your text before the call; `header`, a word or two naming its subject; `options`, 2 to 6, each a `label` of a few words (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"), a `description` of what it leads to where the label does not say it, and `colors`, hex values, on every option that stands for a colour. An option that stands for a whole look gives paper, ink and accent in that order and its typeface in `face`: it is drawn as a page. `multi_select` when several may hold. `takes_file` when a file answers it best, such as their own Word letterhead: they can upload it right there, and the question may then have no options. Never offer \"other\" or \"you decide\" as an option: both are always there.",
+    "description": "Ask the person one to four questions as a card, wait, and continue this same turn with their answers. They answer with one press or in their own words, can upload a file, or leave a question to you. It is how you ask anything: a question written into your reply ends the turn and leaves them to type. Use it readily, as a colleague does before starting work:\n\n- The work is theirs to shape: a presentation, a letter, a concept, a room programme, a schedule, a tender, a checklist, a look. Ask what only they know, such as who it is for, what it has to achieve, what is fixed, how long.\n- Something only they have is missing: a file, a name, a number, a date, what the mail should say.\n- The request fits two things: two models, two versions, two buildings, two readings that lead to different work.\n- Long work reaches a fork, both ways are reasonable and the wrong one would be done again.\n- What you found needs their decision before you can go on.\n\nFirst read what the project, the files and this conversation already say, so that you ask nothing they told you and your options come from their own material. Ask only what changes what you do next, together in one call, the most important first. A later call is for what the answers opened.\n\nDo not ask where there is one right answer, where the request already says everything, for leave to do what they asked, or once they told you to decide. A small choice that is easy to change you make yourself and name it (\"Ich gehe von Bauklasse 4 aus\").\n\nEach of `questions`: `question`, one short sentence in the person's language, without what you found so far, which belongs in your text before the call; `header`, a word or two naming its subject; `options`, two to six different things you would really do, each a `label` of a few words (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\") and a `description` of what it leads to where the label does not say it. The option you would choose comes first with `recommended`, and its `description` says why. No options at all when only their own words can answer (\"Was soll in der Mail stehen?\"). `multi_select` when several may hold. `takes_file` when a file answers it best: they upload it right there. `colors`, hex values, on every option that stands for a colour; an option that stands for a whole look gives paper, ink and accent in that order and its typeface in `face`, and is drawn as a page. Never offer \"other\" or \"you decide\": both are always there. In a turn an event woke nobody is watching and the call is refused: answer with a stated assumption instead.",
     "schema": {
       "properties": {
         "questions": {
@@ -11855,7 +11855,7 @@
               "header": {
                 "anyOf": [
                   {
-                    "maxLength": 24,
+                    "maxLength": 80,
                     "type": "string"
                   },
                   {
@@ -11909,6 +11909,11 @@
                       "maxLength": 200,
                       "minLength": 1,
                       "type": "string"
+                    },
+                    "recommended": {
+                      "default": false,
+                      "description": "The one the agent would choose.",
+                      "type": "boolean"
                     }
                   },
                   "required": [

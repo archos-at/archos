@@ -1082,13 +1082,14 @@ export const chat = {
     questions: {
       progress: '{current} of {total}',
       own: 'Something else …',
+      free: 'Your answer …',
+      recommended: 'Suggested',
       back: 'Previous question',
       next: 'Next question',
       skip: 'Skip',
       skipped: 'You decide',
       skipRest: 'Leave all questions to {productName}',
       upload: 'Upload a file',
-      uploadHint: 'Word, PowerPoint or PDF',
     },
     plan: {
       points: 'Sections',

@@ -1,16 +1,22 @@
 'use client'
 
 import { useRef, type ComponentProps, type JSX } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { LOOK_FILES } from '../lib/look-files'
+import { LOOK_FILES, takeLookFiles } from '../lib/look-files'
 
 /** „Upload letterhead“: the shortest way to a look, one of the office's own files. */
 export function LookFileButton({
   onFiles,
+  onRefused,
   ...props
-}: { onFiles: (files: File[]) => void } & Omit<ComponentProps<typeof Button>, 'onClick' | 'children'>): JSX.Element {
+}: {
+  onFiles: (files: File[]) => void
+  /** Says it in place; a passing notice says it otherwise. */
+  onRefused?: (names: string[]) => void
+} & Omit<ComponentProps<typeof Button>, 'onClick' | 'children'>): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -28,7 +34,10 @@ export function LookFileButton({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
-          if (files.length > 0) onFiles(files)
+          void takeLookFiles(files).then(({ taken, refused }) => {
+            if (refused.length > 0) (onRefused ?? (() => toast.error(t('invite.notReadable', { files: refused.join(', ') }))))(refused)
+            if (taken.length > 0) onFiles(taken)
+          })
         }}
       />
     </>

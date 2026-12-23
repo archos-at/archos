@@ -1924,7 +1924,7 @@
         "header": {
           "anyOf": [
             {
-              "maxLength": 24,
+              "maxLength": 80,
               "type": "string"
             },
             {
@@ -2008,6 +2008,12 @@
           "minLength": 1,
           "title": "Label",
           "type": "string"
+        },
+        "recommended": {
+          "default": false,
+          "description": "The one the agent would choose.",
+          "title": "Recommended",
+          "type": "boolean"
         }
       },
       "required": [

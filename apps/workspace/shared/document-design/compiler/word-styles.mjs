@@ -1,5 +1,4 @@
 import { bare } from './color.mjs'
-import { toneOf } from './language.mjs'
 
 const halfPoints = (pt) => Math.round(pt * 2)
 const twips = (pt) => Math.round(pt * 20)
@@ -9,15 +8,20 @@ function run(font, size, hex) {
   return { font, size: halfPoints(size), color: bare(hex) }
 }
 
+/** Office names a family's Bold file as its Regular one, so only `bold` tells them apart. */
+function faceRun(look, { name, bold }, size, hex) {
+  return { ...run(name, size, hex), ...(look.spoken && bold ? { bold } : {}) }
+}
+
 function titleRun(look, size) {
-  const { office, officeStrong } = look.face.heading
-  return run(look.language.titles === 'strong' ? officeStrong : office, size, look.color[toneOf(look.language, 'titles')])
+  const { at, strong } = look.face.heading.named
+  return faceRun(look, look.language.titles === 'strong' ? strong : at, size, look.tone.title)
 }
 
 function heading(look, step) {
   const { size, leading } = look.print[step]
   return {
-    run: { ...titleRun(look, size), bold: false },
+    run: { ...titleRun(look, size), bold: titleRun(look, size).bold ?? false },
     paragraph: { spacing: { before: twips(size * 1.6), after: twips(size * 0.6), ...line(size, leading) }, keepNext: true, keepLines: true },
   }
 }
@@ -30,9 +34,9 @@ function tableStyles(look) {
   const { body, small } = look.print
   const cell = { spacing: { before: 0, after: 0, ...line(body.size, body.leading) } }
   return [
-    paragraphStyle('TableHead', 'Table Head', { run: run(look.face.heading.officeStrong, small.size, look.color.muted), paragraph: cell }),
+    paragraphStyle('TableHead', 'Table Head', { run: faceRun(look, look.face.heading.named.strong, small.size, look.tone.headText), paragraph: cell }),
     paragraphStyle('TableText', 'Table Text', { run: run(look.face.body.office, body.size, look.color.text), paragraph: cell }),
-    paragraphStyle('TableTotal', 'Table Total', { run: run(look.face.heading.officeStrong, body.size, look.color.ink), paragraph: cell }),
+    paragraphStyle('TableTotal', 'Table Total', { run: faceRun(look, look.face.heading.named.strong, body.size, look.color.ink), paragraph: cell }),
   ]
 }
 
@@ -42,7 +46,7 @@ export function wordStyles(look) {
   return {
     default: {
       document: normal,
-      title: { run: titleRun(look, print.title.size), paragraph: { spacing: { after: twips(print.title.size * 0.5), ...line(print.title.size, print.title.leading) } } },
+      title: { run: titleRun(look, print.title.size), paragraph: { ...(look.language.align === 'center' ? { alignment: 'center' } : {}), spacing: { after: twips(print.title.size * 0.5), ...line(print.title.size, print.title.leading) } } },
       heading1: heading(look, 'heading'),
       heading2: heading(look, 'subheading'),
       heading3: heading(look, 'body'),

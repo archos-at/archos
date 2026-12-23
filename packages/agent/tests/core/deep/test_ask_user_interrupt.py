@@ -79,7 +79,7 @@ class TestAnUnansweredQuestionStaysOpen:
 class TestRefusalsAskNobody:
     async def test_bad_arguments(self):
         for args, expected in (
-            ({"question": "Welches?", "options": ["A.ifc"]}, "at least 2 options"),
+            ({"question": "Welches?", "options": ["A.ifc"]}, "no choice"),
             ({"question": "Welches?", "options": [f"{i}.ifc" for i in range(7)]}, "at most 6 items"),
             ({"question": "   ", "options": ["A", "B"]}, "empty"),
         ):
@@ -102,7 +102,7 @@ class TestRefusalsAskNobody:
 
         assert len(person.prompts) == 1
         assert "Castle.ifc" in _reply(values, "a1")
-        assert "already asked" in _reply(values, "a2")
+        assert _reply(values, "a2").startswith("Not asked")
 
     async def test_a_new_turn_may_ask_again(self):
         person = Person("Castle.ifc", "Institute.ifc")

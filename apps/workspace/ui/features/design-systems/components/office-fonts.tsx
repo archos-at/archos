@@ -10,6 +10,7 @@ import {
 import { useLocale, useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import { drawsFamily } from '../lib/look-drawing'
+import type { Uploads } from '../lib/look-uploads'
 
 const FILE_KEY = /^(\d{3})(italic)?$/
 
@@ -27,37 +28,50 @@ export const familiesNotDrawn = (design: DesignJson, loaded: ReadonlySet<string>
   ),
 ]
 
-/** Loads the faces the office stored itself, so its samples are set in them, and names those it may not serve. */
-export function useOfficeFonts(detail: DesignSystemDetail | null, design: DesignJson | null): string[] {
+interface Letters {
+  readonly family: string
+  readonly weight: string
+  readonly style: string
+  readonly path: string
+}
+
+const lettersOf = (design: DesignJson): Letters[] =>
+  letterFaces(design)
+    .filter(({ family }) => !drawsFamily(family))
+    .flatMap(({ family, files }) =>
+      Object.entries(files).flatMap(([key, path]) => {
+        const [, weight, italic] = FILE_KEY.exec(key) ?? []
+        return weight ? [{ family, weight, style: italic ?? 'normal', path }] : []
+      })
+    )
+
+/** Loads the faces the office stored or just picked, so its samples are set in them, and names those it may not serve. */
+export function useOfficeFonts(detail: DesignSystemDetail | null, design: DesignJson | null, uploads: Uploads): string[] {
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set())
+  const id = detail?.id ?? null
+  const wanted = design ? JSON.stringify(lettersOf(design)) : '[]'
   useEffect(() => {
-    if (!detail || typeof FontFace === 'undefined') return
+    if (!id || typeof FontFace === 'undefined') return
     let current = true
     const added: FontFace[] = []
-    for (const face of letterFaces(detail.design).filter(({ family }) => !drawsFamily(family))) {
-      for (const [key, path] of Object.entries(face.files)) {
-        const [, weight, italic] = FILE_KEY.exec(key) ?? []
-        if (!weight) continue
-        const font = new FontFace(face.family, `url("${designSystemFileUrl(detail.id, path)}")`, {
-          weight,
-          style: italic ?? 'normal',
+    for (const { family, weight, style, path } of JSON.parse(wanted) as Letters[]) {
+      const picked = uploads.get(path)
+      const source = picked ? new Response(picked).arrayBuffer() : Promise.resolve(`url("${designSystemFileUrl(id, path)}")`)
+      source
+        .then((from) => new FontFace(family, from, { weight, style }).load())
+        .then((font) => {
+          if (!current) return
+          document.fonts.add(font)
+          added.push(font)
+          setLoaded((families) => new Set([...families, family]))
         })
-        font
-          .load()
-          .then(() => {
-            if (!current) return
-            document.fonts.add(font)
-            added.push(font)
-            setLoaded((families) => new Set([...families, face.family]))
-          })
-          .catch(() => undefined)
-      }
+        .catch(() => undefined)
     }
     return () => {
       current = false
       for (const font of added) document.fonts.delete(font)
     }
-  }, [detail])
+  }, [id, wanted, uploads])
   return design ? familiesNotDrawn(design, loaded) : []
 }
 

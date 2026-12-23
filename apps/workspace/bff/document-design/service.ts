@@ -6,6 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { authorize } from '@/lib/authz/decide'
 import { FONTS_DIR, type LocalisedDesignSystem } from './folder'
 import { INLINE_TEXT_MAX_BYTES, type DesignSystemResolveQuery } from './design-system-wire'
+import { takenFiles } from './import/service'
 import { findDesignSystem, resolveLocalisedDesignSystem } from './resolve'
 
 const DESIGN_FILE = 'design.json'
@@ -45,7 +46,10 @@ export interface DesignSystemFileEntry {
 
 export interface DesignSystemLook {
   readonly design: unknown
-  readonly readme: string | null
+  /** The office's own words. */
+  readonly readme: string
+  /** What a file is made by: the design language's choices, the office's words, and what always holds. */
+  readonly rules: string | null
 }
 
 export interface ResolvedDesignSystem extends DesignSystemSummary, DesignSystemLook {
@@ -55,8 +59,6 @@ export interface ResolvedDesignSystem extends DesignSystemSummary, DesignSystemL
 export interface DesignSystemDetail extends DesignSystemSummary, DesignSystemLook {
   readonly manifest: LocalisedDesignSystem['manifest']
   readonly files: DesignSystemFileEntry[]
-  /** What a file is made by: the design language's choices, the office's words in `readme`, and what always holds. */
-  readonly rules: string | null
 }
 
 function mediaTypeOf(path: string): string {
@@ -77,9 +79,14 @@ function summaryOf(system: LocalisedDesignSystem): DesignSystemSummary {
   return { id, name, scope, revision, locale }
 }
 
-function lookOf(system: LocalisedDesignSystem): DesignSystemLook {
+async function lookOf(system: LocalisedDesignSystem): Promise<DesignSystemLook> {
   const design = utf8(system.files.get(DESIGN_FILE))
-  return { design: design === null ? null : (JSON.parse(design) as unknown), readme: utf8(system.files.get(README_FILE)) }
+  const rules = utf8(system.files.get(README_FILE))
+  return {
+    design: design === null ? null : (JSON.parse(design) as unknown),
+    readme: await ownWords(system.words ?? ''),
+    rules,
+  }
 }
 
 async function detailOf(system: LocalisedDesignSystem): Promise<DesignSystemDetail> {
@@ -88,12 +95,9 @@ async function detailOf(system: LocalisedDesignSystem): Promise<DesignSystemDeta
     const entry = { path, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), mediaType }
     return isInlineText(path, bytes, mediaType) ? { ...entry, text: Buffer.from(bytes).toString('utf8') } : entry
   })
-  const { design, readme: rules } = lookOf(system)
   return {
     ...summaryOf(system),
-    design,
-    readme: system.words === undefined ? rules : await ownWords(system.words),
-    rules,
+    ...(await lookOf(system)),
     manifest: system.manifest,
     files,
   }
@@ -106,7 +110,7 @@ export async function resolveProjectDesignSystem(
   const projectId = query.projectId ?? null
   if (projectId) await authorize(session, 'project:view', { type: 'project', id: projectId })
   const system = await resolveLocalisedDesignSystem({ organizationId: session.organizationId, projectId })
-  return { designSystem: { ...summaryOf(system), projectId, ...lookOf(system) } }
+  return { designSystem: { ...summaryOf(system), projectId, ...(await lookOf(system)) } }
 }
 
 export async function readableDesignSystem(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
@@ -120,9 +124,9 @@ export async function getDesignSystem(session: AuthorizedSession, id: string): P
   return { designSystem: await detailOf(await readableDesignSystem(session, id)) }
 }
 
-export async function designSystemFile(session: AuthorizedSession, id: string, path: string): Promise<Response> {
+export async function designSystemFile(session: AuthorizedSession, id: string, path: string, documentId?: string): Promise<Response> {
   const system = await readableDesignSystem(session, id)
-  const bytes = system.files.get(path)
+  const bytes = (documentId ? await takenFiles(session, [{ documentId, path }]) : system.files).get(path)
   if (!bytes) {
     throw new NotFoundError(
       path.startsWith(FONTS_DIR)
@@ -136,7 +140,7 @@ export async function designSystemFile(session: AuthorizedSession, id: string, p
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(bytes.byteLength),
       'Content-Disposition': `attachment; filename="${filename}"`,
-      ETag: `"${system.revision}"`,
+      ...(documentId ? { 'Cache-Control': 'private, max-age=300' } : { ETag: `"${system.revision}"` }),
     },
   })
 }

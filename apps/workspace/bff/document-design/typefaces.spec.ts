@@ -32,15 +32,38 @@ const withFamily = (design: DesignJson, family: string): DesignJson => {
 describe('withBundledTypefaces', () => {
   it.each(TYPEFACES.map(({ family }) => family))('compiles a look that names %s and nothing else', async (family) => {
     const { folder, source } = await standardLook()
-    const completed = await withBundledTypefaces({ ...source, design: withFamily(source.design, family) })
-    expect(compileDesignSystem(completed, 'organization', folder)).toMatchObject({ ok: true })
+    const completed = await withBundledTypefaces({ ...source, design: withFamily(source.design, family) }, source.design)
+    expect(await compileDesignSystem(completed, 'organization', folder)).toMatchObject({ ok: true })
+  })
+
+  it('keeps the quiet weight a person gave the titles of a typeface that comes with the product', async () => {
+    const { source } = await standardLook()
+    const design = withFamily(source.design, 'Archivo') as { type: Record<string, { weight: number }> } & DesignJson
+    design.type.heading.weight = 400
+    const { design: completed } = await withBundledTypefaces({ ...source, design }, source.design)
+    expect((completed.type as Record<string, { weight: number }>).heading.weight).toBe(400)
   })
 
   it('leaves a look alone that holds the files of the family it names', async () => {
     const { source } = await standardLook()
-    const once = await withBundledTypefaces({ ...source, design: withFamily(source.design, 'Archivo') })
-    const twice = await withBundledTypefaces(once)
+    const once = await withBundledTypefaces({ ...source, design: withFamily(source.design, 'Archivo') }, source.design)
+    const twice = await withBundledTypefaces(once, once.design)
     expect(twice).toEqual(once)
-    expect(await withBundledTypefaces(source)).toEqual(source)
+    expect(await withBundledTypefaces(source, source.design)).toEqual(source)
+  })
+
+  it('never puts the bundled face over a file of another family somebody gave the slot', async () => {
+    const { folder, source } = await standardLook()
+    const saved = await withBundledTypefaces({ ...source, design: withFamily(source.design, 'Archivo') }, source.design)
+    const own = 'fonts/Own.ttf'
+    const files = new Map([...saved.files, [own, source.files.get('fonts/GeneralSans-Semibold.ttf')!] as const])
+    const design = structuredClone(saved.design) as { type: Record<string, { files: Record<string, string> }> } & DesignJson
+    design.type.heading.files = { '600': own }
+    const next = await withBundledTypefaces({ ...saved, design, files }, saved.design)
+    expect((next.design.type as typeof design.type).heading.files).toEqual({ '600': own })
+    expect(await compileDesignSystem(next, 'organization', folder)).toMatchObject({
+      ok: false,
+      problems: expect.arrayContaining([expect.stringContaining('is the face "General Sans", not "Archivo"')]),
+    })
   })
 })

@@ -1,8 +1,11 @@
 import 'server-only'
 import { zipSync } from 'fflate'
 import { readFont } from '@/shared/document-design/compiler/font.mjs'
-import { CONTENT_TYPES_PART, partNamed, readOoxmlEntries, xmlAttributes, xmlElements, type OoxmlEntries } from '@/lib/documents/ooxml-check'
+import { CONTENT_TYPES_PART, partNamed, readOoxmlEntries, type OoxmlEntries } from '@/lib/documents/ooxml-check'
 import { DESIGN_SYSTEM_FILE_MAX_BYTES } from '../design-system-wire'
+import { attribute, decoder, elements, first, hexOf, isColoured, numberOf, relationships, switched, text } from './office-xml'
+import { readLogo } from './read-logo'
+import { readWordFurniture, readWordTables } from './read-word-page'
 import { emptyReading, fontFile, namedPageSize, roundTo, say, type Reading } from './reading'
 
 export const OFFICE_EXTENSIONS = ['.docx', '.dotx', '.pptx', '.potx', '.xlsx', '.xltx'] as const
@@ -44,8 +47,6 @@ const MAIN_TYPES: Record<Flavour, readonly [string, string]> = {
 
 const TWIPS_PER_MM = 1440 / 25.4
 
-const decoder = new TextDecoder('utf-8', { fatal: false })
-
 function flavourOf(name: string): Flavour {
   const extension = name.toLowerCase().slice(-5)
   if (extension === '.docx' || extension === '.dotx') return 'word'
@@ -55,80 +56,11 @@ function flavourOf(name: string): Flavour {
 
 const isTemplateName = (name: string): boolean => /\.(dotx|potx|xltx)$/i.test(name)
 
-function text(entries: OoxmlEntries, path: string): string | null {
-  const part = partNamed(entries, path)
-  return part ? decoder.decode(entries[part]) : null
-}
-
-interface Element {
-  readonly attributes: Record<string, string>
-  readonly body: string
-}
-
-const OPENING_TAG = /<(?:[\w.-]+:)?([\w.-]+)\b([^>]*?)(\/?)>/g
-const CLOSING_TAG = /<\/(?:[\w.-]+:)?([\w.-]+)\s*>/g
-
-function closingOf(xml: string, localName: string, from: number): RegExpExecArray | null {
-  CLOSING_TAG.lastIndex = from
-  for (let match = CLOSING_TAG.exec(xml); match; match = CLOSING_TAG.exec(xml)) if (match[1] === localName) return match
-  return null
-}
-
-function elements(xml: string, localName: string): Element[] {
-  const found: Element[] = []
-  let inside = 0
-  for (const match of xml.matchAll(OPENING_TAG)) {
-    if (match.index < inside || match[1] !== localName) continue
-    const start = match.index + match[0].length
-    const closing = match[3] === '/' ? null : closingOf(xml, localName, start)
-    if (match[3] !== '/' && !closing) break
-    found.push({ attributes: xmlAttributes(match[2]), body: closing ? xml.slice(start, closing.index) : '' })
-    if (closing) inside = closing.index + closing[0].length
-  }
-  return found
-}
-
-const first = (xml: string | undefined, localName: string): Element | null => (xml === undefined ? null : (elements(xml, localName)[0] ?? null))
-
-function attribute(attributes: Record<string, string> | undefined, localName: string): string | undefined {
-  if (!attributes) return undefined
-  const key = Object.keys(attributes).find((name) => name === localName || name.endsWith(`:${localName}`))
-  return key === undefined ? undefined : attributes[key]
-}
-
-function numberOf(value: string | undefined): number | null {
-  if (value === undefined) return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
-
-function relationships(entries: OoxmlEntries, part: string): Map<string, string> {
-  const slash = part.lastIndexOf('/')
-  const folder = part.slice(0, slash)
-  const rels = text(entries, `${folder}/_rels/${part.slice(slash + 1)}.rels`)
-  const targets = new Map<string, string>()
-  for (const relationship of rels ? xmlElements(rels, 'Relationship') : []) {
-    if (!relationship.Id || !relationship.Target || (relationship.TargetMode ?? '').toLowerCase() === 'external') continue
-    targets.set(relationship.Id, resolvePath(folder, relationship.Target))
-  }
-  return targets
-}
-
-function resolvePath(folder: string, target: string): string {
-  if (target.startsWith('/')) return target.slice(1)
-  const parts = folder.split('/').filter(Boolean)
-  for (const step of target.split('/')) {
-    if (step === '..') parts.pop()
-    else if (step !== '.' && step !== '') parts.push(step)
-  }
-  return parts.join('/')
-}
-
 function themeColor(scheme: string, name: string): string | null {
   const slot = first(scheme, name)
   if (!slot) return null
   const value = attribute(first(slot.body, 'srgbClr')?.attributes, 'val') ?? attribute(first(slot.body, 'sysClr')?.attributes, 'lastClr')
-  return value && /^[0-9a-f]{6}$/i.test(value) ? `#${value.toLowerCase()}` : null
+  return hexOf(value)
 }
 
 function readTheme(reading: Reading, entries: OoxmlEntries, flavour: Flavour): void {
@@ -163,34 +95,70 @@ function readTheme(reading: Reading, entries: OoxmlEntries, flavour: Flavour): v
   }
 }
 
+interface HeadingColor {
+  readonly value: string | null
+  readonly theme: string | undefined
+}
+
 interface WordStyle {
   readonly name: string
   readonly basedOn: string | undefined
   readonly size: number | null
   readonly line: { readonly line: number; readonly rule: string } | null
   readonly bold: boolean | null
-  readonly color: string | null
+  readonly color: HeadingColor | null
+  readonly face: string | null
+  readonly align: string | null
+  readonly caps: boolean | null
+  readonly before: number | null
 }
 
-const OFF = new Set(['0', 'false', 'off'])
+const WORDS_OWN_HEADINGS = new Set(['#0f4761', '#1f3763', '#1f4d78', '#2e74b5', '#2f5496', '#365f91', '#4f81bd', '#17365d', '#243f60'])
+const WORDS_OWN_FACES = new Set(['Aptos', 'Aptos Display', 'Calibri', 'Calibri Light', 'Cambria', 'Times New Roman'])
+const ROOM_ABOVE_TITLE_MM = 15
 
-function boldOf(run: string | undefined): boolean | null {
-  const bold = first(run, 'b')
-  return bold ? !OFF.has(attribute(bold.attributes, 'val') ?? '') : null
-}
-
-function colorOf(run: string | undefined): string | null {
+function colorOf(run: string | undefined): HeadingColor | null {
   const color = first(run, 'color')?.attributes
-  const value = attribute(color, 'val')
-  return attribute(color, 'themeColor') ?? (value && /^[0-9a-f]{6}$/i.test(value) ? `#${value.toLowerCase()}` : null)
+  if (!color) return null
+  return { value: hexOf(attribute(color, 'val')), theme: attribute(color, 'themeColor') }
 }
 
-/** How the office's headings stand out. Office's own scheme colours headings by itself, so there colour says nothing. */
-function sayTitles(reading: Reading, bold: boolean | null, color: string | null): void {
-  const where = 'word/styles.xml › heading 1'
-  if (bold !== null) say(reading, 'language.titles', bold ? 'strong' : 'quiet', where)
+function faceOf(run: string | undefined): string | null {
+  const faces = first(run, 'rFonts')?.attributes
+  if (attribute(faces, 'asciiTheme')) return null
+  return (attribute(faces, 'ascii') ?? attribute(faces, 'hAnsi'))?.trim() || null
+}
+
+interface Titles {
+  readonly where: string
+  readonly bold: boolean | null
+  readonly color: HeadingColor | null
+  readonly align: string | null
+  readonly caps: boolean | null
+  readonly before: number | null
+}
+
+/** Office's own scheme colours headings by itself, so a colour taken from its first accent says nothing. */
+function headingAccent(reading: Reading, color: HeadingColor | null): string | null {
   const accent = reading.slots.get('color.accent')?.value
-  if (accent && (color === 'accent1' || color === accent)) say(reading, 'language.accent', 'titles', where)
+  if (!color) return null
+  if (color.theme === 'accent1') return typeof accent === 'string' ? accent : null
+  if (!color.value || !isColoured(color.value) || (!color.theme && color.value !== accent && WORDS_OWN_HEADINGS.has(color.value))) return null
+  return color.value
+}
+
+function sayTitles(reading: Reading, { where, bold, color, align, caps, before }: Titles): void {
+  if (bold !== null) say(reading, 'language.titles', bold ? 'strong' : 'quiet', where)
+  const accent = headingAccent(reading, color)
+  if (accent) {
+    reading.slots.set('color.accent', { value: accent, source: `${reading.file} › ${where} › color` })
+    say(reading, 'language.accent', 'titles', where)
+  }
+  if (align === 'center' || align === null || align === 'left' || align === 'start') say(reading, 'language.align', align === 'center' ? 'center' : 'left', where)
+  else reading.notes.push(`${reading.file} sets its titles ${align === 'right' || align === 'end' ? 'flush right' : 'justified'}; a choice knows left and center, so the words have to say it.`)
+  if (caps) reading.notes.push(`${reading.file} sets its titles in capitals; no choice holds that, so the words have to say it.`)
+  const room = before === null ? 0 : Math.round(before / TWIPS_PER_MM)
+  if (room >= ROOM_ABOVE_TITLE_MM) reading.notes.push(`${reading.file} leaves ${room} mm above its title; no slot holds that, so the words have to say it.`)
 }
 
 function spacingOf(xml: string | undefined): WordStyle['line'] {
@@ -210,14 +178,19 @@ function readWordStyles(reading: Reading, entries: OoxmlEntries): void {
     if (attribute(style.attributes, 'type') !== 'paragraph') continue
     const id = attribute(style.attributes, 'styleId')
     if (!id) continue
-    const run = first(style.body, 'rPr')?.body
+    const paragraph = first(style.body, 'pPr')?.body
+    const run = first(paragraph === undefined ? style.body : style.body.replace(paragraph, ''), 'rPr')?.body
     styles.set(id, {
-      bold: boldOf(run),
+      bold: switched(run, 'b'),
       color: colorOf(run),
+      face: faceOf(run),
+      align: attribute(first(paragraph, 'jc')?.attributes, 'val') ?? null,
+      caps: switched(run, 'caps'),
+      before: numberOf(attribute(first(paragraph, 'spacing')?.attributes, 'before')),
       name: (attribute(first(style.body, 'name')?.attributes, 'val') ?? id).toLowerCase(),
       basedOn: attribute(first(style.body, 'basedOn')?.attributes, 'val'),
       size: numberOf(attribute(first(run, 'sz')?.attributes, 'val')),
-      line: spacingOf(first(style.body, 'pPr')?.body),
+      line: spacingOf(paragraph),
     })
   }
   const inherited = <T>(id: string, read: (style: WordStyle) => T | null, fallback: T | null): T | null => {
@@ -230,10 +203,29 @@ function readWordStyles(reading: Reading, entries: OoxmlEntries): void {
     }
     return fallback
   }
+  const idOf = (wordName: string) => [...styles].find(([, style]) => style.name === wordName)?.[0]
+  const [heading, title] = [idOf('heading 1'), idOf('title')]
+  const standsOut = heading ?? title
+  if (standsOut) {
+    const top = title ?? standsOut
+    sayTitles(reading, {
+      where: `word/styles.xml › ${heading ? 'heading 1' : 'title'}`,
+      bold: inherited(standsOut, (style) => style.bold, null),
+      color: inherited(standsOut, (style) => style.color, null),
+      align: inherited(top, (style) => style.align, null),
+      caps: inherited(top, (style) => style.caps, null),
+      before: inherited(top, (style) => style.before, null),
+    })
+  }
+  const defaultFace = faceOf(first(defaults, 'rPrDefault')?.body)
+  const stated = (id: string | undefined) => (id ? inherited(id, (style) => style.face, null) : null) ?? (defaultFace && !WORDS_OWN_FACES.has(defaultFace) ? defaultFace : null)
+  for (const [slot, id] of [['heading', standsOut], ['body', idOf('normal')]] as const) {
+    const family = stated(id)
+    if (family) reading.faces.unshift({ slot, family, source: `${reading.file} › word/styles.xml › rFonts` })
+  }
   for (const [wordName, size] of WORD_STYLES) {
-    const id = [...styles].find(([, style]) => style.name === wordName)?.[0]
+    const id = idOf(wordName)
     if (!id) continue
-    if (wordName === 'heading 1') sayTitles(reading, inherited(id, (style) => style.bold, null), inherited(id, (style) => style.color, null))
     const halfPoints = inherited(id, (style) => style.size, defaultSize)
     if (halfPoints === null || halfPoints <= 0) continue
     const points = roundTo(halfPoints / 2, 0.5)
@@ -244,6 +236,8 @@ function readWordStyles(reading: Reading, entries: OoxmlEntries): void {
     if (leading >= 0.8 && leading <= 3) say(reading, `type.print.${size}.leading`, roundTo(leading, 0.05), `word/styles.xml › ${wordName} › spacing`)
   }
 }
+
+const UNEQUAL_MM = 5
 
 function readWordPage(reading: Reading, entries: OoxmlEntries): void {
   const xml = text(entries, 'word/document.xml')
@@ -269,6 +263,11 @@ function readWordPage(reading: Reading, entries: OoxmlEntries): void {
   if (top) say(reading, 'page.margin.top', top, `${where} › pgMar top`)
   if (bottom) say(reading, 'page.margin.bottom', bottom, `${where} › pgMar bottom`)
   if (left && right) say(reading, 'page.margin.side', roundTo((left + right) / 2, 0.5), `${where} › pgMar left and right`)
+  if (left && right && Math.abs(left - right) > UNEQUAL_MM) {
+    reading.notes.push(`${reading.file} has ${left} mm on the left and ${right} mm on the right; a design system takes one side margin, so the middle stands. Its Word template keeps both.`)
+  }
+  const columns = numberOf(attribute(first(section, 'cols')?.attributes, 'num'))
+  if (columns && columns > 1) reading.notes.push(`${reading.file} sets its text in ${columns} columns; no choice holds that, so the words have to say it.`)
 }
 
 function readSlideSizes(reading: Reading, entries: OoxmlEntries): void {
@@ -341,44 +340,6 @@ function readSlideFonts(reading: Reading, entries: OoxmlEntries): void {
   }
 }
 
-const IMAGE_TYPES: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif' }
-
-function readLogo(reading: Reading, entries: OoxmlEntries, flavour: Flavour): void {
-  const parts =
-    flavour === 'word'
-      ? Object.keys(entries).filter((name) => /^word\/header\d*\.xml$/i.test(name))
-      : flavour === 'slides'
-        ? [partNamed(entries, 'ppt/slideMasters/slideMaster1.xml')].filter((name): name is string => name !== undefined)
-        : []
-  const pictures = new Set<string>()
-  for (const part of parts) {
-    const targets = relationships(entries, part)
-    const xml = decoder.decode(entries[part])
-    for (const blip of [...xmlElements(xml, 'blip'), ...xmlElements(xml, 'svgBlip')]) {
-      const target = targets.get(attribute(blip, 'embed') ?? '')
-      if (target && entries[target]) pictures.add(target)
-    }
-  }
-  const svgs = [...pictures].filter((path) => path.toLowerCase().endsWith('.svg'))
-  const rasters = [...pictures].filter((path) => !path.toLowerCase().endsWith('.svg'))
-  const chosen = svgs.length === 1 ? svgs[0] : svgs.length === 0 && rasters.length === 1 ? rasters[0] : null
-  if (!chosen) {
-    if (pictures.size > 1) reading.notes.push(`${reading.file} shows ${pictures.size} pictures in its header, so none is plainly the logo.`)
-    return
-  }
-  const extension = chosen.slice(chosen.lastIndexOf('.') + 1).toLowerCase()
-  const svg = extension === 'svg'
-  reading.files.push({
-    kind: 'logo',
-    path: svg ? 'assets/logo.svg' : null,
-    slot: svg ? 'assets.logo' : undefined,
-    source: `${reading.file} › ${chosen}`,
-    mediaType: IMAGE_TYPES[extension] ?? 'application/octet-stream',
-    bytes: entries[chosen],
-  })
-  if (!svg) reading.notes.push(`The logo of ${reading.file} is a ${extension.toUpperCase()} picture; a design system takes an SVG logo.`)
-}
-
 function readTemplate(reading: Reading, entries: OoxmlEntries, bytes: Uint8Array, flavour: Flavour): void {
   const { template, slot, mediaType } = FLAVOURS[flavour]
   let packaged = bytes
@@ -411,6 +372,8 @@ export function readOfficeFile(file: string, bytes: Uint8Array): Reading {
   if (flavour === 'word') {
     readWordStyles(reading, entries)
     readWordPage(reading, entries)
+    readWordTables(reading, entries)
+    readWordFurniture(reading, entries)
     readWordFonts(reading, entries)
   }
   if (flavour === 'slides') {

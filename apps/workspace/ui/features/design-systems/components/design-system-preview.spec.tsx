@@ -57,6 +57,6 @@ it('says when files cannot be made right now', async () => {
 
 it('asks to save first while the form holds edits', () => {
   renderPreview(true)
-  expect(screen.getByText('Zuerst speichern, dann eine echte Datei öffnen')).toBeTruthy()
+  expect(screen.getByText('Speichern Sie zuerst, dann können Sie eine Beispieldatei laden.')).toBeTruthy()
   expect(screen.getByTestId('design-preview-docx').hasAttribute('disabled')).toBe(true)
 })

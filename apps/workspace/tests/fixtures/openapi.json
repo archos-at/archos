@@ -37816,12 +37816,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
                   },
                   "readme": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
                   },
                   "from": {
                     "type": "string",
@@ -37938,7 +37938,7 @@
                   "readme": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
                   },
                   "fromDocuments": {
                     "minItems": 1,
@@ -38154,6 +38154,17 @@
               "maxLength": 256
             },
             "description": "A `files[].path`: answers that file’s bytes instead."
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "With `path`: that file as `view: import` finds it in this stored document, before a save takes it.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "With `path`: that file as `view: import` finds it in this stored document, before a save takes it."
           }
         ],
         "responses": {
@@ -38201,7 +38212,7 @@
       "patch": {
         "operationId": "design-system-update",
         "summary": "Change a design system’s slots, design language or words",
-        "description": "Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new `color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with design-system-change `act: file-put` first. Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
+        "description": "Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new `color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with design-system-change `act: file-put` first. Send the `revision` you read: 409 if somebody saved since. Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
         "tags": [
           "organization"
         ],
@@ -38228,12 +38239,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
                   },
                   "readme": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
                   },
                   "fromDocuments": {
                     "minItems": 1,
@@ -38261,6 +38272,12 @@
                       "additionalProperties": false
                     },
                     "description": "Logo, fonts and templates to take out of stored documents, without sending bytes; `design` names each `path` in its slot."
+                  },
+                  "revision": {
+                    "description": "The `revision` you read before your change: a 409 instead of overwriting what somebody saved since.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   }
                 }
               }
@@ -38329,12 +38346,12 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, all four of `titles` (quiet, strong), `accent` (findings, figures, titles), `tables` (lines, bands, grid), `corners` (square, round): how titles stand out, what the accent is for beside findings, how tables are ruled and how corners look."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
                   },
                   "readme": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
                   },
                   "from": {
                     "type": "string",
@@ -38770,7 +38787,7 @@
       "get": {
         "operationId": "design-system-resolve",
         "summary": "Which design system a project’s files get",
-        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each with `usage`) and `readme` (the rules): enough to set a file in it. Fonts, logo and compiled files: design-system-get `view: one` by `id`.",
+        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each with `usage`), `rules` (what to make a file by) and `readme` (the office’s own words, the part of them to edit): enough to set a file in it. Fonts, logo and compiled files: design-system-get `view: one` by `id`.",
         "tags": [
           "organization"
         ],

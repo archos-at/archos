@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, type JSX, type ReactNode } from 'react'
+import { useId, useRef, useState, type JSX, type ReactNode } from 'react'
 import { ChevronDown, CircleAlert } from 'lucide-react'
 import type { ColorSlot, DesignJson } from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
@@ -25,14 +25,6 @@ export interface DesignProps {
   editable: boolean
   refusals: Refusals
   onChange: (change: (design: DesignJson) => void) => void
-}
-
-export const FILE_SLOT_PATHS: Readonly<Record<string, string>> = {
-  logo: 'assets/logo.svg',
-  letterhead: 'assets/letterhead.svg',
-  docx: 'templates/report.dotx',
-  pptx: 'templates/deck.potx',
-  xlsx: 'templates/sheet.xltx',
 }
 
 /** Every slot a refusal can name, so `anchorOf` places it beside that slot. */
@@ -65,42 +57,47 @@ export function RefusalNote({
       {problems.map((problem) => (
         <li key={problem} className="text-destructive flex items-start gap-1.5 text-sm">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <div className="min-w-0">
-            <p>{refusalSentence(t, problem)}</p>
-            <details className="text-muted-foreground text-xs">
-              <summary className="cursor-pointer select-none">{t('refused.details')}</summary>
-              <code className="font-mono text-[11px] break-words">{problem}</code>
-            </details>
-          </div>
+          <p className="min-w-0">{refusalSentence(t, problem)}</p>
         </li>
       ))}
     </ul>
   )
 }
 
-/** A folded group of settings; it opens by itself when a refusal names something inside it. */
+/** A folded group of settings. `open` opens it, for a refusal inside or a press elsewhere; the person closes and opens it at will. */
 export function Disclosure({
   id,
   title,
-  hint,
   open,
+  onToggle,
   children,
 }: {
   id: string
   title: string
-  hint?: string
   open: boolean
+  onToggle?: (open: boolean) => void
   children: ReactNode
 }): JSX.Element {
+  const [shown, setShown] = useState(open)
+  const [asked, setAsked] = useState(open)
+  if (open !== asked) {
+    setAsked(open)
+    if (open) setShown(true)
+  }
   return (
-    <details className="group" open={open || undefined} data-testid={`design-system-more-${id}`}>
+    <details
+      open={shown}
+      data-testid={`design-system-more-${id}`}
+      onToggle={(event) => {
+        if (event.target !== event.currentTarget || event.currentTarget.open === shown) return
+        setShown(event.currentTarget.open)
+        onToggle?.(event.currentTarget.open)
+      }}
+    >
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">{title}</span>
-          {hint ? <span className="text-meta text-muted-foreground block">{hint}</span> : null}
-        </span>
+        <span className="min-w-0 flex-1 text-sm font-medium">{title}</span>
         <ChevronDown
-          className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
+          className="text-muted-foreground size-4 shrink-0 transition-transform [details[open]>summary>&]:rotate-180"
           aria-hidden
         />
       </summary>
@@ -111,7 +108,6 @@ export function Disclosure({
 
 interface ColorRowProps {
   label: string
-  hint?: string
   slot: ColorSlot
   editable: boolean
   refused: readonly string[] | undefined
@@ -122,7 +118,6 @@ interface ColorRowProps {
 
 export function ColorRow({
   label,
-  hint,
   slot,
   editable,
   refused,
@@ -131,7 +126,13 @@ export function ColorRow({
 }: ColorRowProps): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const id = useId()
+  const [typed, setTyped] = useState<string | null>(null)
   const current = slot.value.toLowerCase()
+  const type = (text: string): void => {
+    const value = /^[0-9a-f]{6}$/i.test(text) ? `#${text}` : text
+    setTyped(isHex(value) ? null : text)
+    if (isHex(value)) onChange(value)
+  }
   return (
     <li className={SETTING_ROW}>
       <div className="flex flex-wrap items-center gap-3">
@@ -139,7 +140,6 @@ export function ColorRow({
           <Label htmlFor={id} className="text-sm font-medium">
             {label}
           </Label>
-          {hint ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -155,9 +155,13 @@ export function ColorRow({
             aria-label={t('colors.hex', { slot: label })}
             aria-invalid={refused ? true : undefined}
             className="w-24 font-mono text-xs"
-            value={slot.value}
+            value={typed ?? slot.value}
             readOnly={!editable}
-            onChange={(event) => onChange(event.target.value.trim())}
+            onChange={(event) => type(event.target.value.trim())}
+            onBlur={() => {
+              if (typed !== null) onChange(typed)
+              setTyped(null)
+            }}
           />
         </div>
       </div>

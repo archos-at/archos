@@ -83,6 +83,7 @@ describe('search mode', () => {
       'describe-operation',
       'call-operation',
       'report-missing-operation',
+      'ask-person',
       ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])

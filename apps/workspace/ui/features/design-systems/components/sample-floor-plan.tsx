@@ -33,7 +33,7 @@ export function SampleFloorPlan({ look, rooms, metres }: {
   const { color } = look
   const label = { fontSize: 8.5, fill: color('muted') }
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block w-full" fill="none" style={look.face('body')}>
+    <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block size-full" preserveAspectRatio="xMidYMin meet" fill="none" style={look.face('body')}>
       <g stroke={color('line')} strokeWidth={0.9}>
         {CONTOURS.map((d) => <path key={d} d={d} />)}
       </g>

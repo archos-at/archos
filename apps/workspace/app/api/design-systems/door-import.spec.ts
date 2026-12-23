@@ -377,14 +377,11 @@ describe('design-system-import proposes the office’s look from its own files',
     await savedUnchanged(proposal)
   })
 
-  it('lifts a brand colour too light for a line or a bar, and records the office’s own', async () => {
+  it('keeps a light brand colour as the accent and lifts a series colour too light for a bar', async () => {
     const pale = { ...OFFICE_BLUE, accent1: 'FFD54F', accent2: 'A0E0FF' }
     const proposal = await imported([asFile('Briefpapier hell.docx', await letterhead(pale))])
-    const accent = sourceOf(proposal, 'color.accent')
-    expect(accent?.original).toBe('#ffd54f')
-    expect(accent?.value).not.toBe('#ffd54f')
-    expect(proposal.design.color.accent.value).toBe(accent?.value)
-    expect(proposal.lifted).toContainEqual({ slot: 'color.accent', from: '#ffd54f', to: accent?.value })
+    expect(proposal.design.color.accent.value).toBe('#ffd54f')
+    expect(proposal.lifted.map(({ slot }) => slot)).not.toContain('color.accent')
     expect(proposal.lifted).toContainEqual(expect.objectContaining({ slot: 'color.series.0', from: '#a0e0ff' }))
     await savedUnchanged(proposal)
   })
@@ -426,6 +423,16 @@ describe('design-system-import proposes the office’s look from its own files',
     const source = tables.sources.at(-1) as ReadonlyMap<string, Uint8Array>
     expect(Buffer.from(source.get('assets/logo.svg') as Uint8Array).toString('utf8')).toBe(LOGO)
     expect(source.has('templates/report.dotx')).toBe(true)
+  })
+
+  it('answers the logo of a stored document before a save takes it, and only to who may see the document', async () => {
+    const document = kept(await letterhead(), { filename: 'Briefpapier.docx' })
+    const read = (documentId: string) => call('design-system-get', { params: { id: 'platform-default' }, query: { path: 'assets/logo.svg', documentId } }, member)
+    const answered = await read(document.documentId)
+    expect(answered.status).toBe(200)
+    const unseen = kept(await letterhead(), { filename: 'Briefpapier.docx', projectId: 'proj-other' })
+    expect((await read(unseen.documentId)).status).toBe(404)
+    expect(tables.rows.size).toBe(0)
   })
 
   it('refuses a file the document does not hold, and a document the caller may not see, saving nothing', async () => {

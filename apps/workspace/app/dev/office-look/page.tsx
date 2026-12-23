@@ -9,9 +9,10 @@ import { QuestionPanel } from '@/features/chat/agent-questions'
 import { ProposalTransportProvider, type ProposalTransport } from '@/features/cards/hooks/proposal-transport'
 import { useChatStore } from '@/features/chat/store'
 import { DesignSystemEditor, LookStage } from '@/features/design-systems'
+import { faceFamily } from '@/features/design-systems/drawing'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { LookOfferOnArrival } from '@/features/chat/look-offers'
-import { OFFICE_LOOKS, STANDARD_LOOK } from '../_fixtures/looks'
+import { OFFICE_LOGO, OFFICE_LOOKS, STANDARD_LOOK } from '../_fixtures/looks'
 
 const OFFICE = 'Atelier Nord'
 const PROPOSAL_ID = '0d9a1b7e-52c4-4f7e-8a11-6f1f8c0b2a10'
@@ -21,7 +22,9 @@ const README = `# Rules
 - Numbers are right-aligned, with their unit in the head row.
 `
 const DRAFTED: DesignJson = OFFICE_LOOKS[0]
-const DRAFT_INPUT = { act: 'create', body: { design: DRAFTED, readme: README } }
+const OWN: DesignJson = { ...DRAFTED, assets: { ...DRAFTED.assets, logo: 'assets/logo.svg' } }
+const LETTERHEAD = { documentId: '7c0f9c39-4a75-4b0c-9a5e-3f6f0a1d2b11', path: 'assets/logo.svg' }
+const DRAFT_INPUT = { act: 'create', body: { design: OWN, readme: README, fromDocuments: [LETTERHEAD] } }
 
 const proposal = (status: 'proposed' | 'applied') => ({
   id: PROPOSAL_ID,
@@ -45,7 +48,7 @@ const proposal = (status: 'proposed' | 'applied') => ({
 })
 
 function answers(own: boolean) {
-  let design = own ? DRAFTED : STANDARD_LOOK
+  let design = own ? OWN : STANDARD_LOOK
   let scope = own ? 'organization' : 'platform'
   const detail = (id: string): DesignSystemDetail => ({
     id,
@@ -68,6 +71,7 @@ function answers(own: boolean) {
       design = { ...design, name: OFFICE }
       return Response.json({ designSystem: detail('own') })
     }
+    if (url.includes('?path=assets')) return new Response(OFFICE_LOGO)
     if (url.startsWith('/api/design-systems/')) {
       if (method === 'PATCH') design = (JSON.parse(String(init?.body)) as { design: DesignJson }).design
       return Response.json({ designSystem: detail(url.split(/[/?]/)[3] ?? 'own') })
@@ -130,6 +134,7 @@ function Asked(): ReactNode {
             ],
           },
         } as never}
+        office={{ name: 'Atelier Nord', familyOf: faceFamily }}
         onPick={(option) => setPicked([option])}
         onGoTo={() => undefined}
         onSkipRest={() => undefined}

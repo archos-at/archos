@@ -1091,13 +1091,14 @@ export const chat: typeof en.chat = {
     questions: {
       progress: '{current} von {total}',
       own: 'Etwas anderes …',
+      free: 'Ihre Antwort …',
+      recommended: 'Empfohlen',
       back: 'Vorige Frage',
       next: 'Nächste Frage',
       skip: 'Überspringen',
       skipped: 'Entscheiden Sie',
       skipRest: 'Alle Fragen {productName} überlassen',
       upload: 'Datei hochladen',
-      uploadHint: 'Word, PowerPoint oder PDF',
     },
     plan: {
       points: 'Abschnitte',

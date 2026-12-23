@@ -19,3 +19,13 @@ export type TypefaceFamily = (typeof TYPEFACES)[number]['family']
 
 export const typefaceOf = (family: string): Typeface | undefined =>
   TYPEFACES.find((typeface) => typeface.family === family)
+
+const FILE_NAMES = { '400': 'Regular.ttf', '400italic': 'Italic.ttf', '600': 'Semibold.ttf' } as const
+
+export const TYPEFACE_FILE_NAMES: readonly string[] = Object.values(FILE_NAMES)
+
+export const bundledFontPath = (typeface: Typeface, name: string): string => `fonts/${typeface.file}-${name}`
+
+/** The files a look holds once it is saved with this typeface, by weight. */
+export const bundledFontFiles = (typeface: Typeface): Record<string, string> =>
+  Object.fromEntries(Object.entries(FILE_NAMES).map(([key, name]) => [key, bundledFontPath(typeface, name)]))

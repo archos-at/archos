@@ -69,7 +69,7 @@ function lifted(color: string, toward: string, grounds: readonly string[], minim
   return reaches(value, grounds, minimum) ? value : toward
 }
 
-function liftColors({ color: colors, language }: { color: Colors; language: DesignLanguage }, record: (slot: string, from: string, to: string) => void): void {
+function liftColors(colors: Colors, record: (slot: string, from: string, to: string) => void): void {
   const grounds = GROUNDS.map((ground) => colors[ground].value)
   const paper = colors.paper.value
   const extreme = contrast(BLACK, paper) >= contrast(WHITE, paper) ? BLACK : WHITE
@@ -79,8 +79,6 @@ function liftColors({ color: colors, language }: { color: Colors; language: Desi
   }
   set('ink', colors.ink, lifted(colors.ink.value, extreme, grounds, TEXT_CONTRAST))
   for (const slot of TEXT_SLOTS.slice(1)) set(slot, colors[slot], lifted(colors[slot].value, colors.ink.value, grounds, TEXT_CONTRAST))
-  const [on, needed] = language.accent === 'findings' ? [[paper], GRAPHIC_CONTRAST] : [grounds, TEXT_CONTRAST]
-  set('accent', colors.accent, lifted(colors.accent.value, colors.ink.value, on, needed))
   colors.series.forEach((color, index) => set(`series.${index}`, color, lifted(color.value, colors.ink.value, [paper], GRAPHIC_CONTRAST)))
 }
 
@@ -149,7 +147,7 @@ function standInWords(faces: readonly ProposedFace[], design: DesignJson): strin
     .join('\n')
 }
 
-/** The brand default's design with what the office's files say, every colour lifted to the contrast its slot needs. */
+/** The brand default's design with what the office's files say, every text and series colour lifted to the contrast its slot needs; the accent stays as given. */
 export function propose(base: { design: DesignJson }, readings: readonly Reading[]): Proposal {
   const design = { ...structuredClone(base.design), language: { ...HOUSE_LANGUAGE } } as DesignJson & { color: Colors; language: DesignLanguage }
   const said = merged(readings)
@@ -163,7 +161,7 @@ export function propose(base: { design: DesignJson }, readings: readonly Reading
     }
   }
   const lifts: Proposal['lifted'] = []
-  liftColors(design, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
+  liftColors(design.color, (slot, from, to) => lifts.push({ slot: `color.${slot}`, from, to }))
   const accent = said.get('color.accent')
   if (accent && !said.has('color.accentSoft')) {
     const color = design.color

@@ -34,8 +34,32 @@ describe('an office’s design language', () => {
   })
 
   it('keeps the choices an office made', async () => {
-    const language = { titles: 'strong', accent: 'titles', tables: 'grid', corners: 'round' }
+    const language = { titles: 'strong', align: 'center', tables: 'grid' }
     expect((await ownLook(source('', { language }))).design.language).toEqual(language)
+  })
+
+  it('drops inherited rules one by one, whatever stands around them', async () => {
+    const changed = house.replace('- **`band` is the only ground.**', '- **`band` is our ground.**')
+    expect(changed).not.toBe(house)
+    const words = await ownWords(`Our plans are hand drawn.\n\n${changed}`)
+    expect(words).toContain('Our plans are hand drawn.')
+    expect(words).toContain('## Colour\n\n- **`band` is our ground.**')
+    expect(words).not.toContain('Ink on paper, one grey')
+    expect(words).not.toContain('## Type')
+  })
+
+  it('takes the words back out of the rules they were composed into', async () => {
+    const words = '### Plans\n\nNorth is up.\n\n- Titles in lower case.\n- The logo stands top right.'
+    const language = { ...HOUSE_LANGUAGE, titles: 'strong', tables: 'grid' }
+    expect(await ownWords((await served(words, { language })).rules)).toBe(words)
+    const assets = { ...(design.assets as object), logo: 'assets/logo.svg' }
+    const templates = { ...(design.templates as object), docx: 'templates/report.dotx' }
+    expect(await ownWords((await served('', { language, assets, templates })).rules)).toBe('')
+    expect(await ownWords('How our office designs')).toBe('How our office designs')
+  })
+
+  it('leaves a language that is not one for the compiler to refuse', async () => {
+    expect((await ownLook(source('', { language: null }))).design.language).toBeNull()
   })
 
   it('serves a file the choices and the words as one set of rules, and the editor the words alone', async () => {

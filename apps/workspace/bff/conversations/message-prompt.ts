@@ -7,6 +7,7 @@ export interface StoredQuestionOption {
   label: string
   description?: string
   colors?: string[]
+  recommended?: true
   /** The typeface a look is set in, by family. */
   face?: string
 }
@@ -76,6 +77,7 @@ const questionOption = (input: unknown): StoredQuestionOption[] => {
       label,
       ...(description ? { description } : {}),
       ...(colors.length > 0 ? { colors } : {}),
+      ...(input.recommended === true ? { recommended: true as const } : {}),
       ...(face && FAMILY_NAME.test(face) ? { face } : {}),
     },
   ]

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import {
+  designSystemFileUrl,
   getDesignSystem,
-  type DesignJson,
   type DesignSystemDetail,
 } from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
@@ -17,13 +17,14 @@ import {
   followedByNewerDraft,
   newestFileTitle,
   proposedDesignOf,
+  useLogo,
   type DesignChange,
 } from '@/features/design-systems'
 import { useOfficeLook } from '@/features/design-systems/office-look'
 import { useChatStore } from '@/features/chat/store'
 import { useLocale, useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
+import { changedDesign } from '@/shared/design-systems/changed-design'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { DECISION_BUTTON } from './card-chrome'
 import { ProposalReceipt } from './ProposalReceipt'
@@ -190,8 +191,12 @@ export function DesignSystemProposalReceipt({
   const after = useMemo(() => {
     const read = before.status === 'read' ? before.system.design : null
     if (!proposed?.design) return read
-    return read ? (followAccent(read, proposed.design) as DesignJson) : proposed.design
+    return read ? changedDesign(read, proposed.design) : proposed.design
   }, [before, proposed])
+  const held = before.status === 'read' ? before.system : null
+  const logoPath = after?.assets.logo ?? null
+  const logoFrom = proposed?.taken.find(({ path }) => path === logoPath)?.documentId
+  const logo = useLogo(held && logoPath ? designSystemFileUrl(held.id, logoPath, logoFrom) : null, held?.revision)
   const name = after?.name ?? title
   const changes =
     before.status === 'read' && after ? changesBetween(before.system.design, after) : null
@@ -202,7 +207,7 @@ export function DesignSystemProposalReceipt({
       ? proposed.readme
       : null
   const taken = TAKEN_KINDS.filter(([folder]) =>
-    (proposed?.takenPaths ?? []).some((path) => path.startsWith(folder))
+    (proposed?.taken ?? []).some(({ path }) => path.startsWith(folder))
   )
   const listed = (words: string[]): string => new Intl.ListFormat(locale).format(words)
 
@@ -233,7 +238,7 @@ export function DesignSystemProposalReceipt({
       prompt={null}
       open={
         <div className="flex flex-col gap-4" data-testid="design-system-proposal">
-          <LookStage design={after} className="sm:p-5" />
+          <LookStage design={after} logo={logo} className="sm:p-5" />
           <h3 className="text-base font-medium text-balance">{t('proposal.title', { name })}</h3>
           <div className="flex flex-col gap-2 text-sm">
             {changes && changes.shown.length > 0 ? (
@@ -291,7 +296,7 @@ export function DesignSystemProposalReceipt({
       decidedBody={(decided) =>
         decided.status === 'dismissed' ? null : (
           <div className="mt-3 flex flex-col gap-3">
-            <LookStage design={after} className="sm:p-5" />
+            <LookStage design={after} logo={logo} className="sm:p-5" />
             <FailureReasons results={decided.results} />
             {decided.status === 'failed' ? null : <WhatNext />}
           </div>

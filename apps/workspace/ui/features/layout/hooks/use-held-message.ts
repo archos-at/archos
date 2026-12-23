@@ -9,14 +9,24 @@ export interface ChatVisit {
 export interface HeldMessage {
   text: string
   mentions: DraftMention[]
+  /** Answers to the agent's questions, not a new message. They are read anew once the files are there. */
+  reply?: true
+  withoutFiles?: true
   fileNames: string[]
   heldDuring: ChatVisit
 }
 
-export type TextToHold = Pick<HeldMessage, 'text' | 'mentions'>
+export type TextToHold = Pick<HeldMessage, 'text' | 'mentions' | 'reply' | 'withoutFiles'>
 
 export const isBeingRead = (file: Pick<TrackedFile, 'status'>): boolean =>
   file.status === 'uploading' || file.status === 'ingesting'
+
+/** Whether a file of this name is one the agent can already open. */
+export const useReadyFiles = (sessionFiles: readonly TrackedFile[]) =>
+  useCallback(
+    (name: string): boolean => sessionFiles.some((file) => file.fileName === name && file.status !== 'failed' && !isBeingRead(file)),
+    [sessionFiles]
+  )
 
 export function usePerChat<T>(chatId: string | undefined): [T | null, (value: T | null) => void] {
   const [byChat, setByChat] = useState<Record<string, T>>({})

@@ -10,3 +10,4 @@ export {
   proposedDesignOf,
   type DesignChange,
 } from './lib/design-proposal'
+export { useLogo } from './lib/use-logo'

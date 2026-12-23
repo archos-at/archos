@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
 import { cn } from '@/lib/utils'
 import { lookDrawing, pt, sheetScale } from '../lib/look-drawing'
-import { SAMPLE_SHEET } from './design-system-sample-page'
+import { SAMPLE_CHANGE, SAMPLE_SHEET } from './design-system-sample-page'
+import { SampleSchedule } from './sample-schedule'
 
 const TABLE_WIDTH = 380
 const AREAS = [
@@ -21,16 +22,9 @@ const TOTAL = AREAS.reduce((sum, [, area]) => sum + area, 0)
 export function DesignSystemSampleTable({ design, className }: { design: DesignJson; className?: string }): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const { locale } = useLocale()
-  const { color, face, print, title, tables } = lookDrawing(design)
+  const look = lookDrawing(design)
+  const { color, face, print, title } = look
   const area = new Intl.NumberFormat(locale, { minimumFractionDigits: 1 })
-  const cell = 'flex items-center justify-between tabular-nums'
-  const rule = (slot: string) => `${pt(0.75)} solid ${color(slot)}`
-  const inset = { paddingInline: pt(8) }
-  const grid = tables === 'grid' ? { borderInline: rule('line') } : {}
-  const between = (index: number) =>
-    tables === 'bands' ? { backgroundColor: index % 2 === 0 ? color('band') : undefined } : { ...grid, borderTop: index > 0 ? rule('line') : undefined }
-  const column = 'flex items-center justify-end self-stretch'
-  const divided = tables === 'grid' ? { borderLeft: rule('line'), minWidth: pt(76) } : {}
   return (
     <div
       aria-hidden
@@ -39,29 +33,19 @@ export function DesignSystemSampleTable({ design, className }: { design: DesignJ
       style={{ ...sheetScale(TABLE_WIDTH), backgroundColor: color('paper') }}
     >
       <div
-        className="flex h-full flex-col transition-colors duration-quick motion-reduce:transition-none"
+        className={cn('flex h-full flex-col', SAMPLE_CHANGE)}
         style={{ padding: pt(28), ...face('body'), ...print('body'), color: color('text') }}
       >
         <p style={{ ...title, ...print('heading'), marginBottom: pt(12) }}>{t('sample.table.title')}</p>
-        <div className="flex flex-1 flex-col">
-          <div
-            className={cn(cell, 'flex-1')}
-            style={{ ...inset, color: color('ink'), backgroundColor: tables === 'bands' ? undefined : color('band'), ...(tables === 'grid' ? { ...grid, borderTop: rule('line') } : {}), borderBottom: rule('lineStrong') }}
-          >
-            <span>{t('sample.table.use')}</span>
-            <span className={column} style={divided}>m²</span>
-          </div>
-          {AREAS.map(([room, value], index) => (
-            <div key={room} className={cn(cell, 'flex-1')} style={{ ...inset, ...between(index) }}>
-              <span>{t(`sample.table.${room}`)}</span>
-              <span className={column} style={divided}>{area.format(value)}</span>
-            </div>
-          ))}
-          <div className={cn(cell, 'flex-1')} style={{ ...inset, ...(tables === 'grid' ? { ...grid, borderBottom: rule('line') } : {}), borderTop: rule('ink'), color: color('ink'), ...face('heading') }}>
-            <span>{t('sample.table.total')}</span>
-            <span className={column} style={divided}>{area.format(TOTAL)}</span>
-          </div>
-        </div>
+        <SampleSchedule
+          look={look}
+          className="flex flex-1 flex-col *:flex-1"
+          rows={[
+            [t('sample.table.use'), 'm²'],
+            ...AREAS.map(([room, value]) => [t(`sample.table.${room}`), area.format(value)] as const),
+            [t('sample.table.total'), area.format(TOTAL)],
+          ]}
+        />
       </div>
     </div>
   )

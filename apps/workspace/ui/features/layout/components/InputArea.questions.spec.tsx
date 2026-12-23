@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { StoredQuestion } from '@/lib/conversations/message-prompt'
 import { useChatStore } from '@/features/chat/store'
+import { useQuestionProgress } from '@/features/chat/hooks/question-progress'
 import { AskedQuestions } from '@/features/chat'
 import type { ChatMessage } from '@/features/chat/types'
 import { InputArea } from './InputArea'
@@ -86,6 +87,7 @@ beforeEach(() => {
   sendMessage.mockReset()
   upload.uploadFiles.mockReset()
   upload.files = []
+  useQuestionProgress.setState({ open: {} })
 })
 
 describe('the agent’s questions on the composer', () => {
@@ -159,12 +161,177 @@ describe('the agent’s questions on the composer', () => {
     upload.files = [{ id: 'f1', fileName: 'Letter.docx', status: 'uploading' }]
     rerender(<InputArea isAuthenticated connectionMode="sse" canCollaborate={false} />)
     expect(row(/Letter.docx/)).toHaveAttribute('aria-pressed', 'true')
-    expect(send()).toBeDisabled()
+    await user.click(send())
+    expect(screen.getByTestId('composer-held-for-upload')).toBeInTheDocument()
+    expect(respond).not.toHaveBeenCalled()
 
     upload.files = [{ id: 'f1', fileName: 'Letter.docx', status: 'success' }]
     rerender(<InputArea isAuthenticated connectionMode="sse" canCollaborate />)
-    await user.click(send())
     expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nLetter.docx`)
+  })
+
+  test('words typed before a pick go along with it', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    show()
+    await user.type(screen.getByRole('textbox'), 'but darker please')
+    await user.click(row(/Navy/))
+    expect(respond).toHaveBeenCalledWith('Which colour carries the office?\nNavy, but darker please')
+  })
+
+  test('a question without options is answered in the field', async () => {
+    const user = userEvent.setup()
+    ask([{ question: 'What should the mail say?', options: [] }])
+    show()
+    expect(within(panel()).queryByRole('group')).toBeNull()
+    await user.type(screen.getByPlaceholderText('Your answer …'), 'The plans are ready{Enter}')
+    expect(respond).toHaveBeenCalledWith('What should the mail say?\nThe plans are ready')
+  })
+
+  test('the answer the agent would choose is marked', () => {
+    ask([{ ...COLOR, options: [{ label: 'Navy', recommended: true }, { label: 'Green' }] }])
+    show()
+    expect(row(/Navy/)).toHaveTextContent('Suggested')
+    expect(row(/Green/)).not.toHaveTextContent('Suggested')
+  })
+
+  const IBAN = 'AT61 1904 3002 3457 3201'
+
+  test('leaving the questions does not carry an account number past the check', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    show()
+    await user.type(screen.getByRole('textbox'), IBAN)
+    await user.click(screen.getByRole('button', { name: /^Leave all questions/ }))
+    expect(respond).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /mask/i }))
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond.mock.calls[0][0]).not.toContain('1904 3002')
+  })
+
+  test('nor does an account number typed on an earlier question', async () => {
+    const user = userEvent.setup()
+    ask([COLOR, { ...COLOR, question: 'And for headings?' }])
+    show()
+    await user.type(screen.getByRole('textbox'), IBAN)
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await user.click(row(/Green/))
+    expect(respond).not.toHaveBeenCalled()
+  })
+
+  const withLetter = async (status: string) => {
+    const user = userEvent.setup()
+    ask([{ ...FILE, options: [{ label: 'None' }, { label: 'Later' }] }])
+    const { rerender } = show()
+    await user.upload(panel().querySelector<HTMLInputElement>('input[type=file]')!, new File(['x'], 'Letter.docx'))
+    let turn = false
+    const becomes = (next: string): void => {
+      upload.files = [{ id: 'f', fileName: 'Letter.docx', status: next }]
+      turn = !turn
+      rerender(<InputArea isAuthenticated connectionMode="sse" canCollaborate={turn} />)
+    }
+    becomes(status)
+    return { user, becomes }
+  }
+  const held = () => screen.queryByTestId('composer-held-for-upload')
+
+  test.each(['uploading', 'ingesting'])('the reply waits for a file that is still %s, and then goes by itself', async (status) => {
+    const { user, becomes } = await withLetter(status)
+    await user.type(screen.getByRole('textbox'), 'this one{Enter}')
+    expect(respond).not.toHaveBeenCalled()
+    becomes('success')
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nLetter.docx, this one`)
+  })
+
+  test('a waiting reply is dropped as soon as the person changes it', async () => {
+    const { user, becomes } = await withLetter('uploading')
+    await user.type(screen.getByRole('textbox'), 'this one{Enter}')
+    await user.type(screen.getByRole('textbox'), ' or none')
+    await waitFor(() => expect(held()).toBeNull())
+    becomes('success')
+    expect(respond).not.toHaveBeenCalled()
+    await user.click(send())
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nLetter.docx, this one or none`)
+  })
+
+  test('a file that did not arrive is not said to be there', async () => {
+    const { user, becomes } = await withLetter('uploading')
+    await user.type(screen.getByRole('textbox'), 'this one{Enter}')
+    becomes('failed')
+    await waitFor(() => expect(held()).toBeNull())
+    expect(respond).not.toHaveBeenCalled()
+    await user.click(send())
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nthis one`)
+  })
+
+  test('asking now without the file leaves it out', async () => {
+    const { user } = await withLetter('uploading')
+    await user.type(screen.getByRole('textbox'), 'this one{Enter}')
+    await user.click(within(held()!).getByRole('button'))
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nthis one`)
+  })
+
+  test('a question that comes while the person writes takes neither the cursor nor the draft', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    useChatStore.setState({ currentConversation: { ...useChatStore.getState().currentConversation!, messages: [] } })
+    show()
+    const field = screen.getByRole('textbox')
+    await user.type(field, 'And then the stairs')
+    act(() => ask([COLOR]))
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('')
+    await user.keyboard('no red ')
+    expect(respond).not.toHaveBeenCalled()
+    await user.click(row(/Navy/))
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${COLOR.question}\nNavy, no red`)
+
+    act(() => ask([COLOR], { isPromptResponded: true, promptResponse: 'x' }))
+    expect(screen.getByRole('textbox')).toHaveValue('And then the stairs')
+  })
+
+  test('what was answered so far outlives a reload', async () => {
+    const user = userEvent.setup()
+    ask([COLOR, USES])
+    const { unmount } = show()
+    await user.click(row(/Navy/))
+    await user.type(screen.getByRole('textbox'), 'site signs')
+    unmount()
+    show()
+    expect(panel()).toHaveTextContent(USES.question)
+    expect(screen.getByRole('textbox')).toHaveValue('site signs')
+    await user.click(send())
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${COLOR.question}\nNavy\n\n${USES.question}\nsite signs`)
+  })
+
+  test('editing after the check leads back to the words it found', async () => {
+    const user = userEvent.setup()
+    ask([COLOR, { ...COLOR, question: 'And for headings?' }])
+    show()
+    await user.type(screen.getByRole('textbox'), IBAN)
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await user.click(row(/Green/))
+    await user.click(screen.getByRole('button', { name: /edit/i }))
+    expect(panel()).toHaveTextContent(COLOR.question)
+    expect(screen.getByRole('textbox')).toHaveValue(IBAN)
+    expect(respond).not.toHaveBeenCalled()
+  })
+
+  test('a double click answers one question', async () => {
+    const user = userEvent.setup()
+    ask([COLOR, { ...COLOR, question: 'And for headings?' }])
+    show()
+    await user.click(row(/Navy/))
+    fireEvent.click(row(/Navy/), { detail: 2 })
+    expect(respond).not.toHaveBeenCalled()
+  })
+
+  test('the lines of a longer answer stay', async () => {
+    const user = userEvent.setup()
+    ask([{ question: 'What is on the agenda?', options: [] }])
+    show()
+    await user.type(screen.getByRole('textbox'), 'Roof{Shift>}{Enter}{Enter}{/Shift}Stairs{Enter}')
+    expect(respond).toHaveBeenCalledExactlyOnceWith('What is on the agenda?\nRoof\nStairs')
   })
 
   test('nobody else’s question is answered here, nor one already answered', () => {

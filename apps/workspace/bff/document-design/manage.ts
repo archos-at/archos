@@ -1,12 +1,12 @@
 import 'server-only'
-import { BadRequestError, NotFoundError, PayloadTooLargeError, UnprocessableError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError, PayloadTooLargeError, UnprocessableError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList } from '@/lib/api/offset-page'
 import { declaredContentLength, readBoundedBody } from '@/lib/api/bounded-body'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { authorize, can } from '@/lib/authz/decide'
 import { ORG_PERMISSIONS, PROJECT_PERMISSIONS } from '@/lib/authz/permissions'
 import type { DesignSystemRow } from '@/lib/db/schema/design-systems'
-import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
+import { changedDesign } from '@/shared/design-systems/changed-design'
 import {
   DESIGN_FILE,
   README_FILE,
@@ -120,15 +120,9 @@ async function takenBy(session: AuthorizedSession, taken: readonly TakenFile[] |
 
 async function draftSource(session: AuthorizedSession, input: Omit<DesignSystemCreateInput, 'projectId'>): Promise<DesignSource> {
   const base = await baseSource(session, input.from ?? PLATFORM_DEFAULT_ID)
-  const design = { ...changedDesign(base.design, input.design), ...(input.name ? { name: input.name } : {}) }
+  const design = { ...(input.design ? changedDesign(base.design, input.design) : base.design), ...(input.name ? { name: input.name } : {}) }
   const files = new Map([...base.files, ...(await takenBy(session, input.fromDocuments))])
-  return withBundledTypefaces(await ownLook({ design, readme: input.readme ?? base.readme, files }))
-}
-
-/** The design sent, with what follows from it; one that leaves the design language out keeps the one there is. */
-function changedDesign(before: DesignJson, design: DesignJson | undefined): DesignJson {
-  if (!design) return before
-  return { ...(before.language ? { language: before.language } : {}), ...(followAccent(before, design) as DesignJson) }
+  return withBundledTypefaces(await ownLook({ design, readme: input.readme ?? base.readme, files }), base.design)
 }
 
 function unusedFiles(source: DesignSource): string[] {
@@ -233,19 +227,26 @@ async function recompile(
   return savedView(saved, source, outcome.lifted)
 }
 
+async function requireUnchanged(row: DesignSystemRow, read: string | undefined): Promise<void> {
+  if (read === undefined || read === localRevision(row.revision, row.scope, await organizationLocale(row.organizationId))) return
+  throw new ConflictError('Somebody changed this design system after you read it; nothing was saved. Read it again with design-system-get `view: one` and repeat your change on that.')
+}
+
 export async function updateDesignSystemById(
   session: AuthorizedSession,
   id: string,
   input: DesignSystemUpdateInput,
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const { row, source } = await storedSystem(await managedRow(session, id))
+  await requireUnchanged(row, input.revision)
   const taken = await takenBy(session, input.fromDocuments)
+  const before = row.design as DesignJson
   const changed = await ownLook({
-    design: changedDesign(row.design as DesignJson, input.design),
+    design: input.design ? changedDesign(before, input.design) : before,
     readme: input.readme ?? row.readme,
     files: new Map([...source, ...taken]),
   })
-  const next = await withBundledTypefaces(changed)
+  const next = await withBundledTypefaces(changed, before)
   const added = new Map([...next.files].filter(([path, bytes]) => source.get(path) !== bytes))
   return recompile(session, row, next, (outcome) => ({ source: added, compiled: outcome.compiled.files }))
 }

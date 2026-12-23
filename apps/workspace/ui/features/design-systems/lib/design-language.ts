@@ -25,3 +25,11 @@ export function withChoice(design: DesignJson, axis: string, option: string): De
   if (axis === 'titles' && option === 'quiet' && isHeaviest(heading)) heading.weight = uprightWeights(heading).at(-2) ?? heading.weight
   return next
 }
+
+/** Back at the saved choice the titles take the saved weight again, so trying the other one out leaves nothing behind. */
+export function withSavedWeight(design: DesignJson, saved: DesignJson): DesignJson {
+  const [now, was] = [headingOf(design), headingOf(saved)]
+  const back = languageOf(design).titles === 'strong' && languageOf(saved).titles === 'strong' && now.family === was.family
+  if (back) now.weight = was.weight
+  return design
+}

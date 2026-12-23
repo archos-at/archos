@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
@@ -42,7 +42,7 @@ describe('the offer of a look of its own', () => {
     serve('platform')
     renderOffers()
     expect(await screen.findByText('This file has the standard look.')).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Make it ours' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Give it our own look' }))
     expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Give our office its own look.', send: true })
     expect(screen.queryByTestId('look-offer-file')).toBeNull()
   })
@@ -53,22 +53,28 @@ describe('the offer of a look of its own', () => {
     expect(await screen.findByText('Files that look like Atelier Nord')).toBeTruthy()
     const letter = new File(['x'], 'Letter.docx')
     await userEvent.upload(screen.getByTestId('look-file-input'), letter)
-    expect(useChatStore.getState().filesToAttach).toEqual([letter])
+    await waitFor(() => expect(useChatStore.getState().filesToAttach).toEqual([letter]))
     expect(useChatStore.getState().composerPrefill).toMatchObject({ send: true, aboutFiles: true })
   })
 
-  it('goes everywhere at one dismissal and stays away', async () => {
+  it('starts without a file on an empty chat too', async () => {
+    serve('platform')
+    renderOffers()
+    await userEvent.click(await screen.findByRole('button', { name: 'Start without a file' }))
+    expect(useChatStore.getState().composerPrefill).toEqual({ text: 'Give our office its own look.', send: true })
+  })
+
+  it('goes only where it was dismissed, and stays away there', async () => {
     serve('platform')
     const { unmount } = renderOffers()
+    const arrival = await screen.findByTestId('look-offer-arrival')
     await screen.findByTestId('look-offer-file')
-    await userEvent.click(screen.getAllByRole('button', { name: 'Do not offer this again' })[0])
-    expect(screen.queryByTestId('look-offer-file')).toBeNull()
+    await userEvent.click(within(arrival).getByRole('button', { name: 'Do not offer this again' }))
     expect(screen.queryByTestId('look-offer-arrival')).toBeNull()
+    expect(screen.getByTestId('look-offer-file')).toBeTruthy()
     unmount()
-    const again = serve('platform')
     renderOffers()
-    await act(async () => undefined)
-    expect(again).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('look-offer-file')).toBeTruthy()
     expect(screen.queryByTestId('look-offer-arrival')).toBeNull()
   })
 
@@ -98,7 +104,7 @@ describe('the offer of a look of its own', () => {
   it('leads to the settings where the agent cannot design', async () => {
     serve('platform')
     renderOffers({ ...RIGHTS, designsInChat: false })
-    expect((await screen.findByRole('link', { name: 'Make it ours' })).getAttribute('href')).toBe('/app/organization/design')
+    expect((await screen.findByRole('link', { name: 'Give it our own look' })).getAttribute('href')).toBe('/app/organization/design')
     expect(screen.getByRole('link', { name: 'Set logo and colours' })).toBeTruthy()
   })
 })

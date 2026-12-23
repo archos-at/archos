@@ -15,12 +15,17 @@ function drawnWrite(operation: string, input: Record<string, unknown>): DrawnWri
 export const isDrawnDesign = (operation: string, input: Record<string, unknown>): boolean =>
   drawnWrite(operation, input) !== null
 
+export interface TakenFile {
+  readonly documentId: string
+  readonly path: string
+}
+
 export interface ProposedDesign {
   readonly updatedId: string | null
   readonly from: string
   readonly design: DesignJson | null
   readonly readme: string | null
-  readonly takenPaths: readonly string[]
+  readonly taken: readonly TakenFile[]
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -44,9 +49,9 @@ export function proposedDesignOf(
     design:
       typeof design.name === 'string' && design.color ? (design as unknown as DesignJson) : null,
     readme: typeof body.readme === 'string' ? body.readme : null,
-    takenPaths: (Array.isArray(body.fromDocuments) ? body.fromDocuments : [])
-      .map((taken) => record(taken).path)
-      .filter((path): path is string => typeof path === 'string'),
+    taken: (Array.isArray(body.fromDocuments) ? body.fromDocuments : [])
+      .map((file) => record(file) as Partial<TakenFile>)
+      .filter((file): file is TakenFile => typeof file.path === 'string' && typeof file.documentId === 'string'),
   }
 }
 
@@ -97,7 +102,6 @@ export type DesignPart =
   | 'templates'
   | 'fontFiles'
   | 'licences'
-  | 'usage'
   | 'details'
 
 export type DesignChange =
@@ -120,13 +124,6 @@ const faceOf = (design: DesignJson, slot: string): Partial<FaceSlot> =>
 const typefaceNamed = (design: DesignJson): string => [
   ...new Set(['heading', 'body'].map((slot) => faceOf(design, slot).family ?? '')),
 ].join(' / ')
-
-const usagesOf = (value: unknown): unknown[] =>
-  Array.isArray(value)
-    ? value.flatMap(usagesOf)
-    : value && typeof value === 'object'
-      ? Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).flatMap(([key, inner]) => (key === 'usage' ? [inner] : usagesOf(inner)))
-      : []
 
 const sorted = (value: unknown): unknown =>
   Array.isArray(value)
@@ -151,7 +148,6 @@ const PARTS: Readonly<Record<DesignPart, (design: DesignJson) => unknown>> = {
   templates: (design) => design.templates,
   fontFiles: (design) => FACE_SLOTS.map((slot) => [faceOf(design, slot).files, faceOf(design, slot).officeFallback]),
   licences: (design) => FACE_SLOTS.map((slot) => faceOf(design, slot).licence),
-  usage: (design) => usagesOf(design),
   details: (design) => Object.fromEntries(Object.entries(design).filter(([key]) => !KNOWN_KEYS.has(key))),
 }
 
@@ -168,7 +164,7 @@ export function changesBetween(before: DesignJson, after: DesignJson): DesignCha
   const [typeface, next] = [typefaceNamed(before), typefaceNamed(after)]
   if (typeface !== next) shown.push({ kind: 'typeface', before: typeface, after: next })
   const [spoken, spokenNext] = [languageOf(before), languageOf(after)]
-  for (const axis of LANGUAGE_AXES) if (spoken[axis] !== spokenNext[axis]) shown.push({ kind: 'language', axis, after: spokenNext[axis] })
+  for (const axis of LANGUAGE_AXES) if (spoken[axis] !== spokenNext[axis] && (axis !== 'logo' || after.assets.logo)) shown.push({ kind: 'language', axis, after: spokenNext[axis] })
   const comesWithTypeface: ReadonlySet<DesignPart> = new Set(typeface === next ? [] : ['weights', 'fontFiles'])
   const also = (Object.keys(PARTS) as DesignPart[]).filter(
     (part) => !comesWithTypeface.has(part) && differs(PARTS[part](before), PARTS[part](after))

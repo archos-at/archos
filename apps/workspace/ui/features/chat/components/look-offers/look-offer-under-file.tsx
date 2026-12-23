@@ -30,7 +30,7 @@ export function LookOfferUnderFile({ messageId, path }: { messageId?: string; pa
       holdsNewestFile(state.currentConversation?.messages ?? [], messageId, path)
   )
   const [asked, setAsked] = useState(false)
-  const offered = useLookOffered(projectId, newest)
+  const offered = useLookOffered('file', projectId, newest)
   if (!newest || !offered || asked) return null
   return (
     <FadeIn
@@ -62,7 +62,7 @@ export function LookOfferUnderFile({ messageId, path }: { messageId?: string; pa
         className="size-8"
         data-attr="appearance-offer-dismiss"
         aria-label={t('offer.dismiss')}
-        onClick={decline}
+        onClick={() => decline('file')}
       >
         <X aria-hidden />
       </Button>

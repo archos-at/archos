@@ -30,6 +30,7 @@ function composer(overrides: Partial<Input> = {}, typed = '') {
     showStop: false,
     pendingCount: 0,
     uploadFailed: false,
+    isReady: () => false,
     heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), readyToSend: false } as unknown as Input['heldForUpload'],
     screeningHold: null,
     setScreeningHold,
