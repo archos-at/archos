@@ -11,6 +11,7 @@ import { selectorOf } from '@/lib/selector-token/token'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
+import { inputItReads } from './connector-accepts'
 import { cadTokens } from './credential'
 import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
@@ -109,7 +110,7 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
     return { call: null, bindings }
   }
   const { id, instanceId, kind, input, deadlineAt } = claimed
-  return { call: { id, instanceId, kind, input, deadlineAt: deadlineAt.toISOString() }, bindings }
+  return { call: { id, instanceId, kind, input: inputItReads(kind, input, report.accepts), deadlineAt: deadlineAt.toISOString() }, bindings }
 }
 
 export async function acceptResult(device: CadDevice, callId: string, result: CadResult): Promise<void> {

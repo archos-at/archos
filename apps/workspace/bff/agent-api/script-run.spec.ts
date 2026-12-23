@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type WebSocket, WebSocketServer } from 'ws'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { RUN_PROPOSAL_CAP } from './proposal-budget'
+import { RUN_PROPOSAL_CAP } from '@/lib/agent-host-contract.generated'
 
 
 const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
@@ -40,7 +40,8 @@ vi.mock('./script-run-design', () => ({
   designForRun: (...args: unknown[]) => designForRun(...args),
 }))
 
-const { offersScriptRun, runScript } = await import('./script-run')
+const { SCRIPT_RUN_TOOL, offersScriptRun, runScript } = await import('./script-run')
+const { RUN_PROPOSALS_SPENT } = await import('./proposal-budget')
 
 type Received = { type: string; tools?: string[]; input?: unknown; timeoutMs?: number }
 
@@ -108,6 +109,11 @@ describe('script-run, code mode for an outside agent', () => {
     expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'office' } as never)).toBe(true)
     expect(offersScriptRun({ actor: AGENT_KIND, credential: 'turn', door: 'office' } as never)).toBe(false)
     expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'platform' } as never)).toBe(false)
+  })
+
+  it('states the proposals one run files where the run is described and where one more is refused', () => {
+    expect(SCRIPT_RUN_TOOL.description).toContain(`At most 50 calls, ${RUN_PROPOSAL_CAP} proposals and 180 s per run`)
+    expect(RUN_PROPOSALS_SPENT).toMatch(new RegExp(`^This run has filed ${RUN_PROPOSAL_CAP} proposals, the most one run files`))
   })
 
   it('hands the runner the declared names and answers a call with the operation run as the person', async () => {

@@ -109,6 +109,7 @@ export const cadSyncSchema = z.object({
     .max(10)
     .refine((all) => new Set(all.map((one) => one.instanceId.toLowerCase())).size === all.length, 'An instance is reported twice.'),
   problems: z.array(cadDeviceProblemSchema).max(10),
+  accepts: z.array(text(80)).max(50).default([]),
 })
 export type CadSyncRequest = z.infer<typeof cadSyncSchema>
 
@@ -128,7 +129,7 @@ const rowsPage = {
 }
 
 export const cadWalkSchema = z.strictObject({
-  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.'),
+  startRoom: text(200).optional().describe('The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has.'),
   startAt: guid.optional().describe('Instead of `startRoom`: the element the walk starts at, such as the entrance door.'),
   direction: z.enum(['clockwise', 'counterclockwise']).default('clockwise'),
 }).refine((walk) => (walk.startRoom === undefined) !== (walk.startAt === undefined), 'Give either `startRoom` or `startAt`.')
@@ -245,7 +246,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(cadSetSchema)
     .max(20)
     .default([])
-    .describe(`One value, or the same difference with \`add\`, for every element that matches, without reading or listing them first. ${EVERY_MODEL_HAS}`),
+    .describe(`One value, or the same difference with \`add\`, for every element that matches; the preview finds the matches and lists each. ${EVERY_MODEL_HAS}`),
   numbering: z
     .array(cadNumberingSchema)
     .max(20)
@@ -257,7 +258,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(text(160))
     .max(3)
     .default([])
-    .describe('Your judgment of what the change runs into, breaks or leaves behind, which the card’s values cannot show: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. It already shows every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms that update with it; a caution never repeats or contradicts those. Before you propose, look at what stands against the elements and at the drawings and lists that refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.'),
+    .describe('What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms beside them; a caution that repeats one of those stands on the card twice. Empty, the card shows no warning.'),
   replaces: z
     .array(guid)
     .max(20)

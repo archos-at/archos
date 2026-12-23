@@ -63,7 +63,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
       connector.sync(
         await connector.requireDevice(request),
-        { protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], instances: [instance], ...over },
+        { protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [], instances: [instance], ...over },
         new AbortController().signal
       )
     await sync()

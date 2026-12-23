@@ -2647,6 +2647,13 @@
       "when": 1797952260000,
       "tag": "0377_cad_showings_painted_nothing",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797952380000,
+      "tag": "0378_open_model_skill_zoom",
+      "breakpoints": true
     }
   ]
 }

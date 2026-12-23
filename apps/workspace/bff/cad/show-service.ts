@@ -11,14 +11,15 @@ import { pictureOf } from './picture'
 import { endOtherShowing, findShowing, replaceShowing } from './showing-repository'
 import { colorsWithoutElements, namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
-import type { CadShowCall, CadShowRequest } from './show-wire'
+import type { CadShowCall, CadShowInput, CadShowRequest } from './show-wire'
+import { shownView } from './shown-view'
 
 const SHOW_MS = 20_000
 const READ_MS = 20_000
 
 const countOf = (value: unknown): number | null => (typeof value === 'number' ? value : null)
 
-/** What the agent shows during a turn stays with its answer, which can end it or show it again. Only the person's own press moves their view. */
+/** What the agent shows during a turn stays with its answer, which can end it or show it again. The person's own press moves their view, and the agent's only with `zoom: true`. */
 export async function showInModel(
   session: AuthorizedSession,
   projectId: string,
@@ -29,10 +30,15 @@ export async function showInModel(
   const owner = personOf(session)
   const earlier = again ? await findShowing(owner, projectId, again) : null
   if (again && !earlier) throw new NotFoundError('That answer showed nothing in the model, or it is too long ago.')
+  const { bringsIntoView, ...view } = shownView(asked, callDecisionSource() !== 'agent', earlier?.input)
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
-  const input = earlier?.input ?? { ...asked, groups: await namedElements(asked.groups, readRows) }
-  const call: CadShowCall = { ...input, bringsIntoView: callDecisionSource() !== 'agent' }
+  const input: CadShowInput = {
+    mode: earlier?.input.mode ?? asked.mode,
+    groups: earlier?.input.groups ?? (await namedElements(asked.groups, readRows)),
+    ...view,
+  }
+  const call: CadShowCall = { ...input, bringsIntoView }
   const { plan: drawn, ...answer } = await ask(owner, model, { kind: 'show', input: call, timeoutMs: SHOW_MS }, signal)
   const plan = pictureOf({ plan: drawn })?.plan ?? null
   const elements = countOf(answer.found) ?? countOf(answer.shown) ?? 0

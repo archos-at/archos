@@ -74,8 +74,21 @@ def _turn_contract() -> tuple[tuple[str, object, str], ...]:
     )
 
 
+def _run_contract() -> tuple[tuple[str, object, str], ...]:
+    from agent.tools.workspace.client import RUN_PROPOSAL_CAP
+
+    return (
+        (
+            "RUN_PROPOSAL_CAP",
+            RUN_PROPOSAL_CAP,
+            "The most proposals one script run files, the agent's and an MCP client's alike: `RUN_PROPOSAL_CAP` in "
+            "`packages/agent/src/agent/tools/workspace/client.py`.",
+        ),
+    )
+
+
 def contract() -> tuple[tuple[str, object, str], ...]:
-    return _request_contract() + _turn_contract()
+    return _request_contract() + _turn_contract() + _run_contract()
 
 
 def render(entries: tuple[tuple[str, object, str], ...]) -> str:

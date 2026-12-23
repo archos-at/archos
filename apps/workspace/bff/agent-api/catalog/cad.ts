@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema } from '@/lib/cad/wire'
-import { cadShowByAgentSchema } from '@/lib/cad/show-wire'
+import { cadShowRequestSchema } from '@/lib/cad/show-wire'
 import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
 import type { AgentOperation, PicturedAnswer, ProposalEnd } from '../operation'
 import type { OperationResult } from '../dispatch'
@@ -73,7 +73,9 @@ export const cadOperations = [
       'its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what ' +
       'Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step ' +
       '`attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new ' +
-      'name. Rooms beside a wall that changes are updated with it. No values in the answer means there was nothing to change.',
+      'name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; ' +
+      '`outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names ' +
+      'any it could not update. No values in the answer means there was nothing to change.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes',
     params,
@@ -91,7 +93,7 @@ export const cadOperations = [
         params: { id: EXAMPLE_PROJECT },
         body: {
           title: '{count} doors on the second floor get new numbers',
-          numbering: [{ property: 'General_ElementID', first: 'D-201', types: ['Door'], stories: [2], walk: { startRoom: 'Stairwell' } }],
+          numbering: [{ property: 'General_ElementID', first: 'D-201', types: ['Door'], stories: [2], walk: { startAt: '6d4a66a0-e6e7-42a5-aead-e15bdf1da9c5' } }],
         },
       },
       {
@@ -202,17 +204,19 @@ export const cadOperations = [
     description:
       'Shows elements in the person’s own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, ' +
       '`select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. ' +
-      'It paints what the window and story the person has open show and moves neither: their view and zoom stay theirs, and a highlight leaves their selection alone. ' +
+      'Without `zoom` it paints what the window and story the person has open show and moves neither, and a highlight leaves their selection alone. ' +
       'The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer ' +
-      'in Archicad themselves. A highlight dims the rest until the person clears it, which they can do from the palette at any ' +
-      'time, or until the next one replaces it. The model is not changed.',
+      'in Archicad themselves, or a call with `zoom: true` takes them to it. A highlight dims the rest until the person clears it, ' +
+      'which they can do from the palette at any time, or until the next one replaces it; clearing it gives back the window, story ' +
+      'and zoom a `zoom: true` replaced, unless they moved on themselves. The model is not changed.',
     method: 'POST',
     path: '/api/projects/[id]/cad/show',
     params,
-    body: cadShowByAgentSchema,
+    body: cadShowRequestSchema,
     examples: [
       { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Door'] }] } },
       { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Zone'], where: [{ property: 'General_Area', operator: 'lt', value: 10 }] }] } },
+      { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Stair'] }], zoom: true, window: '3d' } },
     ],
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/cad/show/route'),

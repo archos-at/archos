@@ -38598,7 +38598,7 @@
       "post": {
         "operationId": "cad-change-preview",
         "summary": "Preview a change to the open Archicad model",
-        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside a wall that changes are updated with it. No values in the answer means there was nothing to change.",
+        "description": "Works out a change and writes nothing: Archicad runs it and rolls it back, and what it cannot run that way is foretold and marked. The person then sees a card with the picture, every value before and after and the button to apply it; only a preview made or shown again in this answer has one, so never say that it is done. `sets` gives one value, or with `add` the same difference, to all that match, `numbering` numbers them, `properties` sets values one by one, and `steps` runs any other command that changes the model, found with cad-read `view: commands`. A new construction element names its favorite or its build-up (composite, profile, or building material with its thickness), or it is refused; `fromToolSettings` in a row lists what Archicad takes from the last setting of its tool. A layered wall, slab or roof is as thick as its composite. One the project lacks comes from a step `attributes_create_composites`, whose layers `attributes_get_composite_attributes` gives for the present one, and the same change sets it by its new name. Rooms beside elements that change keep their outline and area in the rehearsal, which cannot read a room’s new area; `outdatedZones` names them, and after the apply Archicad updates them in an undo step of its own and the read-back names any it could not update. No values in the answer means there was nothing to change.",
         "tags": [
           "bim"
         ],
@@ -38713,7 +38713,7 @@
                   },
                   "sets": {
                     "default": [],
-                    "description": "One value, or the same difference with `add`, for every element that matches, without reading or listing them first. Properties every model has: General_ElementID (the ID, such as T-201), Construction_CompositeName, General_Thickness, ModelView_LayerName, Category_Position (outside or inside), Category_RenovationStatus, Zone_ZoneName, Zone_ZoneNumber, Zone_ZoneCategoryName (the usage of a room). Offices add their own, such as a door number or a fire rating: `view: properties` finds them.",
+                    "description": "One value, or the same difference with `add`, for every element that matches; the preview finds the matches and lists each. Properties every model has: General_ElementID (the ID, such as T-201), Construction_CompositeName, General_Thickness, ModelView_LayerName, Category_Position (outside or inside), Category_RenovationStatus, Zone_ZoneName, Zone_ZoneNumber, Zone_ZoneCategoryName (the usage of a room). Offices add their own, such as a door number or a fire rating: `view: properties` finds them.",
                     "maxItems": 20,
                     "type": "array",
                     "items": {
@@ -38950,7 +38950,7 @@
                           "type": "object",
                           "properties": {
                             "startRoom": {
-                              "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
+                              "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
@@ -39020,7 +39020,7 @@
                   },
                   "cautions": {
                     "default": [],
-                    "description": "Your judgment of what the change runs into, breaks or leaves behind, which the card’s values cannot show: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. It already shows every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms that update with it; a caution never repeats or contradicts those. Before you propose, look at what stands against the elements and at the drawings and lists that refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.",
+                    "description": "What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms beside them; a caution that repeats one of those stands on the card twice. Empty, the card shows no warning.",
                     "maxItems": 3,
                     "type": "array",
                     "items": {
@@ -39748,7 +39748,7 @@
                         "type": "object",
                         "properties": {
                           "startRoom": {
-                            "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has, so send your guess and read no rooms before.",
+                            "description": "The name of the room the walk starts at on each story, as the model spells it. Its own doors come first. A name the story does not have is answered with the names it has.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200
@@ -40145,7 +40145,7 @@
       "post": {
         "operationId": "cad-show",
         "summary": "Highlight or select elements in the person’s Archicad",
-        "description": "Shows elements in the person’s own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. It paints what the window and story the person has open show and moves neither: their view and zoom stay theirs, and a highlight leaves their selection alone. The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer in Archicad themselves. A highlight dims the rest until the person clears it, which they can do from the palette at any time, or until the next one replaces it. The model is not changed.",
+        "description": "Shows elements in the person’s own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. Without `zoom` it paints what the window and story the person has open show and moves neither, and a highlight leaves their selection alone. The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer in Archicad themselves, or a call with `zoom: true` takes them to it. A highlight dims the rest until the person clears it, which they can do from the palette at any time, or until the next one replaces it; clearing it gives back the window, story and zoom a `zoom: true` replaced, unless they moved on themselves. The model is not changed.",
         "tags": [
           "bim"
         ],
@@ -40276,6 +40276,19 @@
                       },
                       "additionalProperties": false
                     }
+                  },
+                  "zoom": {
+                    "description": "`true` takes the person to the elements: Archicad opens `window` and the story that holds them and frames them, so the window, story and zoom they had are replaced until the highlight is cleared. Without it nothing moves: Archicad paints what their window and story show, and the rest is found and not shown.",
+                    "type": "boolean"
+                  },
+                  "window": {
+                    "description": "Where `zoom: true` takes them: `current` (default) the window they have open, `plan` the floor plan of the elements’ story, `3d` the 3D window.",
+                    "type": "string",
+                    "enum": [
+                      "current",
+                      "plan",
+                      "3d"
+                    ]
                   },
                   "projectKey": {
                     "description": "Which open model, when the project has several open.",

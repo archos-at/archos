@@ -13,6 +13,7 @@ PROPERTY_VALUES = 500
 SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
+ACCEPTED_INPUT_FIELDS = ("show.bringsIntoView",)
 
 ErrorCode = Literal[
     "drift", "refused", "invalid", "archicad", "unavailable", "drawing", "timeout", "unlicensed", "internal"
@@ -109,6 +110,7 @@ class SyncRequest(Wire):
     wait_seconds: int
     instances: list[InstanceReport]
     problems: list[Problem]
+    accepts: list[str] = list(ACCEPTED_INPUT_FIELDS)
 
 
 class Call(Answer):

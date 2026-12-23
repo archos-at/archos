@@ -63,6 +63,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     workingOn: [],
     waitSeconds: 0,
     problems: [],
+    accepts: ['show.bringsIntoView'],
     instances: [
       {
         instanceId,
@@ -477,13 +478,13 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const answerId = randomUUID()
     const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
     const shown = () => showing.getShown(ANNA, projectId, answerId)
-    const asked = { mode: 'highlight' as const, groups, zoom: true }
+    const asked = { mode: 'highlight' as const, groups }
     const plan = { story: 0, storyName: 'EG', shapes: [{ guid: DOOR, type: 'Door', points: [[0, 0], [1, 0]], closed: false, role: 'changed' }] }
     const [told, byAgent] = await Promise.all([
       runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: answerId, focus: null, kind: null } }),
       machine.work(() => completed({ shown: 57, found: 57, notFound: [], plan })),
     ])
-    expect(byAgent.input).toEqual({ ...asked, bringsIntoView: false })
+    expect(byAgent.input).toEqual({ ...asked, zoom: false, bringsIntoView: false })
     expect(told).toEqual({ shown: 57, found: 57, notFound: [] })
     expect(await shown()).toEqual({ elements: 57, showing: true, paintedNothing: false, plan })
     expect(await runAsActingSession(ANNA, shown, 'agent')).toMatchObject({ plan: null })
@@ -498,12 +499,35 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       showing.showInModel(ANNA, projectId, { ...clear, mode: 'highlight', again: answerId }),
       machine.work(() => completed({ shown: 12, found: 56, onOtherStories: { 1: 44 }, notFound: [DOOR] })),
     ])
-    expect(call.input).toEqual({ ...asked, bringsIntoView: true })
+    expect(call.input).toEqual({ ...asked, zoom: false, bringsIntoView: true })
     expect(await shown()).toEqual({ elements: 56, showing: true, paintedNothing: false, plan: null })
 
     await machine.sync({ instances: [] })
     expect(await shown()).toEqual({ elements: 56, showing: false, paintedNothing: false, plan: null })
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('moves the person’s view for an agent only when it asks for zoom, and only on a connector that reads it', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    const byAgent = (asked: Parameters<typeof showing.showInModel>[2]) =>
+      runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: randomUUID(), focus: null, kind: null } })
+    const [, zoomed] = await Promise.all([
+      byAgent({ mode: 'highlight', groups, zoom: true, window: '3d' }),
+      machine.work(() => completed({ shown: 1, found: 1, notFound: [], window: '3d', zoomed: true })),
+    ])
+    expect(zoomed.input).toEqual({ mode: 'highlight', groups, zoom: true, window: '3d', bringsIntoView: true })
+
+    const [, older] = await Promise.all([
+      byAgent({ mode: 'highlight', groups }),
+      machine.sync({ waitSeconds: 10, accepts: [] }).then(async ({ call }) => {
+        await machine.answer(call?.id ?? '', completed({ shown: 1, found: 1, notFound: [] }))
+        return call
+      }),
+    ])
+    expect(older?.input).toEqual({ mode: 'highlight', groups, zoom: false })
+    await expect(byAgent({ mode: 'highlight', groups, window: '3d' })).rejects.toMatchObject({ status: 422 })
   })
 
   it('keeps an answer whose elements wait on another story as one to show, not one to end', async () => {

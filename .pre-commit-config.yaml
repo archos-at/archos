@@ -86,7 +86,7 @@ repos:
         entry: bash scripts/checkout.sh run python scripts/generate/agent_host_contract.py
         language: system
         pass_filenames: false
-        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|scripts/generate/agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|packages/agent/src/agent/tools/workspace/client\.py|scripts/generate/agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
 
       - id: files-contract
         priority: 10

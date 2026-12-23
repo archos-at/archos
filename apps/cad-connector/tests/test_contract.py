@@ -47,6 +47,16 @@ def test_both_sides_count_the_same_hash_over_a_state():
     )
 
 
+def test_the_sync_names_only_input_fields_this_connector_reads():
+    sent = wire.SyncRequest(
+        connector_version="0.1.0", busy=False, working_on=[], wait_seconds=0, instances=[], problems=[]
+    ).model_dump(by_alias=True)
+    assert sent["accepts"] == list(wire.ACCEPTED_INPUT_FIELDS) == CONNECTOR["examples"]["syncRequest"]["accepts"]
+    for accepted in wire.ACCEPTED_INPUT_FIELDS:
+        kind, field = accepted.split(".")
+        assert field in {info.alias for info in KINDS[kind][0].model_fields.values()}
+
+
 def test_the_kinds_are_the_contract_s():
     assert KINDS.keys() == CONNECTOR["kinds"].keys() == set(get_args(wire.Kind))
 
