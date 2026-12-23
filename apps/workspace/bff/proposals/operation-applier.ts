@@ -4,7 +4,7 @@ import { UnprocessableError } from '@/lib/api/errors'
 import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
 import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
@@ -70,15 +70,14 @@ const failed = (label: string, reason: string, reasonCode?: string): ProposedCha
   { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}) },
 ]
 
-export const MAX_KEPT_ANSWER_CHARS = 30_000
-const MAX_KEPT_FAILURE_CHARS = 500
+const MAX_KEPT_FAILURE_CHARS = 4_000
 
 function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
   const outside = op.outsideAnswer?.(body)
   if (!outside) return [{ label, ok: true }]
-  if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${oneLine(outside.text)}`, MAX_KEPT_FAILURE_CHARS))
+  if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${outside.text.trim()}`, MAX_KEPT_FAILURE_CHARS))
   const said = outside.text.trim()
-  const answer = clip(said, MAX_KEPT_ANSWER_CHARS)
+  const answer = clip(said, MAX_OUTSIDE_ANSWER_CHARS)
   const cut = outside.cut || answer !== said
   return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
 }

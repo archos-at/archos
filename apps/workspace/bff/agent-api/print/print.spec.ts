@@ -8,7 +8,7 @@ import type { OperationInput } from '../dispatch'
 import { cell, quotedWord } from './cell'
 import { PAGE_CHARS, layOut } from './page'
 
-const printed = (name: string, body: unknown, input: OperationInput = { params: { id: '22acb9dd-aa27-418f-b0f6-27f7f0585c73' } }, page?: number): string => {
+const printed = (name: string, body: unknown, input: OperationInput = { params: { id: '22acb9dd-aa27-418f-b0f6-27f7f0585c73' } }, page = 1): string => {
   const op = findOperation(name)
   if (!op) throw new Error(`no operation ${name}`)
   const result = fromOperationResult(op, { status: 200, ok: true, body }, input, 'https://archos.test', { page })
@@ -360,6 +360,16 @@ describe('what a connected service answers', () => {
     const more = (given: OperationInput) => printed('connector-call', long, given).split('\n').filter((line) => line.startsWith('More:'))
     expect(more(input).join()).not.toContain('answerPage')
     expect(more({ ...input, idempotencyKey: 'k1' }).join()).toContain('answerPage')
+  })
+
+  it('is read to its end page by page, each short enough for the agent to take in at once', () => {
+    const lines = Array.from({ length: 5_500 }, (_, at) => `line ${at} of what the service holds`)
+    const input = { params: { id: '22acb9dd-aa27-418f-b0f6-27f7f0585c73' }, body: { tool: 'search' }, idempotencyKey: 'k1' }
+    const pages: string[] = []
+    do pages.push(printed('connector-call', { ...answer, text: lines.join('\n') }, input, pages.length + 1))
+    while (pages.at(-1)?.includes('\nMore: '))
+    expect(pages.flatMap((page) => page.split('\n').filter((line) => line.startsWith('> ')))).toEqual(lines.map((line) => `> ${line}`))
+    expect(Math.max(...pages.map((page) => page.length))).toBeLessThanOrEqual(40_000)
   })
 
   it('shows a found tool with everything a call needs, and who cannot be used now', () => {

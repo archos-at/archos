@@ -277,6 +277,20 @@ class TestThePause:
         assert "/large_tool_results/" in chat.read()
         assert len(chat.read()) < len(long)
 
+    async def test_the_file_is_read_to_its_end_even_where_the_service_said_it_in_one_line(
+        self, opened: Open, door: Door
+    ) -> None:
+        answer = json.dumps({"rows": ["Zeile"] * EVICT_TOOL_TOKENS, "end": "letzte"})
+        reading = {"name": "read_file", "args": {"file_path": "/large_tool_results/call-A", "offset": 40}, "id": "r1"}
+        chat = opened(_calling("A"), AIMessage(content="", tool_calls=[reading]), DONE)
+        paused, proposal_id = await _paused(chat)
+        door.decide(proposal_id, "applied", ok=True, **{"from": "Notion", "answer": answer})
+
+        await chat.says("ja", to=paused)
+
+        (read,) = [m for m in chat.harness.model.requests[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "r1"]
+        assert "letzte" in read.content
+
 
 class TestWhatThePersonDecided:
     async def test_a_no_is_told_as_a_no(self, opened: Open, door: Door) -> None:

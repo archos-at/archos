@@ -20,19 +20,22 @@ import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
 import { isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { ClampedText } from './ClampedText'
 import { OperationList } from './FileOperationRows'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
 import { ProposalReceipt } from './ProposalReceipt'
 
 export function FailureReasons({ results }: { results: readonly ProposedChangeResult[] | null }) {
-  const reasons = (results ?? []).filter((result) => !result.ok && result.reason)
+  const reasons = (results ?? []).flatMap(({ ok, label, reason }) => (ok || !reason ? [] : [{ label, reason }]))
   if (reasons.length === 0) return null
   return (
     <ul className="flex flex-col gap-1" data-testid="proposal-failures">
-      {reasons.map((result, index) => (
-        <li key={`${result.label}-${index}`} className="card-caption text-muted-foreground">
-          {result.reason}
+      {reasons.map(({ label, reason }, index) => (
+        <li key={`${label}-${index}`} className="card-caption text-muted-foreground">
+          <ClampedText lines={3} as="span" className="whitespace-pre-wrap">
+            {reason}
+          </ClampedText>
         </li>
       ))}
     </ul>
