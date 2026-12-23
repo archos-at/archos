@@ -64,19 +64,17 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
               {t('setup.copies')} {t('setup.copiesOff')}
             </p>
           )}
+          <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
+            {t('setup.providers')}{' '}
+            <Inline href="/legal/subprocessors" data-attr="cad-setup-providers">
+              {t('setup.providersList')}
+            </Inline>
+          </p>
           {office.managesOffice && installers.length > 0 && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-office">
               {t('setup.forOffice')}{' '}
               <Inline href={ROLLOUT_PATH} data-attr="cad-rollout-open">
                 {t('install.office.open')}
-              </Inline>
-            </p>
-          )}
-          {getsFile && (
-            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
-              {t('setup.providers')}{' '}
-              <Inline href="/legal/subprocessors" data-attr="cad-setup-providers">
-                {t('setup.providersList')}
               </Inline>
             </p>
           )}

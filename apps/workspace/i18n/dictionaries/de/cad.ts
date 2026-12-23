@@ -611,7 +611,7 @@ export const cad: typeof en.cad = {
     title: '{productName} in Archicad',
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
-    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu, vorher wird nichts kopiert. Dorthin kommt dann von selbst eine neue Fassung in 3D, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
+    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu, vorher wird keine Fassung kopiert. Dorthin kommt dann von selbst eine neue Fassung in 3D, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
     copiesOff: 'Abschalten lässt sich das jederzeit für jedes Modell, bei seiner Datei im Projekt unter „Details“.',
     providers: 'Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU.',
     providersList: 'Alle Dienstleister',
