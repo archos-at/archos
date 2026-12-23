@@ -17,7 +17,8 @@ describe('the icons a page can have', () => {
   it('are found by the start of a word, or nearly', () => {
     expect(names('kran')[0]).toBe('🏗️')
     expect(names('proto')[0]).toBe('📝')
-    expect(names('brand')[0]).toBe('🔥')
+    expect(names('dach')[0]).toBe('🏠')
+    expect(names('brandschutz')).toEqual(expect.arrayContaining(['🔥', '🧯']))
     expect(names('xqzz')).toEqual([])
     expect(names('')).toHaveLength(german.length)
   })

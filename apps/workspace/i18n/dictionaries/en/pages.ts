@@ -222,14 +222,14 @@ export const pages = {
     empty: 'No icon found',
     failed: 'The icon could not be saved.',
     offered:
-      '🏠 house home | 🏡 house garden | 🏘️ housing estate terraced houses | 🏢 office building | 🏬 store retail | 🏫 school education | ' +
+      '🏠 house roof home | 🏡 house garden | 🏘️ housing estate terraced houses | 🏢 office building | 🏬 store retail | 🏫 school education | ' +
       '🏥 hospital health | 🏨 hotel | 🏭 factory industry | 🏛️ authority museum | ⛪ church | 🏚️ old building existing | ' +
-      '🏗️ construction site crane | 🚧 roadworks barrier | 👷 builder site manager | 🧱 brick masonry wall | 🪵 wood timber | 🪨 stone concrete | ' +
-      '🪟 window | 🚪 door | 🪜 ladder scaffold | 🛗 lift elevator | 🛁 bath sanitary | 🚿 shower water | ' +
+      '🏗️ construction site crane | 🚧 roadworks barrier | 👷 builder site manager | 🧱 brick facade masonry wall | 🪵 wood timber | 🪨 stone foundation concrete | ' +
+      '🪟 window | 🚪 door | 🪜 ladder stairs scaffold | 🛗 lift elevator | 🛁 bath sanitary | 🚿 shower water | ' +
       '💡 idea light | 🔌 power electrical | 🔥 fire heating | ❄️ cold cooling winter | 🌡️ temperature building physics | 💨 ventilation wind | ' +
       '☀️ sun solar | 🌧️ rain drainage | 🔨 tool hammer | 🔧 tool repair maintenance | 🪛 screwdriver assembly | 🧰 toolbox | ' +
-      '📐 set square design detail | 📏 ruler scale dimensions | ✏️ pencil sketch draw | 🖍️ crayon colour | 🎨 colour design material | 🖼️ picture rendering | ' +
-      '📷 photo | 🗺️ site plan map | 📍 place location | 🧭 compass orientation | 🌳 tree landscape | 🌿 plant green | ' +
+      '📐 set square plan design detail | 📏 ruler survey scale dimensions | ✏️ pencil sketch draw | 🖍️ crayon colour | 🎨 colour design material | 🖼️ picture rendering | ' +
+      '📷 photo | 🗺️ site plan plot map | 📍 place location | 🧭 compass orientation | 🌳 tree landscape | 🌿 plant green | ' +
       '♻️ recycling sustainability | 🚗 car parking | 🚲 bicycle | ♿ accessible | 📌 important pin | ⭐ star favourite | ' +
       '❗ attention important | ⚠️ warning risk | ❓ question open | ✅ done approval | ☑️ task list | ❌ rejected no | ' +
       '🎯 goal target | 🚀 launch start | 🏁 finish handover | 🏆 competition prize | 🗓️ date calendar | 📅 date day | ' +
@@ -241,7 +241,8 @@ export const pages = {
       '👤 person contact | 👋 welcome new in the office | 💬 talk meeting | 📣 announcement | 📞 phone call | ✉️ letter mail | ' +
       '☕ break coffee | 🎉 party celebration | 🏖️ holiday beach | 🎓 learning training | 🧪 experiment test | ⚙️ settings technical | ' +
       '🧩 module puzzle | 🌍 world environment | ❤️ heart | 🔴 red | 🟡 yellow | 🟢 green | ' +
-      '🔵 blue',
+      '🔵 blue | ' +
+      '🧯 extinguisher fire safety | 🔊 sound insulation acoustics | 🛋️ furniture interior living room | 🛏️ bedroom bed | 🍽️ kitchen dining | 🪴 indoor plant | 🌊 flood water lake | ⛰️ mountain slope terrain',
   },
   starters: {
     label: 'Start with',

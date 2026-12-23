@@ -224,14 +224,14 @@ export const pages: typeof en.pages = {
     empty: 'Kein Symbol gefunden',
     failed: 'Das Symbol konnte nicht gespeichert werden.',
     offered:
-      '🏠 Haus Einfamilienhaus Wohnen | 🏡 Haus Garten Siedlung | 🏘️ Siedlung Reihenhaus Quartier | 🏢 Büro Gebäude | 🏬 Kaufhaus Geschäft | 🏫 Schule Bildung | ' +
+      '🏠 Haus Dach Einfamilienhaus Wohnen | 🏡 Haus Garten Siedlung | 🏘️ Siedlung Reihenhaus Quartier | 🏢 Büro Gebäude | 🏬 Kaufhaus Geschäft | 🏫 Schule Bildung | ' +
       '🏥 Krankenhaus Gesundheit | 🏨 Hotel | 🏭 Fabrik Industrie Gewerbe | 🏛️ Amt Behörde Museum | ⛪ Kirche | 🏚️ Altbau Bestand | ' +
-      '🏗️ Baustelle Kran Rohbau | 🚧 Baustelle Absperrung | 👷 Bauleitung Polier | 🧱 Ziegel Mauerwerk Wand | 🪵 Holz Holzbau | 🪨 Stein Beton | ' +
-      '🪟 Fenster | 🚪 Tür | 🪜 Leiter Gerüst | 🛗 Aufzug Lift | 🛁 Bad Sanitär | 🚿 Dusche Wasser | ' +
+      '🏗️ Baustelle Kran Rohbau | 🚧 Baustelle Absperrung | 👷 Bauleitung Polier | 🧱 Ziegel Fassade Mauerwerk Wand | 🪵 Holz Holzbau | 🪨 Stein Fundament Beton | ' +
+      '🪟 Fenster | 🚪 Tür | 🪜 Leiter Treppe Stiege Gerüst | 🛗 Aufzug Lift | 🛁 Bad Sanitär | 🚿 Dusche Wasser | ' +
       '💡 Idee Licht | 🔌 Strom Elektro | 🔥 Brandschutz Feuer Heizung | ❄️ Kälte Kühlung Winter | 🌡️ Temperatur Bauphysik | 💨 Lüftung Wind | ' +
       '☀️ Sonne Solar | 🌧️ Regen Entwässerung | 🔨 Werkzeug Hammer | 🔧 Werkzeug Reparatur Wartung | 🪛 Schraube Montage | 🧰 Werkzeugkasten | ' +
-      '📐 Geodreieck Entwurf Detail | 📏 Maßstab Lineal Maße | ✏️ Bleistift Skizze Zeichnen | 🖍️ Farbe Stift | 🎨 Farbe Gestaltung Material | 🖼️ Bild Rendering | ' +
-      '📷 Foto | 🗺️ Lageplan Karte | 📍 Ort Standort | 🧭 Orientierung Leitbild | 🌳 Baum Freiraum Landschaft | 🌿 Pflanze Grün | ' +
+      '📐 Geodreieck Plan Entwurf Detail | 📏 Maßstab Aufmaß Lineal Maße | ✏️ Bleistift Skizze Zeichnen | 🖍️ Farbe Stift | 🎨 Farbe Gestaltung Material | 🖼️ Bild Rendering | ' +
+      '📷 Foto | 🗺️ Lageplan Grundstück Karte | 📍 Ort Standort | 🧭 Orientierung Leitbild | 🌳 Baum Freiraum Landschaft | 🌿 Pflanze Grün | ' +
       '♻️ Kreislauf Nachhaltigkeit | 🚗 Auto Stellplatz | 🚲 Fahrrad | ♿ Barrierefrei | 📌 Wichtig Pin | ⭐ Stern Favorit | ' +
       '❗ Achtung Wichtig | ⚠️ Warnung Risiko | ❓ Frage Offen | ✅ Erledigt Freigabe | ☑️ Aufgabe Liste | ❌ Abgelehnt Nein | ' +
       '🎯 Ziel | 🚀 Start Projektstart | 🏁 Abschluss Übergabe | 🏆 Wettbewerb Preis | 🗓️ Termin Kalender | 📅 Termin Tag | ' +
@@ -243,7 +243,8 @@ export const pages: typeof en.pages = {
       '👤 Person Kontakt | 👋 Willkommen Neu im Büro | 💬 Gespräch Besprechung | 📣 Ankündigung | 📞 Telefon Anruf | ✉️ Brief Mail | ' +
       '☕ Pause Kaffee | 🎉 Feier Fest | 🏖️ Urlaub Strand | 🎓 Lernen Fortbildung | 🧪 Versuch Test | ⚙️ Einstellung Technik | ' +
       '🧩 Baustein Puzzle | 🌍 Welt Umwelt | ❤️ Herz | 🔴 Rot | 🟡 Gelb | 🟢 Grün | ' +
-      '🔵 Blau',
+      '🔵 Blau | ' +
+      '🧯 Feuerlöscher Brandschutz | 🔊 Schallschutz Akustik Ton | 🛋️ Möbel Einrichtung Wohnzimmer | 🛏️ Schlafzimmer Bett | 🍽️ Küche Essen | 🪴 Innenraum Topfpflanze | 🌊 Hochwasser Wasser See | ⛰️ Berg Hang Gelände',
   },
   starters: {
     label: 'Beginnen mit',
