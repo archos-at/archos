@@ -1,4 +1,4 @@
-import { endsOnApproval, isQuestion, turnStartedBy } from '@/features/chat/turn-rows'
+import { endsOnPrompt, isQuestion, turnStartedBy } from '@/features/chat/turn-rows'
 import type { ChatMessage } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { ProposedChangeStatus } from '@/lib/proposals/types'
@@ -36,7 +36,7 @@ export function threadTurns(messages: readonly ChatMessage[], conversationId: st
     }
     if (!row || !question) continue
     byRow.get(row)!.messages.push(message)
-    if (endsOnApproval(message)) start(message, question)
+    if (endsOnPrompt(message)) start(message, question)
     else if (message.messageType === 'agent_response' && !answerKeyed) {
       answerKeyed = true
       rowKeyOf.set(message.id, `answer:${row}`)
@@ -45,7 +45,7 @@ export function threadTurns(messages: readonly ChatMessage[], conversationId: st
   return { byRow, rowKeyOf, lastRowId: row, lastQuestionId: (question as ChatMessage | null)?.id ?? null }
 }
 
-/** The question a decided approval works on, while it is the one the thread stands at: the page does not move for the yes. */
+/** The question a reply's turn works on, while it is the one the thread stands at: the page does not move for the reply. */
 export function goesOnUnder(
   { byRow }: ThreadTurns,
   currentTurnId: string | null,

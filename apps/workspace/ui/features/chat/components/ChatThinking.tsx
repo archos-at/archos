@@ -78,8 +78,8 @@ export interface ChatThinkingProps {
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   userQuestion?: string
-  /** The turn ends on an approval or goes on from one, and the approval's own line says what was done. */
-  besideApproval?: boolean
+  /** The turn ends on a prompt or goes on from an approval, and the prompt's own line says what was done. */
+  besidePrompt?: boolean
   answerConfidence?: 'low' | 'medium' | 'high'
   citations?: CitationSource[]
   confidenceCheck?: ConfidenceCheck
@@ -134,7 +134,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   endedAs,
   messageFiles = [],
   userQuestion = '',
-  besideApproval = false,
+  besidePrompt = false,
   answerConfidence,
   citations,
   confidenceCheck,
@@ -319,7 +319,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !escalationReason?.trim() &&
     !showTechnicalSteps
   ) {
-    if (besideApproval && status === 'done') return null
+    if (besidePrompt && status === 'done') return null
     return (
       <SettleFrame variant="no-research">
         <NoResearchLine status={status} warning={warning?.text} />
