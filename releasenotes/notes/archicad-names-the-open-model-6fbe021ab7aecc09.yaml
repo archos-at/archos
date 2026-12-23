@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    When the model open in Archicad belongs to another project, the agent now
+    says which model is open instead of saying that none is.

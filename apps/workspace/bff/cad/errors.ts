@@ -3,13 +3,38 @@ import { ApiError, ConflictError, NotFoundError, ServiceUnavailableError, Unproc
 import { NOT_REVERTIBLE, type NotRevertible } from './change-undo'
 import { UNLICENSED_MESSAGE, type CadCallError, type CadConflict } from './wire'
 
-export const noModel = (): ApiError =>
-  new ConflictError('No model of this project is open in the CAD program. Open it, and link it to this project if it is new.', { reason: 'no_model' })
+export type OpenModelLink = 'this_project' | 'other_project' | 'no_project'
+
+export interface OpenModel {
+  readonly name: string
+  readonly link: OpenModelLink
+}
+
+const LINK_SAID: Record<OpenModelLink, string> = {
+  this_project: 'another model of this project',
+  other_project: 'linked to another project',
+  no_project: 'linked to no project',
+}
+
+const quoted = (names: readonly string[]): string => names.map((name) => `"${name}"`).join(', ')
+
+const NOT_OPEN = 'No model of this project is open in the CAD program'
+
+const ASKED_NOT_OPEN = 'The model of this project that was asked for is not open in the CAD program'
+
+export const noModel = (open: readonly OpenModel[] = []): ApiError =>
+  open.length > 0
+    ? new ConflictError(
+        `${open.some(({ link }) => link === 'this_project') ? ASKED_NOT_OPEN : NOT_OPEN}; open is ${open.map(({ name, link }) => `"${name}" (${LINK_SAID[link]})`).join(', ')}. ` +
+          'Open this project’s model, or link the open one to this project if it is this project’s. Nothing was changed.',
+        { reason: 'no_model', changed: 'none', open: open.map(({ name }) => name) }
+      )
+    : new ConflictError(`${NOT_OPEN}. Open it, and link it to this project if it is new.`, { reason: 'no_model' })
 
 export const otherModelOpen = (wanted: string, open: readonly string[]): ApiError =>
   new ConflictError(
     open.length > 0
-      ? `"${wanted}" is not open in the CAD program; open is ${open.map((name) => `"${name}"`).join(', ')}. Open "${wanted}" and try again. Nothing was changed.`
+      ? `"${wanted}" is not open in the CAD program; open is ${quoted(open)}. Open "${wanted}" and try again. Nothing was changed.`
       : `"${wanted}" is not open in the CAD program. Open it and try again. Nothing was changed.`,
     { reason: 'no_model', changed: 'none', wanted, open }
   )

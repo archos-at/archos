@@ -26,7 +26,7 @@ FAILURE_SAID: dict[ActionFailure, str] = {
     "busy": "too many calls at once, so it did not run",
     "unreachable": "the workspace could not be reached",
     "unclear": "it is not known whether it ran",
-    "not_open": "the model is open nowhere, so it did not run",
+    "not_open": "the model it needed is not open, so it did not run",
     "not_answering": "the program the model is open in did not answer",
 }
 

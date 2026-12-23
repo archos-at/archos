@@ -3,7 +3,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { CadCall } from '@/lib/db/schema/cad'
 import { dropCall, findCall, insertCall, takeFinishedCall } from './call-repository'
 import { listLiveModels, type LiveModel } from './device-repository'
-import { callFailure, noAnswer, noModel, severalModels, tooManyCalls } from './errors'
+import { callFailure, noAnswer, noModel, severalModels, tooManyCalls, type OpenModel, type OpenModelLink } from './errors'
 import { callTopic, wakeDevice, type CadOwner } from './live'
 import { untilAnswered } from './wake'
 import type { CadCallKind, CadCallPurpose, CadChangeRow } from './wire'
@@ -18,11 +18,19 @@ export const personOf = (session: Pick<AuthorizedSession, 'organizationId' | 'us
   userId: session.userId,
 })
 
+const linkOf = (model: LiveModel, projectId: string): OpenModelLink =>
+  model.linkedProjectId === null ? 'no_project' : model.linkedProjectId === projectId ? 'this_project' : 'other_project'
+
+const openModels = (live: readonly LiveModel[], projectId: string): OpenModel[] => {
+  const open = live.map((model) => ({ name: model.instance.projectName, link: linkOf(model, projectId) }))
+  return [...new Map(open.map((model) => [`${model.link}:${model.name}`, model])).values()]
+}
+
 export async function modelOf(owner: CadOwner, projectId: string, projectKey?: string): Promise<LiveModel> {
   const live = await listLiveModels(owner, new Date())
   const models = live.filter((model) => model.linkedProjectId === projectId && (!projectKey || model.instance.projectKey === projectKey))
   const [first, ...others] = models
-  if (!first) throw noModel()
+  if (!first) throw noModel(openModels(live, projectId))
   if (others.some((model) => model.instance.projectKey !== first.instance.projectKey)) {
     throw severalModels(models.map(({ instance }) => ({ projectKey: instance.projectKey, projectName: instance.projectName })))
   }
