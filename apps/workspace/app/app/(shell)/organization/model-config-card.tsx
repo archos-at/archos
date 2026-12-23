@@ -24,6 +24,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatCredits } from '@/lib/format'
 import { describeRejections, isZdrListUnavailableResponse } from '@/lib/model-config/rejections'
+import { ModelMaker } from './model-maker'
 import { ZdrGroupNotice, ZdrPolicySection, type ZdrCoverage } from './zdr-policy-section'
 
 interface AgentGroupDto {
@@ -384,6 +385,7 @@ export const ModelConfigCard: FC = () => {
               <div className="min-w-0 sm:flex-1">
                 <p className="text-sm font-medium">{group.label}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{group.description}</p>
+                <ModelMaker modelId={override ?? defaultModel} />
                 {zdrOnly && zdrApplicable && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
               </div>
               <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0">

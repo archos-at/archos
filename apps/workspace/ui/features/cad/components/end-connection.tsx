@@ -61,7 +61,7 @@ export function EndConnectionDialog({
         <Points title={t('ending.stops')}>
           <li>{t('ending.stopsAccess')}</li>
           <li>{t('ending.stopsCopies')}</li>
-          <li>{person === null ? t('ending.returnsMine') : t('ending.returns')}</li>
+          <li>{person === null ? t('ending.returnsMine') : t('ending.returns', { person })}</li>
         </Points>
         <Points title={t('ending.stays')}>
           <li>{t('ending.staysWriting')}</li>

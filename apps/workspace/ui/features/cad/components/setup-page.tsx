@@ -62,25 +62,23 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
               {t('setup.copies')} {t('setup.copiesOff')}{' '}
-              <Link href={DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-where">
+              <Inline href={DEVICES_PATH} data-attr="cad-setup-copies-where">
                 {t('setup.copiesOffWhere')}
-              </Link>
+              </Inline>
               .
             </p>
           )}
+          <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
+            {t('setup.providers')}{' '}
+            <Inline href="/legal/subprocessors" data-attr="cad-setup-providers">
+              {t('setup.providersList')}
+            </Inline>
+          </p>
           {office.managesOffice && installers.length > 0 && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-office">
               {t('setup.forOffice')}{' '}
               <Inline href={ROLLOUT_PATH} data-attr="cad-rollout-open">
                 {t('install.office.open')}
-              </Inline>
-            </p>
-          )}
-          {getsFile && (
-            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
-              {t('setup.providers')}{' '}
-              <Inline href="/legal/subprocessors" data-attr="cad-setup-providers">
-                {t('setup.providersList')}
               </Inline>
             </p>
           )}

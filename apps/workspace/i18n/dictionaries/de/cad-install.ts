@@ -63,8 +63,10 @@ export const cadInstall: typeof en = {
       models: {
         name: 'Beim Anbieter der künstlichen Intelligenz, auch außerhalb der EU',
         asked: 'Jede Frage geht hierher, mit den nötigen Angaben aus dem Modell und bei Bedarf einem Bild der Ansicht.',
-        answeredBy: 'Ihre Fragen beantwortet derzeit {model} von {maker}, über OpenRouter.',
-        answeredByModel: 'Ihre Fragen beantwortet derzeit {model}, über OpenRouter.',
+        madeBy: 'Ihr Büro nutzt derzeit KI-Modelle von {makers}.',
+        madeByThrough: 'Ihr Büro nutzt derzeit KI-Modelle von {makers}, über OpenRouter.',
+        maker: '{company} ({country})',
+        unnamed: 'Für {models} ist kein Unternehmen hinterlegt.',
         keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
         kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
         more: 'Einstellungen dazu',
@@ -86,7 +88,7 @@ export const cadInstall: typeof en = {
     its: {
       title: 'Das macht Ihre IT',
       install: 'Die Datei auf jedem Rechner mit Archicad 25 bis 30 einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein. Das dauert je Rechner wenige Minuten.',
-      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung der Archicad-Entwickler Enzyme APD. Ihr Quelltext ist öffentlich, und {productName} nutzt sie unverändert, um mit Archicad zu sprechen.',
+      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung für Archicad, die die Firma Enzyme APD entwickelt. Ihr Quelltext ist öffentlich, und {productName} nutzt sie unverändert, um mit Archicad zu sprechen.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },
     stop: {

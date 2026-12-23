@@ -1,6 +1,8 @@
 import 'server-only'
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { calendarDayOf, fromDayOn } from '@/lib/db/predicates'
+import type { DayInZone } from '@/lib/day-bound'
 import { conversations } from '@/lib/db/schema/conversations'
 import { messages } from '@/lib/db/schema/messages'
 
@@ -12,12 +14,12 @@ export interface DailyQuestions {
 export async function countQuestionsPerDay(
   organizationId: string,
   projectId: string,
-  start: Date
+  since: DayInZone
 ): Promise<DailyQuestions[]> {
   const db = getDb()
   const rows = await db
     .select({
-      day: sql<string>`to_char(date_trunc('day', ${messages.createdAt} at time zone 'UTC'), 'YYYY-MM-DD')`,
+      day: calendarDayOf(messages.createdAt, since.timeZone),
       questions: sql<string>`count(*)`,
     })
     .from(messages)
@@ -27,7 +29,7 @@ export async function countQuestionsPerDay(
         eq(conversations.organizationId, organizationId),
         eq(conversations.projectId, projectId),
         eq(messages.role, 'user'),
-        gte(messages.createdAt, start)
+        fromDayOn(messages.createdAt, since)
       )
     )
     .groupBy(sql`1`)
@@ -38,7 +40,7 @@ export async function countQuestionsPerDay(
 export async function countAskingPeople(
   organizationId: string,
   projectId: string,
-  start: Date
+  since: DayInZone
 ): Promise<number> {
   const db = getDb()
   const [row] = await db
@@ -50,7 +52,7 @@ export async function countAskingPeople(
         eq(conversations.organizationId, organizationId),
         eq(conversations.projectId, projectId),
         eq(messages.role, 'user'),
-        gte(messages.createdAt, start)
+        fromDayOn(messages.createdAt, since)
       )
     )
   return Number(row?.people ?? 0)

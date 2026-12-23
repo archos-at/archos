@@ -1,6 +1,7 @@
 import { type CSSProperties, type FC, type ReactNode, useSyncExternalStore } from 'react'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { useChatArrival } from '../../hooks/use-thread-phase'
+import { deviceTimeZone, greetingIn, type GreetingKey } from '../../lib/greeting'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { HatGlasses, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -126,18 +127,11 @@ interface WelcomeStateProps {
   onSignIn?: () => void
 }
 
-const greetingKeyForHour = (hour: number): 'morning' | 'afternoon' | 'evening' => {
-  if (hour < 12) return 'morning'
-  if (hour < 17) return 'afternoon'
-  return 'evening'
-}
-
-const officeHour = (): number =>
-  Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: OFFICE_TIME_ZONE }).format(new Date()))
-const localHour = (): number => new Date().getHours()
 const neverChanges = (): (() => void) => () => undefined
 
-export const useGreetingHour = (): number => useSyncExternalStore(neverChanges, localHour, officeHour)
+/** The device's clock is the person's; the first paint, made on the server, reads the office's. */
+export const useGreeting = (officeTimeZone: string = OFFICE_TIME_ZONE): GreetingKey =>
+  useSyncExternalStore(neverChanges, () => greetingIn(deviceTimeZone()), () => greetingIn(officeTimeZone))
 
 export const WelcomeState: FC<WelcomeStateProps> = ({
   isAuthenticated = false,
@@ -150,8 +144,8 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
-  const { greetingName, standing } = useChatArrival()
-  const hour = useGreetingHour()
+  const { greetingName, standing, timeZone } = useChatArrival()
+  const greetingKey = useGreeting(timeZone)
   const { inside, ...signInLink } = useSignInLink()
 
   if (!isAuthenticated && !isLoading) {
@@ -188,7 +182,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
     )
   }
 
-  const greeting = tChat(`greeting.${greetingKeyForHour(hour)}`)
+  const greeting = tChat(`greeting.${greetingKey}`)
   const nameKnown = !isLoading || greetingName !== undefined
   const firstName = (user?.name ?? greetingName)?.trim().split(/\s+/)[0]
   const heading = firstName ? tChat('greeting.withName', { greeting, name: firstName }) : greeting

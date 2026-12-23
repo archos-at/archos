@@ -1,0 +1,9 @@
+---
+# area: administration
+# date: 2026-12-24
+improvements:
+  - >
+    The list of people shows each role by its name alone, without the code under it.
+  - >
+    The page about artificial intelligence names under each model the company that makes it and its country, and
+    says whose account pays for the work instead of speaking of a provider key.
