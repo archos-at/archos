@@ -35,7 +35,9 @@ const WRITTEN_FORMS: readonly WrittenForm[] = [
 ]
 
 function writtenForm(pattern: string): string | undefined {
-  const accepts = (text: string): boolean => new RegExp(pattern).test(text)
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- a pattern of our own schemas, at most 100 characters, tried only on the short fixed texts above
+  const form = new RegExp(pattern)
+  const accepts = (text: string): boolean => form.test(text)
   return WRITTEN_FORMS.find(({ fits, misfits }) => accepts(fits) && !misfits.some(accepts))?.words
 }
 
