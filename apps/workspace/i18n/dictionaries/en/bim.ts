@@ -468,7 +468,7 @@ export const bim = {
     unavailable: {
       title: 'The 3D view could not be loaded',
       description:
-        'Only the picture is missing. The model and everything read from it are fine, and the figures beside it still hold.',
+        'You can still see the rooms and components {productName} read from the model.',
       cause: {
         expired: 'The download link has expired. Load again fetches a new one.',
         download: 'The model file cannot be reached right now. Try again in a few minutes.',
@@ -493,7 +493,7 @@ export const bim = {
   facts: {
     title: 'From the model',
     caption:
-      'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
+      'Counted from the model file when it was uploaded. A figure that is missing here is not in the file.',
   },
   preview: {
     loading: 'Loading model…',
@@ -564,7 +564,7 @@ export const bim = {
   },
   stand: {
     today: 'As of {time}',
-    earlier: 'As of {day}',
+    earlier: 'As of {day}, {time}',
     sameAsOpen: 'same as open in Archicad now',
     changedSince: 'changed in Archicad since',
     newestCopy: 'newest copy from Archicad',

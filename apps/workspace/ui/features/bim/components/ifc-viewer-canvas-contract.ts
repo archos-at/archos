@@ -23,6 +23,7 @@ export interface IfcViewerCanvasProps {
   elements: readonly BimViewerElement[]
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null
+  framedExpressIds?: ReadonlySet<number> | null
   hiddenExpressIds?: ReadonlySet<number> | null
   boxedExpressId?: number | null
   selectedExpressId?: number | null

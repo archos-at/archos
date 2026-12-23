@@ -54,7 +54,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     fittedOnLoadRef,
     focusNonce,
     frameOptions,
-    isolatedRef,
+    framedRef,
     onBoundsRef,
     onCaptureRef,
     orthographic,
@@ -74,7 +74,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     if (!renderer) return
     const scene = renderer.getScene()
     const whole = keptBySection(
-      framedBounds(renderer.getModelBounds(), isolatedRef.current, (id) => scene.getEntityBoundingBox(id)),
+      framedBounds(renderer.getModelBounds(), framedRef.current, (id) => scene.getEntityBoundingBox(id)),
       sectionRef.current
     )
     const preset = rendererPreset(view)
@@ -225,7 +225,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
 
   useEffect(() => {
     if (!ready) return
-    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current
+    const keepLoadFit = rendererPreset(view) === null && fittedOnLoadRef.current && !framedRef.current
     fittedOnLoadRef.current = false
     if (!keepLoadFit) fitModel()
   }, [view, viewNonce, ready, fitModel])

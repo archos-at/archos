@@ -39,6 +39,7 @@ export interface CadSharedModelView {
   documentId: string | null
   sharing: CadSharing
   newest: { at: string; by: string | null; message: string | null } | null
+  switchedOff: { at: string; by: string | null } | null
   /** Whether the newest state is what the reader has open now; null when they have not got it open. */
   current: boolean | null
   fileShowsNewest: boolean

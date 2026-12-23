@@ -18,6 +18,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     elements,
     colorOverrides,
     isolatedExpressIds = null,
+    framedExpressIds = isolatedExpressIds,
     hiddenExpressIds = null,
     boxedExpressId = null,
     selectedExpressId = null,
@@ -69,6 +70,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
 
   const overridesRef = useRef(colorOverrides)
   const isolatedRef = useRef(isolatedExpressIds)
+  const framedRef = useRef(framedExpressIds)
+  framedRef.current = framedExpressIds
   const hiddenRef = useRef(hiddenExpressIds)
   const boxedRef = useRef(boxedExpressId)
   boxedRef.current = boxedExpressId
@@ -182,6 +185,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     setDragging,
     overridesRef,
     isolatedRef,
+    framedRef,
     hiddenRef,
     boxedRef,
     selectedRef,

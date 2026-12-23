@@ -111,7 +111,12 @@ export function viewportNotice(
         title={t('viewer.unavailable.title')}
         description={t('viewer.unavailable.description')}
         detail={viewport.status.cause ? t(`viewer.unavailable.cause.${viewport.status.cause}`) : undefined}
-        action={<ViewerRetry onClick={viewport.download.restart} />}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <ViewerRetry onClick={viewport.download.restart} />
+            {withoutPicture}
+          </div>
+        }
       />
     )
   }

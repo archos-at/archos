@@ -42,7 +42,7 @@ export async function listSharedModels(session: AuthorizedSession, projectId: st
   const seen = await Promise.all(all.map(({ model }) => maySee(session, model)))
   const models = all.filter((_, at) => seen[at])
   const [people, files] = await Promise.all([
-    resolvePeople(session.organizationId, models.flatMap(({ newest }) => newest?.createdBy ?? [])),
+    resolvePeople(session.organizationId, models.flatMap(({ model, newest }) => [newest?.createdBy ?? [], model.pausedBy ?? []].flat())),
     Promise.all(models.map(({ model }) => documentOf(model))),
   ])
   return models.map(({ model, newest }, at) => {
@@ -53,6 +53,7 @@ export async function listSharedModels(session: AuthorizedSession, projectId: st
       documentId: model.documentId,
       sharing: on ? (model.pausedAt ? 'paused' : 'on') : 'off',
       newest: newest && { at: newest.createdAt.toISOString(), by: people.get(newest.createdBy)?.name ?? null, message: newest.message },
+      switchedOff: model.pausedAt && { at: model.pausedAt.toISOString(), by: people.get(model.pausedBy ?? '')?.name ?? null },
       current: open?.stateHash && newest ? open.stateHash === newest.contentHash : null,
       fileShowsNewest: newest !== null && files[at]?.publishedVersionId === newest.versionId,
     }

@@ -13,16 +13,7 @@ import {
   type BimModelView,
 } from '../lib/model-link'
 import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
-import {
-  cutOverFloor,
-  groundLevel,
-  heightAboveFloor,
-  levelNamed,
-  modeOf,
-  modelCamera,
-  planCamera,
-} from '../lib/plan-mode'
-import type { BimViewerCameraState } from '../lib/viewer-camera'
+import { modeOf } from '../lib/plan-mode'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
@@ -31,6 +22,7 @@ import { back } from '@/features/documents'
 import { elementName, modelMenuEntries } from '../lib/model-menu'
 import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
+import { useStoreySwitch } from '../hooks/use-storey-switch'
 import { useModelSearch } from './use-model-search'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
@@ -305,46 +297,7 @@ export function useModelViewController(options: ModelViewOptions) {
     [viewport, section, cutDefault]
   )
 
-  const storeyBase = viewport.bounds?.storeyBaseMetres ?? 0
-  const floorOf = useCallback(
-    (name: string | null): number | null => {
-      const elevation = levelNamed(levels, name)?.elevation ?? null
-      return elevation === null ? null : elevation + storeyBase
-    },
-    [levels, storeyBase]
-  )
-  const cutAboveFloor = heightAboveFloor(section, floorOf(storey))
-
-  const cutFollowing = useCallback(
-    (camera: BimViewerCameraState, from: string | null, to: string | null): BimViewerCameraState => {
-      const floor = floorOf(to)
-      if (!camera.section || camera.section.axis || floor === null) return camera
-      const above = heightAboveFloor(camera.section, floorOf(from)) ?? undefined
-      return { ...camera, section: { ...camera.section, atMetres: cutOverFloor(floor, above) } }
-    },
-    [floorOf]
-  )
-
-  const showStorey = useCallback(
-    (name: string | null) => {
-      const camera = viewport.camera
-      const next = name === null && modeOf(camera) === 'plan' ? modelCamera(camera) : cutFollowing(camera, storey, name)
-      setView({ storey: name ?? undefined, element: undefined, ...(next === camera ? {} : { camera: next }) })
-    },
-    [viewport.camera, cutFollowing, storey, setView]
-  )
-
-  const showPlan = useCallback(() => {
-    const name = floorOf(storey) === null ? groundLevel(levels) : storey
-    const floor = floorOf(name)
-    const above = heightAboveFloor(viewport.camera.section, floorOf(storey)) ?? undefined
-    const atMetres = floor === null ? viewport.defaultCut(null) : cutOverFloor(floor, above)
-    asOneStep(() => {
-      if (name !== storey) setView({ storey: name ?? undefined })
-      viewport.applyCamera(planCamera(atMetres))
-    })
-  }, [storey, levels, floorOf, viewport, asOneStep, setView])
-  const showModel = useCallback(() => viewport.applyCamera(modelCamera(viewport.camera)), [viewport])
+  const { cutAboveFloor, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
 
   const openedOnPlanRef = useRef<string | null>(null)
   const boundsKnown = viewport.bounds !== null
@@ -353,11 +306,8 @@ export function useModelViewController(options: ModelViewOptions) {
     openedOnPlanRef.current = own
     const current = viewRef.current
     if (current.camera || current.storey || current.element || current.mark || current.highlights || current.tab) return
-    const name = groundLevel(levels)
-    const floor = floorOf(name)
-    if (name === null || floor === null) return
-    showView(withModelView(current, { storey: name, camera: planCamera(cutOverFloor(floor)) }))
-  }, [own, ready, boundsKnown, levels, floorOf, showView])
+    if (opening) showView(withModelView(current, { storey: opening.storey ?? undefined, camera: opening.camera }))
+  }, [own, ready, boundsKnown, opening, showView])
 
   const { copied, copyFailed, copyLink } = useCopyLink()
   const copyViewLink = useMemo(() => {

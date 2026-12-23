@@ -70,8 +70,8 @@ export const files = {
   },
   status: {
     modelRead: 'Model read',
-    modelCopy: 'Copied from Archicad {time}',
-    modelCopyBy: 'Copied from Archicad {time}, {name}',
+    modelCopy: 'From Archicad, {time}',
+    modelCopyBy: 'From Archicad, {time}, {name}',
     ready: 'Citable',
     processing: 'Reading',
     uploading: 'Uploading',

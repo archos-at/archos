@@ -119,7 +119,7 @@ def main() -> None:
         return
     title = f"{identity['name']} in Archicad"
     write_pages(folder / "resources", identity["name"], title)
-    target = args.out / "-".join(marks) / f"workspace-panel-setup-{pins['version']}.pkg"
+    target = args.out / "-".join(marks) / f"{identity['name']}-in-Archicad-{pins['version']}.pkg"
     target.parent.mkdir(parents=True, exist_ok=True)
     build(folder, target, title, settings, pins["version"], args.signing_identity)
 

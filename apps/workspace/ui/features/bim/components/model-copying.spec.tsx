@@ -13,6 +13,7 @@ const shared: CadSharedModelView = {
   documentId: 'doc-1',
   sharing: 'on',
   newest: { at: '2026-12-01T10:00:00.000Z', by: 'Anna', message: null },
+  switchedOff: null,
   current: true,
   fileShowsNewest: true,
 }

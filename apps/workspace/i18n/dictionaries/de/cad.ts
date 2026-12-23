@@ -305,6 +305,7 @@ export const cad: typeof en.cad = {
     selected: '{elements} ausgewählt',
     lastChat: 'Letztes Gespräch: {title}',
     otherProject: 'Anderes Projekt',
+    openInProgram: 'In Archicad offen:',
     onlyWithYou: 'Geändert wird nur, was Sie bestätigen.',
     short: {
       wall: 'Wände prüfen',
@@ -412,6 +413,8 @@ export const cad: typeof en.cad = {
     switch: 'Ins Projekt kopieren',
     whileOn: 'Solange das Modell offen ist, kommen Änderungen von selbst als Kopie ins Projekt, für alle dort sichtbar. Schalten Sie es aus, bleiben vorhandene Kopien sichtbar.',
     whileOff: 'Es kommt keine neue Kopie ins Projekt. Die letzte ({time}) sehen dort weiterhin alle.',
+    offSince: 'Ausgeschaltet {time}.',
+    offSinceBy: 'Ausgeschaltet {time}, {name}.',
     whileOffNone: 'Es kommt keine Kopie ins Projekt. Das Büro sieht von diesem Modell nichts.',
     switchNamed: '„{model}“ ins Projekt kopieren',
     sameTitle: 'Liegt dieses Modell schon im Projekt?',
@@ -534,8 +537,8 @@ export const cad: typeof en.cad = {
   setup: {
     title: '{productName} in Archicad',
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
-    versions: 'Für Archicad 25 bis 30',
-    copies: 'Gehört Ihr Modell zu einem Projekt, kommt von selbst eine Kopie dorthin, die alle im Projekt öffnen können.',
+    versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
+    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Gehört das Modell zu einem Projekt, kommt von selbst eine 3D-Kopie dorthin, die alle im Projekt öffnen können.',
     copiesMore: 'Was kopiert wird und wie Sie es abschalten',
     watching: 'Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.',
     connected: 'Archicad ist verbunden',

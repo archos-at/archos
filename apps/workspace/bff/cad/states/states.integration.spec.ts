@@ -205,7 +205,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
 
   it('stays silent while paused, after the office switched it off, and without the right to file', async () => {
     const [{ id }] = await views.listSharedModels(ANNA, projectId)
-    await views.pauseSharing(ANNA, projectId, id, true)
+    expect(await views.pauseSharing(ANNA, projectId, id, true)).toMatchObject([{ sharing: 'paused', switchedOff: { at: expect.any(String), by: ANNA.userId } }])
     await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 409, details: { reason: 'sharing-paused' } })
     await views.pauseSharing(ANNA, projectId, id, false)
 
