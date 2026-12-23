@@ -1,10 +1,13 @@
 import threading
+from dataclasses import replace
+from uuid import uuid4
 
 from cad_simulator.archicad import Archicad, CommandError
 from cad_simulator.building import Element
-from cad_simulator.reading import given_guids
+from cad_simulator.reading import element_ids, given_guids
 
 SUCCESS = {"success": True}
+ZONE_FIELDS = ("name", "numberStr", "categoryAttributeId", "stampPosition", "height")
 UPDATE_AFTER_SECONDS = 0.3
 UPDATE_NAME = "Raumstempel aktualisieren"
 SIDES = (("x", -1), ("x", 1), ("y", -1), ("y", 1))
@@ -24,6 +27,27 @@ def update_zones(archicad: Archicad, given: dict) -> dict:
     later.daemon = True
     later.start()
     return SUCCESS
+
+
+def create_zones(archicad: Archicad, given: dict) -> dict:
+    before = archicad.elements
+    created = [_create_zone(archicad, one) for one in given["zonesData"]]
+    archicad.undoable("Create Zones", before)
+    return {"elements": element_ids(created)}
+
+
+def _create_zone(archicad: Archicad, given: dict) -> str:
+    """Archicad finds a room by itself with windows of its own open, which answer nothing until the person does."""
+    geometry, like = given["geometry"], next(one for one in archicad.elements.values() if one.kind == "Zone")
+    outline = geometry.get("polygonCoordinates")
+    if outline is None:
+        archicad.open_dialog()
+        archicad.no_dialog.wait()
+        outline = like.details["polygonOutline"]
+    named = {name: given[name] for name in ZONE_FIELDS if name in given}
+    zone = replace(like, guid=str(uuid4()).upper(), stamp=1, story=int(given.get("floorIndex", like.story)))
+    archicad.put(zone.with_details(**named, polygonOutline=outline, isManual="polygonCoordinates" in geometry))
+    return zone.guid
 
 
 def _problem(archicad: Archicad, guid: str) -> str | None:

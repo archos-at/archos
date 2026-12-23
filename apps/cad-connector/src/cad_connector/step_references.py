@@ -49,9 +49,9 @@ def _references(value: Any) -> Iterator[Any]:
 
 def _refuse_unanswered(said: str, number: int, name: str, path: str) -> None:
     command = command_policy().commands.get(name)
-    if command is None or answers_at(command.title, path):
+    if command is None or answers_at(command.title, path, command.official):
         return
-    known = ", ".join(answer_paths(command.title)[:ANSWERS_NAMED]) or "nothing a later step can name"
+    known = ", ".join(answer_paths(command.title, command.official)[:ANSWERS_NAMED]) or "nothing a later step can name"
     raise CallFailed("invalid", f"{said}: step {number + 1}, {name}, does not answer {path}. It answers {known}.")
 
 

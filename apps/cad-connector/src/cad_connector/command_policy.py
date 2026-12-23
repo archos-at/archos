@@ -24,6 +24,7 @@ class Command:
     access: Access
     title: str
     reviewed: str
+    official: bool = False
     pages: str | None = None
     reason: str | None = None
     since: int = 25

@@ -45,6 +45,8 @@ def rename_item(archicad: Archicad, given: dict) -> dict:
         return {"success": False, **CommandError("The layout is reserved by another person.").as_item()}
     layout = replace(layout, name=given.get("newName") or layout.name, number=given.get("newId") or layout.number)
     archicad.layouts = {**archicad.layouts, guid: layout}
+    for index, state in archicad.layers_after_renaming.items():
+        archicad.layer_states[index] |= state
     return SUCCESS
 
 

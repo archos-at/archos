@@ -27,6 +27,7 @@ from cad_simulator.properties import NOT_AVAILABLE, UNDEFINED
 from cad_simulator.reading import element_ids, given_guids, property_for
 
 SUCCESS = {"success": True}
+ANCHOR_OFF_CENTRE = {"x": 0.2, "y": -0.1}
 READ_ONLY = -2130312312
 WALL_FIELDS = ("begCoordinate", "endCoordinate", "height", "bottomOffset", "offset", "compositeId")
 WALL_STRUCTURES = (
@@ -95,12 +96,20 @@ def move_elements(archicad: Archicad, given: dict) -> dict:
 
 
 def _move(archicad: Archicad, given: dict) -> dict:
+    guid = given["elementId"]["guid"].upper()
+    if not (given.get("copy") or archicad.suspends_groups):
+        for other in {one for group in archicad.groups if guid in group for one in group} - {guid}:
+            _move_alone(archicad, {**given, "elementId": {"guid": other}})
+    return _move_alone(archicad, given)
+
+
+def _move_alone(archicad: Archicad, given: dict) -> dict:
     element = archicad.element(given["elementId"]["guid"])
     vector = given["moveVector"]
     if element.hidden:
         raise CommandError("The element cannot be edited: its layer is hidden.")
     moved: dict = {}
-    for name in ("begCoordinate", "endCoordinate", "stampPosition"):
+    for name in ("begCoordinate", "endCoordinate", "stampPosition", "origin"):
         if name in element.details:
             moved[name] = _shifted(element.details[name], vector)
     if "polygonOutline" in element.details:
@@ -327,7 +336,15 @@ def _set_details(archicad: Archicad, given: dict) -> dict:
         element_id=details.get("id", element.element_id),
     )
     archicad.put(changed.with_details(**details.get("typeSpecificDetails", {})))
+    shift_off_centre(archicad, element.guid)
     return SUCCESS
+
+
+def shift_off_centre(archicad: Archicad, guid: str) -> None:
+    """The add-on reads the centre of a column and writes it back as its anchor point."""
+    column = archicad.element(guid)
+    if column.kind == "Column" and column.details["coreAnchor"] != "Center":
+        archicad.put(column.with_details(origin=_shifted(column.details["origin"], ANCHOR_OFF_CENTRE)))
 
 
 def create_doors(archicad: Archicad, given: dict) -> dict:

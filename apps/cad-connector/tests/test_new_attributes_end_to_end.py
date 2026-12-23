@@ -100,6 +100,12 @@ def test_the_name_of_another_attribute_is_not_taken(open_office, wall):
     assert f"has {AW38!r} already" in error["message"]
 
 
+def test_an_attribute_the_project_has_is_changed_and_a_new_one_is_new(open_office):
+    steps = [{**making(name, overwriteExisting=True), "note": "Zwei Aufbauten."} for name in (AW38, THICKER)]
+    found = open_office.workspace.result("rehearse", change(steps=tuple(steps)))
+    assert [(one["elementId"], one["action"]) for one in found["changes"]] == [(AW38, "modify"), (THICKER, "create")]
+
+
 def test_what_archicad_does_not_make_is_told_and_leaves_nothing(open_office):
     second = making("Ohne Trennlinien")
     second["params"]["compositeDataArray"][0]["separators"] = []

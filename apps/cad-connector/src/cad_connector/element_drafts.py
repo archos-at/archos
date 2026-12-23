@@ -26,6 +26,7 @@ STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "pr
 TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
 TEXT, RAW_TEXT, RUNS = "text", "rawText", "runs"
 FOLLOWS_THE_TEXT = frozenset({TEXT, RAW_TEXT, RUNS, "lines", "style.boxWidth", "style.boxHeight", "style.lineCount"})
+OFFSET = "offset"
 SIDES = frozenset({"flipped", "reflected", "isFlipped", "isMirrored", "refSide", "oSide"})
 OTHER_NAMES = (
     ("thickness", "begThickness"),
@@ -144,7 +145,7 @@ class ElementDraft:
         if path == TEXT:
             return _lines(self.after[TEXT]) == _lines(now.get(RAW_TEXT, now.get(TEXT)))
         wanted = self._value(path, self.after, True)
-        return wanted is not UNKNOWN and same(wanted, self._value(path, now, False))
+        return wanted is not UNKNOWN and _same_but_for_full_turns(path, wanted, self._value(path, now, False))
 
     def is_shown(self, path: str, now: Mapping[str, Any]) -> bool:
         if path.split(".")[0] in (POSITION, SHIFT, ROTATION, MIRRORED, *STRUCTURE):
@@ -166,7 +167,7 @@ class ElementDraft:
             before, after = self.before.get(path), now.get(path)
             if (
                 path in ours
-                or same(before, after)
+                or _same_but_for_full_turns(path, before, after)
                 or (path in self.expected and same(self.expected[path], after))
                 or self._follows(path)
             ):
@@ -187,7 +188,7 @@ class ElementDraft:
         if SHIFT in {one.split(".")[0] for one in self.asked}:
             return name in ("centerOffset", "sillHeight", "startPoint", "ownerElementId")
         turned = ROTATION in self.asked or MIRRORED in self.asked
-        return turned and (name in POINT_FIELDS or name in SIDES or is_angle(path))
+        return turned and (name in POINT_FIELDS or name in SIDES or name == OFFSET or is_angle(path))
 
     def _shows(self, axis: str) -> bool:
         return _place(self.before, axis) is not None
@@ -224,6 +225,12 @@ class ElementDraft:
         wanted, found = _corners(self.after), _corners(now)
         near = [min((math.dist(one, other) for other in found), default=math.inf) for one in wanted]
         return all(one < TOLERANCE * 10 for one in near)
+
+
+def _same_but_for_full_turns(path: str, wanted: Any, found: Any) -> bool:
+    if is_angle(path) and is_number(wanted) and is_number(found):
+        return math.isclose(math.remainder(found - wanted, 2 * math.pi), 0, abs_tol=TOLERANCE)
+    return same(wanted, found)
 
 
 def _lines(text: Any) -> list[str]:

@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from cad_simulator.attributes import PLINTH, PROFILE_SIZE
 from cad_simulator.building import Element, apartment_building
+from cad_simulator.layer_states import shown_layers
 from cad_simulator.layouts import Layout, layout_book
 from cad_simulator.schema_check import TAPIR_VERSION
 
@@ -107,6 +108,10 @@ class Archicad:
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     restless: set[str] = field(default_factory=set)
+    groups: list[set[str]] = field(default_factory=list)
+    suspends_groups: bool = True
+    layer_states: dict[int, dict] = field(default_factory=shown_layers)
+    layers_after_renaming: dict[int, dict] = field(default_factory=dict)
     zoomed_to: tuple[str, ...] = ()
     plan_area: dict[str, float] | None = None
     camera: dict[str, Any] = field(default_factory=lambda: dict(PERSONS_CAMERA))

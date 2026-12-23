@@ -4,9 +4,27 @@ from uuid import uuid4
 
 from cad_simulator.archicad import Archicad, CommandError
 from cad_simulator.reading import element_ids, given_guids
+from cad_simulator.writing import shift_off_centre
 
 SUCCESS = {"success": True}
+COLUMN_FIELDS = ("origin", "height", "contourPen")
 DOOR_FIELDS = ("width", "height", "sillHeight", "centerOffset", "reveal", "revealDepthOffset")
+
+
+def suspend_groups(archicad: Archicad, given: dict) -> dict:
+    archicad.suspends_groups = given["suspendGroups"]
+    return {"executionResult": SUCCESS}
+
+
+def modify_columns(archicad: Archicad, given: dict) -> dict:
+    return each_of(archicad, "Modify Columns", given["columnsWithDetails"], _modify_column)
+
+
+def _modify_column(archicad: Archicad, given: dict) -> dict:
+    element = archicad.element(given["elementId"]["guid"])
+    archicad.put(element.with_details(**{name: given[name] for name in COLUMN_FIELDS if name in given}))
+    shift_off_centre(archicad, element.guid)
+    return SUCCESS
 
 
 def modify_doors(archicad: Archicad, given: dict) -> dict:
@@ -54,7 +72,7 @@ def set_project_info(archicad: Archicad, given: dict) -> dict:
 def create_view_folder(archicad: Archicad, given: dict) -> dict:
     guid = str(uuid4()).upper()
     archicad.view_folders[guid] = given["folderParameters"]["name"]
-    return {"navigatorItemId": {"guid": guid}}
+    return {"createdFolderNavigatorItemId": {"guid": guid}}
 
 
 def activate_layers(archicad: Archicad, given: dict) -> dict:
