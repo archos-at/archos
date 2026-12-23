@@ -98,6 +98,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
   'lib/documents/model-facts.ts#modelsRead|bimModels':
     'Whether the building of a file the listing or `getAccessibleDocument` read for this person is read. Document ids it already has, no fact.',
+  'lib/cad/states/model-standing.ts#modelsRead|bimModels':
+    "How far the building of a model's file is read, for files `maySee` or the listing read for this person a moment ago. Document ids it already has, a status and no fact.",
   'lib/documents/repository/shelf-reads.ts#modelRead|bimModels':
     'A correlated check on the rows the folder tally lets through `listingWhere`. It moves a file between two counts, no fact.',
   'lib/bim/model-bounds.ts#boundsState|bimModels':
@@ -300,6 +302,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/cad/states/model-document.ts#documentOf': {
     makes: ['internal:identity'],
     why: 'Whether the document of a model still exists and in which folder, so its next version goes there. A person’s list shows it only behind their own reader.',
+  },
+  'lib/cad/states/model-standing.ts#withStandings': {
+    makes: ['internal:reloaded'],
+    why: "Which version of a model's file the answers read, for files `maySee` or the listing resolved for this person a moment ago.",
   },
   'lib/cad/states/state-views.ts#compareWithState': {
     makes: ['internal:identity'],

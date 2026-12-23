@@ -12,11 +12,12 @@ const MODEL: CadSharedModelView = {
   id: 'model-1',
   name: 'Lindengasse 12',
   documentId: 'doc-1',
-  sharing: 'on',
-  newest: { at: '2026-12-23T12:20:00Z', by: 'Anna Berger', message: null },
-  switchedOff: null,
+  standing: {
+    newest: { at: '2026-12-23T12:20:00Z', by: 'Anna Berger' },
+    copying: { kind: 'on', since: '2026-11-01T08:00:00Z' },
+    answers: { kind: 'newest' },
+  },
   current: null,
-  fileShowsNewest: true,
 }
 
 function Start({ documentId }: { documentId: string | null }) {

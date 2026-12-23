@@ -57,12 +57,20 @@ export interface ProjectModel {
   copies: number
 }
 
-export async function listModels(organizationId: string, projectIds: readonly string[]): Promise<ProjectModel[]> {
-  if (projectIds.length === 0) return []
+async function modelsWhere(organizationId: string, which: SQL): Promise<ProjectModel[]> {
   return withTenant({ organizationId }, async () => {
-    const landed = and(eq(cadStates.organizationId, organizationId), inArray(cadStates.projectId, [...projectIds]), isNotNull(cadStates.versionId))
-    const [models, counted, newest] = await Promise.all([
-      getDb().select().from(cadModels).where(and(eq(cadModels.organizationId, organizationId), inArray(cadModels.projectId, [...projectIds]))).orderBy(cadModels.name, cadModels.id),
+    const models = await getDb()
+      .select()
+      .from(cadModels)
+      .where(and(eq(cadModels.organizationId, organizationId), which))
+      .orderBy(cadModels.name, cadModels.id)
+    if (models.length === 0) return []
+    const landed = and(
+      eq(cadStates.organizationId, organizationId),
+      inArray(cadStates.modelId, models.map(({ id }) => id)),
+      isNotNull(cadStates.versionId)
+    )
+    const [counted, newest] = await Promise.all([
       getDb().select({ modelId: cadStates.modelId, copies: count() }).from(cadStates).where(landed).groupBy(cadStates.modelId),
       getDb()
         .selectDistinctOn([cadStates.modelId], { modelId: cadStates.modelId, contentHash: cadStates.contentHash, createdAt: cadStates.createdAt, createdBy: cadStates.createdBy, message: cadStates.message, versionId: cadStates.versionId })
@@ -77,6 +85,12 @@ export async function listModels(organizationId: string, projectIds: readonly st
     }))
   })
 }
+
+export const listModels = (organizationId: string, projectIds: readonly string[]): Promise<ProjectModel[]> =>
+  projectIds.length === 0 ? Promise.resolve([]) : modelsWhere(organizationId, inArray(cadModels.projectId, [...projectIds]))
+
+export const listModelsOfDocuments = (organizationId: string, documentIds: readonly string[]): Promise<ProjectModel[]> =>
+  documentIds.length === 0 ? Promise.resolve([]) : modelsWhere(organizationId, inArray(cadModels.documentId, [...documentIds]))
 
 /** Everything kept of one model but the model itself: its states, the elements no other model names, and which file was its. */
 export async function forgetStates(place: ModelPlace): Promise<number> {

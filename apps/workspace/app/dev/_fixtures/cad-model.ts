@@ -1,4 +1,4 @@
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import type { CadSharedModelView, ModelCopyStanding } from '@/lib/cad/states/state-wire'
 import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
 
 export const PROJECT_ID = '3f6b1c1e-5a0e-4a44-9a51-0d6f2f1f7a01'
@@ -25,15 +25,21 @@ export const device = (over: Partial<CadDeviceView> = {}): CadDeviceView => ({
 const guids = (count: number): string[] =>
   Array.from({ length: Math.min(count, 50) }, (_, index) => guid(index + 1))
 
+export const standing = (over: Partial<ModelCopyStanding> = {}): ModelCopyStanding => ({
+  newest: { at: ago(4), by: 'Anna Berger' },
+  copying: { kind: 'on', since: ago(60 * 24 * 26) },
+  answers: { kind: 'newest' },
+  ...over,
+})
+
+export const pausedBy = (name: string | null, minutes = 0): ModelCopyStanding['copying'] => ({ kind: 'paused', since: ago(minutes), by: name })
+
 export const sharedModel = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => ({
   id: MODEL_ID,
   name: 'Lindengasse 12, Einreichung',
   documentId: guid(951),
-  sharing: 'on',
-  newest: { at: ago(4), by: 'Anna Berger', message: null },
-  switchedOff: null,
+  standing: standing(),
   current: true,
-  fileShowsNewest: true,
   ...over,
 })
 

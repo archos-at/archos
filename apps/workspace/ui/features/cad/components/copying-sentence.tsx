@@ -4,20 +4,21 @@ import Link from 'next/link'
 import type { JSX } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import type { ModelCopyStanding } from '@/lib/cad/states/state-wire'
 import { formatMomentNamingToday } from '@/lib/format'
+import { useCopyStanding } from '../hooks/use-copy-standing'
 import { OFFICE_COPIES_PATH } from '../lib/office'
 
-/** What the switch beside it does: when copies come and who sees them, or what stays to be seen without it. */
-export function CopyingSentence({ shared }: { shared: CadSharedModelView }): JSX.Element | null {
+/** What the switch beside it does: since when copies come and who sees them, or what stays to be seen without them. */
+export function CopyingSentence({ standing }: { standing: ModelCopyStanding }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { newest, sharing, switchedOff } = shared
-  const since = sharing === 'paused' && switchedOff ? { time: formatMomentNamingToday(switchedOff.at, locale), by: switchedOff.by } : null
+  const { since } = useCopyStanding()(standing)
+  const { newest, copying } = standing
   return (
-    <p className="text-meta text-muted-foreground w-full text-pretty" data-testid="cad-copying-sentence">
-      {since && <span className="text-foreground">{since.by ? t('sharing.offSinceBy', { time: since.time, name: since.by }) : t('sharing.offSince', { time: since.time })} </span>}
-      {sharing === 'on' ? (
+    <p className="text-meta text-muted-foreground w-full text-pretty" data-testid="cad-copying-sentence" data-copying={copying.kind}>
+      {since && <span className="text-foreground">{since} </span>}
+      {copying.kind === 'on' ? (
         t('sharing.whileOn')
       ) : newest ? (
         <>

@@ -30,6 +30,7 @@ import {
 import {
   availableLifecycleGestures,
   canArchiveDocument,
+  decidedOf,
   lifecycleNeedsReader,
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
@@ -349,7 +350,11 @@ export function DocumentRevisions({
         marker={row.current ? t('preview.revision.current') : null}
         badge={
           !row.newest && NOTABLE_ROW_STATES.has(version.state) ? (
-            <DocumentVersionStateBadge versionState={version.state} always className="bg-background" />
+            <DocumentVersionStateBadge
+              subject={file.modelCopy ? { modelCopy: file.modelCopy, decided: decidedOf(version.state) } : { modelCopy: null, versionState: version.state }}
+              always
+              className="bg-background"
+            />
           ) : null
         }
         newest={index === 0}
@@ -552,7 +557,7 @@ export function DocumentRevisions({
         {/* Outside the content, on purpose: this is what the section says when
             it is shut, and it is the reason somebody opens it. */}
         <div className="p-3">
-          <RevisionHeader standing={standing} person={person} headerAct={headerAct} />
+          <RevisionHeader standing={standing} modelCopy={file.modelCopy ?? null} person={person} headerAct={headerAct} />
         </div>
 
         {/* `empty:hidden`: open with nothing to say (no viewer, no suggestion,

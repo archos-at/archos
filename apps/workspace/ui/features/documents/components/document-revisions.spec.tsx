@@ -34,6 +34,29 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
   })
 
+  it('tells a model’s copy by its copying and the version answers read, never by approval', async () => {
+    const modelCopy = {
+      name: 'Haus',
+      standing: {
+        newest: { at: '2026-09-02T08:00:00.000Z', by: 'Anna Berger' },
+        copying: { kind: 'paused', since: '2026-09-03T08:00:00.000Z', by: 'Ben Huber' },
+        answers: { kind: 'earlier', at: '2026-09-01T08:00:00.000Z', by: 'Anna Berger', newer: 'reading' },
+      },
+    } as const
+    renderSection({
+      viewer: reviewer,
+      file: fileFixture({ filename: 'Haus.ifc', modelCopy }),
+      client: clientOf([makeVersion(2, 'published'), makeVersion(1, 'superseded')]),
+    })
+
+    expect(await screen.findByTestId('revision-model-copy')).toHaveTextContent(/^Letzte Fassung: .+, Anna Berger · Kopieren ausgeschaltet .+, Ben Huber$/)
+    expect(screen.getByTestId('revision-answer')).toHaveAttribute('data-answer', 'earlier')
+    expect(screen.getByTestId('revision-answer')).toHaveTextContent(/antwortet aus der Fassung von .+, Anna Berger, bis die neue gelesen ist\./)
+    expect(screen.queryByTestId('document-lifecycle-state')).toBeNull()
+    expect(screen.queryByTestId('document-lifecycle-track')).toBeNull()
+    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
+  })
+
   it('gives a Fassung that went through review its state and the three stages, named, the current one in ink', async () => {
     renderSection({
       viewer: reviewer,

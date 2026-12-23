@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { CadClientProvider, CadConnectionCard } from '@/features/cad'
-import { device, fakeCadClient, connection, INSTALLERS, model, sharedModel, type CadScene } from '../_fixtures/cad'
+import { device, fakeCadClient, connection, INSTALLERS, model, pausedBy, sharedModel, standing, type CadScene } from '../_fixtures/cad'
 import { CadFrame } from '../_fixtures/cad-frame'
 
 const LAPTOP = device({
@@ -20,7 +20,7 @@ const STATES: Record<string, CadScene> = {
   'sharing-asks': { connection: connection({ models: [model({ linkedModelId: null, shares: null })] }) },
   'sharing-paused': {
     connection: { sharesModels: true, installers: INSTALLERS, devices: [device()], models: [model()] },
-    shared: [sharedModel({ sharing: 'paused', current: false })],
+    shared: [sharedModel({ standing: standing({ copying: pausedBy('Anna Berger', 30) }), current: false })],
   },
   trouble: { connection: { sharesModels: true, installers: INSTALLERS, devices: [device({ problems: [{ reason: 'not_answering', message: 'x' }] })], models: [] } },
   none: { connection: { sharesModels: true, installers: INSTALLERS, devices: [], models: [] } },

@@ -941,7 +941,7 @@ describe('a newer version of the model while somebody looks at it', () => {
     const summary = model().summary!
     return { ...summary, storeys: [...summary.storeys, { globalId: null, expressId: 3, name: storey, elevation: 6.4, elementCount: 1 }] }
   }
-  const filed = (by: string) => ({ version: 1, at: new Date().toISOString(), by })
+  const filed = (by: string) => ({ version: 1, at: new Date().toISOString(), by, copied: true })
   const waiting = () => screen.getByTestId('draw-newer').dataset.url
   const tuesdayComes = () => {
     state.models = [model({ extractedAt: 'tuesday', filed: filed('Ben'), summary: summaryWith('Dachgeschoss') })]

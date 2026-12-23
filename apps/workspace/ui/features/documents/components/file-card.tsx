@@ -320,15 +320,7 @@ export const FileCard = memo(function FileCard({
             ) : (
               (documentBadgeState(approvalSubjectOf(file)) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  {(file.versionCount ?? 0) > 1 && (
-                    <DocumentVersionStateBadge
-                      versionState={file.versionState}
-                      versionCount={file.versionCount}
-                      authoredBy={file.authoredBy}
-                      arrivesByItself={Boolean(file.modelCopy)}
-                      isPage={isPageFile(file)}
-                    />
-                  )}
+                  {(file.versionCount ?? 0) > 1 && <DocumentVersionStateBadge subject={approvalSubjectOf(file)} />}
                   <RevisionCount file={file} />
                 </div>
               )

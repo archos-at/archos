@@ -7,7 +7,6 @@ import type { CadModel } from '@/lib/db/schema/cad'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { internalRead } from '@/lib/documents/document-reader'
 import { findDocumentInOrg } from '@/lib/documents/repository'
-import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { personOf } from '../ask'
 import { requireCadProject } from '../connection-service'
@@ -16,7 +15,8 @@ import { documentOf, nameInProject } from './model-document'
 import { compareStates } from './state-compare'
 import { findModel, findModelOfDocument, findStates, forgetStates, listModels, listStates, newestState, setPaused } from './state-repository'
 import { placeOf } from './state-service'
-import { sharingOf, type CadSharedModelView, type CadStateView } from './state-wire'
+import { withStandings } from './model-standing'
+import type { CadSharedModelView, CadStateView } from './state-wire'
 
 const STATES_LISTED = 100
 
@@ -34,28 +34,22 @@ export async function maySee(session: AuthorizedSession, model: CadModel): Promi
 
 export async function listSharedModels(session: AuthorizedSession, projectId: string): Promise<CadSharedModelView[]> {
   await requireCadProject(session, projectId, 'project:view')
-  const [all, on, live] = await Promise.all([
-    listModels(session.organizationId, [projectId]),
-    modelSharingOn(session.organizationId),
-    listLiveModels(personOf(session), new Date()),
-  ])
+  const [all, live] = await Promise.all([listModels(session.organizationId, [projectId]), listLiveModels(personOf(session), new Date())])
   const seen = await Promise.all(all.map(({ model }) => maySee(session, model)))
   const models = all.filter((_, at) => seen[at])
-  const [people, files] = await Promise.all([
-    resolvePeople(session.organizationId, models.flatMap(({ model, newest }) => [newest?.createdBy ?? [], model.pausedBy ?? []].flat())),
-    Promise.all(models.map(({ model }) => documentOf(model))),
-  ])
-  return models.map(({ model, newest }, at) => {
+  const files = await Promise.all(models.map(({ model }) => documentOf(model)))
+  const standings = await withStandings(
+    session.organizationId,
+    models.map(({ model, newest }, at) => ({ model, newest, file: files[at] ?? null, documentId: files[at]?.id ?? null }))
+  )
+  return standings.map(({ model, newest, file, standing }) => {
     const open = live.find((one) => one.linkedModelId === model.id)?.instance
     return {
       id: model.id,
-      name: nameInProject(model, files[at]),
+      name: nameInProject(model, file),
       documentId: model.documentId,
-      sharing: sharingOf(on, model.pausedAt),
-      newest: newest && { at: newest.createdAt.toISOString(), by: people.get(newest.createdBy)?.name ?? null, message: newest.message },
-      switchedOff: model.pausedAt && { at: model.pausedAt.toISOString(), by: people.get(model.pausedBy ?? '')?.name ?? null },
+      standing,
       current: open?.stateHash && newest ? open.stateHash === newest.contentHash : null,
-      fileShowsNewest: newest !== null && files[at]?.publishedVersionId === newest.versionId,
     }
   })
 }

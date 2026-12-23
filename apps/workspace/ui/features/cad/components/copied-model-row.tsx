@@ -12,7 +12,7 @@ import type { OfficeModelView } from '@/lib/cad/office-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useCopyStand } from '../hooks/use-copy-stand'
+import { useCopyStanding } from '../hooks/use-copy-standing'
 import { problemOf } from '../lib/client'
 import { CopySwitch } from './copy-switch'
 
@@ -31,7 +31,7 @@ export function CopiedModelRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const standOf = useCopyStand()
+  const words = useCopyStanding()(model.standing)
   const [deleting, setDeleting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const { document, project } = model
@@ -57,16 +57,14 @@ export function CopiedModelRow({
       <div className="min-w-56 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{model.name}</p>
         <p className="text-sm [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: project.name })}</p>
-        {model.sharing !== 'on' && (
-          <p className="text-meta text-muted-foreground">{t(model.sharing === 'paused' ? 'sharing.paused' : 'sharing.off')}</p>
-        )}
+        {words.stopped && <p className="text-meta text-muted-foreground">{words.stopped}</p>}
         {model.firstCopyAt && (
           <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatCalendarDate(model.firstCopyAt, locale) })}</p>
         )}
         <p className="text-meta text-muted-foreground">
-          {model.newest && document ? (
+          {model.standing.newest && document ? (
             <>
-              {standOf({ ...model.newest, sharing: model.sharing, switchedOff: null }).version} ·{' '}
+              {words.version} ·{' '}
               <Link
                 href={`/app/projects/${encodeURIComponent(project.id)}/files?doc=${encodeURIComponent(document.id)}`}
                 className="underline underline-offset-4"
@@ -86,10 +84,10 @@ export function CopiedModelRow({
       </div>
       {model.mayDelete && (
         <div className="flex flex-wrap items-center gap-3">
-          {model.sharing !== 'off' && (
+          {model.standing.copying.kind !== 'office-off' && (
             <CopySwitch
               model={model.name}
-              on={model.sharing === 'on'}
+              on={model.standing.copying.kind === 'on'}
               onChange={async (on) => void (await attempt(() => client.pause(project.id, model.id, !on)))}
             />
           )}

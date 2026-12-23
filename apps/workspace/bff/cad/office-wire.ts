@@ -1,3 +1,5 @@
+import type { ModelCopyStanding } from './states/state-wire'
+
 export interface OfficePerson {
   id: string
   name: string
@@ -33,9 +35,8 @@ export interface OfficeModelView {
   project: { id: string; name: string }
   /** When the file the copies are versions of came into the project; null without one. */
   firstCopyAt: string | null
-  sharing: 'on' | 'paused' | 'off'
   document: { id: string; name: string } | null
-  newest: { at: string; by: string | null } | null
+  standing: ModelCopyStanding
   copies: number
   mayDelete: boolean
 }
