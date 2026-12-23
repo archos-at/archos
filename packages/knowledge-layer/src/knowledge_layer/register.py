@@ -103,7 +103,10 @@ def result_budget(top_k: int, max_per_document: int) -> str:
         )
     else:
         diversity = "ranked purely by relevance, with no per-document diversity cap."
-    return f"Returns up to {top_k} passages, as the result header counts them, {diversity}"
+    return (
+        f"Returns up to {top_k} passages, as the result header counts them, {diversity} "
+        "A commentary among the first of them brings the rule it explains, on top of that number."
+    )
 
 
 BACKEND = "llamaindex"

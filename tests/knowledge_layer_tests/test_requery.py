@@ -371,7 +371,7 @@ def _pool(prefix: str, count: int) -> list:
 class TestACommentaryAndItsRule:
     RULE, NOTES = "edition:rl2", "edition:rl2-notes"
 
-    def _hit(self, name: str, edition: str) -> Chunk:
+    def _hit(self, name: str, edition: str, clause: str = "5.1.1") -> Chunk:
         return Chunk(
             chunk_id=name,
             content=name,
@@ -379,7 +379,7 @@ class TestACommentaryAndItsRule:
             file_name=f"{edition}.pdf",
             display_citation=name,
             content_type=ContentType.TEXT,
-            metadata={"knowledge_edition_id": edition, "clause_id": "5.1.1"},
+            metadata={"knowledge_edition_id": edition, "clause_id": clause},
         )
 
     @pytest.fixture
@@ -403,6 +403,16 @@ class TestACommentaryAndItsRule:
 
     async def test_a_search_shows_the_rule_before_the_commentary_it_found(self, stored):
         assert await _search(_config()) == "rule|notes"
+
+    async def test_a_rule_past_its_documents_share_still_stands_before_its_commentary(self, stored):
+        rule, notes = self._hit("rule", self.RULE), self._hit("notes", self.NOTES)
+        stored.answers["Fluchtweg GK4"] = [self._hit("other rule", self.RULE, "7.1"), notes, rule]
+        capped = _config().model_copy(update={"top_k": 2, "max_chunks_per_document": 1})
+        assert await _search(capped) == "other rule|rule|notes"
+
+    async def test_a_search_grouped_by_document_shows_one_hit_of_each(self, stored):
+        await _search(_config(), group_by="document")
+        stored.fetch.assert_not_awaited()
 
     async def test_a_search_narrowed_to_a_kind_of_document_stays_inside_it(self, stored):
         assert await _search(_config(), document_type="permit") == "notes"

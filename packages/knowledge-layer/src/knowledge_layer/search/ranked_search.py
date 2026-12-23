@@ -165,8 +165,6 @@ class RankedSearch:
         merged = self.unread.said_in(merged)
         pool = list(merged.chunks)
         reranked = binding_editions_first(reranked)
-        if not self.narrowed:
-            reranked = await with_explained_rules(self.engine.retriever, reranked)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
         merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
         merged, groups_trailer = await self._answer(merged, pool)
@@ -381,6 +379,8 @@ class RankedSearch:
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         ordered = list(merged.chunks)
+        if not (self.narrowed or self.args.grouping):
+            ordered = await with_explained_rules(self.engine.retriever, ordered)
         tables = await whole_tables(self.engine.retriever, ordered, self.query)
         return merged.model_copy(update={"chunks": in_reading_order(tables)}), groups_trailer
 

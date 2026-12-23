@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 from .binding_edition import CLAUSE_FIELD
-from .binding_edition import binding_editions_first
 from .binding_edition import clause_of
 from .binding_edition import edition_of
 from .binding_edition import explained_editions
@@ -21,7 +20,13 @@ async def with_explained_rules(retriever: Any, chunks: list) -> list:
         return chunks
     lone = _commentary_without_its_rule(chunks)
     fetched = await asyncio.gather(*(_rules(retriever, source, notes) for source, notes in lone.items()))
-    return binding_editions_first([*chunks, *(rule for rules in fetched for rule in rules)])
+    rules = {(edition_of(rule), clause_of(rule)): rule for found in fetched for rule in found}
+    explained = explained_editions()
+    shown = []
+    for chunk in chunks:
+        rule = rules.pop((explained.get(edition_of(chunk)), clause_of(chunk)), None)
+        shown += [chunk] if rule is None else [rule, chunk]
+    return shown
 
 
 def _commentary_without_its_rule(chunks: list) -> dict[tuple[str, str], dict[str, Any]]:
