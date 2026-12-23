@@ -305,6 +305,7 @@ export const cad: typeof en.cad = {
     selected: '{elements} ausgewählt',
     lastChat: 'Letztes Gespräch: {title}',
     otherProject: 'Anderes Projekt',
+    onlyWithYou: 'Geändert wird nur, was Sie bestätigen.',
     short: {
       wall: 'Wände prüfen',
       door: 'Türen prüfen',
@@ -312,8 +313,9 @@ export const cad: typeof en.cad = {
       zone: 'Räume prüfen',
       selection: 'Auswahl prüfen',
       summary: 'Auswahl erklären',
+      show: 'Wände einfärben',
       check: 'Modell prüfen',
-      missing: 'Was fehlt noch?',
+      change: 'Türen nummerieren',
       overview: 'Überblick',
     },
     questions: {
@@ -324,7 +326,8 @@ export const cad: typeof en.cad = {
       selection: 'Welche Vorgaben gelten für die Elemente, die ich in Archicad ausgewählt habe, und erfüllen sie diese?',
       summary: 'Was habe ich in Archicad ausgewählt? Fasse es kurz zusammen: Arten, Anzahl, Geschosse und was auffällt.',
       check: 'Prüfe das geöffnete Modell „{model}“ gegen die Bauvorschriften und zeige mir in Archicad, was nicht passt.',
-      missing: 'Bei welchen Elementen im geöffneten Modell „{model}“ fehlen Angaben, die wir für das Projekt brauchen?',
+      show: 'Zeige mir in Archicad die Wände im geöffneten Modell „{model}“, eingefärbt nach ihrer Dicke.',
+      change: 'Nummeriere die Türen im geöffneten Modell „{model}“ durch.',
       overview: 'Gib mir einen Überblick über das geöffnete Modell „{model}“: Geschosse, Bauteile und was auffällt.',
     },
   },

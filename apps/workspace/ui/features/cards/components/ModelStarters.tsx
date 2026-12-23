@@ -8,9 +8,10 @@ import {
   ClipboardCheck,
   DoorOpen,
   Layers,
-  ListChecks,
+  ListOrdered,
   MessageSquare,
   MousePointer2,
+  PaintBucket,
   SquareDashed,
   TextSearch,
   type LucideIcon,
@@ -33,8 +34,9 @@ const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
   zone: SquareDashed,
   selection: MousePointer2,
   summary: TextSearch,
-  missing: ListChecks,
+  show: PaintBucket,
   check: ClipboardCheck,
+  change: ListOrdered,
   overview: Layers,
 }
 
@@ -101,6 +103,7 @@ export function ModelStarters({
           )
         })}
       </div>
+      <p className="text-muted-foreground text-center text-xs text-balance">{t('starters.onlyWithYou')}</p>
     </div>
   )
 }

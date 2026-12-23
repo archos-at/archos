@@ -1,6 +1,6 @@
 import type { CadSelection } from '@/lib/cad/wire'
 
-export const MODEL_QUESTIONS = ['wall', 'door', 'window', 'zone', 'selection', 'summary', 'missing', 'check', 'overview'] as const
+export const MODEL_QUESTIONS = ['wall', 'door', 'window', 'zone', 'selection', 'summary', 'show', 'check', 'change', 'overview'] as const
 export type ModelQuestion = (typeof MODEL_QUESTIONS)[number]
 
 /** Above this a question about every single element runs long, so a summary is offered in its place. */
@@ -16,7 +16,7 @@ export function selectedType(selection: CadSelection | null): string | null {
 
 export function questionsFor(selection: CadSelection | null): ModelQuestion[] {
   const count = selection?.count ?? 0
-  if (count === 0) return ['check', 'missing', 'overview']
+  if (count === 0) return ['show', 'check', 'change']
   if (count > MANY_SELECTED) return ['summary', 'check', 'overview']
   const type = selectedType(selection)
   return [(type && Object.hasOwn(OF_TYPE, type) && OF_TYPE[type]) || 'selection', 'summary', 'check']

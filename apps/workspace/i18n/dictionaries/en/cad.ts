@@ -292,6 +292,7 @@ export const cad = {
     selected: '{elements} selected',
     lastChat: 'Last chat: {title}',
     otherProject: 'Another project',
+    onlyWithYou: 'Only what you confirm is changed.',
     short: {
       wall: 'Check walls',
       door: 'Check doors',
@@ -299,8 +300,9 @@ export const cad = {
       zone: 'Check rooms',
       selection: 'Check selection',
       summary: 'Explain selection',
+      show: 'Colour walls',
       check: 'Check model',
-      missing: 'What is missing?',
+      change: 'Number doors',
       overview: 'Overview',
     },
     questions: {
@@ -311,7 +313,8 @@ export const cad = {
       selection: 'Which requirements apply to the elements I selected in Archicad, and do they meet them?',
       summary: 'What have I selected in Archicad? Sum it up briefly: kinds, numbers, stories and anything that stands out.',
       check: 'Check the open model “{model}” against the building rules and show me in Archicad what does not fit.',
-      missing: 'Which elements in the open model “{model}” lack information we need for the project?',
+      show: 'Show me the walls of the open model “{model}” in Archicad, coloured by their thickness.',
+      change: 'Number the doors in the open model “{model}”.',
       overview: 'Give me an overview of the open model “{model}”: stories, elements and anything that stands out.',
     },
   },

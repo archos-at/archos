@@ -18,6 +18,12 @@ test('one press asks about the open model, by its name', () => {
   expect(send.mock.calls[0][0]).toContain('Lindengasse')
 })
 
+test('starts with one thing to see, one to check and one to change, and says who decides', () => {
+  render(<ModelStarters model={{ projectName: 'Lindengasse', selection: null }} />)
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Colour walls', 'Check model', 'Number doors'])
+  expect(screen.getByText('Only what you confirm is changed.')).toBeTruthy()
+})
+
 test('says what is selected and starts with it', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: { count: 4, guids: [], types: { Wall: 4 } } }} />)
   expect(screen.getByTestId('model-starters').textContent).toMatch(/4 walls/i)

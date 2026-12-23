@@ -218,7 +218,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </WelcomeFace>
       </div>
 
-      <SetupResumeCard projectId={projectId} />
+      {!inside && <SetupResumeCard projectId={projectId} />}
       {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
       <div
         aria-hidden
