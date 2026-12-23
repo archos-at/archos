@@ -4,12 +4,13 @@ import { recordAuditEvent, SYSTEM_ACTORS, type AuditActor } from '@/lib/audit/se
 import { membershipNow } from '@/lib/auth/pinned-session'
 import { inPool } from '@/lib/utils/in-pool'
 import { removeDeviceWithCalls } from './call-repository'
-import { dropCodes, listDevices, ownersOfDevices } from './device-repository'
+import type { CadDevice } from '@/lib/db/schema/cad'
+import { dropCodes, listDevices, liveSince, ownersOfDevices } from './device-repository'
 import { tellPerson, wakeDevice, type CadOwner } from './live'
 import { finishRelease } from './sweep'
 
-/** `person`: in their settings. `machine`: from the program itself. `office`: by whoever manages its people. `left`: the person is no member any more. */
-export type EndedBecause = 'person' | 'machine' | 'office' | 'left'
+/** `person`: in their settings. `machine`: from the program itself. `again`: it was connected anew. `office`: by whoever manages its people. `left`: the person is no member any more. */
+export type EndedBecause = 'person' | 'machine' | 'again' | 'office' | 'left'
 
 export interface Ending {
   because: EndedBecause
@@ -19,7 +20,7 @@ export interface Ending {
 
 /** Its credential, what still waits for it and what it holds go together. Except from the machine itself, so does a code not used yet: it would let it back in. */
 export async function endDevice(owner: CadOwner, deviceId: string, { because, actor, request }: Ending): Promise<void> {
-  if (because !== 'machine') await dropCodes(owner)
+  if (because !== 'machine' && because !== 'again') await dropCodes(owner)
   const released = await removeDeviceWithCalls(owner, deviceId, new Date())
   if (!released) throw new NotFoundError()
   await wakeDevice(deviceId)
@@ -35,6 +36,16 @@ export async function endDevice(owner: CadOwner, deviceId: string, { because, ac
     metadata: { because, personId: owner.userId, name: device.name ?? '', platform: device.platform ?? '' },
     request,
   })
+}
+
+const sameMachine = (one: CadDevice, other: CadDevice): boolean =>
+  one.name === other.name && one.platform === other.platform && (one.model === other.model || one.model === null || other.model === null)
+
+export async function endEarlierConnections(device: CadDevice, now: Date): Promise<void> {
+  const owner = { organizationId: device.organizationId, userId: device.userId }
+  const stillReports = (one: CadDevice): boolean => one.lastSeenAt !== null && one.lastSeenAt > liveSince(now)
+  const earlier = (await listDevices(owner)).filter((one) => one.id !== device.id && sameMachine(one, device) && !stillReports(one))
+  for (const { id } of earlier) await endDevice(owner, id, { because: 'again', actor: { userId: device.userId } })
 }
 
 async function endDevicesOfLeaver(owner: CadOwner): Promise<void> {

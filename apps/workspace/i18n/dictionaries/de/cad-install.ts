@@ -50,7 +50,7 @@ export const cadInstall: typeof en = {
       computer: {
         name: 'Auf den Rechnern im Büro',
         stays: 'Die Archicad-Datei bleibt hier.',
-        changes: '{productName} fragt die Person davor, bevor es sie ändert. Nur wer „Machen und berichten“ wählt, bekommt Sicheres ohne Nachfrage erledigt. Das schalten Sie in den Einstellungen für alle ab.',
+        changes: '{productName} fragt die Person davor, bevor es sie ändert. Nur wer „Machen und berichten“ wählt, bekommt Sicheres ohne Nachfrage erledigt. Das schalten Sie in den Einstellungen für alle ab. Jede Änderung lässt sich in Archicad rückgängig machen.',
       },
       workspace: {
         name: 'Bei {productName}, in {place}',
@@ -82,7 +82,7 @@ export const cadInstall: typeof en = {
     },
     its: {
       title: 'Das macht Ihre IT',
-      install: 'Die Datei auf jedem Rechner einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein.',
+      install: 'Die Datei auf jedem Rechner mit Archicad 25 bis 30 einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein.',
       tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose, quelloffene Erweiterung von Enzyme APD. Über sie spricht {productName} mit Archicad.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },

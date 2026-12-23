@@ -187,6 +187,23 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await reading
   })
 
+  it('puts a computer that was installed anew in the place of its earlier connection, and leaves every other one', async () => {
+    const seenLongAgo = async (id: string) =>
+      execute(BEN, sql`UPDATE cad_devices SET last_seen_at = now() - interval '1 hour' WHERE id = ${id}`)
+    const [before, stillOn, elsewhere, colleague] = [await machineOf(BEN), await machineOf(BEN), await machineOf(BEN), await machineOf(CLEO)]
+    await seenLongAgo(before.id)
+    await seenLongAgo(elsewhere.id)
+    await execute(BEN, sql`UPDATE cad_devices SET name = 'NB-0417' WHERE id = ${elsewhere.id}`)
+    await execute(CLEO, sql`UPDATE cad_devices SET last_seen_at = now() - interval '1 hour'`)
+    const anew = await machineOf(BEN)
+    const { computers } = await office.listOfficeComputers(ANNA)
+    expect(computers.map(({ id }) => id).sort()).toEqual([stillOn.id, elsewhere.id, colleague.id, anew.id].sort())
+    await expect(before.sync()).rejects.toMatchObject({ status: 401 })
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'cad.device.ended', targetId: before.id, metadata: expect.objectContaining({ because: 'again' }) })
+    )
+  })
+
   it('lets the computer back in only with a code its person makes afterwards', async () => {
     const stolen = await machineOf(BEN)
     const { code: madeBefore } = await connection.createCode(BEN)

@@ -11,6 +11,7 @@ import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useLiveResource } from '../hooks/use-live-resource'
@@ -57,7 +58,7 @@ export function OfficeCopiesCard({
   }
 
   return (
-    <Card id={COPIES_ANCHOR} data-testid="office-copies" className="scroll-mt-6">
+    <Card ref={useArrival(COPIES_ANCHOR)} id={COPIES_ANCHOR} data-testid="office-copies" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Box className="text-muted-foreground size-4" aria-hidden />
