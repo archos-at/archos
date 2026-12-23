@@ -1,0 +1,128 @@
+---
+/**
+ * The three houses three AIs built from one order, drawn over each other: black where they agree,
+ * red where they differ. Three radio buttons choose what the AIs worked with; the switch is CSS,
+ * so it needs no script. Data: src/data/houses.
+ */
+import copy from '../../i18n/figures/three-houses';
+import type { Locale } from '../../i18n/paths';
+import { compare } from '../../lib/house-differences';
+import { DRAWN_STEPS, firstOrder } from '../../lib/houses';
+import { sheet } from '../../lib/plan-sheet';
+
+interface Props {
+  locale: Locale;
+}
+
+const { plan: c } = copy[Astro.props.locale];
+const drawn = DRAWN_STEPS.map((step) => {
+  const houses = firstOrder[step];
+  const { elements, differences } = compare(houses.map(({ elements }) => elements));
+  const apart = new Set(differences.map(({ id }) => id));
+  return {
+    value: step,
+    label: c.steps[step],
+    drawing: c.drawings[step],
+    count: differences.length,
+    counted: c.counted.replace('{elements}', String(elements)),
+    plans: c.storeys.map((_, i) => sheet(houses.map(({ storeys }) => storeys[i]), apart, i === 0)),
+    apart,
+  };
+});
+const roomName = (name: string) => c.rooms[name] ?? name;
+---
+
+<div class="sheet-room">
+  <fieldset class="sheet">
+    <legend class="sheet-hidden">{c.question}</legend>
+    <div class="sheet-switch">
+      {drawn.map(({ value, label }, i) => (
+        <label class="sheet-choice">
+          <input class="sheet-hidden" type="radio" name="sheet-version" value={value} checked={i === 0} />
+          <span>{label}</span>
+        </label>
+      ))}
+    </div>
+    <div class="sheet-count">
+      {drawn.map(({ value, count, counted }) => (
+        <p data-version={value}><span class="sheet-number">{count}</span> <span class="sheet-counted">{counted}</span></p>
+      ))}
+    </div>
+    <div class="sheet-plans">
+      {c.storeys.map((storey, i) => (
+        <div>
+          <div class="sheet-paper">
+            {[...drawn].reverse().map(({ value, drawing, plans, apart }) => {
+              const plan = plans[i];
+              return (
+                <svg viewBox="-0.1 -0.1 13.4 9.2" role="img" aria-label={`${storey}. ${drawing}`} data-version={value}>
+                  <path class="plan-paper" d="M-0.1 -0.1H13.3V9.1H-0.1Z" />
+                  <path class="plan-wall" d={plan.walls} />
+                  <path class="plan-wall plan-apart" d={plan.wallsApart} />
+                  <path class="plan-paper" d={plan.openings} />
+                  <path class="plan-line" d={plan.lines} />
+                  <path class="plan-line plan-apart" d={plan.linesApart} />
+                  {plan.labels.map(({ id, names, x, y }) => (
+                    <text class:list={['plan-label', apart.has(id) && 'plan-apart']} x={x} y={y}>{names.map(roomName).join(' / ')}</text>
+                  ))}
+                </svg>
+              );
+            })}
+          </div>
+          <p class="sheet-storey">{storey}</p>
+        </div>
+      ))}
+    </div>
+    <p class="sheet-legend"><span>{c.layered}</span> <span>{c.same}</span> <span class="sheet-legend-apart">{c.different}</span></p>
+  </fieldset>
+</div>
+
+<style>
+  .sheet-room { container-type: inline-size; }
+  .sheet { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-16); align-items: end; }
+  .sheet-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .sheet-switch { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+  .sheet-switch label { font: var(--text-heading-2); font-size: min(1em, 7.6cqi); position: relative; padding-block: var(--space-2); cursor: pointer; color: var(--line-strong); transition: color var(--duration-quick) var(--ease-settle); }
+  .sheet-switch label:has(:checked) { color: var(--ink); }
+  .sheet-switch span { background: linear-gradient(currentColor 0 0) 0 100% / 0 var(--stroke-strong) no-repeat; padding-bottom: var(--space-1); }
+  .sheet-switch :checked + span { background-size: 100% var(--stroke-strong); }
+  .sheet-switch :focus-visible + span { outline: none; box-shadow: var(--focus-ring); }
+
+  .sheet-count, .sheet-paper { display: grid; }
+  .sheet-count > *, .sheet-paper > * { grid-area: 1 / 1; }
+  .sheet-count p { margin: 0; display: flex; align-items: baseline; gap: var(--space-4); }
+  .sheet-number { font: var(--text-display-xl); font-variant-numeric: tabular-nums; }
+  .sheet-counted { font: var(--text-body); max-width: 20ch; text-wrap: balance; }
+
+  .sheet-plans { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-12); }
+  .sheet-storey { margin: var(--space-4) 0 0; font: var(--text-small); color: var(--ink-muted); }
+  .sheet-paper svg { display: block; width: 100%; height: auto; }
+  .plan-paper { fill: var(--surface); }
+  .plan-wall { fill: var(--ink); }
+  .plan-line { fill: none; stroke: var(--ink); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+  .plan-label { fill: var(--ink-muted); font-size: 0.48px; letter-spacing: 0; text-anchor: middle; dominant-baseline: middle; }
+  .plan-wall.plan-apart, .plan-label.plan-apart { fill: var(--markup); }
+  .plan-line.plan-apart { stroke: var(--markup); stroke-width: 2; }
+
+  .sheet-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); margin: 0; font: var(--text-small); }
+  .sheet-legend-apart { color: var(--markup); }
+
+  [data-version] { transition: opacity var(--duration-base) var(--ease-settle), visibility 0s; }
+  .sheet-paper [data-version='checked'] { transition: none; }
+  .sheet:has([value='knowledge']:checked) [data-version='order'],
+  .sheet:has([value='checked']:checked) [data-version='order'],
+  .sheet:has([value='checked']:checked) [data-version='knowledge'],
+  .sheet:has([value='order']:checked) .sheet-count :not([data-version='order'])[data-version],
+  .sheet:has([value='knowledge']:checked) .sheet-count [data-version='checked'] { opacity: 0; visibility: hidden; transition-delay: 0s, var(--duration-base); }
+
+  @container (min-width: 680px) {
+    .sheet { grid-template-columns: minmax(0, 1fr) auto; }
+    .sheet-switch { column-gap: var(--space-8); }
+    .sheet-switch label { font: var(--text-heading-1); }
+    .sheet-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .plan-label { font-size: 0.36px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-version], .sheet-switch label { transition: none; }
+  }
+</style>

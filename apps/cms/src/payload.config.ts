@@ -33,6 +33,8 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     meta: { titleSuffix: ' · CMS' },
+    dateFormat: 'dd.MM.yyyy HH:mm',
+    components: { header: ['/components/test-copy#TestCopy'] },
     importMap: { baseDir: dirname },
     livePreview: {
       breakpoints: [

@@ -5,7 +5,3 @@
 .flow-stopped { stroke: var(--markup); stroke-width: 2; }
 .flow-gate { stroke-width: 3; }
 .flow-end { fill: var(--markup); }
-
-.plan-apart { fill: var(--markup); }
-.plan-line { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
-.plan-line-apart { stroke: var(--markup); stroke-width: 2.4; }

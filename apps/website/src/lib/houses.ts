@@ -1,4 +1,3 @@
-import type { House } from '../components/HouseSheet.astro'
 import a from '../data/houses/a.json'
 import aChecked from '../data/houses/a-checked.json'
 import aFirstCheck from '../data/houses/a-first-check.json'
@@ -15,6 +14,14 @@ import cFirstCheck from '../data/houses/c-first-check.json'
 import cOffice from '../data/houses/c-office.json'
 import cSecond from '../data/houses/c-second.json'
 import cSecondOffice from '../data/houses/c-second-office.json'
+import type { Elements } from './house-differences'
+import type { Storey } from './plan-sheet'
+
+export interface House {
+  findings: number
+  storeys: Storey[]
+  elements: Elements
+}
 
 const built = (...houses: unknown[]): House[] => houses as House[]
 
@@ -28,5 +35,3 @@ export const secondOrder = { order: built(bSecond, cSecond), knowledge: built(bS
 
 export const STEPS = ['order', 'knowledge', 'firstCheck', 'checked'] as const
 export const DRAWN_STEPS = ['order', 'knowledge', 'checked'] as const
-
-export const EXPERIMENT_FILES = '/media/ten-sentences-three-houses.zip'

@@ -43,6 +43,7 @@ CURRENT_NAME_ALLOWED = re.compile(
             r"^(packages/document-design(/test/snapshots)?|apps/workspace/shared/document-design)/default/(design\.json|manifest\.json|build/office-theme\.xml)$",
             r"^packages/brand/",
             r"^apps/website/src/content/",
+            r"^apps/cms/src/seed/blog-posts\.json$",  # generated from the posts above
             r"^releasenotes/",
             r"^(README|VISION|CONTEXT|CONTRIBUTING|AGENTS|CLAUDE)\.md$",
             r"^docs/user-guides/",

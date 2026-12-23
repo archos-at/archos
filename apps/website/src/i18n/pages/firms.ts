@@ -29,7 +29,6 @@ const de = {
   meaning: {
     title: 'Was ist ein Company Brain?',
     text: 'Ein Company Brain ist das gemeinsame Gedächtnis eines Büros, mit dem eine KI arbeiten kann. Es entsteht aus der Arbeit an den Projekten, aus Plänen, Modellen, Protokollen, E-Mails und Entscheidungen, und gehört dem ganzen Team.',
-    experiment: 'Was eine Seite Bürowissen ausmacht',
     items: [
       { key: 'Büroserver', value: 'Findet, was jemand am Dateinamen erkennt.' },
       { key: 'Wiki', value: 'Stimmt, solange es jemand pflegt.' },
@@ -119,7 +118,6 @@ const en: typeof de = {
   meaning: {
     title: 'What is a company brain?',
     text: 'A company brain is the shared memory of a firm that an AI can work with. It grows out of the work on projects, from plans, models, minutes, emails and decisions, and belongs to the whole team.',
-    experiment: 'What one page of office knowledge changes',
     items: [
       { key: 'File server', value: 'Finds what someone recognises by its file name.' },
       { key: 'Wiki', value: 'Is right as long as someone maintains it.' },

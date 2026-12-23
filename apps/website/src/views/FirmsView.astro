@@ -48,9 +48,7 @@ const post = locale === 'de' ? '/blog/ki-im-architekturbuero/' : '/en/blog/ai-in
   </section>
 
   <section class="ui-container page-section">
-    <SectionIntro layout="split" title={c.meaning.title} lead={c.meaning.text}>
-      <TextLink href={localePath('threeHouses', locale)} arrow>{c.meaning.experiment}</TextLink>
-    </SectionIntro>
+    <SectionIntro layout="split" title={c.meaning.title} lead={c.meaning.text} />
     <MemoryKinds class="page-gap" items={c.meaning.items} />
   </section>
 

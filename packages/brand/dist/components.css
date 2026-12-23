@@ -217,11 +217,11 @@ a.ui-wordmark:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-quote-credit a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 1023px) { .ui-quote-wrap { grid-template-columns: 1fr; } .ui-quote-portrait { max-width: var(--portrait-width); } .ui-quote-wrap--wide .ui-quote-portrait { max-width: none; } }
 
-/* Callout: a note set off from running text (a remark, a caveat), on the sunken surface; important adds the strong rule */
-.ui-callout { margin: var(--space-6) 0 0; padding: var(--space-4) var(--space-6); background: var(--surface-sunken); color: var(--ink); }
-.ui-callout--important { border-left: var(--stroke-strong) solid var(--line-strong); }
-.ui-callout-title { margin: 0; font: var(--text-body); font-weight: 600; }
-.ui-callout-text { margin: 0; font: var(--text-body); }
+/* Callout: a note set off from running text (a remark, a caveat), on the sunken surface; important turns the pair of ink and paper around */
+.ui-callout { padding: var(--space-6); background: var(--surface-sunken); color: var(--ink); }
+.ui-callout--important { background: var(--ink); color: var(--on-ink); }
+.ui-callout-title { margin: 0; font: var(--text-heading-3); }
+.ui-callout-text { margin: 0; font: var(--text-body); text-wrap: pretty; }
 .ui-callout-title + .ui-callout-text { margin-top: var(--space-2); }
 
 /* Footer: dark; brand, columns, funding note, legal */

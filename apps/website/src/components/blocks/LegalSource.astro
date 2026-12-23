@@ -17,33 +17,34 @@ interface Props extends LegalSourceBlock {
 
 const { locale, title, section, version, issuer, excerpt, excerptLang, url, class: className } = Astro.props;
 const ui = t(locale);
-const kicker = [ui.sourceKinds.building_law, issuer].filter(Boolean).join(' · ');
-const meta = [section, version].filter(Boolean).join(' · ');
 const host = url ? new URL(url).hostname.replace(/^www\./, '') : undefined;
 ---
 
-<figure class:list={['ui-block ui-legal', className]}>
-  <figcaption>
-    <p class="ui-legal-kind">{kicker}</p>
-    <p class="ui-legal-title">{title}</p>
-    {meta && <p class="ui-legal-meta">{meta}</p>}
-  </figcaption>
-  {
-    excerpt && (
-      <blockquote class="ui-legal-excerpt" cite={url} lang={excerptLang !== locale ? excerptLang : undefined}>
-        <p>{excerpt}</p>
-      </blockquote>
-    )
-  }
-  {
-    url && (
-      <p class="ui-legal-link">
-        <a class="ui-link" href={url}>
-          {ui.blockSourceLink}
-          <span class="ui-visually-hidden">: {title}{section && `, ${section}`}</span>
-        </a>
-        <span class="ui-legal-host">{host}</span>
-      </p>
-    )
-  }
+<figure class:list={['ui-block ui-sheet ui-legal', className]}>
+  <div class="ui-sheet-row">
+    <figcaption>
+      <p class="ui-sheet-name">{title}{section && <><br />{section}</>}</p>
+      {version && <p class="ui-sheet-note">{version}</p>}
+      {issuer && <p class="ui-sheet-note">{issuer}</p>}
+    </figcaption>
+    <div class="ui-sheet-content">
+      {
+        excerpt && (
+          <blockquote class="ui-legal-excerpt" cite={url} lang={excerptLang !== locale ? excerptLang : undefined}>
+            <p>{excerpt}</p>
+          </blockquote>
+        )
+      }
+      {
+        url && (
+          <p class="ui-legal-link">
+            <a class="ui-link" href={url}>
+              {ui.blockSourceLink}<span class="ui-visually-hidden">: {title}{section && `, ${section}`}</span>
+            </a>
+            {host}
+          </p>
+        )
+      }
+    </div>
+  </div>
 </figure>
