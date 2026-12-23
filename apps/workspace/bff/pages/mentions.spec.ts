@@ -129,6 +129,11 @@ describe('who a settled page tells that it names them', () => {
     expect(told()).toEqual(['user_anna', 'user_jakob'])
   })
 
+  it('tells nobody when the writer names only themself, as present or for a task', async () => {
+    expect(await settle(`Anwesend: ${WRITER}\n\n- [ ] ${WRITER} misst nach`)).toEqual({ settled: true })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+  })
+
   it('leaves out the writer and whoever may not open the page', async () => {
     await settle(`${WRITER}, ${OUTSIDER}, ${ANNA}`)
     expect(mayOpenDocument).toHaveBeenCalledWith({ organizationId: 'org-1' }, page, ['user_outside', 'user_anna'])

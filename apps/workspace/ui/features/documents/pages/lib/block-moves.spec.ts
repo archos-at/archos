@@ -245,7 +245,7 @@ describe('the keys inside a block', () => {
 })
 
 describe('the block menu', () => {
-  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickDocument: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
+  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickFromList: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
   const choose = (markdown: string, id: Parameters<typeof runBlock>[0]): string => {
     const page = open(markdown)
     const end = page.state.doc.content.size - 1

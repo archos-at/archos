@@ -27,7 +27,7 @@ describe('the icon of a page', () => {
     const onChange = show('🏠')
     await userEvent.click(screen.getByRole('button', { name: 'Symbol ändern' }))
     await userEvent.keyboard('{ArrowDown}')
-    const first = screen.getByRole('button', { name: 'Haus Einfamilienhaus Wohnen' })
+    const first = screen.getByRole('button', { name: /^Haus Dach/ })
     expect(document.activeElement).toBe(first)
     expect(screen.getByRole('group', { name: 'Symbol ändern' }).querySelectorAll('[tabindex="0"]')).toHaveLength(1)
     await userEvent.keyboard('{Enter}')

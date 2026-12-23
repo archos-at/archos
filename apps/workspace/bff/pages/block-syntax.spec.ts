@@ -44,6 +44,12 @@ describe('the block syntax an agent is taught', () => {
     expect(blocksOf(markdown).map((block) => block.type)).toEqual([type])
   })
 
+  it('says how a table sets its column widths', () => {
+    expect(ordinary).toContain('100 characters long together, their lengths are its column widths')
+    const [table] = blocksOf(`| a | b |\n| ${'-'.repeat(70)} | ${'-'.repeat(29)}: |\n| 1 | 2 |`)
+    expect(table?.content?.[0]?.content?.map(({ attrs }) => attrs?.colwidth)).toEqual([[70], [30]])
+  })
+
   it('promises formulas in a line and diagrams, which a page draws from their source', () => {
     expect(ordinary).toContain('$a^2$')
     expect(blocksOf('Fläche $a^2$')[0]?.content?.map(({ type }) => type)).toContain('inlineMath')

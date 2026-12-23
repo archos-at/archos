@@ -6,6 +6,9 @@ import Image from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
+import { widthsOf } from './table-moves'
+import { PageTableView } from './table-view'
+import { percentOf } from './table-widths'
 
 const DATA = 'data-page-element'
 
@@ -72,7 +75,13 @@ export const PageCodeBlock = CodeBlock.extend({
     return { ...this.parent?.(), meta: { default: null, rendered: false } }
   },
 })
-export const PageTable = Table.configure({ resizable: false, allowTableNodeSelection: true })
+export const PageTable = Table.extend({
+  renderHTML({ node, HTMLAttributes }) {
+    const widths = widthsOf(node)
+    const columns = widths ? [['colgroup', ...percentOf(widths).map((width) => ['col', { style: `width: ${width}` }])]] : []
+    return ['table', HTMLAttributes, ...columns, ['tbody', 0]]
+  },
+}).configure({ resizable: false, allowTableNodeSelection: true, View: PageTableView })
 export const PageTableHeader = TableHeader.extend(ONE_LINE)
 export const PageTableCell = TableCell.extend(ONE_LINE)
 export const PageImage = Image.configure({ inline: false, allowBase64: false })

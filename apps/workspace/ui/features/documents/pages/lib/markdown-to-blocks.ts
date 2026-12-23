@@ -17,6 +17,7 @@ import {
   isRenderedFence,
 } from './page-elements'
 import { plainTextOf } from './page-syntax'
+import { widthsWritten } from './table-widths'
 
 type Mark = NonNullable<JSONContent['marks']>[number]
 type Blocks = readonly (RootContent | BlockContent | DefinitionContent)[]
@@ -151,13 +152,14 @@ function list(node: List, reading: Reading): JSONContent {
 
 function table(node: Table, reading: Reading): JSONContent {
   const width = Math.max(...node.children.map(({ children }) => children.length))
+  const widths = widthsWritten(rawOf(node, reading))
   return {
     type: 'table',
     content: node.children.map((row, at) => ({
       type: 'tableRow',
       content: Array.from({ length: width }, (_, column) => ({
         type: at === 0 ? 'tableHeader' : 'tableCell',
-        attrs: { align: node.align?.[column] ?? null },
+        attrs: { align: node.align?.[column] ?? null, ...(widths?.[column] ? { colwidth: [widths[column]] } : {}) },
         content: [withContent('paragraph', inline(row.children[column]?.children ?? [], reading))],
       })),
     })),

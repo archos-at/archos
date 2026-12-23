@@ -1,4 +1,4 @@
-export const PAGE_BLOCK_SYNTAX = `Markdown: headings, lists, \`- [ ]\` tasks, tables, quotes, code, \`---\`, $a^2$ and \`\`\`mermaid. Also, each on lines of its own:
+export const PAGE_BLOCK_SYNTAX = `Markdown: headings, lists, \`- [ ]\` tasks, tables, quotes, code, \`---\`, $a^2$ and \`\`\`mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:
 :::callout{tone="note|tip|warning|important"}
 text
 :::

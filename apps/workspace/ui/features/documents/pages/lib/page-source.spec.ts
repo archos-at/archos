@@ -1,6 +1,7 @@
 import { getSchema } from '@tiptap/core'
 import { Node as PageNode } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
+import { isDelimiterRow } from '@/lib/text/markdown-table'
 import { PageText, pageContent, readPageSource } from './page-source'
 import { PAGE_SCHEMA } from './page-schema'
 
@@ -28,6 +29,7 @@ const CASES: Record<string, string> = {
   'an empty line kept': 'Oben\n\n\u00a0\n\nUnten',
   lists: '- eins\n- zwei\n  - innen\n\n1. erst\n2. dann',
   'to-dos': '- [ ] offen\n- [x] fertig\n  - [ ] darunter',
+  'a box written out': '- \\[ ]',
   'a quote': '> Zitat\n>\n> zweiter Absatz',
   'a table': '| Bauteil | U-Wert |\n| - | -: |\n| Dach | 0,15 |\n| Wand | 0,20 |',
   code: '```ts title="a"\nconst a = 1\n```',
@@ -70,6 +72,12 @@ describe('a page as blocks', () => {
     expect(text.write(page)).toBe(markdown === '' || markdown.trim() === '' ? '\n' : markdown.endsWith('\n') ? markdown : `${markdown}\n`)
   })
 
+  it('reads a box without words as a task', () => {
+    const { page } = open('- [ ] \n- [x]\n- [ ] Statik\n')
+    expect(page.firstChild?.type.name).toBe('taskList')
+    expect(page.firstChild?.children.map((item) => [item.attrs.checked, item.textContent])).toEqual([[false, ''], [true, ''], [false, 'Statik']])
+  })
+
   it('rewrites only the block that changed', () => {
     const markdown = '* Stern\n* Liste\n\n\n_alt_ Text\n\n<div>roh</div>\n\n[^1]: Fuß\n'
     const { page, text } = open(markdown)
@@ -108,6 +116,61 @@ describe('a table', () => {
       content: [{ type: 'table', content: [row(cell('Bauteil', { colspan: 2 }), cell('U-Wert')), row(cell('Dach', { rowspan: 2 }), cell('innen'), cell('0,15')), row(cell('außen'), cell('0,11'))] }],
     })
     expect(new PageText().write(page).trimEnd().replace(/ +/g, ' ')).toBe('| Bauteil | | U-Wert |\n| - | - | - |\n| Dach | innen | 0,15 |\n| | außen | 0,11 |')
+  })
+})
+
+describe('the column widths of a table', () => {
+  const lines = (...lengths: number[]): string => `| ${lengths.map((length) => '-'.repeat(length)).join(' | ')} |`
+  const widthsIn = (markdown: string): unknown[] => {
+    const widths: unknown[] = []
+    open(markdown).page.descendants(({ type, attrs }) => {
+      if (type.name === 'tableHeader' || type.name === 'tableCell') widths.push(attrs.colwidth)
+    })
+    return widths
+  }
+  const WIDE = `| Bauteil | U-Wert |\n${lines(70, 30)}\n| Dach | 0,15 |`
+
+  it.each([
+    ['on its own', WIDE],
+    ['with aligned columns', `| a | b | c |\n| :${'-'.repeat(48)}: | ${'-'.repeat(29)}: | :${'-'.repeat(19)} |\n| 1 | 2 | 3 |`],
+    ['in a callout', `:::callout{tone="tip"}\n${WIDE}\n:::`],
+    ['in a quote', `> ${WIDE.replaceAll('\n', '\n> ')}`],
+    ['in a list', `- Punkt\n  ${WIDE.replaceAll('\n', '\n  ')}`],
+  ])('come back the way they were saved: %s', (_name, markdown) => {
+    expect(rewritten(markdown).trimEnd()).toBe(markdown)
+    expect(widthsIn(markdown)).not.toContain(null)
+  })
+
+  it('stand in a row every other reader takes for the line under the header', () => {
+    expect(isDelimiterRow(lines(70, 30))).toBe(true)
+    expect(open(WIDE).page.textContent).toBe('BauteilU-WertDach0,15')
+  })
+
+  it.each([
+    ['short marks', lines(3, 3)],
+    ['marks as long as the words', lines(7, 6)],
+    ['one column', lines(100)],
+    ['marks without spaces', `|${'-'.repeat(50)}|${'-'.repeat(50)}|`],
+    ['a column too narrow to hold', lines(98, 2)],
+  ])('are not read out of %s', (_name, row) => {
+    const columns = row.split('|').length - 2
+    const header = `|${' a |'.repeat(columns)}`
+    expect(new Set(widthsIn(`${header}\n${row}\n${header}`))).toEqual(new Set([null]))
+  })
+
+  it('stay under their own columns when cells are joined', () => {
+    const page = schema.nodeFromJSON({
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            { type: 'tableRow', content: [{ type: 'tableHeader', attrs: { colspan: 2, colwidth: [100, 300] }, content: [{ type: 'paragraph' }] }, { type: 'tableHeader', attrs: { colwidth: [100] }, content: [{ type: 'paragraph' }] }] },
+          ],
+        },
+      ],
+    })
+    expect(new PageText().write(page)).toContain(lines(20, 60, 20))
   })
 })
 

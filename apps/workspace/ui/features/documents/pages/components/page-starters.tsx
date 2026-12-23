@@ -21,7 +21,7 @@ export function PageStarters({ editor, projectId, onStart }: { editor: Editor; p
   const isEmpty = useEditorState({ editor, selector: ({ editor: { isEmpty: empty } }) => empty })
   if (!isEmpty) return null
   const start = (starter: PageStarter): void => {
-    startWith(editor, t(`starters.${starter}.text`))
+    startWith(editor, t(`starters.${starter}.text`), projectId)
     onStart(t(`starters.${starter}.title`, { date: formatDate(new Date().toISOString(), locale) }))
   }
   return (

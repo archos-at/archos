@@ -20,21 +20,21 @@ const type = ({ view, state }: Editor, text: string): void => view.dispatch(stat
 describe('startWith', () => {
   it('waits for the first answer behind its label', () => {
     const page = open()
-    startWith(page, '**Ort:**\n\n## Themen\n\n- \n')
+    startWith(page, '**Ort:**\n\n## Themen\n\n- \n', null)
     type(page, 'Baustelle')
     expect(page.state.doc.firstChild?.textContent).toBe('Ort: Baustelle')
   })
 
   it('waits in the first empty line where nothing carries a label', () => {
     const page = open()
-    startWith(page, '## Themen\n\n- \n')
+    startWith(page, '## Themen\n\n- \n', null)
     type(page, 'Fassade')
     expect(page.state.doc.children.map((block) => block.textContent)).toEqual(['Themen', 'Fassade'])
   })
 
   it('is taken back by one undo', () => {
     const page = open()
-    startWith(page, '## Themen\n\n- \n')
+    startWith(page, '## Themen\n\n- \n', null)
     page.commands.undo()
     expect(page.isEmpty).toBe(true)
   })
@@ -43,10 +43,12 @@ describe('startWith', () => {
     'writes %s with elements a page knows',
     (_name, text) => {
       const page = open()
-      startWith(page, text)
+      startWith(page, text, 'p-1')
       const kinds = new Set<string>()
       page.state.doc.descendants((node) => void kinds.add(node.type.name))
-      expect([...kinds]).not.toContain('rawBlock')
+      expect(kinds.has('openPoints')).toBe(text.includes('::open-points'))
+      expect([...kinds]).not.toContain('source')
+      expect(page.state.doc.textContent).not.toMatch(/\[[ x]?\]|\*\*|##/)
       expect(page.state.doc.childCount).toBeGreaterThan(4)
     },
   )

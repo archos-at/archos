@@ -115,7 +115,7 @@ const AGENT_AFTER = 'Der Rohbau beginnt am **4. Mai**.\n\n- Baustelleneinrichtun
 
 export const PAGE_FIXTURES = {
   full: base,
-  new: { ...base, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
+  new: { ...base, icon: null, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
   agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, baseMarkdown: AGENT_BEFORE, standing: 'agent_edit', links: [], linkedFrom: [] },
   held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linkedFrom: [] },
   read: { ...base, mayEdit: false },
@@ -140,6 +140,10 @@ const answers = (path: string, method: string, current: { page: PageView }, body
   if (/\/thumbnail$/.test(path)) return { url: null }
   if (/\/annotations/.test(path)) return { marks: [], issues: OPEN_ISSUES, nextCursor: null }
   if (/\/api\/search/.test(path)) return searchAnswer(body)
+  if (/\/page\/arrangement$/.test(path)) {
+    current.page = { ...current.page, ...(JSON.parse(body) as Pick<PageView, 'icon'>) }
+    return { page: current.page }
+  }
   if (method === 'PATCH') return { document: {} }
   if (path === '/api/pages') {
     const { title } = JSON.parse(body) as { title: string }

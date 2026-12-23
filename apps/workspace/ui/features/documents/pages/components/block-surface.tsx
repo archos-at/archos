@@ -14,10 +14,12 @@ import { PAGE_TYPOGRAPHY } from '../lib/page-surface'
 
 const { Root, Handle, Add, Grip, Line, Sweep } = createParts(blockSurface, { root: 'div', handle: 'div', add: 'button', grip: 'button', line: 'div', sweep: 'div' })
 
+export type OpenMenuAt = (anchor: HTMLElement, press?: Event) => void
+
 const CONTROL =
   'text-muted-foreground hover:bg-hover hover:text-foreground flex h-6 items-center justify-center rounded-control transition-colors duration-(--motion-quick) [&_svg]:size-4'
 
-export function BlockSurface({ editor, isMenuOpen, onMenu, children }: { editor: Editor; isMenuOpen: boolean; onMenu: (anchor: HTMLElement) => void; children: ReactNode }): JSX.Element {
+export function BlockSurface({ editor, isMenuOpen, onMenu, children }: { editor: Editor; isMenuOpen: boolean; onMenu: OpenMenuAt; children: ReactNode }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const blocks = useMemo(() => surfaceBlocks(editor, { moved: () => t('block.moved'), typography: PAGE_TYPOGRAPHY }), [editor, t])
   return (
@@ -26,9 +28,9 @@ export function BlockSurface({ editor, isMenuOpen, onMenu, children }: { editor:
       blocks={blocks}
       isHeld={isMenuOpen}
       onAdd={(run) => addLineBelow(editor, run.from)}
-      onGrip={(run, grip) => {
+      onGrip={(run, grip, press) => {
         selectBlocks(editor, run)
-        onMenu(grip)
+        onMenu(grip, press)
       }}
     >
       {children}

@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { TextSelection, type EditorState } from '@tiptap/pm/state'
+import { OPEN_POINTS } from './page-elements'
 import { pageContent, readPageSource } from './page-source'
 
 export const PAGE_STARTERS = ['meeting', 'visit', 'decision', 'overview'] as const
@@ -26,9 +27,12 @@ function firstGap({ doc }: Pick<EditorState, 'doc'>): Gap | null {
   return gap
 }
 
+const ANY_OPEN_POINTS = `::${OPEN_POINTS}\n`
+
 /** Fills an empty page with a starter's text, the caret where the first answer goes; one undo takes it back. */
-export function startWith(editor: Editor, markdown: string): void {
-  const page = editor.schema.nodeFromJSON(pageContent(readPageSource(markdown)))
+export function startWith(editor: Editor, markdown: string, projectId: string | null): void {
+  const text = markdown.replace(ANY_OPEN_POINTS, projectId ? `::${OPEN_POINTS}{project="${projectId}"}\n` : '')
+  const page = editor.schema.nodeFromJSON(pageContent(readPageSource(text)))
   const { tr, doc } = editor.state
   tr.replaceWith(0, doc.content.size, page.content)
   const gap = firstGap(tr)

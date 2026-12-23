@@ -2,6 +2,7 @@ import { Extension, InputRule, type Editor } from '@tiptap/core'
 import { Fragment } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { duplicateRun, moveRun, onSelectedRun } from './block-moves'
+import { stepCell } from './table-moves'
 
 const TOGGLE_TYPED = /^\s*>\s$/
 
@@ -50,6 +51,8 @@ export const PageKeys = Extension.create({
     'Mod-Shift-ArrowUp': onRun((editor, run) => moveRun(editor, run, -1)),
     'Mod-Shift-ArrowDown': onRun((editor, run) => moveRun(editor, run, 1)),
     'Mod-d': onRun(duplicateRun),
+    Tab: ({ editor }) => stepCell(editor, 1),
+    'Shift-Tab': ({ editor }) => stepCell(editor, -1),
     Enter: leaveSummary,
     Backspace: unwrapAtStart,
   }),

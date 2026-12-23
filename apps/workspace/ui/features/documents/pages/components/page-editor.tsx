@@ -17,7 +17,7 @@ import type { PageWriting } from '../hooks/use-page-writing'
 import { selectedRun } from '../lib/block-selection'
 import { isFromOthers } from '../lib/edit-origin'
 import { pageClient } from '../lib/page-client'
-import { placeBlocks, type BlockHost } from '../lib/page-blocks'
+import { placeBlocks, type BlockHost, type InsertAs } from '../lib/page-blocks'
 import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
 import { followLink } from '../lib/page-links'
 import { pastedHtml, pastedText } from '../lib/page-paste'
@@ -28,14 +28,15 @@ import type { TitleRestMoves } from '../lib/title-rest'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
 import { isPicture, pictureSource, uploadBesidePage } from '../lib/page-upload'
 import { BlockActions } from './block-actions'
-import { BlockSurface } from './block-surface'
-import { CaretMenu, type InsertAs } from './caret-menu'
+import { BlockSurface, type OpenMenuAt } from './block-surface'
+import { CaretMenu } from './caret-menu'
 import { PhoneBar } from './phone-bar'
 import { CitedPassage } from './cited-passage'
 import { PageThreads } from './page-threads'
 import { PageStarters } from './page-starters'
 import { SelectionToolbar } from './selection-toolbar'
 import { TableControls } from './table-controls'
+import { TableSurface } from './table-surface'
 
 const PICTURES = 'image/png,image/jpeg,image/webp,image/gif'
 const HINTS = { page: 'placeholder', line: 'lineHint', heading: 'headingHint', toggle: 'toggleHint' } as const satisfies Record<PlaceholderKind, string>
@@ -145,7 +146,7 @@ export function PageEditor({
     },
     [editor, page, t]
   )
-  const openMenuAt = useCallback((anchor: HTMLElement) => void blockMenu.open({ anchor }), [blockMenu])
+  const openMenuAt = useCallback<OpenMenuAt>((anchor, event) => void blockMenu.open({ anchor, ...(event ? { event, reason: 'trigger-press' } : {}) }), [blockMenu])
   useEffect(() => {
     latest.current = {
       t,
@@ -171,7 +172,7 @@ export function PageEditor({
   }, [editor, onReady])
 
   const create = useCallback(
-    async (title: string, range: Range, as: 'link' | 'card') => {
+    async (title: string, range: Range, as: InsertAs) => {
       if (!editor) return
       editor.chain().focus().deleteRange(range).run()
       const at = editor.state.selection.from
@@ -212,7 +213,7 @@ export function PageEditor({
         pictureRange.current = { from: range.from, to: range.from }
         pictures.current?.click()
       },
-      pickDocument: (range, as) => {
+      pickFromList: (range, as) => {
         editor?.chain().focus().deleteRange(range).run()
         setInsertAs(as)
         queueMicrotask(() => void caretMenu.open({ trigger: '@' }))
@@ -231,6 +232,7 @@ export function PageEditor({
       {writing.mayEdit && (
         <>
           <PageStarters editor={editor} projectId={page.projectId} onStart={onStart} />
+          <TableSurface editor={editor} />
           <TableControls editor={editor} />
           <PhoneBar editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt} />
           <BlockActions editor={editor} menu={blockMenu} onOpenChange={setIsMenuOpen} />
