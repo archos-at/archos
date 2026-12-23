@@ -10,23 +10,38 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCadClient } from '../hooks/client-context'
 import { useCopyStand } from '../hooks/use-copy-stand'
+import { CopySwitch } from './copy-switch'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 
-/** Said before a model is linked. Only an office known to have switched it off is spared the sentence. */
-export function SharingSentence({ className }: { className?: string }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
+export interface SharingChoiceState {
+  officeCopies: boolean
+  shares: boolean
+  setShares: (shares: boolean) => void
+}
+
+/** Asked before a model is linked: its versions go to the project only on this person's yes. */
+export function useSharingChoice(): SharingChoiceState {
   const client = useCadClient()
-  const [on, setOn] = useState(true)
+  const [offered, setOffered] = useState(true)
+  const [shares, setShares] = useState(true)
   useEffect(() => {
     const left = new AbortController()
-    client.sharingOn(left.signal).then(setOn, () => undefined)
+    client.sharingOn(left.signal).then(setOffered, () => undefined)
     return () => left.abort()
   }, [client])
-  if (!on) return null
+  return { officeCopies: offered, shares: offered && shares, setShares }
+}
+
+export function SharingChoice({ choice, model, className }: { choice: SharingChoiceState; model: string; className?: string }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  if (!choice.officeCopies) return null
   return (
-    <p className={cn('text-muted-foreground text-sm text-pretty', className)} data-testid="cad-sharing-sentence">
-      {t('sharing.sentence')}
-    </p>
+    <div className={cn('flex flex-col gap-1', className)} data-testid="cad-sharing-choice">
+      <CopySwitch model={model} on={choice.shares} onChange={async (on) => choice.setShares(on)} />
+      <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-sharing-sentence">
+        {t(choice.shares ? 'sharing.sentence' : 'sharing.sentenceOff')}
+      </p>
+    </div>
   )
 }
 

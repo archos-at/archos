@@ -16,7 +16,7 @@ import { useOpenModel, type OpenModel } from '../hooks/open-model'
 import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
-import { SameModelChoice, ShareOpenModel, SharingSentence } from './model-sharing'
+import { SameModelChoice, ShareOpenModel, SharingChoice, useSharingChoice } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
@@ -126,7 +126,8 @@ function LinkHere({
   onLinked: () => Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const link = useModelLink(model, onLinked)
+  const sharing = useSharingChoice()
+  const link = useModelLink(model, onLinked, sharing.shares)
   return (
     <>
       {link.question ? (
@@ -143,7 +144,7 @@ function LinkHere({
           {t('notice.linkHere')}
         </BusyButton>
       )}
-      <SharingSentence className="w-full" />
+      {!link.question && <SharingChoice choice={sharing} model={model.projectName || t('connect.untitled')} className="w-full" />}
       {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
     </>
   )

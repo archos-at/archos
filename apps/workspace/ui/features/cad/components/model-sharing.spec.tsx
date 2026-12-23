@@ -40,7 +40,7 @@ const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => (
   fileShowsNewest: true,
   ...over,
 })
-const SENTENCE = /Alle Mitglieder des Projekts können sie öffnen/
+const SENTENCE = /Sehen kann sie nur, wer Zugang zum Projekt hat/
 
 function draw(children: ReactNode, over: Partial<CadClient>) {
   const link = vi.fn<CadClient['link']>(() => Promise.resolve())
@@ -77,6 +77,22 @@ describe('linking a model', () => {
   it('says before the press that the members of the project will see its state', async () => {
     draw(step(), {})
     expect(await screen.findByText(SENTENCE)).toBeInTheDocument()
+  })
+
+  it('links without copying when the person switches that off first', async () => {
+    const link = draw(step(), {})
+    fireEvent.click(await screen.findByRole('switch'))
+    expect(await screen.findByText(/Ins Projekt kommt nichts/)).toBeInTheDocument()
+    await pickProject()
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { shares: false }))
+  })
+
+  it('keeps that no for a renamed file joined to the model the project has', async () => {
+    const link = draw(step(), { models: () => Promise.resolve([shared()]) })
+    fireEvent.click(await screen.findByRole('switch'))
+    await pickProject()
+    fireEvent.click(await screen.findByRole('button', { name: /Ja, es ist „Haus B“/ }))
+    await waitFor(() => expect(link).toHaveBeenCalledExactlyOnceWith('p1', 'k', { sameModelAs: 'm1', shares: false }))
   })
 
   it('does not say so in an office that switched it off', async () => {
