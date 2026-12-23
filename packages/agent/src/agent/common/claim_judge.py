@@ -157,9 +157,10 @@ SYSTEM_PROMPT = (
     "professional knowledge, its reasoning, a description, a next step, a question to the reader, an offer, or "
     "its account of what it read or did. You do not see everything the answer was written from, so a missing "
     "source for such a statement means nothing. The one exception: a statement the evidence plainly "
-    "contradicts, in a passage, a record, a measurement or a reading, is contradicted, with source the label "
-    "that contradicts it. A record ending in '[cut for length]', or a count under records_left_out_for_length, "
-    "means workspace data you were not shown; this never excuses a statement of what a regulation requires. "
+    "contradicts, in a passage, a measurement or a reading, is contradicted, with source the label "
+    "that contradicts it. What the answer tells about a workspace record is never a finding. A record ending in "
+    "'[cut for length]', or a count under records_left_out_for_length, means workspace data you were not shown; "
+    "this never excuses a statement of what a regulation requires. "
     "Never use your own knowledge of the law to decide what a regulation requires.\n\n"
     "findings: at most eight, the most important first; an empty list when there is none. source is the "
     "evidence label the statement was checked against, or 'none'.\n"
@@ -241,14 +242,18 @@ def _absent(value: str) -> bool:
     return value.strip().lower() in _NONE
 
 
-def _settled(finding: _Finding, answer_markers: set[str]) -> bool:
+def _names_a_record(source: str, records: Sequence[str]) -> bool:
+    return any(source.strip().startswith(record.split(" (", 1)[0]) for record in records)
+
+
+def _settled(finding: _Finding, answer_markers: set[str], records: Sequence[str]) -> bool:
     if not finding.statement.strip():
         return False
     if not _absent(finding.citation):
         cited = _markers(finding.citation)
         return bool(cited) and cited <= answer_markers
     if finding.problem == "contradicted":
-        return not _absent(finding.source)
+        return not _absent(finding.source) and not _names_a_record(finding.source, records)
     return not _absent(finding.regulation)
 
 
@@ -283,7 +288,7 @@ def _with_defaults(data: Any) -> Any:
     return data
 
 
-def parse_reply(text: str, answer: str = "") -> Check | None:
+def parse_reply(text: str, answer: str = "", records: Sequence[str] = ()) -> Check | None:
     from agent.common.json_utils import extract_json
 
     try:
@@ -299,7 +304,7 @@ def parse_reply(text: str, answer: str = "") -> Check | None:
             _source(f)[:200],
         )
         for f in reply.findings
-        if f.problem != "backed" and _settled(f, answer_markers)
+        if f.problem != "backed" and _settled(f, answer_markers, records)
     )[:MAX_FINDINGS]
     open_points = tuple(point.strip()[:MAX_OPEN_POINT_CHARS] for point in reply.open_points if point.strip())[
         :MAX_OPEN_POINTS
@@ -328,7 +333,7 @@ def _outcome(response: Any, call: Unavailable, evidence: Evidence) -> Check | Un
     _record_call(finish_reason=finish_reason, output_tokens=output_tokens)
     if not text.strip():
         return replace(call, cause="no_reply", finish_reason=finish_reason, truncated=truncated)
-    check = parse_reply(text, evidence.answer)
+    check = parse_reply(text, evidence.answer, evidence.records)
     if check is None:
         return replace(call, cause="unparseable", finish_reason=finish_reason, truncated=truncated)
     return replace(check, sources_checked=cited_passages_sent(evidence))
