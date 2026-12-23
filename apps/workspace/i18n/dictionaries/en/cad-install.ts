@@ -61,8 +61,10 @@ export const cadInstall = {
       models: {
         name: 'At the provider of the artificial intelligence, also outside the EU',
         asked: 'Every question goes here, with the details it needs from the model and, where needed, a picture of the view.',
-        answeredBy: 'Your questions are currently answered by {model} from {maker}, via OpenRouter.',
-        answeredByModel: 'Your questions are currently answered by {model}, via OpenRouter.',
+        madeBy: 'Your office currently uses AI models from {makers}.',
+        madeByThrough: 'Your office currently uses AI models from {makers}, via OpenRouter.',
+        maker: '{company} ({country})',
+        unnamed: 'No company is on record for {models}.',
         keptNot: 'This is how your office is set: none of it is kept there or used for training.',
         kept: 'With the present settings of your office the provider may keep it.',
         more: 'Settings for this',

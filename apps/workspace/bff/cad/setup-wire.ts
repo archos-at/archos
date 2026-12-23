@@ -1,3 +1,5 @@
+import type { OfficeModels } from '@/lib/model-config/model-makers'
+
 export const CAD_SYSTEMS = ['windows', 'macos'] as const
 export type CadSystem = (typeof CAD_SYSTEMS)[number]
 
@@ -16,7 +18,7 @@ export interface OfficeFacts {
   storedIn: string
   /** Whether the providers of the language models may keep nothing of what they are sent. */
   providersKeepNothing: boolean
-  answeredBy: { model: string; maker: string | null } | null
+  models: OfficeModels | null
 }
 
 export const OFFER_ENDED_KEY = 'cadOfferEndedAt'

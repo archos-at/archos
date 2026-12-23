@@ -11,12 +11,17 @@ const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'set
 const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: null }
 
 let keepsNothing = true
-let answeredBy: OfficeFacts['answeredBy'] = { model: 'Large 5', maker: 'Lab' }
+const TWO_COMPANIES: OfficeFacts['models'] = {
+  makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
+  modelsWithoutMaker: [],
+  throughPlatformProvider: true,
+}
+let models: OfficeFacts['models'] = TWO_COMPANIES
 const card = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-        <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, answeredBy }} />
+        <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, models }} />
       </AppConfigProvider>
     </I18nProvider>
   )
@@ -31,7 +36,7 @@ const clipboard = (writeText: (value: string) => Promise<void>) =>
 
 afterEach(() => {
   keepsNothing = true
-  answeredBy = { model: 'Large 5', maker: 'Lab' }
+  models = TWO_COMPANIES
   cleanup()
 })
 
@@ -100,18 +105,18 @@ describe('what the office sends its IT', () => {
     expect(all()).not.toContain('Trainieren')
   })
 
-  it('names who answers the questions of this very office, and nobody where that is unknown', () => {
+  it('names in plain words the companies whose models this office uses, and the country each is from', () => {
     const provider = () => within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
     card(WINDOWS)
-    expect(provider()).toMatch(/Bild der Ansicht\.Ihre Fragen beantwortet derzeit Large 5 von Lab, über OpenRouter\.So ist Ihr Büro eingestellt/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.So ist Ihr Büro eingestellt/)
     cleanup()
-    answeredBy = { model: 'Plain One', maker: null }
+    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['typesafe/jev-1.13'], throughPlatformProvider: false }
     card(WINDOWS)
-    expect(provider()).toContain('Ihre Fragen beantwortet derzeit Plain One, über OpenRouter.')
+    expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für typesafe/jev-1.13 ist kein Unternehmen hinterlegt.')
     cleanup()
-    answeredBy = null
+    models = null
     card(WINDOWS)
-    expect(provider()).not.toMatch(/beantwortet|OpenRouter/)
+    expect(provider()).not.toMatch(/KI-Modelle|OpenRouter/)
     expect(provider()).toMatch(/Bild der Ansicht\.So ist Ihr Büro eingestellt/)
   })
 

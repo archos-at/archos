@@ -6,6 +6,8 @@ import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeFacts } from '@/lib/cad/setup-wire'
+import { countryName } from '@/lib/format'
+import type { OfficeModels } from '@/lib/model-config/model-makers'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
 import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, PEOPLE_PATH } from '../lib/office'
@@ -32,8 +34,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
   const t = useTranslations(cadCopy, 'install.office.where')
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
-  const by = facts.answeredBy
-  const answeredBy = by ? [by.maker ? t('models.answeredBy', { model: by.model, maker: by.maker }) : t('models.answeredByModel', { model: by.model })] : []
+  const madeBy = madeByLines(facts.models, t, locale)
   return (
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
@@ -48,7 +49,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
             </More>
           )}
         </Place>
-        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...answeredBy, t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
+        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...madeBy, t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
           <More href={MODELS_PATH} data-attr="cad-rollout-models">
             {t('models.more')}
           </More>
@@ -56,6 +57,16 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
       </ol>
     </OfficeQuestion>
   )
+}
+
+function madeByLines(models: OfficeModels | null, t: (key: string, vars?: Record<string, string>) => string, locale: string): string[] {
+  if (!models) return []
+  const list = (items: string[]): string => new Intl.ListFormat(locale, { type: 'conjunction' }).format(items)
+  const makers = models.makers.map(({ company, seatCountryId }) => (seatCountryId ? t('models.maker', { company, country: countryName(seatCountryId, locale) }) : company))
+  return [
+    ...(makers.length > 0 ? [t(models.throughPlatformProvider ? 'models.madeByThrough' : 'models.madeBy', { makers: list(makers) })] : []),
+    ...(models.modelsWithoutMaker.length > 0 ? [t('models.unnamed', { models: list(models.modelsWithoutMaker) })] : []),
+  ]
 }
 
 const Place = ({ icon: Icon, name, lines, children }: { icon: LucideIcon; name: string; lines: string[]; children?: ReactNode }): JSX.Element => (

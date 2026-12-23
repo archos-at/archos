@@ -421,6 +421,8 @@ export const organization: typeof en.organization = {
     },
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
+    maker: 'Von {company}, {country}',
+    makerWithoutCountry: 'Von {company}',
     overrideBadge: 'Override',
     discard: 'Änderungen verwerfen',
     unsavedChanges: 'Ungespeicherte Änderungen — als neue Version speichern oder verwerfen.',

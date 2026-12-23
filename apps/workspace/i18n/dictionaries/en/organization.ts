@@ -412,6 +412,8 @@ export const organization = {
     },
     defaultModel: 'Platform default',
     defaultBadge: 'Default',
+    maker: 'From {company}, {country}',
+    makerWithoutCountry: 'From {company}',
     overrideBadge: 'Override',
     discard: 'Discard changes',
     unsavedChanges: 'Unsaved changes — save them as a new version or discard.',
