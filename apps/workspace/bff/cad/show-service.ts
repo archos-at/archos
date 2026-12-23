@@ -1,16 +1,16 @@
 import 'server-only'
 import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { ApiError, NotFoundError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
-import { listLiveModels, type LiveModel } from './device-repository'
-import { tellPerson, type CadOwner } from './live'
+import { listLiveModels } from './device-repository'
+import { tellPerson } from './live'
 import { pictureOf } from './picture'
 import { findShowing, replaceShowing } from './showing-repository'
 import { namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
-import type { CadShowInput, CadShowRequest } from './show-wire'
+import type { CadShowRequest } from './show-wire'
 
 const SHOW_MS = 20_000
 const READ_MS = 20_000
@@ -31,7 +31,7 @@ export async function showInModel(
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
   const input = earlier?.input ?? { ...asked, groups: await namedElements(asked.groups, readRows) }
-  const { plan: drawn, ...answer } = await askToShow(owner, model, input, signal)
+  const { plan: drawn, ...answer } = await ask(owner, model, { kind: 'show', input, timeoutMs: SHOW_MS }, signal)
   const plan = pictureOf({ plan: drawn })?.plan ?? null
   const elements = countOf(answer.marked) ?? countOf(answer.shown) ?? 0
   const answerId = again ?? actingTurn()?.answerMessageId
@@ -39,26 +39,6 @@ export async function showInModel(
   await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   return plan && !actingReaderIsAgent() ? { ...answer, plan } : answer
-}
-
-const isRefusedInput = (details: unknown): boolean =>
-  typeof details === 'object' && details !== null && 'reason' in details && details.reason === 'invalid'
-
-/** A connector from before the choice of a window refuses the word and shows in the window that is open. */
-async function askToShow(
-  owner: CadOwner,
-  model: LiveModel,
-  { window, ...input }: CadShowInput,
-  signal?: AbortSignal
-): Promise<Record<string, unknown>> {
-  const shownWith = (asked: CadShowInput) => ask(owner, model, { kind: 'show', input: asked, timeoutMs: SHOW_MS }, signal)
-  if (window === undefined || window === 'current') return shownWith(input)
-  try {
-    return await shownWith({ ...input, window })
-  } catch (error) {
-    if (error instanceof ApiError && isRefusedInput(error.details)) return shownWith(input)
-    throw error
-  }
 }
 
 export async function getShown(session: AuthorizedSession, projectId: string, answerId: string): Promise<CadShownView> {

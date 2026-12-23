@@ -489,26 +489,8 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       showing.showInModel(ANNA, projectId, { projectKey: KEY, mode: 'highlight', groups, zoom: true, window: '3d' }),
       machine.work(() => completed({ shown: 0, notFound: 1 })),
     ])
-    expect(call.input).toMatchObject({ groups })
+    expect(call.input).toMatchObject({ groups, window: '3d' })
     expect(told).toEqual({ shown: 0, notFound: 1 })
     expect(new Set(vi.mocked(requireProjectAccess).mock.calls.map(([, , permission]) => permission))).toEqual(new Set(['project:view']))
-  })
-
-  it('shows in the open window where the connector does not know the choice of one yet', async () => {
-    const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
-    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
-    const inputs: unknown[] = []
-    const older = async (): Promise<void> => {
-      const refusal: CadResult = { outcome: 'failed', error: { code: 'invalid', message: 'window: Extra inputs are not permitted', changed: 'none' } }
-      inputs.push((await machine.work(() => refusal)).input)
-      inputs.push((await machine.work(() => completed({ shown: 1, notFound: [] }))).input)
-    }
-    const [told] = await Promise.all([
-      showing.showInModel(ANNA, projectId, { mode: 'highlight', groups, zoom: true, window: '3d' }),
-      older(),
-    ])
-    expect(told).toEqual({ shown: 1, notFound: [] })
-    expect(inputs).toEqual([{ mode: 'highlight', groups, zoom: true, window: '3d' }, { mode: 'highlight', groups, zoom: true }])
   })
 })
