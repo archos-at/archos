@@ -274,8 +274,11 @@ describe('ModelView — without a picture', () => {
     expect(await screen.findByText(/The model file cannot be reached right now/)).toBeInTheDocument()
     nothingToSteer()
     sourceReload.mockClear()
-    await userEvent.click(screen.getByRole('button', { name: /try again/i }))
-    expect(sourceReload).toHaveBeenCalledOnce()
+    const again = screen.getByRole('button', { name: /try again/i })
+    await userEvent.click(again)
+    expect(again).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(sourceReload).toHaveBeenCalledOnce())
+    expect(screen.getByRole('button', { name: 'See rooms and elements' })).toBeInTheDocument()
   })
 })
 

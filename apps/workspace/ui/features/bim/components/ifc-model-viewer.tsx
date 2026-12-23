@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import dynamic from 'next/dynamic'
 import { Boxes, ListTree, MonitorX, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -78,12 +78,7 @@ export function viewportNotice(
   t: ReturnType<typeof useTranslations>,
   onSeeElements?: () => void
 ): JSX.Element | null {
-  const withoutPicture = onSeeElements && (
-    <Button variant="secondary" size="sm" onClick={onSeeElements} data-attr="model-without-picture">
-      <ListTree className="size-3.5" aria-hidden="true" />
-      {t('viewer.noGraphics.action')}
-    </Button>
-  )
+  const withoutPicture = onSeeElements && <SeeElements onSee={onSeeElements} />
   if (!viewport.webGpu) {
     return (
       <ViewerNotice
@@ -133,11 +128,32 @@ export function viewportNotice(
   return null
 }
 
-export function ViewerRetry({ onClick, label }: { onClick: () => void; label?: string }): JSX.Element {
+export function SeeElements({ onSee }: { onSee: () => void }): JSX.Element {
   const t = useTranslations(bimCopy)
   return (
-    <Button variant="secondary" size="sm" onClick={onClick}>
-      <RotateCcw className="size-3.5" aria-hidden="true" />
+    <Button variant="secondary" size="sm" onClick={onSee} data-attr="model-without-picture">
+      <ListTree className="size-3.5" aria-hidden="true" />
+      {t('viewer.noGraphics.action')}
+    </Button>
+  )
+}
+
+/** A try that fails at once would look like a dead button. */
+const TRIES_VISIBLY_MS = 700
+
+export function ViewerRetry({ onClick, label }: { onClick: () => void; label?: string }): JSX.Element {
+  const t = useTranslations(bimCopy)
+  const [trying, setTrying] = useState(false)
+  const retry = (): void => {
+    setTrying(true)
+    setTimeout(() => {
+      setTrying(false)
+      onClick()
+    }, TRIES_VISIBLY_MS)
+  }
+  return (
+    <Button variant="secondary" size="sm" onClick={retry} disabled={trying} aria-busy={trying} data-attr="model-try-again">
+      <RotateCcw className={cn('size-3.5', trying && 'animate-spin [animation-direction:reverse] motion-reduce:animate-none')} aria-hidden="true" />
       {label ?? t('loadFailed.action')}
     </Button>
   )

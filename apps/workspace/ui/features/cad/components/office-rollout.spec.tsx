@@ -48,7 +48,7 @@ describe('what the office sends its IT', () => {
       'Jede Person meldet sich dort einmal',
       'Aktualisieren:',
       'in Archicad\\remove.exe" /VERYSILENT',
-      `die Verbindung dieses Rechners beenden: ${window.location.origin}/app/organization/cad#office-computers`,
+      `die Verbindung dieses Rechners: ${window.location.origin}/app/organization/cad#office-computers`,
       'unter „cad-connector“ zurückbleibt',
       `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
