@@ -6,7 +6,7 @@ import { problemOf } from './client'
 import { readHostStatus, type HostState, type HostStatus } from './host'
 import { rankProjects } from './project-match'
 import { noticeOf, stationOf, type Circumstances } from './station'
-import { formatPair } from './values'
+import { formatPair, withUnitsBeside } from './values'
 
 const row = (over: Partial<CadChangeRow>): CadChangeRow => ({
   guid: 'g',
@@ -77,6 +77,11 @@ describe('the change table', () => {
 })
 
 describe('values', () => {
+  it('keeps a number and its unit on one line, and leaves other words alone', () => {
+    expect(withUnitsBeside('Es bleiben 1,13 m, 12 m² und 5 cm.')).toBe('Es bleiben 1,13\u00A0m, 12\u00A0m² und 5\u00A0cm.')
+    expect(withUnitsBeside('Vor 2 Mauern und 3 möblierten Zimmern')).toBe('Vor 2 Mauern und 3 möblierten Zimmern')
+  })
+
   it('never prints two different numbers alike', () => {
     expect(formatPair(2.50001, 2.50002, 'de', words)).toEqual({
       before: '2,50001',

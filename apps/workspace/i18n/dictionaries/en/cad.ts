@@ -153,6 +153,7 @@ export const cad = {
       publishes: 'Publishes:',
     },
     newInProject: 'New in the project: {names}',
+    cautions: 'Warnings before the change',
     staysAll: 'Cannot be taken back afterwards.',
     staysSome: 'Stays even when you take the change back:',
     stayed: 'What stayed:',

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type JSX } from 'react'
+import type { JSX } from 'react'
 import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
@@ -22,6 +22,7 @@ import {
   type ChangeOnCard,
 } from '../lib/change-decision'
 import { onlyAfter, readable, summarize, writtenFields, writtenRows } from '../lib/change-table'
+import { withUnitsBeside } from '../lib/values'
 import { AppliedZones, ZonesLine } from './change-zones'
 
 const NAMED_CONFLICTS = 4
@@ -159,7 +160,25 @@ export function BeforeApplying({
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
+      <Cautions cautions={change.cautions} />
     </div>
+  )
+}
+
+/** What the change runs into. Without any it says nothing: nobody has shown that nothing breaks. */
+export function Cautions({ cautions }: { cautions: readonly string[] }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  if (cautions.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-1.5" aria-label={t('change.cautions')} data-testid="cad-cautions">
+      {cautions.map((caution, index) => (
+        <li key={index}>
+          <FactLine icon={AlertTriangle} tone="warning">
+            {withUnitsBeside(caution)}
+          </FactLine>
+        </li>
+      ))}
+    </ul>
   )
 }
 

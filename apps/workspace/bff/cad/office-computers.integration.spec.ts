@@ -69,7 +69,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     return { id, code, token, request, sync }
   }
 
-  const change = { title: 'Türen', properties: [{ guid: KEY.slice(0, 8), property: 'P', value: 'V' }], steps: [], leftOut: [], replaces: [], numbering: [], sets: [] }
+  const change = { title: 'Türen', properties: [{ guid: KEY.slice(0, 8), property: 'P', value: 'V' }], steps: [], cautions: [], leftOut: [], replaces: [], numbering: [], sets: [] }
 
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)

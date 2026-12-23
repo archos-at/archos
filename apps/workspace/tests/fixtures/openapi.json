@@ -38460,6 +38460,17 @@
                       "additionalProperties": false
                     }
                   },
+                  "cautions": {
+                    "default": [],
+                    "description": "What the change runs into, breaks or leaves behind: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. Before you propose, look at what surrounds the elements: their heights against story and ceiling, what hangs on them or stands against them, which drawings and lists refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.",
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    }
+                  },
                   "replaces": {
                     "default": [],
                     "description": "Ids of earlier previews this one corrects. They are closed and point to this one; every other open preview stays open.",
@@ -38588,7 +38599,7 @@
       "post": {
         "operationId": "cad-change-withdraw",
         "summary": "Take back a preview before the person decides it",
-        "description": "Closes a preview nobody applied, together with its button. Do it in the same turn when you advise against a change you previewed: no button may stand under a warning. A correction needs no withdrawal: name the old preview in `replaces` of the new one. The model is not touched. Refused when the change was already applied: then propose `act: revert`.",
+        "description": "Closes a preview nobody applied, together with its button. Do it in the same turn when you advise against a change you previewed: no button may stand under advice not to press it. What the person should know and may still want belongs into `cautions` of the preview. A correction needs no withdrawal: name the old preview in `replaces` of the new one. The model is not touched. Refused when the change was already applied: then propose `act: revert`.",
         "tags": [
           "bim"
         ],

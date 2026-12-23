@@ -8,6 +8,7 @@ import {
   CAD_REACHES,
   cadAppliedSchema,
   cadChangeInputSchema,
+  cadChangeProposalSchema,
   cadElementsInputSchema,
   cadEnrollSchema,
   cadReadInputSchema,
@@ -75,6 +76,15 @@ describe('the wire both sides of the connector share', () => {
 describe('what an agent may ask', () => {
   it('refuses a change that changes nothing', () => {
     expect(cadChangeInputSchema.safeParse({ title: 'Nothing' }).success).toBe(false)
+  })
+
+  it('takes three short cautions about a change, or none, and no blank one', () => {
+    const cautioned = (cautions?: unknown) => cadChangeProposalSchema.safeParse({ title: 'x', steps: [{ command: 'any', params: {} }], cautions })
+    const longest = 'x'.repeat(160)
+    expect(cautioned().data?.cautions).toEqual([])
+    expect(cautioned([]).data?.cautions).toEqual([])
+    expect(cautioned([` ${longest} `, 'b', 'c']).data?.cautions).toEqual([longest, 'b', 'c'])
+    for (const refused of [['a', 'b', 'c', 'd'], [`${longest}x`], [' '], 'a']) expect(cautioned(refused).success).toBe(false)
   })
 
   it('refuses a field it does not know, so a misspelt filter never reads as no filter', () => {

@@ -17,6 +17,8 @@ const SPACE = '\u00A0'
 const UNITS: Record<Exclude<Measure, 'length'>, string> = { area: `${SPACE}m²`, volume: `${SPACE}m³`, angle: '°' }
 const EVERY_DIGIT = 15
 
+export const withUnitsBeside = (text: string): string => text.replace(/(\d) (?=(?:[mck]?m[²³]?|%|°)(?![\p{L}\d]))/gu, `$1${SPACE}`)
+
 const lengthsIn = (values: readonly unknown[]): number[] =>
   values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
 

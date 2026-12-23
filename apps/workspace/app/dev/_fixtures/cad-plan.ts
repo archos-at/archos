@@ -224,6 +224,8 @@ export const WALL_SCENE = {
   ),
 } satisfies Scene
 
+export const NARROWER = 'Vor dem Lift im Stiegenhaus bleiben 1,13 m, bisher waren es 1,20 m.'
+
 const doors = STORY.filter(({ part }) => part === 'door')
 export const DOOR_SCENE = {
   title: '12 Türen im 2. OG bekommen neue Nummern, ab dem Stiegenhaus im Uhrzeigersinn',

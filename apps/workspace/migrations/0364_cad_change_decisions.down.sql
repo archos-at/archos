@@ -9,6 +9,7 @@ ALTER TABLE "cad_changes"
   DROP COLUMN IF EXISTS "undo_steps",
   DROP COLUMN IF EXISTS "left_out_rows",
   DROP COLUMN IF EXISTS "left_out",
+  DROP COLUMN IF EXISTS "cautions",
   DROP COLUMN IF EXISTS "reason",
   DROP COLUMN IF EXISTS "outdated_zones",
   DROP COLUMN IF EXISTS "trail",

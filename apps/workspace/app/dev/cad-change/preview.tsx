@@ -22,6 +22,7 @@ import {
   DOOR_SCENE,
   LEFT_ZONES,
   MOVED_SCENE,
+  NARROWER,
   ROOM_SCENE,
   SURFACE_SCENE,
   WALL_SCENE,
@@ -32,6 +33,7 @@ import { CadFrame } from '../_fixtures/cad-frame'
 
 const SHOWN: (DecidedChange & { name: string })[] = [
   { name: 'walls', change: drawn(WALL_SCENE, 'previewed', { id: 'walls' }), decided: 'proposed' },
+  { name: 'walls-caution', change: drawn(WALL_SCENE, 'previewed', { id: 'caution', cautions: [NARROWER] }), decided: 'proposed' },
   { name: 'doors', change: drawn(DOOR_SCENE, 'previewed', { id: 'doors' }), decided: 'proposed' },
   { name: 'moved', change: drawn(MOVED_SCENE, 'previewed', { id: 'moved' }), decided: 'proposed' },
   { name: 'surfaces', change: drawn(SURFACE_SCENE, 'previewed', { id: 'surfaces' }), decided: 'proposed' },

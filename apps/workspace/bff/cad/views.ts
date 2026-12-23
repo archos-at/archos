@@ -80,6 +80,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   createdAt: change.createdAt.toISOString(),
   finishedAt: change.finishedAt?.toISOString() ?? null,
   reason: change.reason,
+  cautions: change.cautions,
   leftOut: change.leftOut,
   leftOutByPerson: [...new Set(change.leftOutRows.flatMap((row) => row.guid ?? []))],
   revertible: isRevertible(change, latestRevert),
