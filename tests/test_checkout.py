@@ -221,3 +221,47 @@ def test_a_commit_is_judged_by_its_own_files(checkout, monkeypatch):
     monkeypatch.setenv("GIT_INDEX_FILE", str(checkout / ".git" / "index"))
 
     assert repo_files(checkout, "*.py") == []
+
+
+def a_task(tmp_path: Path, makes: str) -> dict[str, str]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "task").write_text(f'#!/bin/sh\necho "$@" >> "{tmp_path}/task-calls"\n{makes}\n')
+    (bin_dir / "task").chmod(0o755)
+    return {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+
+INSTALLS = "mkdir -p .venv apps/workspace/node_modules"
+
+
+def test_a_fresh_worktree_is_set_up_at_its_first_session_and_only_then(checkout, tmp_path):
+    worktree = tmp_path / "worktree"
+    run(checkout, "git", "worktree", "add", "-q", str(worktree))
+    path = a_task(tmp_path, INSTALLS)
+
+    first = launcher(worktree, "first-session", **path)
+    again = launcher(worktree, "first-session", **path)
+
+    assert (tmp_path / "task-calls").read_text() == "setup\n"
+    assert "task setup made it whole" in first.stderr
+    assert again.stderr == ""
+
+
+def test_the_main_checkout_is_left_as_its_developer_set_it_up(checkout, tmp_path):
+    done = launcher(checkout, "first-session", **a_task(tmp_path, INSTALLS))
+
+    assert done.returncode == 0
+    assert not (tmp_path / "task-calls").exists()
+
+
+def test_a_setup_that_does_not_finish_names_its_log_and_the_fix(checkout, tmp_path):
+    worktree = tmp_path / "worktree"
+    run(checkout, "git", "worktree", "add", "-q", str(worktree))
+
+    done = launcher(worktree, "first-session", **a_task(tmp_path, "echo no disk; exit 1"))
+
+    assert done.returncode == 0
+    assert "did not finish" in done.stderr
+    assert "then task setup" in done.stderr
+    log = Path(done.stderr.split("(log ")[1].split(")")[0])
+    assert log.read_text() == "no disk\n"
