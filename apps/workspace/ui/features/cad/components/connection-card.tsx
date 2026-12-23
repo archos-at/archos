@@ -10,6 +10,7 @@ import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
+import { useArrival } from '@/hooks/use-arrival'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
@@ -55,7 +56,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
   }
 
   return (
-    <Card id="cad-connection" data-testid="cad-connection" className="scroll-mt-6">
+    <Card ref={useArrival('cad-connection')} id="cad-connection" data-testid="cad-connection" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />

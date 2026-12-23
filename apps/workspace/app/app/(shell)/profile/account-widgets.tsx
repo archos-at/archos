@@ -7,6 +7,7 @@ import '@radix-ui/themes/styles.css'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { makeWidgetTokenFetcher } from '@/lib/workos/widget-token'
 import { useResolvedAppearance, widgetTheme } from '@/lib/workos/use-widget-appearance'
+import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
 
@@ -20,7 +21,7 @@ export const AccountWidgets = (): React.ReactNode => {
       {/* The provider renders a single wrapper element, so give its cards their
           own gap to match the page's card rhythm. */}
       <div className="flex flex-col gap-6">
-        <Card id="sessions" className="scroll-mt-6">
+        <Card ref={useArrival('sessions')} id="sessions" className="scroll-mt-6">
           <CardHeader>
             <CardTitle>{t('security.activeSessions')}</CardTitle>
             <CardDescription>{t('security.activeSessionsDescription')}</CardDescription>

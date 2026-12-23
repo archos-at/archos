@@ -48,7 +48,7 @@ export const cadInstall = {
       computer: {
         name: 'On the computers in the office',
         stays: 'The Archicad file stays here.',
-        changes: 'It only changes when the person in front of it confirms.',
+        changes: 'It only changes when the person in front of it confirms. In Archicad, that can be undone like any other change.',
       },
       workspace: {
         name: 'At {productName}, in {place}',
@@ -80,7 +80,7 @@ export const cadInstall = {
     },
     its: {
       title: 'What your IT does',
-      install: 'Install the file once on every computer. This takes administrator rights, and Archicad has to be closed.',
+      install: 'Install the file once on every computer with Archicad 25 to 30. This takes administrator rights, and Archicad has to be closed.',
       tapir: '“Tapir” is installed with it, a free, open-source extension by Enzyme APD. {productName} uses it to talk to Archicad.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },

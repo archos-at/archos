@@ -11,6 +11,7 @@ import { LoadError } from '@/components/ui/load-error'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
+import { useArrival } from '@/hooks/use-arrival'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeComputerView, OfficePerson } from '@/lib/cad/office-wire'
@@ -29,7 +30,7 @@ export interface OfficeComputersCardProps {
 export function OfficeComputersCard({ seesAll, client }: OfficeComputersCardProps): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <Card id={COMPUTERS_ANCHOR} data-testid="office-computers" className="scroll-mt-6">
+    <Card ref={useArrival(COMPUTERS_ANCHOR)} id={COMPUTERS_ANCHOR} data-testid="office-computers" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />

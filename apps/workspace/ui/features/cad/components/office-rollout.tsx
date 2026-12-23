@@ -4,6 +4,7 @@ import { useState, type JSX } from 'react'
 import { Check, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CONTACT_EMAIL } from '@/lib/brand'
@@ -122,7 +123,7 @@ function ItsPart({ installers }: { installers: readonly CadInstaller[] }): JSX.E
 export function OfficeRolloutCard({ installers, facts }: { installers: readonly CadInstaller[]; facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <Card id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="scroll-mt-6">
+    <Card ref={useArrival(ROLLOUT_ANCHOR)} id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />

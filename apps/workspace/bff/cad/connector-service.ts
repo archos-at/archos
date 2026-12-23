@@ -1,4 +1,5 @@
 import 'server-only'
+import { bestEffort } from '@/lib/best-effort'
 import { ApiError, ConflictError, NotFoundError, UnauthorizedError } from '@/lib/api/errors'
 import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
 import { resolvePerson } from '@/lib/auth/person'
@@ -11,7 +12,7 @@ import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
 import { cadTokens } from './credential'
-import { endDevice, endedWithMembership } from './device-ending'
+import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
 import { untilAnswered } from './wake'
@@ -53,6 +54,7 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
       now
     ))
   if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
+  await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
   const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
   await tellPerson(ownerOf(device), { kind: 'cad.connection' })
   return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
