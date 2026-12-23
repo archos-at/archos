@@ -91,6 +91,7 @@ class Instance:
     project_info: dict | None = None
     revision: int = 1
     revision_known: bool = False
+    restless: Mapping[str, str] = field(default_factory=dict)
     selection: tuple[int, tuple[str, ...]] | None = None
     selection_types: dict[str, int] | None = None
     stories_cache: Cached[tuple[Story, ...]] | None = None

@@ -3,6 +3,7 @@ import time
 import pytest
 
 from cad_simulator.building import FIRST_DOOR
+from change_requests import change
 from fake_workspace import FakeWorkspace
 
 pytestmark = pytest.mark.e2e
@@ -27,3 +28,13 @@ def test_an_element_archicad_always_calls_changed_is_a_change_only_when_it_is_on
     second = revision_other_than(office.workspace, first)
     office.archicad.person_edits(other, thickness=0.31)
     assert revision_other_than(office.workspace, first, second)
+
+
+def test_a_change_does_not_name_elements_archicad_always_calls_changed(office):
+    slab = next(guid for guid, one in office.archicad.elements.items() if one.kind == "Slab")
+    office.archicad.restless = {slab}
+    revision_other_than(office.workspace)
+    folder = {"command": "view_create_view_map_folder", "params": {"folderParameters": {"name": "Brandschutz"}}}
+    wanted = change(steps=({**folder, "note": "Legt den Ordner Brandschutz an."},))
+    found = office.workspace.result("rehearse", wanted)
+    assert office.workspace.result("apply", {**wanted, "basis": found["basis"]})["alsoChanged"] == []
