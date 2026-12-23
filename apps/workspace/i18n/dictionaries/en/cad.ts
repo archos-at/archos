@@ -457,7 +457,7 @@ export const cad = {
     allOfOffice: 'All computers of the office',
     about: {
       title: 'Good to know',
-      model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
+      model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm, or allow beforehand, is changed.' },
       installed: {
         label: 'Installed',
         text: '“{productName} in Archicad” and Tapir, the open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',

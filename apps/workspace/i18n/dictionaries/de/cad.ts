@@ -470,7 +470,7 @@ export const cad: typeof en.cad = {
     allOfOffice: 'Alle Rechner des Büros',
     about: {
       title: 'Gut zu wissen',
-      model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen.' },
+      model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen oder vorab erlauben.' },
       installed: {
         label: 'Installiert',
         text: '„{productName} in Archicad“ und Tapir, die quelloffene Erweiterung, über die {productName} mit Archicad spricht. Daher stehen in Archicad die Menüs „{productName}“ und „Tapir“.',
