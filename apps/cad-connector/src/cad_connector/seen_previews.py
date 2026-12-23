@@ -8,6 +8,7 @@ from cad_connector.archicad_port import canonical
 from cad_connector.step_schema import holds_reference
 
 KEPT_PREVIEWS = 64
+TOUCHES = "touches"
 
 
 def digest(document: Any) -> str:
@@ -55,9 +56,9 @@ def _parts(command: dict) -> list[str]:
     name, parameters = command["command"], command["parameters"]
     lists = {key: value for key, value in parameters.items() if isinstance(value, list)}
     rest = {key: value for key, value in parameters.items() if key not in lists}
-    return [canonical([name, rest, key, one]) for key, items in lists.items() for one in items] or [
-        canonical([name, rest])
-    ]
+    reached = [canonical([name, one]) for one in command.get(TOUCHES, ())]
+    items = [canonical([name, rest, key, one]) for key, found in lists.items() for one in found]
+    return [*(items or [canonical([name, rest])]), *reached]
 
 
 @dataclass

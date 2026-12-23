@@ -4,10 +4,10 @@ from dataclasses import dataclass, field
 from functools import cache
 from hashlib import sha256
 from importlib.resources import files  # nosemgrep: python.lang.compatibility.python37.python37-compatibility-importlib2
-from typing import Literal
+from typing import Any, Literal
 
 from cad_connector.archicad_port import canonical
-from cad_connector.wire import CallFailed
+from cad_connector.wire import CallFailed, Reach
 
 Access = Literal["read", "screen", "change", "refused"]
 Undo = Literal["restores", "fails"]
@@ -33,6 +33,12 @@ class Command:
     makes: str | None = None
     undo: Undo | None = None
     withheld: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    presets: Mapping[str, Any] = field(default_factory=dict)
+    touches: Mapping[str, Reach] = field(default_factory=dict)
+
+    @property
+    def touches_one_thing(self) -> bool:
+        return any("." not in one for one in self.touches)
 
     def runs_in(self, version: int) -> bool:
         return self.since <= version <= self.until

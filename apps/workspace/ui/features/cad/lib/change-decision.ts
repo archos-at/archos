@@ -3,6 +3,7 @@ import {
   type CadChangeRow,
   type CadChangeView,
   type CadConflict,
+  type CadTouched,
 } from '@/lib/cad/wire'
 import type { Composites } from './composites'
 import type { StoryPlan } from './plan-shapes'
@@ -72,6 +73,15 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
 function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
   if (rows.some(({ guid }) => guid === null)) return null
   return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
+}
+
+export function reachedBy({ unrehearsed }: Pick<ChangeOnCard, 'unrehearsed'>): Map<CadTouched['does'], string[]> {
+  const found = new Map<CadTouched['does'], string[]>()
+  for (const { does, what } of unrehearsed.flatMap(({ touches }) => touches ?? [])) {
+    const there = found.get(does) ?? []
+    if (!there.includes(what)) found.set(does, [...there, what])
+  }
+  return found
 }
 
 export const replacesFormula = (row: CadChangeRow): boolean =>

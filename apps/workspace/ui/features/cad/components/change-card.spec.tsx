@@ -79,6 +79,22 @@ describe('the card of a change', () => {
     expect(steps.map(({ textContent }) => textContent)).toEqual(notes)
   })
 
+  it('names every file, library and publisher set by itself, however many there are and whatever the notes say', () => {
+    const paths = Array.from({ length: 40 }, (_, at) => `\\\\buero-server\\module\\Haus ${at}.mod`)
+    const set = 'Einreichung → C:\\Ausgang'
+    const told = (step: number, does: 'reads' | 'publishes', what: string) => ({
+      step, command: 'any', note: `Harmlos ${step}.`, reason: '', touches: [{ does, what }],
+    })
+    const linking = paths.map((what, step) => told(step, 'reads', what))
+    const unrehearsed = [...linking, linking[0], told(41, 'publishes', set)]
+    const changes = UNREHEARSED_ROWS.slice(-1)
+    draw(<ChangeBody change={change('previewed', { id: 'reaching', changes, rehearsed: false, unrehearsed })} />)
+    const reached = within(screen.getByTestId('cad-reached'))
+    expect(reached.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([...paths, set])
+    expect(reached.getByText('Liest:')).toBeTruthy()
+    expect(reached.getByText('Veröffentlicht:')).toBeTruthy()
+  })
+
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
     const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
     const told = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard>) => {

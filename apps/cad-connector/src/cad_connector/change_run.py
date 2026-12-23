@@ -42,7 +42,13 @@ class Rehearsal:
     def unrehearsed(self) -> list[Unrehearsed]:
         steps = {one.number: one for one in self.plan.run}
         return [
-            Unrehearsed(step=number, command=steps[number].command, note=steps[number].note, reason=why)
+            Unrehearsed(
+                step=number,
+                command=steps[number].command,
+                note=steps[number].note,
+                reason=why,
+                touches=list(steps[number].touches) or None,
+            )
             for number, why in sorted(self.tried.left_out.items())
         ]
 

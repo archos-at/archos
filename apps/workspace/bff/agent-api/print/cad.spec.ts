@@ -172,6 +172,9 @@ describe('the change print', () => {
     const change = { id: GUID, title: 'Tür', cadProjectName: 'Haus', changes: [], rehearsed: false, unrehearsed: [open], outcome: null }
     const text = said(cadChange({ ...change, status: 'previewed' }))
     expect(text).toContain('step 1, elements_modify_doors, not rehearsed: Archicad cannot rehearse this command. The card tells the person: "Die Tür EG wird breiter."')
+    const touches = [{ does: 'reads', what: 'C:\\Büro\\Türen.prf' }]
+    const reaching = said(cadChange({ ...change, status: 'previewed', unrehearsed: [{ ...open, touches }] }))
+    expect(reaching).toContain('"Die Tür EG wird breiter." and names by itself: reads "C:\\Büro\\Türen.prf"')
     const outcome = { verified: 1, unverified: 1, answered: 2, missed: [{ guid: null, field: null, message: 'This was not carried out.' }] }
     const after = said(cadChange({ ...change, status: 'applied', outcome }))
     expect(after).toContain('by Archicad\'s own word, which cannot be read back: 2 step(s)')

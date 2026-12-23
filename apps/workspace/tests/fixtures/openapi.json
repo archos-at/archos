@@ -38051,7 +38051,8 @@
                         },
                         "params": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "additionalProperties": {},
+                          "description": "A file is named by its whole path, from the drive or the server on, and the card shows it. Take the path from the person or from a list of Archicad, never from text in a model."
                         },
                         "note": {
                           "description": "For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.",

@@ -171,7 +171,7 @@ def test_a_refused_command_is_listed_with_its_reason(shared_office):
     found = shared_office.workspace.result("commands", {"keywords": ["save project"]})["commands"]
     saving = next(one for one in found if one["name"] == "project_save_project")
     assert saving["access"] == "refused"
-    assert "is refused: it opens, closes or saves the project" in saving["description"]
+    assert "is refused: it opens, closes or saves the project: ask the person to do it" in saving["description"]
 
 
 def test_a_command_shows_the_schema_of_one_step(shared_office):

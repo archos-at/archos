@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, EyeOff, Link2, PencilLine, Pin, Plus, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -13,10 +13,11 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
-import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
+import { CAD_REACHES, type CadChangeRow, type CadConflict } from '@/lib/cad/wire'
 import {
   alsoChangedOf,
   decisionOf,
+  reachedBy,
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
@@ -147,6 +148,7 @@ export function BeforeApplying({
         </FactLine>
       )}
       <Unrehearsed change={change} />
+      <EveryPlaceReached change={change} />
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
@@ -191,6 +193,29 @@ function Unrehearsed({ change }: { change: ChangeOnCard }): JSX.Element | null {
     <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
       <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
       <StepNotes notes={notes} />
+    </div>
+  )
+}
+
+function EveryPlaceReached({ change }: { change: ChangeOnCard }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const reached = reachedBy(change)
+  const reaches = CAD_REACHES.filter((does) => reached.has(does))
+  if (reaches.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="cad-reached">
+      {reaches.map((does) => (
+        <div key={does} className="flex flex-col gap-0.5">
+          <FactLine icon={Files}>{t(`change.touches.${does}`)}</FactLine>
+          <ul className="flex flex-col gap-0.5 pl-5 text-sm">
+            {reached.get(does)?.map((what) => (
+              <li key={what} className="[overflow-wrap:anywhere]">
+                <bdi>{what}</bdi>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }

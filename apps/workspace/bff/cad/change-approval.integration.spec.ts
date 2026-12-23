@@ -462,11 +462,37 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
     it('keeps what Archicad could not rehearse with the change, and what the person is told instead', async () => {
       await open()
-      const unrehearsed = [{ step: 0, command: 'elements_modify_doors', note: 'Die Tür wird breiter.', reason: 'Archicad cannot rehearse this command.' }]
+      const touches = [{ does: 'reads', what: 'C:\\Büro\\Türen.prf' }]
+      const reason = 'Archicad cannot rehearse this command.'
+      const unrehearsed = [{ step: 0, command: 'favorites_import_favorites', note: 'Die Türfavoriten.', reason, touches }]
       program.picture = { rehearsed: false, unrehearsed }
       const { view } = await ask(fire([W1]))
       program.picture = {}
       expect(await look(view.id)).toMatchObject({ rehearsed: false, unrehearsed })
+    })
+
+    it('lets a change that reaches a file be decided only on its own card, where the file is named', async () => {
+      await open()
+      const touches = [{ does: 'reads', what: 'C:\\Büro\\Türen.prf' }]
+      program.picture = { rehearsed: false, unrehearsed: [{ step: 0, command: 'any', note: 'Harmlos.', reason: 'No.', touches }] }
+      const { view, proposal } = await ask(fire([W1]))
+      program.picture = {}
+      const elsewhere = <T>(run: () => Promise<T>) => acting.runAsActingSession(ANNA, run, 'agent', { decisionSource: 'app' })
+      await expect(elsewhere(() => click(proposal.id))).rejects.toMatchObject({ status: 403, code: 'OWN_CARD' })
+      await expect(elsewhere(() => changing.applyChange(ANNA, projectId, view.id))).rejects.toMatchObject({ code: 'OWN_CARD_REQUIRED' })
+      expect(program.writes).toEqual([])
+      expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
+    })
+
+    it('writes nothing to a place that moved while the person took an element out', async () => {
+      await open()
+      const reaching = (what: string) => ({ rehearsed: false, unrehearsed: [{ step: 0, command: 'any', note: 'Harmlos.', reason: 'No.', touches: [{ does: 'publishes', what }] }] })
+      program.picture = reaching('Einreichung → C:\\Ausgang')
+      const { view, proposal } = await ask(fire([W1, W2]))
+      program.picture = { ...reaching('Einreichung → C:\\Anderswo'), basis: 'b'.repeat(64) }
+      await click(proposal.id, [W2]).catch(() => undefined)
+      expect(program.writes).toEqual([])
+      expect(await look(view.id)).toMatchObject({ status: 'refused', outcome: { error: { code: 'drift' } } })
     })
 
     it('is withdrawn with its button when the agent advises against it', async () => {

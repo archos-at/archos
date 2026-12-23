@@ -5,6 +5,7 @@ import {
   CAD_ERROR_CODES,
   CAD_LIMITS,
   CAD_PROTOCOL,
+  CAD_REACHES,
   cadAppliedSchema,
   cadChangeInputSchema,
   cadElementsInputSchema,
@@ -41,7 +42,8 @@ describe('the wire both sides of the connector share', () => {
     expect(cadSyncSchema.parse(examples.syncRequest)).toEqual(examples.syncRequest)
     expect(cadResultSchema.parse(examples.resultCompleted)).toEqual(examples.resultCompleted)
     expect(cadResultSchema.parse(examples.resultFailed)).toEqual(examples.resultFailed)
-    expect(cadRehearsalSchema.safeParse({ ...kinds.rehearse.result, basis: HASH }).success).toBe(true)
+    expect(cadRehearsalSchema.parse({ ...kinds.rehearse.result, basis: HASH }).unrehearsed).toEqual(kinds.rehearse.result.unrehearsed)
+    expect([...CAD_REACHES].sort()).toEqual(Object.keys(kinds.rehearse.reaches).sort())
     expect(cadAppliedSchema.parse(kinds.apply.result)).toMatchObject({ takeBack: 'whole', stays: [], trail: kinds.apply.result.trail })
     expect(cadZonesSchema.parse(kinds.zones.result).trail).toEqual(kinds.undo.input.trail)
     expect(cadUndoneSchema.parse(kinds.undo.result)).toEqual(kinds.undo.result)

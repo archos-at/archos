@@ -35,6 +35,7 @@ Kind = Literal[
 ]
 Extent = Literal["whole", "partly", "not"]
 ValueStatus = Literal["own", "default", "calculated"]
+Reach = Literal["reads", "writes", "stores", "removes", "unloads", "changes", "publishes"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Direction = Literal["clockwise", "counterclockwise"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
@@ -315,11 +316,19 @@ class Missed(Wire):
     note: str | None = None
 
 
-class Unrehearsed(Wire):
+class Touched(Wire):
+    does: Reach
+    what: str
+
+
+class Unrehearsed(SaysWhatItKnows):
+    silent = frozenset({"touches"})
+
     step: int
     command: str
     note: str | None
     reason: str
+    touches: list[Touched] | None = None
 
 
 class TakenBack(Wire):

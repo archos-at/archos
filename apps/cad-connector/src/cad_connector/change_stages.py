@@ -72,7 +72,8 @@ class Ran:
         return self.batches == 1 and not self.alone
 
     def why_not(self, step: int, item: int) -> str | None:
-        said = (one.message for one in self.refused if one.step.number == step and one.item in (None, item))
+        own = (one for one in self.refused if one.step.number == step)
+        said = (one.message for one in own if one.item in (None, item) or one.item >= len(one.step.items))
         return next(said, None if step in self.answers else NOT_TRIED)
 
 

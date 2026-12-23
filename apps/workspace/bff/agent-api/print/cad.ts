@@ -85,7 +85,12 @@ const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('
 function unrehearsedFacts(body: Row): string[] {
   const open = recordsIn(body.unrehearsed)
   if (open.length === 0) return body.rehearsed === false ? ['Archicad could not rehearse it; the values after are what the commands foretell'] : []
-  return open.map(({ step, command, note, reason }) => `step ${String(step)}, ${String(command)}, not rehearsed: ${oneLine(String(reason))} The card tells the person: ${quotedWord(String(note ?? command))}`)
+  return open.map(({ step, command, note, reason, touches }) => {
+    const reached = recordsIn(touches).map(({ does, what }) => `${String(does)} ${quotedWord(String(what))}`)
+    const named = reached.length > 0 ? ` and names by itself: ${reached.join(', ')}` : ''
+    const told = `The card tells the person: ${quotedWord(String(note ?? command))}${named}`
+    return `step ${String(step)}, ${String(command)}, not rehearsed: ${oneLine(String(reason))} ${told}`
+  })
 }
 
 const UNLIKE_NAMED = 12

@@ -61,6 +61,13 @@ def test_the_answer_to_an_apply_is_the_contract_s():
     assert wire.Applied.model_validate(result).model_dump(by_alias=True) == result
 
 
+def test_what_a_step_reaches_is_told_as_in_the_contract():
+    rehearse = CONNECTOR["kinds"]["rehearse"]
+    (told,) = rehearse["result"]["unrehearsed"]
+    assert wire.Unrehearsed.model_validate(told).model_dump(by_alias=True) == told
+    assert set(get_args(wire.Reach)) == rehearse["reaches"].keys()
+
+
 def test_the_answer_to_an_undo_is_the_contract_s():
     undo = CONNECTOR["kinds"]["undo"]
     assert wire.TakenBack.model_validate(undo["result"]).model_dump(by_alias=True) == undo["result"]

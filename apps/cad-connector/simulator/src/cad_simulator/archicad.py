@@ -103,6 +103,7 @@ class Archicad:
     project_info: dict[str, str] = field(default_factory=dict)
     view_folders: dict[str, str] = field(default_factory=dict)
     layer_combination: str | None = None
+    office_files: Any = None
     undo_steps: list[UndoStep] = field(default_factory=list)
     undone: list[tuple[UndoStep, dict[str, Element]]] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
