@@ -12,7 +12,6 @@ export type HostState = (typeof HOST_STATES)[number]
 
 const hostStatusSchema = z.object({
   state: z.enum(HOST_STATES),
-  personName: z.string().nullish(),
   organizationName: z.string().nullish(),
   openProject: z.string().nullish(),
   reason: z.string().nullish(),
@@ -29,7 +28,6 @@ export interface HostStatus {
 export interface CadHostBridge {
   getStatus(): Promise<string>
   connect(code: string): Promise<unknown>
-  disconnect(): Promise<unknown>
   openInBrowser(path: string): Promise<unknown>
 }
 

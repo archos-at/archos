@@ -46,7 +46,6 @@ export const workMode = {
     takenBack: 'Taken back: {what}',
     failed: 'Not done: {what}',
     untouched: 'Nothing was changed.',
-    asBefore: 'Everything is as it was before.',
     because: 'It came out differently than announced: {differences}.',
     notTakenBack: 'It could not be taken back automatically.',
     asksAgain: 'So the switch was set back to “Ask me first”.',
@@ -58,6 +57,8 @@ export const workMode = {
   differs: {
     not_confirmed: '{count, plural, one {# value could not be confirmed} other {# values could not be confirmed}}',
     touched_more: '{elements} changed as well',
+    more_on_same_elements: 'Archicad also changed {fields} on the same elements',
+    rooms_outdated: '{count, plural, one {# room kept its old area} other {# rooms kept their old area}}',
     no_way_back: 'it cannot be taken back completely',
     not_as_asked: 'it does not read as requested',
   },

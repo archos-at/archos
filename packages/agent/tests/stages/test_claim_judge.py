@@ -249,10 +249,24 @@ class TestTheReply:
             "reason": "r",
             "source": "none",
         }
-        named = {**bare, "source": "project-approvals-list"}
+        named = {**bare, "source": "[2] Türliste.pdf"}
 
         assert parse_reply(json.dumps({"findings": [bare]}), self.ANSWER).findings == ()
         assert len(parse_reply(json.dumps({"findings": [named]}), self.ANSWER).findings) == 1
+
+    @pytest.mark.parametrize("source", ["cad-read (read)", "cad-read", "cad-read: Wall rows for story 2"])
+    def test_what_the_answer_tells_about_a_workspace_record_is_no_finding(self, source):
+        told = {
+            "statement": "Das Modell bleibt, wie es ist.",
+            "problem": "contradicted",
+            "reason": "Der Datensatz belegt es nicht.",
+            "source": source,
+        }
+        records = ["cad-change (proposed): previewed", "cad-read (read): 17 elements."]
+
+        assert parse_reply(json.dumps({"findings": [told]}), self.ANSWER, records).findings == ()
+        cited = {**told, "citation": "[1]"}
+        assert len(parse_reply(json.dumps({"findings": [cited]}), self.ANSWER, records).findings) == 1
 
     def test_a_cited_finding_without_a_source_is_checked_against_its_marker(self):
         silent = {

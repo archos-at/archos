@@ -213,9 +213,6 @@ void WorkspacePalette::giveBridgeToPage ()
     host->AddItem (new JS::Function ("connect", [this] (GS::Ref<JS::Base> code) {
         return answer (context.session.connect (textFrom (code)));
     }));
-    host->AddItem (new JS::Function ("disconnect", [this] (GS::Ref<JS::Base>) {
-        return answer (context.session.disconnect ());
-    }));
     host->AddItem (new JS::Function ("openInBrowser", [this] (GS::Ref<JS::Base> path) {
         return answer (openInBrowser (textFrom (path)));
     }));

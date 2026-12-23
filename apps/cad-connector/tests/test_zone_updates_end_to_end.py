@@ -94,7 +94,7 @@ def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_chan
     now = outlines(office)
     assert {guid for guid in now if now[guid] != before[guid]} == rooms
     assert {min(at["y"] for at in now[guid]) for guid in rooms} == {0.52}
-    assert [one.name for one in office.archicad.undo_steps] == [found["undoName"], "UpdateZonesCommand"]
+    assert [one.name for one in office.archicad.undo_steps] == [found["undoName"], zones.UPDATE_NAME]
     assert office.archicad.selection == selected
 
 

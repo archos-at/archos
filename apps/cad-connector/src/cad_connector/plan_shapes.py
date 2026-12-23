@@ -171,10 +171,11 @@ def odd_ones(elements: Mapping[str, tuple[str, Leaves]]) -> set[str]:
     return odd
 
 
-def _traits(leaves: Leaves) -> tuple[Any, int | None, str]:
+def _traits(leaves: Leaves) -> tuple[Any, bool, int | None, str]:
     thickness = leaves.get("begThickness", leaves.get("thickness"))
     name = RUNNING_NUMBER.sub("", str(leaves.get("id") or ""))
-    return leaves.get("compositeId"), round(thickness * 1000) if is_number(thickness) else None, name
+    composite = leaves.get("compositeId")
+    return composite, composite is not None, round(thickness * 1000) if is_number(thickness) else None, name
 
 
 def lies_on(outline: Outline, wall: Leaves, face: float) -> bool:

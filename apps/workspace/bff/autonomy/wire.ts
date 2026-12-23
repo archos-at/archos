@@ -32,11 +32,13 @@ export type AskReason = z.infer<typeof askReasonSchema>
 export const MEASURED = ['as_announced', 'otherwise', 'unknown', 'nothing_changed'] as const
 export type Measured = (typeof MEASURED)[number]
 
-export const DIFFERENCES = ['not_confirmed', 'touched_more', 'no_way_back', 'not_as_asked'] as const
+export const DIFFERENCES = ['not_confirmed', 'touched_more', 'more_on_same_elements', 'rooms_outdated', 'no_way_back', 'not_as_asked'] as const
 export const differenceSchema = z.object({
   code: z.enum(DIFFERENCES),
   count: z.number().int().min(1).optional(),
   type: z.string().max(60).nullable().optional(),
+  /** As the program names them; the card has the words. */
+  fields: z.array(z.string()).optional(),
 })
 export type Difference = z.infer<typeof differenceSchema>
 

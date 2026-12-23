@@ -396,7 +396,7 @@
         "answer": {},
         "nextPageToken": null
       },
-      "note": "Access `read` and `screen`; anything else is `refused`. A list comes whole, up to what may be sent; `nextPageToken` then asks for the rest. Pictures are `images` in the answer, each a `mimeType` and its `base64`."
+      "note": "Access `read` and `screen`; anything else is `refused`. `screen` in the result is true where the command changed what the person sees. A list comes whole, up to what may be sent; `nextPageToken` then asks for the rest. Pictures are `images` in the answer, each a `mimeType` and its `base64`."
     },
     "rehearse": {
       "writes": false,
@@ -429,7 +429,6 @@
             "before": null,
             "after": "EI2 30-C",
             "beforeStatus": "default",
-            "beforeCalculated": true,
             "afterStatus": "own"
           }
         ],
@@ -538,10 +537,11 @@
           }
         },
         "outdatedZones": [],
+        "unlike": [],
         "takeBack": "whole",
         "stays": []
       },
-      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall what it is a copyOf, and in `fromToolSettings` the fields the step does not name, which Archicad takes from the last setting of its tool. A new construction element without a favorite or a build-up (composite, profile, or building material with its thickness) is refused as `invalid`. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `beforeCalculated` says the same in short, true for `default` and `calculated`; `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context; `odd` ones differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated; applying the change updates them. Each of these keys is left out where it could not be read. Labels, dimensions and layout names cannot be rehearsed: all steps then name the same command, there are no properties, and the result carries `rehearsed: false` with rows the connector worked out. `takeBack` says how much of the change Archicad's own undo gives back as long as it is the last step: `whole`, `partly` or `not`. `stays` names in words what would remain; both follow from the `undo` of each command in `command_policy.json`, which was measured."
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall what it is a copyOf, and in `fromToolSettings` the fields the step does not name, which Archicad takes from the last setting of its tool. A new construction element without a favorite or a build-up (composite, profile, or building material with its thickness) is refused as `invalid`. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context. `unlike` names the changed elements, on every story, that differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated; applying the change updates them. Each of these keys is left out where it could not be read. Labels, dimensions and layout names cannot be rehearsed: all steps then name the same command, there are no properties, and the result carries `rehearsed: false` with rows the connector worked out. `takeBack` says how much of the change Archicad's own undo gives back as long as it is the last step: `whole`, `partly` or `not`. `stays` names in words what would remain; both follow from the `undo` of each command in `command_policy.json`, which was measured."
     },
     "apply": {
       "writes": true,
@@ -563,7 +563,6 @@
             "before": null,
             "after": "EI2 30-C",
             "beforeStatus": "default",
-            "beforeCalculated": true,
             "afterStatus": "own"
           },
           {
@@ -576,7 +575,6 @@
             "before": "EI 30",
             "after": "EI2 30-C",
             "beforeStatus": "calculated",
-            "beforeCalculated": true,
             "afterStatus": "own"
           }
         ],
@@ -608,7 +606,6 @@
             "before": "EI 30",
             "after": "EI2 30-C",
             "beforeStatus": "calculated",
-            "beforeCalculated": true,
             "afterStatus": "own",
             "found": "EI 30"
           }
@@ -628,6 +625,7 @@
           "steps": [
             "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
           ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
           "before": {
             "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
             "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
@@ -640,7 +638,7 @@
         "takeBack": "whole",
         "stays": []
       },
-      "note": "Reads the elements again and refuses as `drift`, naming them, when they differ from what the preview saw. Rehearses again only what is not exactly the previewed change, or deletes something. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back; steps that Archicad cannot batch are undo steps of their own, and one more of our name on top of them proves whose they are. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, `outdatedZones` are the zones that border a face that moved. With `zonesFollow` they are not worked out again yet, so that the person has the answer first: ask `zones` for them next. With a step that could not be rehearsed the result also has `rehearsed: false`, and `missed` (guid, field and message) names what was not written; `undoName` is empty when Archicad keeps no undo step. `takeBack` and `stays` are said again, now with what ran: a change whose steps are not provably on top of the undo list is `not`. `trail` is there where `undo` can take the change back; keep it as it is and hand it to `zones` and `undo`."
+      "note": "Reads the elements again and refuses as `drift`, naming them, when they differ from what the preview saw. Rehearses again only what is not exactly the previewed change, or deletes something. With the basis of a preview, fewer of its elements may be applied, never anything it did not show. Runs everything as one undo step and reads back; steps that Archicad cannot batch are undo steps of their own, under the name Archicad gives them. `verified` counts changes whose read-back equals `after`. `alsoChanged` holds, in the same row shape, what else changed on these elements and the openings in them, and what was created or deleted without being in `changes`; a connector before it leaves the key out. Never retried. `confirmedElements` of `elements` took every value announced for them. `notConfirmed` holds each row that was not read back as announced, with what was `found` instead, null where nothing could be read; a step whose outcome cannot be read back is in it too. `section.after` is measured, `outdatedZones` are the zones that border a face that moved. With `zonesFollow` they are not worked out again yet, so that the person has the answer first: ask `zones` for them next. With a step that could not be rehearsed the result also has `rehearsed: false`, and `missed` (guid, field and message) names what was not written; `undoName` is empty when Archicad keeps no undo step. `takeBack` and `stays` are said again, now with what ran: a change that left no step on the undo list is `not`. `trail` is there where `undo` can take the change back, with its `steps` on the undo list and the one `below` them; keep it as it is and hand it to `zones` and `undo`."
     },
     "show": {
       "writes": false,
@@ -700,13 +698,14 @@
               ],
               "closed": true,
               "role": "changed",
+              "color": "#d92d20",
               "base": 0,
               "height": 2.8
             }
           ]
         }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`; it is left out where it could not be read."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
     },
     "zones": {
       "writes": true,
@@ -720,6 +719,7 @@
           "steps": [
             "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
           ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
           "before": {
             "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
             "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
@@ -754,6 +754,7 @@
           "steps": [
             "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
           ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
           "before": {
             "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
             "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
@@ -774,6 +775,7 @@
           "steps": [
             "Rückgängig {productName}: Türen EG auf EI2 30-C setzen · 14:03:22 / ERDGESCHOSS"
           ],
+          "below": "Rückgängig Tür-Einstellungen ändern / ERDGESCHOSS",
           "before": {
             "A1B2C3D4-0000-4000-8000-000000000001": "2f6c1b0e9a7d4c55",
             "A1B2C3D4-0000-4000-8000-000000000001 Brandschutz/Feuerwiderstand": "90b1d2f3a4c5e6f7"
@@ -795,7 +797,7 @@
         "not_last",
         "differs"
       ],
-      "note": "Has Archicad undo the steps of a change by their exact names, only while the last of them is on top of its undo list. `takenBack` is measured: every element and value the change touched reads as before it, also when the person undid it already. `not_last`: nothing was undone, the person or another change worked on since; `elements` are the ones of this change that are no longer as it left them. `differs`: it was undone, and `elements` are still not as before."
+      "note": "Has Archicad undo the steps of a change by their exact names, from the last to the first. Unless the step `below` them is then on top and the elements are no longer as the change left them, a step was another one's: Archicad does all of them again, and the answer is `not_last`. `takenBack` is measured: every element and value the change touched reads as before it, also when the person undid it already. `not_last`: nothing is undone, the person or another change worked on since; `elements` are the ones of this change that are no longer as it left them. `differs`: it was undone, and `elements` are still not as before."
     },
     "publish": {
       "writes": false,

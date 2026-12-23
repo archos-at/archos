@@ -33,7 +33,6 @@ void sendsWhatTheContractDocuments ()
 {
     CHECK (sameLine (enrollLine ("the one-time code, opaque"), contract::enroll));
     CHECK (sameLine (confirmedLine (true), contract::confirmed));
-    CHECK (sameLine (leaveLine (), contract::leave));
     CHECK (sameLine (quitLine (), contract::quit));
 }
 
@@ -74,6 +73,9 @@ void refusesOtherLines ()
     for (const char* const line : lines) {
         CHECK (readConnectorLine (line).kind == ConnectorMessage::Kind::Unreadable);
     }
+    const std::string whole = "{\"type\":\"status\",\"state\":\"connected\"}";
+    CHECK (readConnectorLine (whole).kind == ConnectorMessage::Kind::Status);
+    CHECK (readConnectorLine (whole + '\0' + "x").kind == ConnectorMessage::Kind::Unreadable);
     std::string deep = "{\"type\":\"status\",\"state\":\"connected\",\"x\":";
     CHECK (readConnectorLine (deep + std::string (100000, '[')).kind == ConnectorMessage::Kind::Unreadable);
 }
@@ -84,7 +86,7 @@ void passesOnlyKnownMembersToThePage ()
         "\"personName\":\"J\\u00f6rg \\ud83c\\udfe0 \\\"x\\\"\\n\"}";
     const std::string shown = statusLine (readConnectorLine (line).status);
     CHECK (shown.find ("secret") == std::string::npos);
-    CHECK_EQUAL (shown, "{\"type\":\"status\",\"state\":\"connected\",\"personName\":\"J\xC3\xB6rg \xF0\x9F\x8F\xA0 \\\"x\\\"\\u000a\","
+    CHECK_EQUAL (shown, "{\"type\":\"status\",\"state\":\"connected\",\"personName\":\"J\xC3\xB6rg \xF0\x9F\x8F\xA0 \\\"x\\\"\\n\","
         "\"organizationName\":null,\"projectName\":null,\"message\":null,\"reason\":null}");
 }
 

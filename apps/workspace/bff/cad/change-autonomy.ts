@@ -2,7 +2,7 @@ import 'server-only'
 import type { OperationInput } from '@/lib/agent-api/dispatch'
 import { cannotTell, nothingChanged, resultOf, type MeasuredResult, type StandsAlone, type Weighed } from '@/lib/autonomy/stands-alone'
 import type { AskReason, Difference } from '@/lib/autonomy/wire'
-import { replacesFormula, sortAlsoChanged } from './change-effects'
+import { sortAlsoChanged } from './change-effects'
 import { elementsIn } from './change-selection'
 import { getChange } from './change-service'
 import type { CadChangeRow, CadChangeView } from './wire'
@@ -13,7 +13,7 @@ const commonType = (rows: readonly CadChangeRow[]): string | null => {
 }
 
 /** Stricter than what the card warns of: a formula nobody says is kept counts as lost. */
-const mayLoseFormula = (row: CadChangeRow): boolean => replacesFormula(row) || (row.beforeStatus === 'calculated' && row.afterStatus !== 'calculated')
+const mayLoseFormula = ({ beforeStatus, afterStatus }: CadChangeRow): boolean => beforeStatus === 'calculated' && afterStatus !== 'calculated'
 
 type Previewed = Pick<CadChangeView, 'status' | 'changes' | 'rehearsed' | 'unrehearsed' | 'takeBack' | 'outcome'>
 
@@ -46,13 +46,15 @@ export function measureChange(change: Pick<CadChangeView, 'status' | 'changes' |
   const { status, changes, outcome, takeBack } = change
   if (isUnderway(change) || status === 'unknown') return cannotTell
   if (status !== 'applied') return nothingChanged
-  const { verified, unverified = 0, missed = [], notConfirmed = [], alsoChanged = [] } = outcome ?? {}
+  const { verified, unverified = 0, missed = [], notConfirmed = [], alsoChanged = [], outdatedZones = [] } = outcome ?? {}
   if (verified === undefined) return cannotTell
-  const { unexpected } = sortAlsoChanged(changes, alsoChanged)
+  const { unexpected, moreOfTheChangedElements: own } = sortAlsoChanged(changes, alsoChanged)
   const unread = Math.max(unverified, missed.length, notConfirmed.length)
   const differs: Difference[] = []
   if (unread > 0) differs.push({ code: 'not_confirmed', count: unread })
   if (unexpected.length > 0) differs.push({ code: 'touched_more', count: elementsIn(unexpected), type: commonType(unexpected) })
+  if (own.length > 0) differs.push({ code: 'more_on_same_elements', fields: [...new Set(own.flatMap(({ field }) => field ?? []))] })
+  if (outdatedZones.length > 0) differs.push({ code: 'rooms_outdated', count: outdatedZones.length })
   if (takeBack !== 'whole') differs.push({ code: 'no_way_back' })
   return resultOf(differs)
 }

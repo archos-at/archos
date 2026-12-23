@@ -1,10 +1,12 @@
-import { ApiRequestError } from '@/adapters/api/api-error'
+import { cadJson, cadPathOf, cadRequest } from '@/adapters/api/cad-request'
 import { cadEventSchema, type CadEvent } from '@/lib/cad/live-events'
-import type {
-  CadConnectionView,
-  CadErrorCode,
-  CadShownView,
-  CadWorkView,
+import {
+  CAD_CLOSED_STATES,
+  CAD_ERROR_CODES,
+  type CadConnectionView,
+  type CadErrorCode,
+  type CadShownView,
+  type CadWorkView,
 } from '@/lib/cad/wire'
 import type { CadShowRequest } from '@/lib/cad/show-wire'
 import type { CadCode } from '@/lib/cad/link-wire'
@@ -42,55 +44,28 @@ export interface CadClient {
 
 export type ShowRequest = CadShowRequest
 
-export type CadProblem =
-  | CadErrorCode
-  | Closed
-  | 'no_model'
-  | 'several_models'
-  | 'offline'
-  | 'denied'
-  | 'gone'
-  | 'network'
-  | 'already_applied'
-  | 'inseparable'
-  | 'not_in_preview'
-  | 'nothing_left'
-  | 'not_revertible'
-  | 'not_last'
-  | 'not_as_before'
-  | 'unnamed'
+const OWN_PROBLEMS = [
+  'no_model',
+  'several_models',
+  'offline',
+  'denied',
+  'gone',
+  'network',
+  'already_applied',
+  'inseparable',
+  'not_in_preview',
+  'nothing_left',
+  'not_revertible',
+  'not_last',
+  'not_as_before',
+  'unnamed',
+] as const
 
-const PROBLEMS: Readonly<Record<CadProblem, true>> = {
-  no_model: true,
-  several_models: true,
-  offline: true,
-  denied: true,
-  gone: true,
-  network: true,
-  drift: true,
-  refused: true,
-  invalid: true,
-  archicad: true,
-  unavailable: true,
-  drawing: true,
-  timeout: true,
-  unlicensed: true,
-  internal: true,
-  superseded: true,
-  dismissed: true,
-  withdrawn: true,
-  already_applied: true,
-  inseparable: true,
-  not_in_preview: true,
-  nothing_left: true,
-  not_revertible: true,
-  not_last: true,
-  not_as_before: true,
-  unnamed: true,
-}
+export type CadProblem = CadErrorCode | Closed | (typeof OWN_PROBLEMS)[number]
 
-const isProblem = (value: unknown): value is CadProblem =>
-  typeof value === 'string' && Object.hasOwn(PROBLEMS, value)
+const PROBLEMS: ReadonlySet<unknown> = new Set<CadProblem>([...CAD_ERROR_CODES, ...CAD_CLOSED_STATES, ...OWN_PROBLEMS])
+
+const isProblem = (value: unknown): value is CadProblem => PROBLEMS.has(value)
 
 export const problemNamed = (reason: string | null): CadProblem =>
   isProblem(reason) ? reason : 'internal'
@@ -115,62 +90,35 @@ const record = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null
 
-async function request(
-  path: string,
-  init: { method?: string; body?: unknown; signal?: AbortSignal } = {}
-): Promise<Response> {
-  const response = await fetch(path, {
-    method: init.method,
-    signal: init.signal,
-    ...(init.body === undefined
-      ? {}
-      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(init.body) }),
-  })
-  if (response.ok) return response
-  const details = record(record(await response.json().catch(() => null))?.details)
-  const reason = typeof details?.reason === 'string' ? details.reason : null
-  throw new ApiRequestError(
-    `CAD request failed: ${response.status}`,
-    response.status,
-    reason,
-    details
-  )
-}
-
-const json = async <T>(path: string, init?: Parameters<typeof request>[1]): Promise<T> =>
-  (await (await request(path, init)).json()) as T
-
-const ofProject = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}/cad`
-
 const countOf = (value: unknown): number =>
   Array.isArray(value) ? value.length : typeof value === 'number' ? value : 0
 
 export const HTTP_CAD_CLIENT: CadClient = {
   live: true,
-  connection: (signal) => json('/api/cad/connection', { signal }),
-  createCode: () => json('/api/cad/connection', { method: 'POST' }),
+  connection: (signal) => cadJson('/api/cad/connection', { signal }),
+  createCode: () => cadJson('/api/cad/connection', { method: 'POST' }),
   createProject: async (name) =>
-    (await json<{ id: string }>('/api/projects', { method: 'POST', body: { name, setup: 'self' } })).id,
+    (await cadJson<{ id: string }>('/api/projects', { method: 'POST', body: { name, setup: 'self' } })).id,
   removeDevice: async (deviceId) => {
-    await request(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
+    await cadRequest(`/api/cad/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },
   link: async (projectId, projectKey, choice) => {
-    await request(`${ofProject(projectId)}/link`, { method: 'PUT', body: { projectKey, ...choice } })
+    await cadRequest(`${cadPathOf(projectId)}/link`, { method: 'PUT', body: { projectKey, ...choice } })
   },
   unlink: async (projectId, projectKey) => {
-    await request(`${ofProject(projectId)}/link`, { method: 'DELETE', body: { projectKey } })
+    await cadRequest(`${cadPathOf(projectId)}/link`, { method: 'DELETE', body: { projectKey } })
   },
   sharingOn: readModelSharing,
   models: listProjectModels,
   pause: async (projectId, modelId, paused) =>
     (
-      await json<{ models: CadSharedModelView[] }>(`${ofProject(projectId)}/sharing`, {
+      await cadJson<{ models: CadSharedModelView[] }>(`${cadPathOf(projectId)}/sharing`, {
         method: 'PUT',
         body: { modelId, paused },
       })
     ).models,
   show: async (projectId, body, signal) => {
-    const answer = await json<Record<string, unknown>>(`${ofProject(projectId)}/show`, {
+    const answer = await cadJson<Record<string, unknown>>(`${cadPathOf(projectId)}/show`, {
       method: 'POST',
       body,
       signal,
@@ -178,13 +126,13 @@ export const HTTP_CAD_CLIENT: CadClient = {
     return { shown: countOf(answer.shown), notFound: countOf(answer.notFound) }
   },
   shown: (projectId, answerId, signal) =>
-    json(`${ofProject(projectId)}/read`, { method: 'POST', body: { view: 'shown', answerId }, signal }),
+    cadJson(`${cadPathOf(projectId)}/read`, { method: 'POST', body: { view: 'shown', answerId }, signal }),
   change: (projectId, changeId, signal) =>
-    json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
+    cadJson(`${cadPathOf(projectId)}/changes/${encodeURIComponent(changeId)}`, { signal }),
   revert: (projectId, changeId) =>
-    json(`${ofProject(projectId)}/changes/${encodeURIComponent(changeId)}/revert`, { method: 'POST' }),
+    cadJson(`${cadPathOf(projectId)}/changes/${encodeURIComponent(changeId)}/revert`, { method: 'POST' }),
   work: (projectId, callId, signal) =>
-    json(`${ofProject(projectId)}/read`, { method: 'POST', body: { view: 'work', callId }, signal }),
+    cadJson(`${cadPathOf(projectId)}/read`, { method: 'POST', body: { view: 'work', callId }, signal }),
 }
 
 export function parseCadEvent(event: unknown): CadEvent | null {

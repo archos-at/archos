@@ -117,7 +117,7 @@ describe('the view', () => {
   })
 
   it('takes in an element far from the walls when it changes, and no street that only passes', () => {
-    const lone = wall(box(30, 0, 31, 1), { role: 'demolished', height: undefined })
+    const lone = wall(box(30, 0, 31, 1), { role: 'changed', height: undefined })
     expect(Math.max(...stageOf(planOf([...HOUSE, lone])).corners.map(([x]) => x))).toBe(31)
     expect(carries(wall(box(-40, -4, 60, 2), { type: 'Slab' }), stage)).toBe(false)
     expect(carries(wall(box(0, 0, 10, 8), { type: 'Slab' }), stage)).toBe(true)

@@ -2,7 +2,7 @@ import type { ChangeOnCard } from '@/features/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
 
 type Picture = NonNullable<ChangeOnCard['picture']>
-type Plan = Picture['plans'][number]
+type Plan = NonNullable<Picture['plan']>
 type Shape = Plan['shapes'][number]
 type Role = Shape['role']
 type Point = Shape['points'][number]
@@ -175,10 +175,10 @@ const rowsOf = (
     }))
   )
 
-const drawnAs = (plans: Plan[], composites: Picture['composites'] = {}): Picture => ({
-  plan: plans[0] ?? null,
-  plans,
+const drawnAs = (plan: Plan, composites: Picture['composites'] = {}, unlike: readonly Element[] = []): Picture & { plan: Plan } => ({
+  plan,
   composites,
+  unlike: unlike.map(({ guid }) => guid),
 })
 
 type Scene = Pick<ChangeOnCard, 'title' | 'changes' | 'reason' | 'leftOut' | 'picture'>
@@ -201,25 +201,27 @@ export const WALL_SCENE = {
     },
   })),
   picture: drawnAs(
-    [planWith(({ part }) => (part === 'facade' ? 'changed' : part === 'core' ? 'odd' : 'context'))],
+    planWith(({ part }) => (part === 'facade' || part === 'core' ? 'changed' : 'context')),
     {
-    [OLD]: {
-      thickness: 0.45,
-      layers: [
-        { name: 'Außenputz', thickness: 0.005, core: false },
-        { name: 'Dämmung', thickness: 0.18, core: false },
-        { name: 'Hochlochziegel', thickness: 0.25, core: true },
-        { name: 'Innenputz', thickness: 0.015, core: false },
-      ],
+      [OLD]: {
+        thickness: 0.45,
+        layers: [
+          { name: 'Außenputz', thickness: 0.005, core: false },
+          { name: 'Dämmung', thickness: 0.18, core: false },
+          { name: 'Hochlochziegel', thickness: 0.25, core: true },
+          { name: 'Innenputz', thickness: 0.015, core: false },
+        ],
+      },
+      [NEW]: {
+        thickness: 0.52,
+        layers: [
+          { name: 'Dämmung', thickness: 0.14, core: false },
+          { name: 'Hochlochziegel', thickness: 0.38, core: true },
+        ],
+      },
     },
-    [NEW]: {
-      thickness: 0.52,
-      layers: [
-        { name: 'Dämmung', thickness: 0.14, core: false },
-        { name: 'Hochlochziegel', thickness: 0.38, core: true },
-      ],
-    },
-  }),
+    outer.filter(({ part }) => part === 'core')
+  ),
 } satisfies Scene
 
 const doors = STORY.filter(({ part }) => part === 'door')
@@ -230,7 +232,7 @@ export const DOOR_SCENE = {
   changes: rowsOf(doors, (one, index) => [
     { field: 'General_ElementID', before: one.id, after: `T2.${String(index + 1).padStart(2, '0')}` },
   ]),
-  picture: drawnAs([planWith(({ part }) => (part === 'door' ? 'changed' : 'context'))]),
+  picture: drawnAs(planWith(({ part }) => (part === 'door' ? 'changed' : 'context'))),
 } satisfies Scene
 
 const SURFACE = 'Putz, weiß gestrichen'
@@ -242,7 +244,7 @@ export const SURFACE_SCENE = {
     { field: 'sideMaterial', before: 'Klinker, rot', after: SURFACE },
     { field: 'sideMaterial.overridden', before: false, after: true },
   ]),
-  picture: drawnAs([planWith(({ part }) => (part === 'facade' ? 'changed' : 'context'))]),
+  picture: drawnAs(planWith(({ part }) => (part === 'facade' ? 'changed' : 'context'))),
 } satisfies Scene
 
 export const LEFT_ZONES = STORY.filter(({ id }) => ['2.03', '2.06'].includes(id)).map(({ guid, id, name }) => ({
@@ -261,46 +263,8 @@ export const ROOM_SCENE = {
   reason: null,
   leftOut: [],
   changes: rowsOf(offices, ({ name }) => [{ field: 'Nutzung', before: name, after: 'Büro' }]),
-  picture: drawnAs([planWith((one) => (offices.includes(one) ? 'changed' : 'context'))]),
+  picture: drawnAs(planWith((one) => (offices.includes(one) ? 'changed' : 'context'))),
 } satisfies Scene
-
-const gone = STORY.filter(({ id }) => ['IW-04', 'IW-05', 'T-05', 'T-07'].includes(id))
-export const DEMOLITION_SCENE = {
-  title: '4 Elemente beim linken Bad als Abbruch, samt 2 Türen',
-  reason: null,
-  leftOut: [],
-  changes: rowsOf(gone, () => [
-    { field: 'Umbaustatus', before: 'Bestand', after: 'Abbruch' },
-  ]),
-  picture: drawnAs([planWith((one) => (gone.includes(one) ? 'demolished' : 'context'))]),
-} satisfies Scene
-
-const slender = STORY.filter(({ part }) => part === 'window')
-const windowsOn = (story: number, chosen: readonly Element[]): CadChangeRow[] =>
-  rowsOf(chosen, () => [{ field: 'Brüstungshöhe', before: 0.9, after: 1 }]).map((row) => ({
-    ...row,
-    story,
-    guid: story === 2 ? row.guid : `${row.guid?.slice(0, -1)}${story}`,
-  }))
-const upper = planWith(({ part }) => (part === 'window' ? 'changed' : 'context'), 3, 'DG')
-export const STORIES_SCENE = {
-  title: '14 Fenster bekommen 1 m Brüstung',
-  reason: null,
-  leftOut: [],
-  changes: [...windowsOn(2, slender), ...windowsOn(3, slender.slice(0, 4))],
-  picture: drawnAs([
-    planWith(({ part }) => (part === 'window' ? 'changed' : 'context')),
-    {
-      ...upper,
-      shapes: upper.shapes.map((shape) => {
-        const at = slender.findIndex(({ guid }) => guid === shape.guid)
-        return at >= 0 && at < 4
-          ? { ...shape, guid: `${shape.guid?.slice(0, -1)}3` }
-          : { ...shape, role: 'context' as const }
-      }),
-    },
-  ]),
-} satisfies Partial<ChangeOnCard>
 
 /** A sentence that does not begin with the number, and no drawing. */
 export const WORDED_SCENE = {

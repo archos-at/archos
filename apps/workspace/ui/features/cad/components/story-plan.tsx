@@ -237,6 +237,7 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
           d={draw(shape)}
           data-tone={tone ?? undefined}
           className={cn(FADE, tone && INK[tone])}
+          style={{ color: shape.color }}
           fill="currentColor"
           fillOpacity={tone === 'stays' ? 0.07 : isHollow(tone) ? 0.1 : 0.22}
           stroke="currentColor"
@@ -284,6 +285,7 @@ function Outlines({ toned, frame }: { toned: readonly Toned[]; frame: Frame }): 
               d={draw(shape)}
               data-tone={tone ?? undefined}
               className={cn(FADE, tone && INK[tone])}
+              style={{ color: shape.color }}
               fill={shape.closed && tone !== 'unlike' && tone !== 'plain' ? 'currentColor' : 'none'}
               stroke="currentColor"
               strokeWidth={tone === 'unlike' || tone === 'plain' ? 1.75 : strokeFor(shape, frame.scale)}

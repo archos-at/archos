@@ -84,8 +84,8 @@ export function standingOf(row: ProposedChangeRow | 'late'): Standing {
   return row.status === 'failed' || row.status === 'dismissed' ? 'failed' : 'done'
 }
 
-const said = ({ code, count, type }: AskReason | Difference): string => {
-  const more = [count, type].filter(Boolean).join(' ')
+const said = ({ code, count, type, fields = [] }: AskReason & Pick<Difference, 'fields'> | Difference): string => {
+  const more = [count, type, ...fields].filter(Boolean).join(' ')
   return `${code.replaceAll('_', ' ')}${more ? ` (${more})` : ''}`
 }
 const list = (reasons: readonly (AskReason | Difference)[]): string => reasons.map(said).join('; ')
@@ -101,7 +101,7 @@ export function standingWords(summary: string, proposalId: string, row: Proposed
   const { asks = [], measured, differs = [] } = row.decisionFacts ?? {}
   if (standing === 'waits') return `Waits for the person: ${what}. Nothing has changed yet.${asks.length > 0 ? ` Why it asks: ${list(asks)}.` : ''}`
   if (standing === 'taken_back')
-    return `TAKEN BACK, nothing is changed now: ${what}. It was carried out without asking and came out otherwise than announced: ${list(differs)}. Say so plainly. ${ASKS_AGAIN} If it is still wanted, prepare it again: that one is shown to the person first.`
+    return `TAKEN BACK: ${what}. It was carried out without asking and came out otherwise than announced: ${list(differs)}. Say so plainly. ${ASKS_AGAIN} If it is still wanted, prepare it again: that one is shown to the person first.`
   if (row.status === 'dismissed') return `NOT done: the person dismissed it: ${what}.`
   const reason = row.results?.find(({ ok }) => !ok)?.reason
   if (measured === 'unknown') return `UNKNOWN how it stands: ${what}. It was carried out without asking and could not be read back${reason ? ` (${oneLine(reason)})` : ''}. Say so first, and look before you say anything about it. ${ASKS_AGAIN}`

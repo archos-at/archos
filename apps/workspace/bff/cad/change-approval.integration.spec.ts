@@ -14,7 +14,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FakeProgram } from './testing/program'
-import { unlikeInChange } from './unlike'
 import type { CadCallKind, CadChangeProposal, CadChangeRow, CadSyncRequest } from './wire'
 
 const mayEdit = vi.fn((_userId: string) => true)
@@ -231,9 +230,9 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const composites = { 'STB 20': { thickness: 0.2, layers: [{ name: 'Beton', thickness: 0.2, core: true }] } }
       program.picture = { plan, composites, outdatedZones }
       const { view } = await ask(fire([W1]))
-      expect(view.picture).toEqual({ plan: null, plans: [], composites })
+      expect(view.picture).toEqual({ plan: null, composites })
       expect(await look(view.id)).toMatchObject({ outdatedZones, rehearsed: true })
-      expect((await look(view.id)).picture).toEqual({ plan, plans: [plan], composites })
+      expect((await look(view.id)).picture).toEqual({ plan, composites })
       expect((await connection.getProjectCad(ANNA, projectId)).changes[0]).not.toHaveProperty('picture')
       program.picture = { plan: { story: 'EG' } }
       expect((await look((await ask(fire([W2]))).view.id)).picture).toBeNull()
@@ -249,13 +248,11 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await facts())[0]).toContain('applied to 2 element(s) · 2 of 2')
     })
 
-    it('reports what changed along with it, and takes the answer of a connector that does not know', async () => {
+    it('reports what changed along with it', async () => {
       await open()
       const door: CadChangeRow = { guid: W3, type: 'Door', elementId: 'T-1', story: 0, action: 'modify', field: 'Höhe', before: 2, after: 2.1 }
       program.alsoChanged = [door]
       expect((await applied(fire([W1]))).outcome?.alsoChanged).toEqual([door])
-      program.speaksOldAnswers = true
-      expect((await applied(heights([W1], 3))).outcome).toMatchObject({ verified: 1, alsoChanged: [] })
     })
 
     describe('the rooms beside a changed wall', () => {
@@ -317,8 +314,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 90', 'EI 90'])
     })
 
-    it('leaves elements out of a command, also with a connector that names no fields', async () => {
-      program.speaksOldAnswers = true
+    it('leaves elements out of a command', async () => {
       await open()
       const { proposal } = await ask(heights([W1, W2], 3))
       expect(await click(proposal.id, [W1])).toMatchObject({ status: 'applied' })
@@ -453,9 +449,11 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       program.elements.clear()
       const walls = ['AW_1', 'AW_2', 'AW_3', 'AW_Lift_4'].map((elementId, at) => ({ guid: `aaaaaaaa-0000-4000-8000-00000000010${at}`, elementId }))
       for (const [at, { guid, elementId }] of walls.entries()) program.add(guid, { type: 'Wall', elementId, properties: { Construction_CompositeName: at < 3 ? 'AW 25' : null } })
+      program.picture = { unlike: [walls[3].guid] }
       const { view } = await ask({ ...fire([]), title: '{count} Wände', sets: [{ property: 'Construction_CompositeName', value: 'AW 38', types: ['Wall'] }] })
       expect(view).toMatchObject({ title: '4 Wände', leftOut: [], unrehearsed: [] })
-      expect(unlikeInChange(view.changes).map(({ elementId }) => elementId)).toEqual(['AW_Lift_4'])
+      program.picture = {}
+      expect(view.picture).toEqual({ plan: null, composites: {}, unlike: [walls[3].guid] })
     })
 
     it('keeps what Archicad could not rehearse with the change, and what the person is told instead', async () => {
@@ -622,8 +620,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await facts())[0]).toContain('TAKEN BACK')
     })
 
-    it.each([false, true])('gives elements the fields a command changed (old connector: %s)', async (old) => {
-      program.speaksOldAnswers = old
+    it('gives elements the fields a command changed', async () => {
       await open()
       const view = await applied(heights([W1, W2], 3))
       expect(view.revertible).toBe(true)

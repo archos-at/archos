@@ -13,9 +13,8 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
-import { replacesFormula } from '@/lib/cad/change-effects'
 import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
-import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
+import { alsoChangedOf, decisionOf, replacesFormula, type ChangeOnCard } from '../lib/change-decision'
 import { onlyAfter, summarize, withoutFlagsBeside, writtenFields } from '../lib/change-table'
 import { ShowInModel } from './show-in-model'
 
@@ -30,10 +29,9 @@ export function AppliedReport({
   change: ChangeOnCard
   onChanged?: () => void | Promise<void>
 }): JSX.Element | null {
-  const t = useTranslations(cadCopy)
-  const { revertible, revertedBy, stays } = decisionOf(change)
+  const { revertible, revertedBy } = decisionOf(change)
   const takingBack = useTakingBack(change)
-  if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays} /> : null
+  if (revertedBy) return <AppliedFacts change={change} />
   return (
     <div className="flex flex-col items-start gap-2">
       <AppliedFacts change={change} />
@@ -46,12 +44,14 @@ export function AppliedReport({
   )
 }
 
-export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element {
+export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const { followed, unexpected } = alsoChangedOf(change)
+  const { revertedBy, stays } = decisionOf(change)
+  const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
   const unverified = change.outcome?.unverified ?? 0
   const followedWords = useFollowedWords(followed)
+  if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
     <div className="flex flex-col items-start gap-2 empty:hidden">
       {unverified > 0 && (
@@ -67,6 +67,11 @@ export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element 
       {followed.length > 0 && (
         <FactLine icon={Link2} testId="cad-followed">
           {followedWords}
+        </FactLine>
+      )}
+      {own.length > 0 && (
+        <FactLine icon={PencilLine} testId="cad-own-changed">
+          {t('change.ownChanged', { fields: [...new Set(own.map(({ field }) => words.field(field ?? '')))].join(', ') })}
         </FactLine>
       )}
       {unexpected.length > 0 && (

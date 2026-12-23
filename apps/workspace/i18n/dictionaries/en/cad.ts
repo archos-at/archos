@@ -177,6 +177,7 @@ export const cad = {
     takeAllIn: 'Include all again',
     withdrawn: 'Withdrawn. The model stays as it is.',
     superseded: 'A newer proposal has replaced this one.',
+    ownChanged: 'Archicad also adjusted on the same elements: {fields}',
     alsoChanged: 'Not announced, but also changed: {elements}',
     followed:
       '{count, plural, one {{elements} moved along} other {{elements} moved along}}',
@@ -205,7 +206,6 @@ export const cad = {
   },
   plan: {
     label: 'Floor plan {story}',
-    stories: 'Stories',
     closer: 'Zoom in',
     whole: 'Whole story',
     view: 'View',
@@ -223,7 +223,6 @@ export const cad = {
     },
     leaveOut: 'Leave these out',
     deleted: 'will be deleted',
-    demolished: 'Demolition',
     added: 'New',
     wall: {
       before: 'Build-up until now: {name}, {thickness}',

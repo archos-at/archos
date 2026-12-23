@@ -1,5 +1,6 @@
-import { COMPOSITE } from './unlike'
 import type { CadChangeRow } from './wire'
+
+export const COMPOSITE = 'Construction_CompositeName'
 
 const LEAST_OF_A_NAME = 8
 const TITLE_CHARS = 100

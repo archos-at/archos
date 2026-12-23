@@ -45,21 +45,23 @@ export function ModeLine({
   outcome,
   what,
   decision,
+  fieldWord,
   action,
 }: {
   outcome: ModeOutcome
   what: string
   decision: ProposalDecision
+  fieldWord?: (field: string) => string
   action?: ReactNode
 }): JSX.Element {
   const t = useTranslations(workModeCopy)
   const words = useDecisionWords()
   const glyph = outcome === 'running' ? null : GLYPH[outcome]
-  const because = decision.differs.length > 0 ? [t('report.because', { differences: words.differences(decision.differs) })] : []
+  const because = decision.differs.length > 0 ? [t('report.because', { differences: words.differences(decision.differs, fieldWord) })] : []
   const notes: Record<ModeOutcome, string[]> = {
     running: [t('report.runningNote')],
     done: decision.measured === 'as_announced' ? [t('report.checked')] : [],
-    takenBack: decision.takenBack === 'by_mode' ? [...because, t('report.asBefore')] : [],
+    takenBack: decision.takenBack === 'by_mode' ? because : [],
     otherwise: decision.differs.some(({ code }) => code === 'no_way_back') ? because : [...because, t('report.notTakenBack')],
     unclear: [t('report.unchecked')],
     failed: [t('report.untouched')],

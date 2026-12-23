@@ -280,7 +280,6 @@ export const cadChangeRowSchema = z.object({
   before: z.unknown(),
   after: z.unknown(),
   beforeStatus: valueStatus.optional(),
-  beforeCalculated: z.boolean().optional(),
   afterStatus: valueStatus.optional(),
   section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),
   kept: z.literal(true).optional(),
@@ -319,8 +318,8 @@ export const cadRehearsalSchema = z.object({
   ...wayBack,
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
-  plans: z.unknown().optional(),
   composites: z.unknown().optional(),
+  unlike: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000) })

@@ -9,7 +9,8 @@ import { useElementCount } from '@/shared/hooks/use-element-count'
 export interface DecisionWords {
   /** Null where nothing needs explaining: the person has everything asked. */
   needsYes: (asks: readonly AskReason[] | undefined) => string | null
-  differences: (differs: readonly Difference[]) => string
+  /** `fieldWord` says a field of an element as the card beside it does. */
+  differences: (differs: readonly Difference[], fieldWord?: (field: string) => string) => string
 }
 
 /** In a few words why this one is asked, and how a result differs from what was announced. */
@@ -21,10 +22,10 @@ export function useDecisionWords(): DecisionWords {
   const reason = ({ code, count = 1, type = null }: AskReason): string => t(`asks.${code}`, { count, elements: elements(type, count) })
   return {
     needsYes: (asks = []) => (asks.length > 0 ? t('asks.needsYes', { reasons: asks.map(reason).join(CLAUSE_JOIN) }) : null),
-    differences: (differs) =>
+    differences: (differs, fieldWord = (field) => field) =>
       list(
-        differs.map(({ code, count = 1, type = null }) =>
-          t(`differs.${code}`, { count, elements: elements(type, count) })
+        differs.map(({ code, count = 1, type = null, fields = [] }) =>
+          t(`differs.${code}`, { count, elements: elements(type, count), fields: list(fields.map(fieldWord)) })
         )
       ),
   }

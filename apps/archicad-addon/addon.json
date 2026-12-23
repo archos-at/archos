@@ -2,6 +2,10 @@
   "version": "0.1.0",
   "defaultWorkspaceUrl": "https://app.archos.tech",
   "germanEditions": ["GER", "AUT", "CHE"],
+  "rapidjson": {
+    "commit": "297637bc0a0f00dc504dbc1a47ebdaa577f8ae19",
+    "sha256": "104f57d1512da80740a3eca7d7b2acee7f749d79dbf15328ad1869c5c962011b"
+  },
   "devkits": {
     "25": {
       "release": "25.3002",

@@ -340,4 +340,17 @@ describe('the connection in the profile', () => {
     expect(await screen.findByRole('button', { name: 'Verbindung beenden' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Weiteren Rechner verbinden' }).getAttribute('href')).toBe('/app/cad?install=1')
   })
+
+  it('ends the connection of a computer on the second press, and shows it gone', async () => {
+    const devices = [device()]
+    const scene = { connection: { sharesModels: true, installers: [], devices, models: [] } }
+    const connection = () => Promise.resolve({ ...scene.connection, devices: [...devices] })
+    const removeDevice = vi.fn(async () => void devices.pop())
+    draw(scene, <CadConnectionCard />, { ...fakeCadClient(scene), connection, removeDevice })
+    fireEvent.click(await screen.findByRole('button', { name: 'Verbindung beenden' }))
+    expect(removeDevice).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('cad-machine-disconnect-confirm'))
+    await waitFor(() => expect(removeDevice).toHaveBeenCalledExactlyOnceWith(device().id))
+    expect(await screen.findByRole('link', { name: 'Archicad einrichten' })).toBeTruthy()
+  })
 })

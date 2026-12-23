@@ -48,7 +48,6 @@ export const workMode: typeof en.workMode = {
     takenBack: 'Zurückgenommen: {what}',
     failed: 'Nicht gemacht: {what}',
     untouched: 'Es wurde nichts geändert.',
-    asBefore: 'Jetzt ist alles wie vorher.',
     because: 'Es kam anders heraus als angekündigt: {differences}.',
     notTakenBack: 'Von selbst ließ es sich nicht zurücknehmen.',
     asksAgain: 'Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.',
@@ -60,6 +59,8 @@ export const workMode: typeof en.workMode = {
   differs: {
     not_confirmed: '{count, plural, one {# Wert ließ sich nicht bestätigen} other {# Werte ließen sich nicht bestätigen}}',
     touched_more: '{count, plural, one {{elements} änderte sich mit} other {{elements} änderten sich mit}}',
+    more_on_same_elements: 'Archicad hat an denselben Elementen auch {fields} geändert',
+    rooms_outdated: '{count, plural, one {# Raum behielt die alte Raumfläche} other {# Räume behielten die alte Raumfläche}}',
     no_way_back: 'es lässt sich nicht ganz zurücknehmen',
     not_as_asked: 'es steht nicht so da wie verlangt',
   },

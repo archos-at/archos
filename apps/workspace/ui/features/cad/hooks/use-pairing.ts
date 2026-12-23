@@ -16,7 +16,7 @@ export interface HostPairing {
 
 const CONFIRM_MS = 120_000
 
-export function useHostPairing(connected: boolean): HostPairing {
+export function useHostPairing(): HostPairing {
   const client = useCadClient()
   const [state, setState] = useState<{ waiting: boolean; problem: PairingProblem | null }>({
     waiting: false,
@@ -30,9 +30,6 @@ export function useHostPairing(connected: boolean): HostPairing {
     setState({ waiting: false, problem })
   }, [])
 
-  useEffect(() => {
-    if (connected) stop(null)
-  }, [connected, stop])
   useEffect(
     () => () => {
       if (giveUp.current) clearTimeout(giveUp.current)

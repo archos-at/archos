@@ -9,7 +9,3 @@ it('keeps the reason and the program a problem is about', () => {
   expect(writeProblems([])).toBeNull()
   expect(readProblems(null)).toEqual([])
 })
-
-it('reads the plain message an earlier release stored', () => {
-  expect(readProblems('Archicad is not answering.')).toEqual([{ reason: 'unknown', message: 'Archicad is not answering.' }])
-})

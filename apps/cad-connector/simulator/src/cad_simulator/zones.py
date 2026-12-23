@@ -6,6 +6,7 @@ from cad_simulator.reading import given_guids
 
 SUCCESS = {"success": True}
 UPDATE_AFTER_SECONDS = 0.3
+UPDATE_NAME = "Raumstempel aktualisieren"
 SIDES = (("x", -1), ("x", 1), ("y", -1), ("y", 1))
 
 
@@ -44,7 +45,7 @@ def _work_out_selected(archicad: Archicad) -> None:
             if one.details["isManual"] is False:
                 archicad.put(one.with_details(polygonOutline=outline_between_walls(archicad, one)))
         archicad.selection = ()
-        archicad.undoable("UpdateZonesCommand", before)
+        archicad.undoable(UPDATE_NAME, before)
 
 
 def outline_between_walls(archicad: Archicad, zone: Element) -> list[dict]:

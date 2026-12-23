@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
-import { AppliedFacts, ChangeDetails, TakeBackButton, WaitingForPerson, type AskAgent, type ChangeOnCard } from '@/features/cad'
+import { AppliedFacts, ChangeDetails, TakeBackButton, useElementWords, WaitingForPerson, type AskAgent, type ChangeOnCard } from '@/features/cad'
 import { ModeLine, modeOutcome, type ModeOutcome } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -33,6 +33,7 @@ export function CadModeReceipt({
   onChanged: () => void | Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const { field } = useElementWords()
   const outcome = outcomeIn(change, status, decision)
   const running = outcome === 'running'
   const mayGoBack = !running && change.revertible && !change.revertedBy
@@ -42,6 +43,7 @@ export function CadModeReceipt({
         outcome={outcome}
         what={change.title}
         decision={decision}
+        fieldWord={field}
         action={
           mayGoBack ? (
             <TakeBackButton change={change} onChanged={onChanged} />
@@ -59,7 +61,7 @@ export function CadModeReceipt({
         }
       />
       {running && <WaitingForPerson change={change} />}
-      {change.status === 'applied' && !change.revertedBy && <AppliedFacts change={change} />}
+      {change.status === 'applied' && <AppliedFacts change={change} />}
       {!running && <ChangeDetails change={change} pictured />}
     </ProposalShell>
   )

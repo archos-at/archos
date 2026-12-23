@@ -94,17 +94,30 @@ describe('what was done without asking', () => {
 
   it('says what differed when it took something back by itself, and offers to work it out again', async () => {
     draw(['model-taken-back-by-itself'])
-    expect((await line()).textContent).toContain('2 Werte ließen sich nicht bestätigen. Jetzt ist alles wie vorher. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
+    expect((await line()).textContent).toContain('2 Werte ließen sich nicht bestätigen. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
     fireEvent.click(button('Neu ausrechnen') as HTMLElement)
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
-  it('says plainly when Archicad cannot give back all of it, and which rooms are the reason', async () => {
+  it.each([
+    ['model-more-on-same-elements', 'Archicad hat an denselben Elementen auch Referenzlinie und Lage geändert.'],
+    ['model-rooms-outdated', '2 Räume behielten die alte Raumfläche.'],
+  ])('%s says what came out differently in the words of the card', async (name, said) => {
+    draw([name])
+    expect((await line()).textContent).toContain(said)
+  })
+
+  it('names what Archicad kept although it was taken back', async () => {
+    draw(['model-rooms-outdated'])
+    await line()
+    expect(within(screen.getByTestId('cad-stays')).getByText('Referenzlinie')).toBeTruthy()
+  })
+
+  it('says plainly when Archicad cannot give back all of it', async () => {
     draw(['model-not-whole'])
     const { textContent } = await line()
     expect(textContent).toContain('es lässt sich nicht ganz zurücknehmen. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
     expect(textContent).not.toContain('Von selbst')
-    expect(screen.getByTestId('cad-zones-left')).toBeTruthy()
   })
 
   it('says which rooms it still waits for before it calls anything done', async () => {

@@ -2,7 +2,7 @@ import type { CadOffice } from '@/features/cad'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import type { CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
-import { device, model, PROJECT_ID } from './cad-model'
+import { device, model } from './cad-model'
 
 const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 
@@ -133,4 +133,3 @@ export type SceneName = keyof typeof SCENES
 export const isSceneName = (value: string | null): value is SceneName =>
   value !== null && Object.hasOwn(SCENES, value)
 export const sceneNamed = (name: SceneName): CadScene => SCENES[name]
-export const SCENE_PROJECT_ID = PROJECT_ID

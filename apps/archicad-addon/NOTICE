@@ -1,10 +1,13 @@
 The palette, the resource compilation and the Archicad detection of the installer follow
 the Tapir Archicad Add-On (https://github.com/ENZYME-APD/tapir-archicad-automation).
-The installer also contains the unmodified Tapir Archicad Add-On. Its license:
+The installer also contains the unmodified Tapir Archicad Add-On.
+The add-on contains RapidJSON (https://github.com/Tencent/rapidjson).
+The license of both:
 
 MIT License
 
-Copyright (c) 2024 Enzyme APD
+Tapir Archicad Add-On: Copyright (c) 2024 Enzyme APD
+RapidJSON: Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

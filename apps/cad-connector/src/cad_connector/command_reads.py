@@ -91,7 +91,7 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     answer = dict(found.content)
     if found.images:
         answer["images"] = await asyncio.to_thread(fitted, found.images)
-    return {"answer": answer, "nextPageToken": more}
+    return {"answer": answer, "nextPageToken": more, **({"screen": True} if command.access == "screen" else {})}
 
 
 async def _joined(

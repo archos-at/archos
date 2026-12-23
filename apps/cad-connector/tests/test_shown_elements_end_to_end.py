@@ -45,6 +45,14 @@ def test_a_floor_plan_turns_to_the_story_of_the_elements(office):
     assert set(office.archicad.highlight.colors) == set(walls)
 
 
+def test_the_picture_has_the_color_of_each_group(office):
+    red, green = of_kind(office, 0)
+    groups = [{"color": "#d92d20", "guids": [red]}, {"color": "#12b76a", "guids": [green]}]
+    plan = office.workspace.result("show", {"groups": groups})["plan"]
+    painted = {one["guid"]: one["color"] for one in plan["shapes"] if "color" in one}
+    assert painted == {red: "#d92d20", green: "#12b76a"}
+
+
 def test_the_3d_window_stays(office):
     office.archicad.window = "3DModel"
     assert shown(office, of_kind(office, 2)) == (2, "3d", True)

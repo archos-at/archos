@@ -21,7 +21,7 @@ def test_a_rehearsal_shows_the_change_and_writes_nothing(open_office):
     before = open_office.archicad.elements
     found = open_office.workspace.result("rehearse", change(setting(), setting(90, ANGLE)))
     door = {"guid": FIRST_DOOR, "type": "Door", "elementId": "T-21", "story": 0}
-    value = {"before": None, "after": RATED, "beforeStatus": "default", "beforeCalculated": True, "afterStatus": "own"}
+    value = {"before": None, "after": RATED, "beforeStatus": "default", "afterStatus": "own"}
     assert found["changes"] == [{**door, "action": "set", "field": FIRE, **value}]
     assert found["unchanged"] == 1
     assert re.fullmatch("[0-9a-f]{64}", found["basis"])
@@ -74,6 +74,19 @@ def test_an_element_on_a_hidden_layer_is_named_and_nothing_is_written(open_offic
     assert f"Door T-21 ({FIRST_DOOR})" in error["message"]
     assert "layer is hidden" in error["message"]
     assert open_office.archicad.elements == before
+
+
+def test_all_elements_archicad_refuses_are_named_at_once(open_office):
+    doors = [one.guid for one in open_office.archicad.elements.values() if one.kind == "Door"]
+    for guid in doors[1:]:
+        open_office.archicad.person_hides(guid)
+    vectors = [one for guid in doors for one in moving(guid)["params"]["elementsWithMoveVectors"]]
+    step = {**moving(), "params": {"elementsWithMoveVectors": vectors}}
+    error = open_office.workspace.error("rehearse", change(steps=(step,)))
+    assert doors[0] not in error["message"]
+    assert error["message"].count("layer is hidden") == 1
+    assert all(guid in error["message"] for guid in doors[1:4])
+    assert len(error["message"]) < 2_000
 
 
 @pytest.mark.parametrize("edit", ["value", "geometry"])

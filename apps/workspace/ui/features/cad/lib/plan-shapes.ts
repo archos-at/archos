@@ -1,6 +1,6 @@
 export type Point = readonly [x: number, y: number]
 
-export type PlanRole = 'changed' | 'odd' | 'context' | 'demolished' | 'new'
+export type PlanRole = 'changed' | 'context'
 
 export interface PlanShape {
   guid: string | null
@@ -8,6 +8,7 @@ export interface PlanShape {
   points: readonly Point[]
   closed: boolean
   role: PlanRole
+  color?: string
   name?: string | null
   base?: number
   height?: number

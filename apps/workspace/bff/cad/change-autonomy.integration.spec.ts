@@ -378,6 +378,26 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(row.decision_facts).toMatchObject({ measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'not_confirmed', count: 1 }] })
     })
 
+    it('names the field when Archicad changed more on the same element, and takes that back too', async () => {
+      program.alsoChanged = [{ ...NEIGHBOUR, guid: W1, type: 'Wall', field: 'referenceLineLocation' }]
+      const { said, row } = await preview(heights([W1], 3))
+      expect(row.decision_facts).toMatchObject({ measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'more_on_same_elements', fields: ['referenceLineLocation'] }] })
+      expect(said).toContain('more on same elements (referenceLineLocation)')
+      expect(program.undoSteps).toEqual([])
+    })
+
+    it('leaves alone what somebody worked on in between, says it stands, and asks from then on', async () => {
+      program.alsoChanged = [NEIGHBOUR]
+      holdBack = (kind) => (kind === 'undo' && program.undoSteps.length === 1 ? (program.somebodyElseDoes('Wand verschieben'), null) : null)
+      program.editedSince = [W1]
+      const { said, row } = await preview(heights([W1], 3))
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise' } })
+      expect(row.decision_facts?.takenBack).toBeUndefined()
+      expect(program.elements.get(W1)?.details.height).toBe(3)
+      expect(said).toContain('NOT as announced, and it could not be taken back')
+      expect(await modeNow()).toBe('ask')
+    })
+
     it('is a miss too when the way back that was promised is not there afterwards', async () => {
       program.undoesByName = false
       const { said, row } = await preview(heights([W1], 3))
@@ -402,8 +422,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     const room = { guid: randomUUID(), elementId: 'R-01', story: 0, name: 'Bad', number: '02' }
     const roomsEnd = (updated: boolean) => {
       program.zonesBeside = [room]
-      const trail = { name: 'Räume', steps: ['Räume'], before: {}, after: {} }
-      program.answerZonesWith = { outcome: 'completed', result: { updatedZones: updated ? [room] : [], outdatedZones: updated ? [] : [room], trail } }
+      program.answerZonesWith = { outcome: 'completed', result: { updatedZones: updated ? [room] : [], outdatedZones: updated ? [] : [room] } }
     }
 
     it('are waited for before anything is called done', { timeout: 10_000 }, async () => {
@@ -421,13 +440,12 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(await modeNow()).toBe('report')
     })
 
-    it('leave it standing and said when they stay behind, and the next change asks', async () => {
+    it('have it taken back when they stay behind, and the next change asks', async () => {
       roomsEnd(false)
       const { said, row } = await preview(fire([W1]))
-      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', differs: [{ code: 'no_way_back' }] } })
-      expect(row.decision_facts?.takenBack).toBeUndefined()
-      expect([fireOf(W1), program.asked.some(({ kind }) => kind === 'undo')]).toEqual(['EI 90', false])
-      expect(said).toContain('no way back')
+      expect(row).toMatchObject({ status: 'failed', decision_facts: { measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'rooms_outdated', count: 1 }] } })
+      expect(fireOf(W1)).toBe('EI 60')
+      expect(said).toContain('rooms outdated (1)')
       program.zonesBeside = []
       expect((await preview(fire([W2]))).row).toMatchObject({ status: 'proposed', decision_source: null })
     })

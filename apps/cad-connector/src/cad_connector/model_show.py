@@ -50,14 +50,22 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     refused = await _mark(instance, wanted, colors) if seen.visible and wanted.mode == "select" else []
     if not seen.visible:
         await _mark(instance, wanted, {})
-    plan = await unless_it_fails("the floor plan", read_plan(instance, stories, {}, (), False))
+    drawn = await unless_it_fails("the floor plan", read_plan(instance, stories, {}))
+    if drawn:
+        _paint(drawn.plan, colors)
     shown = len(seen.visible - set(refused))
     elsewhere = _marked_elsewhere(seen, stories) if wanted.mode == "highlight" else {}
     return (
         {"shown": shown, "notFound": missing, **seen.as_result()}
         | ({"marked": shown + sum(elsewhere.values()), "alsoMarkedOnStories": elsewhere} if elsewhere else {})
-        | ({"plan": plan} if plan else {})
+        | ({"plan": drawn.plan} if drawn else {})
     )
+
+
+def _paint(plan: dict, colors: Mapping[str, Sequence[int]]) -> None:
+    for shape in plan["shapes"]:
+        if color := colors.get(shape["guid"]):
+            shape["color"] = f"#{bytes(color[:3]).hex()}"
 
 
 def _marked_elsewhere(seen: Seen, stories: Stories) -> dict[str, int]:

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { replacesFormula } from '@/lib/cad/change-effects'
-import { alsoChangedOf, decisionOf, type ChangeOnCard } from './change-decision'
+import { alsoChangedOf, decisionOf, replacesFormula, type ChangeOnCard } from './change-decision'
 import { layerChange } from './composites'
 import { anchorsOf, placeLabels, sameElement, wordsAtElements } from './plan-labels'
 import { boxOf, frameOf, joinCorners, type PlanShape, type Point } from './plan-shapes'
@@ -146,16 +145,9 @@ describe('a change as the server sends it', () => {
 
   it('takes the drawing from the picture it came with', () => {
     const plan = { story: null, storyName: null, shapes: [shape(box(0, 0, 1, 1))] }
-    const decision = decisionOf(view({ picture: { plan, plans: [], composites: { neu: { thickness: 1, layers: [] } } } }))
-    expect(decision.plans).toEqual([plan])
+    const decision = decisionOf(view({ picture: { plan, composites: { neu: { thickness: 1, layers: [] } } } }))
+    expect(decision.plan).toEqual(plan)
     expect(Object.keys(decision.composites)).toEqual(['neu'])
-  })
-
-  it('draws every story the picture holds', () => {
-    const storey = (story: number) => ({ story, storyName: null, shapes: [shape(box(0, 0, 1, 1))] })
-    const empty = { story: 3, storyName: null, shapes: [] }
-    const picture = { plan: storey(1), plans: [storey(1), storey(2), empty], composites: {} }
-    expect(decisionOf(view({ picture })).plans.map(({ story }) => story)).toEqual([1, 2])
   })
 
   it('takes openings of a changed wall and notes for followers, and nothing else', () => {
@@ -186,7 +178,6 @@ describe('a change as the server sends it', () => {
     const calculated = { ...row({}), beforeStatus: 'calculated' as const }
     expect(replacesFormula({ ...calculated, afterStatus: 'own' })).toBe(true)
     expect(replacesFormula({ ...calculated, afterStatus: 'default' })).toBe(false)
-    expect(replacesFormula({ ...row({}), beforeCalculated: true })).toBe(true)
     expect(replacesFormula(row({}))).toBe(false)
   })
 })

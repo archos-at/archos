@@ -34,9 +34,9 @@ async def update_zones(
             await before_writing()
             history = await History.watched(instance, trail.name, trail.steps) if trail else None
             left = await _updated(view, zones, remaining)
-            if history and trail:
-                await history.after(UPDATE)
-                trail = trail.model_copy(update={"steps": await history.proven_steps()})
+            if history and trail and len(left) < len(zones):
+                await history.after()
+                trail = trail.model_copy(update={"steps": history.steps})
     updated = {guid: one for guid, one in zones.items() if guid not in left}
     result = {"updatedZones": named_zones(updated), "outdatedZones": named_zones(left)}
     return result | ({"trail": trail.model_dump(by_alias=True)} if trail else {})

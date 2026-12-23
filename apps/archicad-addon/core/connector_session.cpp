@@ -132,30 +132,6 @@ void ConnectorSession::askToConnect (const std::string& personName, const std::s
     }
 }
 
-bool ConnectorSession::disconnect ()
-{
-    const bool nothingToEnd = lastStatus.state == ConnectorState::Starting || lastStatus.state == ConnectorState::NotConnected;
-    if (nothingToEnd || !canAsk ()) {
-        return false;
-    }
-    host.runLater (0, [this] { askToDisconnect (); });
-    return true;
-}
-
-void ConnectorSession::askToDisconnect ()
-{
-    if (!canAsk ()) {
-        return;
-    }
-    const int askedDuring = launches;
-    const bool yes = askPerson ({
-        texts.disconnectTitle, texts.disconnectQuestion, texts.disconnectExplanation, texts.disconnectYes, texts.disconnectNo,
-    });
-    if (yes && phase == Phase::Running && launches == askedDuring) {
-        host.writeToConnector (leaveLine ());
-    }
-}
-
 void ConnectorSession::projectShown (const std::string& path)
 {
     openProject = OptionalText (projectName (path));

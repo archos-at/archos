@@ -3,7 +3,6 @@
   "toConnector": {
     "enroll": { "type": "enroll", "code": "the one-time code, opaque", "note": "The connector redeems the code, then asks with `confirm`; nothing is stored and no model data leaves before `confirmed`." },
     "confirmed": { "type": "confirmed", "yes": true },
-    "leave": { "type": "leave" },
     "quit": { "type": "quit" }
   },
   "toAddon": {
@@ -19,7 +18,6 @@
     "about": "The object the palette gives the page, on whatever origin is loaded: so it holds no credential and every function is harmless there. `window.CadHost`, each function returning a promise.",
     "getStatus": "the last `status` line, as a JSON string, with `openProject`: the name of the project open in this very Archicad, empty for one never saved",
     "connect": "takes the one-time code; Archicad itself asks the person before the connection is kept",
-    "disconnect": "Archicad itself asks the person first",
     "openInBrowser": "takes a path under the workspace's own origin and opens it in the system browser"
   }
 }
