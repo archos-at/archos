@@ -15,6 +15,7 @@ import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useCitationScope } from './CitationScope'
 import { thumbnailDocumentId } from './CitationPageThumbnail'
 import { CitationPeek } from './CitationPeek'
+import { CitationTitle } from './CitationTitle'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useCitationDownload } from './source-preview/use-citation-download'
 import { useSourcePreviewIndex } from './source-preview/use-source-preview-index'
@@ -90,7 +91,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
             open={peek.open}
             onOpenChange={peek.onOpenChange}
             onInteractOutside={peek.contentProps.onInteractOutside}
-            title={ref.document.title}
+            title={<CitationTitle pressedNumber={number} document={ref.document} />}
             onReturnFocus={() => {
               returningFocus.current = true
               peek.anchorRef.current?.focus({ preventScroll: true })
@@ -112,6 +113,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
         <HoverPeekPanel peek={peek} className="w-80 p-3">
           <ResolvedCitationPeek
             citation={ref}
+            pressedNumber={number}
             snippet={snippet}
             openFromMarker={openFromMarker}
             onOpen={() => {
@@ -158,7 +160,7 @@ export const CitationSheet: FC<{
   open: boolean
   onOpenChange: (open: boolean) => void
   onInteractOutside?: (event: Event) => void
-  title: string
+  title: ReactNode
   description?: string
   onReturnFocus: () => void
   children: ReactNode
@@ -207,11 +209,12 @@ const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number
 
 const ResolvedCitationPeek: FC<{
   citation: CitationRef
+  pressedNumber?: number
   snippet?: string
   onOpen: () => void
   presentation?: 'popover' | 'sheet'
   openFromMarker?: MutableRefObject<(() => void) | null>
-}> = ({ citation, snippet, onOpen, presentation, openFromMarker }) => {
+}> = ({ citation, pressedNumber, snippet, onOpen, presentation, openFromMarker }) => {
   const projectId = useChatStore((s) => s.projectId)
   const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
   const url = citation.document.url
@@ -245,6 +248,7 @@ const ResolvedCitationPeek: FC<{
   return (
     <CitationPeek
       citation={citation}
+      pressedNumber={pressedNumber}
       snippet={snippet}
       url={url}
       presentation={presentation}
