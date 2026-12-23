@@ -122,12 +122,13 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               className={LEAVES_AT_REST}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
+              glyphWhenNarrow={controller.questionPanel !== null}
             />
 
             {/* How hard the agent thinks, for this chat. A HITL response is
                         not a question, so the dial has nothing to say there. It is
-                        hidden rather than unmounted: it keeps its box, so the
-                        buttons to its right do not shift when a prompt arrives.
+                        hidden rather than unmounted, to hand its focus to the
+                        field, and gives its room to Skip.
                         In a narrow card on a touch screen it leaves the row for
                         the paperclip's menu, which opens it from there. */}
             <EffortDial
@@ -171,82 +172,87 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               channel={controller.dictationChannel}
             />
 
-            {controller.questionPanel && (
-              <Button
-                variant="ghost"
-                size="sm"
-                data-attr="chat-question-skip"
-                disabled={controller.disabled}
-                onClick={controller.questionPanel.onSkip}
-              >
-                {controller.tChat('agentPrompt.questions.skip')}
-              </Button>
-            )}
-
-            {/* Send and Stop are ONE control whose glyph morphs. They used to be
-                    two buttons swapped by a ternary, so the press target vanished
-                    under the pointer the moment a turn started, keyboard focus was
-                    dropped with it, and the loading state between them was the
-                    literal text "...". Now the button stays put (Fitts: the
-                    target the reader just hit is still there, and still focused),
-                    only its job changes, and the glyph says which job: arrow to
-                    send, square to stop. The square appears as soon as the turn
-                    exists in the store, which is when the send is accepted, and the
-                    arrow comes back the moment Stop is pressed, because
-                    `stopStreaming` settles the turn locally rather than waiting for
-                    the server's cancel. The spinner is only the residual case of a
-                    turn loading with no stop to offer (a HITL answer in flight).
-                    isResponseMode always shows send, so a HITL answer can be
-                    submitted mid-turn. */}
-            <Button
-              size="icon"
+            {/* Where the row has to break, Skip stays beside Send. */}
+            <span
               className={cn(
-                'relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]',
+                'flex shrink-0 items-center gap-1',
                 controller.sendGlyph === 'send' && LEAVES_AT_REST
               )}
-              disabled={
-                controller.showStop
-                  ? controller.cannotContribute
-                  : !controller.canSend || controller.disabled
-              }
-              onClick={controller.handleSendControlClick}
-              onKeyDown={controller.handleSendControlKeyDown}
-              aria-busy={!controller.showStop && controller.isLoading ? true : undefined}
-              aria-label={
-                controller.showStop
-                  ? controller.t('inputArea.stopStreaming')
-                  : controller.isResponseMode
-                    ? controller.t('inputArea.sendResponse')
-                    : controller.t('inputArea.sendMessage')
-              }
-              aria-keyshortcuts={controller.showStop ? 'Escape' : undefined}
-              title={
-                controller.showStop
-                  ? controller.t('inputArea.stopStreamingTitle')
-                  : controller.pendingCount > 0
-                    ? controller.t('inputArea.sendWhilePending')
-                    : controller.t('inputArea.sendQuery')
-              }
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={controller.sendGlyph}
-                  data-glyph={controller.sendGlyph}
-                  className="inline-flex"
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: controller.glyphEnter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: controller.glyphExit }}
+              {controller.questionPanel && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-attr="chat-question-skip"
+                  disabled={controller.disabled}
+                  onClick={controller.questionPanel.onSkip}
                 >
-                  {controller.sendGlyph === 'stop' ? (
-                    <Square className="size-3.5 fill-current" aria-hidden="true" />
-                  ) : controller.sendGlyph === 'sending' ? (
-                    <Spinner size="xs" aria-hidden="true" />
-                  ) : (
-                    <ArrowUp className="size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-            </Button>
+                  {controller.tChat('agentPrompt.questions.skip')}
+                </Button>
+              )}
+
+              {/* Send and Stop are ONE control whose glyph morphs. They used to be
+                      two buttons swapped by a ternary, so the press target vanished
+                      under the pointer the moment a turn started, keyboard focus was
+                      dropped with it, and the loading state between them was the
+                      literal text "...". Now the button stays put (Fitts: the
+                      target the reader just hit is still there, and still focused),
+                      only its job changes, and the glyph says which job: arrow to
+                      send, square to stop. The square appears as soon as the turn
+                      exists in the store, which is when the send is accepted, and the
+                      arrow comes back the moment Stop is pressed, because
+                      `stopStreaming` settles the turn locally rather than waiting for
+                      the server's cancel. The spinner is only the residual case of a
+                      turn loading with no stop to offer (a HITL answer in flight).
+                      isResponseMode always shows send, so a HITL answer can be
+                      submitted mid-turn. */}
+              <Button
+                size="icon"
+                className="relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]"
+                disabled={
+                  controller.showStop
+                    ? controller.cannotContribute
+                    : !controller.canSend || controller.disabled
+                }
+                onClick={controller.handleSendControlClick}
+                onKeyDown={controller.handleSendControlKeyDown}
+                aria-busy={!controller.showStop && controller.isLoading ? true : undefined}
+                aria-label={
+                  controller.showStop
+                    ? controller.t('inputArea.stopStreaming')
+                    : controller.isResponseMode
+                      ? controller.t('inputArea.sendResponse')
+                      : controller.t('inputArea.sendMessage')
+                }
+                aria-keyshortcuts={controller.showStop ? 'Escape' : undefined}
+                title={
+                  controller.showStop
+                    ? controller.t('inputArea.stopStreamingTitle')
+                    : controller.pendingCount > 0
+                      ? controller.t('inputArea.sendWhilePending')
+                      : controller.t('inputArea.sendQuery')
+                }
+              >
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={controller.sendGlyph}
+                    data-glyph={controller.sendGlyph}
+                    className="inline-flex"
+                    initial={{ opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1, transition: controller.glyphEnter }}
+                    exit={{ opacity: 0, scale: 0.6, transition: controller.glyphExit }}
+                  >
+                    {controller.sendGlyph === 'stop' ? (
+                      <Square className="size-3.5 fill-current" aria-hidden="true" />
+                    ) : controller.sendGlyph === 'sending' ? (
+                      <Spinner size="xs" aria-hidden="true" />
+                    ) : (
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+              </Button>
+            </span>
           </div>
         </div>
 

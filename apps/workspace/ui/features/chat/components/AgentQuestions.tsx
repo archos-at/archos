@@ -17,7 +17,7 @@ interface QuestionPanelProps {
   questions: OpenQuestions
   onPick: (option: string) => void
   onGoTo: (index: number) => void
-  onSkipRest: () => void
+  onSkipRest?: () => void
   onFiles?: (files: File[]) => void
   acceptedFiles?: string
   office?: OfficeOnCover
@@ -84,7 +84,7 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, 
       data-testid="agent-questions"
       className="border-border -mx-3 -mt-2.5 mb-2 border-b px-2 pt-2 pb-2 @min-[40rem]/chat:-mx-4"
     >
-      <header className="flex items-start gap-2 pl-2">
+      <header className="flex items-start gap-2 pr-1 pl-2.5 @min-[40rem]/chat:pr-2 @min-[40rem]/chat:pl-3.5">
         <div className="min-w-0 flex-1 py-1.5" aria-live="polite">
           {asked.header ? <p className="text-muted-foreground truncate text-xs">{asked.header}</p> : null}
           <h3 className="text-sm font-medium text-pretty">{asked.question}</h3>
@@ -117,16 +117,18 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, 
               </Button>
             </>
           ) : null}
-          <Button
-            variant="ghost"
-            size="icon"
-            data-attr="chat-question-dismiss"
-            aria-label={t('agentPrompt.questions.skipRest')}
-            title={t('agentPrompt.questions.skipRest')}
-            onClick={onSkipRest}
-          >
-            <X className="size-4" aria-hidden />
-          </Button>
+          {onSkipRest ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              data-attr="chat-question-dismiss"
+              aria-label={t('agentPrompt.questions.skipRest')}
+              title={t('agentPrompt.questions.skipRest')}
+              onClick={onSkipRest}
+            >
+              <X className="size-4" aria-hidden />
+            </Button>
+          ) : null}
         </div>
       </header>
       {asked.options.length > 0 || asked.takesFile ? (
@@ -137,7 +139,7 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, 
           onKeyDown={walk}
           className={cn(
             'max-h-(--answers-height,45dvh) overflow-y-auto overscroll-contain',
-            looks && 'sm:grid sm:grid-cols-3 sm:gap-3 sm:p-2'
+            looks && 'sm:grid sm:grid-cols-3 sm:gap-3 sm:px-2.5 sm:py-2 @min-[40rem]/chat:sm:px-3.5'
           )}
         >
           {asked.options.map((option, index) => {
@@ -214,7 +216,7 @@ function AnswerRow({
       aria-keyshortcuts={place < 10 ? String(place) : undefined}
       onClick={oncePerClick(onChoose)}
       className={cn(
-        'hover:bg-hover focus-visible:bg-hover focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none! focus-visible:ring-2 focus-visible:ring-inset',
+        'hover:bg-hover focus-visible:bg-hover focus-visible:ring-ring/50 flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left outline-none! @min-[40rem]/chat:px-3.5 focus-visible:ring-2 focus-visible:ring-inset',
         picked && 'bg-hover'
       )}
     >
@@ -267,7 +269,7 @@ function LookAnswer({ place, picked, option, office = NO_OFFICE, onChoose }: Ans
       aria-pressed={picked}
       aria-keyshortcuts={place < 10 ? String(place) : undefined}
       onClick={oncePerClick(onChoose)}
-      className="group/look flex w-full items-center gap-3 p-1 text-left outline-none! max-sm:min-h-15 sm:flex-col sm:items-stretch sm:gap-2 sm:p-0"
+      className="group/look flex w-full items-center gap-3 px-2.5 py-1 text-left outline-none! max-sm:min-h-15 sm:flex-col sm:items-stretch sm:gap-2 sm:p-0"
     >
       <span
         aria-hidden

@@ -151,6 +151,30 @@ describe('the agent’s questions on the composer', () => {
     )
   })
 
+  test('one question alone has one way past it', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    show()
+    expect(screen.queryByRole('button', { name: /^Leave all questions/ })).toBeNull()
+    await user.type(screen.getByRole('textbox'), 'half an ans')
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${COLOR.question}\nYou decide`)
+  })
+
+  test('an answer goes to the agent, so nobody can be mentioned in it', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    useChatStore.setState({ currentConversation: { ...useChatStore.getState().currentConversation!, projectId: 'p1' } })
+    render(<InputArea isAuthenticated connectionMode="sse" canCollaborate />)
+    expect(screen.queryByTestId('composer-addressee')).toBeNull()
+    await user.type(screen.getByRole('textbox'), '@')
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-expanded')
+
+    act(() => ask([COLOR], { isPromptResponded: true, promptResponse: 'x' }))
+    act(() => useChatStore.setState({ currentConversation: { ...useChatStore.getState().currentConversation!, projectId: 'p1' } }))
+    expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
+  })
+
   test('a file is uploaded while the question is open, and the answer waits for it', async () => {
     const user = userEvent.setup()
     ask([FILE])
@@ -200,7 +224,7 @@ describe('the agent’s questions on the composer', () => {
 
   test('leaving the questions does not carry an account number past the check', async () => {
     const user = userEvent.setup()
-    ask([COLOR])
+    ask([COLOR, USES])
     show()
     await user.type(screen.getByRole('textbox'), IBAN)
     await user.click(screen.getByRole('button', { name: /^Leave all questions/ }))

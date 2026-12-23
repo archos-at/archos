@@ -131,7 +131,6 @@ export function useInputAreaController({
         ? routeSide !== null
         : state.projectId != null
   )
-  const canMention = canCollaborate && chatHasProject
   const ensureSession = useChatStore((state) => state.ensureSession)
 
   const composerSubject = useChatStore((state) => state.composerSubject)
@@ -197,6 +196,7 @@ export function useInputAreaController({
     isAttached: (name) => sessionFiles.some((file) => file.fileName === name && file.status !== 'failed'),
   })
   const isResponseMode = !!pendingInteraction || questions !== null
+  const canMention = canCollaborate && chatHasProject && !isResponseMode
 
   const showStop = isStreaming && !isResponseMode
   const sendGlyph: 'stop' | 'sending' | 'send' = showStop ? 'stop' : isLoading ? 'sending' : 'send'
@@ -568,7 +568,7 @@ export function useInputAreaController({
     otherPersonsTurnName,
     taggedHumans,
     agentTagged,
-    threadAwaitsHuman,
+    threadAwaitsHuman: threadAwaitsHuman && !isResponseMode,
     activeMentionCount: activeMentions.length,
     tCollab,
     tChat,
