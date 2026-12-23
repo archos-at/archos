@@ -2563,6 +2563,13 @@
       "when": 1797948000000,
       "tag": "0365_page_icons",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797951600000,
+      "tag": "0366_connector_instructions",
+      "breakpoints": true
     }
   ]
 }

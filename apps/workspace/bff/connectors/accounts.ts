@@ -75,7 +75,11 @@ export async function mergeSettings(person: Person, connectorId: string, setting
     .where(accountAt(person, connectorId))
 }
 
-export async function saveTools(person: Person, connectorId: string, tools: ConnectorTool[]): Promise<void> {
+export async function saveTools(
+  person: Person,
+  connectorId: string,
+  { tools, instructions }: { tools: ConnectorTool[]; instructions: string | null },
+): Promise<void> {
   await getDb().transaction(async (tx) => {
     const [account] = await tx
       .select({ status: connectorAccounts.status, tools: connectorAccounts.tools, settings: connectorAccounts.settings })
@@ -86,7 +90,7 @@ export async function saveTools(person: Person, connectorId: string, tools: Conn
     const settings = settingsAfterRefresh(account.settings, account.tools, tools)
     await tx
       .update(connectorAccounts)
-      .set({ tools, settings, toolsReadAt: new Date(), updatedAt: new Date() })
+      .set({ tools, instructions, settings, toolsReadAt: new Date(), updatedAt: new Date() })
       .where(accountAt(person, connectorId))
   })
 }

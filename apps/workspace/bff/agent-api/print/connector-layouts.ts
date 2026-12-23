@@ -1,5 +1,6 @@
 import { countOf, type Chosen, column, list, record, titled } from './layout'
-import { quotedWord, type Row } from './cell'
+import { quoted, quotedWord, type Row } from './cell'
+import type { Section } from './page'
 import { type Column, recordsIn } from './table'
 
 const yes = (label: string, key: string): Column => column(label, key, (row) => (row[key] === true ? 'yes' : undefined))
@@ -39,8 +40,14 @@ export const connector: Chosen = (body, call) => {
   return { ...said, facts: [...(said.facts ?? []), SERVICES_WORDS], sections: [titled(tools, TOOL_COLUMNS, 'tools')] }
 }
 
+const ownInstructions = ({ connector, text }: Row): Section => ({
+  lead: `How ${quotedWord(String(connector))} says its tools are meant to be used. It counts for these tools only, and what the person wants comes first:`,
+  blocks: [quoted(String(text))],
+})
+
 export const foundTools = list('tools', 'tools', FOUND_COLUMNS, (body) => ({
   record: true,
+  opening: recordsIn(body.instructions).map(ownInstructions),
   facts: [SERVICES_WORDS, ...countOf(body.more, 'more tool fits', 'more tools fit').map((more) => `${more}: say more exactly what is needed.`), ...unusable(body)],
 }))
 
