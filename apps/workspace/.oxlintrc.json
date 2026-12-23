@@ -330,6 +330,10 @@
               {
                 "name": "@/lib/db/schema",
                 "message": "Import the table's own module, e.g. `@/lib/db/schema/projects`: the barrel makes every spec that reaches this file re-run on any table change."
+              },
+              {
+                "name": "katex",
+                "message": "Draw a formula with MarkdownRenderer: it bounds how large and how long a formula someone else wrote may get."
               }
             ]
           }

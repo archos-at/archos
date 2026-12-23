@@ -33,3 +33,7 @@ improvements:
   - >
     A source that is a page or a text file now opens in the app at the quoted
     passage.
+fixes:
+  - >
+    Subscripts and superscripts in formulas are small again, in answers and in
+    documents.

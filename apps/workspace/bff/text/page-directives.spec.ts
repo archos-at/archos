@@ -118,3 +118,20 @@ describe('what is made of the plain Markdown', () => {
     ])
   })
 })
+
+describe('attributeIn', () => {
+  it.each([
+    ['href="a b" user=\'u\' project=p1', 'project', 'p1'],
+    ['href="a b" user=\'u\' project=p1', 'user', 'u'],
+    ['SRC="bild.png" alt=""', 'src', 'bild.png'],
+    ['title="see href=x" href="y"', 'href', 'y'],
+    ['data-href="x"', 'href', ''],
+    ['', 'href', ''],
+  ])('reads %j for %s', (attributes, name, expected) => {
+    expect(text.attributeIn(attributes, name)).toBe(expected)
+  })
+
+  it.each(['a', ' a=', ' a="', " a='b", ' a=b"', '"'])('reads half a million characters without going back over them: %j', (piece) => {
+    expect(text.attributeIn(piece.repeat(500_000 / piece.length), 'href')).toBe('')
+  })
+})

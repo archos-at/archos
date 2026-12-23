@@ -37,7 +37,7 @@
 /* KaTeX math typesetting (rehype-katex output in MarkdownRenderer). Kept
    UNLAYERED on purpose so its rules win over Tailwind preflight (layer(base)) —
    preflight's resets would otherwise flatten KaTeX's fraction/superscript
-   layout. Version must track the `katex` dep that `rehype-katex` renders with. */
+   layout. rehype-plugins.spec.ts holds its version to the one that draws. */
 @import 'katex/dist/katex.min.css';
 
 /* Bind the `dark:` variant to the theme mechanism: providers.tsx toggles the
@@ -2001,6 +2001,9 @@ table[data-stack="always"] > caption {
 .markdown-content .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
+}
+.markdown-content .katex-display > .katex {
+  padding-block: 0.2em;
 }
 .markdown-content > :first-child {
   margin-top: 0;

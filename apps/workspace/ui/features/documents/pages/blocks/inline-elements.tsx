@@ -1,8 +1,7 @@
 'use client'
 
-import { useMemo, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
-import katex from 'katex'
 import { AtSign, FileText, NotebookText } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -13,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { SELECTED_BLOCK } from './block-frame'
+import { Formula } from './formula'
 import { useDocumentTitle, usePageSurroundings } from './page-context'
 
 const INLINE_LINK = 'decoration-border hover:bg-hover rounded-sm font-medium underline underline-offset-4'
@@ -51,13 +51,10 @@ export function PersonElement({ node, selected }: ReactNodeViewProps): JSX.Eleme
   )
 }
 
-const typeset = (value: string): string => katex.renderToString(value, { throwOnError: false, output: 'htmlAndMathml' })
-
 export function InlineMathElement({ node, editor, selected, updateAttributes, deleteNode }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)
   const value = String(node.attrs.value)
   const [open, setOpen] = useState(value === '')
-  const html = useMemo(() => typeset(value || '\\square'), [value])
   return (
     <NodeViewWrapper as="span" data-testid="page-inline-math">
       <Popover
@@ -75,8 +72,9 @@ export function InlineMathElement({ node, editor, selected, updateAttributes, de
             data-attr="page-formula-edit"
             disabled={!editor.isEditable}
             onClick={() => setOpen(true)}
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
+          >
+            <Formula value={value} />
+          </button>
         </PopoverAnchor>
         <PopoverContent className="w-80 p-2" align="start">
           <Input

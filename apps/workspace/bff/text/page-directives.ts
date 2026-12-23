@@ -32,14 +32,13 @@ const LEAF_LINE = new RegExp(`^(${MARKERS})::(${LEAF_DIRECTIVES.join('|')})(?:\\
 const PERSON = new RegExp(String.raw`(?<![:\\]):${PERSON_DIRECTIVE}\[(${WITHIN_BRACKETS}{1,200})\]\{([^}\n]{0,200})\}`, 'g')
 const BRACKETED = new RegExp(String.raw`^\[(${WITHIN_BRACKETS}*)\]`)
 
-const attributeNamed = (name: string): RegExp => new RegExp(String.raw`(?:^|\s)${name}=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)(?=\s|$))`)
-const HREF = attributeNamed('href')
-const PROJECT = attributeNamed('project')
-const USER = attributeNamed('user')
+const ATTRIBUTE = /(?:^|\s)([a-z][a-z0-9-]*)=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)(?=\s|$))/gi
 
-const attributeIn = (attributes: string, name: RegExp): string => {
-  const match = name.exec(attributes)
-  return (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim()
+export function attributeIn(attributes: string, name: string): string {
+  for (const [, written = '', double, single, bare] of attributes.matchAll(ATTRIBUTE)) {
+    if (written.toLowerCase() === name) return (double ?? single ?? bare ?? '').trim()
+  }
+  return ''
 }
 
 const linkTarget = (href: string): string =>
@@ -58,12 +57,12 @@ export function leafDirectiveText(line: string): LeafText | null {
   const [, markers, name, written = '', attributes = ''] = match
   const label = written.trim()
   if (isCardDirective(name)) {
-    const href = attributeIn(attributes, HREF)
+    const href = attributeIn(attributes, 'href')
     return href ? { markers, text: `[${label || href}](${linkTarget(href)})` } : null
   }
   if (name === CONTENTS_DIRECTIVE) return label ? null : { markers, text: '' }
-  return label || attributeIn(attributes, PROJECT) ? { markers, text: label } : null
+  return label || attributeIn(attributes, 'project') ? { markers, text: label } : null
 }
 
 export const withPersonsNamed = (text: string): string =>
-  text.replace(PERSON, (whole, name: string, attributes: string) => (name.trim() && attributeIn(attributes, USER) ? `@${name.trim()}` : whole))
+  text.replace(PERSON, (whole, name: string, attributes: string) => (name.trim() && attributeIn(attributes, 'user') ? `@${name.trim()}` : whole))

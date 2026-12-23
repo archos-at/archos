@@ -61,6 +61,8 @@ Das Holz-Hybrid-System spart sieben Wochen Rohbauzeit und hält die Spannweiten 
 
 > Wir bauen kein Haus, wir bauen eine Straße.
 
+Der U-Wert der Wand ist $U = \\frac{1}{R_T}$ und muss unter 0,35 W/m²K liegen.
+
 ::file[EG Grundriss 1:100]{href="${href('12')}"}
 
 ::page[Besprechung mit dem Bauherrn]{href="${href('13')}"}

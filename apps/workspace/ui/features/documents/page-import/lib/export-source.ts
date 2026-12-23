@@ -1,4 +1,5 @@
 import { stretchesOf } from '@/lib/text/code-fence'
+import { attributeIn } from '@/lib/text/page-directives'
 
 const CODE_SPAN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\$\$[\s\S]*?\$\$/g
 const COMMENT = /(?<!\\)<!--[\s\S]*?-->/g
@@ -10,8 +11,6 @@ const DIRECTIVE_LINE = /^([ \t]*(?:[-*+>][ \t]+)*)(:{2,})/gm
 const BLOCK_TAGS = ['aside', 'details', 'summary']
 const UNWRAPPED_TAGS = ['a', 'abbr', 'b', 'big', 'center', 'cite', 'div', 'em', 'figcaption', 'figure', 'font', 'i', 'ins', 'kbd', 'mark', 'p', 'q', 's', 'small', 'span', 'strong', 'sub', 'sup', 'u']
 
-const attribute = (attributes: string, name: string): string => new RegExp(`(?:^|\\s)${name}="([^"]*)"`, 'i').exec(attributes)?.[1] ?? ''
-
 const encodedDestination = (destination: string): string =>
   destination.replace(/[\s()<>\\]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 
@@ -19,7 +18,7 @@ function withoutHtml(text: string): string {
   return text
     .replace(COMMENT, '')
     .replace(ANCHOR, (_, href: string, label: string) => `[${label}](${encodedDestination(href)})`)
-    .replace(PICTURE, (_, attributes: string) => `![${attribute(attributes, 'alt')}](${encodedDestination(attribute(attributes, 'src'))})`)
+    .replace(PICTURE, (_, attributes: string) => `![${attributeIn(attributes, 'alt')}](${encodedDestination(attributeIn(attributes, 'src'))})`)
     .replace(TAG, (tag, _close: string, name: string) => {
       const known = name.toLowerCase()
       if (BLOCK_TAGS.includes(known)) return tag

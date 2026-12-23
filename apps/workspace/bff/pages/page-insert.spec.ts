@@ -120,6 +120,10 @@ describe('list items', () => {
     expect(inserted(TASKS, { markdown: '- [ ] Ort\n- [ ] Uhrzeit', after: '- [ ] Termin' })).toContain('  - [ ] Termin\n  - [ ] Ort\n  - [ ] Uhrzeit\n- [ ] Statiker')
   })
 
+  it('come up to the depth of the item, with what hangs on them', () => {
+    expect(inserted(TASKS, { markdown: '  - [ ] Ort\n    - [ ] Plan', after: '- [ ] Statiker' })).toContain('- [ ] Statiker\n- [ ] Ort\n  - [ ] Plan\n\nDanach')
+  })
+
   it('go on with the list at the end of the page or below its heading', () => {
     expect(inserted('- [ ] a\n', { markdown: '- [ ] b', position: 'end' })).toBe('- [ ] a\n- [ ] b\n')
     expect(inserted('## Offen\n\n- [ ] a\n', { markdown: '- [ ] b', after: '## Offen' })).toBe('## Offen\n\n- [ ] b\n- [ ] a\n')

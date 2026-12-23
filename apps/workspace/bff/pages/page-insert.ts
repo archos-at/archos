@@ -98,10 +98,12 @@ function withBullet(lines: readonly string[], list: List, bullet: string): strin
   return lines.map((line, at) => (starts.has(at) ? line.replace(/^([ \t]*)[-*+]/, `$1${bullet}`) : line))
 }
 
+const movedLeft = (line: string, columns: number): string => line.slice(Math.min(columns, /^ */.exec(line)?.[0].length ?? 0))
+
 function asItemsOf(list: List, added: PageLines, own: List, page: PageLines): string[] {
   const deeper = columnOf(list) - columnOf(own)
   const bulleted = list.ordered ? added.lines : withBullet(added.lines, own, markerOf(list, page))
-  return bulleted.map((line) => (isBlank(line) ? '' : deeper >= 0 ? ' '.repeat(deeper) + line : line.replace(new RegExp(`^ {0,${-deeper}}`), '')))
+  return bulleted.map((line) => (isBlank(line) ? '' : deeper >= 0 ? ' '.repeat(deeper) + line : movedLeft(line, -deeper)))
 }
 
 const BULLETS = ['-', '*', '+'] as const
