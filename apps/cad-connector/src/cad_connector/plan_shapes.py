@@ -20,8 +20,9 @@ OUTLINES = (
     ("pivotPolygonOutline", "pivotPolygonArcs"),
     ("coordinates", "arcs"),
     ("witnessPoints", "arcs"),
+    ("mainCoordinates", "arcs"),
 )
-OPEN_TYPES = ("PolyLine", "Line", "Arc", "Spline", "Dimension")
+OPEN_TYPES = ("PolyLine", "Line", "Arc", "Spline", "Dimension", "Section")
 CENTRES = ("origin", "position", "coordinate", "coordinates")
 OPENINGS = ("Door", "Window")
 RUNNING_NUMBER = re.compile(r"\d+\s*[a-zA-Z]?$")
@@ -43,7 +44,8 @@ class Track:
 
     @classmethod
     def of(cls, leaves: Leaves) -> "Track | None":
-        begin, end = _spot(leaves, "begCoordinate"), _spot(leaves, "endCoordinate")
+        begin = _spot(leaves, "begCoordinate") or _spot(leaves, "startCoordinate")
+        end = _spot(leaves, "endCoordinate")
         if begin is None or end is None or math.dist(begin, end) < TOLERANCE:
             return None
         bend = leaves.get("arcAngle")

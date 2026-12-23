@@ -3,7 +3,7 @@ import math
 import pytest
 
 from cad_connector.composite_builds import CompositeBuild, Layer
-from cad_connector.plan_shapes import SHAPE_POINTS, Track, faces_of, lies_on, odd_ones, outline_of
+from cad_connector.plan_shapes import SHAPE_POINTS, Outline, Track, faces_of, lies_on, odd_ones, outline_of
 from cad_connector.story_elements import StoryElements
 from cad_connector.wall_sections import section_after, section_of
 
@@ -48,6 +48,17 @@ def test_a_long_outline_is_thinned_and_a_closed_one_does_not_repeat_its_corner()
 
 def test_an_element_whose_details_say_nothing_of_its_place_is_not_drawn():
     assert outline_of("Object", {"width": 1.0}) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"startCoordinate.x": 19, "startCoordinate.y": 18.8, "endCoordinate.x": 11, "endCoordinate.y": 18.8},
+        {"mainCoordinates": [{"x": 19, "y": 18.8}, {"x": 11, "y": 18.8}]},
+    ],
+)
+def test_a_new_section_is_drawn_as_its_line(line):
+    assert outline_of("Section", line) == Outline(((19, 18.8), (11, 18.8)), closed=False)
 
 
 def test_odd_is_what_differs_from_most_others_of_its_type():
