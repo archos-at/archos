@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
 const leaveForSignIn = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   useRouter: () => nav,
-  usePathname: () => '/app/connectors',
+  usePathname: () => '/app/profile/connectors',
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
 vi.mock('next/link', () => ({
@@ -31,11 +31,11 @@ vi.mock('../lib/leave-for-sign-in', () => ({ leaveForSignIn }))
 
 import { toast } from 'sonner'
 import type { ConnectorList, ConnectorView } from '@/lib/connectors/wire'
-import { CONNECTOR_FIXTURES, CONNECTOR_IDS, connectorListFixture, directoryFixture } from '../fixtures'
+import { CONNECTOR_FIXTURES, connectorListFixture, directoryFixture } from '../fixtures'
 import { ConnectorsWindow } from './connectors-window'
 
-const { schedule, notes, materials } = CONNECTOR_FIXTURES
-const view = (): ReactElement => <ConnectorsWindow elsewhere={<div data-testid="elsewhere-pane" />} />
+const { schedule, notes, materials, surveying } = CONNECTOR_FIXTURES
+const view = (): ReactElement => <ConnectorsWindow />
 
 async function open(search = '', list: ConnectorList = connectorListFixture()) {
   nav.search = search
@@ -63,7 +63,7 @@ describe('the list', () => {
     await open()
 
     const list = within(screen.getByTestId('connector-list'))
-    expect(within(list.getByRole('region', { name: 'Mine' })).getAllByRole('link').map((link) => link.dataset.connectorId)).toEqual([schedule.id, notes.id])
+    expect(within(list.getByRole('region', { name: 'Added by me' })).getAllByRole('link').map((link) => link.dataset.connectorId)).toEqual([schedule.id, notes.id])
     expect(within(list.getByRole('region', { name: 'From the office' })).getAllByRole('link')).toHaveLength(2)
     expect(screen.getByRole('heading', { level: 2, name: schedule.name })).toBeInTheDocument()
   })
@@ -88,10 +88,10 @@ describe('the list', () => {
   })
 
   test('says why nothing can be added instead of offering it', async () => {
-    await open('', connectorListFixture({ mayAddOwn: false, mayAddForOffice: false }))
+    await open('', connectorListFixture({ mayAddOwn: false }))
 
     expect(screen.queryByTestId('add-connector-open')).not.toBeInTheDocument()
-    expect(screen.getByTestId('connectors-not-allowed')).toHaveTextContent('Your office does not let members add connectors.')
+    expect(screen.getByTestId('connectors-not-allowed')).toHaveTextContent('Your office does not let members add connectors of their own.')
   })
 
   test('leads to the services where there is no connector yet', async () => {
@@ -109,13 +109,6 @@ describe('the list', () => {
     await userEvent.click(screen.getByRole('button'))
 
     expect(await screen.findByTestId('connector-list')).toBeInTheDocument()
-  })
-
-  test('shows how to use the workspace from other programs', async () => {
-    await open('connector=elsewhere')
-
-    expect(screen.getByTestId('elsewhere-pane')).toBeInTheDocument()
-    expect(screen.queryByTestId('connector-detail')).not.toBeInTheDocument()
   })
 })
 
@@ -141,7 +134,7 @@ describe('adding one', () => {
     await add('Browse')
     await userEvent.click(await screen.findByRole('button', { name: /Added$/ }))
 
-    expect(nav.replace).toHaveBeenCalledWith(`/app/connectors?connector=${schedule.id}`, { scroll: false })
+    expect(nav.replace).toHaveBeenCalledWith(`/app/profile/connectors?connector=${schedule.id}`, { scroll: false })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -255,14 +248,30 @@ describe('one connector', () => {
 
     await waitFor(() => expect(api.removeConnector).toHaveBeenCalledWith(schedule.id))
     await waitFor(() => expect(screen.queryByText(schedule.url)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('connectors-window')).toHaveFocus())
   })
 
-  test('the office’s cannot be removed by a member', async () => {
-    await open(`connector=${CONNECTOR_IDS.surveying}`)
+  test('the office’s is not removed here, not even by who manages it: that is a link to the office', async () => {
+    const managed: ConnectorView = { ...surveying, mayRemove: true }
+    const { unmount } = await open(`connector=${surveying.id}`, connectorListFixture({ connectors: [managed] }))
     await userEvent.click(screen.getByTestId('connector-more'))
 
     expect(await screen.findByTestId('connector-refresh')).toBeInTheDocument()
     expect(screen.queryByTestId('connector-remove')).not.toBeInTheDocument()
+    expect(screen.getByTestId('connector-office-manage')).toHaveAttribute('href', '/app/organization/connectors')
+    unmount()
+
+    await open(`connector=${surveying.id}`)
+    expect(screen.queryByTestId('connector-office-manage')).not.toBeInTheDocument()
+  })
+
+  test('one of the office that wants a registered app leads to who manages the office, not to the form', async () => {
+    await open(`connector=${surveying.id}`, connectorListFixture({ connectors: [{ ...surveying, status: 'signed_out', mayRemove: true }] }))
+    api.signInToConnector.mockResolvedValue({ connector: { ...surveying, status: 'signed_out' }, needs: 'registered-app' })
+    await userEvent.click(screen.getByTestId('connector-sign-in'))
+
+    expect(await screen.findByTestId('connector-problem')).toHaveTextContent('An administrator of your office has to add the connector again')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -270,7 +279,7 @@ describe('coming back from the sign-in', () => {
   test('says it worked and opens the connector', async () => {
     await open(`connected=${schedule.id}`)
 
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(`/app/connectors?connector=${schedule.id}`, { scroll: false }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(`/app/profile/connectors?connector=${schedule.id}`, { scroll: false }))
     expect(toast.success).toHaveBeenCalledWith(`Signed in to ${schedule.name}.`, expect.anything())
   })
 
@@ -284,7 +293,7 @@ describe('coming back from the sign-in', () => {
   test('a sign-in without the list of tools is not a failed one, and the tools can be read again', async () => {
     const unread: ConnectorView = { ...notes, status: 'signed_in', toolsReadAt: null, tools: [] }
     const { rerender } = await open(`problem=unread&connector=${notes.id}`, connectorListFixture({ connectors: [unread] }))
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(`/app/connectors?connector=${notes.id}`, { scroll: false }))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(`/app/profile/connectors?connector=${notes.id}`, { scroll: false }))
     nav.search = `connector=${notes.id}`
     rerender(view())
     api.refreshConnectorTools.mockResolvedValue({ ...unread, toolsReadAt: '2026-12-23T10:00:00.000Z', tools: notes.tools })
@@ -302,7 +311,7 @@ describe('coming back from the sign-in', () => {
     await open('problem=lapsed')
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The sign-in took too long. Start it again.', expect.anything()))
-    expect(nav.replace).toHaveBeenCalledWith('/app/connectors', { scroll: false })
+    expect(nav.replace).toHaveBeenCalledWith('/app/profile/connectors', { scroll: false })
   })
 })
 
@@ -330,6 +339,6 @@ describe('where only one pane fits', () => {
     await userEvent.click(screen.getByTestId('connectors-back'))
 
     expect(nav.back).not.toHaveBeenCalled()
-    expect(nav.replace).toHaveBeenCalledWith('/app/connectors', { scroll: false })
+    expect(nav.replace).toHaveBeenCalledWith('/app/profile/connectors', { scroll: false })
   })
 })

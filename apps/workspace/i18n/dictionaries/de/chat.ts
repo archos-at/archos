@@ -1357,9 +1357,14 @@ export const chat: typeof en.chat = {
         workspace: 'Im Arbeitsbereich gearbeitet',
         measure: 'In einer Zeichnung gemessen',
       },
+      connectorTool: {
+        doing: 'Verwendet „{tool}“ in {connector}',
+        done: '„{tool}“ in {connector} verwendet',
+        name: '„{tool}“ in {connector} verwenden',
+      },
       ofConnector: {
         connectorCall: { doing: 'Verwendet {connector}', done: '{connector} verwendet', name: '{connector} verwenden' },
-        connectorToolFind: { doing: 'Sieht in {connector} nach', done: 'In {connector} nachgesehen', name: 'In {connector} nachsehen' },
+        connectorToolFind: { doing: 'Sucht ein Werkzeug von {connector}', done: 'Werkzeug von {connector} gesucht', name: 'Werkzeug von {connector} suchen' },
       },
       operation: {
         noteSave: { doing: 'Speichert eine Notiz', done: 'Notiz gespeichert', name: 'Notiz speichern' },
@@ -1486,7 +1491,7 @@ export const chat: typeof en.chat = {
         connectorsRead: { doing: 'Liest die Konnektoren', done: 'Konnektoren gelesen', name: 'Konnektoren lesen' },
         connectorRemove: { doing: 'Entfernt einen Konnektor', done: 'Konnektor entfernt', name: 'Konnektor entfernen' },
         connectorSignOut: { doing: 'Meldet bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
-        connectorToolFind: { doing: 'Sieht in den Konnektoren nach', done: 'In den Konnektoren nachgesehen', name: 'In den Konnektoren nachsehen' },
+        connectorToolFind: { doing: 'Sucht ein Werkzeug in den Konnektoren', done: 'Werkzeug in den Konnektoren gesucht', name: 'Werkzeug in den Konnektoren suchen' },
         connectorToolsRefresh: { doing: 'Liest die Werkzeuge eines Konnektors neu', done: 'Werkzeuge eines Konnektors neu gelesen', name: 'Werkzeuge eines Konnektors neu lesen' },
         savedSearchesRead: { doing: 'Liest die gespeicherten Suchen', done: 'Gespeicherte Suchen gelesen', name: 'Gespeicherte Suchen lesen' },
         savedSearchSave: { doing: 'Speichert eine Suche', done: 'Suche gespeichert', name: 'Suche speichern' },
@@ -2011,6 +2016,7 @@ export const chat: typeof en.chat = {
         openNoHitPlace: 'Nicht beurteilbar, weil {call} keine Fundstelle ergab.',
         openInterrupted: 'Nicht beurteilbar, weil {call} abgebrochen wurde.',
         callConnector: 'die Anfrage an {connector}',
+        callConnectorTool: 'die Anfrage „{tool}“ an {connector}',
         callQuery: '{call} nach „{query}“',
         callTarget: '{call} „{target}“',
         callPlace: '{call} {place}',

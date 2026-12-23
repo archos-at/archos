@@ -12,8 +12,6 @@ import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
-import { getUserSession } from '@/lib/auth/session'
-import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
@@ -28,10 +26,7 @@ export default async function AppShellLayout({
   children: ReactNode
   overlay: ReactNode
 }): Promise<JSX.Element> {
-  const { chrome, showConnectors } = await runWithTenantSlot(async () => {
-    const session = await getUserSession().catch(() => null)
-    return { chrome: await resolveShellChrome(), showConnectors: Boolean(session?.organizationId && isConnectorsEnabled(session)) }
-  })
+  const chrome = await runWithTenantSlot(resolveShellChrome)
   const projectIds = chrome.projects.map((project) => project.id)
   const lastSide = sideOfLastPlace((await cookies()).get(LAST_PLACE_COOKIE)?.value, projectIds)
 
@@ -53,7 +48,6 @@ export default async function AppShellLayout({
       canManageOrganization={chrome.navFlags.canManageOrganization}
       canViewOrganization={chrome.navFlags.canViewOrganization}
       canManagePlatform={chrome.navFlags.canManagePlatform}
-      showConnectors={showConnectors}
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
       canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}

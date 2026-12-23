@@ -14,12 +14,14 @@ const NAMES_ITS_CONNECTOR: ReadonlySet<string> = new Set(['connectorCall', 'conn
 
 export const operationPhrase = (
   t: Translator,
-  action: Pick<StoredAction, 'verb' | 'target' | 'title'>,
+  action: Pick<StoredAction, 'verb' | 'target' | 'title' | 'connectorTool'>,
   form: 'doing' | 'done' | 'name'
 ): string | null => {
   const wording = operationWording(action)
   if (!wording) return null
   const connector = NAMES_ITS_CONNECTOR.has(wording.phrase) ? action.title?.trim() : undefined
+  const tool = action.connectorTool?.trim()
+  if (connector && tool && wording.phrase === 'connectorCall') return t(`thinking.work.connectorTool.${form}`, { connector, tool })
   return connector
     ? t(`thinking.work.ofConnector.${wording.phrase}.${form}`, { connector })
     : t(`thinking.work.operation.${wording.phrase}.${form}`)

@@ -86,7 +86,7 @@ const foldKey = (row: WorkRow): string | null =>
   opensFolder(row.action) ||
   looksAtDraft(row.action)
     ? null
-    : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}:${row.action.connectorId ?? ''}`
+    : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}:${row.action.connectorId ?? ''}:${row.action.connectorTool ?? ''}`
 
 export function foldRows(rows: readonly WorkRow[]): WorkRow[] {
   const groups = new Map<string, WorkRow[]>()
@@ -423,8 +423,8 @@ function undrawnCalls(steps: readonly StoredThinkingStep[], live: boolean): Read
   )
 }
 
-const callSubject = ({ verb, documentId, connectorId, target, shelf, mount, query, pages }: StoredAction): string =>
-  JSON.stringify([verb, documentId ?? target ?? shelf ?? mount ?? null, connectorId ?? null, query ?? null, pages ?? null])
+const callSubject = ({ verb, documentId, connectorId, connectorTool, target, shelf, mount, query, pages }: StoredAction): string =>
+  JSON.stringify([verb, documentId ?? target ?? shelf ?? mount ?? null, connectorId ?? null, connectorTool ?? null, query ?? null, pages ?? null])
 
 /** Calls that ran and failed, and that a later call of the same kind on the same thing made good. */
 export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {

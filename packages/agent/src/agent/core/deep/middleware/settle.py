@@ -168,7 +168,7 @@ async def settle_answer(
     found_nothing = _lookup_found_nothing(sources, turn, tools)
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
-    sanitized = sanitize_report(dialect.text)
+    sanitized = sanitize_report(dialect.text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     _recite_surface_cards(sanitized.renumber_map, cited, grounding.removed_citations, grounding.cited_ids)

@@ -2,7 +2,6 @@
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
-import { Plug } from 'lucide-react'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { SearchField } from '@/components/ui/search-field'
@@ -12,8 +11,6 @@ import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import type { ConnectorView } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
 import { ConnectorStatus } from './connector-status'
-
-export const ELSEWHERE = 'elsewhere'
 
 /** Up to here every connector is in sight and a search field would only take room. */
 const IN_SIGHT = 6
@@ -56,16 +53,6 @@ export function ConnectorListNav({ connectors, shownId, hrefOf, replace }: Conne
               ))}
             </ListGroup>
           ),
-      )}
-      {!words && (
-        <ListGroup label={t('groups.elsewhere')}>
-          <Entry id={ELSEWHERE} href={hrefOf(ELSEWHERE)} replace={replace} current={shownId === ELSEWHERE}>
-            <span className="bg-sheet flex size-8 shrink-0 items-center justify-center rounded-control shadow-sm">
-              <Plug className="text-muted-foreground size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 text-sm font-medium">{t('elsewhere')}</span>
-          </Entry>
-        </ListGroup>
       )}
     </nav>
   )

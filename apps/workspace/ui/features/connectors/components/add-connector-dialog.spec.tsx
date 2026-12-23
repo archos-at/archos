@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@/test-utils'
+import { cleanup, render, screen, waitFor } from '@/test-utils'
 
 const api = vi.hoisted(() => ({ addConnector: vi.fn(), removeConnector: vi.fn(), signInToConnector: vi.fn(), searchDirectory: vi.fn() }))
 const leaveForSignIn = vi.hoisted(() => vi.fn())
@@ -18,12 +18,9 @@ const onListChanged = vi.fn()
 function open(props: Partial<AddConnectorDialogProps> = {}) {
   render(
     <AddConnectorDialog
-      open
-      onOpenChange={vi.fn()}
-      start="form"
-      mayAddOwn
-      mayAddForOffice={false}
-      again={null}
+      adding={{ isOpen: true, start: 'form', again: null, attempt: 1, open: vi.fn(), close: vi.fn() }}
+      forOffice={false}
+      connectors={[]}
       onAdded={onAdded}
       onListChanged={onListChanged}
       onOpenConnector={vi.fn()}
@@ -129,23 +126,57 @@ describe('adding a connector', () => {
   })
 })
 
-describe('for whom it is', () => {
-  test('a member is not asked', () => {
+describe('for the office', () => {
+  const openForOffice = (): void => open({ forOffice: true })
+
+  test('says for whom it is and names the office as responsible', () => {
     open()
-    expect(screen.queryByText('For everybody in the office')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/^Only you use it\./)
+    expect(screen.getByText(/^This is my own connector\./)).toBeInTheDocument()
+    cleanup()
+
+    openForOffice()
+    expect(screen.getByRole('dialog', { name: 'Add connector for the office' })).toHaveAccessibleDescription(
+      'Everybody in the office sees it and signs in with their own account.',
+    )
+    expect(screen.getByText(/^The office is responsible for this connector/)).toBeInTheDocument()
   })
 
-  test('choosing the office names the office as responsible and asks for the tick again', async () => {
-    open({ mayAddForOffice: true })
-    api.signInToConnector.mockResolvedValue({ connector: added, needs: 'none' })
+  test('checks that the service lets people sign in, but does not take the administrator there', async () => {
+    openForOffice()
+    api.signInToConnector.mockResolvedValue({ connector: added, needs: 'browser', signInUrl: 'https://notizen.example/authorize' })
     await fill()
-    await accept()
-    await userEvent.click(screen.getByText('For everybody in the office'))
-    expect(submit()).toBeDisabled()
-    expect(screen.getByText(/^The office is responsible for this connector/)).toBeInTheDocument()
     await accept()
     await userEvent.click(submit())
 
-    await waitFor(() => expect(api.addConnector).toHaveBeenCalledWith(expect.objectContaining({ forOffice: true })))
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
+    expect(api.addConnector).toHaveBeenCalledWith({ name: 'Notes', url: 'https://notizen.example/mcp', forOffice: true, responsibilityConfirmed: true })
+    expect(leaveForSignIn).not.toHaveBeenCalled()
+  })
+
+  test('a service that wants a registered app is not left for the members to find out', async () => {
+    openForOffice()
+    api.signInToConnector.mockResolvedValueOnce({ connector: added, needs: 'registered-app' })
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    expect(await screen.findByTestId('connector-form-app-note')).toBeInTheDocument()
+    expect(api.removeConnector).toHaveBeenCalledWith(added.id)
+    expect(onAdded).not.toHaveBeenCalled()
+  })
+
+  test('asks for nobody’s API key: everybody enters their own later', async () => {
+    openForOffice()
+    await fill()
+    await userEvent.click(screen.getByTestId('connector-form-advanced'))
+    await userEvent.click(screen.getByLabelText('With an API key'))
+    await accept()
+    expect(screen.queryByLabelText('Your API key')).not.toBeInTheDocument()
+    await userEvent.click(submit())
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
+    expect(api.addConnector).toHaveBeenCalledWith(expect.objectContaining({ signIn: 'key', forOffice: true }))
+    expect(api.signInToConnector).not.toHaveBeenCalled()
   })
 })
