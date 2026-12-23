@@ -2322,6 +2322,48 @@
     "$ref": "#/FavoritesOrError"
    }
   },
+  "GetGDLParametersOfElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "parameterNames": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "includePossibleValues": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "gdlParametersOfElements": {
+      "type": "array",
+      "items": {
+       "$ref": "#/GDLParameterList"
+      }
+     },
+     "cancelled": {
+      "$ref": "#/CancelledFlag"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "gdlParametersOfElements"
+    ]
+   }
+  },
   "GetGeoLocation": {
    "since": 25,
    "input": null,
@@ -9777,6 +9819,99 @@
    },
    "additionalProperties": false
   },
+  "GDLParameterArray": {
+   "type": "array",
+   "items": {
+    "$ref": "#/GDLParameterDetails"
+   }
+  },
+  "GDLParameterDetails": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "displayName": {
+     "type": "string"
+    },
+    "index": {
+     "type": "integer"
+    },
+    "type": {
+     "type": "string"
+    },
+    "dimension1": {
+     "type": "integer"
+    },
+    "dimension2": {
+     "type": "integer"
+    },
+    "value": {},
+    "valueDescription": {
+     "type": "string"
+    },
+    "isLocked": {
+     "type": "boolean"
+    },
+    "flags": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "Hidden",
+       "HiddenFromScript",
+       "Disabled",
+       "Child",
+       "Unique",
+       "Fixed",
+       "BoldName",
+       "Open"
+      ]
+     }
+    },
+    "possibleValues": {
+     "oneOf": [
+      {
+       "$ref": "#/PossibleStringValues"
+      },
+      {
+       "$ref": "#/PossibleNumericValues"
+      }
+     ]
+    },
+    "canHaveCustomValue": {
+     "type": "boolean"
+    },
+    "itemDescriptions": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "displayName",
+    "index",
+    "type",
+    "value",
+    "isLocked",
+    "flags"
+   ]
+  },
+  "GDLParameterList": {
+   "type": "object",
+   "properties": {
+    "parameters": {
+     "$ref": "#/GDLParameterArray"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "parameters"
+   ]
+  },
   "GeoReferencingParameters": {
    "type": "object",
    "properties": {
@@ -13299,6 +13434,36 @@
     "required": [
      "enumValue"
     ]
+   }
+  },
+  "PossibleNumericValues": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "value": {
+      "type": "number"
+     },
+     "flag": {
+      "type": "string"
+     },
+     "stepBegin": {
+      "type": "number"
+     },
+     "stepValue": {
+      "type": "number"
+     },
+     "description": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "PossibleStringValues": {
+   "type": "array",
+   "items": {
+    "type": "string"
    }
   },
   "ProjectLocation": {

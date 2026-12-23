@@ -1,6 +1,7 @@
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Literal
 
 from cad_connector.change_plan import Plan, Setting, Untold, own_guid
@@ -10,6 +11,7 @@ from cad_connector.element_details import attributes_in, exists, read_details, r
 from cad_connector.element_drafts import RUNS, TEXT, FieldChange
 from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
+from cad_connector.object_settings import WRITE, ObjectSettings
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.wire import ChangeRow, ElementRow
 
@@ -39,12 +41,13 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
     deleted = dict.fromkeys(guid for step in plan.steps if step.action == "delete" for guid in _own(step.items))
     dependents = [guid for guid in _dependents(tried.answers.values()) if guid not in deleted]
     gone = await read_details(instance, dependents)
+    settings = await ObjectSettings.reading(instance, _settings_told(plan, tried))
     rows = [
         *(AnnouncedRow(_made_row(one), made=one) for one in plan.made),
         *(AnnouncedRow(one.row(shown), creation=one, places=((one.step, one.item),)) for one in plan.creations),
         *(AnnouncedRow(element_row(plan.elements.get(one), one, "delete"), places=places[one]) for one in deleted),
         *(AnnouncedRow(element_row(row_of(guid, one), guid, "delete")) for guid, one in gone.items() if exists(one)),
-        *_untold_rows(plan, tried),
+        *_untold_rows(plan, tried, settings),
         *(
             AnnouncedRow(_told(plan, shown, one, places.get(one.guid, ())), change=one, places=places.get(one.guid, ()))
             for one in changes
@@ -94,12 +97,24 @@ def _made_row(made: Made) -> ChangeRow:
     return ChangeRow(guid=None, type=made.kind, element_id=made.name, story=None, action="create", kept=True)
 
 
-def _untold_rows(plan: Plan, tried: Tried) -> Iterator[AnnouncedRow]:
+def _settings_told(plan: Plan, tried: Tried) -> dict[str, list[Mapping[str, Any]]]:
+    told: dict[str, list[Mapping[str, Any]]] = {}
+    for one in plan.untold:
+        if one.guid and one.step.command == WRITE:
+            would = _would(tried.checked.get(one.step.number), one.item)
+            told.setdefault(one.guid, []).extend(would.get(WOULD_CHANGE, {}).get("newValue", ()))
+    return {guid: settings for guid, settings in told.items() if settings}
+
+
+def _untold_rows(plan: Plan, tried: Tried, settings: ObjectSettings) -> Iterator[AnnouncedRow]:
     for one in plan.untold:
         would = _would(tried.checked.get(one.step.number), one.item)
+        named = _by_name
+        if one.guid and one.step.command == WRITE:
+            named = partial(settings.by_name, one.guid, one.step.items[one.item])
         known = plan.elements.get(one.guid) or _named(one)
         places = ((one.step.number, one.item),)
-        told = _differences(would[WOULD_CHANGE]) if WOULD_CHANGE in would else None
+        told = _differences(would[WOULD_CHANGE], named) if WOULD_CHANGE in would else None
         for name, before, after in told or ():
             field = name or one.step.note or one.step.title
             row = element_row(known, one.guid, "modify", field=field, before=before, after=after)
@@ -120,9 +135,11 @@ def _would(answer: Mapping[str, Any] | None, at: int) -> Mapping[str, Any]:
     return results[at] if at < len(results) else answer or {}
 
 
-def _differences(would: Mapping[str, Any]) -> list[tuple[str | None, Any, Any]] | None:
+def _differences(
+    would: Mapping[str, Any], named: Callable[[Any], dict[str | None, Any]]
+) -> list[tuple[str | None, Any, Any]] | None:
     """What a dry run says would change, by name. None where it says so only by GUIDs, which tell a person nothing."""
-    old, new = _by_name(would.get("oldValue")), _by_name(would.get("newValue"))
+    old, new = named(would.get("oldValue")), named(would.get("newValue"))
     found = [(name, old.get(name), value) for name, value in new.items() if old.get(name) != value]
     unreadable = any(isinstance(value, dict | list) for _, *values in found for value in values)
     return None if unreadable else found
