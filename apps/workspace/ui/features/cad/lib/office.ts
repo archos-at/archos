@@ -15,6 +15,10 @@ export const DOORWAY_PATH = CAD_PAGE_PATH
 /** The same page with the file in front, for a person who is connected already. */
 export const INSTALLATION_PATH = `${DOORWAY_PATH}?install=1`
 export const DEVICES_PATH = OWN_COMPUTERS_PATH
+export const modelAnchorOf = (projectKey: string): string => `cad-model-${projectKey}`
+export const copyingOfModelPath = (projectKey: string): string => `${DEVICES_PATH.split('#')[0]}#${modelAnchorOf(projectKey)}`
+export const modelFileHref = (projectId: string, documentId: string): string =>
+  `/app/projects/${encodeURIComponent(projectId)}/files?doc=${encodeURIComponent(documentId)}`
 export const OFFICE_CAD_PATH = '/app/organization/cad'
 export const MODELS_PATH = '/app/organization/models'
 export const ROLLOUT_ANCHOR = 'cad-rollout'

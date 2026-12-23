@@ -15,6 +15,7 @@ import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCopyStanding } from '../hooks/use-copy-standing'
 import { problemOf } from '../lib/client'
+import { modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
 
 const isHeld = (error: unknown): boolean =>
@@ -97,10 +98,7 @@ function CopiedModelPlace({ model, client, onChanged }: Changing & { model: Offi
           {model.standing.newest && document ? (
             <>
               {words.version} ·{' '}
-              <Link
-                href={`/app/projects/${encodeURIComponent(project.id)}/files?doc=${encodeURIComponent(document.id)}`}
-                className="underline underline-offset-4"
-              >
+              <Link href={modelFileHref(project.id, document.id)} className="underline underline-offset-4">
                 {t('office.copies.count', { count: model.copies })}
               </Link>
             </>

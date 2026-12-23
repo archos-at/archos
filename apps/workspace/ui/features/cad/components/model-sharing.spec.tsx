@@ -160,6 +160,12 @@ describe('a linked model', () => {
     expect(screen.getByRole('link', { name: '„Archicad & Rechner“' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
   })
 
+  it('is the one place the palette leads to: it carries its own address, and every version is a press away', async () => {
+    draw(row, { models: () => Promise.resolve([shared()]) })
+    expect(await screen.findByRole('link', { name: 'Alle Fassungen ansehen' })).toHaveAttribute('href', '/app/projects/p1/files?doc=doc')
+    expect(screen.getByTestId('cad-linked-model')).toHaveAttribute('id', 'cad-model-k')
+  })
+
   it('says who switched it off, so that nobody wonders about a colleague', async () => {
     draw(row, { models: () => Promise.resolve([shared({ standing: { copying: paused('Bert Zweiter') } })]) })
     expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Fassung/)

@@ -61,7 +61,11 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
-              {t('setup.copies')} {t('setup.copiesOff')}
+              {t('setup.copies')} {t('setup.copiesOff')}{' '}
+              <Link href={DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-where">
+                {t('setup.copiesOffWhere')}
+              </Link>
+              .
             </p>
           )}
           {office.managesOffice && installers.length > 0 && (
