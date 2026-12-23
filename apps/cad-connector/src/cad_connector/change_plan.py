@@ -266,7 +266,7 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         number,
         step.command,
         command.title,
-        with_references(settled(command, step.params), _made_before(new)),
+        with_references(await settled(instance, command, step.params), _made_before(new)),
         fields=next((lists[name] for name in step.params if name in lists), {}),
         note=step.note,
         rehearsed=command.rehearsed and not alone,

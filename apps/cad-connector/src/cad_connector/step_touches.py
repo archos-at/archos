@@ -4,6 +4,7 @@ from typing import Any
 
 from cad_connector.command_policy import Command, command_policy
 from cad_connector.instances import Instance
+from cad_connector.model_publish import export_translator
 from cad_connector.step_schema import holds_reference, is_reference
 from cad_connector.wire import CallFailed, Reach, Touched
 
@@ -16,6 +17,8 @@ ENDINGS = (*PICTURES, "bcf", "bcfzip", "gsm", "ifc", "ifcxml", "ifczip", "mod", 
 OPENS_A_FILE = re.compile(r"\bOPEN(?:\s|\\|![^\n]*\n)*\(|\bINITADDONSCOPE\b", re.IGNORECASE)
 NAMES_A_FILE_IN_XML = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 HOTLINK_NODE = "hotlinkNodeId"
+SAVES_IFC, TRANSLATOR = "IFCFileOperation", "translatorName"
+PROJECTS_OWN_LIBRARY = re.compile(r".*[\\/]Emb_\d+[\\/]content[\\/]")
 SETS, HOTLINKS, PART_DETAILS = (
     "navigator_get_publisher_sets",
     "project_get_hotlinks",
@@ -23,10 +26,14 @@ SETS, HOTLINKS, PART_DETAILS = (
 )
 
 
-def settled(command: Command, params: dict) -> dict:
+async def settled(instance: Instance, command: Command, params: dict) -> dict:
     """The params with what is always sent along, such as that a file which is there is never written over."""
+    if _merges(params):
+        return params
     left_open = {name: value for name, value in command.presets.items() if params.get(name) is None}
-    return params if _merges(params) else params | left_open
+    if command.title == SAVES_IFC:
+        left_open[TRANSLATOR] = await export_translator(instance, params.get(TRANSLATOR))
+    return params | left_open
 
 
 def _merges(params: Mapping[str, Any]) -> bool:
@@ -107,7 +114,7 @@ async def _in_full(instance: Instance, does: Reach, name: str, said: str) -> str
     if does == "changes" and command_policy().commands[PART_DETAILS].runs_in(instance.version):
         asked = {"libraryParts": [{"name": name}]}
         (found,) = (await instance.archicad.call(PART_DETAILS, asked))["libraryParts"]
-        return found.get("path") or name
+        return PROJECTS_OWN_LIBRARY.sub("", found.get("path") or name)
     return name
 
 

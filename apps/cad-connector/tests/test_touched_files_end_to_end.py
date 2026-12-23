@@ -91,6 +91,24 @@ def test_a_library_part_is_named_by_the_file_it_is_in(open_office):
     assert files_of(open_office.archicad).library_parts == {RAILING: {"3d": "BLOCK 1, 1, 1"}}
 
 
+def test_a_part_the_project_keeps_itself_is_named_by_its_place_in_the_project(open_office):
+    if open_office.archicad.version < FIRST_WITH_SCRIPTS:
+        return
+    files_of(open_office.archicad).library = "C:\\Users\\anna\\AutoSave\\Emb_2138789750\\content\\Büro\\"
+    given = {"libraryParts": [{"name": RAILING, "scripts": {"3d": "BLOCK 1, 1, 1"}}]}
+    assert touched(previewed(open_office, step(SCRIPTS, given))) == [("changes", f"Büro\\{RAILING}.gsm")]
+
+
+def test_an_ifc_file_is_written_with_the_general_translator_when_none_is_named(open_office, tmp_path):
+    building = tmp_path / "Neu.ifc"
+    saving = {"method": "save", "ifcFilePath": str(building)}
+    assert applied(open_office, step(IFC, saving))["verified"] == 1
+    assert building.read_bytes().startswith(b"ISO-10303-21")
+    assert "There is no IFC translator Statik" in refused(
+        open_office, step(IFC, {**saving, "translatorName": "Statik"})
+    )
+
+
 def test_nothing_reaches_a_file_before_the_person_agreed(open_office):
     archicad = open_office.archicad
     archicad.commands_run.clear()

@@ -17,6 +17,7 @@ class OfficeFiles:
     hotlinks: dict[str, str] = field(default_factory=lambda: {STAIR_CORE: STAIR_CORE_FILE})
     publisher_sets: dict[str, str] = field(default_factory=lambda: {PLANS: PLANS_FOLDER})
     library_parts: dict[str, dict] = field(default_factory=lambda: {RAILING: {}})
+    library: str = LIBRARY
     published: list[str] = field(default_factory=list)
     read: list[str] = field(default_factory=list)
 
@@ -79,7 +80,7 @@ def part_details(archicad: Archicad, given: dict) -> dict:
 def _part(archicad: Archicad, name: str) -> dict:
     if name not in files_of(archicad).library_parts:
         return CommandError("The library part is not loaded.").as_item()
-    return {"name": name, "path": f"{LIBRARY}{name}.gsm", "index": 1}
+    return {"name": name, "path": f"{files_of(archicad).library}{name}.gsm", "index": 1}
 
 
 def set_scripts(archicad: Archicad, given: dict) -> dict:

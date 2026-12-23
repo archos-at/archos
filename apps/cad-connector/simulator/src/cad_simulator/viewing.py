@@ -164,11 +164,11 @@ def ifc_file(archicad: Archicad, given: dict) -> dict:
     if given["method"] == "merge":
         files_of(archicad).read.append(given["ifcFilePath"])
         return SUCCESS
-    if given.get("translatorName", TRANSLATORS[0]) not in TRANSLATORS:
+    if "translatorName" not in given:
+        raise ConnectionError("Archicad closes while it exports without a translator.")
+    if given["translatorName"] not in TRANSLATORS:
         return _failure("There is no IFC export translator with this name.")
-    if "elementsToExport" in given and "translatorName" not in given:
-        return _failure("elementsToExport is only valid together with translatorName")
-    if archicad.demo_mode and "translatorName" in given:
+    if archicad.demo_mode:
         return _failure("Failed to save the project as IFC", REFUSED_COMMAND)
     whole = given.get("elementsToExport") == "EntireProject" or not archicad.selection
     chosen = archicad.elements if whole else _with_hosts(archicad, archicad.selection)
