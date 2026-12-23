@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -22,7 +22,7 @@ import {
   type ChangeOnCard,
 } from '../lib/change-decision'
 import { onlyAfter, readable, summarize, writtenFields, writtenRows } from '../lib/change-table'
-import { ShowInModel } from './show-in-model'
+import { AppliedZones, ZonesLine } from './change-zones'
 
 const NAMED_CONFLICTS = 4
 const REVEAL = 'revealDepthFromSide'
@@ -148,11 +148,7 @@ export function BeforeApplying({
           })}
         </FactLine>
       )}
-      {zones.planned > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-planned">
-          {t('change.zonesPlanned', { count: zones.planned })}
-        </FactLine>
-      )}
+      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" />
       {added.length > 0 && (
         <FactLine icon={Plus} testId="cad-new-in-project">
           {t('change.newInProject', { names: added.join(', ') })}
@@ -231,56 +227,6 @@ function EveryPlaceReached({ change }: { change: ChangeOnCard }): JSX.Element | 
   )
 }
 
-function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { following, updated, left } = decisionOf(change).zones
-  return (
-    <>
-      {following > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-following">
-          {t('change.zonesPlanned', { count: following })}
-        </FactLine>
-      )}
-      {updated > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-updated">
-          {t('change.zonesUpdated', { count: updated })}
-        </FactLine>
-      )}
-      {left > 0 && <ZonesLeft change={change} />}
-    </>
-  )
-}
-
-const NAMED_ZONES = 3
-
-/** The rooms that still show their old area, by name, where they are, and what to do about it. */
-function ZonesLeft({ change }: { change: ChangeOnCard }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { zonesLeft } = decisionOf(change)
-  const guids = useMemo(() => zonesLeft.map(({ guid }) => guid), [zonesLeft])
-  const names = zonesLeft
-    .slice(0, NAMED_ZONES)
-    .map(({ number, name, elementId, story }) => {
-      const said = [number, name].filter(Boolean).join(' ') || elementId || t('table.noId')
-      return said === t('table.noId') && typeof story === 'number'
-        ? `${said} (${t('table.story', { index: story })})`
-        : said
-    })
-  const more = zonesLeft.length - names.length
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-zones-left">
-      <FactLine icon={AlertTriangle} tone="warning">
-        {t('change.zonesLeft', {
-          count: zonesLeft.length,
-          names: more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', '),
-        })}{' '}
-        <span className="font-normal">{t('change.zonesLeftDo', { count: zonesLeft.length })}</span>
-      </FactLine>
-      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" />
-    </div>
-  )
-}
-
 export function Measured({ change }: { change: ChangeOnCard }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -304,7 +250,7 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const modifier = useModifierLabel()
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
   const { following, updated } = decisionOf(change).zones
-  const words = following + updated > 0 ? 'change.undoWithZones' : 'change.undo'
+  const words = following.length + updated.length > 0 ? 'change.undoWithZones' : 'change.undo'
   return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 

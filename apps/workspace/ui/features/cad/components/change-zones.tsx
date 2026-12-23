@@ -1,0 +1,74 @@
+'use client'
+
+import { useMemo, type JSX } from 'react'
+import { AlertTriangle, SquareDashed } from 'lucide-react'
+import { FactLine } from '@/components/ui/fact-line'
+import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadOutdatedZone } from '@/lib/cad/wire'
+import { decisionOf, type ChangeOnCard } from '../lib/change-decision'
+import { ShowInModel } from './show-in-model'
+
+const NAMED_ZONES = 3
+
+const saidOf = ({ number, name, elementId }: CadOutdatedZone): string =>
+  [number, name].filter(Boolean).join(' ') || elementId || ''
+
+function useZoneNames(): (zones: readonly CadOutdatedZone[], unnamed: (zone: CadOutdatedZone) => string) => string {
+  const t = useTranslations(cadCopy)
+  return (zones, unnamed) => {
+    const names = zones.slice(0, NAMED_ZONES).map((zone) => saidOf(zone) || unnamed(zone))
+    const more = zones.length - names.length
+    return more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', ')
+  }
+}
+
+/** The rooms that change along, by name where every one has one. */
+export function ZonesLine({
+  says,
+  zones,
+  testId,
+}: {
+  says: 'change.zonesPlanned' | 'change.zonesUpdated'
+  zones: readonly CadOutdatedZone[]
+  testId: string
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const nameZones = useZoneNames()
+  if (zones.length === 0) return null
+  const said = t(says, { count: zones.length })
+  return (
+    <FactLine icon={SquareDashed} testId={testId}>
+      {zones.every(saidOf) ? `${said}: ${nameZones(zones, () => '')}` : said}
+    </FactLine>
+  )
+}
+
+export function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
+  const { following, updated, left } = decisionOf(change).zones
+  return (
+    <>
+      <ZonesLine says="change.zonesPlanned" zones={following} testId="cad-zones-following" />
+      <ZonesLine says="change.zonesUpdated" zones={updated} testId="cad-zones-updated" />
+      {left.length > 0 && <ZonesLeft change={change} zones={left} />}
+    </>
+  )
+}
+
+/** The rooms that still show their old area, by name, where they are, and what to do about it. */
+function ZonesLeft({ change, zones }: { change: ChangeOnCard; zones: readonly CadOutdatedZone[] }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const nameZones = useZoneNames()
+  const guids = useMemo(() => zones.map(({ guid }) => guid), [zones])
+  const whereItIs = ({ story }: CadOutdatedZone): string =>
+    typeof story === 'number' ? `${t('table.noId')} (${t('table.story', { index: story })})` : t('table.noId')
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-zones-left">
+      <FactLine icon={AlertTriangle} tone="warning">
+        {t('change.zonesLeft', { count: zones.length, names: nameZones(zones, whereItIs) })}{' '}
+        <span className="font-normal">{t('change.zonesLeftDo', { count: zones.length })}</span>
+      </FactLine>
+      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} view="plan" />
+    </div>
+  )
+}

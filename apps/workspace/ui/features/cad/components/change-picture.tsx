@@ -153,6 +153,7 @@ function ChangePlan({
 
   return (
     <StoryPicture
+        belongsTo={id}
         action={action}
         plan={drawn}
         label={words.plan(plan)}

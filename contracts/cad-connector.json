@@ -739,7 +739,7 @@
           ]
         }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the window the person looks at stays, plan or 3D; a floor plan keeps its story when it holds any of the elements, else it turns to the story with the most of them. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
     },
     "zones": {
       "writes": true,

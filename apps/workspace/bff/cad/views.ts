@@ -1,11 +1,12 @@
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
+import { guidSet, isTouched } from './change-selection'
 import { standsAsRevert } from './change-repository'
 import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
-import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
+import type { CadChangeRow, CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
@@ -56,13 +57,18 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
   picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null, fields: undefined } : null
 
+function withoutLeftOut({ changes, leftOutRows }: CadChange): CadChangeRow[] {
+  const leftOut = guidSet(leftOutRows.flatMap((row) => row.guid ?? []))
+  return changes.filter((row) => !isTouched(row, leftOut))
+}
+
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({
   id: change.id,
   projectId: change.projectId,
   cadProjectName: change.cadProjectName,
   title: change.title,
   status: stateOf(change),
-  changes: change.changes,
+  changes: change.status === 'applying' ? withoutLeftOut(change) : change.changes,
   picture: actingReaderIsAgent() ? withoutDrawings(change.picture) : change.picture,
   rehearsed: change.rehearsed,
   unrehearsed: change.unrehearsed,

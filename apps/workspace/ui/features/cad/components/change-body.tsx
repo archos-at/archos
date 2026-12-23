@@ -18,7 +18,7 @@ import type { CadChangeState } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
-import { ToldFieldsProvider } from '../hooks/told-fields'
+import { toldBy, ToldFieldsProvider } from '../hooks/told-fields'
 import { useElementWords } from '../hooks/use-element-words'
 import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import {
@@ -37,8 +37,6 @@ import { AppliedReport, BeforeApplying, ConflictList, ConflictNames, Measured } 
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
 import type { StoryView } from './story-picture'
-
-const NOTHING_TOLD = {}
 
 export type AskAgent = (text: string) => void
 
@@ -83,8 +81,9 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   const t = useTranslations(cadCopy)
   const { status, changes } = change
   const pictured = isPictured(change)
+  const told = useMemo(() => toldBy(change), [change])
   return (
-    <ToldFieldsProvider value={change.picture?.fields ?? NOTHING_TOLD}>
+    <ToldFieldsProvider value={told}>
       <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
         <ChangeHeadline change={change} selection={selection} />
         {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
@@ -204,6 +203,7 @@ export function ChangeDetails({
   const { id, projectId, status, changes, title, outcome } = change
   const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
   const planned = isPictured(change) && plan !== null
+  const told = useMemo(() => toldBy(change), [change])
   const rows = useMemo(() => readable(changes), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
   const { along, also } = useMemo(() => {
@@ -215,7 +215,7 @@ export function ChangeDetails({
   }, [change])
   if (changes.length === 0) return null
   return (
-    <ToldFieldsProvider value={change.picture?.fields ?? NOTHING_TOLD}>
+    <ToldFieldsProvider value={told}>
       <Collapsible className="group/details flex min-w-0 flex-col">
         <CollapsibleTrigger asChild>
           <Button

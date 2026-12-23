@@ -8,9 +8,9 @@ const column = (guid: string, x: number) => ({
   points: [[x, 0], [x + 0.3, 0], [x + 0.3, 0.3], [x, 0.3]] as [number, number][],
 })
 const plan = { story: 0, storyName: 'EG', shapes: [column('guid-1', 0), column('guid-2', 5)] }
-const picture = (words?: ReadonlyMap<string, readonly string[]>) => (
+const picture = (words?: ReadonlyMap<string, readonly string[]>, belongsTo = 'a') => (
   <I18nProvider initialLocale="de" fixedLocale>
-    <StoryPicture plan={plan} label="EG" toneOf={() => 'changes'} words={words} />
+    <StoryPicture belongsTo={belongsTo} plan={plan} label="EG" toneOf={() => 'changes'} words={words} />
   </I18nProvider>
 )
 
@@ -21,6 +21,15 @@ describe('the picture of a story', () => {
     rerender(picture())
     expect(screen.queryByTestId('cad-story-space')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    expect(screen.getByTestId('cad-story-space')).toBeInTheDocument()
+  })
+
+  it('opens the way the person left it when the card is drawn anew', () => {
+    const words = new Map([['guid-1', ['30 cm']]])
+    const { unmount } = render(picture(words, 'accepted'))
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    unmount()
+    render(picture(words, 'accepted'))
     expect(screen.getByTestId('cad-story-space')).toBeInTheDocument()
   })
 })

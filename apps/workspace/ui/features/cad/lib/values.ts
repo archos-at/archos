@@ -78,12 +78,13 @@ export function formatPair(
   after: unknown,
   locale: string,
   words: ValueWords,
-  field: string | null = null
+  field: string | null = null,
+  largestBeside = 0
 ): { before: string; after: string } {
   const measure = field ? (words.measure?.(field) ?? null) : null
   const print = (value: unknown, digits = FRACTION_DIGITS): string =>
     measure && typeof value === 'number' && Number.isFinite(value)
-      ? formatMeasure(value, lengthsIn([before, after]), measure, locale, digits)
+      ? formatMeasure(value, lengthsIn([before, after, largestBeside]), measure, locale, digits)
       : formatCadValue(value, locale, words, digits)
   const short = { before: print(before), after: print(after) }
   if (short.before !== short.after || JSON.stringify(before) === JSON.stringify(after)) return short

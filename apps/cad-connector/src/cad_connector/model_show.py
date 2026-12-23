@@ -118,7 +118,8 @@ async def _belong_on_plan(instance: Instance, now: View | None, wanted: ShowInpu
 def _places(now: View | None, wanted: ShowInput, stories: Stories, in_one_spot: bool) -> list[View]:
     model = View(MODEL_WINDOW, None, now.story if now else 0)
     known = [one for one in stories.values() if one is not None]
-    plan = [View.of_story(most_common_story(known))] if known else []
+    here = [now.story] if now and now.is_floor_plan and now.story in known else []
+    plan = [View.of_story(one) for one in dict.fromkeys([*here, most_common_story(known)])] if known else []
     if wanted.window == "3d":
         return [now if now and now.window == MODEL_WINDOW else model]
     if wanted.window == "plan":
@@ -126,7 +127,7 @@ def _places(now: View | None, wanted: ShowInput, stories: Stories, in_one_spot: 
     if now and now.window == MODEL_WINDOW:
         return [*(plan if in_one_spot else []), now]
     stay = [now] if now and not now.is_floor_plan and wanted.zoom else []
-    return [*stay, *(plan if len(set(known)) == 1 else [model, *plan])]
+    return [*stay, *(plan or [model])]
 
 
 async def _seen_in(instance: Instance, place: View, wanted: ShowInput, stories: Stories) -> Seen:

@@ -39,7 +39,7 @@ function whereItWent(pairs: readonly { before: string; after: string }[]): strin
 export function useElementWords(): ElementWords {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const told = useToldFields()
+  const { fields: told, largest } = useToldFields()
   const field = useCallback(
     (name: string): string => {
       const word = fieldWordOf(name, KNOWN_FIELDS)
@@ -56,7 +56,7 @@ export function useElementWords(): ElementWords {
   const pair: ElementWords['pair'] = (before, after, field) =>
     typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
-      : formatPair(before, after, locale, words, field)
+      : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
   const adjusted = (rows: readonly CadChangeRow[]): string => {
     const pairs = new Map<string, { before: string; after: string }[]>()
     for (const { field: name, before, after } of rows) {

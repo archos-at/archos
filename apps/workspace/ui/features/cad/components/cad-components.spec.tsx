@@ -172,7 +172,7 @@ describe('a change', () => {
       points: [[0, y], [4, y], [4, y + 0.4], [0, y + 0.4]] as [number, number][],
     })
     const plan = { story: 1, storyName: '1. OG', shapes: [wall('guid-1', 0), wall('guid-2', 5), wall('guid-3', 10)] }
-    draw(<Chosen change={change({ picture: { plan, composites: {} } })} />)
+    draw(<Chosen change={change({ id: 'in-space', picture: { plan, composites: {} } })} />)
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="changes"]')).toHaveLength(3)
     fireEvent.click(screen.getAllByRole('checkbox', { name: /IW-2/ })[0])
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="stays"]')).toHaveLength(1)
@@ -404,6 +404,14 @@ describe('the decision about a change', () => {
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-zones-planned').textContent).toBe('1 Raum wird mit aktualisiert')
     expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
+  })
+
+  it('names the rooms that change along, and counts those beyond the third', () => {
+    const outdatedZones = ['Empfang', 'Teeküche', 'Büro', 'Archiv'].map((name, at) => ({ guid: name, number: `1.0${at + 1}`, name }))
+    draw(<ChangeBody change={change({ outdatedZones })} />)
+    expect(screen.getByTestId('cad-zones-planned').textContent).toBe(
+      '4 Räume werden mit aktualisiert: 1.01 Empfang, 1.02 Teeküche, 1.03 Büro und 1 weiteres'
+    )
   })
 
   it('says calmly that the rooms are still being updated when the change is done', () => {

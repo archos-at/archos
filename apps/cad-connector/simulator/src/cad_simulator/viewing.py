@@ -134,7 +134,8 @@ def change_window(archicad: Archicad, given: dict) -> dict:
     if story is not None and (window != "FloorPlan" or story not in [one.index for one in STORIES]):
         return _failure("storyIndex is out of range; see GetStories for the valid story indices.")
     archicad.window = window
-    archicad.active_story = archicad.active_story if story is None else story
+    if story not in (None, archicad.active_story):
+        archicad.active_story, archicad.selection = story, ()
     return SUCCESS
 
 
