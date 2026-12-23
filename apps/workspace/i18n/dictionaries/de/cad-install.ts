@@ -51,7 +51,7 @@ export const cadInstall: typeof en = {
       computer: {
         name: 'Auf den Rechnern im Büro',
         stays: 'Die Archicad-Datei bleibt hier.',
-        changes: 'Geändert wird sie nur, wenn die Person davor es bestätigt. In Archicad lässt sich das rückgängig machen wie jede andere Änderung.',
+        changes: 'Geändert wird sie nur, wenn die Person am Rechner zustimmt. In Archicad lässt sich das rückgängig machen wie jede andere Änderung.',
       },
       workspace: {
         name: 'Bei {productName}, in {place}',
@@ -63,7 +63,7 @@ export const cadInstall: typeof en = {
       models: {
         name: 'Beim Anbieter der künstlichen Intelligenz, auch außerhalb der EU',
         asked: 'Jede Frage geht hierher, mit den nötigen Angaben aus dem Modell und bei Bedarf einem Bild der Ansicht.',
-        keptNot: 'Nichts davon wird gespeichert oder zum Trainieren verwendet.',
+        keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
         kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
         more: 'Einstellungen dazu',
       },
@@ -117,9 +117,9 @@ export const cadInstall: typeof en = {
         macos: 'Mac: Der Befehl endet mit 0. Sonst steht der Grund in /var/log/install.log.',
       },
       opens: '{productName} öffnet sich beim nächsten Start von Archicad. Jede Person meldet sich dort einmal mit ihrem eigenen Zugang an.',
-      copies: 'Danach: Gehört ein Modell zu einem Projekt, kopiert {productName} es von selbst dorthin. Abschalten kann das nur das Büro selbst: {address}',
+      copies: 'Danach: Gehört ein Modell zu einem Projekt, kopiert {productName} es von selbst dorthin. Abschalten lässt sich das für das ganze Büro unter {address}, für ein einzelnes Modell auch von allen, die im Projekt Dateien bearbeiten dürfen.',
       later: 'Später:',
-      update: 'Aktualisieren: die neue Datei laden und denselben Befehl mit ihrem Dateinamen ausführen.',
+      update: 'Aktualisieren: die neue Datei laden und denselben Befehl mit ihrem Dateinamen ausführen. Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
       signIn: 'Nach dem Entfernen dem Büro Bescheid geben. Es beendet die Verbindung dieses Rechners: {address}. Erst dann gilt die Anmeldung nicht mehr, die im Anmeldespeicher des Rechners unter „cad-connector“ zurückbleibt.',
       questions: 'Fragen an uns: {email}',

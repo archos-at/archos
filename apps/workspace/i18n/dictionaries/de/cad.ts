@@ -568,7 +568,7 @@ export const cad: typeof en.cad = {
         },
       },
       switch: 'Modelle ins Projekt kopieren',
-      switchHint: 'Gilt für das ganze Büro. Ausgeschaltet kommt nichts Neues dazu. Vorhandene Fassungen löschen Sie unten.',
+      switchHint: 'Gilt für das ganze Büro. Ausgeschaltet kommt nichts Neues dazu. Vorhandene Fassungen löschen Sie unten. Ein einzelnes Modell kann auch abschalten, wer im Projekt Dateien bearbeiten darf.',
       readOnly: 'Nur Organisations-Admins können das ändern.',
       saved: 'Gespeichert.',
       saveFailed: 'Das ließ sich nicht speichern. Bitte versuchen Sie es erneut.',
@@ -604,6 +604,7 @@ export const cad: typeof en.cad = {
     toProject: 'Weiter zum Projekt',
     again: 'Weiterer Rechner oder neu installieren',
     devices: 'Verbundene Rechner',
+    forOffice: 'Sie verwalten das Büro? Ihre IT bekommt alles, um es auf allen Rechnern auf einmal zu installieren:',
     setUp: 'Archicad einrichten',
     back: 'Zurück zu {productName}',
     picture: {

@@ -68,6 +68,14 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
               .
             </p>
           )}
+          {office.managesOffice && installers.length > 0 && (
+            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-office">
+              {t('setup.forOffice')}{' '}
+              <Inline href={ROLLOUT_PATH} data-attr="cad-rollout-open">
+                {t('install.office.open')}
+              </Inline>
+            </p>
+          )}
           {getsFile && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
               {t('setup.providers')}{' '}
@@ -115,11 +123,6 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
             <MoreInPlace label={t('connect.codeNeeded')} data-attr="cad-code-toggle">
               <OneTimeCode />
             </MoreInPlace>
-          )}
-          {office.managesOffice && installers.length > 0 && (
-            <Onward href={ROLLOUT_PATH} data-attr="cad-rollout-open">
-              {t('install.office.open')}
-            </Onward>
           )}
           {known.devices.length > 0 && (
             <Onward href={office.managesOffice ? OFFICE_COMPUTERS_PATH : DEVICES_PATH} data-attr="cad-devices-open">

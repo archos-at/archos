@@ -552,7 +552,7 @@ export const cad = {
         },
       },
       switch: 'Copy models to the project',
-      switchHint: 'Holds for the whole office. Switched off, nothing new is added. You delete the versions that are there below.',
+      switchHint: 'Holds for the whole office. Switched off, nothing new is added. You delete the versions that are there below. A single model can also be switched off by anyone who may edit files in its project.',
       readOnly: 'Only organization admins can change this.',
       saved: 'Saved.',
       saveFailed: 'That could not be saved. Please try again.',
@@ -588,6 +588,7 @@ export const cad = {
     toProject: 'Continue to the project',
     again: 'Another computer, or install again',
     devices: 'Connected computers',
+    forOffice: 'Do you manage the office? Your IT gets everything to install it on all computers at once:',
     setUp: 'Set up Archicad',
     back: 'Back to {productName}',
     picture: {

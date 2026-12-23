@@ -87,7 +87,7 @@ describe('what the office sends its IT', () => {
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
     expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
-    expect(provider).toMatch(/auch außerhalb der EU.*Nichts davon wird gespeichert oder zum Trainieren verwendet/)
+    expect(provider).toMatch(/auch außerhalb der EU.*Dort wird nichts davon gespeichert oder zum Trainieren verwendet/)
     cleanup()
     keepsNothing = false
     card(WINDOWS)

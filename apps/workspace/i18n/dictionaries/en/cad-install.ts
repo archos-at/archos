@@ -49,7 +49,7 @@ export const cadInstall = {
       computer: {
         name: 'On the computers in the office',
         stays: 'The Archicad file stays here.',
-        changes: 'It only changes when the person in front of it confirms. In Archicad, that can be undone like any other change.',
+        changes: 'It only changes when the person at the computer agrees. In Archicad, that can be undone like any other change.',
       },
       workspace: {
         name: 'At {productName}, in {place}',
@@ -61,7 +61,7 @@ export const cadInstall = {
       models: {
         name: 'At the provider of the artificial intelligence, also outside the EU',
         asked: 'Every question goes here, with the details it needs from the model and, where needed, a picture of the view.',
-        keptNot: 'None of it is kept or used for training.',
+        keptNot: 'This is how your office is set: none of it is kept there or used for training.',
         kept: 'With the present settings of your office the provider may keep it.',
         more: 'Settings for this',
       },
@@ -115,9 +115,9 @@ export const cadInstall = {
         macos: 'Mac: the command ends with 0. Otherwise the reason is in /var/log/install.log.',
       },
       opens: '{productName} opens the next time Archicad starts. Each person signs in there once with their own account.',
-      copies: 'Afterwards: a model that belongs to a project is copied there by {productName} by itself. Only the office itself can switch that off: {address}',
+      copies: 'Afterwards: a model that belongs to a project is copied there by {productName} by itself. It can be switched off for the whole office at {address}, and for a single model also by anyone who may edit files in its project.',
       later: 'Later:',
-      update: 'Updating: download the new file and run the same command with its file name.',
+      update: 'Updating: download the new file and run the same command with its file name. Which computer needs a new version is shown in the list of the office’s computers.',
       remove: 'Removing ({system}), with Archicad closed:',
       signIn: 'After removing, tell the office. It ends the connection of this computer: {address}. Only then does the sign-in stop working that stays in the computer’s credential store under “cad-connector”.',
       questions: 'Questions to us: {email}',
