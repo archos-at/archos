@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from cad_connector.archicad_port import ArchicadPort
+from cad_connector.element_boxes import flat_boxes
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import CallFailed, Direction, ElementRow
 
@@ -48,22 +49,14 @@ async def read_places(
 ) -> Places:
     """Where the elements lie round the middle of the walls of their story, or of themselves where it has no walls."""
     guids = list(dict.fromkeys([*(one.guid for one in (*rows, *walls)), *starts]))
-    boxes = await _boxes(archicad, guids)
+    found = await flat_boxes(archicad, guids)
+    boxes = {guid: Box(one["xMin"], one["xMax"], one["yMin"], one["yMax"]) for guid, one in found.items()}
     by_story: dict[int | None, list[Point]] = defaultdict(list)
     with_walls = {one.story for one in walls if one.guid in boxes}
     for one in (*walls, *(one for one in rows if one.story not in with_walls)):
         if one.guid in boxes:
             by_story[one.story].append(boxes[one.guid].middle)
     return Places(boxes, {story: _centre(points) for story, points in by_story.items()})
-
-
-async def _boxes(archicad: ArchicadPort, guids: Sequence[str]) -> dict[str, Box]:
-    if not guids:
-        return {}
-    asked = {"elements": [{"elementId": {"guid": guid}} for guid in guids]}
-    answer = await archicad.call("elements_get2_d_bounding_boxes", asked)
-    found = ((guid, one.get("boundingBox2D")) for guid, one in zip(guids, answer["boundingBoxes2D"], strict=True))
-    return {guid: Box(one["xMin"], one["xMax"], one["yMin"], one["yMax"]) for guid, one in found if one}
 
 
 def _centre(points: Sequence[Point]) -> Point:

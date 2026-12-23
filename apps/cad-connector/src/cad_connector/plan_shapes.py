@@ -87,6 +87,11 @@ def outline_of(kind: str, leaves: Leaves, host: Leaves | None = None) -> Outline
     return _polygon(kind, leaves) or _band(leaves) or _block(leaves)
 
 
+def outline_of_box(box: Mapping[str, float]) -> Outline | None:
+    west, east, south, north = (box[one] for one in ("xMin", "xMax", "yMin", "yMax"))
+    return _finished(((west, south), (east, south), (east, north), (west, north)), True)
+
+
 def faces_of(leaves: Leaves) -> tuple[float, float] | None:
     """How far left of the reference line the outer and the inner face of a wall lie."""
     thickness, outside = leaves.get("begThickness"), outer_face_of(leaves)

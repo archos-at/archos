@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from cad_connector import calls
@@ -12,6 +14,7 @@ from change_requests import FIRE, change, moving, setting
 pytestmark = pytest.mark.e2e
 COMPOSITE, NUMBER = "Construction_CompositeName", "Türen/Türnummer"
 AW25, AW38 = COMPOSITES[1], COMPOSITES[2]
+STAIR = "C0000000-0000-4000-8000-000000000003"
 
 
 @pytest.fixture
@@ -80,6 +83,18 @@ def test_a_preview_tells_how_high_its_elements_stand_and_what_carries_them(open_
     (below,) = plan["below"]
     assert below["base"] == -3
     assert len(below["outlines"][0]) == 4
+
+
+def test_a_stair_that_goes_is_drawn_by_the_box_it_fills(open_office):
+    turning = [{"x": x, "y": y} for x, y in ((1.0, 1.0), (4.0, 1.0), (4.0, 3.0))]
+    sizes = {"riserHeight": 0.18, "flightWidth": 1.2, "totalHeight": 3.0, "topOffset": 0.0, "level": 0.0}
+    told = {"treadDepthLocked": True, "totalHeightLocked": True, "finishVisible": True, "rules": {}, "zCoordinate": 0.0}
+    details = {"stepNum": 17, **sizes, **told, "baseLinePoints": turning}
+    open_office.archicad.put(replace(of_kind(open_office, "Slab")[0], guid=STAIR, kind="Stair", details=details))
+    gone = {"command": "elements_delete_elements", "params": {"elements": [{"elementId": {"guid": STAIR}}]}}
+    drawn = shapes(open_office.workspace.result("rehearse", change(steps=(gone,))), "changed")[STAIR]
+    assert (drawn["type"], drawn["closed"], drawn["base"], drawn["height"]) == ("Stair", True, 0, 2.5)
+    assert drawn["points"] == [[1.0, 1.0], [4.0, 1.0], [4.0, 3.0], [1.0, 3.0]]
 
 
 def test_the_rooms_of_the_plan_are_called_as_in_the_model(open_office):
