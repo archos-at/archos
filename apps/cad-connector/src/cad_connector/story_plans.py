@@ -98,9 +98,9 @@ async def read_plan(
         for one in around.rows
         if one.type == kind and one.guid in around.details and one.guid not in marked
     ]
-    shapes = _within_limits([*affected, *new, *context])
-    if not shapes:
+    if not any([*affected, *new]):
         return None
+    shapes = _within_limits([*affected, *new, *context])
     plan = {"story": story, "storyName": own.name if own else None, "shapes": shapes}
     around_it = await _building_around(instance, stories, own, shapes) if own else {}
     return Drawn(plan | around_it, unlike_others(details, marked))

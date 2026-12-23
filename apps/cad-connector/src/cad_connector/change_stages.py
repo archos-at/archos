@@ -107,7 +107,7 @@ def _why_not(step: PlannedStep, left_out: Mapping[int, str]) -> str | None:
 
 async def _check_dry(instance: Instance, plan: Plan, step: PlannedStep, tried: Tried, remaining: Remaining) -> None:
     try:
-        found = await instance.archicad.send(step.command, {**step.params, DRY_RUN: True}, None, remaining())
+        found = await instance.archicad.send(step.command, step.as_dry_run, None, remaining())
     except NoAnswer as error:
         raise CallFailed("timeout", "Archicad did not finish the rehearsal in time.") from error
     answer = dict(found.content)

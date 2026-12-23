@@ -39,6 +39,7 @@ class History:
     below: str
     top: str
     steps: list[str] = field(default_factory=list)
+    restores: bool = True
 
     @classmethod
     async def watched(cls, instance: Instance, name: str, steps: Sequence[str] = ()) -> "History":
@@ -47,9 +48,11 @@ class History:
 
     async def after(self, command: str | None = None, refused: bool = False) -> None:
         now = await menu_text(self.instance) or ""
-        same_again = command is not None and not refused and command_policy().commands[command].undo == "restores"
+        known = command is None or command_policy().commands[command].undo == "restores"
+        same_again = command is not None and known and not refused
         if now and (now != self.top or same_again):
             self.steps.append(now)
+            self.restores = self.restores and known
         self.top = now
 
 

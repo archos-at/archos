@@ -179,6 +179,13 @@ def test_what_a_label_is_put_to_and_the_line_of_a_dimension_show_where_something
     assert (new["Dimension"]["points"], new["Dimension"]["closed"]) == ([[1.0, 2.0], [4.0, 2.0]], False)
 
 
+def test_something_new_without_a_place_on_the_plan_comes_without_a_plan(open_office):
+    label = {"labelClass": "Text", "text": "Lager", "floorInd": 0}
+    steps = [{"command": "elements_create_labels", "params": {"labelsData": [label]}, "note": "Labels the store."}]
+    found = open_office.workspace.result("rehearse", change(steps=steps))
+    assert "plan" not in found
+
+
 def test_the_composites_the_rows_name_come_with_their_layers(open_office):
     found = open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office)[0]))
     layers = [

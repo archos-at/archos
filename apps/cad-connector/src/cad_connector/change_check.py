@@ -5,8 +5,8 @@ from typing import Any
 
 from cad_connector.archicad_port import canonical
 from cad_connector.change_plan import Plan
-from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in
-from cad_connector.change_stages import Ran
+from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in, still_open
+from cad_connector.change_stages import Ran, Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
@@ -72,6 +72,7 @@ class Now:
     details: dict[str, dict]
     states: dict[tuple[str, str], PropertyState]
     attributes: frozenset[str]
+    still_open: Mapping[Place, Mapping[str | None, Any]]
 
     def leaves(self, guid: str | None) -> dict[str, Any]:
         return leaves_of(self.details.get(guid))
@@ -122,11 +123,11 @@ async def _connected(instance: Instance, asked: dict) -> list[str]:
 
 
 async def measure(
-    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], ran: Ran, baseline: Baseline
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], tried: Tried, ran: Ran, baseline: Baseline
 ) -> Measured:
     guids = _created_guids(rows, ran)
     try:
-        return await _measured(instance, plan, rows, ran, guids, baseline)
+        return await _measured(instance, plan, rows, tried, ran, guids, baseline)
     except Exception as error:
         log.warning("The change ran, but it could not be read back: %s", type(error).__name__)
         named = [_named(one.row, guids.get(at)) for at, one in enumerate(rows)]
@@ -154,14 +155,20 @@ def _elements_in(answered: Any) -> Iterator[str]:
 
 
 async def _measured(
-    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], ran: Ran, guids: dict[int, str], baseline: Baseline
+    instance: Instance,
+    plan: Plan,
+    rows: Sequence[AnnouncedRow],
+    tried: Tried,
+    ran: Ran,
+    guids: dict[int, str],
+    baseline: Baseline,
 ) -> Measured:
     states = await read_states(instance, [(one.guid, one.prop) for one in plan.changing])
     changes = await changes_since(instance, baseline)
     new = [guid for guid in changes.new if guid not in baseline.watched]
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
-    now = Now(details, states, await _attributes_there(instance, plan))
+    now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
     besides = [guid for guid in besides if canonical(details.get(guid)) != instance.restless.get(guid)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
@@ -285,6 +292,8 @@ def _came_true(one: AnnouncedRow, plan: Plan, now: Now, created: str | None) -> 
         return (exists(now.details.get(created)) and one.creation.took(now.leaves(created))) if created else None
     if one.made:
         return one.made.guid in now.attributes
+    if one.certain == "partly" and one.places[0] in now.still_open:
+        return one.row.field not in now.still_open[one.places[0]]
     if one.certain != "wholly":
         return None
     return one.row.action == "delete" and not exists(now.details.get(one.row.guid))
@@ -314,7 +323,8 @@ async def _found_instead(
         for at, one in different.items()
         if one
     }
-    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values | made
+    dry = {at: now.still_open[one.places[0]][one.row.field] for at, one in failed.items() if one.certain == "partly"}
+    return {at: shown.value(one.path, one.after) for at, one in fields.items()} | values | made | dry
 
 
 def _not_confirmed(row: ChangeRow, found: Any) -> NotConfirmed:

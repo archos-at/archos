@@ -97,7 +97,10 @@ def test_steps_of_both_kinds_run_in_their_order(open_office):
     ran = [
         one for one in archicad.commands_run if one in ("ExecuteCommands", "ModifyDoors", "SetGDLParametersOfElements")
     ]
-    assert ran[-4:] == ["ExecuteCommands", "ModifyDoors", "SetGDLParametersOfElements", "ExecuteCommands"]
+    assert ran[-5:] == [
+        *("ExecuteCommands", "ModifyDoors", "SetGDLParametersOfElements", "ExecuteCommands"),
+        "SetGDLParametersOfElements",
+    ]
     assert (result["unverified"], result["alsoChanged"]) == (0, [])
 
 
@@ -106,8 +109,20 @@ def test_a_dry_run_of_its_own_names_the_values_it_would_change(open_office):
     assert facts(found["changes"]) == [("modify", "Öffnungswinkel", 90.0, 45.0)]
     assert "unrehearsed" not in found
     result = open_office.workspace.result("apply", wanted)
-    assert (result["verified"], result["answered"]) == (1, 1)
+    assert (result["verified"], "answered" in result) == (1, False)
     assert open_office.archicad.gdl_parameters[FIRST_DOOR][ANGLE] == math.pi / 4
+
+
+def test_a_setting_that_did_not_take_is_named_with_what_there_is_instead(open_office, monkeypatch):
+    plain = TAPIR["SetGDLParametersOfElements"]
+    monkeypatch.setitem(
+        TAPIR, "SetGDLParametersOfElements", lambda archicad, given: plain(archicad, {**given, "dryRun": True})
+    )
+    result = applied(open_office, turning())
+    assert (result["verified"], result["unverified"], "answered" in result) == (0, 1, False)
+    assert [(one["field"], one["after"], one["found"]) for one in result["notConfirmed"]] == [
+        ("Öffnungswinkel", 45.0, 90.0)
+    ]
 
 
 def test_what_follows_from_a_parameter_is_told_with_it(open_office):

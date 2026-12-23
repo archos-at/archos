@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal
 
@@ -13,7 +13,7 @@ from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
 from cad_connector.object_settings import WRITE, ObjectSettings
 from cad_connector.shown_fields import ShownFields, kinds_of
-from cad_connector.wire import ChangeRow, ElementRow
+from cad_connector.wire import CallFailed, ChangeRow, ElementRow
 
 WOULD_CHANGE, WOULD_DELETE = "wouldChange", "wouldDelete"
 AUTOTEXT = re.compile(r"<[^<>\s][^<>]*>")
@@ -33,7 +33,6 @@ class AnnouncedRow:
 
 
 async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[list[AnnouncedRow], dict[str, dict]]:
-    """The rows of a preview, and the details of what is deleted along with what the steps delete."""
     changes = [change for draft in plan.drafts.values() for change in draft.changes()]
     kinds = kinds_of(changes) | {kind for one in plan.creations for kind, _, _ in attributes_in(dict(one.given))}
     shown = await ShownFields.reading(instance, kinds)
@@ -122,6 +121,28 @@ def _untold_rows(plan: Plan, tried: Tried, settings: ObjectSettings) -> Iterator
         if told is None:
             row = element_row(known, one.guid, one.step.action, field=one.step.note or one.step.title)
             yield AnnouncedRow(row, places=places, certain="not")
+
+
+async def still_open(instance: Instance, plan: Plan, tried: Tried) -> dict[Place, dict[str | None, Any]]:
+    """What the dry runs would still change now that the steps ran, by place, with the value there is instead."""
+    try:
+        again = {
+            step.number: await instance.archicad.call(step.command, step.as_dry_run)
+            for step in plan.run
+            if step.number in tried.checked
+        }
+    except CallFailed:
+        return {}
+    now = replace(tried, checked=again)
+    found: dict[Place, dict[str | None, Any]] = {
+        (one.step.number, one.item): {}
+        for one in plan.untold
+        if WOULD_CHANGE in _would(again.get(one.step.number), one.item)
+    }
+    for one in _untold_rows(plan, now, await ObjectSettings.reading(instance, _settings_told(plan, now))):
+        if one.certain == "partly":
+            found[one.places[0]][one.row.field] = one.row.before
+    return found
 
 
 def _named(one: Untold) -> ElementRow | None:
