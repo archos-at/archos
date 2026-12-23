@@ -30,8 +30,10 @@ Kind = Literal[
     "apply",
     "show",
     "zones",
+    "undo",
     "publish",
 ]
+Extent = Literal["whole", "partly", "not"]
 ValueStatus = Literal["own", "default", "calculated"]
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Direction = Literal["clockwise", "counterclockwise"]
@@ -242,8 +244,22 @@ class ShowInput(Wire):
     window: Literal["current", "plan", "3d"] = "current"
 
 
+class Trail(Wire):
+    """The steps of one change on Archicad's undo list, and what the elements it touches were before and after it."""
+
+    name: str
+    steps: list[str] = []
+    before: dict[str, str] = {}
+    after: dict[str, str] = {}
+
+
+class UndoInput(Wire):
+    trail: Trail
+
+
 class ZonesInput(Wire):
     zones: list[Guid] = Field(min_length=1, max_length=5000)
+    trail: Trail | None = None
 
 
 class PublishInput(Wire):
@@ -305,8 +321,16 @@ class Unrehearsed(Wire):
     reason: str
 
 
+class TakenBack(Wire):
+    taken_back: bool
+    why: Literal["not_last", "differs"] | None = None
+    elements: list[str] = []
+
+
 class Applied(SaysWhatItKnows):
-    silent = frozenset({"outdated_zones", "zones_follow", "answered", "missed", "rehearsed"})
+    silent = frozenset(
+        {"outdated_zones", "zones_follow", "answered", "missed", "rehearsed", "trail", "take_back", "stays"}
+    )
 
     changes: list[ChangeRow]
     verified: int
@@ -321,3 +345,6 @@ class Applied(SaysWhatItKnows):
     answered: int | None = None
     missed: list[Missed] | None = None
     rehearsed: bool | None = None
+    trail: Trail | None = None
+    take_back: Extent | None = None
+    stays: list[str] | None = None

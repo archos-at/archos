@@ -2577,13 +2577,6 @@
       "when": 1797663000000,
       "tag": "0367_cad_office_computers",
       "breakpoints": true
-    },
-    {
-      "idx": 368,
-      "version": "7",
-      "when": 1797749400000,
-      "tag": "0368_cad_unrehearsed_steps",
-      "breakpoints": true
     }
   ]
 }

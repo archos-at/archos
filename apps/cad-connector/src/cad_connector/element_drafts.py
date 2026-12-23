@@ -23,9 +23,7 @@ OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 WRAPPERS = ("details", "typeSpecificDetails", "meshData", "contourPolygon")
 OPTIONS = frozenset({"copy", "keepPosition", "allowOverlap"})
 STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "profileId"})
-TECHNICAL = frozenset(
-    {"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "lookId", "hasDoor", "hasWindow"}
-)
+TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
 TEXT, RAW_TEXT, RUNS = "text", "rawText", "runs"
 FOLLOWS_THE_TEXT = frozenset({TEXT, RAW_TEXT, RUNS, "lines", "style.boxWidth", "style.boxHeight", "style.lineCount"})
 SIDES = frozenset({"flipped", "reflected", "isFlipped", "isMirrored", "refSide", "oSide"})

@@ -15,7 +15,7 @@ export type ZoneLeft = CadChangeView['outdatedZones'][number]
 export interface ChangeDecision
   extends Pick<
     CadChangeView,
-    'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed' | 'unrehearsed'
+    'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed' | 'unrehearsed' | 'takeBack' | 'stays'
   > {
   plans: readonly StoryPlan[]
   composites: Composites
@@ -55,6 +55,8 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
     revertedBy,
     rehearsed: change.rehearsed,
     unrehearsed: change.unrehearsed,
+    takeBack: change.takeBack,
+    stays: change.stays,
     plans: plans.filter(({ shapes }) => shapes.length > 0),
     composites: picture?.composites ?? {},
     alsoChanged: outcome?.alsoChanged ?? [],

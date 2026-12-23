@@ -124,6 +124,12 @@ def test_no_readable_command_sounds_like_a_writer():
     assert [one.name for one in readable if writers.match(one.title.removeprefix("API."))] == []
 
 
+def test_only_what_changes_the_project_says_what_undo_makes_of_it():
+    told = [one for one in command_policy().commands.values() if one.undo]
+    assert {one.undo for one in told} == {"restores", "fails"}
+    assert {one.access for one in told} == {"change"}
+
+
 def test_every_refusal_gives_a_reason():
     policy = command_policy()
     refused = [one for one in policy.commands.values() if one.access == "refused"]

@@ -76,6 +76,20 @@ export const tiedTogether = (names: string, elements: CadConflict[]): ApiError =
 export const notRevertible = (why: NotRevertible): ApiError =>
   new UnprocessableError(`${NOT_REVERTIBLE[why]} Use the undo of the CAD program instead.`, { reason: 'not_revertible', why, changed: 'none' })
 
+export const notLastStep = (names: string, elements: string[]): ApiError =>
+  new ConflictError(
+    `The model was worked on after this change, so the CAD program's undo would take that back too. ${names ? `Changed since: ${names}` : 'The elements of this change are as it left them'}. ` +
+      'Nothing was changed. A new change that gives the former values can be previewed.',
+    { reason: 'not_last', changed: 'none', elements }
+  )
+
+export const notAsBefore = (names: string, elements: string[]): ApiError =>
+  new ConflictError(`The CAD program undid the change, but not everything is as it was before it${names ? `: ${names}` : ''}.`, {
+    reason: 'not_as_before',
+    changed: 'unknown',
+    elements,
+  })
+
 export const editedMeanwhile = (names: string, conflicts: CadConflict[]): ApiError =>
   new ConflictError(`These elements were edited after the change: ${names}. Taking it back would undo that too. Nothing was changed.`, {
     reason: 'drift',

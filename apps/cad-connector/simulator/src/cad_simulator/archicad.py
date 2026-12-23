@@ -12,6 +12,7 @@ FIRST_VERSION, LAST_VERSION = 25, 30
 FLOOR_PLAN = "D5D16DD4-093F-4674-895D-410D634D8C7E"
 MODEL_3D = "F6A45617-C97C-44C8-9B98-25DBF98C35F3"
 BAD_PARAMETERS, BAD_ELEMENT = -2130313215, -2130313114
+FLOOR_PLAN_WINDOW = "FloorPlan"
 PLACE_FIELDS = ("begCoordinate", "endCoordinate", "zCoordinate", "centerOffset", "stampPosition", "polygonOutline")
 
 
@@ -40,6 +41,7 @@ class Project:
 class UndoStep:
     name: str
     before: dict[str, Element]
+    story: int = 0
 
 
 @dataclass(frozen=True)
@@ -137,7 +139,7 @@ class Archicad:
 
     def undoable(self, name: str, before: dict[str, Element]) -> None:
         if before is not self.elements:
-            self.undo_steps.append(UndoStep(name, before))
+            self.undo_steps.append(UndoStep(name, before, self.active_story))
 
     def undo(self) -> str:
         step = self.undo_steps.pop()
@@ -183,7 +185,7 @@ class Archicad:
     def ask_about_hidden_stories(self, before: dict[str, Element]) -> None:
         """Elements put on a story the floor plan does not show: [Undo] [Continue], and no answer until then."""
         hidden = (one for one in self.elements.values() if one.story != self.active_story)
-        if self.window != "FloorPlan" or all(_place(one) == _place(before.get(one.guid)) for one in hidden):
+        if self.window != FLOOR_PLAN_WINDOW or all(_place(one) == _place(before.get(one.guid)) for one in hidden):
             return
         self.open_dialog()
         self.question_open, self.questions_asked = True, self.questions_asked + 1

@@ -1272,6 +1272,27 @@
     "$ref": "#/ExecutionResult"
    }
   },
+  "ExecuteAppCommand": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "appCommandId": {
+      "$ref": "#/AppCommandId"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "appCommandId"
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
   "ExecuteCommands": {
    "since": 25,
    "input": {
@@ -1595,6 +1616,63 @@
     "additionalProperties": false,
     "required": [
      "properties"
+    ]
+   }
+  },
+  "GetAppCommands": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "appCommands": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "appCommandId": {
+         "$ref": "#/AppCommandId"
+        },
+        "text": {
+         "type": "string"
+        },
+        "category": {
+         "type": "string"
+        },
+        "isEnabled": {
+         "type": "boolean"
+        },
+        "isChecked": {
+         "type": "boolean"
+        },
+        "opensDialog": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "appCommandId",
+        "text",
+        "category",
+        "isEnabled",
+        "isChecked",
+        "opensDialog"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "appCommands"
     ]
    }
   },
@@ -2098,6 +2176,73 @@
      "columns",
      "rows",
      "totalRowCount"
+    ]
+   }
+  },
+  "GetElementsByCriteria": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "types": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementType"
+      }
+     },
+     "floorIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "layerIndices": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "filters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/ElementFilter"
+      }
+     },
+     "propertyCriteria": {
+      "type": "array",
+      "items": {
+       "$ref": "#/PropertyCriterion"
+      }
+     },
+     "countOnly": {
+      "type": "boolean"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "databases": {
+      "$ref": "#/Databases"
+     }
+    },
+    "additionalProperties": false
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "executionResultForDatabases": {
+      "$ref": "#/ExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "count"
     ]
    }
   },
@@ -4493,6 +4638,29 @@
     "Above",
     "In",
     "Below"
+   ]
+  },
+  "AppCommandId": {
+   "type": "object",
+   "properties": {
+    "commandId": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "developerId": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "productId": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "commandId",
+    "developerId",
+    "productId"
    ]
   },
   "ArcSettings": {

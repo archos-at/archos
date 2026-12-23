@@ -78,7 +78,10 @@ unshare -rn sh -c 'ip link set lo up; .venv/bin/pytest tests/test_reading_end_to
 
 `command_policy.json` says for every command of the server whether it is `read`,
 `change` or `refused`, and holds the hash of the schema that was reviewed. A
-command that is not listed, or whose schema moved, does not run.
+command that is not listed, or whose schema moved, does not run. `undo` says what
+Archicad's own undo makes of a change: `restores` brings everything back, `fails`
+stops it with an error, and none given means that something stays. Enter
+`restores` only for a command you saw taken back whole.
 
 1. Change the pin in `pyproject.toml` and `server` in `command_policy.json`; `uv lock`.
 2. `python3 simulator/extract_schemas.py <checkout of tapir>`.

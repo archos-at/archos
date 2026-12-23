@@ -2,7 +2,6 @@ import time
 
 import pytest
 
-from cad_connector import zone_updates
 from cad_simulator import zones
 from cad_simulator.archicad import CommandError
 from cad_simulator.attributes import COMPOSITES
@@ -14,6 +13,7 @@ pytestmark = pytest.mark.e2e
 COMPOSITE = "Construction_CompositeName"
 THICK, THIN = COMPOSITES[2], COMPOSITES[6]
 STORY = 1
+NO_WAIT_SECONDS = 2
 
 
 @pytest.fixture
@@ -50,15 +50,16 @@ def outlines(office) -> dict[str, list[dict]]:
     return {one.guid: one.details["polygonOutline"] for one in of_kind(office, "Zone")}
 
 
-def applied(office, wanted: dict) -> dict:
-    return followed(office, office.workspace.result("apply", rehearsed(office, wanted)))
+def applied(office, wanted: dict, zone_seconds: float = 60) -> dict:
+    return followed(office, office.workspace.result("apply", rehearsed(office, wanted)), zone_seconds)
 
 
-def followed(office, found: dict) -> dict:
+def followed(office, found: dict, seconds: float = 60) -> dict:
     """The workspace asks for the rooms once the change itself was answered."""
     if not found.get("zonesFollow"):
         return found
-    return found | office.workspace.result("zones", {"zones": [one["guid"] for one in found["outdatedZones"]]})
+    rooms = [one["guid"] for one in found["outdatedZones"]]
+    return found | office.workspace.result("zones", {"zones": rooms}, seconds=seconds)
 
 
 def timed(office, rooms) -> tuple[dict, float]:
@@ -122,7 +123,7 @@ def test_rooms_that_were_not_updated_never_make_the_change_look_failed(office, m
 
     monkeypatch.setitem(TAPIR, "UpdateZones", refuse if fails == "refused" else lambda *_: zones.SUCCESS)
     rooms = rooms_beside_it(office)
-    found = applied(office, rebuilt(office))
+    found = applied(office, rebuilt(office), zone_seconds=13)
     assert (found["verified"], found["unverified"]) == (1, 0)
     assert (guids(found["outdatedZones"]), found["updatedZones"]) == (rooms, [])
 
@@ -132,14 +133,14 @@ def test_a_room_that_never_changes_does_not_hold_up_the_others(office):
     rooms, never = rooms_beside_it(office), left_alone(office)
     found, seconds = timed(office, [*rooms, never])
     assert (guids(found["updatedZones"]), guids(found["outdatedZones"])) == (rooms, {never})
-    assert seconds < zone_updates.UPDATE_SECONDS / 2
+    assert seconds < NO_WAIT_SECONDS
 
 
 def test_a_room_that_never_changes_alone_is_told_once_archicad_is_done(office):
     never = left_alone(office)
     found, seconds = timed(office, [never])
     assert (found["updatedZones"], guids(found["outdatedZones"])) == ([], {never})
-    assert seconds < zone_updates.UPDATE_SECONDS / 2
+    assert seconds < NO_WAIT_SECONDS
 
 
 def test_the_person_is_back_in_the_3d_window_once_the_rooms_are_done(office):

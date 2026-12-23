@@ -140,6 +140,8 @@ export const change = (
   picture: null,
   rehearsed: true,
   unrehearsed: [],
+  takeBack: 'whole',
+  stays: [],
   outdatedZones: [],
   waiting: null,
   reason: null,

@@ -6,6 +6,7 @@ import { cadCalls, cadChanges, cadDevices, cadInstances, type CadCall, type CadD
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { awaitsDecision } from './change-repository'
 import type { CadOwner } from './live'
+import type { CadTrail } from './take-back-wire'
 import {
   cadAppliedSchema,
   cadZonesSchema,
@@ -134,7 +135,12 @@ const NOT_REACHED: CadChangeOutcome = {
 const TRY_AGAIN_ERRORS: readonly CadCallError['code'][] = ['unavailable', 'drawing', 'timeout', 'archicad']
 const mayTryAgain = (error: CadCallError): boolean => error.changed === 'none' && TRY_AGAIN_ERRORS.includes(error.code)
 
-async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, result: CadResult, now: Date): Promise<CadChangeOutcome> {
+interface Settled {
+  outcome: CadChangeOutcome
+  trail?: CadTrail
+}
+
+async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string, result: CadResult, now: Date): Promise<Settled> {
   const applied = result.outcome === 'completed' ? cadAppliedSchema.safeParse(result.result) : null
   const error: CadCallError | null =
     result.outcome === 'failed'
@@ -144,9 +150,9 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
         : { code: 'internal', message: 'The answer about the change could not be read.', changed: 'unknown' }
   if (error && mayTryAgain(error)) {
     await tx.update(cadChanges).set(reopened(now, { error })).where(applyingChange(owner, changeId))
-    return { error }
+    return { outcome: { error } }
   }
-  const { changes: rows = [], inverse, ...measured } = applied?.success ? applied.data : {}
+  const { changes: rows = [], takeBack = 'not', stays, trail, ...measured } = applied?.success ? applied.data : {}
   const outcome: CadChangeOutcome = error ? { error } : measured
   await tx
     .update(cadChanges)
@@ -154,17 +160,19 @@ async function settleChange(tx: DbTransaction, owner: CadOwner, changeId: string
       status: error === null || error.changed === 'all' ? 'applied' : error.changed === 'none' ? 'refused' : 'unknown',
       outcome,
       ...(rows.length > 0 ? { changes: rows } : {}),
-      inverseSteps: inverse ?? null,
+      takeBack,
+      stays,
+      trail: trail ?? null,
       finishedAt: now,
     })
     .where(applyingChange(owner, changeId))
-  return outcome
+  return { outcome, trail }
 }
 
 const ZONES_MS = 60_000
 type ChangePurpose = Extract<CadCallPurpose, { changeId: string }>
 
-async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangePurpose, outcome: CadChangeOutcome, now: Date): Promise<void> {
+async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangePurpose, { outcome, trail }: Settled, now: Date): Promise<void> {
   const { organizationId, userId, deviceId, instanceId } = call
   await tx.insert(cadCalls).values({
     organizationId,
@@ -172,17 +180,18 @@ async function letZonesFollow(tx: DbTransaction, call: CadCall, purpose: ChangeP
     deviceId,
     instanceId,
     kind: 'zones',
-    input: { zones: (outcome.outdatedZones ?? []).map(({ guid }) => guid) },
+    input: { zones: (outcome.outdatedZones ?? []).map(({ guid }) => guid), ...(trail ? { trail } : {}) },
     purpose: { ...purpose, use: 'zones' },
     deadlineAt: new Date(now.getTime() + ZONES_MS),
   })
 }
 
 async function settleZones(tx: DbTransaction, owner: CadOwner, changeId: string, done: CadZonesDone | null): Promise<void> {
+  const { trail, ...zones } = done ?? {}
   const change = and(eq(cadChanges.id, changeId), eq(cadChanges.organizationId, owner.organizationId), eq(cadChanges.userId, owner.userId))
   const [row] = await tx.select({ outcome: cadChanges.outcome }).from(cadChanges).where(change).for('update')
   if (!row?.outcome?.zonesFollow) return
-  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...done, zonesFollow: false } }).where(change)
+  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...zones, zonesFollow: false }, ...(trail ? { trail } : {}), ...(trail?.steps.length && done?.outdatedZones.length === 0 ? {} : { takeBack: 'not' }) }).where(change)
 }
 
 const zonesOf = (result: CadResult): CadZonesDone | null =>
@@ -202,8 +211,8 @@ export async function finishCall(device: CadDevice, callId: string, result: CadR
         .where(and(callsOf(owner), eq(cadCalls.id, callId), eq(cadCalls.deviceId, device.id), eq(cadCalls.status, 'running')))
         .returning()
       if (row?.purpose?.use === 'change') {
-        const outcome = await settleChange(tx, owner, row.purpose.changeId, result, now)
-        if (outcome.zonesFollow) await letZonesFollow(tx, row, row.purpose, outcome, now)
+        const settled = await settleChange(tx, owner, row.purpose.changeId, result, now)
+        if (settled.outcome.zonesFollow) await letZonesFollow(tx, row, row.purpose, settled, now)
       }
       if (row?.purpose?.use === 'zones') {
         await settleZones(tx, owner, row.purpose.changeId, zonesOf(result))
@@ -238,7 +247,7 @@ export async function failForgottenCalls(device: CadDevice, workingOn: string[],
 const lostError = (kind: string): CadCallError => ({
   code: 'unavailable',
   message: 'The connection to the machine broke while it worked on this.',
-  changed: kind === 'apply' ? 'unknown' : 'none',
+  changed: kind === 'apply' || kind === 'undo' ? 'unknown' : 'none',
 })
 
 export async function attachFile(device: CadDevice, callId: string, file: { fileId: string; fileBytes: number }): Promise<boolean> {

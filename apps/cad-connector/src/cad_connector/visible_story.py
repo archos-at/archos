@@ -93,9 +93,12 @@ class StoryView:
             return
         seen = await self.look()
         if seen is not None and seen.shows(self.now.story):
-            for one in self.before.ways_back:
-                if await self.open(one):
-                    return
+            await self.reopen(self.before)
+
+    async def reopen(self, view: View) -> None:
+        for one in view.ways_back:
+            if await self.open(one):
+                return
 
     async def open(self, view: View) -> bool:
         try:
@@ -116,6 +119,17 @@ async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
     finally:
         with waiting_for_the_person(None), phase("view back"):
             await view.give_back()
+
+
+@asynccontextmanager
+async def same_view(instance: Instance) -> AsyncIterator[None]:
+    view = StoryView(instance)
+    before = await view.look()
+    try:
+        yield
+    finally:
+        if before is not None and await view.look() != before:
+            await view.reopen(before)
 
 
 async def show_changing_story(view: StoryView, plan: Plan, steps: Sequence[PlannedStep] | None = None) -> None:
