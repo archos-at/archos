@@ -269,8 +269,8 @@ export const files = {
         act: '{act} by {name}',
         actAnonymous: '{act} on {date}',
         copied: {
-          by: 'Copied automatically from {name}’s Archicad',
-          byYou: 'Copied automatically from your Archicad',
+          by: 'Copied automatically from Archicad, on {name}’s computer',
+          byYou: 'Copied automatically from Archicad, on your computer',
           bySomeone: 'Copied automatically from Archicad',
         },
         byYou: 'you',

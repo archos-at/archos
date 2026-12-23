@@ -261,9 +261,9 @@ describe('DocumentRevisions — versions of a model that came by themselves', ()
   it('names no uploader but whose Archicad each came from and when, and no number out of the file name', async () => {
     await renderOpen({ file: model, viewer: viewOnly, client: clientOf(versions) })
     expect(screen.getAllByTestId('revision-row-act').map((act) => act.textContent?.replaceAll('\u00a0', ' '))).toEqual([
-      'Automatisch kopiert aus Archicad · 01.09.2026, 13:22',
-      'Automatisch kopiert aus dem Archicad von Sabine Gruber · 01.09.2026, 13:20',
-      'Automatisch kopiert aus dem Archicad von Anna Berger · 01.09.2026, 13:16',
+      'Automatisch aus Archicad kopiert · 01.09.2026, 13:22',
+      'Automatisch aus Archicad kopiert, am Rechner von Sabine Gruber · 01.09.2026, 13:20',
+      'Automatisch aus Archicad kopiert, am Rechner von Anna Berger · 01.09.2026, 13:16',
     ])
     expect(screen.queryByTestId('revision-row-tag')).toBeNull()
   })

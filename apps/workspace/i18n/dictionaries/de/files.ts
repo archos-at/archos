@@ -274,9 +274,9 @@ export const files: typeof en.files = {
         act: '{act} von {name}',
         actAnonymous: '{act} am {date}',
         copied: {
-          by: 'Automatisch kopiert aus dem Archicad von {name}',
-          byYou: 'Automatisch kopiert aus Ihrem Archicad',
-          bySomeone: 'Automatisch kopiert aus Archicad',
+          by: 'Automatisch aus Archicad kopiert, am Rechner von {name}',
+          byYou: 'Automatisch aus Archicad kopiert, an Ihrem Rechner',
+          bySomeone: 'Automatisch aus Archicad kopiert',
         },
         byYou: 'Ihnen',
         bySomeone: 'einem Teammitglied',

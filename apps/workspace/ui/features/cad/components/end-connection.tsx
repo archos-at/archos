@@ -67,14 +67,16 @@ export function EndConnectionDialog({
           <li>{t('ending.staysWriting')}</li>
           <li>{t('ending.staysFiles')}</li>
           <li>
-            {t('ending.staysBrowser')}{' '}
             {person === null ? (
-              <Link href={SESSIONS_PATH} className={LINK}>
-                {t('ending.sessionsMine')}
-              </Link>
+              <>
+                {t('ending.staysBrowser')}{' '}
+                <Link href={SESSIONS_PATH} className={LINK}>
+                  {t('ending.sessionsMine')}
+                </Link>
+              </>
             ) : (
               <>
-                {t('ending.sessionsTheirs')}{' '}
+                {t('ending.staysBrowserTheirs')}{' '}
                 <Link href={PEOPLE_PATH} className={LINK}>
                   {t('ending.removePerson')}
                 </Link>

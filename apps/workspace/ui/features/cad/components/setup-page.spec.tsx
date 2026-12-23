@@ -111,10 +111,10 @@ describe('the page that leads into the CAD program', () => {
     expect(first.textContent).toMatch(/Jetzt diese Datei öffnen.*blaues Fenster.*Trotzdem ausführen.*Danach „Installieren“ wählen.*Änderungen vornehmen darf: „Ja“/)
   })
 
-  it.each(['browser-new', 'browser-admin'] satisfies SceneName[])('leads to the switch of the own models, and says who is asked: %s', async (name) => {
+  it.each(['browser-new', 'browser-admin'] satisfies SceneName[])('says when versions come and where a model is switched off, and who is asked: %s', async (name) => {
     page(name)
     await download()
-    expect(within(screen.getByTestId('cad-setup-copies')).getByRole('link', { name: 'in Ihrem Profil' }).getAttribute('href')).toBe('/app/profile#cad-connection')
+    expect(screen.getByTestId('cad-setup-copies').textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung.*bei seiner Datei im Projekt unter „Details“/)
     const providers = screen.getByTestId('cad-setup-providers')
     expect(providers.textContent).toContain('auch außerhalb der EU')
     expect(within(providers).getByRole('link', { name: 'Alle Dienstleister' }).getAttribute('href')).toBe('/legal/subprocessors')
