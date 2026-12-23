@@ -466,7 +466,7 @@ export const cad: typeof en.cad = {
       'Dann gehört das Modell zu keinem Projekt mehr, und es kommt keine Fassung mehr dorthin. Fassungen, die schon dort liegen, bleiben. In Archicad wählen Sie danach das richtige Projekt.',
     wrongAction: 'Zuordnung aufheben',
     untitled: 'Ohne Titel',
-    onlyYours: 'Hier stehen nur Ihre eigenen Rechner.',
+    onlyYours: 'Hier stehen nur Ihre eigenen Rechner. Wer die Personen im Büro verwaltet, sieht sie auch, samt der letzten Verbindung.',
     allOfOffice: 'Alle Rechner des Büros',
     description:
       'Verbinden Sie Archicad auf Ihrem Rechner, damit {productName} das geöffnete Modell lesen, prüfen und ändern kann. Jede Änderung wartet auf Ihr Ja.',

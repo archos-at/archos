@@ -453,7 +453,7 @@ export const cad = {
       'The model then belongs to no project, and no further version goes there. Versions that are there already stay. In Archicad you then choose the right project.',
     wrongAction: 'Remove from project',
     untitled: 'Untitled',
-    onlyYours: 'Only your own computers are listed here.',
+    onlyYours: 'Only your own computers are listed here. Whoever manages the people of the office sees them too, with the last connection.',
     allOfOffice: 'All computers of the office',
     description:
       'Connect Archicad on your computer, so {productName} can read, check and change the open model. Every change waits for your yes.',
