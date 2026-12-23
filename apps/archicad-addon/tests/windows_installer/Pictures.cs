@@ -33,7 +33,7 @@ namespace PanelSetup
             Archicad[] one = { new Archicad(30, "", "") };
             Archicad[] several = { new Archicad(30, "", ""), new Archicad(29, "", ""), new Archicad(27, "", "") };
             KeyValuePair<string, Screen> Moment(string name, Screen screen) => new KeyValuePair<string, Screen>(name, screen);
-            yield return Moment("01-found", Screen.Ready(texts, one, false));
+            yield return Moment("01-found", Screen.Ready(texts, one, false, true));
             yield return Moment("02-windows-asks", Screen.Asking(texts));
             yield return Moment("03-installing", Screen.Working(texts, false, 0.62));
             yield return Moment("04-done", Screen.Done(texts, 30));
@@ -42,7 +42,7 @@ namespace PanelSetup
             yield return Moment("11-no-archicad", Screen.None(texts));
             yield return Moment("12-archicad-too-old", Screen.TooOld(texts, 24));
             yield return Moment("13-archicad-too-new", Screen.TooNew(texts, 31));
-            yield return Moment("14-older-tapir", Screen.Ready(texts, one, true));
+            yield return Moment("14-older-tapir", Screen.Ready(texts, one, true, false));
             yield return Moment("15-newer-tapir", Screen.Trouble(texts, new Result(Outcome.UnsuitableTapir)));
             yield return Moment("16-no-rights", Screen.Trouble(texts, new Result(Outcome.NoRights)));
             yield return Moment("17-file-in-use", Screen.Trouble(texts, new Result(Outcome.FileLocked)));
@@ -51,11 +51,12 @@ namespace PanelSetup
             yield return Moment("20-damaged-download", Screen.Trouble(texts, new Result(Outcome.Damaged)));
             yield return Moment("21-already-running", Screen.Trouble(texts, new Result(Outcome.AlreadyRunning)));
             yield return Moment("22-failed", Screen.Trouble(texts, new Result(Outcome.Failed)));
-            yield return Moment("30-several", Screen.Ready(texts, several, false));
+            yield return Moment("30-several", Screen.Ready(texts, several, false, true));
             yield return Moment("31-update", Screen.Update(texts, one, false));
             yield return Moment("32-repair", Screen.Repair(texts));
             yield return Moment("33-newer-installed", Screen.Newer(texts, 30));
             yield return Moment("34-installed-demo", Screen.InstalledDemo(texts, 30));
+            yield return Moment("35-tapir-there", Screen.Ready(texts, one, false, false));
             yield return Moment("40-remove", Screen.AskRemove(texts));
             yield return Moment("41-remove-archicad-open", Screen.Open(texts, true, true));
             yield return Moment("42-removing", Screen.Working(texts, true, 0.5));

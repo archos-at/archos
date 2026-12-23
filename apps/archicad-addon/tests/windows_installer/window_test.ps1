@@ -41,6 +41,14 @@ function Says([string] $Text) {
     }
 }
 
+function Mentions([string] $Part) {
+    foreach ($window in Windows) {
+        foreach ($found in $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+            if ($found.Current.Name -like "*$Part*") { return $found }
+        }
+    }
+}
+
 function See([string] $Text, [int] $Seconds = 30) {
     for ($try = 0; $try -lt $Seconds * 10 -and -not (Says $Text); $try++) { Start-Sleep -Milliseconds 100 }
     Assert ([bool] (Says $Text)) "the window says '$Text'"
@@ -60,6 +68,8 @@ Assert (@(Windows).Count -eq 1) 'started twice, there is one window'
 New-Item -ItemType Directory (Join-Path $archicad 'Add-Ons') | Out-Null
 Copy-Item "$env:SystemRoot\System32\PING.EXE" (Join-Path $archicad 'Archicad.exe')
 See 'Found Archicad 30'
+Assert ([bool] (Mentions "New in Archicad 30: $product and, for the connection, the free add-on Tapir.")) 'it names what goes into which Archicad, Tapir too'
+Assert ([bool] (Mentions "To remove: Settings*Installed apps*$product in Archicad*, Tapir goes with it.")) 'and where both are removed again'
 
 $running = Start-Process (Join-Path $archicad 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Press 'Install'
@@ -154,6 +164,7 @@ Remove-Item $second -Recurse
 Installed 30 'AUT'
 Start-Process $Setup
 See 'Archicad 30 gefunden'
+Assert ([bool] (Mentions "Installierte Apps*$product in Archicad*, Tapir geht mit.")) 'it says in German where both are removed again'
 Press 'Installieren'
 See 'Fertig' 60
 Press $closing

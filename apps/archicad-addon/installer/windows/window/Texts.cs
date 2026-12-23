@@ -8,6 +8,7 @@ namespace PanelSetup
         public string And = "";
         public string Close = "", Minimize = "", Progress = "";
         public string Found = "", FoundBody = "", FoundDemoBody = "", FoundOldTapir = "", Install = "";
+        public string Brings = "", BringsWithTapir = "", WhereToRemove = "", WhereToRemoveWithTapir = "";
         public string UpdateBody = "", Update = "";
         public string Interrupted = "", InterruptedBody = "", Continue = "";
         public string RepairTitle = "", RepairBody = "", Repair = "", InstalledDemoBody = "";
@@ -49,9 +50,13 @@ namespace PanelSetup
             Progress = "Fortschritt",
             Looking = "Einen Moment",
             Found = "{0} gefunden",
-            FoundBody = "{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind, und entfernen können Sie es jederzeit.",
+            FoundBody = "{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind.",
             FoundDemoBody = "Ihr Archicad läuft weiter wie bisher. {productName} zeigt sich in dieser Vorabversion nur im Demo-Modus, in dem sich nichts speichern lässt. Beim normalen Start meldet Archicad, dass es eine Erweiterung nicht laden konnte.",
             FoundOldTapir = "Ihr älteres Tapir wird miterneuert. Entfernen Sie {productName} wieder, kommt es zurück.",
+            Brings = "Neu in {0}: {productName}.",
+            BringsWithTapir = "Neu in {0}: {productName} und, für die Verbindung, das freie Add-on Tapir.",
+            WhereToRemove = "Entfernen: Einstellungen › Apps › Installierte Apps › „{title}“.",
+            WhereToRemoveWithTapir = "Entfernen: Einstellungen › Apps › Installierte Apps › „{title}“, Tapir geht mit.",
             Install = "Installieren",
             UpdateBody = "{productName} wird auf den neuesten Stand gebracht. Ihre Anmeldung bleibt.",
             Update = "Aktualisieren",
@@ -121,9 +126,13 @@ namespace PanelSetup
             Progress = "Progress",
             Looking = "One moment",
             Found = "Found {0}",
-            FoundBody = "{productName} will appear as its own window in Archicad. Your projects stay as they are, and you can remove it at any time.",
+            FoundBody = "{productName} will appear as its own window in Archicad. Your projects stay as they are.",
             FoundDemoBody = "Your Archicad keeps working as before. In this preview {productName} only shows up in demo mode, where nothing can be saved. Started as usual, Archicad reports that it could not load an extension.",
             FoundOldTapir = "Your older Tapir is renewed too. Remove {productName}, and the old one comes back.",
+            Brings = "New in {0}: {productName}.",
+            BringsWithTapir = "New in {0}: {productName} and, for the connection, the free add-on Tapir.",
+            WhereToRemove = "To remove: Settings › Apps › Installed apps › “{title}”.",
+            WhereToRemoveWithTapir = "To remove: Settings › Apps › Installed apps › “{title}”, Tapir goes with it.",
             Install = "Install",
             UpdateBody = "{productName} will be brought up to date. You stay signed in.",
             Update = "Update",
@@ -188,7 +197,7 @@ namespace PanelSetup
         private Texts WithName()
         {
             foreach (System.Reflection.FieldInfo field in typeof(Texts).GetFields())
-                if (field.GetValue(this) is string text) field.SetValue(this, text.Replace("{productName}", Facts.ProductName));
+                if (field.GetValue(this) is string text) field.SetValue(this, text.Replace("{title}", Facts.Title).Replace("{productName}", Facts.ProductName));
             return this;
         }
     }

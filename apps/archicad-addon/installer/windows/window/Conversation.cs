@@ -112,10 +112,11 @@ namespace PanelSetup
                 Complete = archicads.All(one => Directory.Exists(one.Panel)),
                 Interrupted = archicads.Any(one => one.WasInterrupted),
                 OldTapir = archicads.SelectMany(Tapir.Foreign).Any(Tapir.IsTooOld),
+                BringsTapir = archicads.Any(one => Tapir.Foreign(one).Count == 0),
             });
             int age = Version.TryParse(here.Installed, out Version found) ? found.CompareTo(new Version(Facts.Version)) : -1;
             if (here.Interrupted) Offer(Screen.Interrupted(texts), Work);
-            else if (here.Installed == null) Offer(Screen.Ready(texts, archicads, here.OldTapir), Work);
+            else if (here.Installed == null) Offer(Screen.Ready(texts, archicads, here.OldTapir, here.BringsTapir), Work);
             else if (age > 0) Offer(Screen.Newer(texts, archicads[0].Version), OpenArchicad);
             else if (age < 0 || !here.Complete || here.OldTapir) Offer(Screen.Update(texts, archicads, here.OldTapir), Work);
             else if (Facts.OnlyInDemoMode) Offer(Screen.InstalledDemo(texts, archicads[0].Version), OpenArchicad);

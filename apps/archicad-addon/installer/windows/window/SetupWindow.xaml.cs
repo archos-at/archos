@@ -65,13 +65,15 @@ namespace PanelSetup
 
         public void Show(Screen screen, double share = 0)
         {
-            bool sameWords = current != null && current.Title == screen.Title && current.Body == screen.Body;
+            bool sameWords = current != null && current.Title == screen.Title && current.Body == screen.Body && current.Note == screen.Note;
             bool sameButton = current != null && current.Button == screen.Button;
             current = screen;
             if (!sameWords)
             {
                 Heading.Text = screen.Title;
                 Body.Text = screen.Body;
+                Note.Text = screen.Note;
+                Note.Visibility = screen.Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 Enter(Words, 10);
             }
             if (!sameButton)

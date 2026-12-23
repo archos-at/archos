@@ -13,18 +13,22 @@ namespace PanelSetup
     /// <summary>One moment of the window: a title, a sentence and at most one button.</summary>
     internal sealed class Screen
     {
-        private Screen(string title, string body, string button = "", Track track = Track.None, double light = 0.45)
+        private Screen(string title, string body, string button = "", Track track = Track.None, double light = 0.45, string note = "")
         {
             Title = title;
             Body = body;
             Button = button;
             Track = track;
             Light = light;
+            Note = note;
         }
 
         public string Title { get; }
         public string Body { get; }
         public string Button { get; }
+
+        /// <summary>The small print under the sentence: what goes where, and where it is removed again.</summary>
+        public string Note { get; }
         public Track Track { get; }
 
         /// <summary>How much of the day has come up in the picture, from 0 to 1. It rises with the work.</summary>
@@ -32,8 +36,9 @@ namespace PanelSetup
 
         public static Screen Looking(Texts texts) => new Screen(texts.Looking, "", track: Track.Running);
 
-        public static Screen Ready(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>
-            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? texts.FoundDemoBody : texts.FoundBody, texts.Install);
+        public static Screen Ready(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir, bool bringsTapir) =>
+            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? texts.FoundDemoBody : texts.FoundBody, texts.Install,
+                note: WhatGoesWhere(texts, archicads, bringsTapir && !oldTapir));
 
         public static Screen Update(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>
             new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : texts.UpdateBody, texts.Update);
@@ -81,6 +86,9 @@ namespace PanelSetup
                 default: return new Screen(texts.Failed, texts.FailedBody, texts.Again, light: dim);
             }
         }
+
+        private static string WhatGoesWhere(Texts texts, IReadOnlyList<Archicad> archicads, bool withTapir) =>
+            string.Format(withTapir ? texts.BringsWithTapir : texts.Brings, Name(texts, archicads)) + " " + (withTapir ? texts.WhereToRemoveWithTapir : texts.WhereToRemove);
 
         private static string OpenButton(Texts texts, int archicad) => string.Format(Facts.OnlyInDemoMode ? texts.OpenArchicadDemo : texts.OpenArchicad, "Archicad " + archicad);
 

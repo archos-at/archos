@@ -92,6 +92,8 @@
           <TextBlock x:Name="Heading" FontSize="36" LineHeight="42" LineStackingStrategy="BlockLineHeight" FontWeight="Medium" TextWrapping="Wrap" />
           <TextBlock x:Name="Body" FontSize="17" LineHeight="26" LineStackingStrategy="BlockLineHeight" Margin="0,14,0,0" MinHeight="78"
                      Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+          <TextBlock x:Name="Note" FontSize="14" LineHeight="21" LineStackingStrategy="BlockLineHeight" Margin="0,12,0,0"
+                     Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
         </StackPanel>
         <Grid Height="56" Margin="0,30,0,0">
           <Button x:Name="Action" Style="{StaticResource Main}" IsDefault="True" Click="Pressed" />
