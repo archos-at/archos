@@ -10204,6 +10204,10 @@
     "de": "Wenn Wände und Linienstärken einen Raum unterschiedlich abgrenzen und das Modell nicht erkennen kann, welche Abgrenzung stimmt, kennzeichnet der Raum seinen Umriss als unsicher und behält den anderen Umriss daneben bei."
   },
   {
+    "en": "Where your office has connectors switched on, you can connect Notion, Canva and other programs under your own account and work with them in your chats. Pick one from a searchable list or enter its address yourself.",
+    "de": "Wenn in Ihrem Büro Konnektoren aktiviert sind, können Sie Notion, Canva und andere Programme mit Ihrem eigenen Konto verbinden und in Ihren Chats damit arbeiten. Wählen Sie eines aus der durchsuchbaren Liste aus oder geben Sie dessen Adresse selbst ein."
+  },
+  {
     "en": "Where your office has switched it on, Piloti now checks a newly uploaded document against the project's other documents. If a key figure disagrees, for example the number of dwellings, it marks the place as a proposal with both sources; when everything agrees it says nothing.",
     "de": "Wenn Ihr Büro die Funktion aktiviert hat, gleicht Piloti ein neu hochgeladenes Dokument jetzt mit den übrigen Projektdokumenten ab. Weicht eine Kennzahl ab, etwa die Anzahl der Wohneinheiten, markiert Piloti die betreffende Stelle als Vorschlag und nennt beide Quellen; stimmen alle Angaben überein, gibt es keinen Hinweis."
   },
@@ -10478,6 +10482,10 @@
   {
     "en": "You can write your next question while Piloti is still answering and send it as soon as the answer is complete; Escape stops the answer without touching your draft.",
     "de": "Sie können Ihre nächste Frage verfassen, während Piloti noch antwortet, und sie absenden, sobald die Antwort vollständig ist; mit Escape stoppen Sie die Antwort, ohne Ihren Entwurf zu verändern."
+  },
+  {
+    "en": "You choose for each tool whether the agent may use it at once, asks you first or never uses it. When it asks, the work pauses at the message field and goes on after your answer.",
+    "de": "Sie wählen für jedes Tool, ob der Agent es sofort verwenden darf, Sie vorher fragen muss oder es nie verwendet. Wenn er Sie fragt, pausiert die Arbeit im Nachrichtenfeld und wird nach Ihrer Antwort fortgesetzt."
   },
   {
     "en": "You confirm a finding or dismiss it with a reason, and once all are decided the cover sheet is one click away.",
