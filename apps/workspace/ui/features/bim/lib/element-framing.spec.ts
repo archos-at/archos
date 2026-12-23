@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { buildingAmong, isAlignment, lookingDownOnto, overviewOnto } from './element-framing'
+import { buildingAmong, buildingDrawn, isAlignment, lookingDownOnto, overviewOnto } from './element-framing'
 
 const bed = { min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 0.4, z: 1.6 } }
 const fov = Math.PI / 4
@@ -97,5 +97,15 @@ describe('buildingAmong', () => {
   it('is everything shown in a model without a building', () => {
     expect(buildingAmong([plot, street], null)).toBeNull()
     expect(buildingAmong([plot, street, wall], new Set([1]))).toEqual(new Set([1]))
+  })
+})
+
+describe('buildingDrawn', () => {
+  it('finds the house among the drawn bodies of a file nobody has read', () => {
+    expect(buildingDrawn([{ expressId: 1, ifcType: 'IfcGeographicElement' }, { expressId: 3, ifcType: 'IfcWall' }, { expressId: 5 }])).toEqual(new Set([3]))
+  })
+
+  it('claims none where nothing stands as a building', () => {
+    expect(buildingDrawn([{ expressId: 1, ifcType: 'IfcGeographicElement' }])).toBeNull()
   })
 })
