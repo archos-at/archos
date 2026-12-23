@@ -67,14 +67,13 @@ describe.each([
     expect(privacy).toMatch(/Original \(\.eml\) einer E-Mail erhält kein KI-Modell|No AI model receives a mail’s original/)
   })
 
-  it('names what an AI model gets of a model open in Archicad, in the privacy policy and at every provider on that route', () => {
+  it('names what an AI model gets of a model open in Archicad, in the privacy policy, at the gateway and at the model providers behind it', () => {
     const privacy = flatten(content.privacy)
     expect(privacy).toMatch(/Die Archicad-Datei selbst wird nicht übermittelt|The Archicad file itself is not transmitted/)
     expect(privacy).toMatch(/eine 3D-Kopie davon \(IFC\)|a 3D copy of it \(IFC\)/)
     const processors = content.subprocessors.sections[0]?.table?.rows ?? []
-    const onTheRoute = processors.filter((row) => row.some((value) => value.includes('OpenRouter')))
-    expect(onTheRoute.length).toBeGreaterThan(1)
-    for (const row of onTheRoute) expect(row.join('\n')).toContain('Archicad')
+    const told = processors.filter((row) => row.some((value) => value.includes('Archicad'))).map(([name]) => name)
+    expect(told).toEqual(['OpenRouter, Inc.', expect.stringMatching(/^(Vorgelagerte KI-Modellanbieter|Upstream AI model providers)/)])
   })
 
   it('lists Cloudflare as the transit of project mail and ClamAV as self-hosted (ADR-0138, ADR-0157)', () => {
