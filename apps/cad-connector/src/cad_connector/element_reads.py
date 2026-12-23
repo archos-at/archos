@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
+from cad_connector.asked_elements import FLOOR_PLAN, as_elements
 from cad_connector.attribute_names import AttributeList, AttributeProperty
 from cad_connector.element_groups import groups_of, kinship, only
 from cad_connector.element_places import PLACE, Places, in_order, read_places, walked, with_place
@@ -11,7 +12,6 @@ from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput, Walk
 
-FLOOR_PLAN = [{"databaseId": {"guid": "d5d16dd4-093f-4674-895d-410d634d8c7e"}}]
 HEAD_COLUMNS = [{"field": "ElementID"}, {"field": "ElementType"}, {"field": "Story"}]
 OPERATORS = {
     "eq": "equals",
@@ -31,10 +31,6 @@ ROOM_NAME = "Zone_ZoneName"
 class Page:
     rows: tuple[ElementRow, ...]
     total: int
-
-
-def as_elements(guids: Iterable[str]) -> list[dict]:
-    return [{"elementId": {"guid": guid}} for guid in guids]
 
 
 async def read_properties(instance: Instance, wanted: PropertiesInput) -> dict:

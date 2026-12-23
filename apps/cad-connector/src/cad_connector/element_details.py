@@ -3,7 +3,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
-from cad_connector.element_reads import as_elements
+from cad_connector.asked_elements import as_elements
 from cad_connector.instances import Instance
 from cad_connector.step_schema import is_reference
 from cad_connector.wire import ElementRow

@@ -1,4 +1,5 @@
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -15,6 +16,35 @@ FURTHER_LOOKS = 8
 def revision_other_than(workspace: FakeWorkspace, *known: str | None) -> str:
     found = workspace.wait_for(lambda request: request.instances[0].model_revision not in (None, *known))
     return found.request.instances[0].model_revision
+
+
+def panels(office, count: int) -> list[str]:
+    """As many panels of a facade, of which the wall gave up the last: Archicad crashes when its details are read."""
+    door = office.archicad.elements[FIRST_DOOR]
+    made = [f"C0000000-0000-4000-8000-{at:012X}" for at in range(count)]
+    for guid in made:
+        office.archicad.put(replace(door, guid=guid, kind="CurtainWallPanel", former=guid == made[-1]))
+    return made
+
+
+def test_a_panel_the_facade_gave_up_is_watched_without_asking_for_its_details(office):
+    made = panels(office, 3)
+    office.archicad.restless = {FIRST_DOOR, *made}
+    first = revision_other_than(office.workspace)
+    office.archicad.person_edits(made[0], width=1.4)
+    revision_other_than(office.workspace, first)
+    assert office.archicad.running
+
+
+@pytest.mark.parametrize("asked", [{}, {"fields": ["id", "details"]}])
+def test_the_details_of_a_panel_the_facade_gave_up_are_missing_in_their_place(office, asked):
+    made = [FIRST_DOOR, *panels(office, 230)]
+    params = {"elements": [{"elementId": {"guid": one}} for one in made], **asked}
+    found = office.workspace.result("call", {"name": "elements_get_details_of_elements", "params": params})
+    details = found["answer"]["detailsOfElements"]
+    assert ["details" in one for one in details] == [True] * 230 + [False]
+    assert "error" in details[-1]
+    assert office.archicad.running
 
 
 def test_an_element_archicad_always_calls_changed_is_a_change_only_when_it_is_one(office):
