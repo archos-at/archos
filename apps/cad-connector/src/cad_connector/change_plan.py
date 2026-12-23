@@ -99,6 +99,10 @@ class PlannedStep:
     bare: bool = False
 
     @property
+    def as_dry_run(self) -> dict:
+        return {**self.params, DRY_RUN: True}
+
+    @property
     def said(self) -> str:
         return f"Step {self.number + 1}, {self.command}"
 

@@ -163,7 +163,7 @@ async def _written(
         raise
     instance.changed()
     with phase("read back"):
-        measured = await measure(instance, plan, rehearsal.rows, ran, baseline)
+        measured = await measure(instance, plan, rehearsal.rows, rehearsal.tried, ran, baseline)
     return Applied(
         changes=measured.rows,
         verified=measured.verified,
