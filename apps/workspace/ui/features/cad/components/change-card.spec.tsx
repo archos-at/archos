@@ -6,10 +6,12 @@ import { DOOR_SCENE, LEFT_ZONES, MOVED_SCENE, NARROWER, SURFACE_SCENE, WALL_SCEN
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { elementsIn } from '@/lib/cad/change-selection'
+import type { CadChangeRow } from '@/lib/cad/wire'
 import { CadClientProvider } from '../hooks/client-context'
 import { useShownStore } from '../hooks/shown-element'
+import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
 import type { ChangeOnCard } from '../lib/change-decision'
-import { summarize } from '../lib/change-table'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
 import { withUnitsBeside } from '../lib/values'
 import { ChangeBody, ChangeDetails } from './change-body'
@@ -86,7 +88,7 @@ describe('the card of a change', () => {
       expect(told).toContain(withUnitsBeside(note))
       expect(document.body.textContent).not.toContain(command)
     }
-    expect(summarize(UNREHEARSED_ROWS).elements).toBe(4)
+    expect(elementsIn(UNREHEARSED_ROWS)).toBe(4)
   })
 
   it('tells a step once, all four of them, and never as a field it writes', () => {
@@ -192,6 +194,87 @@ describe('the card of a change', () => {
     rerender(inOffice(card(false), own))
     expect(document.body.textContent).not.toMatch(/Strg|⌘|Rückgängig in/)
     await act(async () => done())
+  })
+})
+
+const SILLS: CadChangeRow[] = [1, 2, 3].map((at) => ({
+  guid: `aaaaaaaa-0000-4000-8000-00000000000${at}`,
+  type: 'Window',
+  elementId: `F-${at}`,
+  story: 1,
+  action: 'set',
+  field: 'WindowDoor_SillHeightFromAnchor',
+  before: 0.6,
+  after: 0.9,
+  part: 'Fenster 25',
+}))
+const HEADS: CadChangeRow[] = SILLS.map((row) => ({ ...row, action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2,10', after: '2,40', follows: true }))
+const RAISED = {
+  id: 'raised',
+  title: '3 Fenster im 1. OG bekommen 90 cm Parapethöhe',
+  changes: [...SILLS, ...HEADS],
+  picture: {
+    plan: null,
+    composites: {},
+    fields: { WindowDoor_HeadHeightFromAnchor: { name: 'Sturzhöhe', measure: null } },
+    identities: Object.fromEntries(SILLS.map(({ guid }, at) => [guid, { Category_StructuralFunction: at === 0 ? 'Tragend' : 'Nicht tragend' }])),
+  },
+} satisfies Partial<ChangeOnCard>
+
+const Choosing = ({ change: chosen }: { change: ChangeOnCard }) => {
+  const selection = useChangeSelection(chosen.id, chosen)
+  return (
+    <>
+      <ChangeBody change={chosen} selection={selection} />
+      <ChangeDetails change={chosen} selection={selection} />
+    </>
+  )
+}
+
+describe('what Archicad works out along with a change', () => {
+  beforeEach(() => useTakenOutStore.setState({ byChange: {} }))
+
+  it('is said above the rooms and the cautions, and counted nowhere', () => {
+    const cautions = ['Der Sturz von F-2 stößt an den Unterzug.']
+    const raised = change('previewed', { ...RAISED, cautions, outdatedZones: LEFT_ZONES })
+    draw(<ChangeBody change={raised} />)
+    expect(readAs('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (2,10 → 2,40)')
+    expect(readAs('cad-written-fields')).toBe('Ändert: Parapethöhe (60 cm → 90 cm)')
+    const order = [...screen.getByTestId('cad-change').querySelectorAll('[data-testid]')].map((one) => one.getAttribute('data-testid'))
+    expect(order.indexOf('cad-computed')).toBeLessThan(order.indexOf('cad-zones-planned'))
+    expect(order.indexOf('cad-zones-planned')).toBeLessThan(order.indexOf('cad-cautions'))
+    expect(document.querySelector('[data-card-state]')?.textContent).toBe('3Fenster im 1. OG bekommen 90 cm Parapethöhe')
+  })
+
+  it('stands in the details on its own, without a tick, beside what the elements are', () => {
+    draw(<Choosing change={change('previewed', RAISED)} />)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    const [asked] = screen.getAllByTestId('cad-change-groups')
+    expect(asked.textContent).toContain('Parapethöhe')
+    expect(asked.textContent).not.toContain('Sturzhöhe')
+    const along = within(screen.getByTestId('cad-computed-along'))
+    expect(along.getByText('Was Archicad dazu errechnet')).toBeTruthy()
+    expect(screen.getByTestId('cad-computed-along').textContent).toContain('Sturzhöhe')
+    expect(along.queryAllByRole('checkbox')).toEqual([])
+    expect(readAs('cad-identities')).toBe('Tragende Funktion: Nicht tragend (2), Tragend (1)')
+  })
+
+  it('counts elements of one library part by its name, and leaving one out takes what Archicad worked out for it along', () => {
+    draw(<Choosing change={change('previewed', RAISED)} />)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    const [asked] = screen.getAllByTestId('cad-change-groups')
+    expect(asked.textContent).toContain('3 × Fenster 25')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-values-toggle"]') as HTMLElement)
+    fireEvent.click(screen.getByRole('checkbox', { name: /F-2/ }))
+    expect(asked.textContent).toContain('2 von 3 × Fenster 25')
+    expect(screen.getByTestId('cad-computed-along').textContent).toContain('2 × Fenster 25')
+    expect(readAs('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (2,10 → 2,40)')
+    expect(document.querySelector('[data-card-state]')?.textContent).toMatch(/^2Fenster/)
+  })
+
+  it('names the elements by their library part once they are done', () => {
+    draw(<ChangeBody change={change('applied', { ...RAISED, outcome: { verified: 3, unverified: 0, undoName: RAISED.title } })} />)
+    expect(document.querySelector('[data-card-state]')?.textContent).toBe('Fertig, 3 × Fenster 25')
   })
 })
 

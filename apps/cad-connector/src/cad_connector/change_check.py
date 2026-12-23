@@ -16,6 +16,7 @@ from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.take_back import Looks, looks_of
+from cad_connector.values_after import Computed, Shown, ValuesAfter, says_the_same
 from cad_connector.wall_sections import section_of
 from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow, Missed, NotConfirmed
 
@@ -74,6 +75,7 @@ class Now:
     states: dict[tuple[str, str], PropertyState]
     attributes: frozenset[str]
     still_open: Mapping[Place, Mapping[str | None, Any]]
+    shown: Mapping[tuple[str, str], Shown] = field(default_factory=dict)
 
     def leaves(self, guid: str | None) -> dict[str, Any]:
         return leaves_of(self.details.get(guid))
@@ -146,7 +148,9 @@ async def _measured(
     new = [guid for guid in changes.new if guid not in baseline.watched]
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
-    now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
+    there = await _attributes_there(instance, plan)
+    shown = await ValuesAfter(tuple(one.computed.read for one in rows if one.computed)).now(instance)
+    now = Now(details, states, there, await still_open(instance, plan, tried), shown)
     besides = _changed_without_pieces(plan, _really_changed(instance, besides, details), details)
     besides = [guid for guid in besides if guid not in _hosts_of(new, details)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
@@ -302,6 +306,8 @@ def _came_true(one: AnnouncedRow, plan: Plan, now: Now, created: str | None) -> 
         return (exists(now.details.get(created)) and one.creation.took(now.leaves(created))) if created else None
     if one.made:
         return one.made.guid in now.attributes
+    if one.computed:
+        return one.computed.came_true(now.shown.get((one.computed.read.guid, one.computed.read.prop.key)))
     if one.certain == "partly" and one.places[0] in now.still_open:
         return one.row.field not in now.still_open[one.places[0]]
     if one.certain != "wholly":
@@ -377,4 +383,10 @@ async def _surprises(
         for change in draft.surprises(leaves_of(details[guid]), tuple(announced.get(guid, ())))
     ]
     shown = await ShownFields.reading(instance, kinds_of(found))
-    return [shown.row(one, row_of(one.guid, details[one.guid])) for one in found]
+    computed = [one.computed for one in rows if one.computed]
+    surprising = [shown.row(one, row_of(one.guid, details[one.guid])) for one in found]
+    return [row for row in surprising if not any(_says(row, one) for one in computed)]
+
+
+def _says(row: ChangeRow, computed: Computed) -> bool:
+    return computed.read.guid == row.guid and says_the_same(row.before, row.after, computed)

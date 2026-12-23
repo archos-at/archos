@@ -8,10 +8,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const guidKey = (guid: string): string => guid.toUpperCase()
 export const guidSet = (guids: Iterable<string>): ReadonlySet<string> => new Set(Array.from(guids, guidKey))
 
-/** What a change is counted by. A new entry of the project, such as a composite, is what an element gets and counts only where nothing else does. */
+export const followsFromTheChange = (row: Pick<CadChangeRow, 'follows'>): boolean => row.follows === true
+
+const namesSomething = ({ guid, type }: Pick<CadChangeRow, 'guid' | 'type'>): boolean => guid !== null || type !== null
+
+/** The rows a change is counted by. A new entry of the project, such as a composite, is what an element gets and counts only where nothing else does. */
+export function countedRows(rows: readonly CadChangeRow[]): CadChangeRow[] {
+  const named = rows.filter((row) => !followsFromTheChange(row) && namesSomething(row))
+  const elements = named.filter((row) => !row.kept)
+  return elements.length > 0 ? elements : named
+}
+
+/** The one number of a change, on the card, in its title and in Archicad's undo list. */
 export function elementsIn(rows: readonly CadChangeRow[]): number {
-  const elements = rows.filter((row) => !row.kept)
-  const counted = elements.length > 0 ? elements : rows
+  const counted = countedRows(rows)
   return guidSet(counted.flatMap((row) => row.guid ?? [])).size + counted.filter((row) => row.guid === null).length
 }
 
@@ -80,10 +90,10 @@ export interface RowDifference {
   fresh: CadChangeRow[]
 }
 
-export const differenceOf = (seen: readonly CadChangeRow[], now: readonly CadChangeRow[]): RowDifference => ({
-  gone: notIn(seen, now),
-  fresh: notIn(now, seen),
-})
+export function differenceOf(seen: readonly CadChangeRow[], now: readonly CadChangeRow[]): RowDifference {
+  const [asked, askedNow] = [seen, now].map((rows) => rows.filter((row) => !followsFromTheChange(row)))
+  return { gone: notIn(asked, askedNow), fresh: notIn(askedNow, asked) }
+}
 
 export function conflictsOf({ gone, fresh }: RowDifference): CadConflict[] {
   const now = new Map(fresh.map((row) => [place(row), row]))

@@ -14,6 +14,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { countedRows, elementsIn } from '@/lib/cad/change-selection'
+import { valuesByProperty, type CadIdentities } from '@/lib/cad/picture'
 import type { CadChangeState } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -22,11 +24,11 @@ import { toldBy, ToldFieldsProvider } from '../hooks/told-fields'
 import { useElementWords } from '../hooks/use-element-words'
 import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import {
-  commonType,
+  askedRows,
+  computedRows,
   EACH_AT_MOST,
   groupChanges,
   guidsOf,
-  summarize,
   toldOneByOne,
   readable,
 } from '../lib/change-table'
@@ -39,6 +41,8 @@ import { ShowInModel } from './show-in-model'
 import type { StoryView } from './story-picture'
 
 export type AskAgent = (text: string) => void
+
+const NO_IDENTITIES: CadIdentities = {}
 
 type SettledState = Exclude<CadChangeState, 'applying' | 'previewed'>
 
@@ -107,7 +111,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
 }
 
 const titleTellsMore = ({ status, changes, outcome }: ChangeOnCard): boolean =>
-  status === 'applied' && ((outcome?.answered ?? 0) > 0 || summarize(changes).elements === 0)
+  status === 'applied' && ((outcome?.answered ?? 0) > 0 || elementsIn(changes) === 0)
 
 function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
@@ -129,7 +133,7 @@ function ShowChange({
 }: Pick<ChangeBodyProps, 'change' | 'selection'> & { view?: StoryView }): JSX.Element {
   const kept = selection?.kept ?? changes
   const guids = useMemo(
-    () => guidsOf(kept.filter((row) => status !== 'applied' || row.action !== 'delete')),
+    () => guidsOf(askedRows(kept).filter((row) => status !== 'applied' || row.action !== 'delete')),
     [kept, status]
   )
   return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} />
@@ -146,7 +150,7 @@ function ChangeHeadline({
   const { locale } = useLocale()
   const { status, title, changes, outcome } = change
   const { revertedBy, missing } = decisionOf(change)
-  const total = summarize(changes).elements
+  const total = elementsIn(changes)
   const count = selection?.elements ?? total
   const sentence = withoutCount(title, total)
   const counted = sentence !== title
@@ -161,7 +165,7 @@ function ChangeHeadline({
         {sentence}
       </div>
     )
-  const type = commonType(changes.filter(({ kept }) => !kept))
+  const named = countedRows(changes)
   const said = revertedBy
     ? t('change.takenBack')
     : status === 'applied'
@@ -170,8 +174,8 @@ function ChangeHeadline({
         : total === 0
           ? t('change.doneAll')
           : missing > 0
-            ? t('change.done', { elements: words.part(type, total - missing, total) })
-            : t('change.done', { elements: words.count(type, total) })
+            ? t('change.done', { elements: words.countedPart(named, total - missing, total) })
+            : t('change.done', { elements: words.counted(named, total) })
       : t(`change.states.${status}`)
   return (
     <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
@@ -204,8 +208,11 @@ export function ChangeDetails({
   const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
   const planned = isPictured(change) && plan !== null
   const told = useMemo(() => toldBy(change), [change])
-  const rows = useMemo(() => readable(changes), [changes])
+  const rows = useMemo(() => readable(askedRows(changes)), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
+  const kept = selection?.kept ?? changes
+  const computed = useMemo(() => groupChanges(readable(computedRows(kept))), [kept])
+  const identities = change.picture?.identities ?? NO_IDENTITIES
   const { along, also } = useMemo(() => {
     const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
     return {
@@ -271,6 +278,15 @@ export function ChangeDetails({
               />
             )}
             {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
+            {(computed.length > 0 || Object.keys(identities).length > 0) && (
+              <div className="flex flex-col gap-2" data-testid="cad-computed-along">
+                <p className="text-name">{t('change.computedHead')}</p>
+                {computed.length > 0 && (
+                  <ChangeGroups projectId={projectId} changeId={`${id}:computed`} groups={computed} status={status} />
+                )}
+                <Identities identities={identities} />
+              </div>
+            )}
             {[
               { head: t('change.followedHead'), key: 'along', groups: along },
               { head: t('change.alsoChangedHead'), key: 'also', groups: also },
@@ -297,6 +313,26 @@ export function ChangeDetails({
         </CollapsibleContent>
       </Collapsible>
     </ToldFieldsProvider>
+  )
+}
+
+function Identities({ identities }: { identities: CadIdentities }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const { locale } = useLocale()
+  const properties = useMemo(() => valuesByProperty(identities), [identities])
+  if (properties.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-0.5 text-sm" data-testid="cad-identities">
+      {properties.map(({ key, values }) => (
+        <li key={key} className="text-pretty [overflow-wrap:anywhere] tabular-nums">
+          {t('change.identity', {
+            name: words.field(key),
+            values: values.map(({ value, elements }) => t('change.valueCount', { value, shown: formatCount(elements, locale) })).join(', '),
+          })}
+        </li>
+      ))}
+    </ul>
   )
 }
 

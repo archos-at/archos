@@ -2,13 +2,13 @@
 
 import { useCallback, useMemo } from 'react'
 import { create } from 'zustand'
+import { countedRows, elementsIn } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import {
   canTakeOut,
   keptRows,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { summarize } from '../lib/change-table'
 
 const NONE: readonly string[] = []
 const NO_ROWS: readonly CadChangeRow[] = []
@@ -21,6 +21,8 @@ export const useTakenOutStore = create<{ byChange: Readonly<Record<string, reado
 export interface ChangeSelection {
   without: ReadonlySet<string>
   kept: CadChangeRow[]
+  /** The rows of the kept ones that the number counts, which say what the elements are. */
+  counted: CadChangeRow[]
   elements: number
   takenOut: number
   set: (rows: readonly CadChangeRow[], ticked: boolean) => void
@@ -46,7 +48,8 @@ export function useChangeSelection(
     return {
       without,
       kept,
-      elements: summarize(kept).elements,
+      counted: countedRows(kept),
+      elements: elementsIn(kept),
       takenOut: without.size,
       set: (chosen, ticked) => {
         const next = new Set(useTakenOutStore.getState().byChange[changeId] ?? NONE)
