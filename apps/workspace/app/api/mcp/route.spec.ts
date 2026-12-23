@@ -90,6 +90,7 @@ describe('authentication', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toBe(
       'Bearer error="invalid_token", error_description="Missing Authorization header", ' +
+      'scope="openid profile email offline_access", ' +
         'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
   })

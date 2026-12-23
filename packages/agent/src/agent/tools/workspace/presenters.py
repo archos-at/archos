@@ -15,6 +15,7 @@ from agent.common.tool_facts import note_citations
 from agent.common.tool_facts import note_proposed
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
+from agent.common.wire_action import ActionFailure
 from agent.knowledge import files_door
 from agent.knowledge import search_door
 from agent.knowledge.law_lookup import door as law_door
@@ -56,9 +57,10 @@ _PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal
 
 
 class PresenterRefusal(Exception):
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, *, failure: ActionFailure | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.failure: ActionFailure | None = failure
 
 
 Prepare = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -187,7 +189,7 @@ async def _delegate_prepare(arguments: dict[str, Any]) -> dict[str, Any]:
     body = given.get("body") or {}
     goal = " ".join(str(body.get("goal") or "").split())[:TASK_GOAL_MAX_CHARS]
     if not goal:
-        raise PresenterRefusal(_NO_GOAL)
+        raise PresenterRefusal(_NO_GOAL, failure="misfit")
     prepared = {**given, "params": {"id": project_id}, "body": {**body, "goal": goal}}
     return {**arguments, "input": prepared}
 

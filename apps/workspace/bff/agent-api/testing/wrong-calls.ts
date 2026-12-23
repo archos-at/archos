@@ -82,6 +82,8 @@ const WRONG_VALUES: readonly WrongCall[] = [
 const SHELVES: readonly WrongCall[] = [
   healed('the word office for the office shelf', 'folder-list', { view: 'folders', shelf: 'office' }, { view: 'folders', shelf: 'office_shelf' }, ['shelf']),
   healed('a shelf where the id is enough', 'document-update', { ...RENAMED, shelf: PROJECT }, RENAMED, ['"shelf"']),
+  named('a shelf nobody knows in a search', 'knowledge-search', { query: 'stair width', shelf: 'base_knowledge' }, ['base_knowledge', '"base"', 'office_shelf', 'project-list']),
+  named('a shelf nobody knows in a list', 'document-list', { view: 'documents', shelf: 'base_knowledge' }, ['base_knowledge', 'office_shelf', 'project-list']),
   named('no shelf', 'folder-list', { view: 'folders' }, ['shelf', 'project-list', 'office_shelf']),
 ]
 

@@ -16,8 +16,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BuildingInputs } from '../rulesets/applicability'
+import { normalizeForQuote } from '../platform/quote'
 import { recordIdOf } from '../platform/records'
-import { validateProposal, type KnownRecord } from '../platform/validate'
+import { claimedLabel, validateProposal, type KnownRecord } from '../platform/validate'
 import { proposeRecordsBodySchema, proposedRecordSchema, type ProposedRecord } from '../platform/wire'
 import { graphFromProposals } from './from-proposals'
 import { resolveChain } from './resolve'
@@ -70,8 +71,17 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
       expect(noTerms).toEqual([])
       expect(scopeTerms).toEqual(record.workKey === 'oib-rl-2-3' ? ['Hochhaus'] : [])
       expect(rest).toEqual(packRest)
-      expect(citations.slice(0, cited.length)).toEqual(cited)
+      expect(citations.slice(0, cited.length).map(({ quote: _quote, ...cites }) => cites)).toEqual(cited)
       expect(appliesWhen?.rows.every((row) => row.provision?.citation.includes('Begriffsbestimmungen'))).toBe(true)
+    }
+  })
+
+  it('quote something in every citation, and the edition’s own name in one, as KC-6 asks of a capture', () => {
+    for (const record of scopeRecords) {
+      const label = normalizeForQuote(claimedLabel(record) ?? '')
+      const quotes = record.citations.map((citation) => normalizeForQuote(citation.quote ?? ''))
+      expect(quotes, recordIdOf(record)).not.toContain('')
+      expect(quotes.some((quote) => quote.includes(label)), recordIdOf(record)).toBe(true)
     }
   })
 

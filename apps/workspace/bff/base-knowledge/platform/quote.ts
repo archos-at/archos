@@ -4,7 +4,7 @@ export const MIN_QUOTE_CHARS = 15
 const EQUIVALENTS: readonly [RegExp, string][] = [
   [/[\u2018\u2019\u201a\u201b\u2032\u00b4`]/g, "'"],
   [/[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb\u2039\u203a]/g, '"'],
-  [/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-'],
+  [/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufffe]/g, '-'],
   [/\u00ad/g, ''],
   [/(?<=\p{L})-\s+(?=\p{L})/gu, '-'],
   [/\s+/gu, ' '],

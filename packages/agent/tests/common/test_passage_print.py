@@ -22,6 +22,7 @@ from agent.common.passage_excerpts import printing_excerpts
 from agent.common.passage_print import LAW_GOES_ON_NOTE
 from agent.common.passage_print import LETTERING_NOTE
 from agent.common.passage_print import PDF_PAGES_NOTE
+from agent.common.passage_print import PLACES_ONLY_NOTE
 from agent.common.passage_print import UNKNOWN_PLACE_NOTE
 from agent.common.passage_print import UNMARKED_EDITION_NOTE
 from agent.common.quoted_lines import QUOTE_NOTE
@@ -250,12 +251,20 @@ class TestTheRestIsListedByPlace:
         read = passages(_text(lead, table, _hit(5), excerpts=1))
         assert [(p.label, p.body is not None) for p in read] == [("1", True), ("2", True), ("3", False)]
 
-    def test_the_pieces_before_a_lead_in_bring_it_and_its_table_with_text(self):
+    def test_the_pieces_of_a_clause_bring_one_more_and_the_call_reads_the_rest(self):
         start = _hit(3, clause="7.1.4", body="7.1.4 Für Ställe gelten die folgenden Bestimmungen.")
         lead = _hit(3, clause="7.1.4", body="Für die Größe der Brandabschnitte gilt")
-        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
-        read = passages(_text(start, lead, table, _hit(5), excerpts=1))
-        assert [p.body is not None for p in read] == [True, True, True, False]
+        table = _hit(4, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        text = _text(start, lead, table, _hit(5), excerpts=1)
+        assert [p.body is not None for p in passages(text)] == [True, True, False, False]
+        call = text.rsplit("\nRead [1] on from [3] 7.1.4 p.4 table: call-operation ", 1)[1]
+        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 4}}
+
+    @pytest.mark.parametrize("asked", [1, 2, 5, 11])
+    def test_a_long_clause_never_brings_more_than_one_passage_over_the_number_asked(self, asked):
+        pieces = [_hit(page, clause="7.1.4", body=f"Piece {page}.") for page in range(1, 15)]
+        with_text = [p for p in passages(_text(*pieces, excerpts=asked)) if p.body is not None]
+        assert len(with_text) == asked + 1
 
     def test_a_clause_that_ends_its_sentence_brings_nothing(self):
         done = _hit(3, clause="7.1.4", body="7.1.4 Es gilt Tabelle 2.")
@@ -278,6 +287,15 @@ class TestTheRestIsListedByPlace:
         assert read[0].body == "Text of page 3." and len(text) < TEXT_BUDGET_CHARS + 2_000
         assert all("(cut to fit: " in p.notes[0] for p in read[1:])
         assert all(p.body is not None and long.startswith(p.body) for p, long in zip(read[1:], longs, strict=True))
+
+
+class TestHitsListedByPlaceAlone:
+    def test_no_text_is_printed_the_head_says_to_read_and_one_call_opens_the_best(self):
+        text = _text(_hit(3), _other(1), _hit(4), excerpts=0)
+        assert [p.body for p in passages(text)] == [None] * 3
+        assert f"\n{PLACES_ONLY_NOTE} {QUOTE_NOTE}\n" in text and "excerpts sets how many" not in text
+        call = text.rsplit("\nText of [1] 3.3 p.3: call-operation ", 1)[1]
+        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 3}}
 
 
 class TestTheText:

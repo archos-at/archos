@@ -3,7 +3,7 @@ import { draftLinkPath } from './draft-links'
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
-import { operationWording, outcomeUnclear } from './workspace-operations'
+import { mayWrite, operationWording, outcomeUnclear } from './workspace-operations'
 
 export const MAX_ROWS = 5
 export const KEPT_ROWS = 3
@@ -13,6 +13,7 @@ export interface WorkRow {
   id: string
   action: StoredAction
   running: boolean
+  recovered?: true
   callIds: string[]
   fold?: WorkFold
   looks: LookStepPlace[]
@@ -53,15 +54,17 @@ export const prefetchRounds = (steps: readonly StoredThinkingStep[]): Set<number
 
 const severity = (row: WorkRow): number => {
   if (row.running) return 2
+  if (row.recovered) return 3
   if (row.action.status === 'error') return 0
   return row.action.status === 'empty' || row.action.incomplete || isInterrupted(row) ? 1 : 3
 }
 
 const cameBackEmpty = (row: WorkRow): boolean =>
-  row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row)
+  !row.recovered &&
+  (row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row))
 
 const plainlyFailed = (row: WorkRow): boolean =>
-  row.action.status === 'error' && !outcomeUnclear(row.action)
+  row.action.status === 'error' && !row.recovered && !outcomeUnclear(row.action)
 
 const sum = (values: Array<number | undefined>): number | undefined =>
   values.some((value) => value !== undefined)
@@ -130,8 +133,10 @@ export function limitRows(rows: readonly WorkRow[]): { rows: WorkRow[]; more: Wo
   }
 }
 
-export function workRounds(steps: readonly StoredThinkingStep[]): WorkRound[] {
+export function workRounds(steps: readonly StoredThinkingStep[], live = false): WorkRound[] {
   const prefetch = prefetchRounds(steps)
+  const undrawn = undrawnCalls(steps, live)
+  const recovered = recoveredFailures(steps)
   const byRound = new Map<
     number,
     { rows: Array<{ row: WorkRow; start: number }>; looks: StoredThinkingStep[] }
@@ -149,13 +154,15 @@ export function workRounds(steps: readonly StoredThinkingStep[]): WorkRound[] {
       slot(round).looks.push(step)
       return
     }
-    if (!step.action) return
+    if (!step.action || undrawn.has(step.id)) return
+    const correcting = live && isMisfit(step.action)
     slot(round).rows.push({
       start: startOf(step),
       row: {
         id: step.id,
-        action: step.action,
-        running: isRunning(step, step.action),
+        action: correcting ? { ...step.action, status: 'running', failure: undefined } : step.action,
+        running: correcting || isRunning(step, step.action),
+        ...(recovered.has(step.id) ? { recovered: true } : {}),
         callIds: step.callId ? [step.callId] : [],
         looks: [],
       },
@@ -262,20 +269,44 @@ const actionReason = (steps: readonly StoredThinkingStep[], round: number): stri
   return typeof reason === 'string' ? reason : undefined
 }
 
+const emptiedRounds = (
+  steps: readonly StoredThinkingStep[],
+  work: readonly WorkRound[],
+  live: boolean
+): Set<number> => {
+  const undrawn = undrawnCalls(steps, live)
+  const kept = new Set([...prefetchRounds(steps), ...work.map((round) => round.round)])
+  return new Set(
+    steps.flatMap(({ id, round }) =>
+      undrawn.has(id) && round !== undefined && !kept.has(round) ? [round] : []
+    )
+  )
+}
+
 export function withActionRounds(
-  rounds: readonly RetrievalRound[],
-  steps: readonly StoredThinkingStep[]
+  all: readonly RetrievalRound[],
+  steps: readonly StoredThinkingStep[],
+  live = false
 ): RetrievalRound[] {
+  const work = workRounds(steps, live)
+  const emptied = emptiedRounds(steps, work, live)
+  const rounds = all.filter((round) => round.sourceNames.length > 0 || !emptied.has(round.index))
   const known = new Set(rounds.map((round) => round.index))
   const extra = new Map<number, RetrievalRound>()
-  for (const round of workRounds(steps)) {
+  for (const round of work) {
     if (known.has(round.round)) continue
     const reason = actionReason(steps, round.round)
     extra.set(round.round, { index: round.round, key: 'action', ...(reason ? { reason } : {}), tools: [], sourceNames: [] })
   }
-  return extra.size === 0
-    ? [...rounds]
-    : [...rounds, ...extra.values()].sort((a, b) => a.index - b.index)
+  const reasonOf = (index: number) =>
+    all.find((round) => round.index === index)?.reason ?? actionReason(steps, index)
+  const drawn = [...rounds, ...extra.values()].sort((a, b) => a.index - b.index)
+  return drawn.map((round, position) => {
+    const before = drawn[position - 1]?.index ?? -1
+    const corrected = [...emptied].filter((index) => index > before && index < round.index)
+    const reason = round.reason ?? corrected.sort((a, b) => b - a).map(reasonOf).find(Boolean)
+    return reason ? { ...round, reason } : round
+  })
 }
 
 export const hasActions = (steps: readonly StoredThinkingStep[]): boolean =>
@@ -342,18 +373,65 @@ export function operationStep(round: WorkRound): string | null {
   return steps.size === 1 && step ? step : null
 }
 
+interface Call {
+  id: string
+  action: StoredAction
+  round?: number
+}
+
+const callsOf = (steps: readonly StoredThinkingStep[]): Call[] =>
+  steps.flatMap(({ id, scope, action, round }) =>
+    scope === 'deep' || !action ? [] : [{ id, action, ...(round === undefined ? {} : { round }) }]
+  )
+
+const callsAfter = (calls: readonly Call[], index: number): Call[] => {
+  const { round } = calls[index]
+  return calls
+    .slice(index + 1)
+    .filter((later) => round === undefined || later.round === undefined || later.round > round)
+}
+
+const isMisfit = (action: StoredAction): boolean =>
+  action.status === 'error' && action.failure === 'misfit'
+
+const namesOneChange = (action: StoredAction): boolean =>
+  mayWrite(action) && action.target !== action.operation
+
+const isSameChange = (a: StoredAction, b: StoredAction): boolean => {
+  const phrase = operationWording(a)?.phrase
+  return a.target === b.target || (phrase !== undefined && phrase === operationWording(b)?.phrase)
+}
+
+const corrects = (refused: StoredAction, later: StoredAction): boolean =>
+  (later.status === 'ok' || later.status === 'empty') &&
+  refused.operation !== undefined &&
+  refused.operation === later.operation &&
+  (!namesOneChange(refused) || isSameChange(refused, later))
+
+/** Calls the list leaves out: refused before they ran, then sent again in a form that fits. While the turn runs, the next round is that second try. */
+function undrawnCalls(steps: readonly StoredThinkingStep[], live: boolean): ReadonlySet<string> {
+  const calls = callsOf(steps)
+  return new Set(
+    calls.flatMap(({ id, action }, index) =>
+      isMisfit(action) && callsAfter(calls, index).some((later) => live || corrects(action, later.action))
+        ? [id]
+        : []
+    )
+  )
+}
+
 const callSubject = ({ verb, documentId, target, shelf, mount, query, pages }: StoredAction): string =>
   JSON.stringify([verb, documentId ?? target ?? shelf ?? mount ?? null, query ?? null, pages ?? null])
 
-/** Failed calls the turn made good: a later call of the same kind on the same thing came back. */
+/** Calls that ran and failed, and that a later call of the same kind on the same thing made good. */
 export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {
   const recovered = new Set<string>()
   const madeGood = new Set<string>()
-  for (const { id, scope, action } of steps.toReversed()) {
-    if (scope === 'deep' || !action) continue
+  for (const { id, action } of callsOf(steps).toReversed()) {
     const subject = callSubject(action)
     if (action.status === 'ok' && !action.proposed) madeGood.add(subject)
-    else if (action.status === 'error' && !outcomeUnclear(action) && madeGood.has(subject)) recovered.add(id)
+    else if (action.status === 'error' && !isMisfit(action) && !outcomeUnclear(action) && madeGood.has(subject))
+      recovered.add(id)
   }
   return recovered
 }

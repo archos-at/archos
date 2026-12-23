@@ -8,7 +8,6 @@ import {
   isLinked,
   operationStep,
   prefetchRounds,
-  recoveredFailures,
   withActionRounds,
   workKind,
   workRounds,
@@ -89,11 +88,11 @@ export function buildGraph(
   layout: FanLayout,
   cards: CitedDocument[],
   folding: SpineFolding = { folded: new Set<number>(), onToggle: () => {} },
-  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps),
+  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps, props.live),
   interaction: GraphInteraction = NO_INTERACTION
 ): BuiltGraph {
-  const work = workRounds(props.steps)
   const live = Boolean(props.live)
+  const work = workRounds(props.steps, live)
   const compact = layout.contentW <= GROUPED_MAX_W
   const { selection } = interaction
   const prefetch = prefetchRounds(props.steps)
@@ -144,7 +143,7 @@ export function buildGraph(
   const degradations = live ? [] : answerDegradations(props.steps)
   const limitLines = limitations(cutoff, degradations, t)
   const basis = live ? null : basisLines(t, cards)
-  const open = live ? [] : openPoints(t, work, cards, recoveredFailures(props.steps))
+  const open = live ? [] : openPoints(t, work, cards)
   const B = 'thinking.node.basis.'
   const basisGroups: FindingsData['basis'] = basis
     ? [

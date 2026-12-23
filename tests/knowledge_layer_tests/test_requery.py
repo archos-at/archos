@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -19,6 +20,7 @@ from knowledge_layer.search import results as results_module
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.common.passage_excerpts import printing_excerpts
 from agent.common.retrieval_settings import reset_retrieval_settings_cache
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
@@ -410,6 +412,11 @@ class TestACommentaryAndItsRule:
         capped = _config().model_copy(update={"top_k": 2, "max_chunks_per_document": 1})
         assert await _search(capped) == "other rule|rule|notes"
 
+    async def test_an_asked_limit_counts_the_rule_and_drops_the_last_passage_for_it(self, stored):
+        stored.answers["Fluchtweg GK4"] = [self._hit("notes", self.NOTES), self._hit("other rule", self.RULE, "7.1")]
+        assert await _search(_config()) == "rule|notes|other rule"
+        assert await _search(_config(), limit=2) == "rule|notes"
+
     async def test_a_search_grouped_by_document_shows_one_hit_of_each(self, stored):
         await _search(_config(), group_by="document")
         stored.fetch.assert_not_awaited()
@@ -436,6 +443,23 @@ class TestTheCoverageSignal:
         assert gap.startswith("GAP[none of the 8 shown passages") and "even after reformulating the search" in gap
         assert len(rest.split("|")) == 8
         assert decider.calls[-1] == {"count": 8, "questions": {"answers", "fits"}}
+
+    @pytest.mark.parametrize(("answered", "with_text"), [(0.2, 0), (0.8, 2)])
+    async def test_an_unanswered_pool_prints_places_and_no_text_though_some_was_asked(
+        self, loop_harness, monkeypatch, answered, with_text
+    ):
+        decider = _Decider(0.1, answered)
+        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        real = results_module.format_results
+        said = [_chunk(f"Passage {number} says one whole sentence.", f"c{number}") for number in range(8)]
+        loop_harness(_FakeRetriever({"Fluchtweg GK4": said}), _FakeLLM(self.WIDEN))
+        monkeypatch.setattr(results_module, "format_results", real)
+
+        with printing_excerpts(2):
+            out = await _search(_config(requery_llm="judge", requery_decider="jev"))
+
+        assert len(passages(out)) == 8 and out.count("says one whole sentence.") == with_text
+        assert ("Coverage: insufficient" in out) is (with_text == 0)
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
@@ -513,7 +537,7 @@ class TestTheCoverageGate:
         rendered = format_results(result, "q", coverage_gap="kein Beleg")
         assert rendered.startswith(
             "1 passage in 1 document; none of the judged ones answers the question.\n"
-            "Coverage: insufficient — kein Beleg. No passage here states what was asked"
+            "Coverage: insufficient — kein Beleg. Open a place listed here that fits"
         )
         assert format_results(result, "q").startswith(
             f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "
