@@ -79,6 +79,10 @@ export function overviewOnto(box: WorldBox, fovRadians: number, aspect: number):
 const STANDS_AS_BUILDING = new Set(['IfcWall', 'IfcWallStandardCase', 'IfcColumn', 'IfcDoor', 'IfcWindow', 'IfcRoof', 'IfcCurtainWall'])
 
 export function buildingAmong(elements: readonly BimViewerElement[], shown: ReadonlySet<number> | null): ReadonlySet<number> | null {
-  const building = elements.filter(({ ifcType, expressId }) => STANDS_AS_BUILDING.has(ifcType) && (shown?.has(expressId) ?? true))
-  return building.length > 0 ? new Set(building.map(({ expressId }) => expressId)) : shown
+  return buildingDrawn(elements.filter(({ expressId }) => shown?.has(expressId) ?? true)) ?? shown
+}
+
+export function buildingDrawn(bodies: readonly { ifcType?: string; expressId: number }[]): ReadonlySet<number> | null {
+  const building = bodies.filter(({ ifcType }) => ifcType !== undefined && STANDS_AS_BUILDING.has(ifcType))
+  return building.length > 0 ? new Set(building.map(({ expressId }) => expressId)) : null
 }

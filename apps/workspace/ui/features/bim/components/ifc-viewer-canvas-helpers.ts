@@ -1,3 +1,4 @@
+import type { MeshData } from '@ifc-lite/geometry'
 import type { Camera, Renderer, SceneContents } from '@ifc-lite/renderer'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 
@@ -114,4 +115,10 @@ export function guardedKernel() {
     },
     release,
   }
+}
+
+export function allMeshes(renderer: RendererLike): MeshData[] {
+  const meshes: MeshData[] = []
+  renderer.getScene().forEachMeshData((mesh) => meshes.push(mesh))
+  return meshes
 }

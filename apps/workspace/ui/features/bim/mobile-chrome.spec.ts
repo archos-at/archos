@@ -244,6 +244,7 @@ vi.mock('@ifc-lite/renderer', () => ({
         clearColorOverrides: vi.fn(),
         getEntityBoundingBox: () => canvas.entityBox,
         setLodBuildsEnabled: () => {},
+        forEachMeshData: () => {},
       }
     }
     getGPUDevice() {
