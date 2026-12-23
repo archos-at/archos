@@ -372,6 +372,10 @@
     "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
   },
   {
+    "en": "A comparison of variants shows them side by side on a phone, too, and a table of long sentences reads as a list.",
+    "de": "Ein Variantenvergleich zeigt Varianten auch auf dem Smartphone nebeneinander, und eine Tabelle mit langen Sätzen liest sich wie eine Liste."
+  },
+  {
     "en": "A comparison that broke off says so, and can be started again from the list of changes.",
     "de": "Ein abgebrochener Vergleich wird entsprechend gekennzeichnet und kann über die Liste der Änderungen erneut gestartet werden."
   },
@@ -1342,6 +1346,10 @@
   {
     "en": "A notice that a document has a new version under another name can no longer be lost when it could not be prepared at that moment.",
     "de": "Ein Hinweis auf eine neue Version eines Dokuments unter anderem Namen geht nicht mehr verloren, wenn er in diesem Moment nicht erstellt werden kann."
+  },
+  {
+    "en": "A number in an answer's table no longer breaks away from its unit.",
+    "de": "Eine Zahl wird in einer Antworttabelle nicht mehr von ihrer Einheit getrennt."
   },
   {
     "en": "A one-off task now has the same colour on its card as its block in the timetable.",
@@ -4708,6 +4716,10 @@
     "de": "Wenn Sie mehreren Büros angehören, können Sie im Menü unter Ihrem Namen in der Seitenleiste und auf dem Smartphone unter „Mehr“ zwischen den Büros wechseln. Bisher war der Wechsel nur über das Menü in der Leiste oberhalb der Projektübersicht möglich."
   },
   {
+    "en": "If you cannot answer yet, say by when, and the person who asked sees the day. Or pass a point on a drawing on to a colleague.",
+    "de": "Wenn Sie noch nicht antworten können, geben Sie an, bis wann – die anfragende Person sieht das Datum. Oder leiten Sie einen Punkt auf einer Zeichnung an eine Kollegin oder einen Kollegen weiter."
+  },
+  {
     "en": "If you connected your own AI assistant to the workspace, that connection keeps working under its old addresses for at least one more release. We will publish the new connection names first, and only then retire the old.",
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbunden haben, funktioniert die Verbindung mindestens noch ein weiteres Release unter den bisherigen Adressen. Wir veröffentlichen zuerst die neuen Verbindungsnamen und nehmen erst danach die alten außer Betrieb."
   },
@@ -5562,6 +5574,10 @@
   {
     "en": "On a phone, a document's title in the search register is a full finger-sized target, so tapping it opens the document instead of missing.",
     "de": "Auf dem Smartphone ist der Dokumenttitel im Suchregister jetzt groß genug, um ihn sicher anzutippen und das Dokument zu öffnen, statt daneben zu tippen."
+  },
+  {
+    "en": "On a phone, a table in an answer stays a table, so you can compare down a column again. If it is wider than the screen, you swipe sideways while the first column stays in place.",
+    "de": "Auf dem Smartphone bleibt eine Tabelle in einer Antwort eine Tabelle, sodass Sie Werte wieder spaltenweise vergleichen können. Ist sie breiter als der Bildschirm, wischen Sie horizontal, während die erste Spalte fixiert bleibt."
   },
   {
     "en": "On a phone, a tap beside an open menu closes it and no longer opens what lies under the finger.",
@@ -7900,6 +7916,10 @@
     "de": "Die Seiten zu Impressum, Datenschutz, Nutzungsbedingungen und KI-Transparenz in der App enthalten jetzt die aktuellen Unternehmensangaben ohne offene Platzhalter und beschreiben das Produkt als Arbeitsumgebung für Architektur- und Planungsbüros."
   },
   {
+    "en": "The inbox also tells you what came in, such as uploads with how many files are read so far, their results and new versions of drawings. One press clears the news, and you can undo it.",
+    "de": "Der Posteingang zeigt Ihnen auch, was eingegangen ist, etwa Uploads mit der Anzahl der bereits eingelesenen Dateien, deren Ergebnisse und neue Versionen von Zeichnungen. Mit einem Klick leeren Sie die Meldungen und können den Vorgang rückgängig machen."
+  },
+  {
     "en": "The inbox header offers \"Copy address\" instead of showing the whole address, and Files centres its content on a wide screen without a side rail. Search results mark the words they matched.",
     "de": "Der Posteingangs-Header bietet „Adresse kopieren“, statt die vollständige Adresse anzuzeigen. Der Bereich Dateien zentriert seine Inhalte auf breiten Bildschirmen ohne Seitenleiste. Suchergebnisse markieren die Wörter, auf die sie zutreffen."
   },
@@ -7928,8 +7948,16 @@
     "de": "Der Posteingang zeigt nicht mehr an, dass alles erledigt ist, obwohl noch Nachrichten ungelesen sind. Stattdessen zeigt er die Anzahl ungelesener Elemente und führt Sie direkt zu ihnen."
   },
   {
+    "en": "The inbox now opens with the people waiting for you and what each of them asked, whoever has waited longest first. You see the marked spot on the drawing and answer beside the list.",
+    "de": "Der Posteingang öffnet sich jetzt mit den Personen, die auf Sie warten, und ihren jeweiligen Anliegen – zuerst die Person, die am längsten wartet. Sie sehen die markierte Stelle im Plan und antworten direkt neben der Liste."
+  },
+  {
     "en": "The inbox opens in one movement. It used to slide up twice, and its placeholder now has the shape of the list that replaces it.",
     "de": "Der Posteingang öffnet sich in einer Bewegung. Bisher fuhr er zweimal nach oben, und sein Platzhalter hat jetzt die Form der Liste, die ihn ersetzt."
+  },
+  {
+    "en": "The inbox shows whom you are waiting for, and you can remind them once a day.",
+    "de": "Im Posteingang sehen Sie, auf wen Sie warten, und können die betreffenden Personen einmal täglich erinnern."
   },
   {
     "en": "The inbox tells you when you were added to a project or your role in it changed, with a link to the project and what you may do there.",
@@ -8154,6 +8182,10 @@
   {
     "en": "The number at a folder no longer counts older versions that the list hides.",
     "de": "Die Zahl bei einem Ordner zählt ältere Versionen, die in der Liste ausgeblendet sind, nicht mehr mit."
+  },
+  {
+    "en": "The number on the bell now counts the people waiting for you, not the messages.",
+    "de": "Die Zahl auf der Glocke zählt jetzt die Personen, die auf Sie warten, nicht die Nachrichten."
   },
   {
     "en": "The numbers of two neighbouring parcels no longer lie on top of each other on the site plan. Enlarge the plan to see the one that was left out.",

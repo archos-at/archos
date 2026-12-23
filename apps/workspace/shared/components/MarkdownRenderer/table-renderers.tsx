@@ -7,22 +7,19 @@ import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { PassedCheck, tableClass, tableFrameClass, tableRowClass, tableVariant, useOutcomeLabel } from './answer-atoms'
+import { PassedCheck, TABLE_SCROLLER, tableClass, tableFrameClass, tableRowClass, tableVariant, useOutcomeLabel } from './answer-atoms'
 import { useCaseMarks } from './case-marks'
 import { CasesScope, hasCases } from './project-binding'
 import { useMarkdownStreamState } from './render-state-context'
 import { statusTone } from './status-marks'
-import { parseTally } from './table-shape'
+import { parseTally, tableStack, type TableStack } from './table-shape'
 import { CHIP_ENTER } from './table-cell-renderers'
-
-const STACKS = ['true', 'always', 'compact'] as const
-const NARROW_TABLE_PX = 480
 
 export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef<'table'> & ExtraProps) {
   const t = useTranslations(commonCopy)
   const tally = parseTally(node?.properties?.dataTally)
-  const stackValue = node?.properties?.dataStack
-  const shaped = STACKS.find((value) => value === stackValue)
+  const shaped = tableStack(node?.properties?.dataStack)
+  const settled = node?.properties?.dataSettled === 'true'
   const variant = tableVariant(node?.properties?.dataVariant)
   const outcomeLabel = useOutcomeLabel()
   const { streaming, streamedHere } = useMarkdownStreamState()
@@ -30,10 +27,8 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
     node?.properties?.dataCollapsed === 'true' && !streaming && !streamedHere ? Number(node.properties.dataPassCount) : 0
   const reserve = node?.properties?.dataTallyReserve
   const reserved = tally.length === 0 && (reserve === 'true' || (reserve === 'closed' && streamedHere))
-  const [firstShape, setFirstShape] = useState(shaped)
-  if (firstShape === 'compact' && shaped !== firstShape) setFirstShape(shaped)
-  const stack = streamedHere ? firstShape : shaped
-  const { tableRef, columns } = useStreamedColumns(streamedHere)
+  const stack = useHeldStack(shaped, settled, streamedHere)
+  const { tableRef, columns } = useStreamedColumns(streamedHere, settled)
   const frame = (
     <div className={tableFrameClass(variant)} data-variant={variant === 'plain' ? undefined : variant}>
       {tally.length > 0 && !passed && (
@@ -54,14 +49,10 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
           <Chip size="sm" variant="muted">0</Chip>
         </p>
       )}
-      <HorizontalScroll
-        className={cn('border-base rounded-control border', stack === 'compact' && '@max-[16rem]/answer-table:-mx-2')}
-        aria-label={t('markdown.scrollTable')}>
+      <HorizontalScroll className={TABLE_SCROLLER} aria-label={t('markdown.scrollTable')}>
         <table
           ref={tableRef}
-          data-stack={stack === 'compact' ? undefined : stack}
-          data-compact={stack === 'compact' ? 'true' : undefined}
-          data-labels={node?.properties?.dataLabels === 'above' ? 'above' : undefined}
+          data-stack={stack}
           data-columns={columns ? 'held' : undefined}
           className={cn(tableClass(variant), streamedHere && '[&_td]:align-top')}
           style={columns?.style}
@@ -82,9 +73,18 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
   return hasCases(node) ? <CasesScope node={node}>{frame}</CasesScope> : frame
 }
 
+function useHeldStack(shaped: TableStack | undefined, settled: boolean, streamedHere: boolean): TableStack | undefined {
+  const [held, setHeld] = useState<TableStack | 'none' | null>(shaped ?? (settled ? 'none' : null))
+  if (held === null && (shaped || settled)) setHeld(shaped ? 'phone' : 'none')
+  if (!streamedHere) return shaped
+  return held === 'none' || held === null ? undefined : held
+}
+
+const HOLD_COLUMNS_FROM = '--hold-columns-from'
+
 type HeldColumns = { widths: number[]; style: CSSProperties }
 
-export function useStreamedColumns(streamedHere: boolean) {
+export function useStreamedColumns(streamedHere: boolean, settled: boolean) {
   const tableRef = useRef<HTMLTableElement>(null)
   const [columns, setColumns] = useState<HeldColumns | null>(null)
   useLayoutEffect(() => {
@@ -92,13 +92,14 @@ export function useStreamedColumns(streamedHere: boolean) {
     if (!streamedHere || columns || !table) return
     const cells = [...(table.querySelector('tr')?.children ?? [])] as HTMLElement[]
     const total = table.offsetWidth
-    if (cells.length === 0 || total <= 0 || getComputedStyle(table).display !== 'table') return
-    if (table.dataset.compact && total < NARROW_TABLE_PX) return
+    const style = getComputedStyle(table)
+    if (cells.length === 0 || total <= 0 || style.display !== 'table') return
+    if (!settled && style.getPropertyValue(HOLD_COLUMNS_FROM).trim() === 'first-row') return
     setColumns({
       widths: cells.map((cell) => (cell.offsetWidth / total) * 100),
       style: { tableLayout: 'fixed', width: `max(100%, ${total}px)` },
     })
-  }, [streamedHere, columns])
+  }, [streamedHere, settled, columns])
   return { tableRef, columns }
 }
 
