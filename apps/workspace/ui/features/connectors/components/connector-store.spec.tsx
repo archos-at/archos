@@ -186,19 +186,23 @@ describe('an address of one’s own', () => {
     expect(api.searchDirectory).toHaveBeenCalledTimes(2)
   })
 
-  test('typed into the search it is offered first, and the directory is not asked for it', async () => {
+  test('typed into the search it is offered first, and the services of its host come below it', async () => {
+    answers({ '': directoryFixture(), 'mcp.office.example': directoryFixture({ entries: [drawings, costs], more: true }) })
     open()
     await waitFor(() => expect(cards()).not.toHaveLength(0))
     await userEvent.click(field())
     await userEvent.paste('mcp.office.example/mcp')
 
     const offer = screen.getByRole('button', { name: 'Add this address https://mcp.office.example/mcp' })
-    expect(announced()).toHaveTextContent('Add this address: https://mcp.office.example/mcp')
+    expect(announced()).toHaveTextContent(/^Add this address: https:\/\/mcp\.office\.example\/mcp$/)
     expect(cards()).toHaveLength(0)
     await userEvent.keyboard('{ArrowDown}')
     expect(offer).toHaveFocus()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(api.searchDirectory.mock.calls.map(([query]) => query)).toEqual([{ query: '' }])
+    await waitFor(() => expect(shownIds()).toEqual([drawings.id, costs.id]))
+    expect(offer.compareDocumentPosition(cards()[0] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(announced()).toHaveTextContent('Add this address: https://mcp.office.example/mcp. Showing 2 services for “mcp.office.example”')
+    expect(screen.getByTestId('connector-store-source')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled()
 
     await userEvent.keyboard('{Enter}')
     expect(addressField()).toHaveValue('https://mcp.office.example/mcp')
@@ -206,6 +210,51 @@ describe('an address of one’s own', () => {
     await userEvent.click(screen.getByTestId('connector-form-back'))
     expect(field()).toHaveValue('mcp.office.example/mcp')
     expect(screen.getByTestId('connector-store-address')).toHaveFocus()
+  })
+
+  test.each<[string, () => void]>([
+    ['while the services load', () => api.searchDirectory.mockReturnValue(new Promise(() => {}))],
+    ['where they could not be loaded', () => api.searchDirectory.mockRejectedValue(new Error('offline'))],
+    ['where none fits', () => answers({})],
+    ['where they have not been read yet', () => answers({ 'mcp.office.example': directoryFixture({ entries: [], readAt: null }) })],
+  ])('stands alone %s', async (_, given) => {
+    open()
+    await waitFor(() => expect(cards()).not.toHaveLength(0))
+    given()
+    await userEvent.click(field())
+    await userEvent.paste('mcp.office.example/mcp')
+    await waitFor(() => expect(api.searchDirectory).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(announced()).toHaveTextContent(/^Add this address: https:\/\/mcp\.office\.example\/mcp$/)
+    expect(screen.getByTestId('connector-store-address')).toBeEnabled()
+    expect(cards()).toHaveLength(0)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('connector-store-source')).not.toBeInTheDocument()
+  })
+
+  test('is not told to the directory beyond its host, as keys can stand in the rest', async () => {
+    open()
+    await userEvent.click(field())
+    await userEvent.paste('https://me:secret@mcp.office.example:8443/secret/mcp?key=secret#secret')
+
+    await waitFor(() => expect(api.searchDirectory).toHaveBeenCalledTimes(2))
+    expect(api.searchDirectory).toHaveBeenLastCalledWith({ query: 'mcp.office.example' }, expect.any(AbortSignal))
+    expect(JSON.stringify(api.searchDirectory.mock.calls)).not.toContain('secret')
+  })
+
+  test('keeps its place above more services, of which the first new one has the focus', async () => {
+    open()
+    await waitFor(() => expect(cards()).not.toHaveLength(0))
+    api.searchDirectory
+      .mockResolvedValueOnce(directoryFixture({ entries: [schedule], more: true }))
+      .mockResolvedValueOnce(directoryFixture({ entries: [costs, drawings] }))
+    await userEvent.click(field())
+    await userEvent.paste('mcp.office.example/mcp')
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+
+    await waitFor(() => expect(shownIds()).toEqual([schedule.id, costs.id, drawings.id]))
+    expect(cards()[1]).toHaveFocus()
   })
 
   test('is taken whole, however long, and Enter in the search is enough', async () => {
@@ -218,17 +267,16 @@ describe('an address of one’s own', () => {
     expect(addressField()).toHaveValue(address)
   })
 
-  test('a name typed after it is searched for again, and only the name', async () => {
+  test('a name typed after it is searched for again', async () => {
     open()
     await waitFor(() => expect(cards()).not.toHaveLength(0))
     await userEvent.click(field())
     await userEvent.paste('mcp.office.example/mcp')
-    await new Promise((resolve) => setTimeout(resolve, 300))
     await userEvent.clear(field())
     await userEvent.paste('plan')
 
     await waitFor(() => expect(shownIds()).toEqual([drawings.id]))
-    expect(api.searchDirectory.mock.calls.map(([{ query }]) => query).filter(Boolean)).toEqual(['plan'])
+    expect(screen.queryByTestId('connector-store-address')).not.toBeInTheDocument()
   })
 })
 
