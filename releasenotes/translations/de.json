@@ -1184,6 +1184,10 @@
     "de": "Lange Textabschnitte, die in den Suchergebnissen nur teilweise angezeigt werden, geben jetzt genau an, wie Sie sie vollständig lesen können. Beim Lesen wird der gesamte Textabschnitt angezeigt. Bisher endete jeder Lesevorgang beim selben Wort."
   },
   {
+    "en": "A long provision of a law now comes whole when you ask for it, such as § 62a of the Vienna building code. Before, ARCHOS read only its first pages.",
+    "de": "Umfangreiche Gesetzesbestimmungen erhalten Sie jetzt vollständig, wenn Sie danach fragen, etwa § 62a der Wiener Bauordnung. ARCHOS beschränkt sich dabei nicht mehr auf die ersten Seiten."
+  },
+  {
     "en": "A long research that reports nothing for a while is no longer cut off as if it had died.",
     "de": "Eine lange Recherche, die eine Weile nichts meldet, wird nicht mehr getrennt, als wäre sie abgestürzt."
   },
@@ -2196,6 +2200,10 @@
     "de": "Ein temporärer Chat wird im Chatverlauf gekennzeichnet, und der Schalter neben dem Nachrichtenfeld zeigt seine Beschriftung auch auf dem Smartphone an. Eine vom Assistenten vorgeschlagene Notiz kann in einem temporären Chat nicht gespeichert werden; die Karte erklärt warum."
   },
   {
+    "en": "A term that is slightly off, such as Wohnungstreppe for Wohnungstreppen, now leads to the nearest entry of the OIB definitions as well.",
+    "de": "Ein leicht abweichender Begriff wie Wohnungstreppe statt Wohnungstreppen führt jetzt ebenfalls zum nächstgelegenen Eintrag in den OIB-Definitionen."
+  },
+  {
     "en": "A thumbs-down with a short note helps improve answers.",
     "de": "Eine negative Bewertung mit einer kurzen Notiz hilft, Antworten zu verbessern."
   },
@@ -2258,6 +2266,10 @@
   {
     "en": "ARCHOS may now look at twice as many pages in one answer: twelve looks, four of them whole pages (it was six, two of them whole pages), so it can read a whole sheet and then several details on two or three plans.",
     "de": "ARCHOS kann sich jetzt in einer Antwort doppelt so viele Seiten ansehen: zwölf, davon vier ganze Seiten (bisher sechs, davon zwei ganze Seiten). So kann es ein ganzes Blatt und anschließend mehrere Details auf zwei oder drei Plänen lesen."
+  },
+  {
+    "en": "ARCHOS no longer pauses between steps while it works with pictures or drawing pages. Another conversation running at the same time had to wait as well.",
+    "de": "ARCHOS pausiert bei der Verarbeitung von Bildern oder Zeichnungsseiten nicht mehr zwischen den einzelnen Schritten. Auch eine gleichzeitig laufende Konversation musste warten."
   },
   {
     "en": "ARCHOS no longer shows a failed search at the start of an answer when it phrased the search like any other operation. The search now runs the first time.",
@@ -4414,6 +4426,10 @@
   {
     "en": "Feedback and replies to the team are now written in a rich text editor: format your text, add links and lists, and paste or drop screenshots right where they belong. Screenshots stay in your office's storage.",
     "de": "Feedback und Antworten an das Team verfassen Sie jetzt in einem Rich-Text-Editor: Formatieren Sie Ihren Text, fügen Sie Links und Listen hinzu und fügen Sie Screenshots direkt an der passenden Stelle ein. Screenshots bleiben im Speicher Ihres Büros."
+  },
+  {
+    "en": "File lists and answers about recent changes now show the day a file was uploaded. Before, a file that ARCHOS had read again showed the day of that reading.",
+    "de": "Dateilisten und Antworten zu den letzten Änderungen zeigen jetzt den Tag des Datei-Uploads. Bisher wurde bei erneutem Lesen durch ARCHOS der Tag dieses Lesens angezeigt."
   },
   {
     "en": "File names keep their ending on a phone, so revision letters and drawing numbers stay readable, and folders are listed as compact rows.",
