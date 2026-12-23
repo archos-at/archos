@@ -1,7 +1,8 @@
 use crate::api::TOKEN;
 use crate::domain::{File, FileId};
 use crate::outside::provider::Secret;
-use crate::read::workbook::{Kept, is_spreadsheet, sheets_as_pages};
+use crate::read::kind::ListedSheet;
+use crate::read::workbook::{Layout, is_spreadsheet, sheets_as_pages, wider};
 use crate::storage::db::{Db, DbError};
 use crate::storage::store::{Held, Store, StoreError};
 use bytes::Bytes;
@@ -147,7 +148,7 @@ pub(crate) fn pdf_key(original: &str, kind: Kind) -> String {
 }
 
 pub(crate) fn by_sheets(kind: Kind) -> &'static str {
-    if matches!(kind, Kind::Office(extension) if is_spreadsheet(extension)) { ".sheets" } else { "" }
+    if matches!(kind, Kind::Office(extension) if is_spreadsheet(extension)) { ".whole-sheets" } else { "" }
 }
 
 fn file_field(bytes: Bytes, name: String) -> Fields {
@@ -281,9 +282,7 @@ impl Forms {
         let Some(sheets) = sheets_as_pages(extension, bytes).await else {
             return Ok(None);
         };
-        let whole = file_field(Bytes::clone(bytes), format!("document.{extension}")).text("singlePageSheets", "true");
-        let pdf = self.sent(base, OFFICE_ROUTE, whole).await?;
-        let Some(kept) = Kept::of(sheets, Bytes::clone(&pdf)).await else {
+        let Some(Layout { pdf, kept, .. }) = self.laid_out(base, extension, bytes, &Arc::new(sheets)).await? else {
             return Ok(None);
         };
         if kept.every_page() {
@@ -293,6 +292,18 @@ impl Forms {
         let shown = self.sent(base, SPLIT_ROUTE, split).await?;
         let named = file_field(shown, "sheets.pdf".to_owned()).text("bookmarks", kept.bookmarks().to_string());
         self.sent(base, BOOKMARKS_ROUTE, named).await.map(Some)
+    }
+
+    async fn laid_out(&self, base: &Url, extension: &str, bytes: &Bytes, sheets: &Arc<Vec<ListedSheet>>) -> Result<Option<Layout>, FormError> {
+        let whole = |workbook| file_field(workbook, format!("document.{extension}")).text("singlePageSheets", "true");
+        let Some(layout) = Layout::of(sheets, self.sent(base, OFFICE_ROUTE, whole(Bytes::clone(bytes))).await?).await else {
+            return Ok(None);
+        };
+        let Some(wide) = wider(bytes, &layout.reach(sheets)).await else {
+            return Ok(Some(layout));
+        };
+        let widened = Layout::of(sheets, self.sent(base, OFFICE_ROUTE, whole(wide)).await?).await;
+        Ok(Some(widened.filter(|widened| widened.shows_more_than(&layout)).unwrap_or(layout)))
     }
 
     async fn sent(&self, base: &Url, route: &str, fields: Fields) -> Result<Bytes, FormError> {
@@ -341,7 +352,7 @@ mod tests {
 
     #[test]
     fn a_spreadsheet_keeps_its_form_apart_from_the_printed_pages_made_before() {
-        assert_eq!(pdf_key("org/a", Kind::Office("xlsx")), "org/a.sheets.pdf");
+        assert_eq!(pdf_key("org/a", Kind::Office("xlsx")), "org/a.whole-sheets.pdf");
         assert_eq!(pdf_key("org/a", Kind::Office("docx")), "org/a.pdf");
         assert_eq!(pdf_key("org/a", Kind::Drawing), "org/a.pdf");
     }
@@ -391,17 +402,25 @@ mod tests {
     }
 
     fn a_workbook_with_a_hidden_sheet() -> Vec<u8> {
-        workbook(&[("Räume", &[&["Küche"]]), (r#"Intern" state="hidden"#, &[&["Marge"]]), ("Kosten", &[&["Rohbau"]])])
+        workbook(&[("Räume", &[&["Flur"]]), (r#"Intern" state="hidden"#, &[&["Marge"]]), ("Kosten", &[&["Rohbau"]])])
     }
 
     #[tokio::test]
     async fn a_spreadsheet_becomes_one_named_page_per_sheet_without_the_hidden_ones() -> Result<(), Box<dyn std::error::Error>> {
-        let asked = asked_for(&[("a", 0), ("b", 0), ("c", 0)], "Raumbuch.xlsx", a_workbook_with_a_hidden_sheet()).await?;
+        let asked = asked_for(&[("Flur", 0), ("Marge", 0), ("Rohbau", 0)], "Raumbuch.xlsx", a_workbook_with_a_hidden_sheet()).await?;
         let routes: Vec<&str> = asked.iter().map(|(route, _)| route.trim_start_matches('/')).collect();
         assert_eq!(routes, [OFFICE_ROUTE, SPLIT_ROUTE, BOOKMARKS_ROUTE]);
         let said = |at: usize, words: &str| asked.get(at).is_some_and(|(_, body)| body.contains(words));
         assert!(said(0, "singlePageSheets") && said(1, "\r\n1,3\r\n"));
         assert!(said(2, r#"[{"page":1,"title":"Räume"},{"page":2,"title":"Kosten"}]"#));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_sheet_whose_text_is_cut_at_the_page_edge_is_laid_out_once_more() -> Result<(), Box<dyn std::error::Error>> {
+        let bytes = workbook(&[("Räume", &[&["Flur mit Garderobe"]])]);
+        let asked = asked_for(&[("Flur mit Gard", 0)], "Raumbuch.xlsx", bytes).await?;
+        assert_eq!(asked.iter().map(|(_, body)| body.contains("singlePageSheets")).collect::<Vec<_>>(), [true, true]);
         Ok(())
     }
 
