@@ -348,13 +348,14 @@ export const FileCard = memo(function FileCard({
                 <UnconfirmedNewerBadge file={file} />
               </div>
             ) : (
-              (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy }) !== null || revisionCount(file) > 1) && (
+              (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy, arrivesByItself: Boolean(file.modelCopy) }) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {(file.versionCount ?? 0) > 1 && (
                     <DocumentVersionStateBadge
                       versionState={file.versionState}
                       versionCount={file.versionCount}
                       authoredBy={file.authoredBy}
+                      arrivesByItself={Boolean(file.modelCopy)}
                     />
                   )}
                   <RevisionCount file={file} />

@@ -20,7 +20,6 @@ export function ModelStoreys({
   disabled,
   locale,
   plan,
-  cut,
 }: {
   levels: readonly StageLevel[]
   storey: string | null
@@ -30,7 +29,6 @@ export function ModelStoreys({
   disabled: boolean
   locale: string
   plan: boolean
-  cut: string | null
 }): JSX.Element | null {
   if (levels.length < 2) return null
   const shown = storey === null ? null : storeyKey(storey)
@@ -39,7 +37,7 @@ export function ModelStoreys({
       orientation="vertical"
       aria-label={label}
       data-testid="model-storeys"
-      className="pointer-events-auto max-h-full w-40 gap-0.5 overflow-y-auto p-1"
+      className="pointer-events-auto max-h-full w-max max-w-64 min-w-40 gap-0.5 overflow-y-auto p-1"
     >
       {levels.map((level) => {
         const pressed = shown === storeyKey(level.name)
@@ -52,7 +50,7 @@ export function ModelStoreys({
             data-attr="model-storey"
             onClick={() => onSelect(pressed && !plan ? null : level.name)}
           >
-            <span className="min-w-0 text-left [overflow-wrap:anywhere]">{level.name}</span>
+            <span className="min-w-0 text-left hyphens-auto break-words">{level.name}</span>
             {level.elevation !== null && (
               <span className="text-muted-foreground shrink-0 tabular-nums">
                 {formatLevelElevation(level.elevation, locale)}
@@ -61,11 +59,6 @@ export function ModelStoreys({
           </ToolbarTextButton>
         )
       })}
-      {cut !== null && (
-        <span data-testid="model-storey-cut" className="text-muted-foreground border-border mt-0.5 border-t px-2 py-1.5 text-xs tabular-nums">
-          {cut}
-        </span>
-      )}
       {!plan && (
       <ToolbarTextButton
         aria-pressed={shown === null}

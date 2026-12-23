@@ -10,11 +10,12 @@ import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
+import { useCopyStand } from '../hooks/use-copy-stand'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
 import { CopySwitch } from './copy-switch'
 import { CopyingSentence } from './copying-sentence'
-import { ShareOpenModel, useCopySaid } from './model-sharing'
+import { ShareOpenModel } from './model-sharing'
 
 /** One open model: its project, how far the copy there is, and the switch that stops the copying. */
 export function LinkedModelRow({
@@ -97,8 +98,8 @@ export function LinkedModelRow({
 
 function CopyState({ shared }: { shared: CadSharedModelView }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const said = useCopySaid()
-  const state = shared.newest ? said(shared.newest) : t('sharing.none')
+  const standOf = useCopyStand()
+  const state = shared.newest ? standOf({ ...shared, ...shared.newest }).version : t('sharing.none')
   const beside =
     shared.sharing === 'off' ? t('sharing.off') : shared.sharing === 'on' && shared.current ? t('sharing.current') : null
   return <p className="text-meta text-muted-foreground">{[state, beside].filter(Boolean).join(' · ')}</p>

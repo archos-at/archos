@@ -38,6 +38,8 @@ const renderList = (files = FILES, overrides: Partial<Parameters<typeof FileList
 const rowNames = (): string[] =>
   screen.getAllByTestId('file-list-row').map((row) => row.querySelector('[data-row-text] .sr-only, [data-row-text] .truncate')?.textContent ?? '')
 
+const COPIED = { name: 'Haus', at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
+
 describe('FileListView', () => {
   it('shows the newest first without being asked', () => {
     renderList()
@@ -270,9 +272,18 @@ describe('FileListView — the plan’s Index and who has it', () => {
   })
 
   it('names one time for a model that is copied by itself: when its current version came', () => {
-    renderList([doc('Haus.ifc', { fileSize: 300, modelCopy: { at: '2026-06-03T11:22:00Z', by: 'Anna Erste' } })])
+    renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: { ...COPIED, sharing: 'on', switchedOff: null } })])
     expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
-    expect(screen.getByText(/^Current version from Archicad: .+, Anna Erste$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Current version: .+, Anna Berger · from Archicad$/)).toBeInTheDocument()
+    expect(screen.getByText('Haus')).toBeInTheDocument()
+    expect(screen.queryByText('Haus 2.ifc')).not.toBeInTheDocument()
+  })
+
+  it('calls the copy the last one, not the current one, once copying is off, and never says somebody released it', () => {
+    const switchedOff = { at: '2026-06-03T12:51:00Z', by: 'Anna Berger' }
+    renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: { ...COPIED, sharing: 'paused', switchedOff } })])
+    expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
   })
 
   it('lets the current drawing stand out from the one it replaced', () => {

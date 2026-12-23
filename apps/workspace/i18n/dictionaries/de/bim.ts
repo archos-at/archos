@@ -35,7 +35,7 @@ export const bim: typeof en.bim = {
     project: 'Projekt',
     site: 'Grundstück',
     building: 'Gebäude',
-    schema: 'IFC-Schema',
+    schema: 'Dateiformat',
     author: 'Verfasser',
     exportedWith: 'Exportiert mit',
     exportedAt: 'Exportiert am',
@@ -444,8 +444,8 @@ export const bim: typeof en.bim = {
       height: 'Schnitthöhe',
       depth: 'Schnitttiefe',
       metres: '{value} m',
-      aboveFloor: 'Schnitt {value}',
-      aboveFloorLong: 'Schnitt {value} m über Geschoß',
+      overFloor: 'über Boden',
+      overZero: 'ab ±0,00',
       down: 'Blick nach unten',
       up: 'Blick nach oben',
     },
@@ -499,8 +499,9 @@ export const bim: typeof en.bim = {
   },
   facts: {
     title: 'Aus dem Modell',
+    file: 'Datei',
     caption:
-      'Beim Hochladen aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
+      'Aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
   },
   preview: {
     loading: 'Modell wird geladen…',
@@ -570,11 +571,9 @@ export const bim: typeof en.bim = {
     stopMeasuring: 'Messen beenden',
   },
   stand: {
-    current: 'Aktuelle Fassung: {time}',
     older: 'Ältere Fassung: {time}',
     sameAsOpen: 'so wie jetzt in Archicad offen',
     changedSince: 'in Archicad seither geändert',
-    copied: 'aus Archicad',
     reading: 'neue Fassung wird gelesen',
     failed: 'neue Fassung nicht lesbar',
     offered: 'neue Fassung da',
@@ -606,7 +605,7 @@ export const bim: typeof en.bim = {
     structure: 'Struktur',
     tables: 'Tabellen',
     check: 'Modell prüfen',
-    bcf: 'Mit anderen BIM-Programmen austauschen',
+    bcf: 'Anmerkungen mit anderen Programmen austauschen',
   },
   marks: {
     title: 'Anmerkungen',
@@ -628,7 +627,7 @@ export const bim: typeof en.bim = {
     dismiss: 'Ausblenden',
     pin: 'Anmerkung {number}',
     bcf: {
-      menu: 'BCF-Datei',
+      menu: 'Austauschen',
       menuLabel: 'Anmerkungen als BCF austauschen',
       download: 'Herunterladen',
       scopeOpen: 'Offene Anmerkungen ({count})',

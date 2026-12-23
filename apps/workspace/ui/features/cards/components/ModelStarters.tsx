@@ -20,15 +20,14 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
-import { DOORWAY_PATH, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
+import { DOORWAY_PATH, useCopyStand, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { FiledModel } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
-import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { OpenModelMarks } from './OpenModelMarks'
 import { questionsFor, selectedType, type ModelQuestion } from '../lib/model-questions'
@@ -107,28 +106,40 @@ function QuestionTile({ icon, short, question }: { icon: LucideIcon; short: stri
   )
 }
 
-/** For somebody who has no model open: the copy that lies in the project, how old it is, and what it answers. */
-export function FiledModelStarters({ projectId, model }: { projectId: string; model: FiledModel }): JSX.Element {
+interface FiledModelStartersProps {
+  projectId: string
+  model: FiledModel
+  isNamedAbove?: boolean
+}
+
+/** What the copy of a model in the project answers, and how old it is. */
+export function FiledModelStarters({ projectId, model, isNamedAbove = false }: FiledModelStartersProps): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { locale } = useLocale()
-  const { name, documentId, at, by } = model
-  const time = formatMoment(at, locale)
+  const { name, documentId } = model
+  const { version, stopped } = useCopyStand()(model)
   return (
     <div role="group" aria-label={t('starters.filed.label')} className="flex flex-col gap-2.5" data-testid="filed-model-starters">
       <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">
-        <span className="block text-xs">{t('starters.filed.inProject')}</span>
-        <span className="text-foreground font-medium">{name}</span>
-        <span className="block text-xs">{by ? t('sharing.copiedBy', { time, name: by }) : t('sharing.copied', { time })}</span>
+        {!isNamedAbove && (
+          <>
+            <span className="block text-xs">{t('starters.filed.inProject')}</span>
+            <span className="text-foreground font-medium">{name}</span>
+          </>
+        )}
+        <span className="block text-xs">{version}</span>
+        {stopped && <span className="block text-xs">{stopped}</span>}
       </p>
-      <div className="grid grid-cols-3 gap-2">
-        <Link href={documentFilesHref(projectId, documentId)} className={TILE} data-attr="cad-filed-model-view">
-          <TileFace icon={Box}>{t('starters.filed.look')}</TileFace>
-        </Link>
+      <div className={cn('grid gap-2', isNamedAbove ? 'grid-cols-2' : 'grid-cols-3')}>
+        {!isNamedAbove && (
+          <Link href={documentFilesHref(projectId, documentId)} className={TILE} data-attr="cad-filed-model-view">
+            <TileFace icon={Box}>{t('starters.filed.look')}</TileFace>
+          </Link>
+        )}
         {(['overview', 'rooms'] as const).map((kind) => (
           <QuestionTile key={kind} icon={FILED_ICONS[kind]} short={t(`starters.filed.short.${kind}`)} question={t(`starters.filed.questions.${kind}`, { model: name })} />
         ))}
       </div>
-      <p className="text-muted-foreground text-center text-xs text-balance">{t('starters.filed.changing')}</p>
+      <p className="text-muted-foreground text-center text-xs text-balance">{t(isNamedAbove ? 'starters.filed.answers' : 'starters.filed.changing')}</p>
     </div>
   )
 }

@@ -2,11 +2,10 @@
 
 import { useState, type JSX } from 'react'
 import { InspectorGroup } from '@/components/ui/inspector-group'
-import { CopySwitch, CopyingSentence, problemOf, useCadClient } from '@/features/cad'
+import { CopySwitch, CopyingSentence, problemOf, useCadClient, useSharedModel } from '@/features/cad'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
-import { useSharedModel } from '../hooks/use-shared-model'
 
 /** At the model itself: whether it still follows what somebody has open, and the switch for that. */
 export function ModelCopying({

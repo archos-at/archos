@@ -1,10 +1,12 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { isIfcFilename } from '@/lib/bim/types'
+import { sharingOf } from '@/lib/cad/states/state-wire'
 import { getDb } from '@/lib/db'
 import { bimModels } from '@/lib/db/schema/bim'
 import { cadModels, cadStates } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
+import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { IN_FLIGHT_DOCUMENT_STATUSES } from './document-status'
 import type { InFlight } from './in-flight'
@@ -41,6 +43,9 @@ async function newestCopies(organizationId: string, documentIds: readonly string
       versionId: cadStates.versionId,
       at: cadStates.createdAt,
       by: cadStates.createdBy,
+      name: cadModels.name,
+      pausedAt: cadModels.pausedAt,
+      pausedBy: cadModels.pausedBy,
     })
     .from(cadStates)
     .innerJoin(cadModels, and(eq(cadModels.id, cadStates.modelId), eq(cadModels.projectId, cadStates.projectId)))
@@ -86,14 +91,26 @@ export async function withModelFacts<Row extends FileRow>(
       newestCopies(organizationId, files.map(({ id }) => id)),
     ])
   )
-  const people = await resolvePeople(organizationId, [...new Set([...copies.values()].map(({ by }) => by))])
+  const [officeCopies, people] = await Promise.all([
+    copies.size > 0 && modelSharingOn(organizationId),
+    resolvePeople(organizationId, [...new Set([...copies.values()].flatMap(({ by, pausedBy }) => [by, pausedBy ?? []].flat()))]),
+  ])
+  const nameOf = (userId: string | null): string | null => people.get(userId ?? '')?.name ?? null
   return rows.map((row) => {
     const copy = copies.get(row.id)
     const isPublished = copy !== undefined && copy.versionId === row.publishedVersionId
     return {
       ...row,
       ...(read.has(row.id) && { inFlight: { stage: 'model-read' } as const }),
-      modelCopy: isPublished ? { at: copy.at.toISOString(), by: people.get(copy.by)?.name ?? null } : null,
+      modelCopy: isPublished
+        ? {
+            name: copy.name,
+            at: copy.at.toISOString(),
+            by: nameOf(copy.by),
+            sharing: sharingOf(officeCopies, copy.pausedAt),
+            switchedOff: copy.pausedAt && { at: copy.pausedAt.toISOString(), by: nameOf(copy.pausedBy) },
+          }
+        : null,
     }
   })
 }

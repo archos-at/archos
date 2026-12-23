@@ -12,9 +12,9 @@ import type { OfficeModelView } from '@/lib/cad/office-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useCopyStand } from '../hooks/use-copy-stand'
 import { problemOf } from '../lib/client'
 import { CopySwitch } from './copy-switch'
-import { useCopySaid } from './model-sharing'
 
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
@@ -31,7 +31,7 @@ export function CopiedModelRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const said = useCopySaid()
+  const standOf = useCopyStand()
   const [deleting, setDeleting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const { document, project } = model
@@ -65,7 +65,7 @@ export function CopiedModelRow({
         <p className="text-meta text-muted-foreground">
           {model.newest && document ? (
             <>
-              {said(model.newest)} ·{' '}
+              {standOf({ ...model.newest, sharing: model.sharing, switchedOff: null }).version} ·{' '}
               <Link
                 href={`/app/projects/${encodeURIComponent(project.id)}/files?doc=${encodeURIComponent(document.id)}`}
                 className="underline underline-offset-4"
