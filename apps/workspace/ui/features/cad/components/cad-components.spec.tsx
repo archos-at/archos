@@ -152,19 +152,21 @@ describe('a change', () => {
     expect(await screen.findByText('In Archicad gerade ausgeblendet')).toBeTruthy()
   })
 
-  it('opens the 3D window from the picture in space, and the floor plan once the person turned to the plan', async () => {
+  it('opens the floor plan in the program, and the 3D window only once the person chose the view in space', async () => {
     const own = client()
     const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const, base: 0, height: 2.8 }
     const picture = { plan: { story: 1, storyName: '1. OG', shapes: [wall] }, composites: {} }
     draw(<Opened change={change({ picture })} />, own)
     const press = () => fireEvent.click(screen.getByRole('button', { name: /In Archicad zeigen|Farben entfernen/ }))
-    press()
-    await waitFor(() => expect(vi.mocked(own.show).mock.calls.at(-1)?.[1]).toMatchObject({ window: '3d' }))
-    press()
-    fireEvent.click(screen.getByRole('radio', { name: 'Grundriss' }))
-    await screen.findByRole('button', { name: 'In Archicad zeigen' })
+    expect(screen.getByTestId('cad-story-space')).toBeTruthy()
     press()
     await waitFor(() => expect(vi.mocked(own.show).mock.calls.at(-1)?.[1]).toMatchObject({ window: 'plan' }))
+    press()
+    fireEvent.click(screen.getByRole('radio', { name: 'Grundriss' }))
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    await screen.findByRole('button', { name: 'In Archicad zeigen' })
+    press()
+    await waitFor(() => expect(vi.mocked(own.show).mock.calls.at(-1)?.[1]).toMatchObject({ window: '3d' }))
   })
 
   it('takes a wall out and back in on the story in space, and keeps that in the plan', () => {

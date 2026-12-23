@@ -203,7 +203,7 @@ function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element | null 
     <ul className="flex flex-col gap-0.5 pl-5 text-sm">
       {named.map((note) => (
         <li key={note} className="text-pretty [overflow-wrap:anywhere]">
-          {note}
+          {withUnitsBeside(note)}
         </li>
       ))}
       {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}

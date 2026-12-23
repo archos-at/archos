@@ -78,9 +78,9 @@ Set-Content (Join-Path $program 'unins000.exe') 'the uninstaller of the setup be
 New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
 [IO.File]::WriteAllText($config, '{"repositories":[{"displayName":"Büro"}],"localFolders":[],"onlineChecks":"daily"}')
 Assert ((Install '/WORKSPACE=https://office.example.com') -eq 0) 'a silent installation ends with 0'
-Assert (Test-Path (Join-Path $panel 'WorkspacePanel_AC27.apx')) 'the add-on for 27 is in its Add-Ons folder'
-Assert (Test-Path (Join-Path $second 'WorkspacePanel\WorkspacePanel_AC29.apx')) 'a renamed Add-Ons folder is found'
-Assert (Test-Path (Join-Path $third 'WorkspacePanel\WorkspacePanel_AC30.apx')) 'a translated Add-Ons folder is found'
+Assert (Test-Path (Join-Path $panel "$product.apx")) 'the add-on for 27 is in its Add-Ons folder'
+Assert (Test-Path (Join-Path $second "WorkspacePanel\$product.apx")) 'a renamed Add-Ons folder is found'
+Assert (Test-Path (Join-Path $third "WorkspacePanel\$product.apx")) 'a translated Add-Ons folder is found'
 Assert ((Sha $tapir27) -eq (Sha (OwnTapir 27))) 'Tapir for 27 is byte-identical to the release'
 Assert ((Sha (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) -eq (Sha (OwnTapir 29))) 'Tapir for 29 is byte-identical to the release'
 if ($WithConnector) { Assert (Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')) 'the connector is beside the add-on' }
@@ -94,7 +94,7 @@ Assert (@($settings.repositories).Count -eq 1 -and $settings.repositories[0].dis
 Assert ((Install) -eq 0) 'installing again ends with 0'
 Assert (Test-Path (Join-Path $panel 'installation.json')) 'and keeps the workspace address'
 
-$apx = Join-Path $panel 'WorkspacePanel_AC27.apx'
+$apx = Join-Path $panel "$product.apx"
 $held = [IO.File]::Open($apx, 'Open', 'Read', 'Read')
 Assert ((Install '/WORKSPACE=https://other.example.com') -eq 6) 'while a file is held the setup ends with 6'
 $held.Dispose()

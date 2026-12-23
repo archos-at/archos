@@ -93,7 +93,7 @@ namespace PanelSetup
 
         private void Unpack(Payload payload, Archicad archicad, int tapirs)
         {
-            payload.ExtractFile(PanelPart(archicad), Path.Combine(archicad.Finished, Path.GetFileName(PanelPart(archicad))));
+            payload.ExtractFile(PanelPart(archicad), Path.Combine(archicad.Finished, Facts.ProductName + ".apx"));
             payload.Extract("connector/", Path.Combine(archicad.Finished, "cad-connector"));
             for (int index = 0; index < tapirs; index++) payload.ExtractFile(Tapir.PayloadName(archicad.Version), TapirPart(archicad, index));
             string settings = Path.Combine(archicad.Finished, Path.GetFileName(archicad.PanelSettings));

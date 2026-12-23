@@ -248,8 +248,8 @@ export const cad = {
     stays: '{count, plural, one {# stays} other {# stay}}',
     takeIn: 'Include',
     unlikeBy: {
-      value: '{count, plural, one {# has {value} today} other {# have {value} today}}',
-      field: '{count, plural, one {# had something else so far: {field}} other {# had something else so far: {field}}}',
+      values: '{count, plural, one {# differs, {field} so far {values}} other {# differ, {field} so far {values}}}',
+      field: '{count, plural, one {# differs from the others so far: {field}} other {# differ from the others so far: {field}}}',
       thickness: '{count, plural, one {# differs in thickness from the others} other {# differ in thickness from the others}}',
       name: '{count, plural, one {# is named differently: {example}} other {# are named differently, such as {example}}}',
       unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',
@@ -259,6 +259,7 @@ export const cad = {
     added: 'New',
     annotated: 'gets a label',
     left: 'until now',
+    arrives: 'new',
     wall: {
       before: 'Build-up until now: {name}, {thickness}',
       after: 'New build-up: {name}, {thickness}',

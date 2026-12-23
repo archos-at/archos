@@ -68,7 +68,7 @@ void connectsOnlyAfterTheDialog ()
     CHECK (f.host.asked.empty ());
     f.session.connectorSaid (Confirm);
     CHECK_EQUAL (f.host.asked.size (), 1u);
-    CHECK_EQUAL (f.host.asked[0].question, "Connect Archicad to Berger as Anna Berger?");
+    CHECK_EQUAL (f.host.asked[0].question, "Are you Anna Berger, Berger?");
     CHECK_EQUAL (f.host.written.back (), confirmedLine (true));
     f.session.connectorSaid (Connected);
     CHECK (f.shows ("\"state\":\"connected\""));

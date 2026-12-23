@@ -74,7 +74,7 @@ export function OfficeCopiesCard({
           ))}
         </dl>
         <div className="flex flex-col gap-3" data-testid="model-sharing">
-          <Field orientation="horizontal" className="sm:max-w-xl">
+          <Field orientation="horizontal">
             <div className="flex flex-col gap-1">
               <FieldLabel htmlFor="org-model-sharing">{t('office.copies.switch')}</FieldLabel>
               <FieldDescription>{t('office.copies.switchHint')}</FieldDescription>

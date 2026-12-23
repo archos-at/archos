@@ -3,7 +3,7 @@
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { onlyNotesAreNew } from '@/lib/cad/change-effects'
 import type { CadChangeRow } from '@/lib/cad/wire'
@@ -27,6 +27,7 @@ type StoryPictureAction = (view: StoryView) => ReactNode
 
 const MARKS = [
   { mark: 'left', ink: 'bg-(--data-series-4)', says: 'plan.left' },
+  { mark: 'arrives', ink: 'bg-info', says: 'plan.arrives' },
   { mark: 'removed', ink: 'bg-(--data-series-4)', says: 'plan.deleted' },
   { mark: 'added', ink: 'bg-(--data-series-8)', says: 'plan.added' },
 ] as const
@@ -73,6 +74,7 @@ function ChangePlan({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
+  const { locale } = useLocale()
   const { status, changes, id, outcome } = change
   const { revertedBy, unconfirmed, conflicts } = decisionOf(change)
   const unlike = useMemo(() => new Set(unlikeOthers(change)), [change])
@@ -130,13 +132,18 @@ function ChangePlan({
     const stays = (guid: string): boolean => goesNowhere || elements?.get(sameElement(guid))?.ticked === false
     return { ...plan, shapes: onlyWhereItStays(plan.shapes, stays) }
   }, [elements, plan, revertedBy, status])
-  const marks = new Set(drawn.shapes.map((shape) => (shape.role === 'left' ? 'left' : toneOf(shape))))
+  const marks = new Set<PlanTone | 'left' | 'arrives' | null>(drawn.shapes.map((shape) => (shape.role === 'left' ? 'left' : toneOf(shape))))
+  if (marks.has('left') && marks.has('changes')) marks.add('arrives')
   const unlikeWords = useMemo(() => {
     const count = unlike.size
     const told = unlikeBy(change, [...unlike])
     switch (told.by) {
-      case 'value':
-        return t('plan.unlikeBy.value', { count, value: words.pair(told.value, null, told.field).before })
+      case 'values':
+        return t('plan.unlikeBy.values', {
+          count,
+          field: words.field(told.field),
+          values: new Intl.ListFormat(locale).format(told.values.map((value) => words.pair(value, null, told.field).before)),
+        })
       case 'field':
         return t('plan.unlikeBy.field', { count, field: words.field(told.field) })
       case 'name':
@@ -144,7 +151,7 @@ function ChangePlan({
       default:
         return t(`plan.unlikeBy.${told.by}`, { count })
     }
-  }, [change, t, unlike, words])
+  }, [change, locale, t, unlike, words])
   const element = resting ? elements?.get(sameElement(resting)) : undefined
   const rest = (guid: string | null): void => {
     if (guid === resting) return

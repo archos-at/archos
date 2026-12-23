@@ -261,8 +261,8 @@ export const cad: typeof en.cad = {
     stays: '{count, plural, one {# bleibt} other {# bleiben}}',
     takeIn: 'Dazunehmen',
     unlikeBy: {
-      value: '{count, plural, one {# hat bisher {value}} other {# haben bisher {value}}}',
-      field: '{count, plural, one {# hatte bisher etwas anderes: {field}} other {# hatten bisher etwas anderes: {field}}}',
+      values: '{count, plural, one {# weicht ab, {field} bisher {values}} other {# weichen ab, {field} bisher {values}}}',
+      field: '{count, plural, one {# weicht bisher von den übrigen ab: {field}} other {# weichen bisher von den übrigen ab: {field}}}',
       thickness: '{count, plural, one {# ist bisher anders dick als die übrigen} other {# sind bisher anders dick als die übrigen}}',
       name: '{count, plural, one {# heißt anders: {example}} other {# heißen anders, etwa {example}}}',
       unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',
@@ -272,6 +272,7 @@ export const cad: typeof en.cad = {
     added: 'Neu',
     annotated: 'wird beschriftet',
     left: 'bisher',
+    arrives: 'neu',
     wall: {
       before: 'Aufbau bisher: {name}, {thickness}',
       after: 'Aufbau neu: {name}, {thickness}',

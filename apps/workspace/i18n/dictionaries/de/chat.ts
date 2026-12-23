@@ -758,6 +758,7 @@ export const chat: typeof en.chat = {
       notStored:
         'Konnte nicht als Vorschlag angelegt werden. Bitten Sie {productName}, die Änderung noch einmal vorzuschlagen.',
     },
+    textBeforeDecision: 'Das schrieb {productName} davor:',
     proposalReceipt: {
       prompt: 'Übernehmen?',
       accept: 'Übernehmen',
@@ -1256,7 +1257,7 @@ export const chat: typeof en.chat = {
         reads: { doing: 'Liest in Archicad: {what}', done: 'In Archicad gelesen: {what}', weighing: 'Wertet aus: {what}' },
         readsSelection: { doing: 'Liest Ihre Auswahl in Archicad', done: 'Auswahl in Archicad gelesen', weighing: 'Wertet Ihre Auswahl aus' },
         looksUp: { doing: 'Sucht im Modell die Eigenschaft „{property}“', done: 'Eigenschaft „{property}“ im Modell gesucht', weighing: 'Wertet „{property}“ aus' },
-        findsCommand: { doing: 'Sucht den Befehl in Archicad', done: 'Befehl in Archicad gesucht', weighing: 'Bereitet den Befehl vor' },
+        findsCommand: { doing: 'Sucht den Befehl in Archicad', done: 'Befehl in Archicad gesucht', weighing: 'Bereitet den nächsten Schritt in Archicad vor' },
         showedNothing: { doing: 'Nichts in Archicad hervorgehoben', done: 'Nichts in Archicad hervorgehoben' },
         clears: { doing: 'Hebt die Hervorhebung in Archicad auf', done: 'Hervorhebung in Archicad aufgehoben' },
         weighing: {

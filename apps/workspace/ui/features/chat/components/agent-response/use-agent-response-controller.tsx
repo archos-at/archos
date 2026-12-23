@@ -520,7 +520,7 @@ export function useAgentResponseController({
   )
 
   const standalone = { cards, arrivalPrefix, arriving: mountedLive, projectId, messageId: cardMessageId, decisionsMustPersist: readOnly }
-  const leadingCards = <LeadingCards {...standalone} />
+  const leadingCards = <LeadingCards {...standalone} hasText={body.trim() !== ''} />
 
   const lateBlocks = (
     <AnimatePresence initial={false}>

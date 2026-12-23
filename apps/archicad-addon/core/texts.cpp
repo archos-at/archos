@@ -18,9 +18,9 @@ const Texts english = {
     "A part of the installation is missing. Run the {productName} installer again.",
     "The connection to {productName} stopped several times. Open the palette again to retry.",
     "Connect Archicad",
-    "Connect Archicad to {organization} as {person}?",
-    "{productName} can then read the model open in this Archicad and change it on request. Only connect if you started this yourself.",
-    "Connect",
+    "Are you {person}, {organization}?",
+    "{productName} can then read the model open in this Archicad, and change it only when you ask for it. If this is not your name, do not connect.",
+    "Yes, Connect",
     "Do Not Connect",
 };
 
@@ -34,9 +34,9 @@ const Texts german = {
     "Ein Teil der Installation fehlt. Führen Sie das Installationsprogramm von {productName} erneut aus.",
     "Die Verbindung zu {productName} wurde mehrmals beendet. Öffnen Sie die Palette erneut, um es noch einmal zu versuchen.",
     "Archicad verbinden",
-    "Archicad als {person} mit {organization} verbinden?",
-    "{productName} kann dann das in diesem Archicad geöffnete Modell lesen und auf Anfrage ändern. Verbinden Sie nur, wenn Sie das selbst gestartet haben.",
-    "Verbinden",
+    "Sind Sie {person}, {organization}?",
+    "{productName} kann dann das Modell lesen, das hier in Archicad geöffnet ist, und es nur auf Ihren Wunsch ändern. Steht hier nicht Ihr Name, verbinden Sie nicht.",
+    "Ja, verbinden",
     "Nicht verbinden",
 };
 

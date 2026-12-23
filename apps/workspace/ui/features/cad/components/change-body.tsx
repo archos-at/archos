@@ -135,7 +135,7 @@ function ShowChange({
   return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} />
 }
 
-const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'
+export const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'
 
 function ChangeHeadline({
   change,
