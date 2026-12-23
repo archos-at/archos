@@ -82,10 +82,13 @@ const panes = [
     if (!stage || !range || !after || !handle) continue;
     const valueText = root.dataset.valueText ?? '';
 
-    const show = () => {
-      const position = Number(range.value);
+    const place = (position: number) => {
       after.style.clipPath = `inset(0 0 0 ${position}%)`;
       handle.style.left = `${position}%`;
+    };
+    const show = () => {
+      const position = Number(range.value);
+      place(position);
       range.setAttribute('aria-valuetext', valueText.replace('{position}', String(position)));
     };
     // A press anywhere on the drawing moves the divider there, and a drag carries it along:
@@ -104,8 +107,30 @@ const panes = [
     });
     range.addEventListener('input', show);
 
+    // On arrival the divider slides in from the edge once, which shows that it moves.
+    const SLIDE_MS = 1100;
+    const slideIn = () => {
+      let taken = false;
+      for (const taking of ['pointerdown', 'input']) range.addEventListener(taking, () => (taken = true), { once: true });
+      const [from, to, began] = [100, Number(range.value), performance.now()];
+      const step = (now: number) => {
+        if (taken) return;
+        const left = 1 - Math.min(1, (now - began) / SLIDE_MS);
+        place(to + (from - to) * left ** 4);
+        if (left > 0) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
     range.hidden = false;
     root.dataset.ready = '';
     show();
+    if (!matchMedia('(prefers-reduced-motion: no-preference)').matches || stage.getBoundingClientRect().top < innerHeight) continue;
+    place(100);
+    new IntersectionObserver((entries, observer) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      slideIn();
+    }, { threshold: 0.45 }).observe(stage);
   }
 </script>

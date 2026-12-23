@@ -6,19 +6,25 @@ const de = {
     title: 'KI für Architekturbüros.\nMit Ihrem Bürowissen.',
     text: '{name} ist das Company Brain Ihres Büros. Es arbeitet mit Ihren Projekten, Plänen und Entscheidungen, dort, wo Sie gerade sind.',
   },
+  landscape: {
+    label: 'Das Gedächtnis eines Büros als Landschaft aus Höhenlinien. Pläne, Modelle, Entscheidungen, Protokolle und E-Mails sind Erhebungen darin, die ineinander übergehen.',
+    places: ['Pläne', 'Modelle', 'Entscheidungen', 'Protokolle', 'E-Mails'],
+  },
   morning: {
     title: 'Ein Vormittag im Büro.',
     moments: [
-      { happens: 'Die Statik schickt einen neuen Plan.', answer: '{name} legt ihn neben den letzten und zeigt, was anders ist.' },
-      { happens: 'Jemand fragt, warum die Loggia so tief ist.', answer: 'Die Bauherrschaft wollte es so. Es steht im Protokoll vom 12. März.' },
-      { happens: 'Sie brauchen den Anschluss an die Fassade.', answer: 'Ihr Büro hat ihn schon einmal gelöst. Hier ist das Blatt.' },
-      { happens: 'Am Freitag wird eingereicht.', answer: 'Was nicht passt, ist im Plan markiert.' },
+      { happens: 'Die Statik schickt einen neuen Plan.', answer: '{name} legt ihn neben den letzten und zeigt, was anders ist.', drawing: ['Neuer Stand', 'Letzter Stand', 'Anders'] },
+      { happens: 'Jemand fragt, warum die Loggia so tief ist.', answer: 'Die Bauherrschaft wollte es so. Es steht im Protokoll vom 12. März.', drawing: ['Protokoll, 12. März'] },
+      { happens: 'Sie brauchen den Anschluss an die Fassade.', answer: 'Ihr Büro hat ihn schon einmal gelöst. Hier ist das Blatt.', drawing: ['Fassadenanschluss'] },
+      { happens: 'Am Freitag wird eingereicht.', answer: 'Was nicht passt, ist im Plan markiert.', drawing: ['Passt nicht'] },
     ],
     close: 'Gesucht hat an diesem Vormittag niemand.',
   },
   growth: {
     title: 'Mit jedem Projekt\nweiß Ihr Büro mehr.',
     text: 'Was einmal geklärt ist, bleibt geklärt. Wer neu ins Projekt kommt, fragt {name} und ist im Bild.',
+    first: 'Erstes Projekt',
+    latest: 'Heute',
   },
   meaning: {
     title: 'Was ist ein Company Brain?',
@@ -89,19 +95,25 @@ const en: typeof de = {
     title: 'AI for architecture firms.\nWith your knowledge.',
     text: '{name} is the company brain of your firm. It works with your projects, plans and decisions, wherever you are working.',
   },
+  landscape: {
+    label: 'The memory of a firm as a landscape of contour lines. Plans, models, decisions, minutes and emails are hills in it that run into each other.',
+    places: ['Plans', 'Models', 'Decisions', 'Minutes', 'Emails'],
+  },
   morning: {
     title: 'A morning at the office.',
     moments: [
-      { happens: 'The structural engineer sends a new plan.', answer: '{name} lays it next to the last one and shows what is different.' },
-      { happens: 'Someone asks why the loggia is so deep.', answer: 'The client wanted it that way. It is in the minutes of 12 March.' },
-      { happens: 'You need the junction with the facade.', answer: 'Your firm has solved it before. Here is the sheet.' },
-      { happens: 'The submission is due on Friday.', answer: 'What does not fit is marked on the plan.' },
+      { happens: 'The structural engineer sends a new plan.', answer: '{name} lays it next to the last one and shows what is different.', drawing: ['New revision', 'Last revision', 'Different'] },
+      { happens: 'Someone asks why the loggia is so deep.', answer: 'The client wanted it that way. It is in the minutes of 12 March.', drawing: ['Minutes, 12 March'] },
+      { happens: 'You need the junction with the facade.', answer: 'Your firm has solved it before. Here is the sheet.', drawing: ['Facade junction'] },
+      { happens: 'The submission is due on Friday.', answer: 'What does not fit is marked on the plan.', drawing: ['Does not fit'] },
     ],
     close: 'Nobody searched for anything that morning.',
   },
   growth: {
     title: 'With every project\nyour firm knows more.',
     text: 'What has been settled once stays settled. Anyone who joins the project asks {name} and is up to date.',
+    first: 'First project',
+    latest: 'Today',
   },
   meaning: {
     title: 'What is a company brain?',

@@ -8,6 +8,7 @@ import FeatureTiles from '../components/FeatureTiles.astro';
 import Gallery from '../components/Gallery.astro';
 import Hero from '../components/Hero.astro';
 import LogoRow from '../components/LogoRow.astro';
+import MemoryLandscape from '../components/MemoryLandscape.astro';
 import Quote from '../components/Quote.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TeamRow from '../components/TeamRow.astro';
@@ -16,6 +17,7 @@ import Timeline from '../components/Timeline.astro';
 import Video from '../components/Video.astro';
 import { navigation } from '../i18n/nav';
 import buildingModel from '../i18n/pages/building-model';
+import firms from '../i18n/pages/firms';
 import copy from '../i18n/pages/home';
 import { localePath, type Locale } from '../i18n/paths';
 import identity from '../lib/identity';
@@ -32,14 +34,14 @@ interface Props {
 const { locale } = Astro.props;
 const c = withName(copy[locale]);
 const { flow } = withName(buildingModel[locale]);
+const { landscape } = firms[locale];
 const nav = navigation(locale);
 const site = Astro.site ?? new URL(`https://${identity.domain}`);
 const product = softwareApplication(site, locale, c.meta.description, localePath('home', locale));
 
 const galleryImages = [productImages.searchDerivation, productImages.compareClearance, productImages.modelCheck];
 // The knowledge animation has German text baked into its frames and there is no English cut yet,
-// so only the German page plays it. Every product screenshot already appears on this page, and a
-// repeat reads as a fault, so the English section goes on to its next block without a visual.
+// so the English page shows the memory as the landscape of the company brain page instead.
 const showKnowledgeVideo = locale === 'de';
 // The photos show in their own colours and brightness: no filter. The text on them reaches its
 // contrast through the scrim behind the text (components.css, "Duo photo scrim").
@@ -82,16 +84,18 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 
   <Gallery locale={locale} items={galleryItems} label={c.gallery.label} id="funktionen" />
 
-  <section class="ui-container ui-section">
-    <SectionIntro size="display" align="center" title={c.knowledge.title} text={c.knowledge.text} />
-    {
-      showKnowledgeVideo && (
-        <div style="margin-top: var(--space-16);">
-          <Video locale={locale} name="knowledge" sources={knowledgeVideo.sources} poster={knowledgeVideo.poster.src} label={c.knowledge.videoLabel} />
-        </div>
-      )
-    }
-    <div style="margin-top: var(--space-16);">
+  <section class="ui-section">
+    <div class="ui-container">
+      <SectionIntro size="display" align="center" title={c.knowledge.title} text={c.knowledge.text} />
+    </div>
+    <div class:list={['home-knowledge', showKnowledgeVideo && 'ui-container']}>
+      {showKnowledgeVideo ? (
+        <Video locale={locale} name="knowledge" sources={knowledgeVideo.sources} poster={knowledgeVideo.poster.src} label={c.knowledge.videoLabel} />
+      ) : (
+        <MemoryLandscape label={landscape.label} places={landscape.places} />
+      )}
+    </div>
+    <div class="ui-container">
       <SectionIntro
         layout="split"
         size="subheading"
@@ -182,6 +186,7 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 </BaseLayout>
 
 <style>
+  .home-knowledge { margin-block: var(--space-16); }
   .home-frontier { display: grid; gap: var(--space-12); }
   .home-frontier > p { margin-block: 0; text-align: center; }
 </style>

@@ -68,7 +68,7 @@ const checks = [law, geometry, standard, decisions];
 
   <section class="ui-container ui-section">
     <SectionIntro layout="split" title={c.autonomy.title} text={c.autonomy.text} />
-    <ol class="model-levels">
+    <ol class="model-levels" data-reveal="draw">
       {c.autonomy.levels.map((level, i) => (
         <li style={`--level: ${i}`}>
           <h3 class="heading-3">{level.title}</h3>
@@ -131,11 +131,23 @@ const checks = [law, geometry, standard, decisions];
   .model-by strong { font-weight: inherit; color: var(--ink); }
 
   .model-levels { --rise: var(--space-12); list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .model-levels li { position: relative; margin-top: calc((3 - var(--level)) * var(--rise)); padding: var(--space-6) var(--space-6) 0; border-top: var(--stroke-strong) solid var(--ink); }
-  .model-levels li:not(:first-child)::before { content: ''; position: absolute; left: 0; top: calc(-1 * var(--stroke-strong)); height: calc(var(--rise) + var(--stroke-strong)); border-left: var(--stroke-strong) solid var(--ink); }
+  .model-levels li { position: relative; margin-top: calc((3 - var(--level)) * var(--rise)); padding: calc(var(--space-6) + var(--stroke-strong)) var(--space-6) 0; }
+  .model-levels li::after { content: ''; position: absolute; inset: 0 0 auto; height: var(--stroke-strong); background: var(--ink); }
+  .model-levels li:not(:first-child)::before { content: ''; position: absolute; left: 0; top: 0; width: var(--stroke-strong); height: calc(var(--rise) + var(--stroke-strong)); background: var(--ink); }
   .model-levels h3, .model-levels p { margin: 0; }
   .model-levels p { margin-top: var(--space-3); color: var(--ink-muted); }
   .model-levels p:last-child { color: var(--ink); }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .model-levels li { --turn: calc(var(--level) * 420ms); }
+    .model-levels li::before { transform-origin: 0 100%; animation: model-climb 140ms linear var(--turn) backwards; }
+    .model-levels li::after { transform-origin: 0 0; animation: model-walk 280ms linear calc(var(--turn) + 140ms) backwards; }
+    .model-levels li > * { animation: ui-arrive var(--duration-slow) var(--ease-settle) calc(var(--turn) + 200ms) backwards; }
+    .model-levels.is-pending *, .model-levels.is-pending li::before, .model-levels.is-pending li::after, .model-levels.is-instant *, .model-levels.is-instant li::before, .model-levels.is-instant li::after { animation: none; }
+    .model-levels.is-pending { opacity: 0; }
+  }
+  @keyframes model-climb { from { transform: scaleY(0); } }
+  @keyframes model-walk { from { transform: scaleX(0); } }
 
   .model-orders { list-style: none; margin: var(--space-12) 0 0; padding: 0; }
   .model-orders li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-4) var(--space-16); padding: var(--space-6) 0; border-top: var(--stroke-hairline) solid var(--line); }

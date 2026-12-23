@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode, TouchEvent } from 'react';
+import type { ReactNode } from 'react';
 import { joinClasses } from './join-classes';
 
 export interface GalleryItem {
@@ -21,34 +21,30 @@ export function Gallery({ items, label, id, className }: GalleryProps) {
   const n = items.length;
   const [cur, setCur] = useState(0);
   const track = useRef<HTMLDivElement>(null);
-  const touchStart = useRef<[number, number] | null>(null);
 
-  const go = (i: number) => setCur(((i % n) + n) % n);
+  function go(index: number) {
+    const el = track.current;
+    if (!el) return;
+    const slides = Array.from(el.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
+    const [first] = slides;
+    const slide = slides[(index + n) % n];
+    if (first && slide) el.scrollTo({ left: slide.offsetLeft - first.offsetLeft });
+  }
 
   useEffect(() => {
-    function place() {
-      const el = track.current;
-      if (!el) return;
-      const slides = Array.from(el.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
-      const [first, second] = slides;
-      if (!first) return;
-      const step = second ? second.offsetLeft - first.offsetLeft : 0;
-      el.style.transform = `translateX(${-cur * step}px)`;
-    }
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [cur, n]);
-
-  function handleTouchEnd(e: TouchEvent<HTMLDivElement>) {
-    const start = touchStart.current;
-    if (!start) return;
-    const end = e.changedTouches[0];
-    const dx = end.clientX - start[0];
-    const dy = end.clientY - start[1];
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(cur + (dx < 0 ? 1 : -1));
-    touchStart.current = null;
-  }
+    const el = track.current;
+    if (!el) return;
+    const slides = Array.from(el.children);
+    const inView = new IntersectionObserver(
+      (entries) => {
+        const shown = entries.find((entry) => entry.isIntersecting);
+        if (shown) setCur(slides.indexOf(shown.target));
+      },
+      { root: el, threshold: 0.6 },
+    );
+    slides.forEach((slide) => inView.observe(slide));
+    return () => inView.disconnect();
+  }, [n]);
 
   return (
     <section
@@ -57,15 +53,7 @@ export function Gallery({ items, label, id, className }: GalleryProps) {
       aria-roledescription="Karussell"
       aria-label={label}
     >
-      <div
-        className="ui-gallery-track"
-        ref={track}
-        onTouchStart={(e) => {
-          const touch = e.touches[0];
-          touchStart.current = [touch.clientX, touch.clientY];
-        }}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="ui-gallery-track" role="group" aria-label={label} tabIndex={0} ref={track}>
         {items.map((item, i) => (
           <div
             key={i}
@@ -73,7 +61,6 @@ export function Gallery({ items, label, id, className }: GalleryProps) {
             role="group"
             aria-roledescription="Folie"
             aria-label={`${i + 1} von ${n}`}
-            aria-hidden={i === cur ? undefined : 'true'}
           >
             {item.media ? <div className="ui-gallery-media">{item.media}</div> : null}
             <p className="ui-gallery-text heading-2">

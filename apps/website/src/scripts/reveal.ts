@@ -5,6 +5,7 @@ if (motion.matches && 'IntersectionObserver' in window) {
   const showAtOnce = (block: HTMLElement) => {
     block.classList.add('is-instant');
     block.classList.remove('is-pending');
+    if (block.dataset.reveal === 'draw') return;
     requestAnimationFrame(() => requestAnimationFrame(() => block.classList.remove('is-instant')));
   };
   const IMAGE_WAIT_MS = 400;

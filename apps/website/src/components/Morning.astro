@@ -1,0 +1,120 @@
+---
+import { HEIGHT, WIDTH } from '../lib/line-scenes';
+
+interface Moment {
+  happens: string;
+  answer: string;
+  drawing: string[];
+}
+
+interface Props {
+  title: string;
+  moments: Moment[];
+  close: string;
+}
+
+const { title, moments, close } = Astro.props;
+const PLACES: readonly (readonly { x: number; y: number; kind?: 'marked' | 'source' | 'sheet' }[])[] = [
+  [{ x: 52, y: 118 }, { x: 52, y: 408 }, { x: 604, y: 84, kind: 'marked' }],
+  [{ x: 590, y: 640, kind: 'source' }],
+  [{ x: 472, y: 262, kind: 'sheet' }],
+  [{ x: 610, y: 566, kind: 'marked' }],
+];
+---
+
+<div class="morning ui-container" data-morning>
+  <h2 class="heading-3 morning-title">{title}</h2>
+  <div class="morning-figure" aria-hidden="true">
+    <div class="morning-drawing" style={`--wide: ${WIDTH}; --high: ${HEIGHT}`}>
+      <canvas data-lines></canvas>
+      {moments.map(({ drawing }, i) => (
+        <div class="morning-labels small" data-labels>
+          {drawing.map((word, k) => {
+            const { x, y, kind } = PLACES[i][k];
+            return <span class:list={[kind && `is-${kind}`]} style={`left: ${(x / WIDTH) * 100}%; top: ${(y / HEIGHT) * 100}%`}>{word}</span>;
+          })}
+        </div>
+      ))}
+    </div>
+  </div>
+  <ol class="morning-steps heading-1">
+    {moments.map((moment) => (
+      <li data-step><p><span>{moment.happens}</span> {moment.answer}</p></li>
+    ))}
+  </ol>
+  <p class="morning-close heading-1" data-step>{close}</p>
+</div>
+
+<style>
+  .morning { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--space-16); }
+  .morning-title { grid-column: 1; margin: 0; color: var(--ink-muted); }
+  .morning-steps { grid-column: 1; list-style: none; margin: 0; padding: 0; }
+  .morning-steps p { margin: 0; text-wrap: pretty; }
+  .morning-steps span { color: var(--ink-muted); }
+  .morning-close { grid-column: 1; margin: 0; }
+  .morning [data-step] { display: grid; align-content: center; min-height: 88svh; }
+  .morning-figure { grid-area: 1 / 2 / span 3; position: sticky; top: var(--header-height); display: grid; place-items: center; height: calc(100svh - var(--header-height)); margin-top: calc(-1 * var(--space-24)); }
+  .morning-drawing { position: relative; width: min(100%, (100svh - var(--header-height) - var(--space-16)) * var(--wide) / var(--high)); aspect-ratio: var(--wide) / var(--high); }
+  .morning canvas { display: block; width: 100%; height: 100%; color: var(--ink); }
+  .morning-labels { position: absolute; inset: 0; opacity: 0; }
+  .morning-labels.is-shown { opacity: 1; }
+  .morning-labels span { position: absolute; padding: 0 var(--space-2); background: var(--surface); white-space: nowrap; transform: translateY(-50%); }
+  .morning-labels .is-marked { color: var(--markup); transform: translate(-50%, -50%); }
+  .morning-labels .is-sheet { background: none; transform: translate(-50%, -50%) skewY(9deg); }
+  .morning-labels .is-source { margin-top: var(--space-8); transform: translate(-50%, -50%); }
+  .morning-labels .is-source::before { content: ""; position: absolute; left: 50%; top: calc(-1 * var(--space-8) + 50%); width: 13px; height: 13px; border-radius: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+
+  @media (max-width: 1023px) {
+    .morning { grid-template-columns: minmax(0, 1fr); }
+    .morning-figure { grid-area: auto; z-index: 1; height: 44svh; margin: 0; background: var(--surface); }
+    .morning-drawing { width: min(100%, (44svh - var(--space-8)) * var(--wide) / var(--high)); }
+    .morning [data-step] { min-height: 62svh; }
+  }
+
+  @media (scripting: none) {
+    .morning-figure { display: none; }
+    .morning [data-step] { min-height: 0; margin-top: var(--space-12); }
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .morning-labels { transition: opacity var(--duration-tick) var(--ease-settle); }
+    .morning-labels.is-shown { transition: opacity var(--duration-base) var(--ease-settle) 900ms; }
+  }
+</style>
+
+<script>
+  import { lineMorph } from '../scripts/line-morph';
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const stacked = matchMedia('(max-width: 1023px)');
+
+  function setupMorning(root: HTMLElement) {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-lines]');
+    const lines = canvas && lineMorph(canvas);
+    if (!lines) return;
+    const steps = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+    const labels = [...root.querySelectorAll<HTMLElement>('[data-labels]')];
+    let shown = -1;
+
+    const show = (index: number) => {
+      if (index === shown) return;
+      lines.show(index, still.matches);
+      labels.forEach((label, i) => label.classList.toggle('is-shown', i === index));
+      shown = index;
+    };
+
+    let observer: IntersectionObserver | undefined;
+    const watch = () => {
+      observer?.disconnect();
+      observer = new IntersectionObserver((entries) => {
+        const reached = entries.filter((entry) => entry.isIntersecting).at(-1);
+        if (reached) show(steps.indexOf(reached.target as HTMLElement));
+      }, { rootMargin: stacked.matches ? '-78% 0px -21% 0px' : '-60% 0px -39% 0px' });
+      steps.forEach((step) => observer?.observe(step));
+    };
+    stacked.addEventListener('change', watch);
+    watch();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-morning]').forEach(setupMorning);
+</script>

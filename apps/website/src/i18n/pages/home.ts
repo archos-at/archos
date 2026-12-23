@@ -35,8 +35,8 @@ const de = {
     ],
   },
   frontier: {
-    title: 'Ein Modell ändern kann bald jede KI.\nWir bauen den\u00a0Weg,\nihr zu vertrauen.',
-    text: '{name} prüft nach jedem Schritt Baurecht, Geometrie und Ihren Bürostandard und korrigiert sich, bevor Sie die Änderung sehen.',
+    title: 'Jeder Änderung am Modell\nvertrauen können.',
+    text: 'Ein Modell ändern kann bald jede KI. {name} prüft nach jedem Schritt Baurecht, Geometrie und Ihren Bürostandard und korrigiert sich, bevor Sie die Änderung sehen.',
     link: 'Wie Vertrauen entsteht',
   },
   knowledge: {
@@ -172,8 +172,8 @@ const en: typeof de = {
     ],
   },
   frontier: {
-    title: 'Soon any AI can change a model.\nWe are building\nthe way to trust it.',
-    text: '{name} checks building law, geometry and your office standard after every step and corrects itself before you see the change.',
+    title: 'Trust every change\nto your model.',
+    text: 'Soon any AI can change a model. {name} checks building law, geometry and your office standard after every step and corrects itself before you see the change.',
     link: 'How trust is built',
   },
   knowledge: {
