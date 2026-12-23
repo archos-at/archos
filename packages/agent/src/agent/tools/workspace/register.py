@@ -37,7 +37,7 @@ from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
-from agent.turn.response import turn_answer_message_id
+from agent.turn.response import answer_a_tool_works_for
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
@@ -196,7 +196,7 @@ def _envelope() -> SignedEnvelope | None:
 
 def _answer_message_id() -> str | None:
     conversation_id = project_context.get_conversation_id_from_context()
-    return turn_answer_message_id(conversation_id) if conversation_id else None
+    return answer_a_tool_works_for(conversation_id) if conversation_id else None
 
 
 def sent_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -349,7 +349,7 @@ _IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[\x21-\x7e]{1,255}$")
 
 def idempotency_key() -> str | None:
     conversation_id = project_context.get_conversation_id_from_context()
-    answer_id = turn_answer_message_id(conversation_id) if conversation_id else None
+    answer_id = answer_a_tool_works_for(conversation_id) if conversation_id else None
     call_key = next_call_key()
     if not answer_id or not call_key:
         return None

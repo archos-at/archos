@@ -50,3 +50,6 @@ fixes:
     Undo in a page also gives back a title you changed.
   - >
     Lines and tables pasted into a page keep their shape.
+  - >
+    In a chat of your own the agent can look at the drawings and pages in Meine
+    Ablage. Before, it was told it may not.

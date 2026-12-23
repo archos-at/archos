@@ -131,9 +131,12 @@ def _envelope_headers() -> dict[str, str]:
 
 
 def _may_read(collection: str) -> bool:
+    """A person's own shelf takes the chat's permission; a call in no chat has it when it was signed for that shelf."""
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
     from agent.knowledge.restricted_collections import is_restricted_collection
     from agent.knowledge.restricted_use import current_restricted_use
     from agent.knowledge.scoping import get_collection_scope_from_context
+    from agent.knowledge.scoping import turn_scope_is_bound
 
     try:
         scope = get_collection_scope_from_context()
@@ -141,8 +144,12 @@ def _may_read(collection: str) -> bool:
         logger.warning("look: the turn's scope could not be read", exc_info=True)
         return False
     if is_restricted_collection(collection):
+        if scope is None or collection not in scope:
+            return False
         use = current_restricted_use()
-        return use is not None and use.allows(collection) and scope is not None and collection in scope
+        if use is None:
+            return is_personal_shelf_collection(collection) and not turn_scope_is_bound()
+        return use.allows(collection)
     return scope is None or collection in scope
 
 

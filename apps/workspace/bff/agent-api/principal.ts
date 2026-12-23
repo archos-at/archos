@@ -68,6 +68,8 @@ export interface AgentPrincipal {
   answerMessageId?: string | null
   decision?: ConversationDecision | null
   signedTurn?: SignedTurn | null
+  /** The shelves a call was signed for that the person’s own client made from outside, in no conversation. */
+  shelvesFromOutside?: readonly string[]
   sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
   runProposals?: ProposalBudget
@@ -291,6 +293,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       ...runProposalsOf(request, session),
       decision,
       signedTurn: signedTurnOf(request, decision),
+      ...(context.contextKind === 'external' && !context.conversationId ? { shelvesFromOutside: context.collectionScope } : {}),
     }
   } catch (error) {
     if (error instanceof ApiError) {
