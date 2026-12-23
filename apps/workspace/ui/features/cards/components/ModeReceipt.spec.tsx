@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeCadClient, SCENES } from '@/app/dev/_fixtures/cad'
 import { MODE_SCENES, modeProposalId, modeTransport } from '@/app/dev/_fixtures/work-mode'
 import { CadClientProvider } from '@/features/cad'
+import { useChatStore } from '@/features/chat/store'
 import { HtmlViewAskProvider } from '@/features/html-views/view-host'
 import { I18nProvider } from '@/i18n'
 import { workModeCopy } from '@/i18n/namespaces/work-mode'
@@ -13,7 +14,7 @@ import { ProposalTransportProvider, type ProposalTransport } from '../hooks/prop
 import { OperationProposalGroup } from './OperationProposalGroup'
 import { OperationProposalReceipt } from './operation-receipts'
 
-const asked = vi.fn(() => true)
+const asked = vi.fn()
 
 function draw(names: readonly string[], over: Partial<ProposalTransport> = {}, grouped = false) {
   const scenes = MODE_SCENES.filter(({ name }) => names.includes(name))
@@ -24,7 +25,7 @@ function draw(names: readonly string[], over: Partial<ProposalTransport> = {}, g
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
       <I18nProvider initialLocale="de" fixedLocale>
         <CadClientProvider value={fakeCadClient(SCENES.linked, scenes.flatMap(({ change }) => change ?? []))}>
-          <HtmlViewAskProvider value={asked}>
+          <HtmlViewAskProvider value={() => true}>
             <ProposalTransportProvider value={{ ...modeTransport(scenes), ...over }}>
               {grouped ? <OperationProposalGroup count={scenes.length}>{receipts}</OperationProposalGroup> : receipts}
             </ProposalTransportProvider>
@@ -95,6 +96,7 @@ describe('what was done without asking', () => {
   })
 
   it('says what differed when it took something back by itself, and offers to work it out again', async () => {
+    useChatStore.setState({ chatSendFn: asked })
     draw(['model-taken-back-by-itself'])
     expect((await line()).textContent).toContain('2 Werte ließen sich nicht bestätigen. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
     fireEvent.click(button('Neu ausrechnen') as HTMLElement)
