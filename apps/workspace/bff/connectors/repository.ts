@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { connectorAccounts, connectorIcons, connectors, type ConnectorAccountRow, type ConnectorRow, type NewConnectorRow } from '@/lib/db/schema/connectors'
 import type { ConnectorIcon } from './icon'
 import type { ConnectorAccountStatus } from './vocabulary'
-import { connectorIconPath } from './wire'
+import { connectorIconPath } from './icon-path'
 
 export interface Person {
   organizationId: string

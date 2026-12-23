@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
-import { connectorIconPath } from '@/lib/connectors/wire'
+import { connectorIconPath } from '@/lib/connectors/icon-path'
 import type { ActionVerb, StoredAction } from '@/lib/conversations/message-provenance'
 import { cn } from '@/lib/utils'
 import { isConnectorStep } from '../../lib/workspace-operations'

@@ -60,10 +60,6 @@ export const connectorToolViewSchema = z.object({
 })
 export type ConnectorToolView = z.infer<typeof connectorToolViewSchema>
 
-/** Where the app shows a connector's picture from. Without `version` it still loads, or answers 404 where there is none. */
-export const connectorIconPath = (id: string, version?: string): string =>
-  `/api/connectors/${id}/icon${version ? `?v=${version}` : ''}`
-
 export const connectorViewSchema = z.object({
   id: z.guid(),
   name: z.string(),
@@ -102,10 +98,6 @@ export const directoryIconQuery = z.object({
   id: z.string().min(1).max(200).describe('The service, by its `id` in the directory.'),
   v: z.string().max(64).optional().describe('The version of its picture, which never changes.'),
 })
-
-/** Where the app shows a listed service's picture from. Without `version` it was not looked for yet, or there is none. */
-export const directoryIconPath = (id: string, version?: string | null): string =>
-  `/api/connectors/directory/icon?${new URLSearchParams({ id, ...(version ? { v: version } : {}) })}`
 
 export const directoryEntrySchema = z.object({
   id: z.string().describe('Its name in the public registry, or its domain where the publisher did not prove to own it.'),
