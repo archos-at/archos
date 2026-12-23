@@ -6,7 +6,14 @@ from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow
 from cad_connector.instances import Instance
-from cad_connector.story_plans import named_zones, read_builds, read_plan, unless_it_fails, zones_behind
+from cad_connector.story_plans import (
+    named_zones,
+    read_builds,
+    read_plan,
+    unless_it_fails,
+    unlike_others,
+    zones_behind,
+)
 from cad_connector.wall_sections import section_after, section_of
 
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
@@ -62,7 +69,8 @@ async def pictures_of(
     drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations))
     composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
     found = {
-        "plan": drawn,
+        "plan": drawn and drawn.plan,
+        "unlike": drawn.unlike if drawn else unlike_others(plan.details, marked),
         "composites": composites or None,
         "outdatedZones": None if zones is None else named_zones(zones),
     }

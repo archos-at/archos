@@ -288,7 +288,7 @@ class SaysWhatItKnows(Wire):
 
 
 class ChangeRow(SaysWhatItKnows):
-    silent = frozenset({"before_status", "before_calculated", "after_status", "section", "kept"})
+    silent = frozenset({"before_status", "after_status", "section", "kept"})
 
     guid: str | None
     type: str | None
@@ -299,7 +299,6 @@ class ChangeRow(SaysWhatItKnows):
     before: Any = None
     after: Any = None
     before_status: ValueStatus | None = None
-    before_calculated: bool | None = None
     after_status: ValueStatus | None = None
     section: dict[str, dict[str, float]] | None = None
     kept: bool | None = None

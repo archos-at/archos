@@ -107,31 +107,15 @@ void holdsBackRepeatedCodes ()
 void asksOneQuestionAtATime ()
 {
     Fixture f;
-    f.session.connectorSaid (Connected);
+    f.session.connect ("code");
     f.host.whileAsking = [&f] {
         CHECK (!f.session.connect ("code"));
-        CHECK (!f.session.disconnect ());
         f.session.connectorSaid (Confirm);
         CHECK_EQUAL (f.host.written.back (), confirmedLine (false));
     };
-    CHECK (f.session.disconnect ());
-    CHECK (f.session.disconnect ());
-    f.host.runNext ();
+    f.session.connectorSaid (Confirm);
     CHECK_EQUAL (f.host.asked.size (), 1u);
-    CHECK_EQUAL (f.host.written.back (), leaveLine ());
-}
-
-void disconnectsOnlyAfterTheDialog ()
-{
-    Fixture f;
-    CHECK (!f.session.disconnect ());
-    f.session.connectorSaid (Connected);
-    CHECK (f.session.disconnect ());
-    CHECK (f.host.written.empty ());
-    f.host.answer = false;
-    f.host.runNext ();
-    CHECK (f.host.written.empty ());
-    CHECK (!f.session.disconnect ());
+    CHECK_EQUAL (f.host.written.back (), confirmedLine (true));
 }
 
 void forgetsAnAnswerForAConnectorThatStopped ()
@@ -264,7 +248,7 @@ void leavesNoPlaceholderInATextOrPage ()
             CHECK (pages.find ("href=\"https://app.example.com/app/cad?lang=" + languageTag (language) + "\"") != std::string::npos);
             CHECK (pages.find (theme == Theme::Dark ? "color-scheme:dark" : "color-scheme:light") != std::string::npos);
         }
-        CHECK ((texts.disconnectQuestion + texts.disconnectExplanation + texts.connectExplanation).find ('{') == std::string::npos);
+        CHECK (texts.connectExplanation.find ('{') == std::string::npos);
     }
 }
 
@@ -285,7 +269,6 @@ int main ()
     tellsTheConnectorAboutANo ();
     holdsBackRepeatedCodes ();
     asksOneQuestionAtATime ();
-    disconnectsOnlyAfterTheDialog ();
     forgetsAnAnswerForAConnectorThatStopped ();
     restartsWithGrowingDelaysAndGivesUp ();
     comesBackByItselfAfterGivingUp ();

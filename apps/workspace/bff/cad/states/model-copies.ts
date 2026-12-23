@@ -13,7 +13,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { requireCadConnector, requireCadProject } from '../connection-service'
 import type { OfficeModelView } from '../office-wire'
 import { documentOf } from './model-document'
-import { findModel, forgetStates, listModelsInProjects, setPaused } from './state-repository'
+import { findModel, forgetStates, listModels, setPaused } from './state-repository'
 import { maySee } from './state-views'
 
 export interface OfficeModels {
@@ -26,7 +26,7 @@ export async function listOfficeModels(session: AuthorizedSession): Promise<Offi
   requireCadConnector(session)
   const projects = await listProjectsInOrg(session.organizationId)
   const [all, open, on] = await Promise.all([
-    listModelsInProjects(session.organizationId, projects.map(({ id }) => id)),
+    listModels(session.organizationId, projects.map(({ id }) => id)),
     projectsHolding(session, projects),
     modelSharingOn(session.organizationId),
   ])

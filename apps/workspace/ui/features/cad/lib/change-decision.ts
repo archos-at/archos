@@ -5,7 +5,6 @@ import {
   type CadConflict,
 } from '@/lib/cad/wire'
 import type { Composites } from './composites'
-import { sameElement } from './plan-labels'
 import type { StoryPlan } from './plan-shapes'
 
 export type ChangeOnCard = CadChangeView
@@ -17,7 +16,7 @@ export interface ChangeDecision
     CadChangeView,
     'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed' | 'unrehearsed' | 'takeBack' | 'stays'
   > {
-  plans: readonly StoryPlan[]
+  plan: StoryPlan | null
   composites: Composites
   alsoChanged: CadChangeRow[]
   conflicts: CadConflict[]
@@ -41,7 +40,6 @@ function zonesOf({ outcome, outdatedZones }: ChangeOnCard): ChangeDecision['zone
 
 export function decisionOf(change: ChangeOnCard): ChangeDecision {
   const { outcome, picture, reason, leftOut, leftOutByPerson, revertible, revertedBy } = change
-  const plans = picture?.plans.length ? picture.plans : picture?.plan ? [picture.plan] : []
   const unconfirmed =
     outcome?.notConfirmed || outcome?.missed
       ? elementsIn([...(outcome.notConfirmed ?? []), ...(outcome.missed ?? [])])
@@ -57,7 +55,7 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
     unrehearsed: change.unrehearsed,
     takeBack: change.takeBack,
     stays: change.stays,
-    plans: plans.filter(({ shapes }) => shapes.length > 0),
+    plan: picture?.plan?.shapes.length ? picture.plan : null,
     composites: picture?.composites ?? {},
     alsoChanged: outcome?.alsoChanged ?? [],
     conflicts: outcome?.conflicts ?? [],
@@ -77,9 +75,7 @@ function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
 }
 
 export const replacesFormula = (row: CadChangeRow): boolean =>
-  row.beforeStatus
-    ? row.beforeStatus === 'calculated' && row.afterStatus === 'own'
-    : row.beforeCalculated === true
+  row.beforeStatus === 'calculated' && row.afterStatus === 'own'
 
 export type Closed = (typeof CAD_CLOSED_STATES)[number]
 
@@ -104,14 +100,8 @@ export function tickedOf(rows: readonly CadChangeRow[], without: ReadonlySet<str
 
 /** Elements of the proposal that look unlike the others. They are part of it like any other. */
 export function unlikeOthers(change: ChangeOnCard): string[] {
-  const odd = new Set(
-    decisionOf(change).plans.flatMap(({ shapes }) =>
-      shapes.flatMap(({ guid, role }) => (guid && role === 'odd' ? [sameElement(guid)] : []))
-    )
-  )
   const guids = new Set(change.changes.filter(canTakeOut).map((row) => row.guid))
-  const unlike = [...guids].filter((guid) => odd.has(sameElement(guid)))
-  return unlike.length === guids.size ? [] : unlike
+  return change.picture?.unlike?.filter((guid) => guids.has(guid)) ?? []
 }
 
 const RUNNING_NUMBER = /[\d\s._-]+/g
@@ -173,8 +163,8 @@ export function alsoChangedOf(change: ChangeOnCard): AlsoChanged {
   const hosted = change.changes.some(({ type }) => HOSTS.has(type))
   const follows = ({ type, action }: CadChangeRow): boolean =>
     (action === 'modify' || action === 'set') && (NOTES.has(type) || (hosted && OPENINGS.has(type)))
-  const changed = new Set(change.changes.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
-  const isOwn = ({ guid, field }: CadChangeRow): boolean => field !== null && guid !== null && changed.has(sameElement(guid))
+  const changed = new Set(change.changes.flatMap(({ guid }) => guid ?? []))
+  const isOwn = ({ guid, field }: CadChangeRow): boolean => field !== null && guid !== null && changed.has(guid)
   const { alsoChanged } = decisionOf(change)
   const others = alsoChanged.filter((row) => !isOwn(row))
   return {

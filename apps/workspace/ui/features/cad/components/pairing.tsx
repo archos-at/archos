@@ -16,15 +16,13 @@ import { StationPicture } from './station-picture'
 
 /** Inside the add-on: one press, then the CAD program itself asks the person. */
 export function HostPairing({
-  connected = false,
   asksByItself = false,
 }: {
-  connected?: boolean
   /** On this machine's very first visit the question comes without a press; a no is never asked again. */
   asksByItself?: boolean
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { waiting, problem, connect } = useHostPairing(connected)
+  const { waiting, problem, connect } = useHostPairing()
   const [code, setCode] = useState('')
   useEffect(() => {
     if (asksByItself && isFirstAsking()) void connect()

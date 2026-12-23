@@ -30,7 +30,7 @@ import {
   withoutFlagsBeside,
 } from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
-import { ChangePicture } from './change-picture'
+import { ChangePicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
 import { AppliedReport, BeforeApplying, ConflictList, ConflictNames, Measured } from './change-report'
 import { ChangeRows } from './change-table'
@@ -194,8 +194,8 @@ export function ChangeDetails({
 }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { id, projectId, status, changes, title, outcome } = change
-  const { leftOut, revertedBy, reason, conflicts, plans } = decisionOf(change)
-  const planned = isPictured(change) && plans.length > 0
+  const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
+  const planned = isPictured(change) && plan !== null
   const rows = useMemo(() => withoutFlagsBeside(changes), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
   const { along, also } = useMemo(() => {
@@ -289,16 +289,7 @@ function TakenOut({ selection }: { selection: ChangeSelection }): JSX.Element {
       <p role="status" className="text-muted-foreground tabular-nums">
         {t('change.takenOut', { count: selection.takenOut })}
       </p>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="px-2"
-        onClick={selection.restore}
-        data-attr="cad-change-take-all-in"
-      >
-        {t('change.takeAllIn')}
-      </Button>
+      <TakeAllIn selection={selection}>{t('change.takeAllIn')}</TakeAllIn>
     </div>
   )
 }
@@ -332,6 +323,11 @@ function Outcome({
   return null
 }
 
+const NEXT_STEPS = {
+  refused: { attr: 'cad-change-propose-again', label: 'change.proposeAgain', ask: 'change.proposeAgainAsk' },
+  unknown: { attr: 'cad-change-look-up', label: 'change.lookUp', ask: 'change.lookUpAsk' },
+} as const
+
 function NextStep({
   change,
   onAsk,
@@ -340,34 +336,19 @@ function NextStep({
   onAsk?: AskAgent
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  if (!onAsk) return null
-  if (change.status === 'refused') {
-    return (
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        data-attr="cad-change-propose-again"
-        onClick={() => onAsk(t('change.proposeAgainAsk', { title: change.title }))}
-      >
-        {t('change.proposeAgain')}
-      </Button>
-    )
-  }
-  if (change.status === 'unknown') {
-    return (
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        data-attr="cad-change-look-up"
-        onClick={() => onAsk(t('change.lookUpAsk', { title: change.title }))}
-      >
-        {t('change.lookUp')}
-      </Button>
-    )
-  }
-  return null
+  const { status, title } = change
+  if (!onAsk || (status !== 'refused' && status !== 'unknown')) return null
+  const { attr, label, ask } = NEXT_STEPS[status]
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      className="self-start"
+      data-attr={attr}
+      onClick={() => onAsk(t(ask, { title }))}
+    >
+      {t(label)}
+    </Button>
+  )
 }

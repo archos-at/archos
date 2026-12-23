@@ -24,13 +24,9 @@ export function firstView(plan: Plan, words?: StoryPlanProps['words']): StoryVie
 
 /** The story as a plan or in space, with one switch between the two. */
 export function StoryPicture({
-  view: chosen,
-  onView,
   action,
   ...picture
 }: StoryPlanProps & {
-  view?: StoryView | null
-  onView?: (view: StoryView) => void
   /** Beside the switch. */
   action?: ReactNode
 }): JSX.Element {
@@ -38,7 +34,7 @@ export function StoryPicture({
   const { plan } = picture
   const [own, setOwn] = useState<StoryView | null>(null)
   const rises = hasHeights(plan)
-  const view = rises ? (chosen ?? own ?? firstView(plan, picture.words)) : 'plan'
+  const view = rises ? (own ?? firstView(plan, picture.words)) : 'plan'
   const risen = useGlide(view === 'space' ? 1 : 0)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
   if (!rises)
@@ -61,7 +57,6 @@ export function StoryPicture({
         onValueChange={(next) => {
           if (next !== 'plan' && next !== 'space') return
           setOwn(next)
-          onView?.(next)
           risen.to(next === 'space' ? 1 : 0)
         }}
       >

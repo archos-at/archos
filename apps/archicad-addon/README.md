@@ -15,7 +15,7 @@ the installer puts beside it unmodified.
 | `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` and `macos/` implement it, `posix/` is the part of macOS that is also tested on Linux |
 | `palette/` | The only code that uses the Archicad API |
 | `installer/` | `windows/` is the Windows installer, one C#/WPF program on the .NET Framework every Windows 10 and 11 has; `macos/` holds the scripts and pages of the macOS package |
-| `addon.json` | Version, default workspace address, and the pinned DevKits and Tapir release |
+| `addon.json` | Version, default workspace address, and the pinned RapidJSON, DevKits and Tapir release |
 
 ## Build and test
 

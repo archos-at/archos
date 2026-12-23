@@ -35,7 +35,7 @@ export async function maySee(session: AuthorizedSession, model: CadModel): Promi
 export async function listSharedModels(session: AuthorizedSession, projectId: string): Promise<CadSharedModelView[]> {
   await requireCadProject(session, projectId, 'project:view')
   const [all, on, live] = await Promise.all([
-    listModels(session.organizationId, projectId),
+    listModels(session.organizationId, [projectId]),
     modelSharingOn(session.organizationId),
     listLiveModels(personOf(session), new Date()),
   ])
@@ -61,7 +61,7 @@ export async function listSharedModels(session: AuthorizedSession, projectId: st
 
 export async function listModelStates(session: AuthorizedSession, projectId: string, modelId: string): Promise<CadStateView[]> {
   await requireCadProject(session, projectId, 'project:view')
-  const model = (await listModels(session.organizationId, projectId)).find((one) => one.model.id === modelId)?.model
+  const model = await findModel({ organizationId: session.organizationId, projectId, modelId })
   if (!model || !(await maySee(session, model))) throw new NotFoundError('This project has no such model.')
   const states = await listStates({ organizationId: session.organizationId, projectId, modelId }, STATES_LISTED)
   const people = await resolvePeople(session.organizationId, states.map((state) => state.createdBy))

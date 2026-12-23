@@ -83,6 +83,16 @@ const Chosen = ({ change: chosen }: { change: ChangeOnCard }) => (
   <ChangeBody change={chosen} selection={useChangeSelection(chosen.id, chosen)} />
 )
 
+const ChosenWithDetails = ({ change: chosen }: { change: ChangeOnCard }) => {
+  const selection = useChangeSelection(chosen.id, chosen)
+  return (
+    <>
+      <ChangeBody change={chosen} selection={selection} />
+      <ChangeDetails change={chosen} selection={selection} />
+    </>
+  )
+}
+
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -134,7 +144,7 @@ describe('a change', () => {
     const own = client({ show: vi.fn(() => Promise.resolve({ shown: 0, notFound: 0 })) })
     const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
     const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
-    draw(<Opened change={change({ picture: { plan, plans: [plan], composites: {} } })} />, own)
+    draw(<Opened change={change({ picture: { plan, composites: {} } })} />, own)
     expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
     await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: '3d', zoom: true }))
@@ -147,11 +157,25 @@ describe('a change', () => {
       points: [[0, y], [4, y], [4, y + 0.4], [0, y + 0.4]] as [number, number][],
     })
     const plan = { story: 1, storyName: '1. OG', shapes: [wall('guid-1', 0), wall('guid-2', 5), wall('guid-3', 10)] }
-    draw(<Chosen change={change({ picture: { plan, plans: [plan], composites: {} } })} />)
+    draw(<Chosen change={change({ picture: { plan, composites: {} } })} />)
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="changes"]')).toHaveLength(3)
     fireEvent.click(screen.getAllByRole('checkbox', { name: /IW-2/ })[0])
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="stays"]')).toHaveLength(1)
     expect(screen.getAllByRole('checkbox', { name: /IW-2/ })[0].getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('draws what is new and what goes in a colour of its own, and says which it is', () => {
+    const wall = (guid: string | null) => ({ guid, type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const })
+    const drawn = (guid: string | null, action: CadChangeRow['action']) => {
+      const plan = { story: 1, storyName: '1. OG', shapes: [wall(guid)] }
+      const { container, unmount } = draw(<Chosen change={change({ changes: [{ ...rows(1)[0], guid, action }], picture: { plan, composites: {} } })} />)
+      const tones = [...container.querySelectorAll('[data-tone]')].map((one) => one.getAttribute('data-tone'))
+      const said = ['Neu', 'wird gelöscht'].filter((word) => screen.queryByText(word))
+      unmount()
+      return { tones: [...new Set(tones)], said }
+    }
+    expect(drawn(null, 'create')).toEqual({ tones: ['added'], said: ['Neu'] })
+    expect(drawn('guid-1', 'delete')).toEqual({ tones: ['removed'], said: ['wird gelöscht'] })
   })
 
   it('does not offer to show an element it has already deleted', () => {
@@ -248,6 +272,30 @@ describe('a change', () => {
     expect(onAsk.mock.calls[0][0]).toContain('Ändere dabei nichts')
   })
 
+  it('asks the agent for a new proposal once a change was refused', () => {
+    const onAsk = vi.fn()
+    const { container } = draw(<Opened change={change({ status: 'refused' })} onAsk={onAsk} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Neu ausrechnen' }))
+    expect(onAsk.mock.calls[0][0]).toContain('Trennwände auf EI 90')
+    expect(container.querySelector('[data-attr="cad-change-propose-again"]')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Nachsehen lassen' })).toBeNull()
+  })
+
+  it('takes every element in again with one press, in the picture and below it', () => {
+    const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
+    const proposal = change({ id: 'all-in', picture: { plan, composites: {} } })
+    draw(<ChosenWithDetails change={proposal} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    const element = () => screen.getByRole('checkbox', { name: /^IW-1\b/ })
+    for (const name of ['Dazunehmen', 'Alle wieder aufnehmen']) {
+      fireEvent.click(element())
+      expect(element()).toHaveAttribute('aria-checked', 'false')
+      fireEvent.click(screen.getByRole('button', { name }))
+      expect(element()).toHaveAttribute('aria-checked', 'true')
+    }
+  })
+
   it('says nothing was changed only when Archicad said so', () => {
     const refused = (changed: 'none' | 'unknown') =>
       change({ status: 'refused', outcome: { error: { code: 'refused', message: 'x', changed } } })
@@ -308,7 +356,7 @@ describe('the decision about a change', () => {
   })
 
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
-    const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
+    const calculated = rows(2).map((row) => ({ ...row, beforeStatus: 'calculated' as const, afterStatus: 'own' as const }))
     draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-zones-planned').textContent).toBe('1 Raum wird mit aktualisiert')
@@ -403,7 +451,6 @@ describe('the doorway', () => {
     window.CadHost = {
       getStatus: () => Promise.resolve(JSON.stringify({ type: 'status', state: 'connected' })),
       connect: () => Promise.resolve(null),
-      disconnect: () => Promise.resolve(null),
       openInBrowser: () => Promise.resolve(null),
     }
   })
@@ -490,7 +537,6 @@ describe('the first start in the CAD program', () => {
     window.CadHost = {
       getStatus: () => Promise.resolve(status),
       connect,
-      disconnect: () => Promise.resolve(null),
       openInBrowser: () => Promise.resolve(null),
     }
     const createCode = () => Promise.resolve({ code: 'c', expiresAt: '2026-12-22T10:00:00Z' })

@@ -22,11 +22,6 @@ const Texts english = {
     "{productName} can then read the model open in this Archicad and change it on request. Only connect if you started this yourself.",
     "Connect",
     "Do Not Connect",
-    "Disconnect Archicad",
-    "Disconnect Archicad from {productName}?",
-    "{productName} can then no longer read or change the model open in this Archicad.",
-    "Disconnect",
-    "Stay Connected",
 };
 
 const Texts german = {
@@ -43,11 +38,6 @@ const Texts german = {
     "{productName} kann dann das in diesem Archicad geöffnete Modell lesen und auf Anfrage ändern. Verbinden Sie nur, wenn Sie das selbst gestartet haben.",
     "Verbinden",
     "Nicht verbinden",
-    "Archicad trennen",
-    "Archicad von {productName} trennen?",
-    "{productName} kann dann das in diesem Archicad geöffnete Modell nicht mehr lesen oder ändern.",
-    "Trennen",
-    "Verbunden bleiben",
 };
 
 Texts withProductName (Texts texts)
@@ -55,7 +45,6 @@ Texts withProductName (Texts texts)
     std::string* const all[] = {
         &texts.loading, &texts.unreachableTitle, &texts.unreachableText, &texts.badAddressTitle, &texts.badAddressText,
         &texts.connectorMissing, &texts.connectorStopped, &texts.connectExplanation,
-        &texts.disconnectQuestion, &texts.disconnectExplanation,
     };
     for (std::string* const text : all) {
         *text = fillIn (*text, "{productName}", PRODUCT_NAME);

@@ -127,11 +127,6 @@ std::string confirmedLine (bool yes)
     return std::string ("{\"type\":\"confirmed\",\"yes\":") + (yes ? "true" : "false") + "}";
 }
 
-std::string leaveLine ()
-{
-    return "{\"type\":\"leave\"}";
-}
-
 std::string quitLine ()
 {
     return "{\"type\":\"quit\"}";

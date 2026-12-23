@@ -30,8 +30,8 @@ def outer_walls(office, story: int = 0) -> list:
     return [one for one in of_kind(office, "Wall", story) if one.details["begThickness"] > 0.2]
 
 
-def shapes(answer: dict, *roles: str) -> dict:
-    return {one["guid"]: one for one in answer["plan"]["shapes"] if one["role"] in roles}
+def shapes(answer: dict, role: str) -> dict:
+    return {one["guid"]: one for one in answer["plan"]["shapes"] if one["role"] == role}
 
 
 def rebuilt(*walls, name: str = AW38) -> dict:
@@ -49,12 +49,16 @@ def room_at(office, y: float, story: int):
     return zone
 
 
+def broken(archicad, given):
+    raise CommandError("Not now.")
+
+
 def test_a_preview_draws_its_elements_among_the_rest_of_their_story(open_office):
     walls = outer_walls(open_office)
     found = open_office.workspace.result("rehearse", rebuilt(*walls))
     story = next(one for one in STORIES if one.index == 0)
     assert (found["plan"]["story"], found["plan"]["storyName"], found["elements"]) == (0, story.name, 4)
-    assert shapes(found, "changed", "odd").keys() == {one.guid for one in walls}
+    assert shapes(found, "changed").keys() == {one.guid for one in walls}
     around = {one["type"] for one in shapes(found, "context").values()}
     assert around == {"Wall", "Door", "Window", "Zone", "Slab"}
     first = shapes(found, "changed")[walls[0].guid]
@@ -85,11 +89,27 @@ def test_a_room_without_a_name_goes_by_its_number():
     assert zone_name_or_number({"type": "Zone", "details": {}}) is None
 
 
-def test_a_wall_unlike_the_others_is_odd(open_office):
+@pytest.mark.parametrize("story", [0, 1])
+def test_a_wall_unlike_the_others_is_named_on_whichever_story_it_stands(open_office, story):
     walls = outer_walls(open_office)
-    thin = next(one for one in of_kind(open_office, "Wall") if one.details["begThickness"] < 0.2)
+    thin = next(one for one in of_kind(open_office, "Wall", story) if one.details["begThickness"] < 0.2)
     found = open_office.workspace.result("rehearse", rebuilt(*walls, thin))
-    assert shapes(found, "odd").keys() == {thin.guid}
+    assert found["unlike"] == [thin.guid]
+    assert (thin.guid in shapes(found, "changed")) == (story == 0)
+
+
+def test_the_walls_unlike_the_others_are_named_without_a_plan_too(open_office, monkeypatch):
+    monkeypatch.setitem(TAPIR, "GetElementTable", broken)
+    thin = next(one for one in of_kind(open_office, "Wall", -1) if one.details["begThickness"] < 0.2)
+    found = open_office.workspace.result("rehearse", rebuilt(*outer_walls(open_office, -1), thin))
+    assert "plan" not in found
+    assert found["unlike"] == [thin.guid]
+
+
+def test_a_wall_that_gets_another_property_is_not_unlike_for_that(open_office):
+    first, *others = outer_walls(open_office)
+    wanted = change(setting("EI 90", FIRE, first.guid), *(setting(AW38, COMPOSITE, one.guid) for one in others))
+    assert open_office.workspace.result("rehearse", wanted)["unlike"] == []
 
 
 def test_what_is_new_is_drawn_without_a_guid_and_a_copy_where_it_goes(open_office):
@@ -123,9 +143,6 @@ def test_the_second_preview_reads_the_story_no_more(open_office):
 
 
 def test_pictures_that_cannot_be_read_cost_only_the_pictures(open_office, monkeypatch):
-    def broken(archicad, given):
-        raise CommandError("Not now.")
-
     monkeypatch.setitem(TAPIR, "GetElementTable", broken)
     monkeypatch.setitem(OFFICIAL, "API.GetCompositeAttributes", lambda archicad, given: {"attributes": []})
     found = open_office.workspace.result("rehearse", rebuilt(outer_walls(open_office, -1)[0], name=COMPOSITES[3]))
@@ -178,9 +195,9 @@ def test_writing_over_a_formula_is_said_and_can_be_taken_back(open_office):
 
 def test_an_undo_that_names_the_calculated_text_gives_the_formula_back_instead_of_fixing_the_text(open_office):
     written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
-    assert written["beforeCalculated"] is True
+    assert written["beforeStatus"] == "calculated"
     undo = change({"guid": FIRST_DOOR, "property": NUMBER, "value": written["before"], "calculated": True})
-    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeCalculated"] is False
+    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeStatus"] == "own"
     found = applied(open_office, undo)["changes"][0]
     assert (found["after"], found["afterStatus"]) == (written["before"], "calculated")
 

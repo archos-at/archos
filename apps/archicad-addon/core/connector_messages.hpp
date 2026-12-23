@@ -38,7 +38,6 @@ std::string statusLine (const ConnectorStatus& status);
 bool isUsableCode (const std::string& code);
 std::string enrollLine (const std::string& code);
 std::string confirmedLine (bool yes);
-std::string leaveLine ();
 std::string quitLine ();
 
 }

@@ -1,5 +1,4 @@
-import { unlikeInChange } from '@/lib/cad/unlike'
-import type { CadChangeRow } from '@/lib/cad/wire'
+import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
 import type { Layout } from './columns'
@@ -91,12 +90,18 @@ function unrehearsedFacts(body: Row): string[] {
 
 const UNLIKE_NAMED = 12
 
-function unlikeFacts(rows: readonly Row[]): string[] {
-  const apart = unlikeInChange(rows as unknown as readonly CadChangeRow[])
+function unlikeFacts(rows: readonly Row[], picture: unknown): string[] {
+  const apart = isRecord(picture) && Array.isArray(picture.unlike) ? picture.unlike : []
   if (apart.length === 0) return []
-  const said = apart.slice(0, UNLIKE_NAMED).map(({ guid, elementId, composite, thickness }) => `${elementId ?? guid} (${composite ?? 'no composite'}${thickness === null ? '' : `, ${thickness} m`})`)
+  const said = apart.slice(0, UNLIKE_NAMED).map((guid) => {
+    const own = rows.filter((row) => row.guid === guid)
+    const built = own.find(({ field }) => field === COMPOSITE)
+    const thickness = own.map((row) => thicknessOn(row, 'before')).find((one) => typeof one === 'number')
+    const how = [...(built ? [String(built.before ?? 'no composite')] : []), ...(thickness === undefined ? [] : [`${thickness} m`])]
+    return `${String(own[0]?.elementId ?? guid)}${how.length > 0 ? ` (${how.join(', ')})` : ''}`
+  })
   const more = apart.length - said.length
-  return [`${apart.length} of the elements are built unlike the others and are part of the change: ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}. The card marks them, and the person can leave them out there`]
+  return [`${apart.length} of the elements differ from most others of their type in build or name and are part of the change: ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}. The card marks them, and the person can leave them out there`]
 }
 
 const replacesFormula = (row: Row): boolean => row.beforeStatus === 'calculated' && row.afterStatus === 'own'
@@ -187,7 +192,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...formulaFacts(rows),
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
-  ...unlikeFacts(rows),
+  ...unlikeFacts(rows, body.picture),
   ...wayBackFacts(body),
 ]
 

@@ -249,6 +249,8 @@ describe('small readings', () => {
     expect(problemOf(new ApiRequestError('x', 409, 'several_models'))).toBe('several_models')
     expect(problemOf(new ApiRequestError('x', 403, 'feature-disabled'))).toBe('denied')
     expect(problemOf(new TypeError('fetch failed'))).toBe('network')
+    for (const reason of ['drift', 'dismissed', 'not_last']) expect(problemOf(new ApiRequestError('x', 409, reason))).toBe(reason)
+    expect(problemOf(new ApiRequestError('x', 409, 'toString'))).toBe('unnamed')
   })
   it('suggests a project only when its name clearly fits the model', () => {
     const projects = ['Wohnbau Lindengasse', 'Volksschule Hietzing'].map((name) => ({

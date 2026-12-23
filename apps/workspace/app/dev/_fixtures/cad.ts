@@ -1,13 +1,11 @@
 import type { CadClient, ChangeOnCard } from '@/features/cad'
-import { ago, device, guid, ifcId, model, PROJECT_ID, sharedModel } from './cad-model'
+import { ago, device, guid, model, PROJECT_ID, sharedModel } from './cad-model'
 import { ROOMS_PLAN, WALL_SCENE } from './cad-plan'
 import { connection, unlinked, type CadScene } from './cad-scenes'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type {
   CadChangeRow,
   CadChangeState,
-  CadCheckRule,
-  CadCheckView,
 } from '@/lib/cad/wire'
 
 export { device, model, PROJECT_ID, sharedModel }
@@ -89,14 +87,6 @@ export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
 /** The answer whose highlight is the rooms of a story. */
 export const ROOMS_ANSWER = 'cad-rooms-a'
 
-const [WALL_PLAN] = WALL_SCENE.picture.plans
-const SHOWN_PLAN = {
-  ...WALL_PLAN,
-  shapes: WALL_PLAN.shapes.map((shape) =>
-    shape.role === 'odd' ? { ...shape, role: 'context' as const } : shape
-  ),
-}
-
 /** A change with its drawing. */
 export function drawn(
   scene: Pick<ChangeOnCard, 'title' | 'changes'> & Partial<ChangeOnCard>,
@@ -154,78 +144,6 @@ export const change = (
   ...over,
 })
 
-const finding = (
-  index: number,
-  reading: string,
-  name: string | null = `T-${String(index).padStart(3, '0')}`
-) => ({ globalId: ifcId(index), name, storeyName: index % 2 ? 'EG' : '1. OG', reading })
-
-const rule = (ruleId: string, over: Partial<CadCheckRule>): CadCheckRule => ({
-  ruleId,
-  source: 'OIB-RL 4',
-  clause: '2.9.1',
-  title: 'Lichte Durchgangsbreite von Türen',
-  threshold: 'mindestens 0,80 m',
-  hint: null,
-  passed: 12,
-  failed: 0,
-  undecidable: 0,
-  failures: [],
-  unknowns: [],
-  ...over,
-})
-
-export const check = (over: Partial<CadCheckView> = {}): CadCheckView => ({
-  cadProjectName: 'Lindengasse 12, Einreichung',
-  checkedAt: ago(38),
-  changedSince: false,
-  report: {
-    buildingClass: 4,
-    mainUse: 'Wohnen',
-    coverage: [{ type: 'Wall', inModel: 255, inFile: 255 }, { type: 'Door', inModel: 83, inFile: 83 }],
-    elementCount: 1284,
-    truncated: false,
-    rulesNotApplicable: 7,
-    rules: [
-      rule('door-width', {
-        failed: 9,
-        failures: Array.from({ length: 9 }, (_, index) => finding(index + 1, `0,7${index % 5} m`)),
-      }),
-      rule('wall-fire', {
-        source: 'OIB-RL 2',
-        clause: '3.1',
-        title: 'Feuerwiderstand von Trennwänden',
-        threshold: 'REI 60',
-        failed: 2,
-        failures: [finding(21, 'EI 30', 'IW-021'), finding(22, 'EI 30', null)],
-      }),
-      rule('stair', {
-        clause: '3.2.1',
-        title: 'Steigungsverhältnis der Haupttreppe',
-        threshold: 'höchstens 18 cm',
-        undecidable: 1,
-        passed: 0,
-        unknowns: [finding(31, 'keine Angabe', 'TR-01')],
-      }),
-      rule('height', {
-        source: 'OIB-RL 3',
-        clause: '11.2',
-        title: 'Raumhöhe von Aufenthaltsräumen',
-        threshold: 'mindestens 2,50 m',
-      }),
-      rule('ramp', {
-        clause: '2.1',
-        title: 'Neigung von Rampen',
-        threshold: 'höchstens 6 %',
-        passed: 0,
-        hint: 'Im Modell ist keine Rampe erfasst.',
-      }),
-    ],
-    missing: [{ path: 'Pset_StairCommon.RiserHeight', elements: 1 }],
-  },
-  ...over,
-})
-
 const forever = <T>(): Promise<T> => new Promise<T>(() => undefined)
 const soon = <T>(value: T, wait = 60): Promise<T> =>
   new Promise((resolve) => setTimeout(() => resolve(value), wait))
@@ -266,7 +184,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       return soon(shared, 300)
     },
     shown: (_project, answerId) =>
-      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: SHOWN_PLAN }),
+      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: WALL_SCENE.picture.plan }),
     show: (_project, { mode }) => {
       if (scene.show === 'failed') return refuse('unavailable')
       showing = mode !== 'clear'

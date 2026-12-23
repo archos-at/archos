@@ -23,11 +23,6 @@ struct Texts {
     std::string connectExplanation;
     std::string connectYes;
     std::string connectNo;
-    std::string disconnectTitle;
-    std::string disconnectQuestion;
-    std::string disconnectExplanation;
-    std::string disconnectYes;
-    std::string disconnectNo;
 };
 
 const Texts& textsIn (Language language);

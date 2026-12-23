@@ -33,6 +33,16 @@ else ()
     set (STRICT_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 endif ()
 
+include (FetchContent)
+string (JSON RAPIDJSON_COMMIT GET "${addonJson}" rapidjson commit)
+string (JSON RAPIDJSON_SHA256 GET "${addonJson}" rapidjson sha256)
+FetchContent_Declare (rapidjson
+    URL https://github.com/Tencent/rapidjson/archive/${RAPIDJSON_COMMIT}.tar.gz
+    URL_HASH SHA256=${RAPIDJSON_SHA256}
+    SOURCE_SUBDIR include
+)
+FetchContent_MakeAvailable (rapidjson)
+
 add_library (core STATIC
     core/connector_messages.cpp
     core/connector_session.cpp
@@ -46,6 +56,7 @@ add_library (core STATIC
     core/workspace_address.cpp
 )
 target_include_directories (core PUBLIC core)
+target_include_directories (core SYSTEM PRIVATE ${rapidjson_SOURCE_DIR}/include)
 target_compile_options (core PRIVATE ${STRICT_WARNINGS})
 target_compile_definitions (core PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"" "GERMAN_EDITIONS=\"${GERMAN_EDITIONS}\"")
 

@@ -43,7 +43,6 @@ public:
     void connectorExited ();
 
     bool connect (const std::string& code);
-    bool disconnect ();
     void projectShown (const std::string& path);
     std::string status () const;
 
@@ -68,7 +67,6 @@ private:
     bool canAsk () const;
     bool askPerson (const Question& question);
     void askToConnect (const std::string& personName, const std::string& organizationName);
-    void askToDisconnect ();
 };
 
 }

@@ -219,7 +219,6 @@ export const cad: typeof en.cad = {
   },
   plan: {
     label: 'Grundriss {story}',
-    stories: 'Geschosse',
     closer: 'Vergrößern',
     whole: 'Ganzes Geschoss',
     view: 'Ansicht',
@@ -237,7 +236,6 @@ export const cad: typeof en.cad = {
     },
     leaveOut: 'Diese auslassen',
     deleted: 'wird gelöscht',
-    demolished: 'Abbruch',
     added: 'Neu',
     wall: {
       before: 'Aufbau bisher: {name}, {thickness}',

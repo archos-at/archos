@@ -54,38 +54,10 @@ export async function findModel(place: ModelPlace): Promise<CadModel | null> {
 export interface ProjectModel {
   model: CadModel
   newest: Pick<CadState, 'contentHash' | 'createdAt' | 'createdBy' | 'message' | 'versionId'> | null
-}
-
-export async function listModels(organizationId: string, projectId: string): Promise<ProjectModel[]> {
-  return withTenant({ organizationId }, async () => {
-    const newest = getDb()
-      .selectDistinctOn([cadStates.modelId], {
-        modelId: cadStates.modelId,
-        contentHash: cadStates.contentHash,
-        createdAt: cadStates.createdAt,
-        createdBy: cadStates.createdBy,
-        message: cadStates.message,
-        versionId: cadStates.versionId,
-      })
-      .from(cadStates)
-      .where(and(inProject(cadStates, { organizationId, projectId }), isNotNull(cadStates.versionId)))
-      .orderBy(cadStates.modelId, desc(cadStates.createdAt))
-      .as('newest')
-    const rows = await getDb()
-      .select({ model: cadModels, newest: { contentHash: newest.contentHash, createdAt: newest.createdAt, createdBy: newest.createdBy, message: newest.message, versionId: newest.versionId } })
-      .from(cadModels)
-      .leftJoin(newest, eq(newest.modelId, cadModels.id))
-      .where(inProject(cadModels, { organizationId, projectId }))
-      .orderBy(cadModels.name, cadModels.id)
-    return rows.map(({ model, newest: state }) => ({ model, newest: state?.contentHash ? (state as ProjectModel['newest']) : null }))
-  })
-}
-
-export interface OfficeModel extends ProjectModel {
   copies: number
 }
 
-export async function listModelsInProjects(organizationId: string, projectIds: readonly string[]): Promise<OfficeModel[]> {
+export async function listModels(organizationId: string, projectIds: readonly string[]): Promise<ProjectModel[]> {
   if (projectIds.length === 0) return []
   return withTenant({ organizationId }, async () => {
     const landed = and(eq(cadStates.organizationId, organizationId), inArray(cadStates.projectId, [...projectIds]), isNotNull(cadStates.versionId))

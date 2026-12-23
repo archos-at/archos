@@ -110,7 +110,7 @@ function SwitchOffice({ to, size }: { to: SwitchableOrganization; size: 'default
 
 function ConnectHere({ size }: { size: 'default' | 'sm' }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const { waiting, connect } = useHostPairing(false)
+  const { waiting, connect } = useHostPairing()
   return (
     <BusyButton
       type="button"
