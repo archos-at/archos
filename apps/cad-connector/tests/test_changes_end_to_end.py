@@ -21,7 +21,7 @@ def test_a_rehearsal_shows_the_change_and_writes_nothing(open_office):
     before = open_office.archicad.elements
     found = open_office.workspace.result("rehearse", change(setting(), setting(90, ANGLE)))
     door = {"guid": FIRST_DOOR, "type": "Door", "elementId": "T-21", "story": 0}
-    value = {"before": None, "after": RATED, "beforeStatus": "default", "afterStatus": "own"}
+    value = {"before": None, "after": RATED, "beforeStatus": "default", "afterStatus": "own", "part": "Tür 29"}
     assert found["changes"] == [{**door, "action": "set", "field": FIRE, **value}]
     assert found["unchanged"] == 1
     assert re.fullmatch("[0-9a-f]{64}", found["basis"])

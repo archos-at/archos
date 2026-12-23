@@ -9,6 +9,8 @@ const MAX_OUTLINES = 8
 const MAX_UNLIKE = 5000
 const MAX_FIELDS = 200
 const MAX_CARRIED = 10
+const MAX_IDENTIFIED = 5000
+const MAX_IDENTITY_VALUES = 20
 
 const metres = z.number().finite()
 const outline = z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly()
@@ -61,6 +63,24 @@ export type CadFields = z.infer<typeof cadFieldsSchema>
 const cadCarriedSchema = z.array(z.object({ type: z.string().max(100), count: z.number().int().positive() })).max(MAX_CARRIED)
 export type CadCarried = z.infer<typeof cadCarriedSchema>
 
+const cadIdentitiesSchema = z
+  .record(
+    z.string().max(36),
+    z
+      .record(z.string().max(300), z.string().max(400))
+      .refine((values) => Object.keys(values).length <= MAX_IDENTITY_VALUES, `At most ${MAX_IDENTITY_VALUES} values of one element`)
+  )
+  .refine((elements) => Object.keys(elements).length <= MAX_IDENTIFIED, `At most ${MAX_IDENTIFIED} elements`)
+export type CadIdentities = z.infer<typeof cadIdentitiesSchema>
+
+const cadValuesReadSchema = z
+  .object({ elements: z.number().int().nonnegative(), of: z.number().int().positive() })
+  .refine(({ elements, of }) => elements < of, 'Told only where fewer elements were read than the change reaches')
+export type CadValuesRead = z.infer<typeof cadValuesReadSchema>
+
+export const valuesReadOf = (picture: unknown): CadValuesRead | undefined =>
+  cadValuesReadSchema.safeParse(typeof picture === 'object' && picture !== null ? (picture as { valuesRead?: unknown }).valuesRead : undefined).data
+
 export interface CadPicture {
   plan: CadPlan | null
   /** The wall, slab and roof builds the rows name, by that name. */
@@ -69,21 +89,44 @@ export interface CadPicture {
   /** What the CAD program itself calls the properties the change writes, and what it measures them in. */
   fields?: CadFields
   carried?: CadCarried
+  identities?: CadIdentities
+  valuesRead?: CadValuesRead
 }
 
 const unlikeSchema = z.array(z.string().max(36)).max(MAX_UNLIKE)
 
-export const saysMoreThanItsPlan = ({ composites, unlike, carried }: CadPicture): boolean =>
-  Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length)
+export interface ValuesOfProperty {
+  key: string
+  values: { value: string; elements: number }[]
+}
+
+export function valuesByProperty(identities: unknown): ValuesOfProperty[] {
+  const found = new Map<string, Map<string, number>>()
+  for (const values of Object.values(cadIdentitiesSchema.safeParse(identities).data ?? {})) {
+    for (const [key, value] of Object.entries(values)) {
+      const counts = found.get(key) ?? new Map<string, number>()
+      found.set(key, counts.set(value, (counts.get(value) ?? 0) + 1))
+    }
+  }
+  return [...found].map(([key, counts]) => ({
+    key,
+    values: [...counts].map(([value, elements]) => ({ value, elements })).sort((a, b) => b.elements - a.elements),
+  }))
+}
+
+export const saysMoreThanItsPlan = ({ composites, unlike, carried, identities, valuesRead }: CadPicture): boolean =>
+  Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length) || Object.keys(identities ?? {}).length > 0 || valuesRead !== undefined
 
 /** A drawing that cannot be read costs the drawing, never the answer it came with. */
-export function pictureOf({ plan, composites, unlike, fields, carried }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
+export function pictureOf({ plan, composites, unlike, fields, carried, identities, valuesRead }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
   const picture = {
     plan: cadPlanSchema.safeParse(plan).data ?? null,
     composites: cadCompositesSchema.safeParse(composites).data ?? {},
     unlike: unlikeSchema.safeParse(unlike).data,
     fields: cadFieldsSchema.safeParse(fields).data,
     carried: cadCarriedSchema.safeParse(carried).data,
+    identities: cadIdentitiesSchema.safeParse(identities).data,
+    valuesRead: cadValuesReadSchema.safeParse(valuesRead).data,
   }
   return picture.plan || picture.fields || saysMoreThanItsPlan(picture) ? picture : null
 }

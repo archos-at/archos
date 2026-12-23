@@ -129,8 +129,8 @@ export async function keepIcon(person: Person, { connector, icon }: Pick<Connect
   }
 }
 
-export async function storeTools(person: Person, connection: Connection, { tools, server }: ServerReading, outbound: Outbound): Promise<void> {
-  await saveTools(person, connection.connector.id, tools)
+export async function storeTools(person: Person, connection: Connection, { server, ...read }: ServerReading, outbound: Outbound): Promise<void> {
+  await saveTools(person, connection.connector.id, read)
   await keepIcon(person, connection, server, outbound)
 }
 

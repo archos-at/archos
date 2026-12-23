@@ -11,7 +11,6 @@ import {
   FiledCoverage,
   STATE_LINE,
   commonAction,
-  commonType,
   closedOf,
   problemOf,
   useCadChange,
@@ -110,8 +109,8 @@ function ChangeProposal({
   const applying = server.busy?.action === 'apply'
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
-  const elements = words.count(commonType(selection.kept.filter(({ kept }) => !kept)), selection.elements)
-  const action = commonAction(selection.kept)
+  const elements = words.counted(selection.counted, selection.elements)
+  const action = commonAction(selection.kept.filter((row) => !row.follows))
   return (
     <div ref={card} className={CARD_WIDTH}>
       <ProposalReceipt

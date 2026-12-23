@@ -19,6 +19,7 @@ from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones
 from cad_connector.take_back import GONE, prospect
 from cad_connector.undo_history import History, undo_name
+from cad_connector.values_after import reached_by, values_to_read
 from cad_connector.visible_story import StoryView, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Trail, Unrehearsed
 from cad_connector.zone_updates import Zones
@@ -84,14 +85,24 @@ async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Rema
         zones = await zones_left_behind(instance, plan, rehearsal.rows)
     instance.previews.keep(replace(rehearsal.seen, seconds=seconds, revision=revision, zones=zones))
     with phase("picture"):
-        pictures = await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones)
+        tried = rehearsal.tried
+        pictures = await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones, tried.values, tried.values_read)
     return replace(rehearsal, pictures=pictures, way_back=prospect(plan, title))
 
 
 async def _rehearsed(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Rehearsal:
+    with phase("values"):
+        reached = await reached_by(instance, _named_and_left_standing(plan), plan.drafts)
+        values = await values_to_read(instance, reached, plan.details)
     with phase("rehearsal"):
-        tried = await rehearse_steps(instance, plan, undo_name(title), remaining)
+        tried = await rehearse_steps(instance, plan, undo_name(title), remaining, values)
     return await _announced(instance, plan, tried)
+
+
+def _named_and_left_standing(plan: Plan) -> list[str]:
+    gone = {guid for step in plan.steps if step.action == "delete" for guid in step.touched()}
+    named = [*plan.drafts, *(one.guid for one in plan.changing)]
+    return [guid for guid in dict.fromkeys(named) if guid not in gone]
 
 
 async def _announced(instance: Instance, plan: Plan, tried: Tried) -> Rehearsal:

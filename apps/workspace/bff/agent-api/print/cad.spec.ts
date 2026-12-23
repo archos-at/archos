@@ -13,7 +13,7 @@ function said(layout: Printed | null): string {
   return layOut(
     {
       head: [...(layout.head ?? []), ...(layout.facts ?? [])],
-      sections: [...(layout.before ?? []), table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
+      sections: [...(layout.opening ?? []), table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
       notes: layout.notes,
     },
     { limit: 20_000, page: 1, again: () => null }
@@ -202,6 +202,29 @@ describe('the change print', () => {
     const text = said(cadRead({ commands: [{ name: 'elements_modify_doors', access: 'change', rehearsed: false, description: 'Modifies doors.' }, { name: 'elements_modify_walls', access: 'change', description: 'Modifies walls.' }] }))
     expect(text).toContain('elements_modify_doors | no | Modifies doors.')
     expect(text).toContain('Give its step a `note`')
+  })
+
+  it('prints what Archicad works out along with it apart from what was asked, with the library parts and what the elements are', () => {
+    const sill = { guid: GUID, type: 'Window', elementId: 'F-1', story: 1, action: 'set', field: 'WindowDoor_SillHeightFromAnchor', before: 0.6, after: 0.9, part: 'Fenster 25' }
+    const head = { ...sill, action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2,10', after: '2,40', follows: true }
+    const picture = {
+      plan: null,
+      composites: {},
+      fields: { WindowDoor_HeadHeightFromAnchor: { name: 'Sturzhöhe', measure: null }, Category_StructuralFunction: { name: 'Tragende Funktion', measure: null } },
+      identities: { [GUID]: { Category_StructuralFunction: 'Nicht tragend' } },
+    }
+    const change = { id: GUID, title: '1 Fenster', cadProjectName: 'Haus', status: 'previewed', changes: [sill, head], picture, outcome: null }
+    const layout = cadChange(change)
+    expect(layout?.rows).toEqual([sill])
+    const text = said(layout)
+    expect(text).toContain('What Archicad works out along with it (1): not asked, never counted, and never left out by itself')
+    expect(text).toContain('WindowDoor_HeadHeightFromAnchor "Sturzhöhe"')
+    expect(text).toContain('library parts of the elements: 1 × "Fenster 25"')
+    expect(text).toContain('Category_StructuralFunction "Tragende Funktion": "Nicht tragend" 1')
+    expect(said(cadChange({ ...change, changes: [sill], picture: null }))).not.toContain('works out along')
+    expect(text).not.toContain('values were read for')
+    const partly = said(cadChange({ ...change, picture: { ...picture, valuesRead: { elements: 80, of: 200 } } }))
+    expect(partly).toContain("Archicad's own values were read for 80 of 200 elements; what Archicad works out for the rest is not on the card")
   })
 
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {

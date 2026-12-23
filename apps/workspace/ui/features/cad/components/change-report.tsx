@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
+import { AlertTriangle, Calculator, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -21,7 +21,8 @@ import {
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { onlyAfter, readable, summarize, writtenFields, writtenRows } from '../lib/change-table'
+import { elementsIn } from '@/lib/cad/change-selection'
+import { askedRows, computedRows, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { withUnitsBeside } from '../lib/values'
 import { AppliedZones, ZonesLine } from './change-zones'
 
@@ -99,7 +100,7 @@ function NotDone({ missed }: { missed: readonly { guid: string | null; note?: st
 function useFollowedWords(followed: readonly CadChangeRow[]): string {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
-  const count = summarize(followed).elements
+  const count = elementsIn(followed)
   const elements = words.kinds(followed)
   if (followed.length === 0 || followed.some(({ field }) => field !== REVEAL)) return t('change.followed', { count, elements })
   const pairs = followed.map(({ before, after, field }) => words.pair(before, after, field))
@@ -121,12 +122,15 @@ export function BeforeApplying({
   const { locale } = useLocale()
   const { zones, takeBack, stays } = decisionOf(change)
   const words = useElementWords()
-  const formulas = rows.filter(replacesFormula).length
-  const written = writtenRows(readable(rows))
+  const asked = askedRows(rows)
+  const computed = computedRows(rows)
+  const valuesRead = change.picture?.valuesRead
+  const formulas = asked.filter(replacesFormula).length
+  const written = writtenRows(readable(asked))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
   const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
-  const surface = words.surfaces(writtenFields(rows)) ? onlyAfter(rows) : null
+  const surface = words.surfaces(writtenFields(asked)) ? onlyAfter(asked) : null
   return (
     <div className="flex flex-col gap-1.5 empty:hidden">
       {fields.length > 0 && (
@@ -139,6 +143,20 @@ export function BeforeApplying({
       {formulas > 0 && (
         <FactLine icon={AlertTriangle} tone="warning" testId="cad-replaces-formula">
           {t('change.replacesFormula', { count: formulas })}
+        </FactLine>
+      )}
+      {computed.length > 0 && (
+        <FactLine icon={Calculator} testId="cad-computed">
+          {t('change.computed', { fields: words.computed(computed) })}
+        </FactLine>
+      )}
+      {valuesRead && (
+        <FactLine icon={EyeOff} tone="warning" testId="cad-values-read">
+          {t('change.valuesRead', {
+            read: formatCount(valuesRead.elements, locale),
+            count: valuesRead.of,
+            shown: formatCount(valuesRead.of, locale),
+          })}
         </FactLine>
       )}
       {carried.length > 0 && (

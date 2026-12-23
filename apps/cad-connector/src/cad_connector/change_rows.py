@@ -13,7 +13,8 @@ from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
 from cad_connector.object_settings import WRITE, ObjectSettings
 from cad_connector.shown_fields import ShownFields, kinds_of
-from cad_connector.wire import CallFailed, ChangeRow, ElementRow
+from cad_connector.values_after import Computed, says_the_same
+from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow
 
 WOULD_CHANGE, WOULD_DELETE = "wouldChange", "wouldDelete"
 AUTOTEXT = re.compile(r"<[^<>\s][^<>]*>")
@@ -28,6 +29,7 @@ class AnnouncedRow:
     setting: Setting | None = None
     creation: Creation | None = None
     made: Made | None = None
+    computed: Computed | None = None
     places: tuple[Place, ...] = ()
     certain: Certainty = "wholly"
 
@@ -54,7 +56,41 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
         ),
         *_property_rows(plan),
     ]
-    return rows, gone
+    rows += _computed_rows(plan, tried, rows)
+    parts = {guid: name for guid, one in (plan.details | tried.values.details | gone).items() if (name := part_of(one))}
+    return [_with_part(one, parts) for one in rows], gone
+
+
+def _computed_rows(plan: Plan, tried: Tried, asked: Sequence[AnnouncedRow]) -> list[AnnouncedRow]:
+    told: dict[str, list[ChangeRow]] = {}
+    for one in asked:
+        told.setdefault(one.row.guid or "", []).append(one.row)
+    rows = [
+        AnnouncedRow(_computed_row(plan, tried, one), computed=one)
+        for one in tried.computed
+        if not any(_tells(row, one) for row in told.get(one.read.guid, ()))
+    ]
+    return rows[: max(0, CHANGE_ROWS - len(asked))]
+
+
+def _tells(row: ChangeRow, computed: Computed) -> bool:
+    return row.field == computed.read.prop.key or says_the_same(row.before, row.after, computed)
+
+
+def _computed_row(plan: Plan, tried: Tried, one: Computed) -> ChangeRow:
+    guid, reached = one.read.guid, tried.values.details
+    known = plan.elements.get(guid) or (row_of(guid, reached[guid]) if guid in reached else None)
+    return element_row(known, guid, "modify", field=one.read.prop.key, before=one.before, after=one.after, follows=True)
+
+
+def part_of(detail: Mapping[str, Any] | None) -> str | None:
+    part = ((detail or {}).get("details") or {}).get("libPart") or {}
+    return part.get("name") or None
+
+
+def _with_part(one: AnnouncedRow, parts: Mapping[str, str]) -> AnnouncedRow:
+    part = parts.get(one.row.guid or "")
+    return replace(one, row=one.row.model_copy(update={"part": part})) if part else one
 
 
 def _told(plan: Plan, shown: ShownFields, change: FieldChange, places: Sequence[Place]) -> ChangeRow:
@@ -210,6 +246,6 @@ def element_row(known: ElementRow | None, guid: str | None, action: str, **field
 def elements_in(rows: Sequence[AnnouncedRow]) -> dict[str | int, list[int]]:
     found: dict[str | int, list[int]] = {}
     for at, one in enumerate(rows):
-        if one.made is None:
+        if one.made is None and one.computed is None:
             found.setdefault(one.row.guid or at, []).append(at)
     return found

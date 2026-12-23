@@ -10,6 +10,7 @@ from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.step_references import at_path, referred_to, with_references
 from cad_connector.step_schema import REFERENCE
 from cad_connector.undo_history import EXECUTE, History
+from cad_connector.values_after import NOTHING_READ, Computed, ValuesAfter
 from cad_connector.wire import CallFailed
 
 SPARE_SECONDS = 2.0
@@ -58,6 +59,16 @@ class Tried:
     answers: dict[int, dict] = field(default_factory=dict)
     checked: dict[int, dict] = field(default_factory=dict)
     left_out: dict[int, str] = field(default_factory=dict)
+    values: ValuesAfter = NOTHING_READ
+    values_answer: dict | None = None
+
+    @property
+    def computed(self) -> list[Computed]:
+        return self.values.computed(self.values_answer)
+
+    @property
+    def values_read(self) -> dict[str, int] | None:
+        return self.values.told(self.values_answer is not None)
 
 
 @dataclass
@@ -77,14 +88,18 @@ class Ran:
         return next(said, None if step in self.answers else NOT_TRIED)
 
 
-async def rehearse_steps(instance: Instance, plan: Plan, title: str, remaining: Remaining) -> Tried:
+async def rehearse_steps(
+    instance: Instance, plan: Plan, title: str, remaining: Remaining, values: ValuesAfter = NOTHING_READ
+) -> Tried:
     tried = Tried()
     for step in plan.run:
         if why := _why_not(step, tried.left_out):
             tried.left_out[step.number] = why
     batch = [one for one in plan.run if one.number not in tried.left_out]
     if batch:
-        tried.answers, refusals = await _batch(instance, batch, title, remaining, dry=True)
+        last = values.command if values.reads else None
+        tried.answers, refusals, tried.values_answer = await _batch(instance, batch, title, remaining, True, last)
+        tried.values = values
         if refusals:
             first = refusals[0]
             before = [one for one in tried.left_out if one < first.step.number]
@@ -195,7 +210,7 @@ async def run_stage(
     with waiting_for_the_person(None):
         if stage[0].rehearsed:
             named = f"{name} ({ran.batches + 1})" if ran.batches else name
-            answers, refusals = await _batch(instance, stage, named, remaining, before=ran.answers)
+            answers, refusals, _ = await _batch(instance, stage, named, remaining, before=ran.answers)
             ran.batches += not refusals
             ran.answers |= {} if refusals else answers
             ran.refused += refusals
@@ -213,10 +228,12 @@ async def _batch(
     steps: Sequence[PlannedStep],
     name: str,
     remaining: Remaining,
-    before: Mapping[int, dict] = {},
     dry: bool = False,
-) -> tuple[dict[int, dict], list[Refusal]]:
-    asked = {"commands": _together(steps, before), "undoName": name} | ({DRY_RUN: True} if dry else {})
+    last: dict | None = None,
+    before: Mapping[int, dict] = {},
+) -> tuple[dict[int, dict], list[Refusal], dict | None]:
+    commands = [*_together(steps, before), *([last] if last else [])]
+    asked = {"commands": commands, "undoName": name} | ({DRY_RUN: True} if dry else {})
     try:
         answer = dict((await instance.archicad.send(EXECUTE, asked, None, remaining())).content)
     except NoAnswer as error:
@@ -228,15 +245,20 @@ async def _batch(
     except CallFailed as error:
         if error.code == "archicad" and not dry:
             raise CallFailed("archicad", error.message, "unknown") from error
+        if last and error.code in ("archicad", "invalid"):
+            return await _batch(instance, steps, name, remaining, dry, None, before)
         raise
     results = {step.number: one["response"] for step, one in zip(steps, answer["results"], strict=False)}
+    read = answer["results"][len(steps)]["response"] if last and len(answer["results"]) > len(steps) else None
     if answer["success"]:
-        return results, []
+        return results, [], read
     failure = answer["failure"]
+    if last and failure.get("commandIndex", -1) >= len(steps):
+        return await _batch(instance, steps, name, remaining, dry, None, before)
     if not answer.get("rolledBack"):
         raise CallFailed("invalid", failure["message"])
     step = steps[failure["commandIndex"]]
-    return results, _refusals(step, results.pop(step.number, {})) or [Refusal(step, None, failure["message"])]
+    return results, _refusals(step, results.pop(step.number, {})) or [Refusal(step, None, failure["message"])], None
 
 
 def _together(steps: Sequence[PlannedStep], before: Mapping[int, dict]) -> list[dict]:

@@ -398,7 +398,19 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
     expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
-    expect(found).toEqual({ tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+    expect(found).toEqual({ instructions: [], tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+  })
+
+  it('hands the agent what the service says about its tools, only beside tools of that service', async () => {
+    service = outsideService({ instructions: 'Without a named place, make a private draft.' })
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const find = () => inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
+    expect((await find()).instructions).toEqual([{ connector: 'Files', text: 'Without a named place, make a private draft.' }])
+    const tools = (await as(asker, () => connectors.getConnector(asker, id))).tools.map(({ name }) => name)
+    await as(asker, () => connectors.changeToolSetting(asker, id, { tools, setting: 'blocked' }, REQUEST))
+    expect(await find()).toMatchObject({ instructions: [], tools: [] })
   })
 
   it('does not end the sign-in when the service is down', async () => {

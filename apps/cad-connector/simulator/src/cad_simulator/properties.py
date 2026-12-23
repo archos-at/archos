@@ -61,8 +61,16 @@ def _layer_name(element: "Element") -> str:
     return LAYERS[element.layer]
 
 
+def _above_project_zero(element: "Element") -> float:
+    from cad_simulator.building import STORIES
+
+    level = next(one.level for one in STORIES if one.index == element.story)
+    return round(level + element.details["sillHeight"], 9)
+
+
 POSITIONS = ("Außen", "Innen", "Nicht definiert")
 RENOVATION_STATES = ("Nicht definiert", "Bestand", "Abbruch", "Neubau")
+STRUCTURAL_FUNCTIONS = ("Tragendes Element", "Nicht tragendes Element", "Nicht definiert")
 OPENINGS = ("Door", "Window")
 ESCAPE_ROUTES = ("kein Fluchtweg", "erster Fluchtweg", "zweiter Fluchtweg")
 FEATURES = ("Türschließer", "Panikbeschlag", "Obertürschließer", "Glasausschnitt")
@@ -148,6 +156,46 @@ PROPERTIES = (
         applies_to=("Wall", "Slab", "Door", "Window"),
         options=POSITIONS,
         default="Nicht definiert",
+    ),
+    Property(
+        "Kategorie",
+        "Tragfunktion",
+        "singleEnum",
+        built_in="Category_StructuralFunction",
+        applies_to=("Wall", "Slab"),
+        options=STRUCTURAL_FUNCTIONS,
+        default="Nicht definiert",
+    ),
+    Property(
+        "Fenster/Tür",
+        "Brüstungshöhe",
+        "length",
+        built_in="WindowDoor_SillHeightFromAnchor",
+        applies_to=OPENINGS,
+        derive=lambda one: one.details["sillHeight"],
+    ),
+    Property(
+        "Öffnungen",
+        "Sturzhöhe",
+        "length",
+        applies_to=OPENINGS,
+        formula=lambda one: round(one.details["sillHeight"] + one.details["height"], 9),
+    ),
+    Property(
+        "Allgemeine Parameter",
+        "Höhenangabe zum Projekt-Nullpunkt",
+        "length",
+        built_in="General_ElevationToProjectZero",
+        applies_to=OPENINGS,
+        derive=_above_project_zero,
+    ),
+    Property(
+        "Positionierung",
+        "Höhenangabe zum Projekt-Nullpunkt",
+        "length",
+        built_in="Positioning_ElevationToProjectZero",
+        applies_to=OPENINGS,
+        derive=_above_project_zero,
     ),
     Property(
         "Kategorie",

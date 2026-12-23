@@ -257,7 +257,7 @@ export const cadChangeProposalSchema = changeFields.extend({
     .array(text(160))
     .max(3)
     .default([])
-    .describe('What the change runs into, breaks or leaves behind: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. Before you propose, look at what surrounds the elements: their heights against story and ceiling, what hangs on them or stands against them, which drawings and lists refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.'),
+    .describe('Your judgment of what the change runs into, breaks or leaves behind, which the card’s values cannot show: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. It already shows every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms that update with it; a caution never repeats or contradicts those. Before you propose, look at what stands against the elements and at the drawings and lists that refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.'),
   replaces: z
     .array(guid)
     .max(20)
@@ -294,6 +294,8 @@ export const cadChangeRowSchema = z.object({
   afterStatus: valueStatus.optional(),
   section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),
   kept: z.literal(true).optional(),
+  follows: z.literal(true).optional(),
+  part: z.string().max(300).optional(),
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
 
@@ -343,6 +345,8 @@ export const cadRehearsalSchema = z.object({
   unlike: z.unknown().optional(),
   fields: z.unknown().optional(),
   carried: z.unknown().optional(),
+  identities: z.unknown().optional(),
+  valuesRead: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000), note: z.string().max(300).nullable().optional() })

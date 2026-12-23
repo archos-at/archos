@@ -231,6 +231,14 @@ export const cad: typeof en.cad = {
     followedDepths:
       '{count, plural, one {{elements} sitzt jetzt anders tief in der Wand} other {{elements} sitzen jetzt anders tief in der Wand}}',
     followedHead: 'Mitgegangen',
+    computed: 'Archicad rechnet dazu: {fields}',
+    computedHead: 'Was Archicad dazu errechnet',
+    valuesRead:
+      '{count, plural, one {Archicads eigene Werte sind für {read} von # Element gelesen} other {Archicads eigene Werte sind für {read} von {shown} Elementen gelesen}}; was Archicad für die übrigen errechnet, fehlt hier.',
+    identity: '{name}: {values}',
+    valueCount: '{value} ({shown})',
+    ofPart: '{shown} × {name}',
+    partOfPart: '{part} von {shown} × {name}',
     takeBack: 'Zurücknehmen',
     takingBack: 'Wird zurückgenommen',
     takenBack: 'Zurückgenommen',

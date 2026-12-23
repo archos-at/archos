@@ -325,6 +325,23 @@ def all_properties(archicad: Archicad, given: dict) -> dict:
     return {"properties": [properties.describe(one) for one in PROPERTIES if not wanted or one.guid in wanted]}
 
 
+def property_ids_of_elements(archicad: Archicad, given: dict) -> dict:
+    """The properties each element has, built-in and the office's own, as Archicad's API.GetAllPropertyIdsOfElements."""
+    found = []
+    for guid in given_guids(given["elements"]):
+        if guid not in archicad.elements:
+            found.append(CommandError("The element does not exist in the project.").as_item())
+            continue
+        own = [one for one in PROPERTIES if one.read(archicad.elements[guid]) is not NOT_AVAILABLE]
+        ids = [{"propertyId": {"guid": one.guid}} for one in own if _of_type(one, given.get("propertyType"))]
+        found.append({"propertyIdsOfElement": {"elementId": {"guid": guid}, "propertyIds": ids}})
+    return {"propertyIdsOfElements": found}
+
+
+def _of_type(prop: Property, wanted: str | None) -> bool:
+    return wanted is None or (wanted == "BuiltIn") == (prop.built_in is not None)
+
+
 def property_names(archicad: Archicad, given: dict) -> dict:
     return {"properties": [_user_id(one) for one in PROPERTIES]}
 

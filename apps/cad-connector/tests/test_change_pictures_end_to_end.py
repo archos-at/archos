@@ -170,6 +170,7 @@ def test_a_preview_calls_its_fields_as_archicad_does_and_tells_what_they_measure
     assert found["fields"] == {
         opens: {"name": opens, "measure": "angle"},
         state: {"name": "Umbaustatus", "measure": None},
+        "Category_Position": {"name": "Position", "measure": None},
     }
 
 

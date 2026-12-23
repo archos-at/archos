@@ -9,7 +9,7 @@ from cad_connector.element_details import same
 from cad_connector.element_drafts import ElementDraft
 from cad_connector.hosted_openings import HOSTED, hosted_openings
 from cad_connector.instances import Instance
-from cad_connector.property_catalogue import UNITS
+from cad_connector.property_catalogue import UNITS, Property
 from cad_connector.story_plans import (
     named_zones,
     read_builds,
@@ -18,6 +18,7 @@ from cad_connector.story_plans import (
     unlike_others,
     zones_behind,
 )
+from cad_connector.values_after import NOTHING_READ, ValuesAfter
 from cad_connector.wall_sections import section_after, section_of
 
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
@@ -89,13 +90,14 @@ async def _carried(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow])
     return [{"type": kind, "count": count} for kind, count in counts.items() if count]
 
 
-def _named_fields(plan: Plan) -> dict[str, dict]:
+def _named_fields(plan: Plan, shown: Sequence[Property]) -> dict[str, dict]:
     """What Archicad calls the properties the change writes, and what it measures them in."""
     written = {one.prop.key: one.prop for one in plan.changing}
+    as_shown = {one.key: one for one in shown if one.key not in written}
     return {
-        key: {"name": key if one.custom else one.name, "measure": one.base_type if one.base_type in UNITS else None}
+        key: {"name": one.shown_name, "measure": one.base_type if one.base_type in UNITS else None}
         for key, one in written.items()
-    }
+    } | {key: {"name": one.shown_name, "measure": None} for key, one in as_shown.items()}
 
 
 def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
@@ -104,9 +106,17 @@ def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
 
 
 async def pictures_of(
-    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], zones: Mapping[str, dict] | None
+    instance: Instance,
+    plan: Plan,
+    rows: Sequence[AnnouncedRow],
+    zones: Mapping[str, dict] | None,
+    values: ValuesAfter = NOTHING_READ,
+    values_read: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
+    identities = values.identities(marked)
+    shown = [one.computed.read.prop for one in rows if one.computed]
+    shown += [one.prop for one in values.reads if one.prop.key in {key for own in identities.values() for key in own}]
     there = {
         guid: one.after | {name: one.before[name] for name in THICK if name in one.before}
         for guid, one in plan.drafts.items()
@@ -118,7 +128,9 @@ async def pictures_of(
         "plan": drawn and drawn.plan,
         "unlike": drawn.unlike if drawn else unlike_others(plan.details, marked),
         "composites": composites or None,
-        "fields": _named_fields(plan) or None,
+        "fields": _named_fields(plan, shown) or None,
+        "identities": identities or None,
+        "valuesRead": values_read,
         "carried": carried or None,
         "outdatedZones": None if zones is None else named_zones(zones),
     }

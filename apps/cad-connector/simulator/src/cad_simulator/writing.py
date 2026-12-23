@@ -37,7 +37,11 @@ WALL_STRUCTURES = (
 )
 WALL_FAVORITES = {"Innenwand 12": WallTool("Basic", BRICK, 0.12, 2.75)}
 ZONE_FIELDS = ("name", "numberStr", "categoryAttributeId", "height")
-IN_THE_DETAILS = {"Zone_ZoneName": "name", "Zone_ZoneNumber": "numberStr"}
+IN_THE_DETAILS = {
+    "Zone_ZoneName": "name",
+    "Zone_ZoneNumber": "numberStr",
+    "WindowDoor_SillHeightFromAnchor": "sillHeight",
+}
 
 
 def _attempt(change, archicad: Archicad, given: dict) -> dict:
@@ -55,17 +59,44 @@ def _item(create, archicad: Archicad, given: dict) -> dict:
 
 
 def set_property_values(archicad: Archicad, given: dict) -> dict:
+    if given.get("dryRun"):
+        return {
+            "dryRun": True,
+            "executionResults": [_attempt(_would_set, archicad, one) for one in given["elementPropertyValues"]],
+        }
     before = archicad.elements
     results = [_attempt(_set_value, archicad, one) for one in given["elementPropertyValues"]]
     archicad.undoable("SetPropertyValuesOfElementsCommand", before)
     return {"executionResults": results}
 
 
-def _set_value(archicad: Archicad, given: dict) -> dict:
+def _would_set(archicad: Archicad, given: dict) -> dict:
+    """Measured on Archicad 30, Tapir 3 (2026-12): `oldValue` is the value after the batch's earlier steps, as text."""
     element = archicad.element(given["elementId"]["guid"])
+    prop = _writable(element, given)
+    if given.get("valueStatus", "Value") != "Value":
+        return SUCCESS
+    try:
+        value = properties.parse_text(prop, given["propertyValue"]["value"])
+    except ValueError as error:
+        raise CommandError(f"Failed to set property value for element: {error}") from error
+    shown = {
+        "oldValue": properties.display_text(prop, prop.read(element)),
+        "newValue": properties.display_text(prop, value),
+    }
+    return {"success": True, "wouldChange": shown}
+
+
+def _writable(element: Element, given: dict) -> properties.Property:
     prop = property_for(given["propertyId"]["guid"])
     if not prop.editable or prop.read(element) is NOT_AVAILABLE:
         raise CommandError("Property value is read-only for element", READ_ONLY)
+    return prop
+
+
+def _set_value(archicad: Archicad, given: dict) -> dict:
+    element = archicad.element(given["elementId"]["guid"])
+    prop = _writable(element, given)
     if given.get("valueStatus", "Value") == "Default":
         archicad.put(element.without_value(prop.guid))
         return SUCCESS
