@@ -48,10 +48,12 @@ describe('what the office sends its IT', () => {
       `${'0a'.repeat(32)}\n  certutil -hashfile setup.exe SHA256`,
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
-      'Aktualisieren:',
+      `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
+      `Aktualisieren: Die jeweils neueste Datei liegt unter ${window.location.origin}/app/cad?install=1, nach Anmeldung mit einem Zugang des Büros. Dort laden`,
       'in Archicad\\remove.exe" /VERYSILENT',
       `die Verbindung dieses Rechners: ${window.location.origin}/app/organization/cad#office-computers`,
-      'unter „cad-connector“ zurückbleibt',
+      'die sich dort angemeldet hat:\n  Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
+      `nur ausgehende HTTPS-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || '443'}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
       `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
       expect(text()).toContain(answer)
@@ -64,6 +66,7 @@ describe('what the office sends its IT', () => {
     expect(text()).toContain('Die Windows-Datei ist noch nicht signiert')
     expect(text()).not.toContain('Die Mac-Datei ist noch nicht signiert')
     expect(text()).toContain('uninstall.sh')
+    expect(text()).toContain('Generische Anmeldeinformationen: „cad-connector“\n  Mac: Schlüsselbundverwaltung, Eintrag „cad-connector“')
   })
 
   it('shows what Windows asks and what to press, only while the file is not signed', () => {
