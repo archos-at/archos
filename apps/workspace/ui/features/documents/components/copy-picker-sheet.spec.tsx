@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CopyTargetList } from '@/lib/projects/document-copy-runs/types'
-import { CopyHereContext, CopyPickerSheet } from './copy-picker-sheet'
+import { CopyHereContext, CopyPickerSheet, type CopyHere } from './copy-picker-sheet'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -12,6 +12,7 @@ const TARGETS: CopyTargetList = {
   targets: [
     { scope: 'project', projectId: HERE, name: 'Schule' },
     { scope: 'project', projectId: OTHER, name: 'Kita' },
+    { scope: 'office_shelf', takes: 'pages' },
     { scope: 'personal' },
   ],
 }
@@ -38,14 +39,15 @@ function serve(): ReturnType<typeof vi.fn> {
   return fetchMock
 }
 
-function renderSheet(onPick = vi.fn(), mayCopyHere = true) {
+function renderSheet(onPick = vi.fn(), takes: CopyHere['takes'] = 'everything', pagesOnly = false) {
   render(
-    <CopyHereContext.Provider value={{ target: { scope: 'project', projectId: HERE }, mayCopyHere }}>
+    <CopyHereContext.Provider value={{ target: { scope: 'project', projectId: HERE }, takes }}>
       <CopyPickerSheet
         open
         onOpenChange={() => {}}
         title="Kopieren nach …"
         destinations={[{ folder: { id: 'site', parentId: null, name: 'Baustelle' }, label: 'Baustelle' }]}
+        pagesOnly={pagesOnly}
         onPick={onPick}
       />
     </CopyHereContext.Provider>
@@ -75,9 +77,18 @@ describe('CopyPickerSheet', () => {
     expect(screen.queryByRole('option', { name: 'Schule' })).toBeNull()
   })
 
+  it('offers the library that takes pages alone for a page, and only for a page', async () => {
+    serve()
+    renderSheet(vi.fn(), 'everything', true)
+    const trigger = await screen.findByTestId('copy-shelf-switcher')
+    await waitFor(() => expect(trigger).not.toBeDisabled())
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['This project', 'Kita', 'Office library', 'My files'])
+  })
+
   it('opens on the first other shelf for a reader who may not write this one, and never offers this one', async () => {
     serve()
-    renderSheet(vi.fn(), false)
+    renderSheet(vi.fn(), 'nothing')
     const list = await screen.findByTestId('folder-picker-list')
     await within(list).findByTestId('folder-picker-plans')
     expect(within(list).queryByTestId('folder-picker-site')).toBeNull()

@@ -886,6 +886,10 @@
                         "description": "The service that answered.",
                         "type": "string"
                       },
+                      "tool": {
+                        "description": "The tool of that service that ran, in its own words.",
+                        "type": "string"
+                      },
                       "cut": {
                         "description": "The service answered more than is kept here.",
                         "const": true
@@ -1284,6 +1288,10 @@
                         "description": "The service that answered.",
                         "type": "string"
                       },
+                      "tool": {
+                        "description": "The tool of that service that ran, in its own words.",
+                        "type": "string"
+                      },
                       "cut": {
                         "description": "The service answered more than is kept here.",
                         "const": true
@@ -1543,6 +1551,10 @@
                         "description": "The service that answered.",
                         "type": "string"
                       },
+                      "tool": {
+                        "description": "The tool of that service that ran, in its own words.",
+                        "type": "string"
+                      },
                       "cut": {
                         "description": "The service answered more than is kept here.",
                         "const": true
@@ -1787,6 +1799,10 @@
                       },
                       "from": {
                         "description": "The service that answered.",
+                        "type": "string"
+                      },
+                      "tool": {
+                        "description": "The tool of that service that ran, in its own words.",
                         "type": "string"
                       },
                       "cut": {
@@ -2058,6 +2074,10 @@
                         "description": "The service that answered.",
                         "type": "string"
                       },
+                      "tool": {
+                        "description": "The tool of that service that ran, in its own words.",
+                        "type": "string"
+                      },
                       "cut": {
                         "description": "The service answered more than is kept here.",
                         "const": true
@@ -2326,6 +2346,10 @@
                           },
                           "from": {
                             "description": "The service that answered.",
+                            "type": "string"
+                          },
+                          "tool": {
+                            "description": "The tool of that service that ran, in its own words.",
                             "type": "string"
                           },
                           "cut": {
@@ -2726,6 +2750,10 @@
                             "description": "The service that answered.",
                             "type": "string"
                           },
+                          "tool": {
+                            "description": "The tool of that service that ran, in its own words.",
+                            "type": "string"
+                          },
                           "cut": {
                             "description": "The service answered more than is kept here.",
                             "const": true
@@ -2985,6 +3013,10 @@
                             "description": "The service that answered.",
                             "type": "string"
                           },
+                          "tool": {
+                            "description": "The tool of that service that ran, in its own words.",
+                            "type": "string"
+                          },
                           "cut": {
                             "description": "The service answered more than is kept here.",
                             "const": true
@@ -3229,6 +3261,10 @@
                           },
                           "from": {
                             "description": "The service that answered.",
+                            "type": "string"
+                          },
+                          "tool": {
+                            "description": "The tool of that service that ran, in its own words.",
                             "type": "string"
                           },
                           "cut": {
@@ -3498,6 +3534,10 @@
                           },
                           "from": {
                             "description": "The service that answered.",
+                            "type": "string"
+                          },
+                          "tool": {
+                            "description": "The tool of that service that ran, in its own words.",
                             "type": "string"
                           },
                           "cut": {

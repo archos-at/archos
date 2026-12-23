@@ -28,7 +28,9 @@ AWAITED_KEY = "awaited"
 
 PERSON_ASKED_KEY = "person_asked"
 
-_BESIDE_THE_FACTS = ("hits", "plan", "settled", "awaited", "person_asked")
+LINKS_KEY = "links"
+
+_BESIDE_THE_FACTS = ("hits", "plan", "settled", "awaited", "person_asked", "links")
 
 EVIDENCE_MAX_CHARS = 12_000
 
@@ -63,6 +65,7 @@ class ToolFacts:
     collections: list[str] = field(default_factory=list)
     plan: dict[str, Any] | None = None
     settled: SettledRow | None = None
+    links: list[str] = field(default_factory=list)
 
 
 _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None)
@@ -102,6 +105,10 @@ def note_proposed(summary: str, proposal_id: str | None = None) -> str:
     return summary
 
 
+def note_links(urls: Iterable[str]) -> None:
+    noted_facts().links.extend(urls)
+
+
 def note_awaited(call: Awaited) -> None:
     noted_facts().awaited = call
 
@@ -121,7 +128,8 @@ def with_facts(artifact: Any, facts: ToolFacts) -> Any:
     settled = {SETTLED_KEY: asdict(facts.settled)} if facts.settled is not None else {}
     awaited = {AWAITED_KEY: asdict(facts.awaited)} if facts.awaited is not None else {}
     asked = {PERSON_ASKED_KEY: True} if facts.person_asked else {}
-    return {**carried, **cited, **settled, **awaited, **asked, FACTS_KEY: stated}
+    links = {LINKS_KEY: list(facts.links)} if facts.links else {}
+    return {**carried, **cited, **settled, **awaited, **asked, **links, FACTS_KEY: stated}
 
 
 def without_citations(artifact: Any) -> Any:
@@ -154,6 +162,11 @@ def awaited_call_of(message: Any) -> Awaited | None:
 
 def person_was_asked(message: Any) -> bool:
     return _beside_the_facts(message, PERSON_ASKED_KEY) is True
+
+
+def links_of(message: Any) -> list[str]:
+    stated = _beside_the_facts(message, LINKS_KEY)
+    return [url for url in stated if isinstance(url, str)] if isinstance(stated, list) else []
 
 
 def settled_row_of(message: Any) -> SettledRow | None:

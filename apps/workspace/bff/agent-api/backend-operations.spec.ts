@@ -520,6 +520,13 @@ describe('callBackendOperation', () => {
     }
   )
 
+  it('signs the shelf of the person’s own document it is to look at', async () => {
+    backendAnswers(200, { tool: 'look', result: 'page' })
+    const document = { collectionName: 'personal_org_1__user_1' }
+    await callBackendOperation('document-look', { document: PROJECT }, session, { kind: 'external', document })
+    expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: undefined, kind: 'external', document })
+  })
+
   it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {
     await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).not.toHaveBeenCalled()

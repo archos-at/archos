@@ -27,14 +27,16 @@ const ORG = { id: workosId('org', 'LOCALOFFICE'), name: 'Büro Testwerk' }
 const PLATFORM = { id: workosId('org', 'LOCALPLATFORM'), name: 'Platform' }
 const hasPlatform = process.env.LOCAL_STACK_PLATFORM_OFFICE === 'true'
 const USERS = {
-  anna: { id: workosId('user', 'LOCALANNA'), email: 'anna@testwerk.example', firstName: 'Anna', lastName: 'Erste' },
-  bert: { id: workosId('user', 'LOCALBERT'), email: 'bert@testwerk.example', firstName: 'Bert', lastName: 'Zweiter' },
+  anna: { id: workosId('user', 'LOCALANNA'), email: 'anna@testwerk.example', firstName: 'Anna', lastName: 'Erste', role: 'admin' },
+  bert: { id: workosId('user', 'LOCALBERT'), email: 'bert@testwerk.example', firstName: 'Bert', lastName: 'Zweiter', role: 'admin' },
+  clara: { id: workosId('user', 'LOCALCLARA'), email: 'clara@testwerk.example', firstName: 'Clara', lastName: 'Dritte', role: 'member' },
 }
 const ORG_PERMISSIONS = [
   'org:archiv:manage', 'org:audit:view', 'org:budgets:manage', 'org:compliance:manage', 'org:downloads:view',
   'org:design-systems:manage', 'org:members:manage', 'org:models:manage', 'org:office_shelf:manage', 'org:projects:administer',
   'org:projects:create', 'org:settings:manage', 'org:skills:manage',
 ]
+const ROLE_PERMISSIONS = { admin: ORG_PERMISSIONS, member: ['org:projects:create'] }
 const RESOURCE_PERMISSIONS = [
   'project:chat', 'project:documents:generate', 'project:documents:write', 'project:edit', 'project:manage',
   'project:members:manage', 'project:memory:write', 'project:skills:manage', 'project:view', 'folder:read', 'folder:write',
@@ -62,11 +64,13 @@ const userBody = (u) => ({
   object: 'user', id: u.id, email: u.email, email_verified: true, first_name: u.firstName, last_name: u.lastName,
   profile_picture_url: null, created_at: now(), updated_at: now(),
 })
-const membership = (userId) => ({
-  object: 'organization_membership', id: `om_${userId}`, user_id: userId, organization_id: ORG.id,
-  organization_name: ORG.name, status: 'active', role: { slug: 'admin' }, roles: [{ slug: 'admin' }],
-  created_at: now(), updated_at: now(),
-})
+const membership = (userId) => {
+  const slug = Object.values(USERS).find((u) => u.id === userId)?.role ?? 'admin'
+  return {
+    object: 'organization_membership', id: `om_${userId}`, user_id: userId, organization_id: ORG.id,
+    organization_name: ORG.name, status: 'active', role: { slug }, roles: [{ slug }], created_at: now(), updated_at: now(),
+  }
+}
 const organization = (org = ORG) => ({
   object: 'organization', id: org.id, name: org.name, domains: [], metadata: { home_country: 'at' }, external_id: null,
   created_at: now(), updated_at: now(),
@@ -121,7 +125,7 @@ function answer(method, url, publicKey, flags, sent) {
   if (/\/roles$/.test(p)) {
     return list([{
       object: 'role', id: 'role_member', slug: 'member', name: 'Member', description: '', type: 'EnvironmentRole',
-      permissions: ['org:projects:create'], created_at: now(), updated_at: now(),
+      permissions: ROLE_PERMISSIONS.member, created_at: now(), updated_at: now(),
     }, {
       object: 'role', id: 'role_admin', slug: 'admin', name: 'Admin', description: '', type: 'EnvironmentRole',
       permissions: ORG_PERMISSIONS, created_at: now(), updated_at: now(),
@@ -168,8 +172,8 @@ async function mint(name) {
   const jwk = await signingKey()
   const key = await jose.importJWK(jwk, 'RS256')
   const accessToken = await new jose.SignJWT({
-    sid: `session_${user.id}`, auth_time: Math.floor(Date.now() / 1000), org_id: ORG.id, organization_name: ORG.name, role: 'admin', roles: ['admin'],
-    permissions: ORG_PERMISSIONS, feature_flags: featureFlags(), entitlements: [],
+    sid: `session_${user.id}`, auth_time: Math.floor(Date.now() / 1000), org_id: ORG.id, organization_name: ORG.name, role: user.role, roles: [user.role],
+    permissions: ROLE_PERMISSIONS[user.role], feature_flags: featureFlags(), entitlements: [],
   })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
     .setSubject(user.id)

@@ -43,6 +43,7 @@ export const nav = {
     officeShelf: 'Office library',
     baseKnowledge: 'Standards & guidelines',
     search: 'Search',
+    connectors: 'My connectors',
     settings: 'Project settings',
     intake: 'Project brief',
     setup: 'Setup',
@@ -78,7 +79,6 @@ export const nav = {
   filesPlaces: 'Document places',
   projectTeam: 'Project team',
   backTo: 'Back to {label}',
-  backToPlace: 'Back to {place}',
   returnTargets: {
     project: 'the project',
     members: 'the project team',
@@ -133,7 +133,6 @@ export const nav = {
     authNotConfigured: 'Authentication not configured',
     profile: 'Profile',
     memory: 'My memory',
-    connectors: 'Connectors',
     organization: 'Organization',
     platform: 'Platform',
     switchOrganization: 'Switch organization',

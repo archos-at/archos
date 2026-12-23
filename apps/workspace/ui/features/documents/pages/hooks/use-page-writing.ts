@@ -12,6 +12,7 @@ import { changesOfPage, showChanges, type ShownChange } from '../lib/changed-blo
 import { pageClient } from '../lib/page-client'
 import { changesBetween, editsToTake } from '../lib/page-merge'
 import { FROM_OTHERS } from '../lib/edit-origin'
+import { pageOpened } from '../lib/open-pages'
 import { PageSaver, type SavingState } from '../lib/page-saver'
 import { PageText, pageContent, readPageSource } from '../lib/page-source'
 
@@ -57,6 +58,9 @@ function takeIntoEditor(editor: Editor, text: PageText, base: string, theirs: st
   editor.view.dispatch(tr.setMeta('addToHistory', false).setMeta(FROM_OTHERS, true))
 }
 
+/** What stood on the page before the agent wrote on it; null when it wrote the whole page, or nothing. */
+export const textBeforeAgent = ({ standing, baseMarkdown }: Pick<PageView, 'standing' | 'baseMarkdown'>): string | null => (standing === 'agent_edit' && baseMarkdown?.trim() ? baseMarkdown : null)
+
 function changesShown(editor: Editor, text: PageText, before: string): ShownChange[] {
   const source = readPageSource(before)
   const page = editor.schema.nodeFromJSON(pageContent(source))
@@ -79,7 +83,8 @@ export function usePageWriting(loaded: PageView): PageWriting {
     (page: PageView) => {
       const editor = editorRef.current
       if (!editor || editor.isDestroyed) return
-      const changes = page.standing === 'agent_edit' && page.baseMarkdown !== null ? changesShown(editor, text, page.baseMarkdown) : []
+      const before = textBeforeAgent(page)
+      const changes = before === null ? [] : changesShown(editor, text, before)
       editor.view.dispatch(showChanges(editor.state, changes))
     },
     [text]
@@ -167,6 +172,7 @@ export function usePageWriting(loaded: PageView): PageWriting {
 
   const changed = useCallback(() => saverRef.current?.changed(), [])
   const flush = useCallback(async () => void (await saverRef.current?.flush()), [])
+  useEffect(() => pageOpened(id, { flush, refresh }), [id, flush, refresh])
   const refused = saving === 'refused'
   return useMemo(
     () => ({ saving, standing, held, mayEdit: view.mayEdit && !refused, view, started, changed, flush, decide, refresh }),

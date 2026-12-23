@@ -23,7 +23,7 @@ export const GET = apiRoute(
           ? await listPersonalShelf(session, options, withNearestSpelling)
           : await listOfficeShelf(session, { ...options, includeStandards: includeStandards === 'true' }, withNearestSpelling)
     const officeShelf = shelf.kind === 'office_shelf' && isOfficeStandardsEnabled(session)
-    return { ...page, ...(since ? { since: since.day } : {}), documents: await toDocumentWireRows(session.organizationId, await withNewestRevision(session, shelf, documents), { officeShelf }) }
+    return { ...page, ...(since ? { since: since.day } : {}), documents: await toDocumentWireRows(session, await withNewestRevision(session, shelf, documents), { officeShelf }) }
   },
   {
     authz: {

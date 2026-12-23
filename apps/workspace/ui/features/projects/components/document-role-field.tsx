@@ -18,6 +18,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-policy'
+import { documentTitle } from '@/lib/documents/display-name'
 import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-screen'
 import { describeScreenedOut } from '@/lib/upload-screening/quarantine'
 import { nameStopMatchesOf } from '@/lib/upload-screening/name-stop'
@@ -53,10 +54,6 @@ interface DocumentRoleFieldProps {
     onDiscard: (bind: PendingRoleBind) => void
     track: (work: Promise<unknown>) => void
   }
-}
-
-function documentLabel(binding: { displayName?: string | null; filename: string }): string {
-  return binding.displayName?.trim() || binding.filename
 }
 
 export function DocumentRoleField({
@@ -97,7 +94,7 @@ export function DocumentRoleField({
         const known = documents.find((document) => document.id === documentId)
         deferred.onDefer(
           documentId,
-          filename ?? (known ? documentLabel({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
+          filename ?? (known ? documentTitle({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
         )
         await refresh({ afterWrite: true })
         return
@@ -115,7 +112,7 @@ export function DocumentRoleField({
           return
         }
         for (const previous of replaced) {
-          toast.info(tRole('replaced', { name: documentLabel(previous), role: definition.label }))
+          toast.info(tRole('replaced', { name: documentTitle(previous), role: definition.label }))
         }
         await refresh({ afterWrite: true })
       } finally {
@@ -299,7 +296,7 @@ export function DocumentRoleField({
             >
               <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
               <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{documentLabel(binding)}</span>
+              <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
               {binding.confidence === 'suggested' && (
                 <span className="text-muted-foreground shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px]">
                   {tRole('suggested')}
@@ -312,7 +309,7 @@ export function DocumentRoleField({
                 className="size-7 shrink-0"
                 disabled={busy}
                 onClick={() => run(unbind(binding.id))}
-                aria-label={tRole('unbindAria', { name: documentLabel(binding), role: definition.label })}
+                aria-label={tRole('unbindAria', { name: documentTitle(binding), role: definition.label })}
               >
                 <X className="size-3.5" aria-hidden />
               </Button>
@@ -353,7 +350,7 @@ export function DocumentRoleField({
             <SelectContent>
               {selectable.map((document) => (
                 <SelectItem key={document.id} value={document.id}>
-                  {documentLabel({
+                  {documentTitle({
                     displayName: document.displayName ?? null,
                     filename: document.filename,
                   })}

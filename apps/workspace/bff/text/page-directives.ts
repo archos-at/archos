@@ -5,6 +5,9 @@ export type CalloutTone = (typeof CALLOUT_TONES)[number]
 export const calloutTone = (tone: string | null | undefined): CalloutTone => CALLOUT_TONES.find((known) => known === tone) ?? 'note'
 
 export const TOGGLE_DIRECTIVE = 'details'
+export const TOGGLE_LEVELS = [1, 2, 3] as const
+export type ToggleLevel = (typeof TOGGLE_LEVELS)[number]
+export const toggleLevel = (level: unknown): ToggleLevel | null => TOGGLE_LEVELS.find((known) => String(known) === String(level)) ?? null
 
 export const COLUMNS_DIRECTIVE = 'columns'
 export const COLUMN_DIRECTIVE = 'column'
@@ -61,7 +64,8 @@ export function leafDirectiveText(line: string): LeafText | null {
   const label = written.trim()
   if (isCardDirective(name)) {
     const href = attributeIn(attributes, 'href')
-    return href ? { markers, text: `[${label || href}](${linkTarget(href)})` } : null
+    if (!href) return name === FILE_CARD_DIRECTIVE && label ? { markers, text: label } : null
+    return { markers, text: `[${label || href}](${linkTarget(href)})` }
   }
   if (name === CONTENTS_DIRECTIVE) return label ? null : { markers, text: '' }
   return label || attributeIn(attributes, 'project') ? { markers, text: label } : null

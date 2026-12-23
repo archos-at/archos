@@ -7,8 +7,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { documentShelf, shelfKey, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
-import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { requireShelfRead, requireShelfWrite, type ConcernsPagesOnly } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentCopyRunPayload } from '@/lib/jobs-queue/types'
 import { planFolderCopies, readableFolders, subtreeOf } from './folders'
@@ -69,13 +70,18 @@ interface CopyShelves {
   across: boolean
 }
 
-async function authorizeCopy(session: AuthorizedSession, { source, into, across }: CopyShelves, folderId: string | null): Promise<void> {
+async function authorizeCopy(
+  session: AuthorizedSession,
+  { source, into, across }: CopyShelves,
+  folderId: string | null,
+  pagesOnly: ConcernsPagesOnly
+): Promise<void> {
   if (!across) {
-    await requireShelfWrite(session, source)
+    await requireShelfWrite(session, source, pagesOnly)
     return
   }
   await requireShelfRead(session, source)
-  await requireShelfWrite(session, into)
+  await requireShelfWrite(session, into, pagesOnly)
   if (into.kind === 'project') await requireFolderWrite(session, into.projectId, [folderId])
   if (into.kind !== 'office_shelf') return
   const { isUnderStandards } = await import('@/lib/office-shelf/service')
@@ -172,7 +178,8 @@ export async function startDocumentCopyRun(session: AuthorizedSession, input: St
   const source = shelfOfSelection(session, [...docs, ...folders].map(documentShelf))
   const into = input.target ? shelfOfTarget(input.target, session.userId) : source
   const shelves = { source, into, across: shelfKey(into) !== shelfKey(source) }
-  await authorizeCopy(session, shelves, target)
+  const arriving = docs.map((doc) => ({ name: doc.filename, type: doc.contentType ?? '' }))
+  await authorizeCopy(session, shelves, target, async () => folders.length === 0 && (await joinOfficePages(session.organizationId, arriving, target)))
   const { items, refusals } = await planSelection(session, shelves, { target, documentIds, folderIds }, docs)
 
   const run = await insertDocumentCopyRun({

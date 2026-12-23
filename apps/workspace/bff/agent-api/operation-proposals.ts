@@ -12,7 +12,7 @@ import type { OperationInput } from './dispatch'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentOperation } from './operation'
 import { proposalReachRefusal } from './conversation-audience'
-import { ownShelfOfProposal } from './own-shelf-proposal'
+import { admitOwnShelfWrite } from './own-shelf-write'
 import { requireTargetsReadable, targetsOf, TooManyTargetsError } from './operation-targets'
 import { oneLine } from './print/cell'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -114,7 +114,7 @@ export async function proposeOperation({
   const payload: OperationPayload = { operation: op.name, input: stored, summary }
   const { session } = principal
   const row = await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
-    const ownShelfOf = await ownShelfOfProposal(principal, op, input, targets)
+    const ownShelfOf = await admitOwnShelfWrite(principal, op, input, targets)
     await requireTargetsReadable(session, targets)
     const outsideReach = await proposalReachRefusal(principal, targets)
     if (outsideReach) throw new ForbiddenError(outsideReach)

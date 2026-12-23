@@ -14,11 +14,13 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { cn } from '@/lib/utils'
+import { isPlainClick } from '@/shared/utils/plain-click'
 import { DocumentActionsDropdown, type DocumentActionMenu } from '../document-actions'
 import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
 import type { PreviewSteps } from '../preview-steps'
 import type { StepDirection } from '../../lib/step-key'
+import { hrefOnShelf } from '../../lib/copy-shelf'
 import type { DocumentViewState } from './use-document-view-state'
 
 
@@ -36,6 +38,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
   const t = useTranslations(filesCopy)
   const { actions, file, layout, onClose } = state
   const onPage = layout.placement === 'page'
+  const parent = onPage && state.folderShelf ? (file.pageFacts?.parent ?? null) : null
   const asks = onPage && state.canAskDocument && !state.chatHosted
   return (
     <DocumentHeader testId="document-view-header">
@@ -57,10 +60,18 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
             </span>
           </>
         )}
+        {parent && state.folderShelf && (
+          <>
+            <ParentPageLink title={parent.title} href={hrefOnShelf(state.folderShelf, parent.id)} openLinked={state.openLinked} />
+            <span aria-hidden className="text-muted-foreground @max-md:hidden">
+              /
+            </span>
+          </>
+        )}
         <h2
           data-testid="document-view-name"
           className={DOCUMENT_HEADER_NAME}
-          title={actions.isRenamed ? `${actions.name}\n${file.filename}` : actions.name}
+          title={actions.isRenamed && !state.opensAsPage ? `${actions.name}\n${file.filename}` : actions.name}
         >
           {actions.name}
         </h2>
@@ -75,7 +86,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
           {meeting.people}
         </span>
       )}
-      {state.reviewEnabled && state.presenceSentence && (
+      {state.discussed && state.presenceSentence && (
         <Tooltip>
           <TooltipTrigger asChild>
             <span
@@ -85,7 +96,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
               data-testid="file-preview-presence"
               className="flex h-8 shrink-0 items-center rounded-full focus-visible:ring-2"
             >
-              <Presence review={state.review} compact />
+              <Presence review={state.discussion} compact />
             </span>
           </TooltipTrigger>
           <TooltipContent>{state.presenceSentence}</TooltipContent>
@@ -146,6 +157,25 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
         </Button>
       )}
     </DocumentHeader>
+  )
+}
+
+function ParentPageLink({ title, href, openLinked }: { title: string; href: string; openLinked: (href: string) => void }): JSX.Element {
+  return (
+    <a
+      href={href}
+      title={title}
+      data-testid="document-view-parent"
+      data-attr="page-path-parent"
+      className="text-muted-foreground hover:text-foreground max-w-[30%] min-w-0 truncate rounded-control text-sm underline-offset-4 hover:underline @max-md:hidden"
+      onClick={(event) => {
+        if (!isPlainClick(event)) return
+        event.preventDefault()
+        openLinked(href)
+      }}
+    >
+      {title}
+    </a>
   )
 }
 

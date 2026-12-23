@@ -13,7 +13,7 @@ function said(layout: Printed | null): string {
   return layOut(
     {
       head: [...(layout.head ?? []), ...(layout.facts ?? [])],
-      sections: [...(layout.before ?? []), table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
+      sections: [...(layout.opening ?? []), table(layout.rows, layout.columns).section, ...(layout.sections ?? [])],
       notes: layout.notes,
     },
     { limit: 20_000, page: 1, again: () => null }

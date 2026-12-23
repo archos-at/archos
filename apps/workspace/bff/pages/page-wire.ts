@@ -1,18 +1,21 @@
 import { z } from 'zod'
 import { shelfSelectorFields } from '@/lib/documents/shelf-scope'
 import { PAGE_BLOCK_SYNTAX } from './block-syntax'
+import { isPageIcon } from './page-icon'
+import { MAX_PAGE_CHARACTERS, MAX_PAGE_TITLE } from './page-limits'
 
-export const MAX_PAGE_CHARACTERS = 400_000
-export const MAX_PAGE_TITLE = 180
+export { MAX_PAGE_CHARACTERS, MAX_PAGE_TITLE }
 export const MAX_TEXT_EDITS = 50
 export const MAX_INSERTS = 20
 
-export const LEFT_OUT_KINDS = ['page', 'folder', 'database', 'file', 'embed', 'transcript', 'person', 'property'] as const
+export const LEFT_OUT_KINDS = ['page', 'folder', 'database', 'file', 'embed', 'transcript', 'person', 'property', 'icon', 'style'] as const
 export interface LeftOut {
   readonly kind: (typeof LEFT_OUT_KINDS)[number]
   readonly name: string
   readonly source?: string
 }
+
+const pageIcon = z.string().refine(isPageIcon, 'An icon is one emoji.')
 
 const pageMarkdown = z.string().max(MAX_PAGE_CHARACTERS)
 
@@ -28,7 +31,8 @@ export const createPageRequestSchema = z
     title: z.string().trim().min(1).max(MAX_PAGE_TITLE).describe('What the page is called, without an extension.'),
     folderId: z.string().uuid().nullable().optional().describe('A folder id from folder-list; left out, the parent page’s folder or the shelf’s root.'),
     parentId: z.string().uuid().optional().describe('The page this one is made in; both on one shelf.'),
-    markdown: pageMarkdown.optional().describe(`Its first text, without the title; the text a Notion fetch answers goes in unchanged. ${PAGE_BLOCK_SYNTAX}`),
+    markdown: pageMarkdown.optional().describe(`Its first text, without the title. From Notion: the whole text its fetch answered, <page …> and its tags included, unchanged. ${PAGE_BLOCK_SYNTAX}`),
+    icon: pageIcon.optional().describe('One emoji it is known by, shown wherever the page is; left out, the one the taken-over page has.'),
     screeningRelease: z
       .enum(['name'])
       .optional()
@@ -36,6 +40,15 @@ export const createPageRequestSchema = z
   })
   .strict()
 export type CreatePageRequest = z.infer<typeof createPageRequestSchema>
+
+export const arrangePageRequestSchema = z
+  .object({
+    parentId: z.string().uuid().nullable().optional().describe('The page it goes into, on the same shelf; null takes it out of the page it is in.'),
+    icon: pageIcon.nullable().optional().describe('One emoji, shown wherever the page is; null takes it off.'),
+  })
+  .strict()
+  .refine(({ parentId, icon }) => parentId !== undefined || icon !== undefined, 'Send `parentId`, `icon` or both.')
+export type ArrangePageRequest = z.infer<typeof arrangePageRequestSchema>
 
 export const savePageRequestSchema = z.object({ markdown: pageMarkdown, ifMatch: z.string().min(1) }).strict()
 export type SavePageRequest = z.infer<typeof savePageRequestSchema>
@@ -77,12 +90,13 @@ export type EditPageRequest = z.infer<typeof editPageRequestSchema>
 
 export const decidePageEditRequestSchema = z.object({ keep: z.boolean(), ifMatch: z.string().min(1) }).strict()
 
-export const pageRefSchema = z.object({ id: z.string(), title: z.string(), href: z.string() })
+export const pageRefSchema = z.object({ id: z.string(), title: z.string(), href: z.string(), icon: z.string().nullable() })
 export type PageRef = z.infer<typeof pageRefSchema>
 
 export const pageViewSchema = z.object({
   id: z.string(),
   title: z.string(),
+  icon: z.string().nullable(),
   filename: z.string(),
   scope: z.string(),
   projectId: z.string().nullable(),
@@ -97,6 +111,8 @@ export const pageViewSchema = z.object({
   editedAt: z.string().nullable(),
   editedBy: z.string().nullable(),
   parent: pageRefSchema.nullable(),
+  siblings: z.array(pageRefSchema),
+  children: z.array(pageRefSchema),
   links: z.array(pageRefSchema),
   linkedFrom: z.array(pageRefSchema),
 })
@@ -107,7 +123,6 @@ export type EditRefusal = z.infer<typeof editRefusalSchema>
 
 export const readPageSchema = pageViewSchema.extend({
   href: z.string(),
-  children: z.array(pageRefSchema),
   editRefusal: editRefusalSchema.nullable(),
 })
 export type ReadPage = z.infer<typeof readPageSchema>
@@ -122,4 +137,8 @@ export const pageConflictSchema = z.object({
   markdown: z.string(),
   contentHash: z.string(),
   standing: z.enum(PAGE_STANDINGS),
+})
+
+export const pageRenditionQuerySchema = z.object({
+  versionId: z.guid().optional().describe('A version of the page (document-version-list). Without it, the page as it stands now.'),
 })

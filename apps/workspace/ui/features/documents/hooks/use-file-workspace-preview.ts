@@ -10,7 +10,7 @@ import { useDocParamSync, usePreviewChannel, type PreviewHandlers } from './use-
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
 export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; state: FileWorkspaceListing }) {
-  const { files, setFiles, reloadSummary, pagedView, linked, listing, search } = state
+  const { files, setFiles, reloadSummary, reloadQuietly, pagedView, linked, listing, search } = state
   const hits = search.semantic.hits
   const openable = useMemo(() => {
     const listed = new Set(files.map((file) => file.id))
@@ -47,8 +47,13 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
         void reloadSummary()
       },
       onRenamed: (id, displayName) => patchFile(id, { displayName }),
+      onMoved: (id, folderId) => {
+        patchFile(id, { folderId })
+        reloadQuietly()
+      },
+      onArranged: (id, pageFacts) => patchFile(id, { pageFacts, editedAt: pageFacts.editedAt }),
     }),
-    [patchFile, setFiles, reloadSummary]
+    [patchFile, setFiles, reloadSummary, reloadQuietly]
   )
 
   const channel = usePreviewChannel(shelf, files, handlers)

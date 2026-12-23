@@ -13,6 +13,7 @@ interface Behaviour {
   readsClientDocuments?: boolean
   key?: string
   icons?: { src: string }[]
+  instructions?: string
   tools?: readonly Tool[]
 }
 
@@ -33,6 +34,7 @@ export function outsideService({
   readsClientDocuments = false,
   key,
   icons,
+  instructions,
   tools,
 }: Behaviour = {}) {
   const access = new Set<string>()
@@ -48,7 +50,7 @@ export function outsideService({
   let accessWithdrawn = false
 
   const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: 'outside', version: '1.0.0', ...(icons ? { icons } : {}) })
+    const server = new McpServer({ name: 'outside', version: '1.0.0', ...(icons ? { icons } : {}) }, { instructions })
     const answer = (tool: string, text: string) => (given: unknown) => {
       calls.push({ tool, given })
       return { content: [{ type: 'text' as const, text }] }

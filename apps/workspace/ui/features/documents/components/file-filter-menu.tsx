@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { CountPill } from '@/components/ui/count-pill'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
@@ -41,7 +42,7 @@ export interface FileFilterMenuProps {
   anchored?: { anchor: ReactNode; open: boolean; onOpenChange: (open: boolean) => void }
 }
 
-const SORT_KEYS: readonly FileSortKey[] = ['added', 'name', 'type', 'status', 'size']
+const SORT_KEYS: readonly FileSortKey[] = ['edited', 'added', 'name', 'type', 'status', 'size']
 
 const ASSIGNMENT_FILTERS: readonly AssignmentFilter[] = ['all', 'mine', 'unassigned']
 
@@ -124,27 +125,24 @@ export function FileFilterMenu({
       >
         {!sortDisabled && (
           <FilterSection label={t('filters.sortLabel')}>
-            <div className="flex items-center gap-1.5">
-              <ToggleGroup
-                type="single"
-                value={sort.key}
-                onValueChange={(value) => {
-                  if (SORT_KEYS.includes(value as FileSortKey)) {
-                    const key = value as FileSortKey
-                    onSortChange({ key, direction: defaultDirectionFor(key) })
-                  }
-                }}
-                segmented
-                size="sm"
-                aria-label={t('filters.sortLabel')}
-              >
+            <Select
+              value={sort.key}
+              onValueChange={(value) => {
+                const key = SORT_KEYS.find((known) => known === value)
+                if (key) onSortChange({ key, direction: defaultDirectionFor(key) })
+              }}
+            >
+              <SelectTrigger aria-label={t('filters.sortLabel')} data-testid="file-filter-sort" data-attr="files-sort-key">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {SORT_KEYS.map((key) => (
-                  <ToggleGroupItem key={key} value={key} className="px-2 text-xs whitespace-nowrap">
+                  <SelectItem key={key} value={key}>
                     {t(`list.columns.${key}`)}
-                  </ToggleGroupItem>
+                  </SelectItem>
                 ))}
-              </ToggleGroup>
-            </div>
+              </SelectContent>
+            </Select>
             <Button
               type="button"
               variant="ghost"

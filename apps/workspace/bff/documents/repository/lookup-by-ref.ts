@@ -138,6 +138,7 @@ export async function findTakenDocumentNameKeys(
   organizationId: string,
   place: DocumentNamePlace,
   name: string,
+  { excluding }: { excluding?: string } = {},
 ): Promise<Set<string>> {
   const { stem, extension } = documentNameFamily(name)
   const family = `${nameLikePattern(stem)} %${nameLikePattern(extension)}`
@@ -151,6 +152,7 @@ export async function findTakenDocumentNameKeys(
           eq(documents.organizationId, organizationId),
           ...inPlace(place),
           mayHoldName(family),
+          ...(excluding ? [ne(documents.id, excluding)] : []),
           documentVisibleTo(internalRead('identity')),
         ),
       ),
@@ -163,6 +165,6 @@ export async function findTakenDocumentNameKeys(
   return keys
 }
 
-export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string): Promise<string> {
-  return nextFreeDocumentName(name, await findTakenDocumentNameKeys(organizationId, place, name))
+export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string, options: { excluding?: string } = {}): Promise<string> {
+  return nextFreeDocumentName(name, await findTakenDocumentNameKeys(organizationId, place, name, options))
 }

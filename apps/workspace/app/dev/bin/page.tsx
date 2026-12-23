@@ -30,7 +30,7 @@ const LISTING: FolderBinListing = {
       documents: 1,
       folders: 1,
       canRestore: true,
-      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf' },
+      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf', isPage: false },
     },
     {
       folderId: 'f-vertraege',

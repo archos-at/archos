@@ -493,8 +493,8 @@ export const files: typeof en.files = {
   },
   browser: {
     folderEmptyTitle: 'Dieser Ordner ist leer',
-    folderEmptyDescription: 'Laden Sie hier Dokumente hoch oder ziehen Sie sie irgendwo auf die Seite.',
-    folderEmptyDescriptionTouch: 'Laden Sie hier Dokumente hoch.',
+    folderEmptyDescription: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch. Sie können sie auch hierher ziehen.',
+    folderEmptyDescriptionTouch: 'Schreiben Sie hier eine Seite, oder laden Sie Dokumente hoch.',
     searchTitle: 'Suche: „{query}“',
     within: {
       label: 'Wo suchen',
@@ -506,11 +506,11 @@ export const files: typeof en.files = {
     noDocumentsTitle: 'Noch keine Dokumente',
     noDocumentsDescription: {
       project:
-        'Laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten, Berichte. {productName} liest sie und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
+        'Schreiben Sie die erste Seite, etwa das Protokoll der letzten Besprechung, oder laden Sie die Unterlagen Ihres Projekts hoch: Zeichnungen, Bescheide, Gutachten. {productName} liest beides und zitiert daraus, statt aus allgemeinen Hinweisen zu antworten.',
       office:
-        'Laden Sie hoch, was für alle Projekte gilt: Normen, Vorlagen, Leitdetails, Büroregeln. Alle im Büro finden sie hier, und {productName} zitiert daraus in jedem Projekt.',
+        'Schreiben Sie auf, wie Ihr Büro arbeitet, oder laden Sie hoch, was für alle Projekte gilt: Normen, Vorlagen, Leitdetails. Alle im Büro finden es hier, und {productName} zitiert daraus in jedem Projekt.',
       personal:
-        'Laden Sie hoch, was nur Sie brauchen: Notizen, Entwürfe, Nachschlagewerke. Nur Sie sehen diese Dateien, und {productName} zitiert daraus in Ihren persönlichen Chats.',
+        'Schreiben Sie Notizen und Entwürfe, oder laden Sie hoch, was nur Sie brauchen. Nur Sie sehen, was hier liegt, und {productName} zitiert daraus in Ihren persönlichen Chats.',
     },
     searchPlaceholder: 'Suchen…',
     searchPlaceholderProject: 'In der Projektablage suchen …',
@@ -917,6 +917,7 @@ export const files: typeof en.files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    inPage: 'In „{title}“',
     columns: {
       index: 'Index',
       relevance: 'Relevanz',
@@ -926,6 +927,7 @@ export const files: typeof en.files = {
       pages: 'Seiten',
       size: 'Größe',
       added: 'Hinzugefügt',
+      edited: 'Zuletzt bearbeitet',
       type: 'Typ',
       place: 'Ort',
     },

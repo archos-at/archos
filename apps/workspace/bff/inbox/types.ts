@@ -195,6 +195,7 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'drawing_review.response_requested': { icon: 'layers', i18nKey: 'drawingReviewRequested', tone: 'request' },
   'drawing_review.responded': { icon: 'check-circle', i18nKey: 'drawingReviewResponded', tone: 'info' },
   'document.review_decided': { icon: 'check-circle', i18nKey: 'documentReviewDecided', tone: 'info' },
+  'document.mentioned': { icon: 'at-sign', i18nKey: 'documentMentioned', tone: 'request' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
   'project.member_added': { icon: 'user-plus', i18nKey: 'projectMemberAdded', tone: 'info' },
   'project.role_changed': { icon: 'user-plus', i18nKey: 'projectRoleChanged', tone: 'info' },

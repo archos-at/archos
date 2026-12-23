@@ -10,6 +10,7 @@ export const organization = {
     access: 'People & access',
     cad: 'Archicad & computers',
     models: 'Artificial intelligence',
+    connectors: 'Connectors',
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',
@@ -38,6 +39,10 @@ export const organization = {
       title: 'Artificial intelligence',
       subtitle:
         'Which AI model does which work, and whose provider key pays for it.',
+    },
+    connectors: {
+      title: 'Connectors',
+      subtitle: 'Which services {productName} may use for everybody in the office, and whether members may add their own.',
     },
     budgets: {
       title: 'Usage & budgets',
@@ -247,7 +252,7 @@ export const organization = {
       },
       office_shelf_manage: {
         name: 'Manage Office library',
-        hint: 'Upload, delete and re-read documents in Office library. Everyone can read it.',
+        hint: 'Upload, delete and re-read files and folders in Office library. Everyone can read it and write its pages.',
       },
       skills_manage: {
         name: 'Manage skills',

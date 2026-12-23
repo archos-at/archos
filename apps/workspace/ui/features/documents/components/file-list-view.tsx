@@ -3,18 +3,18 @@
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
-import { contentSince } from '../lib/file-item'
+import { contentSince, lastEditOf } from '../lib/file-item'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Mail, NotebookText } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
-import { DocumentStatusBadge, isCitableStatus } from './document-status'
+import { DocumentStatusBadge, showsStatusBadge } from './document-status'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DocumentVersionStateBadge, documentVersionStateLabel } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry, useNewestWords } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, indexCodeOf, listColumns, type FileListColumns } from './file-list-columns'
 import { AssignmentFaces } from './assignment-faces'
-import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_DATE_WIDTH, FILE_LIST_INDEX_CELL, FILE_LIST_META_LINE, FILE_LIST_NAME, FILE_LIST_RESPONSIBLE_CELL, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -86,6 +86,7 @@ export function FileListView({
     semantic ? RELEVANCE_SORT : DEFAULT_FILE_SORT
   )
   const sort = semantic || !controlledSort ? uncontrolledSort : controlledSort
+  const shownDate: ShownDate = sort.key === 'added' ? 'added' : 'edited'
   const showRank = semantic && sort.key !== 'relevance'
   const setSort = semantic || !onSortChange ? setUncontrolledSort : onSortChange
 
@@ -219,11 +220,11 @@ export function FileListView({
             )}
             {/* Dates left-align, as their head reads; numbers (Größe, Seiten, Relevanz) right-align to theirs. */}
             <SortHeader
-              label={t('list.columns.added')}
-              column="added"
+              label={t(`list.columns.${shownDate}`)}
+              column={shownDate}
               sort={sort}
               onSort={setSort}
-              className="hidden w-[120px] @2xl/filelist:table-cell"
+              className={cn('hidden @2xl/filelist:table-cell', FILE_LIST_DATE_WIDTH)}
             />
             {renderActions && <TableHead scope="col" className="h-auto w-10 p-0" />}
           </TableRow>
@@ -248,6 +249,7 @@ export function FileListView({
               renderActions={renderActions}
               wrapRow={wrapRow}
               place={place}
+              shownDate={shownDate}
             />
           ))}
         </TableBody>
@@ -257,6 +259,8 @@ export function FileListView({
     </div>
   )
 }
+
+type ShownDate = 'added' | 'edited'
 
 interface FileListRowItemProps {
   file: FileListRow
@@ -274,6 +278,7 @@ interface FileListRowItemProps {
   renderActions?: (file: FileItem) => ReactNode
   wrapRow?: (file: FileItem, row: ReactNode) => ReactNode
   place?: FilePlace
+  shownDate: ShownDate
 }
 
 const FileListRowItem = memo(function FileListRowItem({
@@ -292,22 +297,26 @@ const FileListRowItem = memo(function FileListRowItem({
   renderActions,
   wrapRow,
   place,
+  shownDate,
 }: FileListRowItemProps): ReactNode {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const approvalSubject = approvalSubjectOf(file)
   const threadFacts = useMailThreadFileFacts(file)
   const page = isPageFile(file)
+  const parentPage = page ? (file.pageFacts?.parent ?? null) : null
+  const date = shownDate === 'added' ? contentSince(file) : lastEditOf(file)
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
   const indexCode = indexCodeOf(file)
   const narrowFacts = [
     place?.of(file.folderId),
+    parentPage && t('list.inPage', { title: parentPage.title }),
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    !file.modelCopy && formatRelativeTime(file.createdAt, locale),
+    !file.modelCopy && formatRelativeTime(date, locale),
   ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -342,7 +351,13 @@ const FileListRowItem = memo(function FileListRowItem({
             {file.mailThread ? (
               <Mail className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-mail-thread" />
             ) : page ? (
-              <NotebookText className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-page" />
+              file.pageFacts?.icon ? (
+                <span className="text-base leading-5" data-testid="file-list-page">
+                  {file.pageFacts.icon}
+                </span>
+              ) : (
+                <NotebookText className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-page" />
+              )
             ) : (
               fileExtensionLabel(file.filename) || '—'
             )}
@@ -357,8 +372,13 @@ const FileListRowItem = memo(function FileListRowItem({
               <FileName text={listedFileName(file)} className={cn(FILE_LIST_NAME, older ? 'text-muted-foreground font-normal' : 'text-foreground font-medium')} /* room to tell two plans apart first, or the chips take the next line */ />
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
+              {parentPage && (
+                <span className="text-muted-foreground hidden max-w-[45%] min-w-0 self-center truncate text-xs leading-5 @xl/filelist:block" title={parentPage.title} data-testid="file-list-in-page">
+                  {t('list.inPage', { title: parentPage.title })}
+                </span>
+              )}
               <BaseKnowledgeChip file={file} className="self-center" />
-              {file.status && !isCitableStatus(file.status) && !isModelRead(file.inFlight) && (
+              {showsStatusBadge(file) && !isModelRead(file.inFlight) && (
                 <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="h-5 shrink-0 self-center px-2 py-0" /* 20px, the open-marks chip's: a 22px badge made its row 42 */ />
               )}
               {/* What is still open on its pages; a press opens the review, not the row. */}
@@ -372,7 +392,7 @@ const FileListRowItem = memo(function FileListRowItem({
             </span>
             {/* A narrow list's second line: what the columns say at desk width (a phone's 56px row, finding 14). */}
             <span className="flex min-w-0 items-center gap-1.5 @xl/filelist:hidden">
-              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta">
+              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta" suppressHydrationWarning>
                 {narrowFacts.filter(Boolean).join(CLAUSE_JOIN)}
               </span>
               {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}
@@ -465,16 +485,16 @@ const FileListRowItem = memo(function FileListRowItem({
       )}
       {columns.size && (
         <TableCell className={cn(FILE_LIST_SIZE_CELL, CELL)}>
-          {typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : '—'}
+          {!page && typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : '—'}
         </TableCell>
       )}
       <TableCell className={cn(FILE_LIST_DATE_CELL, CELL)}>
         <time
-          dateTime={contentSince(file)}
-          title={formatAbsoluteTime(contentSince(file), locale)}
+          dateTime={date}
+          title={formatAbsoluteTime(date, locale)}
           suppressHydrationWarning
         >
-          {formatRelativeTime(contentSince(file), locale)}
+          {formatRelativeTime(date, locale)}
         </time>
       </TableCell>
       {renderActions && (

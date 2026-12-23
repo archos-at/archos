@@ -753,6 +753,18 @@ describe('renameDocument', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
+  it('takes the next free name when asked to keep both, its own name not counted as taken', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, folderId: 'folder-plans' })
+    vi.mocked(setDocumentDisplayNameInFolder)
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-other', filename: 'Einreichplan.pdf', folderId: 'folder-plans' }))
+      .mockResolvedValueOnce(makeLiveDocumentMatch({ id: 'doc-faster', filename: 'Einreichplan 2.pdf', folderId: 'folder-plans' }))
+    vi.mocked(findFreeDocumentName).mockResolvedValueOnce('Einreichplan 2.pdf').mockResolvedValueOnce('Einreichplan 3.pdf')
+
+    await expect(renameDocument(session, 'doc-1', 'Einreichplan.pdf', request(), 'keep_both')).resolves.toMatchObject({ displayName: 'Einreichplan 3.pdf' })
+    expect(findFreeDocumentName).toHaveBeenLastCalledWith('org-1', { folderId: 'folder-plans' }, 'Einreichplan.pdf', { excluding: 'doc-1' })
+    expect(vi.mocked(setDocumentDisplayNameInFolder).mock.calls.at(-1)).toEqual(['org-1', { folderId: 'folder-plans' }, 'doc-1', 'Einreichplan 3.pdf', 'Einreichplan 3.pdf'])
+  })
+
   it('tells nothing about a held document of somebody else that has the name: it is taken, and that is all', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, folderId: 'folder-plans' })
     vi.mocked(setDocumentDisplayNameInFolder).mockResolvedValueOnce(

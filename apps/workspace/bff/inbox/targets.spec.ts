@@ -221,6 +221,17 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
     })
   })
 
+  it('opens a page at the line that names the reader, and quotes no other row into its link', async () => {
+    const excerpt = 'Die Türbreite prüft @Anna Weber.'
+    expect(await linkFor('document', { itemType: 'document.mentioned', anchorId: 'version-1', excerpt })).toEqual({
+      anchorId: 'version-1',
+      markId: undefined,
+      passage: excerpt,
+      projectId: 'proj_1',
+    })
+    expect(await linkFor('document', { itemType: 'annotation.mentioned', anchorId: 'ann-1', excerpt })).toMatchObject({ passage: undefined })
+  })
+
   it('does not read a proposal id as a message of the chat it was made in', async () => {
     expect(await linkFor('conversation', { itemType: 'agent.proposal_waiting', anchorId: 'prop-1' })).toEqual({
       anchorId: undefined,

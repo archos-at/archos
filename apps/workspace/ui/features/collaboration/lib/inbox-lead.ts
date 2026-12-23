@@ -5,6 +5,7 @@ const IN_THEIR_WORDS: ReadonlySet<string> = new Set<InboxItemType>([
   'mention.requested',
   'annotation.assigned_to_you',
   'annotation.mentioned',
+  'document.mentioned',
   'agent.asks_you',
   'conversation.activity',
   'feedback.submitted',

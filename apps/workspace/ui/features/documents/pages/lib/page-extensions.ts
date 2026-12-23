@@ -4,7 +4,7 @@ import { TableRow } from '@tiptap/extension-table'
 import { ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import type { ComponentType } from 'react'
 import { CalloutBlock } from '../blocks/callout-block'
-import { FileCardBlock, PageCardBlock } from '../blocks/card-blocks'
+import { FileBlock, PageCardBlock } from '../blocks/card-blocks'
 import { ContentsBlock } from '../blocks/contents-block'
 import { ImageBlock } from '../blocks/image-block'
 import { DocumentLinkElement, InlineMathElement, PersonElement, RawInlineElement } from '../blocks/inline-elements'
@@ -16,6 +16,7 @@ import { BlockKeys } from './block-keys'
 import { ChangedBlocks } from './changed-blocks'
 import { PageKeys } from './page-keys'
 import { Passages } from './page-passages'
+import { TitleRestInText, type TitleRestMoves } from './title-rest'
 import {
   Callout,
   Column,
@@ -55,10 +56,12 @@ export function pageExtensions({
   placeholder,
   taskLabel,
   openBlockMenu,
+  titleRest,
 }: {
   placeholder: (kind: PlaceholderKind) => string
   taskLabel: (text: string) => string
   openBlockMenu: () => boolean
+  titleRest?: TitleRestMoves
 }): Extensions {
   return [
     pageStarterKit,
@@ -79,7 +82,7 @@ export function pageExtensions({
     Column,
     withView(OfficeBlock, OfficeBlockView),
     withView(PageCardNode, PageCardBlock),
-    withView(FileCardNode, FileCardBlock),
+    withView(FileCardNode, FileBlock),
     withView(Contents, ContentsBlock),
     withView(OpenPoints, OpenPointsBlock),
     withView(Source, SourceBlock),
@@ -95,5 +98,6 @@ export function pageExtensions({
     BlockKeys.configure({ openMenu: openBlockMenu }),
     ChangedBlocks,
     Passages,
+    TitleRestInText.configure(titleRest),
   ]
 }

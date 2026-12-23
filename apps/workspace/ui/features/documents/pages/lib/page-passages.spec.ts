@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Editor } from '@tiptap/core'
 import { FROM_OTHERS } from './edit-origin'
+import { peopleNamedIn } from '@/lib/pages/named-people'
 import { Passages, markAt, placedPassages, showCited, showMarks, type MarkedPassage } from './page-passages'
 import { PAGE_SCHEMA } from './page-schema'
 import { pageContent, readPageSource } from './page-source'
@@ -77,6 +78,19 @@ describe('the cited passage of a page', () => {
     page.view.dispatch(page.state.tr.insertText('Neu: ', 1).setMeta(FROM_OTHERS, true))
     const { cited } = placedPassages(page.state)
     expect(cited && page.state.doc.textBetween(cited.from, cited.to)).toBe('Die Raumhöhe beträgt 2,50 m')
+  })
+
+  it.each([
+    ['a sentence', 'Die **Raumhöhe** prüft :person[Anna Weber]{user="user_anna"} bis [Freitag](/app/files?doc=1).'],
+    ['a table', '| Punkt | Wer |\n| --- | --- |\n| Lift | :person[Anna Weber]{user="user_anna"} |'],
+    ['a line too long to quote whole', `${'Vorher steht viel Text. '.repeat(30)}Das prüft :person[Anna Weber]{user="user_anna"} morgen. ${'Danach auch. '.repeat(30)}`],
+  ])('is found from the line an inbox row quotes, in %s', (_, line) => {
+    const page = open(`Oben.\n\n${line}\n\nUnten.`)
+    const { place } = showCited(page.state, peopleNamedIn(line)[0]?.excerpt ?? '')
+    const cited = place ? page.state.doc.slice(place.from, place.to).content : null
+    const named: unknown[] = []
+    cited?.descendants((node) => void (node.type.name === 'person' && named.push(node.attrs.user)))
+    expect(named).toEqual(['user_anna'])
   })
 
   it('is over once the reader starts writing', () => {

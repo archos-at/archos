@@ -282,6 +282,7 @@ describe('every merged operation’s examples', () => {
         expect(example[op.discriminator]).toBe(value)
         const routed = routeCall(op, example)
         if ('refusal' in routed) throw new Error(routed.refusal)
+        if (routed.op.shelfSelector?.required) expect(example).toHaveProperty('shelf')
         expect(() => validateOperationInput(routed.op, routed.input)).not.toThrow()
         expect(() => resolvePath(routed.op, routed.input.params)).not.toThrow()
       }

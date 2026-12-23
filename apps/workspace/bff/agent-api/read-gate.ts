@@ -14,6 +14,7 @@ import {
 import type { AgentOperation } from './operation'
 import type { TargetInput } from './operation-targets'
 import type { AgentPrincipal } from './principal'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 
 export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; reason: string }>> = {
@@ -71,7 +72,11 @@ function buildGate(principal: AgentPrincipal): ReadGate {
     async beforeRead(op, input = {}) {
       if (op.selfJudged) return null
       if (principal.credential === 'turn' && !principal.conversationId) {
-        return op.path ? judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input) : null
+        if (!op.path) return null
+        const judged = await judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input)
+        if ('refusal' in judged) return judged.refusal
+        if (judged.ownShelf) admitPersonalShelfForTurn(principal.session)
+        return null
       }
       const now = await audienceOnce()
       if (!now) return null

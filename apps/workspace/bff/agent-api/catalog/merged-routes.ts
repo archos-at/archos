@@ -36,6 +36,7 @@ export const MERGED_ROUTES = {
     preview: 'document-preview-get',
     file: 'document-file-get',
     'page-picture': 'document-page-picture-get',
+    'page-rendition': 'wiki-rendition-get',
     thumbnail: 'document-thumbnail-get',
     quarantine: 'document-quarantine-get',
     'run-file': 'run-file-rendition-get',
@@ -62,6 +63,7 @@ export const MERGED_ROUTES = {
   'document-upload': {
     file: 'document-upload',
     page: 'wiki-add',
+    'page-copy': 'wiki-duplicate',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
     draft: 'document-version-file-replace',
@@ -77,6 +79,7 @@ export const MERGED_ROUTES = {
   'document-update': {
     rename: 'document-rename',
     move: 'document-move',
+    'arrange-page': 'wiki-arrange',
     tags: 'document-tags-update',
     archive: 'document-archive',
     unarchive: 'document-unarchive',

@@ -7,11 +7,10 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ChoiceCard, ChoiceCardGroup } from '@/components/ui/choice-card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -44,8 +43,7 @@ const addProblemOf = (error: unknown): AddProblem =>
   (error instanceof ApiRequestError && error.reason && PROBLEM_OF_REASON[error.reason]) || 'failed'
 
 export interface AddConnectorFormProps {
-  mayAddOwn: boolean
-  mayAddForOffice: boolean
+  forOffice: boolean
   /** A connector whose service wants a registered app: it is added again, with one. */
   again: ConnectorView | null
   /** Picked in the directory: its address is fixed, and how it signs people in is known. */
@@ -60,8 +58,7 @@ export interface AddConnectorFormProps {
 }
 
 export function AddConnectorForm({
-  mayAddOwn,
-  mayAddForOffice,
+  forOffice,
   again,
   entry,
   address: startAddress,
@@ -74,7 +71,6 @@ export function AddConnectorForm({
   const t = useTranslations(connectorsCopy)
   const [name, setName] = useState(again?.name ?? entry?.title.slice(0, MAX_CONNECTOR_NAME) ?? '')
   const [url, setUrl] = useState(again?.url ?? entry?.url ?? startAddress)
-  const [forOffice, setForOffice] = useState(again?.forOffice ?? !mayAddOwn)
   const [way, setWay] = useState<SignInWay>(again ? 'app' : (entry?.signIn ?? 'automatic'))
   const [key, setKey] = useState('')
   const [clientId, setClientId] = useState('')
@@ -87,11 +83,6 @@ export function AddConnectorForm({
   const keyGiven = way !== 'key' || forOffice || key.trim() !== ''
   const appGiven = way !== 'app' || clientId.trim() !== ''
   const ready = confirmed && name.trim() !== '' && url.trim() !== '' && keyGiven && appGiven
-
-  const choose = (scope: string): void => {
-    setForOffice(scope === 'office')
-    setConfirmed(false)
-  }
 
   const inputWith = (address: string): ConnectorAdd => ({
     name: name.trim(),
@@ -123,12 +114,11 @@ export function AddConnectorForm({
       onListChanged()
     }
     const connector = await addConnector(inputWith(address))
-    const ownKey = key.trim()
-    if (way === 'key' && !ownKey) return onAdded(connector)
+    if (forOffice && way === 'key') return onAdded(connector)
     try {
-      const answer = await signInToConnector(connector.id, way === 'key' ? ownKey : undefined)
+      const answer = await signInToConnector(connector.id, way === 'key' ? key.trim() : undefined)
       if (answer.needs === 'registered-app') return await takeBack(connector.id, way === 'app' ? 'appRefused' : 'needsApp')
-      if (answer.needs === 'browser' && answer.signInUrl) return leaveForSignIn(answer.signInUrl)
+      if (answer.signInUrl && !forOffice) return leaveForSignIn(answer.signInUrl)
       onAdded(answer.connector)
     } catch (error) {
       await takeBack(connector.id, addProblemOf(error))
@@ -153,10 +143,10 @@ export function AddConnectorForm({
 
   const addressProblem = ADDRESS_PROBLEMS.includes(problem)
   const addressError = addressProblem && <FieldError id="connector-form-url-error">{t(`form.${problem}`)}</FieldError>
-  const wantsKey = entry?.signIn === 'key'
+  const wantsKey = !forOffice && entry?.signIn === 'key'
   const keyField = (
     <Field>
-      <FieldLabel htmlFor="connector-form-key">{t(forOffice ? 'form.keyOffice' : 'form.key')}</FieldLabel>
+      <FieldLabel htmlFor="connector-form-key">{t('form.key')}</FieldLabel>
       <Input
         id="connector-form-key"
         type="password"
@@ -165,7 +155,6 @@ export function AddConnectorForm({
         onChange={(event) => setKey(event.target.value)}
         aria-invalid={problem === 'keyRefused' || undefined}
       />
-      {forOffice && <FieldDescription>{t('form.keyOfficeHint')}</FieldDescription>}
       {problem === 'keyRefused' && <FieldError>{t('form.keyRefused')}</FieldError>}
     </Field>
   )
@@ -187,8 +176,8 @@ export function AddConnectorForm({
             {t('form.backToStore')}
           </Button>
         )}
-        <DialogTitle>{t('form.title')}</DialogTitle>
-        <DialogDescription>{t(descriptionOf(entry))}</DialogDescription>
+        <DialogTitle>{t(forOffice ? 'form.titleOffice' : 'form.title')}</DialogTitle>
+        <DialogDescription>{t(descriptionOf(forOffice, way))}</DialogDescription>
       </DialogHeader>
 
       <FieldGroup>
@@ -237,23 +226,6 @@ export function AddConnectorForm({
         )}
         {wantsKey && way === 'key' && keyField}
 
-        {mayAddOwn && mayAddForOffice && (
-          <Field>
-            <FieldLabel id="connector-form-scope">{t('form.scope')}</FieldLabel>
-            <ChoiceCardGroup
-              aria-labelledby="connector-form-scope"
-              className="sm:grid-cols-2"
-              value={forOffice ? 'office' : 'me'}
-              onValueChange={choose}
-            >
-              <ChoiceCard value="me" label={t('form.forMe')} hint={t('form.forMeHint')} className="min-h-0" />
-              <ChoiceCard value="office" label={t('form.forOffice')} hint={t('form.forOfficeHint')} className="min-h-0" />
-            </ChoiceCardGroup>
-          </Field>
-        )}
-
-        {!mayAddOwn && <p className="text-muted-foreground text-pretty text-sm">{t('form.officeOnly')}</p>}
-
         <Collapsible open={advanced} onOpenChange={setAdvanced}>
           <CollapsibleTrigger
             className={cn(
@@ -284,8 +256,8 @@ export function AddConnectorForm({
                 className="gap-3 pt-1"
               >
                 {SIGN_IN_WAYS.map((candidate) => (
-                  <WayOption key={candidate} way={candidate} label={t(WAY_LABELS[candidate])} hint={wayHint(candidate, t)}>
-                    {way === candidate && candidate === 'key' && !wantsKey && keyField}
+                  <WayOption key={candidate} way={candidate} label={t(WAY_LABELS[candidate])} hint={wayHint(candidate, forOffice, t)}>
+                    {way === candidate && candidate === 'key' && !wantsKey && !forOffice && keyField}
                     {way === candidate && candidate === 'app' && (
                       <>
                         <Field>
@@ -345,13 +317,13 @@ export function AddConnectorForm({
   )
 }
 
-function descriptionOf(entry: DirectoryEntry | null): string {
-  if (!entry) return 'form.description'
-  return entry.signIn === 'key' ? 'form.fromStoreKey' : 'form.fromStore'
+function descriptionOf(forOffice: boolean, way: SignInWay): string {
+  if (way === 'key') return forOffice ? 'form.officeKey' : 'form.mineKey'
+  return forOffice ? 'form.office' : 'form.mine'
 }
 
-function wayHint(way: SignInWay, t: (key: string) => string): string | null {
-  if (way === 'key') return null
+function wayHint(way: SignInWay, forOffice: boolean, t: (key: string) => string): string | null {
+  if (way === 'key') return forOffice ? t('form.withKeyOfficeHint') : null
   return t(way === 'app' ? 'form.withAppHint' : 'form.automaticHint')
 }
 

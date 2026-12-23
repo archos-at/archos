@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { AnnotationRequestError } from '@/lib/annotations/client'
 import type { InboxItemView } from '@/lib/inbox/types'
-import { isOpenRequest } from '../lib/inbox-queue'
+import { isOpenRequest, outlastsDone } from '../lib/inbox-queue'
 import { formatReturn } from '../lib/inbox-return-time'
 import type { UseInboxListResult } from './use-inbox'
 import { markOf } from './use-inbox-mark'
@@ -66,7 +66,7 @@ export function useInboxMoves(list: UseInboxListResult, markClient: InboxMarkCli
       const via = atSource ? close : putAway
       if (atSource) resolving.current.set(item.id, item)
       via.request(item.id)
-      const staysOpen = !atSource && isOpenRequest(item)
+      const staysOpen = !atSource && outlastsDone(item)
       toast(t(atSource ? 'inbox.moved.closed' : 'inbox.moved.done'), {
         ...undoable(t('inbox.undo'), () => via.undo(item.id)),
         ...(staysOpen ? { description: t('inbox.moved.staysOpen') } : {}),

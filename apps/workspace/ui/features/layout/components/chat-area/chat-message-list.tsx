@@ -5,7 +5,7 @@ import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { offersFileNote } from '@/features/chat/lib/file-note-chip'
 import { proposesModelChange } from '@/shared/cards/model-change'
-import { endsOnApproval } from '@/features/chat/turn-rows'
+import { endsOnApproval, endsOnPrompt } from '@/features/chat/turn-rows'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
@@ -135,6 +135,12 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                     const shouldCheckPostState = turn !== undefined && !isCurrentlyStreaming
 
                     const asksForYes = turnMessages.some(endsOnApproval)
+                    const endedOnPrompt = turnMessages.some(endsOnPrompt)
+                    const repliedTo = message.isPromptResponded === true && endsOnPrompt(message)
+                    const carriesOn = isUserMessage || (repliedTo && !endsOnApproval(message))
+                    const isRecovering =
+                      controller.isRecoveryPending ||
+                      (turn !== undefined && turn.turnId === controller.resumableTurnId)
                     const isWaiting =
                       shouldCheckPostState &&
                       !asksForYes &&
@@ -153,7 +159,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         m.errorData?.errorCode !== 'agent.response_interrupted'
                     )
                     const hasResponse =
-                      asksForYes || agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
+                      endedOnPrompt || agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
                     const failedHere =
                       Boolean(agentMsg?.failed) ||
                       turnView?.phase === 'failed' ||
@@ -166,7 +172,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                     const isInterrupted =
                       restarted ||
                       (shouldCheckPostState &&
-                        (isUserMessage || (controller.isRecoveryPending && message.isPromptResponded === true)) &&
+                        (carriesOn || (repliedTo && isRecovering)) &&
                         !isWaiting &&
                         !hasResponse &&
                         turnView === undefined &&
@@ -280,16 +286,16 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               isStopped={isStopped}
                               restarted={restarted}
                               onContinue={
-                                isInterrupted && isUserMessage && message.id === controller.threadLayout.lastRowId
+                                isInterrupted && carriesOn && message.id === controller.threadLayout.lastRowId
                                   ? controller.handleContinue
                                   : undefined
                               }
                               endedAs={endedAs}
-                              isRecoveryPending={controller.isRecoveryPending}
+                              isRecoveryPending={isRecovering}
                               enabledDataSources={turn?.question.enabledDataSources}
                               messageFiles={turn?.question.messageFiles}
                               userQuestion={turn?.question.content}
-                              besideApproval={asksForYes || endsOnApproval(message)}
+                              besidePrompt={endedOnPrompt || endsOnApproval(message)}
                               answerConfidence={agentMsg?.answerConfidence}
                               citations={agentMsg?.citations}
                               confidenceCheck={agentMsg?.confidenceCheck}

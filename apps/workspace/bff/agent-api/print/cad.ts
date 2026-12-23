@@ -284,7 +284,7 @@ export function cadChange(body: Row): Layout | null {
       ...(typeof body.waiting === 'string' && WAITING[body.waiting] ? [WAITING[body.waiting]] : []),
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
-    before: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out, so they stay as they are')] : [],
+    opening: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out, so they stay as they are')] : [],
     sections: computedSection(rows.filter(isComputed), body.picture),
   }
 }

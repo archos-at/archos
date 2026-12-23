@@ -10,8 +10,10 @@ import {
   userHoldsProjectPermission,
 } from '@/lib/authz/project-membership'
 import type { Document } from '@/lib/db/schema/documents'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { hasPassedScreening } from './document-reader'
+import type { ShelvedDocument } from './shelved-document'
 import { isQuarantineReviewer } from './quarantine-reviewers'
 import { inPool } from '@/lib/utils/in-pool'
 
@@ -62,7 +64,7 @@ async function mayOpenOnItsShelf(
 
 export async function mayWriteDocument(
   tenant: Pick<AuthorizedSession, 'organizationId'>,
-  doc: OpenableDocument,
+  doc: OpenableDocument & ShelvedDocument,
   userIds: readonly string[]
 ): Promise<Set<string>> {
   const asked = [...new Set(userIds)]
@@ -70,6 +72,7 @@ export async function mayWriteDocument(
   if (people.length === 0) return new Set()
   const { organizationId } = tenant
   if (doc.scope === 'office_shelf') {
+    if (await areOfficePages([doc])) return mayOpenOnItsShelf(organizationId, doc, people)
     const curators = await inPool(people, PERMISSION_CHECKS_AT_ONCE, async (userId) => {
       const membership = await resolveSubjectMembership(organizationId, userId)
       if (!membership) return null

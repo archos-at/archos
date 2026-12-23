@@ -1793,6 +1793,20 @@
     "document-page-picture-get"
    ]
   },
+  "document-get#page-rendition": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-rendition-get"
+   ]
+  },
   "document-get#thumbnail": {
    "kind": "variant",
    "domain": "documents",
@@ -2077,6 +2091,20 @@
     "wiki-add"
    ]
   },
+  "document-upload#page-copy": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A copy of a page a person has kept as it is; of any other page its text is an edit a person keeps or undoes; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-duplicate"
+   ]
+  },
   "document-upload#conversation": {
    "kind": "variant",
    "domain": "documents",
@@ -2230,6 +2258,20 @@
    "reason": null,
    "routes": [
     "document-move"
+   ]
+  },
+  "document-update#arrange-page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-arrange"
    ]
   },
   "document-update#tags": {

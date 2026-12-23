@@ -5,17 +5,15 @@ import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documentMoveRuns, type DocumentMoveRun } from '@/lib/db/schema/document-move-runs'
 import { documents } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
+import { shelvedDocumentColumns, type ShelvedDocument } from '@/lib/documents/shelved-document'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_MOVE_RUN_LIFECYCLE, type DocumentMoveRunStatus } from './types'
 
 export { findFolderCandidates, type FolderCandidate } from '@/lib/projects/document-bin-runs/repository'
 
-export interface MoveCandidate {
-  id: string
-  scope: string
+export interface MoveCandidate extends ShelvedDocument {
   projectId: string | null
   ownerUserId: string | null
-  folderId: string | null
 }
 
 export async function findMoveCandidates(
@@ -26,13 +24,7 @@ export async function findMoveCandidates(
   if (ids.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb()
-      .select({
-        id: documents.id,
-        scope: documents.scope,
-        projectId: documents.projectId,
-        ownerUserId: documents.ownerUserId,
-        folderId: documents.folderId,
-      })
+      .select({ ...shelvedDocumentColumns, projectId: documents.projectId, ownerUserId: documents.ownerUserId })
       .from(documents)
       .where(
         and(

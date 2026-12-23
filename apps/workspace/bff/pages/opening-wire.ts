@@ -9,7 +9,7 @@ export type OpeningBlock =
   | { kind: 'heading'; level: 1 | 2 | 3; runs: OpeningRun[] }
   | { kind: 'text' | 'quote' | 'toggle'; runs: OpeningRun[] }
   | { kind: 'item'; mark: 'bullet' | 'done' | 'open' | number; depth: number; runs: OpeningRun[] }
-  | { kind: 'callout'; tone: CalloutTone; blocks: OpeningBlock[] }
+  | { kind: 'callout'; tone: CalloutTone; icon: string | null; blocks: OpeningBlock[] }
   | { kind: 'columns'; columns: OpeningBlock[][] }
   | { kind: 'table'; rows: string[][] }
   | { kind: 'picture'; documentId: string }

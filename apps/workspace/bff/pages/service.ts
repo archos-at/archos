@@ -1,6 +1,8 @@
 import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { BadRequestError, isApiError } from '@/lib/api/api-error'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { getTranslations } from '@/i18n/server'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { followPassages, type FollowPassages } from '@/lib/annotations/passage-marks'
@@ -18,6 +20,7 @@ import { createDocumentVersion, transitionDocumentVersion } from '@/lib/document
 import { findDocumentVersionTransition } from '@/lib/documents/lifecycle-types'
 import { fileOf } from '@/lib/documents/file-of'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
+import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { OpenVersionExistsError } from '@/lib/documents/unique-conflicts'
@@ -26,18 +29,20 @@ import { runEffects } from '@/lib/documents/version-effects'
 import { insertDocumentVersion, swapVersionContent } from '@/lib/documents/version-repository'
 import { requireTransitionPermission } from '@/lib/documents/version-transition-rules'
 import { recordDocumentAccess } from '@/lib/download-log/service'
+import { copyNameOf } from '@/lib/projects/document-copy-runs/naming'
 import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { describeResource } from '@/lib/sharing/registry'
 import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { inPool } from '@/lib/utils/in-pool'
-import { takeOverChange, takeOverPage } from './fetched-page'
+import { iconOfFetched, takeOverChange, takeOverPage } from './fetched-page'
+import { fitForPageTitle } from './page-limits'
 import { changedBehindMask, changedText, refusalWords, type ChangedText, type ChangeRefusal } from './page-change'
 import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
 import { documentsNamedIn, EMPTY_PAGE_TEXT, storedPageText } from './page-text'
-import { PAGE_CHANGED, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
-import { insertPage, listChildPageIds, listLinkedDocumentIds, passScreening, recordPageEdit, replacePageLinks } from './repository'
+import { PAGE_CHANGED, type ArrangePageRequest, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
+import { arrangePageIn, insertPage, listChildPageIds, listLinkedDocumentIds, listPagesAmong, passScreening, recordPageEdit, replacePageLinks } from './repository'
 import { holdsOn, maskedForAgent } from './screening'
 import { settleDraft, settlesAfter } from './settle'
 import { storedText, workingCopyOf, type WorkingCopy } from './working-copy'
@@ -55,7 +60,7 @@ async function openPage(session: AuthorizedSession, documentId: string, access: 
   return document
 }
 
-const requirePage = (session: AuthorizedSession, documentId: string): Promise<Document> => openPage(session, documentId, 'read')
+export const requirePage = (session: AuthorizedSession, documentId: string): Promise<Document> => openPage(session, documentId, 'read')
 
 async function requirePageToWrite(session: AuthorizedSession, documentId: string, writer: DraftWriter): Promise<Document> {
   const document = await openPage(session, documentId, 'write')
@@ -95,10 +100,11 @@ async function editRefusal(session: AuthorizedSession, working: WorkingCopy, wri
   return refusal && { reason: refusal.reason, message: refusal.message }
 }
 
-function refOf(document: Document): PageRef {
+function refOf(document: Document, icon: string | null): PageRef {
   return {
     id: document.id,
     title: documentTitle(document),
+    icon,
     href: describeResource('document').deepLink(document.id, {
       projectId: document.projectId ?? undefined,
       collectionName: document.collectionName,
@@ -106,10 +112,12 @@ function refOf(document: Document): PageRef {
   }
 }
 
-async function refsFor(session: AuthorizedSession, documentIds: readonly string[]): Promise<Map<string, PageRef>> {
-  const refs = await inPool([...new Set(documentIds)], ACCESS_CHECKS_AT_ONCE, async (id) => {
+export async function refsFor(session: AuthorizedSession, documentIds: readonly string[]): Promise<Map<string, PageRef>> {
+  const ids = [...new Set(documentIds)]
+  const icons = new Map((await listPagesAmong(ids, session.organizationId)).map(({ documentId, icon }) => [documentId, icon]))
+  const refs = await inPool(ids, ACCESS_CHECKS_AT_ONCE, async (id) => {
     try {
-      return refOf(await getAccessibleDocument(session, id, 'read'))
+      return refOf(await getAccessibleDocument(session, id, 'read'), icons.get(id) ?? null)
     } catch (error) {
       if (refuses(error)) return null
       throw error
@@ -127,22 +135,24 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
   const { organizationId } = session
   const working = await workingCopyOf(document)
   const { page, draft, published, standing } = working
+  const parentId = page?.parentDocumentId ?? null
   const readsBase = writer.by === 'person' && standing === 'agent_edit' && published !== null
-  const [text, base, linked, childIds, refusal] = await Promise.all([
+  const [text, base, linked, childIds, siblingIds, refusal] = await Promise.all([
     storedText(organizationId, working.fileId),
     readsBase ? storedText(organizationId, fileOf(published)) : null,
     listLinkedDocumentIds(documentId, organizationId, LINKS_SHOWN),
     listChildPageIds(documentId, organizationId, LINKS_SHOWN),
+    writer.by === 'person' && parentId ? listChildPageIds(parentId, organizationId, LINKS_SHOWN) : [],
     editRefusal(session, working, writer),
   ])
-  const parentId = page?.parentDocumentId ?? null
   const [refs, people] = await Promise.all([
-    refsFor(session, [...linked.links, ...linked.linkedFrom, ...childIds, ...(parentId ? [parentId] : [])]),
+    refsFor(session, [...linked.links, ...linked.linkedFrom, ...childIds, ...siblingIds, ...(parentId ? [parentId] : [])]),
     resolvePeople(organizationId, page ? [page.editedBy] : []),
   ])
   await recordDocumentAccess(session, document, 'version', draft ? { versionId: draft.id } : {})
+  const parent = (parentId && refs.get(parentId)) || null
   return {
-    ...refOf(document),
+    ...refOf(document, page?.icon ?? null),
     filename: documentDisplayName(document),
     scope: document.scope,
     projectId: document.projectId,
@@ -157,26 +167,103 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
     editRefusal: refusal,
     editedAt: (page?.editedAt ?? document.updatedAt).toISOString(),
     editedBy: page ? (people.get(page.editedBy)?.name ?? null) : null,
-    parent: (parentId && refs.get(parentId)) || null,
+    parent,
+    siblings: parent ? inOrder(siblingIds, refs) : [],
     children: inOrder(childIds, refs),
     links: inOrder(linked.links, refs),
     linkedFrom: inOrder(linked.linkedFrom, refs),
   }
 }
 
+function requireOnShelf(parent: Document, shelf: DocumentShelf | null): void {
+  const parentShelf = documentShelf(parent)
+  if (shelf && parentShelf && shelfKey(parentShelf) === shelfKey(shelf)) return
+  throw new BadRequestError('A page lies in a page of the same project, office library or person', { parentId: parent.id })
+}
+
+export async function arrangePage(session: AuthorizedSession, documentId: string, { parentId, icon }: ArrangePageRequest): Promise<ReadPage> {
+  const document = await requirePageToWrite(session, documentId, await draftWriter())
+  if (parentId) requireOnShelf(await requirePage(session, parentId), documentShelf(document))
+  const arranged = await arrangePageIn({ documentId, organizationId: session.organizationId, editedBy: session.userId }, { parentDocumentId: parentId, icon })
+  if (!arranged) throw new ConflictError('A page cannot lie in itself or in a page inside it', { reason: 'inside-itself' })
+  publishShelfChanged(session.organizationId, documentShelf(document))
+  return readWikiPage(session, documentId)
+}
+
 export async function createPage(
   session: AuthorizedSession,
   shelf: DocumentShelf,
-  input: Pick<CreatePageRequest, 'title' | 'folderId' | 'parentId' | 'markdown' | 'screeningRelease'>,
+  input: Pick<CreatePageRequest, 'title' | 'folderId' | 'parentId' | 'markdown' | 'icon' | 'screeningRelease'>,
   request: Request,
 ): Promise<{ page: ReadPage; leftOut: readonly LeftOut[] }> {
   const writer = await draftWriter()
   const parent = input.parentId ? await requirePage(session, input.parentId) : null
-  const parentShelf = parent ? documentShelf(parent) : null
-  if (parent && (!parentShelf || shelfKey(parentShelf) !== shelfKey(shelf))) {
-    throw new BadRequestError('The page this one is made in lies on another shelf', { parentId: parent.id })
-  }
-  const folderId = input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId
+  if (parent) requireOnShelf(parent, shelf)
+  const documentId = await makePage(
+    session,
+    shelf,
+    {
+      filename: `${fitForPageTitle(input.title)}${PAGE_EXTENSION}`,
+      text: EMPTY_PAGE_TEXT,
+      folderId: input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId,
+      parentId: parent?.id ?? null,
+      icon: input.icon ?? iconOfFetched(input.markdown ?? ''),
+      nameReleased: input.screeningRelease === 'name',
+    },
+    writer,
+    request,
+  )
+  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
+  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
+  return { page: await readWikiPage(session, documentId), leftOut }
+}
+
+export async function duplicatePage(session: AuthorizedSession, documentId: string, request: Request): Promise<ReadPage> {
+  const writer = await draftWriter()
+  const source = await requirePage(session, documentId)
+  if (writer.by !== 'person') await refuseLicensedFileForAgent(session, documentId)
+  const shelf = documentShelf(source)
+  if (!shelf) throw new NotFoundError('This page lies on no shelf')
+  const working = await workingCopyOf(source)
+  const text = await storedText(session.organizationId, working.fileId)
+  const parentId = working.page?.parentDocumentId ?? null
+  const [t, held, parents] = await Promise.all([getTranslations(filesCopy), holdsOn(session.organizationId, text), refsFor(session, parentId ? [parentId] : [])])
+  const settled = held.length === 0 && (writer.by === 'person' || working.standing === 'settled')
+  const copyId = await makePage(
+    session,
+    shelf,
+    {
+      filename: copyNameOf(source, true, t('copyRun.copyWord')),
+      text: settled ? text : EMPTY_PAGE_TEXT,
+      folderId: source.folderId,
+      parentId: parentId && parents.has(parentId) ? parentId : null,
+      icon: working.page?.icon ?? null,
+      nameReleased: false,
+    },
+    writer,
+    request,
+  )
+  if (settled) await replacePageLinks(copyId, session.organizationId, documentsNamedIn(text))
+  else await writePage(session, copyId, request, async () => text)
+  return readWikiPage(session, copyId)
+}
+
+interface PageToMake {
+  filename: string
+  text: string
+  folderId: string | null
+  parentId: string | null
+  icon: string | null
+  nameReleased: boolean
+}
+
+async function makePage(
+  session: AuthorizedSession,
+  shelf: DocumentShelf,
+  { filename, text, folderId, parentId, icon, nameReleased }: PageToMake,
+  writer: DraftWriter,
+  request: Request,
+): Promise<string> {
   if (writer.by === 'agent') {
     draftBirthOf(writer)
     if (writer.origin) {
@@ -189,19 +276,12 @@ export async function createPage(
     }
   }
 
-  const file = new File([EMPTY_PAGE_TEXT], `${input.title}${PAGE_EXTENSION}`, { type: PAGE_CONTENT_TYPE })
-  const { documentId } = await uploadToShelf(
-    session,
-    shelf,
-    { file, folderId, onConflict: 'keep_both', screeningRelease: input.screeningRelease === 'name' },
-    request,
-  )
+  const file = new File([text], filename, { type: PAGE_CONTENT_TYPE })
+  const { documentId } = await uploadToShelf(session, shelf, { file, folderId, onConflict: 'keep_both', screeningRelease: nameReleased }, request)
   const document = await getAccessibleDocument(session, documentId, 'write')
   if (document.contentHash) await passScreening(documentId, session.organizationId, document.contentHash)
-  await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parent?.id ?? null, editedBy: session.userId })
-  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
-  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
-  return { page: await readWikiPage(session, documentId), leftOut }
+  await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parentId, editedBy: session.userId, icon })
+  return documentId
 }
 
 export async function savePage(session: AuthorizedSession, documentId: string, { markdown, ifMatch }: SavePageRequest, request?: Request): Promise<PageSaved> {
