@@ -85,7 +85,8 @@ async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Rema
         zones = await zones_left_behind(instance, plan, rehearsal.rows)
     instance.previews.keep(replace(rehearsal.seen, seconds=seconds, revision=revision, zones=zones))
     with phase("picture"):
-        pictures = await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones, rehearsal.tried.values)
+        tried = rehearsal.tried
+        pictures = await pictures_of(instance, rehearsal.plan, rehearsal.rows, zones, tried.values, tried.values_read)
     return replace(rehearsal, pictures=pictures, way_back=prospect(plan, title))
 
 

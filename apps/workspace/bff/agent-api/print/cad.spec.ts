@@ -222,6 +222,9 @@ describe('the change print', () => {
     expect(text).toContain('library parts of the elements: 1 × "Fenster 25"')
     expect(text).toContain('Category_StructuralFunction "Tragende Funktion": "Nicht tragend" 1')
     expect(said(cadChange({ ...change, changes: [sill], picture: null }))).not.toContain('works out along')
+    expect(text).not.toContain('values were read for')
+    const partly = said(cadChange({ ...change, picture: { ...picture, valuesRead: { elements: 80, of: 200 } } }))
+    expect(partly).toContain("Archicad's own values were read for 80 of 200 elements; what Archicad works out for the rest is not on the card")
   })
 
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {

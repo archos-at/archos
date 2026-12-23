@@ -66,6 +66,10 @@ class Tried:
     def computed(self) -> list[Computed]:
         return self.values.computed(self.values_answer)
 
+    @property
+    def values_read(self) -> dict[str, int] | None:
+        return self.values.told(self.values_answer is not None)
+
 
 @dataclass
 class Ran:

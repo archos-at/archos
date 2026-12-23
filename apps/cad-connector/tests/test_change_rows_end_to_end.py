@@ -221,8 +221,9 @@ def test_what_changed_unannounced_is_said(open_office, monkeypatch):
     assert [(one["elementId"], one["field"]) for one in preview["changes"] if one.get("follows")] == [
         ("T-21", "WindowDoor_SillHeightFromAnchor"),
         ("T-21", "Öffnungen/Sturzhöhe"),
+        ("T-21", "General_ElevationToProjectZero"),
     ]
-    assert found["verified"] == 3
+    assert found["verified"] == 4
     also = {
         (one["action"], one["guid"] and one["elementId"], one["field"], one["after"]) for one in found["alsoChanged"]
     }
