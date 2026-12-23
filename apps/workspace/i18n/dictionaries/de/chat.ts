@@ -1311,6 +1311,7 @@ export const chat: typeof en.chat = {
       shelf: {
         project: 'im Projekt',
         office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         base: 'im Basiswissen',
         web: 'im Web',
         session: 'in diesem Chat',
@@ -1318,17 +1319,20 @@ export const chat: typeof en.chat = {
       place: {
         project: 'das Projekt',
         office: 'die Bürobibliothek',
+        personal: 'Meine Ablage',
         chat: 'die Dateien dieses Chats',
         law: 'die OIB-Richtlinien',
         estate: 'alle Ablagen',
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
           office: 'Bürobibliothek',
+          personal: 'Meine Ablage',
           chat: 'Chat',
           law: 'OIB-Richtlinien',
         },
         article: {
           office: { object: 'die', in: 'in der' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'den', in: 'im' },
           law: { object: 'die', in: 'in den' },
         },
@@ -1336,6 +1340,7 @@ export const chat: typeof en.chat = {
       placeIn: {
         project: 'im Projekt',
         office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         chat: 'in den Dateien dieses Chats',
         law: 'in den OIB-Richtlinien',
         estate: 'in allen Ablagen',

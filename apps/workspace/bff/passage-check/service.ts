@@ -69,7 +69,7 @@ export async function checkPassages(session: AuthorizedSession, asked: PassageCh
         ...said,
         name: document.filename,
         kind: document.scope === 'office_shelf' ? ('office' as const) : ('project' as const),
-        url: `${origin}${describeResource('document').deepLink(documentId, { projectId: document.projectId ?? undefined })}`,
+        url: `${origin}${describeResource('document').deepLink(documentId, { projectId: document.projectId, collectionName: document.collectionName })}`,
       }
       if (licensed.has(documentId)) return { ...known, page, verdict: 'unread' }
       return { ...known, storedDocumentId: documentId, ...(await placeOf(document, one)) }

@@ -52,13 +52,9 @@ export async function resolveTurnContext(
   session: UserSession | null,
   request: Omit<ContextRequest, 'kind'> & { kind?: 'chat' | SignedContextKind; shelves?: false }
 ): Promise<TurnContext> {
-  const { projectId, conversationId, document } = request
-  const kind = request.kind ?? 'chat'
-  const decided = await resolveConversationScope(
-    session,
-    { projectId, conversationId, kind, document },
-    { withoutShelves: request.shelves === false }
-  )
+  const { shelves, kind = 'chat', ...asked } = request
+  const { conversationId } = asked
+  const decided = await resolveConversationScope(session, { ...asked, kind }, { withoutShelves: shelves === false })
   const scopedCollections = decided.shelves
   const scope = scopedCollections.map((entry) => entry.collection)
   const headerValue = encodeCollectionScopeHeader(scopedCollections)

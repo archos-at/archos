@@ -565,7 +565,7 @@ export const documentsOperations = [
   {
     name: 'document-upload',
     domain: 'documents',
-    summary: 'Upload a file to a project or the office shelf',
+    summary: 'Upload a file to a project, the office shelf or the caller’s own shelf',
     description:
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
       '{ name, mimeType, contentBase64 } and the `shelf`. A file sent through an ' +

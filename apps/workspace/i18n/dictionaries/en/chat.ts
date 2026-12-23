@@ -1301,6 +1301,7 @@ export const chat = {
       shelf: {
         project: 'in the project',
         office: 'in the office library',
+        personal: 'in My files',
         base: 'in the knowledge base',
         web: 'on the web',
         session: 'in this chat',
@@ -1308,17 +1309,20 @@ export const chat = {
       place: {
         project: 'the project',
         office: 'the office library',
+        personal: 'My files',
         chat: "this chat's files",
         law: 'the OIB guidelines',
         estate: 'every place',
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
           office: 'office library',
+          personal: 'My files',
           chat: 'chat',
           law: 'OIB guidelines',
         },
         article: {
           office: { object: 'the', in: 'in the' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'the', in: 'in the' },
           law: { object: 'the', in: 'in the' },
         },
@@ -1326,6 +1330,7 @@ export const chat = {
       placeIn: {
         project: 'in the project',
         office: 'in the office library',
+        personal: 'in My files',
         chat: "in this chat's files",
         law: 'in the OIB guidelines',
         estate: 'in every place',

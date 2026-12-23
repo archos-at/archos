@@ -217,9 +217,9 @@ def shelf_and_folder(folder: str | None) -> tuple[str | None, str | None]:
 
 
 async def _turn_rows(search_config: Any) -> list[FileRow]:
-    from agent.knowledge.restricted_collections import is_restricted_collection
+    from agent.knowledge.restricted_use import without_restricted
 
-    return [row for row in await _readable_rows(search_config) if not is_restricted_collection(row.collection)]
+    return without_restricted(await _readable_rows(search_config))
 
 
 def _in_flight(collections: Sequence[str]) -> list[str]:

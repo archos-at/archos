@@ -8492,7 +8492,7 @@
     "/api/documents/upload": {
       "post": {
         "operationId": "document-upload",
-        "summary": "Upload a file to a project or the office shelf",
+        "summary": "Upload a file to a project, the office shelf or the caller’s own shelf",
         "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
         "tags": [
           "documents"
@@ -8606,7 +8606,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Upload a file to a project or the office shelf",
+          "title": "Upload a file to a project, the office shelf or the caller’s own shelf",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,

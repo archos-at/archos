@@ -17,6 +17,7 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.tool_facts import facts_of
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_decision import TurnDecision
+from agent.knowledge.restricted_collections import is_personal_shelf_collection
 from agent.knowledge.restricted_collections import is_restricted_collection
 
 logger = logging.getLogger(__name__)
@@ -104,8 +105,20 @@ def note_cross_project_hand_out(collections: Iterable[str | None], *, restrictin
     turn.admitted.update(name for name in collections if isinstance(name, str) and name)
 
 
+def reads_without_a_chat(collection: str | None) -> bool:
+    """A person's own shelf, in a call that no chat stands behind and that was signed for that shelf."""
+    from agent.knowledge.scoping import get_collection_scope_from_context
+    from agent.knowledge.scoping import turn_scope_is_bound
+
+    if not is_personal_shelf_collection(collection) or current_restricted_use() is not None or turn_scope_is_bound():
+        return False
+    return collection in (get_collection_scope_from_context() or ())
+
+
 def without_restricted(entries: Sequence[Any]) -> list[Any]:
-    return [entry for entry in entries if not is_restricted_collection(getattr(entry, "collection", None))]
+    collections = {getattr(entry, "collection", None) for entry in entries}
+    shut = {name for name in collections if is_restricted_collection(name) and not reads_without_a_chat(name)}
+    return [entry for entry in entries if getattr(entry, "collection", None) not in shut]
 
 
 def _post(use: RestrictedUse, body: dict[str, Any]) -> dict[str, Any] | None:
@@ -245,7 +258,8 @@ def may_name(collection: str | None) -> bool:
         return True
     use = current_restricted_use()
     cross = current_cross_project_turn()
-    return (use is not None and collection in use.admitted) or (cross is not None and collection in cross.admitted)
+    admitted = (use is not None and collection in use.admitted) or (cross is not None and collection in cross.admitted)
+    return admitted or reads_without_a_chat(collection)
 
 
 def _withheld(message: Any) -> Any:

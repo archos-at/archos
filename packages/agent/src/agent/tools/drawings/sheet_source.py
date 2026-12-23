@@ -82,7 +82,7 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
     if not resolved.collection:
-        return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
+        return f"'{resolved.file_name}' is a base-corpus document, not a drawing the office has filed."
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
         return f"'{resolved.file_name}' is a licensed copy: {TOOL} does not read it. Look at the page instead."

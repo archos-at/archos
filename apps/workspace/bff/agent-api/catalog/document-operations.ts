@@ -141,7 +141,7 @@ export const documentFind = mergeOperations({
     'match is absent); `name-match` says which names the shelf already holds, with id, size and content hash, before ' +
     'files are added; `revision-candidates` lists the documents each new file could be the next revision of (link one ' +
     'with document-revision-change; ask the person first unless it is `unambiguous`). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
-    'project the person may read, grouped by project and document. `suggest` completes one workspace-search filter ' +
+    'project the person may read, grouped by project and document, and for a file of their own shelf on that shelf too. `suggest` completes one workspace-search filter ' +
     'from the values the documents hold; `export` gives the documents a workspace-search question finds as a drawing ' +
     'register file (`format`: csv or xlsx). Search by meaning or content with workspace-search.',
   valueText: {
@@ -163,7 +163,7 @@ export const documentFind = mergeOperations({
 export const documentUpload = mergeOperations({
   name: 'document-upload',
   domain: 'documents',
-  summary: 'Make a page or take one over from Notion, upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
+  summary: 'Make a page or take one over from Notion, upload a file to a project, the office shelf or the caller’s own shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
     'Makes a page, or stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`page` a page people write on, new or taken over from Notion with the text its fetch answered (`title`, `markdown`; a JSON body, no file): ' +

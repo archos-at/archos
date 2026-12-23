@@ -132,11 +132,10 @@ def _envelope_headers() -> dict[str, str]:
 
 def _may_read(collection: str) -> bool:
     """A person's own shelf takes the chat's permission; a call in no chat has it when it was signed for that shelf."""
-    from agent.knowledge.restricted_collections import is_personal_shelf_collection
     from agent.knowledge.restricted_collections import is_restricted_collection
     from agent.knowledge.restricted_use import current_restricted_use
+    from agent.knowledge.restricted_use import reads_without_a_chat
     from agent.knowledge.scoping import get_collection_scope_from_context
-    from agent.knowledge.scoping import turn_scope_is_bound
 
     try:
         scope = get_collection_scope_from_context()
@@ -147,9 +146,7 @@ def _may_read(collection: str) -> bool:
         if scope is None or collection not in scope:
             return False
         use = current_restricted_use()
-        if use is None:
-            return is_personal_shelf_collection(collection) and not turn_scope_is_bound()
-        return use.allows(collection)
+        return use.allows(collection) if use is not None else reads_without_a_chat(collection)
     return scope is None or collection in scope
 
 

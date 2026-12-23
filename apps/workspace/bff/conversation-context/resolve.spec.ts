@@ -115,15 +115,14 @@ describe('resolveConversationContext', () => {
     expect(own.may.restrictedCollections).toEqual(['personal_org_1__user_owner'])
   })
 
-  it('scopes a call about one of the owner’s own files, which names no chat, to that file’s shelf, and no one else’s', async () => {
-    const mine = { collectionName: 'personal_org_1__user_owner' }
+  it('scopes a call the person’s own client makes to their own shelf where it asks for it, and never beside a chat', async () => {
     const shelvesOf = async (request: Parameters<typeof resolveConversationScope>[1]) =>
       (await resolveConversationScope(session, request)).shelves.filter((entry) => entry.shelf === 'personal')
 
-    expect(await shelvesOf({ kind: 'chat', document: mine })).toEqual([{ collection: mine.collectionName, shelf: 'personal' }])
-    expect(await shelvesOf({ kind: 'chat', document: { collectionName: 'personal_org_1__user_ina' } })).toEqual([])
-    expect(await shelvesOf({ kind: 'chat', conversationId: 's_c', document: mine })).toEqual([])
-    expect(await shelvesOf({ kind: 'chat' })).toEqual([])
+    expect(await shelvesOf({ kind: 'external', ownShelf: true })).toEqual([{ collection: 'personal_org_1__user_owner', shelf: 'personal' }])
+    expect(await shelvesOf({ kind: 'external' })).toEqual([])
+    state.rows = [row({ grantees: ['user_ina'] })]
+    expect(await shelvesOf({ kind: 'chat', conversationId: 's_c', ownShelf: true })).toEqual([])
   })
 
   it('draws on the personal shelf in a solo chat, and not in the next turn once the chat is shared', async () => {
@@ -220,7 +219,7 @@ describe('resolveConversationContext', () => {
     expect(used.may.features).toEqual({ deepResearch: false, tasks: false })
   })
 
-  it('gives a run without a chat, a headless job and an external caller nothing personal', async () => {
+  it('gives a run without a chat, a headless job and an external caller that asks for nothing of it nothing personal', async () => {
     state.rows = [row({ projectId: 'p1' })]
     const run = await resolveConversationContext(session, { kind: 'run', projectId: 'p1' })
     const runInChat = await resolveConversationContext(session, { kind: 'run', conversationId: 's_c' })
