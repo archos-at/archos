@@ -14,7 +14,7 @@ OF_THE_SHOWN_STORY = frozenset({"homeStoryDifference", "lookId"})
 TOLERANCE = 1e-6
 UNKNOWN = object()
 ATTRIBUTE_KINDS = (
-    (re.compile(r"^layerIndex$"), "Layer"),
+    (re.compile(r"^layer(Index|Id)$"), "Layer"),
     (re.compile(r"^lineTypeIndex$"), "Line"),
     (re.compile(r"^compositeId$"), "Composite"),
     (re.compile(r"^profileId$"), "Profile"),
@@ -156,6 +156,10 @@ def same(wanted: Any, found: Any) -> bool:
     if isinstance(wanted, dict) and isinstance(found, dict):
         return all(name in found and same(value, found[name]) for name, value in wanted.items() if value is not None)
     return wanted == found
+
+
+def is_outline(value: Any) -> bool:
+    return isinstance(value, list) and _outline(value) is not None
 
 
 def _outline(items: list) -> list[Point] | None:

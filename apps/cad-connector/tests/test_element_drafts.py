@@ -137,3 +137,20 @@ def test_where_an_opening_is_now_only_archicad_can_say():
     draft.move((0.25, 0.0, 0.0))
     now = leaves_of(detail("Opening", error="The details of an Opening are not returned here."))
     assert (draft.took("moveVector.x", now), draft.is_shown("moveVector.x", now)) == (False, False)
+
+
+def test_every_place_of_a_turned_stair_turns_with_it():
+    plane = {"origin": {"x": 0.0, "y": 0.0, "z": 0.0}, "axisX": {"x": 1.0, "y": 0.0, "z": 0.0}}
+    draft = drafted(detail("Stair", baseLinePoints=CORNERS, basePlane=plane, flightWidth=1.2))
+    draft.turn({"x": 1.0, "y": 0.0}, {"x": 0.0, "y": 1.0}, {"x": 5.0, "y": 0.0})
+    turned = [{"x": -one["y"], "y": one["x"]} for one in CORNERS]
+    plane = {"origin": {"x": 5.0, "y": -5.0, "z": 0.0}, "axisX": {"x": 0.0, "y": 1.0, "z": 0.0}}
+    now = leaves_of(detail("Stair", baseLinePoints=turned, basePlane=plane, flightWidth=1.3))
+    assert [one.path for one in draft.surprises(now)] == ["flightWidth"]
+
+
+def test_the_text_of_a_dimension_goes_to_its_layer():
+    draft = drafted(detail("Dimension", textBox={"layerId": {"guid": GUID}}))
+    draft.set({"layerIndex": 5}, "modify")
+    now = {**detail("Dimension", textBox={"layerId": {"guid": GUID.replace("A", "B")}}), "layerIndex": 5}
+    assert draft.surprises(leaves_of(now)) == []

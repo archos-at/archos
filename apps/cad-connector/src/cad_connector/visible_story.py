@@ -1,13 +1,12 @@
 import logging
 from collections import Counter
-from collections.abc import AsyncIterator, Collection, Iterable, Sequence
+from collections.abc import AsyncIterator, Collection, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
 from cad_connector.archicad_port import waiting_for_the_person
 from cad_connector.change_plan import Plan, PlannedStep
-from cad_connector.created_elements import Creation
 from cad_connector.element_details import POINT_FIELDS, is_number
 from cad_connector.element_drafts import MIRRORED, POSITION, ROTATION, SHIFT, ElementDraft
 from cad_connector.instances import Instance, Story
@@ -16,7 +15,10 @@ from cad_connector.wire import CallFailed
 
 log = logging.getLogger(__name__)
 FLOOR_PLAN_WINDOW, MODEL_WINDOW = "FloorPlan", "3DModel"
-PLACED_BY_HEIGHT = frozenset({"Wall", "Column", "Slab", "Beam", "Mesh", "Shell", "Object", "Lamp", "Morph", "Text"})
+PLACED_BY_HEIGHT = frozenset(
+    {"Wall", "Column", "Slab", "Beam", "Mesh", "Shell", "Object", "Lamp", "Morph", "Text", "Stair"}
+)
+SEEN_ONLY_WHERE_IT_STANDS = "CurtainWall"
 HEIGHTS = ("zCoordinate", "level")
 HEIGHT_POINTS = ("coordinates", "basePoint")
 PLACE_FIELDS = frozenset({*POINT_FIELDS, *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
@@ -161,15 +163,14 @@ async def changing_stories(instance: Instance, plan: Plan, steps: Sequence[Plann
     numbers = {one.number for one in plan.steps if steps is None or one in steps}
     touched = {guid for one in plan.steps if one.number in numbers for guid in one.touched()}
     creations = [one for one in plan.creations if one.step in numbers]
-    moved = [
-        _number(one.after.get("floorIndex"))
-        for guid, one in plan.drafts.items()
-        if guid in touched and _changes_place(one)
-    ]
+    moved = [one for guid, one in plan.drafts.items() if guid in touched and _changes_place(one)]
     if not creations and not moved:
         return []
     stories = await instance.stories()
-    found = [*moved, *(_story_of(one, stories) for one in creations)]
+    found = [
+        *(_story_of(one.kind, _number(one.after.get("floorIndex")), one.after, stories) for one in moved),
+        *(_story_of(one.type, one.story, one.place or one.given, stories) for one in creations),
+    ]
     there = {one.index for one in stories}
     return [one for one in found if one in there]
 
@@ -178,17 +179,17 @@ def _changes_place(draft: ElementDraft) -> bool:
     return any(one.path.split(".")[0] in PLACE_FIELDS for one in draft.changes())
 
 
-def _story_of(creation: Creation, stories: Collection[Story]) -> int | None:
-    if creation.story is not None or creation.type not in PLACED_BY_HEIGHT:
-        return creation.story
-    height = _height(creation.given)
+def _story_of(kind: str, told: int | None, given: Mapping[str, Any], stories: Collection[Story]) -> int | None:
+    if kind != SEEN_ONLY_WHERE_IT_STANDS and (told is not None or kind not in PLACED_BY_HEIGHT):
+        return told
+    height = _height(given)
     below = [one for one in stories if one.elevation <= height]
     if below:
         return max(below, key=lambda one: one.elevation).index
     return min(stories, key=lambda one: one.elevation).index if stories else None
 
 
-def _height(given: Any) -> float:
+def _height(given: Mapping[str, Any]) -> float:
     points = [point for name in HEIGHT_POINTS if isinstance(point := given.get(name), dict)]
     found = [*(given.get(name) for name in HEIGHTS), *(point.get("z") for point in points)]
     return next((one for one in found if is_number(one)), 0.0)

@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -173,6 +173,7 @@ async def _measured(
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
     besides = _changed_without_pieces(plan, _really_changed(instance, besides, details), details)
+    besides = [guid for guid in besides if guid not in _hosts_of(new, details)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
@@ -276,6 +277,11 @@ def _changed_without_pieces(plan: Plan, guids: Sequence[str], details: Mapping[s
     if all(draft.kind != DUCT_OR_NAMELESS_PIECE for draft in plan.drafts.values()):
         return whole
     return [guid for guid in whole if details[guid]["type"] != DUCT_OR_NAMELESS_PIECE]
+
+
+def _hosts_of(guids: Iterable[str], details: Mapping[str, dict]) -> set[str]:
+    owners = ((details.get(guid) or {}).get("details", {}).get("ownerElementId", {}) for guid in guids)
+    return {one["guid"].upper() for one in owners if "guid" in one}
 
 
 def _is_whole(detail: dict | None) -> bool:
