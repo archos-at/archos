@@ -43,7 +43,7 @@ class ScriptedMachine:
         for archicad in range(25, 31):
             write_all(scratch / "panels", bundle_files(f"WorkspacePanel_AC{archicad}", "1.0"))
             with zipfile.ZipFile(self.tapir / f"TapirAddOn_AC{archicad}_Mac.zip", "w") as archive:
-                for name, contents in bundle_files(f"TapirAddOn_AC{archicad}_Mac", "3.0.0").items():
+                for name, contents in bundle_files(f"TapirAddOn_AC{archicad}_Mac", "3.1.0").items():
                     archive.writestr(name, contents)
         for processor in ("arm64", "x86_64"):
             write_all(scratch / "connector" / processor, {"cad-connector/cad-connector": processor.encode()})

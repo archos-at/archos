@@ -140,7 +140,7 @@ def main(checkout: Path) -> None:
     definitions = reachable(list(commands.values()), read_script(docs / "common_schema_definitions.js"))
     bundle = {
         "source": "https://github.com/ENZYME-APD/tapir-archicad-automation, MIT License, Copyright (c) 2024 Enzyme APD",
-        "tapirVersion": "3.0.0",
+        "tapirVersion": "3.1.0",
         "commands": commands,
         "definitions": definitions,
     }
