@@ -460,7 +460,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       ? new URL(reviewFilesHref(projectId, { documentId: file.id }), window.location.origin).toString()
       : null
   const { locale } = useLocale()
-  const company = useRoomCompany(review.room)
+  const company = useRoomCompany(discussion.room)
   const presenceNames = [...company.people.map((person) => person.name), ...(company.piloti ? [PRODUCT_NAME] : [])]
   const presenceSentence =
     presenceNames.length > 0

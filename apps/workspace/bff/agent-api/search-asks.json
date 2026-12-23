@@ -947,6 +947,15 @@
         "Dokument endgültig löschen"
       ]
     },
+    "document-update#into-page": {
+      "en": [
+        "move a page into another page",
+        "nest a wiki page under another"
+      ],
+      "de": [
+        "Seite in eine andere Seite verschieben"
+      ]
+    },
     "document-update#move": {
       "en": [
         "move a document to another folder"

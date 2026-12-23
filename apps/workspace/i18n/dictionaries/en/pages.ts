@@ -204,6 +204,29 @@ export const pages = {
   },
   image: { alt: 'Describe the picture', uploading: 'Uploading {name}', failed: '{name} could not be uploaded.', remove: 'Remove image' },
   filePicker: { title: 'Add a file or plan', search: 'Search by name or content', empty: 'Type to find a file.' },
+  starters: {
+    label: 'Start with',
+    meeting: {
+      name: 'Meeting',
+      title: 'Meeting {date}',
+      text: '**Place:**\n\n**Attending:**\n\n## Topics\n\n- \n\n## Decisions\n\n- \n\n## Tasks\n\n- [ ] ',
+    },
+    visit: {
+      name: 'Site visit',
+      title: 'Site visit {date}',
+      text: '**Weather:**\n\n**Present:**\n\n## State of the works\n\n- \n\n## Findings\n\n| Place | Finding | Responsible | By |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n\n## Photos\n\n',
+    },
+    decision: {
+      name: 'Decision',
+      title: 'Decision of {date}',
+      text: '**What it is about:**\n\n## Options\n\n| Option | For | Against |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\n## Decided\n\n:::callout{tone="important"}\nStill open\n:::\n\n## Why\n\n',
+    },
+    overview: {
+      name: 'Project at a glance',
+      title: 'Project at a glance',
+      text: '**What it is about:**\n\n**Phase:**\n\n## People\n\n| Role | Name | Contact |\n| --- | --- | --- |\n| Client |  |  |\n| Structure |  |  |\n| Services |  |  |\n\n## Open\n\n::open-points\n\n## Dates\n\n- \n\n## Key documents\n\n- ',
+    },
+  },
   templates: {
     check: '| Requirement | Required | Actual | Status |\n| --- | --- | --- | --- |\n| Escape route | max. 40 m | 38 m | met |\n| Stair width | min. 1.20 m |  | open |',
     procedure: '1. First step\n2. Second step\n3. Third step',

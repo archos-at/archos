@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { loadPageDocument } from '../pages/lazy'
 import { newPageAsked, newPageGivenUp, newPageMade } from '../pages/lib/new-page-opening'
 import { pageClient, PageRequestError } from '../pages/lib/page-client'
-import type { NewPage } from '@/hooks/use-new-page-offer'
+import type { NewPage, NewPageAsked } from '@/hooks/use-new-page-offer'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
@@ -34,7 +34,7 @@ export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOpti
     }
   }, [])
 
-  const create = useStableCallback(async (intoFolderId: string | null = folderId): Promise<boolean> => {
+  const create = useStableCallback(async ({ folderId: into = folderId, title = t('untitled') }: NewPageAsked = {}): Promise<boolean> => {
     if (underway.current) return false
     underway.current = true
     setCreating(true)
@@ -42,7 +42,7 @@ export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOpti
     void loadPageDocument().catch(() => undefined)
     let page: PageView
     try {
-      page = await pageClient.create({ ...shelf, title: t('untitled'), folderId: intoFolderId, parentId })
+      page = await pageClient.create({ ...shelf, title, folderId: into, parentId })
     } catch (error) {
       newPageGivenUp()
       toast.error(t(isScreened(error) ? 'createScreened' : 'createFailed'))

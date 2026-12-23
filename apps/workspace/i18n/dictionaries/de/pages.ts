@@ -206,6 +206,29 @@ export const pages: typeof en.pages = {
   },
   image: { alt: 'Bild beschreiben', uploading: '{name} wird hochgeladen', failed: '{name} konnte nicht hochgeladen werden.', remove: 'Bild entfernen' },
   filePicker: { title: 'Datei oder Plan einfügen', search: 'Nach Name oder Inhalt suchen', empty: 'Tippen Sie, um eine Datei zu finden.' },
+  starters: {
+    label: 'Beginnen mit',
+    meeting: {
+      name: 'Besprechung',
+      title: 'Besprechung {date}',
+      text: '**Ort:**\n\n**Teilnehmende:**\n\n## Themen\n\n- \n\n## Beschlüsse\n\n- \n\n## Aufgaben\n\n- [ ] ',
+    },
+    visit: {
+      name: 'Baubegehung',
+      title: 'Baubegehung {date}',
+      text: '**Wetter:**\n\n**Anwesend:**\n\n## Stand der Arbeiten\n\n- \n\n## Feststellungen\n\n| Ort | Feststellung | Zuständig | Bis |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n\n## Fotos\n\n',
+    },
+    decision: {
+      name: 'Entscheidung',
+      title: 'Entscheidung vom {date}',
+      text: '**Worum es geht:**\n\n## Möglichkeiten\n\n| Möglichkeit | Dafür | Dagegen |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\n## Entschieden\n\n:::callout{tone="important"}\nNoch offen\n:::\n\n## Warum\n\n',
+    },
+    overview: {
+      name: 'Projekt auf einen Blick',
+      title: 'Projekt auf einen Blick',
+      text: '**Worum es geht:**\n\n**Phase:**\n\n## Beteiligte\n\n| Rolle | Name | Kontakt |\n| --- | --- | --- |\n| Bauherr |  |  |\n| Tragwerk |  |  |\n| Haustechnik |  |  |\n\n## Offen\n\n::open-points\n\n## Termine\n\n- \n\n## Wichtige Unterlagen\n\n- ',
+    },
+  },
   templates: {
     check: '| Anforderung | Soll | Ist | Status |\n| --- | --- | --- | --- |\n| Fluchtweg | max. 40 m | 38 m | erfüllt |\n| Treppenbreite | min. 1,20 m |  | offen |',
     procedure: '1. Erster Schritt\n2. Zweiter Schritt\n3. Dritter Schritt',

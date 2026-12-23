@@ -31,6 +31,7 @@ import { CaretMenu, type InsertAs } from './caret-menu'
 import { PhoneBar } from './phone-bar'
 import { CitedPassage } from './cited-passage'
 import { PageThreads } from './page-threads'
+import { PageStarters } from './page-starters'
 import { SelectionToolbar } from './selection-toolbar'
 import { TableControls } from './table-controls'
 
@@ -56,6 +57,7 @@ export function PageEditor({
   discussion: { marks, markLinkBase, onAsk, cited },
   openDocument,
   onReady,
+  onStart,
   onLeaveTop,
 }: {
   page: PageView
@@ -63,6 +65,7 @@ export function PageEditor({
   discussion: PageDiscussion
   openDocument: (href: string) => void
   onReady: (handle: PageEditorHandle) => void
+  onStart: (title: string) => void
   onLeaveTop: () => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
@@ -216,6 +219,7 @@ export function PageEditor({
       {!marks?.review.draft && <SelectionToolbar editor={editor} onMark={marks?.mark ?? null} onAsk={onAsk} />}
       {writing.mayEdit && (
         <>
+          <PageStarters editor={editor} projectId={page.projectId} onStart={onStart} />
           <TableControls editor={editor} />
           <PhoneBar editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt} />
           <BlockActions editor={editor} menu={blockMenu} onOpenChange={setIsMenuOpen} />

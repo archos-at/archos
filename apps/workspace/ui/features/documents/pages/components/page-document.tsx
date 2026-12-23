@@ -135,6 +135,10 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     )
   }
 
+  const nameIfUnnamed = (proposed: string): void => {
+    if (isUntitled(title) && titleField.current?.value === '') rename(proposed)
+  }
+
   return (
     <PageSurroundingsContext.Provider value={surroundings}>
       <div className={cn(PAGE_GUTTER, 'text-muted-foreground mb-1 flex min-h-6 items-center justify-between gap-4 text-xs')}>
@@ -153,7 +157,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
         </div>
       )}
       <div className="mt-4">
-        <PageEditor page={page} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onLeaveTop={backToTitle} />
+        <PageEditor page={page} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onStart={nameIfUnnamed} onLeaveTop={backToTitle} />
       </div>
       <footer className={cn(PAGE_GUTTER, 'text-muted-foreground space-y-4 pb-10 text-xs')}>
         <PagesInside page={view} mayAdd={mayEdit} openDocument={openDocument} />

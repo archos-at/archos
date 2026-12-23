@@ -169,8 +169,8 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   React.useEffect(() => {
     if (open) setLeavesForPage(false)
   }, [open])
-  const openNewPage = async (): Promise<void> => {
-    if (!(await newPage?.create())) return
+  const openNewPage = async (title?: string): Promise<void> => {
+    if (!(await newPage?.create({ title }))) return
     setLeavesForPage(true)
     onOpenChange(false)
   }
@@ -196,6 +196,22 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
   ]
+
+  const named: PaletteEntry[] =
+    newPage && words !== ''
+      ? [
+          {
+            key: 'new-page-named',
+            label: tPages('menu.createNamed', { title: words }),
+            icon: NotebookText,
+            run: () => void openNewPage(words),
+            changesSomething: true,
+            staysOpen: true,
+            busyLabel: newPage.creating ? tPages('creating') : undefined,
+            attr: 'palette-new-page-named',
+          },
+        ]
+      : []
 
   const pathname = usePathname()
   const reachable = destinations.flatMap((target): (PaletteEntry & { href: string })[] => {
@@ -464,7 +480,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         )}
         {group(t('goTo'), places, 'palette-places')}
         {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
-        {group(t('general'), offered)}
+        {group(t('general'), [...offered, ...named])}
       </CommandList>
     </CommandDialog>
   )

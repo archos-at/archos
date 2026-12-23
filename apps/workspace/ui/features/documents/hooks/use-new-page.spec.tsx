@@ -68,10 +68,10 @@ describe('useNewPage', () => {
     server.use(route.handler)
     const { result } = inFolder()
 
-    await act(async () => void (await result.current.create('f-other')))
-    await act(async () => void (await result.current.create(null)))
+    await act(async () => void (await result.current.create({ folderId: 'f-other', title: 'Dach' })))
+    await act(async () => void (await result.current.create({ folderId: null })))
 
-    expect(route.asked.map(({ folderId }) => folderId)).toEqual(['f-other', null])
+    expect(route.asked.map(({ folderId, title }) => [folderId, title])).toEqual([['f-other', 'Dach'], [null, 'Untitled page']])
   })
 
   it('says that the name was screened out, and opens nothing', async () => {

@@ -38,10 +38,10 @@ export const pageOperations = [
   {
     name: 'wiki-move',
     domain: 'documents',
-    summary: 'Move a wiki page into another page',
+    summary: 'Nest a page inside another',
     description:
-      'Puts a page inside another page of the same shelf (`parentId`), or takes it out with `parentId: null`. ' +
-      'Its folder, its text and the links to it stay as they are. A page cannot go into itself or a page inside it.',
+      'Nests it under `parentId` on the same shelf; `parentId: null` takes it out again. ' +
+      'Folder, text and links stay as they are. It cannot go into itself or into one below it.',
     method: 'PUT',
     path: '/api/documents/[id]/page/parent',
     params: pageParams,

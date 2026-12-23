@@ -75,7 +75,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
           {meeting.people}
         </span>
       )}
-      {state.reviewEnabled && state.presenceSentence && (
+      {state.discussed && state.presenceSentence && (
         <Tooltip>
           <TooltipTrigger asChild>
             <span
@@ -85,7 +85,7 @@ export function ViewHeader({ state, placeLabel, onExpand, steps, onStep, fileMen
               data-testid="file-preview-presence"
               className="flex h-8 shrink-0 items-center rounded-full focus-visible:ring-2"
             >
-              <Presence review={state.review} compact />
+              <Presence review={state.discussion} compact />
             </span>
           </TooltipTrigger>
           <TooltipContent>{state.presenceSentence}</TooltipContent>
