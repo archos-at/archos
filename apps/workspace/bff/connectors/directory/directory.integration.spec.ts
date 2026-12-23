@@ -330,6 +330,21 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     expect(stored.map(({ id }) => id)).toEqual(['com.a/first', 'com.d/fourth', 'com.e/after'])
   })
 
+  it('brings what was read under older rules to the new ones, and stays filled meanwhile', async () => {
+    await read()
+    const best = await found('')
+    await asPlatform(() => db.execute(sql`update connector_directory_entries set label = 'old', words = 'old'`))
+    await asPlatform(() => db.execute(sql`update connector_directory_reading set listing_rules = null`))
+    sources.servers = SERVERS.map((server) => ({ ...server, updatedAt: new Date(STAMP - 900 * 24 * 60 * 60 * 1000) }))
+    await asPlatform(() => reading.readDirectorySources({ readFor: 0 }))
+    expect(await found('')).toEqual(best)
+    expect((await search('')).readAt).not.toBeNull()
+    expect(await found('notion')).toEqual(['app.notion/clips', 'com.known/mcp', 'com.busy/mcp'])
+    await read()
+    expect(await found('notion')).toEqual(['com.notion/mcp', 'app.notion/clips', 'com.planner/mcp', 'com.known/mcp', 'com.busy/mcp'])
+    expect(await found('old')).toEqual([])
+  })
+
   it('ranks a new service like the others of its domain, and forgets the rank of a domain the ranking dropped', async () => {
     await read()
     sources.servers = [{ name: 'com.drive/a-new-one', title: 'Newest' }]

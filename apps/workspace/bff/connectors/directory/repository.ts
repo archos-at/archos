@@ -191,6 +191,7 @@ const NOTHING_READ: ReadingState = {
   passStartedAt: null,
   passFinishedAt: null,
   changesReadUntil: null,
+  listingRules: null,
   rankingTriedAt: null,
   rankingReadAt: null,
 }

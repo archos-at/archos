@@ -1,5 +1,6 @@
 import 'server-only'
 import { openOutbound } from '../outbound'
+import { LISTING_RULES_VERSION } from './listing'
 import { MAX_RANKING_BYTES, readRanking } from './ranking'
 import { readRegistryPage, RegistryRefused } from './registry'
 import { saveReading, selectDomains, selectReading, storeChanges, storeRanking, type ReadingState } from './repository'
@@ -12,6 +13,7 @@ const READS_FOR_MS = 8 * MINUTE
 const RANKING_WITHIN_MS = 3 * MINUTE
 const CHANGES_OVERLAP_MS = 10 * MINUTE
 const RANKING_FRESH_MS = 7 * DAY
+const BEFORE_ANY_SERVER_WAS_LISTED = new Date('2020-01-01T00:00:00Z')
 /** Its publisher allows one download a day, a failed one counts. */
 const RANKING_TRIED_EVERY_MS = DAY
 
@@ -27,8 +29,22 @@ export interface DirectoryReading {
 
 const olderThan = (moment: Date | null, age: number): boolean => moment === null || Date.now() - moment.getTime() >= age
 
-async function readRegistry(stopAt: number, counts: DirectoryReading): Promise<void> {
+async function placeReached(): Promise<ReadingState> {
   const reached = await selectReading()
+  if (reached.listingRules === LISTING_RULES_VERSION) return reached
+  const holdsOlderListings = reached.cursor !== null || reached.changesReadUntil !== null
+  const fromTheStart = {
+    cursor: null,
+    passStartedAt: null,
+    changesReadUntil: holdsOlderListings ? BEFORE_ANY_SERVER_WAS_LISTED : null,
+    listingRules: LISTING_RULES_VERSION,
+  }
+  await saveReading(fromTheStart)
+  return { ...reached, ...fromTheStart }
+}
+
+async function readRegistry(stopAt: number, counts: DirectoryReading): Promise<void> {
+  const reached = await placeReached()
   const passStartedAt = reached.passStartedAt ?? new Date()
   const changedSince = reached.changesReadUntil && new Date(reached.changesReadUntil.getTime() - CHANGES_OVERLAP_MS)
   let { cursor } = reached

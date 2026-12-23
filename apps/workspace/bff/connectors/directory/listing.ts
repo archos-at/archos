@@ -7,6 +7,8 @@ import type { ConnectorSignIn } from '../vocabulary'
 import { MAX_CONNECTOR_NAME, MAX_CONNECTOR_URL } from '../wire'
 import { inOneWord, nameOfDomain, PUBLIC_SUFFIXES } from './words'
 
+export const LISTING_RULES_VERSION = 1
+
 const MAX_ID = 200
 const MAX_DESCRIPTION = 300
 const MAX_ICONS = 6
