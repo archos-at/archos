@@ -9308,6 +9308,10 @@
     "de": "Wenn eine Suche aufgrund eines Tippfehlers keine Treffer liefert, schlägt ARCHOS eine passende Schreibweise vor, die Sie mit Enter übernehmen."
   },
   {
+    "en": "When a search finds only the commentary on a rule, it now shows you the rule itself as well, right before the commentary. You can quote the binding text without looking it up separately.",
+    "de": "Wenn eine Suche nur den Kommentar zu einer Regel findet, wird Ihnen jetzt direkt davor auch die Regel selbst angezeigt. So können Sie den verbindlichen Wortlaut zitieren, ohne ihn separat nachschlagen zu müssen."
+  },
+  {
     "en": "When a search or a file list cannot reach part of your documents, {productName} now names the shelf it could not read. It used to answer as if nothing were there.",
     "de": "Wenn eine Suche oder eine Dateiliste nicht auf einen Teil Ihrer Dokumente zugreifen kann, nennt {productName} jetzt das Regal, das es nicht lesen konnte. Bisher antwortete es, als wäre dort nichts."
   },
