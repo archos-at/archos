@@ -26,9 +26,11 @@ import { useChatStore } from '../store'
 import { CopySourceCitationButton } from './CopyCitation'
 import { CopyCitationLinkButton } from './CopyCitationLink'
 import { CitationPageThumbnail } from './CitationPageThumbnail'
+import { CitationTitle } from './CitationTitle'
 
 interface CitationPeekProps {
   citation: CitationRef
+  pressedNumber?: number
   snippet?: string
   onOpen?: () => void
   url?: string
@@ -289,6 +291,7 @@ const VersionMarker: FC<{
 
 export const CitationPeek: FC<CitationPeekProps> = ({
   citation,
+  pressedNumber,
   snippet,
   onOpen,
   url,
@@ -328,7 +331,11 @@ export const CitationPeek: FC<CitationPeekProps> = ({
 
       {/* The source in one quiet line under the full-width title. A tooltip never opens on touch, so the sheet names the file that replaced it. */}
       <div>
-        {!sheet && <p className="break-words text-sm font-medium text-foreground">{doc.title}</p>}
+        {!sheet && (
+          <p className="break-words text-sm font-medium text-foreground">
+            <CitationTitle pressedNumber={pressedNumber} document={doc} />
+          </p>
+        )}
         <SourceMeta citation={citation} standing={standing} supersededBy={supersededBy} />
         {sheet && supersededBy && (
           <p className="break-words text-xs text-muted-foreground" data-citation-replaced-by="">
