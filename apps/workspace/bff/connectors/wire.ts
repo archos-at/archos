@@ -159,6 +159,9 @@ export const foundToolSchema = z.object({
 export type FoundTool = z.infer<typeof foundToolSchema>
 
 export const connectorFindResponseSchema = z.object({
+  instructions: z
+    .array(z.object({ connector: z.string(), text: z.string() }))
+    .describe('What the services of the listed tools say about using them, in their own words.'),
   tools: z.array(foundToolSchema),
   more: z.number().int().min(0).describe('Tools that also fit and are not listed.'),
   unavailable: z
