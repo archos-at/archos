@@ -629,7 +629,7 @@
     "navigator_create_cameras": {"access": "change", "title": "CreateCameras", "reviewed": "5b73db5aaf8f5683", "rehearsed": false},
     "navigator_create_detail_markers": {"access": "change", "title": "CreateDetailMarkers", "reviewed": "b494e38737415527", "rehearsed": false},
     "navigator_create_details": {"access": "change", "title": "CreateDetails", "reviewed": "c5dbd9d719d91564", "rehearsed": false},
-    "navigator_create_drawings": {"access": "change", "title": "CreateDrawings", "reviewed": "74b9ebe58aa57800", "rehearsed": false},
+    "navigator_create_drawings": {"access": "change", "title": "CreateDrawings", "reviewed": "74b9ebe58aa57800", "rehearsed": false, "undo": "fails"},
     "navigator_create_elevations": {"access": "change", "title": "CreateElevations", "reviewed": "ff7a2e4c8b793d37", "rehearsed": false},
     "navigator_create_interior_elevations": {"access": "change", "title": "CreateInteriorElevations", "reviewed": "b91c61296845188c", "rehearsed": false},
     "navigator_create_layout": {"access": "change", "title": "CreateLayout", "reviewed": "5e830cbf6a0f996c", "rehearsed": false},

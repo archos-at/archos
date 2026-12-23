@@ -106,6 +106,21 @@ def test_without_a_step_on_the_undo_list_nothing_is_promised(office):
     assert "trail" not in found
 
 
+def informed(archicad, given) -> dict:
+    before = archicad.elements
+    archicad.put(archicad.element(FIRST_DOOR).with_details(height=2.1))
+    archicad.undoable("Set Project Info", before)
+    return {}
+
+
+@pytest.mark.parametrize("properties", [(), (setting(),)])
+def test_a_step_nobody_knows_undo_gives_back_is_not_offered(office, monkeypatch, properties):
+    monkeypatch.setitem(TAPIR, "SetProjectInfoField", informed)
+    _, found = applied(office, *properties, steps=(CLIENT,))
+    assert found["takeBack"] == "not"
+    assert "trail" not in found
+
+
 def test_a_step_the_person_did_since_is_never_undone(office):
     _, found = applied(office, setting(), steps=(moving(),))
     office.archicad.person_edits(wall_of_the_door(office), height=2.2)

@@ -186,8 +186,10 @@ def _way_back(
     history: History, plan: Plan, title: str, ran: Ran, baseline: Baseline, measured: Measured
 ) -> dict[str, Any]:
     told = prospect(plan, title, ran.answers.keys())
-    if not history.steps:
-        return told if told["takeBack"] == "not" else {"takeBack": "not", "stays": [title]}
+    if told["takeBack"] == "not":
+        return told
+    if not history.steps or not history.restores:
+        return {"takeBack": "not", "stays": [title]}
     before = {one: GONE for one in measured.looks if " " not in one} | baseline.looks
     trail = Trail(name=history.name, steps=history.steps, below=history.below, before=before, after=measured.looks)
     return {"trail": trail} | told
