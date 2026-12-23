@@ -11,6 +11,8 @@ from agent.citations.session import set_session_registry
 from agent.common.action_rows import capturing_settled_rows
 from agent.common.quoted_lines import passage_labels
 from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import links_of
+from agent.common.tool_facts import with_facts
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
@@ -60,7 +62,7 @@ async def test_the_step_carries_the_connector_and_its_name(server) -> None:  # n
 
     (row,) = rows
     assert (row["target"], row["title"], row["status"]) == (CONNECTOR_CALL, "Google Drive", "ok")
-    assert row["connector_id"] == DRIVE
+    assert (row["connector_id"], row["connector_tool"]) == (DRIVE, "Search files")
     assert text.startswith(PRINTED)
 
 
@@ -107,6 +109,40 @@ async def test_an_id_that_is_none_does_not_reach_the_step(server) -> None:  # no
         await workspace.run_call(CONNECTOR_CALL, {**CALL, "params": {"id": "../../organizations"}})
 
     assert "connector_id" not in rows[0]
+
+
+@pytest.mark.parametrize(
+    ("tool", "title", "shown"),
+    [
+        ("notion-create-pages", "Create Notion pages", "Create Notion pages"),
+        ("notion-create-pages", None, "Notion create pages"),
+        ("createPage", " ", "Create page"),
+    ],
+)
+async def test_the_step_and_the_reading_name_the_tool(server, tool: str, title: str | None, shown: str) -> None:  # noqa: F811
+    server.append(structured_answer(answered(tool=tool, title=title), PRINTED))
+
+    lanes = begin_lane_capture()
+    try:
+        with capturing_settled_rows() as rows:
+            await workspace.run_call(CONNECTOR_CALL, {**CALL, "body": {"tool": tool, "arguments": {}}})
+        (hit,) = get_lane_captures()
+    finally:
+        end_lane_capture(lanes)
+
+    assert (rows[0]["title"], rows[0]["connector_tool"], hit["detail"]) == ("Google Drive", shown, shown)
+
+
+async def test_the_links_of_an_answer_stay_with_its_result(server) -> None:  # noqa: F811
+    page = "https://app.notion.com/p/43ff7d06"
+    server.append(structured_answer(answered(text=f'{{"url":"{page}"}}'), PRINTED))
+    server.append(structured_answer(answered(text=page, failed=True), PRINTED))
+
+    with collecting_facts() as facts:
+        await workspace.run_call(CONNECTOR_CALL, CALL)
+        await workspace.run_call(CONNECTOR_CALL, CALL)
+
+    assert links_of(ToolMessage(content="x", tool_call_id="1", artifact=with_facts(None, facts))) == [page]
 
 
 async def test_the_reading_carries_the_connector(server) -> None:  # noqa: F811

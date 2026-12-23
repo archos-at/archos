@@ -80,7 +80,7 @@ function applied(label: string, op: AgentOperation, body: unknown): ProposedChan
   const said = outside.text.trim()
   const answer = clip(said, MAX_KEPT_ANSWER_CHARS)
   const cut = outside.cut || answer !== said
-  return [{ label, ok: true, from: oneLine(outside.from), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
+  return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
 }
 
 export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {

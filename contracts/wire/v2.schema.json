@@ -116,6 +116,20 @@
           "description": "The connector a workspace call used or searched, for its icon; absent where it was several.",
           "title": "Connector Id"
         },
+        "connector_tool": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector's tool a workspace call ran, in the service's own words.",
+          "title": "Connector Tool"
+        },
         "counts": {
           "anyOf": [
             {

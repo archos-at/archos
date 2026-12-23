@@ -11,6 +11,7 @@ export const organization: typeof en.organization = {
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
     models: 'Modelle',
+    connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
@@ -35,6 +36,10 @@ export const organization: typeof en.organization = {
       title: 'Modelle',
       subtitle:
         'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+    },
+    connectors: {
+      title: 'Konnektoren',
+      subtitle: 'Mit welchen Diensten {productName} für alle im Büro arbeiten darf, und ob Mitglieder eigene hinzufügen dürfen.',
     },
     budgets: {
       title: 'Nutzung & Budgets',

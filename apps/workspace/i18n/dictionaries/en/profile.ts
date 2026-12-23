@@ -11,7 +11,7 @@ export const profile = {
     open: 'Open',
   },
   connectors: {
-    title: 'Connectors',
+    title: 'My connectors',
     description: 'Services {productName} may use for you, and what it may do there without asking.',
     open: 'Open',
   },
