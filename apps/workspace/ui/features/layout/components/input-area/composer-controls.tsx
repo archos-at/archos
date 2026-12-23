@@ -86,7 +86,6 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
 
           <WorkModeSwitch
             className={cn('order-1 -ml-1 max-w-full min-w-0', LEAVES_AT_REST)}
-            conversationId={controller.currentConversationId}
             turnRunning={controller.isLoading}
             disabled={controller.cannotContribute}
           />

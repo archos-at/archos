@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-22
+features:
+  - >
+    The state of an Archicad model from which you mailed plans or a model, or issued a sheet with a date in its title block, is no longer tidied away.
+    So you can still compare today’s model with what the others received a year ago.

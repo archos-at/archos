@@ -29,7 +29,7 @@ READS = {
     "commands": ("commands", {"keywords": ["stairs"]}),
     "command": ("command", {"name": "elements_move_elements"}),
     "call": ("call", {"name": "project_get_stories"}),
-    "image": ("image", {"width": 1024}),
+    "call, a picture": ("call", {"name": "project_get_current_view_image", "params": {"source": "3DWindow"}}),
     "show": ("show", {"groups": [{"guids": [FIRST_DOOR]}]}),
     "rehearse": ("rehearse", change(setting(), steps=(moving(),))),
     "publish": ("publish", {"fileName": "model.ifc"}),

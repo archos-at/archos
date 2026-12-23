@@ -3730,11 +3730,7 @@
       "body": true
     },
     "release-summary-unseen-get": {},
-    "work-mode-get": {
-      "query": [
-        "conversationId"
-      ]
-    },
+    "work-mode-get": {},
     "work-mode-set": {
       "body": true
     },

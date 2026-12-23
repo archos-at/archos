@@ -1,5 +1,5 @@
 import 'server-only'
-import { decidedByMode, requireDecision } from '@/lib/agent-api/person-decision'
+import { requireDecision } from '@/lib/agent-api/person-decision'
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -347,7 +347,6 @@ export async function revertChange(session: AuthorizedSession, projectId: string
     rehearsed,
     conversationId: change.conversationId,
     revertOf: change.id,
-    decidedThrough: decidedByMode() ? 'mode' : 'person',
   })
   if (alreadyFormer) {
     await settleUnsent(owner, revert.id, { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } })

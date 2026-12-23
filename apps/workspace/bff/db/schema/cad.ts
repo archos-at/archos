@@ -16,7 +16,6 @@ import type {
   CadWaiting,
   CadWorkDone,
 } from '@/lib/cad/wire'
-import type { DecisionSource } from '@/lib/autonomy/wire'
 import type { CadShowInput } from '@/lib/cad/show-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
@@ -207,7 +206,6 @@ export const cadChanges = pgTable(
     picture: jsonb('picture').$type<CadPicture>(),
     rehearsed: boolean('rehearsed').notNull().default(true),
     takeBack: text('take_back').$type<CadTakeBack>().notNull().default('not'),
-    decidedThrough: text('decided_through').$type<DecisionSource>(),
     unrehearsed: jsonb('unrehearsed').$type<CadUnrehearsed[]>().notNull().default([]),
     outdatedZones: jsonb('outdated_zones').$type<CadOutdatedZone[]>().notNull().default([]),
     reason: text('reason'),
@@ -227,7 +225,6 @@ export const cadChanges = pgTable(
   (table) => ({
     statusKnown: check('cad_changes_status_known', sql`${table.status} IN ('previewed', 'applying', 'applied', 'refused', 'unknown')`),
     takeBackKnown: check('cad_changes_take_back_known', sql`${table.takeBack} IN ('whole', 'partly', 'not')`),
-    decidedThroughKnown: check('cad_changes_decided_through_known', sql`${table.decidedThrough} IN ('person', 'mode')`),
     projectIdx: index('idx_cad_changes_project').on(table.organizationId, table.userId, table.projectId, table.createdAt),
   })
 )

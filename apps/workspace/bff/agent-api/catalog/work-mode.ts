@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { workModeOfficeSchema, workModeQuerySchema, workModeRequestSchema } from '@/lib/autonomy/wire'
+import { workModeOfficeSchema, workModeRequestSchema } from '@/lib/autonomy/wire'
 import { isRecord } from '../json-record'
 import type { AgentOperation } from '../operation'
 
@@ -10,11 +10,10 @@ export const workModeOperations = [
     summary: 'Read the person’s work mode',
     description:
       'The person’s own switch. `mode`: `ask`, every change waits for their yes; the other, what is measured as safe and has a way back is ' +
-      'done at once and told, the rest still waits. `allowed` is false where the office switched that off; `backToAsking` says that ' +
-      '`conversationId` went back to `ask`, because results came out otherwise than announced.',
+      'done at once and told, the rest still waits. `allowed` is false where the office switched that off. It goes back to `ask` by itself ' +
+      'when one result came out otherwise than announced.',
     method: 'GET',
     path: '/api/user/work-mode',
-    query: workModeQuerySchema,
     load: () => import('@/app/api/user/work-mode/route'),
   },
   {
@@ -29,7 +28,6 @@ export const workModeOperations = [
     body: workModeRequestSchema,
     idempotent: true,
     personDecidesWhen: ({ body }) => isRecord(body) && body.mode === 'report',
-    standsAlone: async () => (await import('@/lib/autonomy/plain')).askingAgainStandsAlone,
     load: () => import('@/app/api/user/work-mode/route'),
   },
   {

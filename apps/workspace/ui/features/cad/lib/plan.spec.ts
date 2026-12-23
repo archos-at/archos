@@ -179,7 +179,7 @@ describe('a change as the server sends it', () => {
     const missed = [{ guid: 'a' }, { guid: 'a' }, { guid: 'b' }]
     expect(decisionOf(view({ outcome: { missed } })).unconfirmed).toEqual(['a', 'b'])
     expect(decisionOf(view({ outcome: { missed: [{ guid: null }] } })).unconfirmed).toBeNull()
-    expect(decisionOf(view({ outcome: { notConfirmed: [{ guid: 'c' }], missed } })).unconfirmed).toEqual(['c'])
+    expect(decisionOf(view({ outcome: { notConfirmed: [{ guid: 'c' }], missed } })).unconfirmed).toEqual(['c', 'a', 'b'])
   })
 
   it('tells a formula that is overwritten from one that comes back', () => {

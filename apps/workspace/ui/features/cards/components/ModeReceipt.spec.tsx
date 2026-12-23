@@ -6,7 +6,7 @@ import { CadClientProvider } from '@/features/cad'
 import { HtmlViewAskProvider } from '@/features/html-views/view-host'
 import { I18nProvider } from '@/i18n'
 import { workModeCopy } from '@/i18n/namespaces/work-mode'
-import { ASK_FACTS, ASK_KINDS, DIFFERENCES } from '@/lib/autonomy/wire'
+import { ASK_REASONS, DIFFERENCES } from '@/lib/autonomy/wire'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { ProposalTransportProvider, type ProposalTransport } from '../hooks/proposal-transport'
@@ -93,7 +93,7 @@ describe('what was done without asking', () => {
 
   it('says what differed when it took something back by itself, and offers to work it out again', async () => {
     draw(['model-taken-back-by-itself'])
-    expect((await line()).textContent).toContain('2 Werte ließen sich nicht bestätigen. Jetzt ist alles wie vorher.')
+    expect((await line()).textContent).toContain('2 Werte ließen sich nicht bestätigen. Jetzt ist alles wie vorher. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
     fireEvent.click(button('Neu ausrechnen') as HTMLElement)
     expect(asked).toHaveBeenCalledTimes(1)
   })
@@ -111,7 +111,7 @@ describe('what was done without asking', () => {
   })
 
   it('keeps the heading as soon as one of them waits', async () => {
-    draw(['plain-done', 'plain-asked-again'], { applyMany: () => Promise.resolve({ results: [] }) }, true)
+    draw(['plain-done', 'plain-asked-always'], { applyMany: () => Promise.resolve({ results: [] }) }, true)
     expect(await screen.findByText('2 Aktionen vorgeschlagen')).toBeTruthy()
   })
 })
@@ -119,7 +119,8 @@ describe('what was done without asking', () => {
 describe('what still asks', () => {
   it.each([
     ['model-asked-deletes', 'Braucht Ihr Ja: löscht 3 Wände', '3 Wände löschen'],
-    ['model-asked-twice', 'Braucht Ihr Ja: überschreibt 2 berechnete Werte · lässt sich nur zum Teil zurücknehmen', '15 Wände ändern'],
+    ['model-asked-twice', 'Braucht Ihr Ja: überschreibt 2 berechnete Werte · lässt sich nicht ganz zurücknehmen', '15 Wände ändern'],
+    ['plain-asked-always', 'Braucht Ihr Ja: geschieht nie von selbst', 'Übernehmen'],
     ['plain-asked', 'Braucht Ihr Ja: ändert, wer es öffnen kann · der Name kann dort schon vergeben sein', 'Übernehmen'],
   ])('%s says in a few words why, beside its button', async (name, why, accept) => {
     draw([name])
@@ -129,7 +130,7 @@ describe('what still asks', () => {
 
   it.each(['de', 'en'] as const)('has words in %s for every reason and every difference', (locale) => {
     const { asks, differs } = workModeCopy.messages[locale] as { asks: Record<string, string>; differs: Record<string, string> }
-    expect([...ASK_KINDS, ...ASK_FACTS].filter((code) => !asks[code])).toEqual([])
+    expect(ASK_REASONS.filter((code) => !asks[code])).toEqual([])
     expect(DIFFERENCES.filter((code) => !differs[code])).toEqual([])
   })
 })

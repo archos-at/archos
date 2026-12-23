@@ -1,8 +1,6 @@
 import 'server-only'
 import type { OperationInput } from '@/lib/agent-api/dispatch'
-import type { AuthorizedSession } from '@/lib/auth/types'
-import { cannotTell, nothingChanged, resultOf, type MeasuredResult } from '@/lib/autonomy/decide'
-import type { StandsAlone, Weighed } from '@/lib/autonomy/stands-alone'
+import { cannotTell, nothingChanged, resultOf, type MeasuredResult, type StandsAlone, type Weighed } from '@/lib/autonomy/stands-alone'
 import type { AskReason, Difference } from '@/lib/autonomy/wire'
 import { replacesFormula, sortAlsoChanged } from './change-effects'
 import { elementsIn } from './change-selection'
@@ -32,7 +30,7 @@ export function weighChange({ status, changes, rehearsed, unrehearsed, takeBack,
   if (!rehearsed || unrehearsed.length > 0) asks.push({ code: 'not_rehearsed' })
   if (formulas.length > 0) asks.push({ code: 'overwrites_formulas', count: formulas.length })
   if (staying.length > 0) asks.push({ code: 'stays_in_project', names: staying.flatMap(({ elementId }) => elementId ?? []).slice(0, REASON_NAMES) })
-  if (takeBack !== 'whole') asks.push({ code: takeBack === 'partly' ? 'back_only_partly' : 'no_way_back' })
+  if (takeBack !== 'whole') asks.push({ code: 'no_way_back' })
   return {
     asks,
     facts: {
@@ -64,31 +62,21 @@ export function measureChange({ status, changes, outcome, revertible }: Pick<Cad
 const SETTLES_WITHIN_MS = 60_000
 const LOOK_AGAIN_MS = 1_000
 
-async function settledChange(session: AuthorizedSession, projectId: string, changeId: string, isSettled: (change: CadChangeView) => boolean): Promise<CadChangeView> {
-  const until = Date.now() + SETTLES_WITHIN_MS
-  for (;;) {
-    const change = await getChange(session, projectId, changeId)
-    if (isSettled(change) || Date.now() > until) return change
-    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS))
-  }
-}
-
 const named = ({ params }: OperationInput) => ({ id: params?.id ?? '', changeId: params?.changeId ?? '' })
 
 export const changeStandsAlone: StandsAlone = {
   weigh: async (session, input) => {
     const params = named(input)
-    return { ...weighChange(await getChange(session, params.id, params.changeId)), wayBack: { operation: 'cad-change-revert', input: { params } } }
+    return { ...weighChange(await getChange(session, params.id, params.changeId)), wayBack: () => ({ operation: 'cad-change-revert', input: { params } }) }
   },
   measure: async (session, input) => {
     const { id, changeId } = named(input)
-    return measureChange(await settledChange(session, id, changeId, ({ status }) => status !== 'applying'))
-  },
-  isUndone: async (session, input) => {
-    const { id, changeId } = named(input)
-    const { revertedBy } = await settledChange(session, id, changeId, (change) => change.revertedBy !== null || change.revertible)
-    if (!revertedBy) return false
-    const { outcome } = await getChange(session, id, revertedBy)
-    return (outcome?.unverified ?? 0) === 0 && (outcome?.missed ?? []).length === 0
+    const until = Date.now() + SETTLES_WITHIN_MS
+    let change = await getChange(session, id, changeId)
+    while (change.status === 'applying' && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS))
+      change = await getChange(session, id, changeId)
+    }
+    return measureChange(change)
   },
 }

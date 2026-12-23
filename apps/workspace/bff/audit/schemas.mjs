@@ -581,7 +581,7 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
   },
   'agent.work_mode.chosen': {
     targets: [{ type: 'user' }],
-    metadata: { mode: 'string', previous: 'string' },
+    metadata: { mode: 'string', previous: 'string', missed: 'string' },
   },
   'agent.mark.decided': {
     targets: [{ type: 'document_annotation' }, { type: 'document' }, { type: 'project' }],

@@ -37,6 +37,7 @@ vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({ ...(await impo
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
 const audited = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/audit/after-commit', () => ({ recordAuditEventAfterCommit: audited }))
+vi.mock('@/lib/audit/service', async (importOriginal) => ({ ...(await importOriginal<object>()), recordAuditEvent: audited }))
 const waitingToldOf = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('@/lib/proposals/attention', () => ({ onProposalCreated: waitingToldOf, onProposalDecided: vi.fn(async () => undefined) }))
 
@@ -107,6 +108,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     return { said: wordsOf(answer), row: await lastRow() }
   }
   const click = (id: string) => asAnna(() => proposals.applyProposal(ANNA, id, request()))
+  const modeNow = async () => (await asAnna(() => modes.workModeView(ANNA))).mode
   const card = (id: string) => asAnna(() => proposals.getProposal(ANNA, id))
   const fireOf = (guid: string) => program.elements.get(guid)?.properties[FIRE]
   const reasons = ({ decision_facts: facts }: Row) => facts?.asks.map(({ code }) => code)
@@ -187,7 +189,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     chat = `conv_cadauto_${randomUUID()}`
     await execute(sql`INSERT INTO conversations (id, organization_id, created_by, project_id, visibility) VALUES (${chat}, ${ORG}, ${ANNA.userId}, ${projectId}::uuid, 'private')`)
     await execute(sql`DELETE FROM proposed_changes`)
-    for (const table of ['cad_devices', 'cad_changes', 'cad_calls', 'work_modes']) await execute(sql.raw(`DELETE FROM ${table}`))
+    for (const table of ['cad_devices', 'cad_changes', 'cad_calls']) await execute(sql.raw(`DELETE FROM ${table}`))
     await officeAllows(true)
     await switchTo('report')
     vi.clearAllMocks()
@@ -242,7 +244,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       ['a step nobody could try out', () => { program.picture = { takeBack: 'whole', unrehearsed: [{ step: 0, command: 'elements_modify_walls', note: 'Wände', reason: 'plan' }], rehearsed: false }; return fire([W1]) }, ['not_rehearsed']],
       ['a preview without a rehearsal', () => { program.picture = { takeBack: 'whole', rehearsed: false }; return fire([W1]) }, ['not_rehearsed']],
       ['a formula goes', () => { program.elements.get(W1)!.formulas = { [FIRE]: 'EI 60' }; return fire([W1]) }, ['overwrites_formulas']],
-      ['it goes back only in part', () => { program.picture = { takeBack: 'partly' }; return fire([W1]) }, ['back_only_partly']],
+      ['it goes back only in part', () => { program.picture = { takeBack: 'partly' }; return fire([W1]) }, ['no_way_back']],
       ['the connector does not say whether it goes back', () => { program.picture = {}; return fire([W1]) }, ['no_way_back']],
       ['two at once', () => { program.picture = { takeBack: 'not' }; return removal([W1]) }, ['deletes_elements', 'no_way_back']],
     ]
@@ -251,7 +253,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(program.writes).toEqual([])
       expect(row).toMatchObject({ status: 'proposed', decision_source: null })
       expect(reasons(row)).toEqual(expected)
-      expect(said).toContain('They are asked because')
+      expect(said).toContain('Why it asks: ')
       expect((await card(row.id)).decision?.asks.map(({ code }) => code)).toEqual(expected)
       expect(waitingToldOf).toHaveBeenCalledTimes(1)
     })
@@ -286,7 +288,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(await asAnna(() => standing.runOnStandingYes(ANNA, change.id, autonomy.changeStandsAlone, weighed))).toMatchObject({ status: 'proposed', decisionSource: null })
       expect(program.writes).toEqual([])
       await expect(switchTo('report')).rejects.toMatchObject({ status: 403 })
-      expect(await asAnna(() => modes.workModeView(ANNA))).toEqual({ mode: 'ask', allowed: false, backToAsking: false })
+      expect(await asAnna(() => modes.workModeView(ANNA))).toEqual({ mode: 'ask', allowed: false })
     })
 
     it('finishes and measures what already runs when the person goes back to asking, and asks from the next on', { timeout: 10_000 }, async () => {
@@ -344,54 +346,49 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       return null
     }
 
-    it('is taken back at once, said so, and the next one like it asks', async () => {
+    it('is taken back at once and said so, and one is enough: the switch is back on asking until the person sets it again', async () => {
       program.alsoChanged = [NEIGHBOUR]
       program.inverse = heights([W1], 2.8).steps!
       const { said, row } = await preview(heights([W1], 3))
       expect(program.elements.get(W1)?.details.height).toBe(2.8)
       expect(said).toContain('TAKEN BACK')
+      expect(said).toContain('the switch is back on asking first')
       expect(row).toMatchObject({ status: 'failed', decision_source: 'mode', decision_facts: { measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'touched_more', count: 1 }] } })
+      expect(await modeNow()).toBe('ask')
+      expect(audited.mock.calls.map(([event]) => event).filter(({ action }) => action === 'agent.work_mode.chosen').at(-1)?.metadata).toMatchObject({ mode: 'ask', previous: 'report', missed: row.id })
       program.alsoChanged = []
       program.inverse = null
-      const next = await preview(fire([W2]))
-      expect(reasons(next.row)).toEqual(['missed_before'])
-      await click(next.row.id)
+      expect((await preview(fire([W2]))).row).toMatchObject({ status: 'proposed', decision_source: null })
+      await switchTo('report')
       expect((await preview(fire([W3]))).row).toMatchObject({ status: 'applied', decision_source: 'mode' })
     })
 
-    it('puts the conversation back to asking after the second time, until the person switches again', async () => {
+    it('stops what was weighed as safe before the miss and had not begun', async () => {
+      const change = await waiting(fire([W2]))
+      const weighed = await change.weigh()
       program.alsoChanged = [NEIGHBOUR]
       program.inverse = heights([W1], 2.8).steps!
       await preview(heights([W1], 3))
-      const asked = await preview(heights([W2], 3))
-      program.alsoChanged = []
-      await click(asked.row.id)
-      program.alsoChanged = [NEIGHBOUR]
-      expect((await preview(heights([W1], 3.1))).row).toMatchObject({ status: 'failed', decision_facts: { takenBack: 'by_mode' } })
-      program.alsoChanged = []
-      const next = await preview(fire([W3]))
-      expect(reasons(next.row)).toEqual(['back_to_asking'])
-      expect(next.said).toContain('from now on it asks first again')
-      expect(await asAnna(() => modes.workModeView(ANNA, chat))).toMatchObject({ mode: 'report', backToAsking: true })
-      await switchTo('report')
-      expect(await asAnna(() => modes.workModeView(ANNA, chat))).toMatchObject({ backToAsking: false })
+      const writes = program.writes.length
+      expect(await asAnna(() => standing.runOnStandingYes(ANNA, change.id, autonomy.changeStandsAlone, weighed))).toMatchObject({ status: 'proposed', decisionSource: null })
+      expect(program.writes).toHaveLength(writes)
     })
 
     it('counts a value that did not read back as asked', async () => {
       holdBack = writesWithoutConfirming
       const { row } = await preview(fire([W1]))
-      expect(row.decision_facts).toMatchObject({ measured: 'otherwise', differs: [{ code: 'not_confirmed', count: 1 }] })
-      expect(row.decision_facts?.takenBack).toBe('by_mode')
+      expect(row.decision_facts).toMatchObject({ measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'not_confirmed', count: 1 }] })
     })
 
     it('is a miss too when the way back that was promised is not there afterwards', async () => {
       const { said, row } = await preview(heights([W1], 3))
-      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', differs: [{ code: 'no_way_back' }], takenBack: 'failed' } })
-      expect(said).toContain('it cannot be taken back, although that was promised')
-      expect(reasons((await preview(fire([W2]))).row)).toEqual(['back_to_asking'])
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', differs: [{ code: 'no_way_back' }] } })
+      expect(row.decision_facts?.takenBack).toBeUndefined()
+      expect(said).toContain('NOT as announced, and it could not be taken back')
+      expect(await modeNow()).toBe('ask')
     })
 
-    it('is said loudly where it cannot be taken back, stays on the card with its button, and stops the mode', async () => {
+    it('is said loudly where it cannot be taken back', async () => {
       program.alsoChanged = [NEIGHBOUR]
       let writes = 0
       holdBack = (kind) => {
@@ -401,10 +398,9 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       program.inverse = heights([W1], 2.8).steps!
       const { said, row } = await preview(heights([W1], 3))
       expect(said).toContain('NOT as announced, and it could not be taken back')
-      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', takenBack: 'failed' } })
-      expect((await card(row.id)).decision).toMatchObject({ canTakeBack: true, takenBack: 'failed' })
-      program.alsoChanged = []
-      expect(reasons((await preview(fire([W2]))).row)).toEqual(['back_to_asking'])
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise' } })
+      expect((await card(row.id)).decision).toMatchObject({ takenBack: null })
+      expect(await modeNow()).toBe('ask')
     })
   })
 

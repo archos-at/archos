@@ -246,7 +246,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const view = await applied(fire([W1, W2]))
       expect(view).toMatchObject({ status: 'applied', outcome: { verified: 2, unverified: 0, alsoChanged: [] }, revertible: true })
       expect([fireOf(W1), fireOf(W2), fireOf(W3)]).toEqual(['EI 90', 'EI 90', 'EI 60'])
-      expect((await facts())[0]).toContain('applied by the person to 2 element(s) · 2 of 2')
+      expect((await facts())[0]).toContain('applied to 2 element(s) · 2 of 2')
     })
 
     it('reports what changed along with it, and takes the answer of a connector that does not know', async () => {
@@ -619,7 +619,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 60', 'EI 60'])
       expect(program.undoSteps).toHaveLength(2)
       expect(await look(view.id)).toMatchObject({ status: 'applied', revertible: false, revertedBy: back.id })
-      expect((await facts())[0]).toContain('TAKEN BACK by the person')
+      expect((await facts())[0]).toContain('TAKEN BACK')
     })
 
     it.each([false, true])('gives elements the fields a command changed (old connector: %s)', async (old) => {

@@ -26,7 +26,7 @@ export const ranByMode = (decision: ProposalDecision | null | undefined): decisi
 
 export function modeOutcome(status: ProposedChangeStatus, { running, takenBack, measured }: ProposalDecision): ModeOutcome {
   if (running) return 'running'
-  if (takenBack === 'by_mode' || takenBack === 'by_person') return 'takenBack'
+  if (takenBack) return 'takenBack'
   if (measured === 'unknown') return 'unclear'
   if (status === 'failed' || measured === 'nothing_changed') return 'failed'
   return measured === 'otherwise' ? 'otherwise' : 'done'
@@ -47,6 +47,7 @@ export function ModeLine({
   const t = useTranslations(workModeCopy)
   const words = useDecisionWords()
   const glyph = outcome === 'running' ? null : GLYPH[outcome]
+  const missed = decision.measured === 'otherwise' || decision.measured === 'unknown'
   const because = decision.differs.length > 0 ? [t('report.because', { differences: words.differences(decision.differs) })] : []
   const notes: Record<ModeOutcome, string[]> = {
     running: [t('report.runningNote')],
@@ -56,7 +57,7 @@ export function ModeLine({
     unclear: [t('report.unchecked')],
     failed: [t('report.untouched')],
   }
-  const said = notes[outcome].join(' ')
+  const said = [...notes[outcome], ...(missed ? [t('report.asksAgain')] : [])].join(' ')
   return (
     <div className="flex min-w-0 items-start gap-2" data-testid="mode-line" data-outcome={outcome}>
       {glyph ? (

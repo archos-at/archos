@@ -363,7 +363,7 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     expect(await screen.findByText('Discarded. Nothing was changed.')).toBeInTheDocument()
   })
 
-  it('ignores a hint about another proposal, and one it does not know', async () => {
+  it('ignores a hint about another proposal, and one that is not a decision', async () => {
     useFakeStream()
     serve(proposal())
     render(card)
@@ -372,24 +372,10 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     const stream = await openStream()
     await waitFor(() => expect(requests).toHaveLength(2))
     stream.say(hint('applied', '00000000-0000-4000-8000-0000000000b2'))
-    stream.say(hint('postponed'))
+    stream.say(hint('proposed'))
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     expect(requests).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
-  })
-
-  it('looks again when it hears that the proposal waits again', async () => {
-    useFakeStream()
-    serve(proposal())
-    render(card)
-
-    await screen.findByRole('button', { name: 'Apply' })
-    const stream = await openStream()
-    await waitFor(() => expect(requests).toHaveLength(2))
-    stream.say(hint('proposed'))
-
-    await waitFor(() => expect(requests).toHaveLength(3))
     expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
   })
 

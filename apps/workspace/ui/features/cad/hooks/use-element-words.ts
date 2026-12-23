@@ -5,13 +5,13 @@ import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import type { CadChangeRow } from '@/lib/cad/wire'
+import { KNOWN_ELEMENT_TYPES, useElementCount } from '@/shared/hooks/use-element-count'
 import { countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { fieldWordOf, isSurface, measureOf } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
 
 const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
-const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
 
 export interface ElementWords {
   pair: (before: unknown, after: unknown, field?: string | null) => { before: string; after: string }
@@ -39,12 +39,8 @@ export function useElementWords(): ElementWords {
     () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure: (name) => measureOf(fieldWordOf(name, KNOWN_FIELDS)) }),
     [t, field]
   )
-  const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
-  const count: ElementWords['count'] = (type, count) =>
-    t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
-      count,
-      shown: formatCount(count, locale),
-    })
+  const typeName = (type: string): string => (KNOWN_ELEMENT_TYPES.has(type) ? t(`types.${type}`) : type)
+  const count = useElementCount()
   return {
     pair: (before, after, field) => formatPair(before, after, locale, words, field),
     surfaces: (fields) => fields.length > 0 && fields.every((name) => isSurface(fieldWordOf(name, KNOWN_FIELDS))),
@@ -55,12 +51,12 @@ export function useElementWords(): ElementWords {
     count,
     kinds: (rows) =>
       new Intl.ListFormat(locale).format(
-        countByType(rows, (type) => (KNOWN_TYPES.has(type) ? type : null)).map((kind) =>
+        countByType(rows, (type) => (KNOWN_ELEMENT_TYPES.has(type) ? type : null)).map((kind) =>
           count(kind.type, kind.elements)
         )
       ),
     part: (type, part, count) =>
-      t(type !== null && KNOWN_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
+      t(type !== null && KNOWN_ELEMENT_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
         part: formatCount(part, locale),
         count,
         shown: formatCount(count, locale),

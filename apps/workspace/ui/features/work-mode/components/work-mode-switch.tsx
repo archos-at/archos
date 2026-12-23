@@ -10,7 +10,7 @@ import { useTranslations } from '@/i18n'
 import { workModeCopy } from '@/i18n/namespaces/work-mode'
 import { WORK_MODES, type WorkMode, type WorkModeView } from '@/lib/autonomy/wire'
 import { cn } from '@/lib/utils'
-import { inForce, useWorkMode } from '../hooks/use-work-mode'
+import { useWorkMode, lookAgain } from '../hooks/use-work-mode'
 
 const GLYPH: Record<WorkMode, LucideIcon> = { ask: Hand, report: ListChecks }
 
@@ -25,7 +25,7 @@ export interface WorkModeSwitchViewProps {
 export function WorkModeSwitchView({ view, onChoose, onOpen, disabled = false, className }: WorkModeSwitchViewProps): JSX.Element {
   const t = useTranslations(workModeCopy)
   const id = useId()
-  const mode = inForce(view)
+  const { mode } = view
   const Glyph = GLYPH[mode]
   const label = t(`modes.${mode}.label`)
   return (
@@ -41,18 +41,17 @@ export function WorkModeSwitchView({ view, onChoose, onOpen, disabled = false, c
           data-testid="work-mode-trigger"
           data-mode={mode}
           className={cn(
-            'h-8 gap-1.5 rounded-control px-2 text-xs font-medium @max-sm:px-1.5 @max-sm:[&>svg]:hidden',
-            mode === 'ask' && 'text-muted-foreground',
+            'h-8 gap-1.5 rounded-control px-2 text-xs font-medium @max-xl:size-8 @max-xl:px-0',
+            mode === 'ask' ? 'text-muted-foreground' : 'bg-foreground/10 text-foreground',
             className
           )}
         >
-          <Glyph className="size-3.5" aria-hidden />
-          <span className="truncate">{label}</span>
-          <ChevronDown className="size-3" aria-hidden />
+          <Glyph className="size-3.5 @max-xl:size-4" aria-hidden />
+          <span className="truncate @max-xl:hidden">{label}</span>
+          <ChevronDown className="size-3 @max-xl:hidden" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1 p-2" data-testid="work-mode">
-        {view.backToAsking && <p className="px-2 py-1.5 text-sm text-pretty">{t('backToAsking')}</p>}
         <RadioGroup value={mode} onValueChange={(next) => onChoose(next as WorkMode)} aria-label={t('title')} className="gap-0.5">
           {WORK_MODES.map((one) => {
             const off = one === 'report' && !view.allowed
@@ -84,24 +83,22 @@ export function WorkModeSwitchView({ view, onChoose, onOpen, disabled = false, c
 
 /** Whether changes wait for the person's yes, where they write. Not shown until it is known which one is in force. */
 export function WorkModeSwitch({
-  conversationId,
   turnRunning,
   disabled,
   className,
 }: {
-  conversationId: string | null | undefined
   turnRunning: boolean
   disabled?: boolean
   className?: string
 }): JSX.Element | null {
   const t = useTranslations(workModeCopy)
-  const { view, choose, reload } = useWorkMode(conversationId ?? null, turnRunning)
+  const { view, choose } = useWorkMode(turnRunning)
   if (!view) return null
   return (
     <WorkModeSwitchView
       view={view}
       onChoose={(mode) => void choose(mode).catch(() => toast.error(t('saveFailed')))}
-      onOpen={reload}
+      onOpen={lookAgain}
       disabled={disabled}
       className={className}
     />

@@ -922,29 +922,17 @@
                           "code": {
                             "type": "string",
                             "enum": [
-                              "deletes_for_good",
-                              "puts_away",
-                              "sends_out",
-                              "tells_others",
-                              "changes_access",
-                              "changes_for_office",
-                              "decides_in_your_name",
-                              "starts_work",
-                              "adds_content",
-                              "rewrites_content",
-                              "takes_back",
+                              "always_asks",
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
                               "stays_in_project",
-                              "back_only_partly",
                               "no_way_back",
                               "outdated",
                               "comes_back",
                               "changes_readers",
+                              "changes_for_office",
                               "renames_on_clash",
-                              "missed_before",
-                              "back_to_asking",
                               "could_not_run",
                               "not_established"
                             ]
@@ -1035,8 +1023,7 @@
                           "type": "string",
                           "enum": [
                             "by_mode",
-                            "by_person",
-                            "failed"
+                            "by_person"
                           ]
                         },
                         {
@@ -1475,29 +1462,17 @@
                           "code": {
                             "type": "string",
                             "enum": [
-                              "deletes_for_good",
-                              "puts_away",
-                              "sends_out",
-                              "tells_others",
-                              "changes_access",
-                              "changes_for_office",
-                              "decides_in_your_name",
-                              "starts_work",
-                              "adds_content",
-                              "rewrites_content",
-                              "takes_back",
+                              "always_asks",
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
                               "stays_in_project",
-                              "back_only_partly",
                               "no_way_back",
                               "outdated",
                               "comes_back",
                               "changes_readers",
+                              "changes_for_office",
                               "renames_on_clash",
-                              "missed_before",
-                              "back_to_asking",
                               "could_not_run",
                               "not_established"
                             ]
@@ -1588,8 +1563,7 @@
                           "type": "string",
                           "enum": [
                             "by_mode",
-                            "by_person",
-                            "failed"
+                            "by_person"
                           ]
                         },
                         {
@@ -1889,29 +1863,17 @@
                           "code": {
                             "type": "string",
                             "enum": [
-                              "deletes_for_good",
-                              "puts_away",
-                              "sends_out",
-                              "tells_others",
-                              "changes_access",
-                              "changes_for_office",
-                              "decides_in_your_name",
-                              "starts_work",
-                              "adds_content",
-                              "rewrites_content",
-                              "takes_back",
+                              "always_asks",
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
                               "stays_in_project",
-                              "back_only_partly",
                               "no_way_back",
                               "outdated",
                               "comes_back",
                               "changes_readers",
+                              "changes_for_office",
                               "renames_on_clash",
-                              "missed_before",
-                              "back_to_asking",
                               "could_not_run",
                               "not_established"
                             ]
@@ -2002,8 +1964,7 @@
                           "type": "string",
                           "enum": [
                             "by_mode",
-                            "by_person",
-                            "failed"
+                            "by_person"
                           ]
                         },
                         {
@@ -2290,29 +2251,17 @@
                           "code": {
                             "type": "string",
                             "enum": [
-                              "deletes_for_good",
-                              "puts_away",
-                              "sends_out",
-                              "tells_others",
-                              "changes_access",
-                              "changes_for_office",
-                              "decides_in_your_name",
-                              "starts_work",
-                              "adds_content",
-                              "rewrites_content",
-                              "takes_back",
+                              "always_asks",
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
                               "stays_in_project",
-                              "back_only_partly",
                               "no_way_back",
                               "outdated",
                               "comes_back",
                               "changes_readers",
+                              "changes_for_office",
                               "renames_on_clash",
-                              "missed_before",
-                              "back_to_asking",
                               "could_not_run",
                               "not_established"
                             ]
@@ -2403,8 +2352,7 @@
                           "type": "string",
                           "enum": [
                             "by_mode",
-                            "by_person",
-                            "failed"
+                            "by_person"
                           ]
                         },
                         {
@@ -2714,29 +2662,17 @@
                           "code": {
                             "type": "string",
                             "enum": [
-                              "deletes_for_good",
-                              "puts_away",
-                              "sends_out",
-                              "tells_others",
-                              "changes_access",
-                              "changes_for_office",
-                              "decides_in_your_name",
-                              "starts_work",
-                              "adds_content",
-                              "rewrites_content",
-                              "takes_back",
+                              "always_asks",
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
                               "stays_in_project",
-                              "back_only_partly",
                               "no_way_back",
                               "outdated",
                               "comes_back",
                               "changes_readers",
+                              "changes_for_office",
                               "renames_on_clash",
-                              "missed_before",
-                              "back_to_asking",
                               "could_not_run",
                               "not_established"
                             ]
@@ -2827,8 +2763,7 @@
                           "type": "string",
                           "enum": [
                             "by_mode",
-                            "by_person",
-                            "failed"
+                            "by_person"
                           ]
                         },
                         {
@@ -3139,29 +3074,17 @@
                               "code": {
                                 "type": "string",
                                 "enum": [
-                                  "deletes_for_good",
-                                  "puts_away",
-                                  "sends_out",
-                                  "tells_others",
-                                  "changes_access",
-                                  "changes_for_office",
-                                  "decides_in_your_name",
-                                  "starts_work",
-                                  "adds_content",
-                                  "rewrites_content",
-                                  "takes_back",
+                                  "always_asks",
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
                                   "stays_in_project",
-                                  "back_only_partly",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
                                   "changes_readers",
+                                  "changes_for_office",
                                   "renames_on_clash",
-                                  "missed_before",
-                                  "back_to_asking",
                                   "could_not_run",
                                   "not_established"
                                 ]
@@ -3252,8 +3175,7 @@
                               "type": "string",
                               "enum": [
                                 "by_mode",
-                                "by_person",
-                                "failed"
+                                "by_person"
                               ]
                             },
                             {
@@ -3692,29 +3614,17 @@
                               "code": {
                                 "type": "string",
                                 "enum": [
-                                  "deletes_for_good",
-                                  "puts_away",
-                                  "sends_out",
-                                  "tells_others",
-                                  "changes_access",
-                                  "changes_for_office",
-                                  "decides_in_your_name",
-                                  "starts_work",
-                                  "adds_content",
-                                  "rewrites_content",
-                                  "takes_back",
+                                  "always_asks",
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
                                   "stays_in_project",
-                                  "back_only_partly",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
                                   "changes_readers",
+                                  "changes_for_office",
                                   "renames_on_clash",
-                                  "missed_before",
-                                  "back_to_asking",
                                   "could_not_run",
                                   "not_established"
                                 ]
@@ -3805,8 +3715,7 @@
                               "type": "string",
                               "enum": [
                                 "by_mode",
-                                "by_person",
-                                "failed"
+                                "by_person"
                               ]
                             },
                             {
@@ -4106,29 +4015,17 @@
                               "code": {
                                 "type": "string",
                                 "enum": [
-                                  "deletes_for_good",
-                                  "puts_away",
-                                  "sends_out",
-                                  "tells_others",
-                                  "changes_access",
-                                  "changes_for_office",
-                                  "decides_in_your_name",
-                                  "starts_work",
-                                  "adds_content",
-                                  "rewrites_content",
-                                  "takes_back",
+                                  "always_asks",
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
                                   "stays_in_project",
-                                  "back_only_partly",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
                                   "changes_readers",
+                                  "changes_for_office",
                                   "renames_on_clash",
-                                  "missed_before",
-                                  "back_to_asking",
                                   "could_not_run",
                                   "not_established"
                                 ]
@@ -4219,8 +4116,7 @@
                               "type": "string",
                               "enum": [
                                 "by_mode",
-                                "by_person",
-                                "failed"
+                                "by_person"
                               ]
                             },
                             {
@@ -4507,29 +4403,17 @@
                               "code": {
                                 "type": "string",
                                 "enum": [
-                                  "deletes_for_good",
-                                  "puts_away",
-                                  "sends_out",
-                                  "tells_others",
-                                  "changes_access",
-                                  "changes_for_office",
-                                  "decides_in_your_name",
-                                  "starts_work",
-                                  "adds_content",
-                                  "rewrites_content",
-                                  "takes_back",
+                                  "always_asks",
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
                                   "stays_in_project",
-                                  "back_only_partly",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
                                   "changes_readers",
+                                  "changes_for_office",
                                   "renames_on_clash",
-                                  "missed_before",
-                                  "back_to_asking",
                                   "could_not_run",
                                   "not_established"
                                 ]
@@ -4620,8 +4504,7 @@
                               "type": "string",
                               "enum": [
                                 "by_mode",
-                                "by_person",
-                                "failed"
+                                "by_person"
                               ]
                             },
                             {
@@ -4931,29 +4814,17 @@
                               "code": {
                                 "type": "string",
                                 "enum": [
-                                  "deletes_for_good",
-                                  "puts_away",
-                                  "sends_out",
-                                  "tells_others",
-                                  "changes_access",
-                                  "changes_for_office",
-                                  "decides_in_your_name",
-                                  "starts_work",
-                                  "adds_content",
-                                  "rewrites_content",
-                                  "takes_back",
+                                  "always_asks",
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
                                   "stays_in_project",
-                                  "back_only_partly",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
                                   "changes_readers",
+                                  "changes_for_office",
                                   "renames_on_clash",
-                                  "missed_before",
-                                  "back_to_asking",
                                   "could_not_run",
                                   "not_established"
                                 ]
@@ -5044,8 +4915,7 @@
                               "type": "string",
                               "enum": [
                                 "by_mode",
-                                "by_person",
-                                "failed"
+                                "by_person"
                               ]
                             },
                             {

@@ -78,15 +78,14 @@ export async function dismissOperation(payload: OperationPayload, session: Autho
   await findOperation(payload.operation)?.onDismissed?.(session, payload.input)
 }
 
-const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
+export const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
   op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
 
 const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
 
 export interface OperationRun {
   results: ProposedChangeResult[]
-  /** What the operation answered, when it ran. */
-  body?: unknown
+  answer?: OperationResult
 }
 
 export async function applyOperation(payload: OperationPayload, context: AppliedProposal & { without?: readonly string[] }): Promise<ProposedChangeResult[]> {
@@ -104,7 +103,7 @@ export async function runProposedOperation(payload: OperationPayload, context: A
     const end = endOf(found.op, result)
     if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
     const answer = found.op.keepsAnswerOnProposal && isRecord(result.body) ? { answer: result.body } : {}
-    return { results: end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason), body: result.body }
+    return { results: end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason), answer: result }
   } catch (error) {
     if (error instanceof OperationInputError) return { results: failed(label, error.message) }
     throw error

@@ -13,8 +13,7 @@ async function ask(path: string, body?: object): Promise<unknown> {
   return response.json()
 }
 
-export const readWorkMode = async (conversationId?: string | null): Promise<WorkModeView> =>
-  workModeViewSchema.parse(await ask(conversationId ? `${OWN}?conversationId=${encodeURIComponent(conversationId)}` : OWN))
+export const readWorkMode = async (): Promise<WorkModeView> => workModeViewSchema.parse(await ask(OWN))
 
 export const saveWorkMode = async (mode: WorkMode): Promise<WorkModeView> => workModeViewSchema.parse(await ask(OWN, { mode }))
 

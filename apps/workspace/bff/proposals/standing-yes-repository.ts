@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, eq, sql } from 'drizzle-orm'
-import type { DecisionFacts, StoredCall, TakenBack } from '@/lib/autonomy/wire'
+import type { DecisionFacts } from '@/lib/autonomy/wire'
 import { getDb } from '@/lib/db'
 import { proposedChanges, type ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -12,9 +12,9 @@ interface Claimant {
   userId: string
 }
 
-/** One statement: whoever switched to asking, or switched it off for the office, before this ran, is obeyed. */
+/** One statement: whoever switched to asking, or switched it off for the office, before this ran, is obeyed. So is a miss, which switches too. */
 export async function claimOnStandingYes({ organizationId, userId }: Claimant, id: string, facts: DecisionFacts, staleBefore: Date): Promise<ProposedChangeRow | null> {
-  const stillReports = sql`EXISTS (SELECT 1 FROM work_modes m WHERE m.organization_id = ${organizationId} AND m.user_id = ${userId} AND m.mode = 'report')`
+  const stillReports = sql`EXISTS (SELECT 1 FROM user_preferences p WHERE p.workos_user_id = ${userId} AND p.work_mode = 'report')`
   const officeForbids = sql`EXISTS (SELECT 1 FROM organizations o WHERE o.workos_organization_id = ${organizationId} AND o.settings->${WORK_WITHOUT_ASKING_SETTING} = 'false'::jsonb)`
   const [row] = await withTenant({ organizationId, userId }, () =>
     getDb()
@@ -38,35 +38,11 @@ export async function noteWhyAsked({ organizationId, userId }: Claimant, id: str
   )
 }
 
-const takenBackBy = (by: TakenBack) => sql`${proposedChanges.decisionFacts} || ${JSON.stringify({ takenBack: by })}::jsonb`
-
-/** The way back of a change that ran on the standing yes, handed out once. */
-export async function claimWayBack({ organizationId, userId }: Claimant, id: string): Promise<StoredCall | null> {
-  const [row] = await withTenant({ organizationId, userId }, () =>
-    getDb()
-      .update(proposedChanges)
-      .set({ decisionFacts: takenBackBy('by_person') })
-      .where(
-        and(
-          eq(proposedChanges.organizationId, organizationId),
-          eq(proposedChanges.id, id),
-          eq(proposedChanges.onBehalfOf, userId),
-          eq(proposedChanges.decisionSource, 'mode'),
-          eq(proposedChanges.status, 'applied'),
-          sql`${proposedChanges.decisionFacts}->'wayBack' IS NOT NULL`,
-          sql`COALESCE(${proposedChanges.decisionFacts}->>'takenBack', 'failed') = 'failed'`
-        )
-      )
-      .returning({ facts: proposedChanges.decisionFacts })
-  )
-  return row?.facts?.wayBack ?? null
-}
-
-export async function returnWayBack({ organizationId, userId }: Claimant, id: string): Promise<void> {
+export async function noteTakenBack({ organizationId, userId }: Claimant, id: string): Promise<void> {
   await withTenant({ organizationId, userId }, () =>
     getDb()
       .update(proposedChanges)
-      .set({ decisionFacts: sql`${proposedChanges.decisionFacts} - 'takenBack'` })
+      .set({ decisionFacts: sql`${proposedChanges.decisionFacts} || '{"takenBack": "by_person"}'::jsonb` })
       .where(and(eq(proposedChanges.organizationId, organizationId), eq(proposedChanges.id, id), eq(proposedChanges.onBehalfOf, userId), eq(proposedChanges.decisionSource, 'mode')))
   )
 }

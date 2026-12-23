@@ -63,7 +63,6 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   rehearsed: change.rehearsed,
   unrehearsed: change.unrehearsed,
   takeBack: change.takeBack,
-  decidedThrough: change.decidedThrough,
   outdatedZones: change.outdatedZones,
   outcome: change.outcome,
   waiting,

@@ -1,9 +1,7 @@
 import 'server-only'
-import { askedByRecord, mayStandAlone } from '@/lib/autonomy/decide'
-import { modeInForce, pastDecisionsOf } from '@/lib/autonomy/service'
-import type { AskReason, Difference } from '@/lib/autonomy/wire'
+import { workModeView } from '@/lib/autonomy/service'
 import type { StandsAlone, Weighed } from '@/lib/autonomy/stands-alone'
-import { askKindOf } from '@/lib/autonomy/verdicts'
+import type { AskReason, Difference } from '@/lib/autonomy/wire'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { findProposedChange } from '@/lib/proposals/repository'
 import { leaveToPerson, runOnStandingYes } from '@/lib/proposals/standing-yes'
@@ -32,18 +30,16 @@ function isTheirOwnTurn({ credential, typedByPerson, conversationId, session, de
 
 /** Null: the person asks to be asked, and nothing needs explaining. */
 export async function weighCall(principal: AgentPrincipal, op: AgentOperation, input: OperationInput, inScript: boolean): Promise<WeighedCall | null> {
-  const { session, conversationId } = principal
-  if (inScript || op.sensitivity || !conversationId || !isTheirOwnTurn(principal)) return null
+  const { session } = principal
+  if (inScript || op.sensitivity || !isTheirOwnTurn(principal)) return null
+  const asks = (code: AskReason['code']): WeighedCall => ({ alone: null, weighed: { asks: [{ code }], facts: {} } })
   try {
-    const inForce = await modeInForce(session)
-    if (!mayStandAlone(inForce)) return null
-    const alone = (await op.standsAlone?.()) ?? null
-    if (!alone) return { alone, weighed: { asks: [{ code: askKindOf(op.name) }], facts: {} } }
-    const [weighed, past] = await Promise.all([alone.weigh(session, input), pastDecisionsOf(session, conversationId, inForce)])
-    return { alone, weighed: { ...weighed, asks: [...weighed.asks, ...askedByRecord(op.name, past)] } }
+    if ((await workModeView(session)).mode === 'ask') return null
+    const alone = await op.standsAlone?.()
+    return alone ? { alone, weighed: await alone.weigh(session, input) } : asks('always_asks')
   } catch (error) {
     console.warn(`[autonomy] ${op.name} could not be weighed, so it asks:`, error)
-    return { alone: null, weighed: { asks: [{ code: 'not_established' }], facts: {} } }
+    return asks('not_established')
   }
 }
 
@@ -88,35 +84,14 @@ export function standingOf(row: ProposedChangeRow | 'late'): Standing {
   return row.status === 'failed' || row.status === 'dismissed' ? 'failed' : 'done'
 }
 
-const DIFFERENCE_WORDS: Record<Difference['code'], (count: number) => string> = {
-  not_confirmed: (count) => `${count} value(s) did not read back as asked`,
-  touched_more: (count) => `${count} element(s) changed that the preview did not name`,
-  no_way_back: () => 'it cannot be taken back, although that was promised',
-  not_as_asked: () => 'it does not read back as asked',
+const said = ({ code, count, type, names }: AskReason | (Difference & { names?: string[] })): string => {
+  const more = [count, type, names?.join(', ')].filter(Boolean).join(' ')
+  return `${code.replaceAll('_', ' ')}${more ? ` (${more})` : ''}`
 }
-
-const ASK_WORDS: Partial<Record<AskReason['code'], (reason: AskReason) => string>> = {
-  deletes_elements: ({ count = 1, type }) => `it deletes ${count} ${type ?? 'element'}(s)`,
-  not_rehearsed: () => 'Archicad could not try all of it out beforehand',
-  overwrites_formulas: ({ count = 1 }) => `it overwrites ${count} formula(s)`,
-  stays_in_project: ({ names = [] }) => `${names.join(', ') || 'something new'} would stay in the project after a take-back`,
-  back_only_partly: () => 'it could only partly be taken back',
-  no_way_back: () => 'it could not be taken back in one step',
-  outdated: () => 'the preview is over',
-  comes_back: () => 'it would run or remind later by itself',
-  changes_readers: () => 'it changes who can open it',
-  renames_on_clash: () => 'it says what happens to a file of the same name',
-  missed_before: () => 'the last one like it came out otherwise than announced',
-  back_to_asking: () => 'results in this conversation came out otherwise than announced, so from now on it asks first again: say that once',
-  could_not_run: () => 'it could not be carried out just now',
-}
-
-export const askedBecause = (asks: readonly AskReason[]): string => {
-  const said = asks.flatMap((reason) => ASK_WORDS[reason.code]?.(reason) ?? [])
-  return said.length > 0 ? ` They are asked because ${said.join('; ')}.` : ''
-}
+const list = (reasons: readonly (AskReason | Difference)[]): string => reasons.map(said).join('; ')
 
 const REPORTED = 'The card tells it in one line with “Take back” beside it: say in one short sentence what was done, ask nothing about it.'
+const ASKS_AGAIN = 'Because of that the switch is back on asking first: say that too.'
 
 export function standingWords(summary: string, proposalId: string, row: ProposedChangeRow | 'late'): string {
   const what = `${oneLine(summary)} (proposal ${proposalId})`
@@ -124,15 +99,14 @@ export function standingWords(summary: string, proposalId: string, row: Proposed
   if (row === 'late' || standing === 'running')
     return `Being carried out right now, on the person’s standing yes: ${what}. Nobody knows yet how it ends: never say it is done. The card shows it as soon as it is, and says what the person may have to confirm. Look the proposal up before anything that builds on it.`
   const { asks = [], measured, differs = [] } = row.decisionFacts ?? {}
-  if (standing === 'waits') return `Waits for the person: ${what}. Nothing has changed yet.${askedBecause(asks)}`
-  const otherwise = differs.map(({ code, count = 1 }) => DIFFERENCE_WORDS[code](count)).join('; ')
+  if (standing === 'waits') return `Waits for the person: ${what}. Nothing has changed yet.${asks.length > 0 ? ` Why it asks: ${list(asks)}.` : ''}`
   if (standing === 'taken_back')
-    return `TAKEN BACK, nothing is changed now: ${what}. It was carried out without asking and came out otherwise than announced: ${otherwise}. Say so plainly. If it is still wanted, prepare it again: that one is shown to the person first.`
+    return `TAKEN BACK, nothing is changed now: ${what}. It was carried out without asking and came out otherwise than announced: ${list(differs)}. Say so plainly. ${ASKS_AGAIN} If it is still wanted, prepare it again: that one is shown to the person first.`
   if (row.status === 'dismissed') return `NOT done: the person dismissed it: ${what}.`
   const reason = row.results?.find(({ ok }) => !ok)?.reason
-  if (measured === 'unknown') return `UNKNOWN how it stands: ${what}. It was carried out without asking and could not be read back${reason ? ` (${oneLine(reason)})` : ''}. Say so first, and look before you say anything about it.`
+  if (measured === 'unknown') return `UNKNOWN how it stands: ${what}. It was carried out without asking and could not be read back${reason ? ` (${oneLine(reason)})` : ''}. Say so first, and look before you say anything about it. ${ASKS_AGAIN}`
   if (standing === 'failed') return `NOT done: ${what}. ${oneLine(reason ?? 'It could not be carried out.')} Nothing was changed.`
-  if (measured === 'otherwise') return `Carried out, but NOT as announced, and it could not be taken back: ${what}. ${otherwise}. Say so first.`
+  if (measured === 'otherwise') return `Carried out, but NOT as announced, and it could not be taken back: ${what}. ${list(differs)}. Say so first. ${ASKS_AGAIN}`
   if (row.decisionSource !== 'mode') return `Already decided by the person and done: ${what}.`
   return `Done and read back as announced, on the person’s standing yes: ${what}. ${REPORTED}`
 }

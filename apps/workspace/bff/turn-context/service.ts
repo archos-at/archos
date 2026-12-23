@@ -107,7 +107,7 @@ async function loadWorkspaceBlock(
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
       : Promise.resolve(null),
     advisory('see how the asker stands with the CAD program', () => cadStandingForTurn(session, decided.workspaceRead === 'all')),
-    context.typedByPerson && conversationId ? advisory('see which work mode the asker chose', () => workModeView(session, conversationId)) : Promise.resolve(null),
+    context.typedByPerson && conversationId ? advisory('see which work mode the asker chose', () => workModeView(session)) : Promise.resolve(null),
   ])
   const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))

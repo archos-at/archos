@@ -26,11 +26,9 @@ export function callDecisionSource(): PersonDecisionSource | 'agent' {
   return 'agent'
 }
 
-export const decidedByMode = (): boolean => actingDecision()?.decisionSource === 'mode'
-
 /** For what may also run on the person's standing yes, once the platform weighed the facts of this very call. */
 export function requireDecision(what: string): void {
-  if (!decidedByMode()) requirePersonDecision(what)
+  if (actingDecision()?.decisionSource !== 'mode') requirePersonDecision(what)
 }
 
 export function requirePersonDecision(what: string): PersonDecisionSource {

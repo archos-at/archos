@@ -14,10 +14,10 @@ export function decisionView({ status, decisionSource, decisionFacts }: DecidedR
   return {
     through: decisionSource,
     running: byMode && status === 'proposed' && claimed,
-    asks,
+    asks: [...asks],
     measured,
-    differs,
+    differs: [...differs],
     takenBack,
-    canTakeBack: isAsker && byMode && status === 'applied' && wayBack !== undefined && (takenBack === null || takenBack === 'failed'),
+    canTakeBack: isAsker && byMode && status === 'applied' && wayBack !== undefined && !takenBack && measured !== 'otherwise',
   }
 }

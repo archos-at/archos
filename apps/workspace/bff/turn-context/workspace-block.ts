@@ -5,7 +5,7 @@ import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
 import type { WorkModeView } from '@/lib/autonomy/wire'
-import { reportsInForce, workModeLine } from './work-mode-line'
+import { workModeLine } from './work-mode-line'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
 
@@ -134,7 +134,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
     }
   }
   if (facts.workMode) lines.push(workModeLine(facts.workMode))
-  if (facts.cadStanding) lines.push(...cadStandingLines(facts.cadStanding, reportsInForce(facts.workMode)))
+  if (facts.cadStanding) lines.push(...cadStandingLines(facts.cadStanding, facts.workMode?.mode === 'report'))
   const openModels = facts.openModels ?? []
   for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
   if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))

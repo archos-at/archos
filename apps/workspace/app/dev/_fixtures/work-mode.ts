@@ -107,7 +107,7 @@ export const MODE_SCENES: readonly ModeScene[] = [
     'model-otherwise',
     'applied',
     drawn(DOOR_SCENE, 'applied', { id: 'otherwise' }),
-    said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'touched_more', count: 3, type: 'Window' }], takenBack: 'failed' })
+    said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'touched_more', count: 3, type: 'Window' }] })
   ),
   model('model-unclear', 'failed', change('unknown', { id: 'unclear' }), said({ through: 'mode', measured: 'unknown' })),
   model(
@@ -120,7 +120,7 @@ export const MODE_SCENES: readonly ModeScene[] = [
     'model-asked-twice',
     'proposed',
     drawn(WALL_SCENE, 'previewed', { id: 'twice' }),
-    said({ asks: [{ code: 'overwrites_formulas', count: 2 }, { code: 'back_only_partly' }] })
+    said({ asks: [{ code: 'overwrites_formulas', count: 2 }, { code: 'no_way_back' }] })
   ),
   plain('plain-running', 'proposed', said({ through: 'mode', running: true })),
   plain('plain-done', 'applied', said({ ...DONE, canTakeBack: true })),
@@ -134,7 +134,13 @@ export const MODE_SCENES: readonly ModeScene[] = [
   ),
   plain('plain-failed', 'failed', said({ through: 'mode', measured: 'nothing_changed' })),
   plain('plain-asked', 'proposed', said({ asks: [{ code: 'changes_readers' }, { code: 'renames_on_clash' }] }), MOVED),
-  plain('plain-asked-again', 'proposed', said({ asks: [{ code: 'back_to_asking' }] })),
+  plain('plain-asked-always', 'proposed', said({ asks: [{ code: 'always_asks' }] }), {
+    ...MOVED,
+    operation: 'document-delete',
+    title: 'Dokument endgültig löschen',
+    input: { params: { id: 'doc-1' } },
+    targets: MOVED.targets?.slice(0, 1),
+  }),
 ]
 
 export const modeProposalId = (name: string): string => `mode-${name}`

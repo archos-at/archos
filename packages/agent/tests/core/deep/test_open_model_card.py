@@ -16,7 +16,7 @@ from agent.turn import context_client
 RENDERED = Path(__file__).parents[5] / "apps/workspace/tests/fixtures/workspace/rendered.json"
 BLOCK = json.loads(RENDERED.read_text(encoding="utf-8"))
 OPEN_MODEL, CHANGES = BLOCK["openModelLine"], BLOCK["modelChangesHeader"]
-TAKEN_BACK = f'{OPEN_MODEL}\n{CHANGES}\n- c1 · "10 walls" · applied, then TAKEN BACK by the person'
+TAKEN_BACK = f'{OPEN_MODEL}\n{CHANGES}\n- c1 · "10 walls" · applied, then TAKEN BACK'
 CLAIM = AIMessage(content="10 Wände erhalten im bestehenden Vorschlag den Aufbau AW 38.")
 DONE = AIMessage(content="10 Wände erhalten den Aufbau AW 38.")
 

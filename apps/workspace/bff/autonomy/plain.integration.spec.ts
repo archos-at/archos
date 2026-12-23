@@ -186,16 +186,29 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
     expect(reasons((await call('preference-change', { ...search, name: 'Büro', shared: true })).row)).toEqual(['changes_for_office'])
   })
 
-  it('asks for whatever has no facts of its own, and says of what kind it is', async () => {
+  it('asks for whatever has no facts of its own', async () => {
     const id = await file('Alt.pdf', plans)
     const { row, said } = await call('document-update', { act: 'delete-permanently', id })
-    expect(row).toMatchObject({ status: 'proposed', decision_source: null, decision_facts: { asks: [{ code: 'deletes_for_good' }] } })
+    expect(row).toMatchObject({ status: 'proposed', decision_source: null, decision_facts: { asks: [{ code: 'always_asks' }] } })
     expect(said).toContain('Waits for the person')
   })
 
-  it('goes back to asking when the person says so in the chat, without asking about that', async () => {
-    const { row } = await call('preference-change', { act: 'work-mode', mode: 'ask' })
-    expect(row).toMatchObject(DONE)
-    expect(await asAnna(() => modes.workModeView(ANNA))).toMatchObject({ mode: 'ask' })
+  it('leaves everything as it is when the folder already holds a file of that name, and calls that no miss', async () => {
+    const id = await file('Ansicht Nord.pdf', plans)
+    await file('Ansicht Nord.pdf', permits)
+    const { said, row } = await call('document-update', { act: 'move', id, folderId: permits })
+    expect(row).toMatchObject({ status: 'failed', decision_source: 'mode', decision_facts: { measured: 'nothing_changed' } })
+    expect(row.decision_facts?.takenBack).toBeUndefined()
+    expect(said).toContain('NOT done')
+    expect((await documentNow(id)).folder_id).toBe(plans)
+    expect(await asAnna(() => modes.workModeView(ANNA))).toEqual({ mode: 'report', allowed: true })
+  })
+
+  it('takes nothing back twice, whichever window is faster', async () => {
+    const { row } = await call('folder-change', { act: 'create', shelf: projectId, name: 'Fotos' })
+    const pressed = await Promise.allSettled([back(row.id), back(row.id)])
+    expect(pressed.map(({ status }) => status)).toContain('fulfilled')
+    await expect(back(row.id)).rejects.toMatchObject({ status: 409, details: { reason: 'proposal-not-revertible' } })
+    expect(await execute(sql`SELECT 1 FROM project_folders WHERE name = 'Fotos' AND deleted_at IS NULL`)).toEqual([])
   })
 })

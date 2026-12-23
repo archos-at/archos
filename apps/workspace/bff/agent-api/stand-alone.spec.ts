@@ -7,7 +7,7 @@ import { ownTurn } from '@/lib/autonomy/testing/own-turn'
 import type { AgentOperation } from './operation'
 import type { AgentPrincipal } from './principal'
 
-const service = vi.hoisted(() => ({ modeInForce: vi.fn(), pastDecisionsOf: vi.fn() }))
+const service = vi.hoisted(() => ({ workModeView: vi.fn() }))
 vi.mock('@/lib/autonomy/service', () => service)
 vi.mock('@/lib/proposals/standing-yes', () => ({ leaveToPerson: vi.fn(), runOnStandingYes: vi.fn() }))
 vi.mock('@/lib/proposals/repository', () => ({ findProposedChange: vi.fn() }))
@@ -24,8 +24,7 @@ const said = async (principal: AgentPrincipal, op = operation(), inScript = fals
 
 beforeEach(() => {
   vi.clearAllMocks()
-  service.modeInForce.mockResolvedValue({ mode: 'report', officeAllows: true, since: new Date() })
-  service.pastDecisionsOf.mockResolvedValue([])
+  service.workModeView.mockResolvedValue({ mode: 'report', allowed: true })
   weigh.mockResolvedValue({ asks: [], facts: {} })
 })
 
@@ -45,7 +44,7 @@ describe('whether a call counts as the person’s own', () => {
     ['a run', signed({ kind: 'run' })],
   ])('does not with %s, and the mode is not even read', async (_what, over) => {
     expect(await said(mine(over))).toBeNull()
-    expect(service.modeInForce).not.toHaveBeenCalled()
+    expect(service.workModeView).not.toHaveBeenCalled()
   })
 
   it('does not inside a script, nor for an operation marked sensitive', async () => {
@@ -55,33 +54,28 @@ describe('whether a call counts as the person’s own', () => {
 })
 
 describe('what the mode adds', () => {
-  it.each([
-    { mode: 'ask', officeAllows: true },
-    { mode: 'report', officeAllows: false },
-  ])('nothing with %o: it asks as before, without a word', async (inForce) => {
-    service.modeInForce.mockResolvedValue({ ...inForce, since: null })
+  it('nothing while the person has everything asked, or their office does', async () => {
+    service.workModeView.mockResolvedValue({ mode: 'ask', allowed: true })
     expect(await said(mine())).toBeNull()
     expect(weigh).not.toHaveBeenCalled()
   })
 
-  it('asks for an operation without facts of its own, and says of what kind it is', async () => {
+  it('asks for an operation without facts of its own', async () => {
     const call = await said(mine(), operation({ name: 'document-delete', standsAlone: undefined }))
     expect(mayRun(call)).toBe(false)
-    expect(call?.weighed.asks).toEqual([{ code: 'deletes_for_good' }])
+    expect(call?.weighed.asks).toEqual([{ code: 'always_asks' }])
   })
 
-  it('asks when the facts say so, and when the last one like it went otherwise', async () => {
+  it('asks when the facts say so', async () => {
     weigh.mockResolvedValue({ asks: [{ code: 'comes_back' }], facts: {} })
-    service.pastDecisionsOf.mockResolvedValue([{ operation: 'project-folder-create', through: 'mode', measured: 'otherwise', takenBack: 'by_mode' }])
     const call = await said(mine())
     expect(mayRun(call)).toBe(false)
-    expect(call?.weighed.asks.map(({ code }) => code)).toEqual(['comes_back', 'missed_before'])
+    expect(call?.weighed.asks.map(({ code }) => code)).toEqual(['comes_back'])
   })
 
   it.each([
     ['the facts', () => weigh.mockRejectedValue(new Error('down'))],
-    ['the mode', () => service.modeInForce.mockRejectedValue(new Error('down'))],
-    ['what happened before', () => service.pastDecisionsOf.mockRejectedValue(new Error('down'))],
+    ['the mode', () => service.workModeView.mockRejectedValue(new Error('down'))],
   ])('asks when %s cannot be read', async (_what, breakIt) => {
     breakIt()
     const call = await said(mine())

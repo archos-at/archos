@@ -178,12 +178,12 @@ describe('the effort dial in a narrow card', () => {
     useChatStore.setState({ isStreaming: false })
   })
 
-  test('leaves the row while a phone rests its composer, else on a touch screen only inside a card under 18.5rem, a screen under 352px, so a 360 or 375px phone keeps it, and with a mouse in any narrow card', () => {
+  test('leaves the row while a phone rests its composer, else in a card under 24rem, on a touch screen under 28rem, where the work mode needs its place', () => {
     pointer(true)
     render(<InputArea isAuthenticated={true} />)
 
     const hides = [...dial().classList].filter((name) => /(^|:)hidden$/.test(name) && !name.includes('[&'))
-    expect(hides).toEqual(['@max-sm:pointer-fine:hidden', '@max-[18.5rem]:pointer-coarse:hidden', 'phone:group-data-resting/composer:hidden'])
+    expect(hides).toEqual(['@max-sm:hidden', '@max-md:pointer-coarse:hidden', 'phone:group-data-resting/composer:hidden'])
   })
 
   test('is then the last entry of the paperclip\'s menu, „Effort: Medium“, and opens the same slider from there', async () => {

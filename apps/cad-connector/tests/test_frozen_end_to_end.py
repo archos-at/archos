@@ -9,6 +9,7 @@ import pytest
 
 from cad_connector.credentials import SERVICE
 from cad_simulator.archicad import Archicad
+from cad_simulator.building import FIRST_DOOR
 from cad_simulator.server import start_server
 from change_requests import RATED, change, fire_of, rehearsed, setting
 from conftest import Office
@@ -41,7 +42,9 @@ def test_the_frozen_program_reads_changes_and_publishes(tmp_path, workspace, pro
         connector.enroll()
         assert workspace.result("overview")["elementCounts"]["Door"] == 16
         assert workspace.result("commands", {"keywords": ["stairs"]})["commands"]
-        assert workspace.result("image", {"width": 200})["width"] == 200
+        preview = {"elementId": {"guid": FIRST_DOOR}, "imageType": "3D", "width": 2000, "height": 1500}
+        seen = workspace.result("call", {"name": "elements_get_element_preview_image", "params": preview})
+        assert seen["answer"]["images"][0]["base64"]
         assert workspace.result("apply", rehearsed(office, change(setting())))["verified"] == 1
         assert fire_of(office) == RATED
         assert workspace.result("publish", {"fileName": "x.ifc"})["bytes"] > 1000

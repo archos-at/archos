@@ -19,20 +19,17 @@ const facts = (workMode: WorkspaceFacts['workMode']): WorkspaceFacts => ({
 
 describe('what the agent knows of the work mode', () => {
   it('says which one is in force, and that the answer of the call decides what may be said', () => {
-    expect(workModeLine({ mode: 'ask', allowed: true, backToAsking: false })).toContain("waits for the asker's yes")
-    expect(workModeLine({ mode: 'report', allowed: true, backToAsking: false })).toContain('call nothing done before the answer does')
-    expect(workModeLine({ mode: 'report', allowed: true, backToAsking: true })).toContain('waits for their yes again')
-    expect(workModeLine({ mode: 'ask', allowed: false, backToAsking: false })).toContain('the office has everything asked')
+    expect(workModeLine({ mode: 'ask', allowed: true })).toContain("waits for the asker's yes")
+    expect(workModeLine({ mode: 'report', allowed: true })).toContain('call nothing done before the answer does')
+    expect(workModeLine({ mode: 'ask', allowed: false })).toContain('the office has everything asked')
   })
 
   it('promises that nothing happens by itself only where that is true', () => {
-    const asked = renderWorkspaceBlock(facts({ mode: 'ask', allowed: true, backToAsking: false }))
+    const asked = renderWorkspaceBlock(facts({ mode: 'ask', allowed: true }))
     expect(asked).toContain('never changes a model by itself')
-    const reported = renderWorkspaceBlock(facts({ mode: 'report', allowed: true, backToAsking: false }))
+    const reported = renderWorkspaceBlock(facts({ mode: 'report', allowed: true }))
     expect(reported).not.toContain('never changes a model by itself')
     expect(reported).toContain('tried out completely')
-    const backAgain = renderWorkspaceBlock(facts({ mode: 'report', allowed: true, backToAsking: true }))
-    expect(backAgain).toContain('never changes a model by itself')
   })
 
   it('says nothing of a mode where nobody typed the turn', () => {

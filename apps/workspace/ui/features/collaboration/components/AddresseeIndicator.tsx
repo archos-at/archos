@@ -83,10 +83,8 @@ export function AddresseeIndicator({
           className="text-muted-foreground -ml-2 shrink-0 gap-1 rounded-control px-2 text-xs font-medium"
         >
           <AtSign className="size-3.5 shrink-0" aria-hidden />
-          {/* Folds to the `@` where the composer card is under 28rem (a phone), so
-              the offer shares the row with the actions; the name stays for the
-              screen reader, and the title for a pointer. */}
-          <span className="sr-only @md:not-sr-only">{t('mentions.addressee.mentionSomeone')}</span>
+          {/* Only the `@`, so the offer shares the row with the actions; the name is the screen reader's and the title's. */}
+          <span className="sr-only">{t('mentions.addressee.mentionSomeone')}</span>
         </Button>
       )}
     </p>

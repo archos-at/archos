@@ -11,10 +11,10 @@ vi.mock('sonner', () => ({ toast }))
 import { OfficeWorkModeCard } from './office-work-mode-card'
 import { WorkModeSwitch } from './work-mode-switch'
 
-const view = (over: Partial<WorkModeView> = {}): WorkModeView => ({ mode: 'ask', allowed: true, backToAsking: false, ...over })
-const Shown = ({ running = false, conversationId = 'conv-1' }: { running?: boolean; conversationId?: string }) => (
+const view = (over: Partial<WorkModeView> = {}): WorkModeView => ({ mode: 'ask', allowed: true, ...over })
+const Shown = ({ running = false }: { running?: boolean }) => (
   <I18nProvider initialLocale="de" fixedLocale>
-    <WorkModeSwitch conversationId={conversationId} turnRunning={running} />
+    <WorkModeSwitch turnRunning={running} />
   </I18nProvider>
 )
 const trigger = () => screen.findByTestId('work-mode-trigger')
@@ -56,7 +56,7 @@ describe('the switch in the composer', () => {
   })
 
   it('cannot be switched on where the office switched it off, and says who did', async () => {
-    client.readWorkMode.mockResolvedValue(view({ mode: 'report', allowed: false }))
+    client.readWorkMode.mockResolvedValue(view({ allowed: false }))
     render(<Shown />)
     expect(await modeShown()).toBe('ask')
     await open()
@@ -64,18 +64,13 @@ describe('the switch in the composer', () => {
     expect(screen.getByText(/Ihr Büro hat/)).toBeTruthy()
   })
 
-  it('shows that a chat went back to asking, why, and lets the person switch again', async () => {
-    client.readWorkMode.mockResolvedValue(view({ mode: 'report', backToAsking: true }))
-    client.saveWorkMode.mockResolvedValue(view({ mode: 'report' }))
+  it('says its name to whoever hears the page, also where only the icon is shown', async () => {
+    client.readWorkMode.mockResolvedValue(view({ mode: 'report' }))
     render(<Shown />)
-    expect(await modeShown()).toBe('ask')
-    await open()
-    expect(await screen.findByText(/Dieser Chat fragt wieder/)).toBeTruthy()
-    fireEvent.click(await option(/Machen und berichten/))
-    await waitFor(async () => expect(await modeShown()).toBe('report'))
+    expect(await screen.findByRole('button', { name: 'Wie Änderungen geschehen: Machen und berichten' })).toBeTruthy()
   })
 
-  it('looks again when a turn ends, when the chat changes and when the person comes back to the window', async () => {
+  it('looks again when a turn ends and when the person comes back to the window', async () => {
     const { rerender } = render(<Shown />)
     await trigger()
     rerender(<Shown running />)
@@ -83,8 +78,6 @@ describe('the switch in the composer', () => {
     client.readWorkMode.mockResolvedValue(view({ mode: 'report' }))
     rerender(<Shown />)
     await waitFor(async () => expect(await modeShown()).toBe('report'))
-    rerender(<Shown conversationId="conv-2" />)
-    await waitFor(() => expect(client.readWorkMode).toHaveBeenLastCalledWith('conv-2'))
     const before = client.readWorkMode.mock.calls.length
     fireEvent.focus(window)
     expect(client.readWorkMode.mock.calls.length).toBe(before + 1)

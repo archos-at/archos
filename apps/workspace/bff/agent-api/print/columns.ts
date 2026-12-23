@@ -498,7 +498,7 @@ const officeWorkMode: Chosen = (body) =>
 
 const workMode: Chosen = (body) =>
   typeof body.mode === 'string'
-    ? { noun: 'settings', rows: [body], columns: [column('mode'), column('the office allows report', 'allowed'), column('this conversation asks again', 'backToAsking')] }
+    ? { noun: 'settings', rows: [body], columns: [column('mode'), column('the office allows report', 'allowed')] }
     : null
 
 const namesOf = (rows: unknown): string | undefined => (recordsIn(rows) ?? []).map((row) => String(row.name)).join(', ') || undefined

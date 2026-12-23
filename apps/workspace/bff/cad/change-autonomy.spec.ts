@@ -51,7 +51,7 @@ describe('whether a change to the open model may run on its own', () => {
     ['nothing in it', { changes: [] }, 'outdated'],
     ['an error noted on it', { outcome: { error: { code: 'drift', message: '', changed: 'none' } } as Previewed['outcome'] }, 'outdated'],
     ['a rehearsal that failed as a whole', { rehearsed: false }, 'not_rehearsed'],
-    ['only part of a way back', { takeBack: 'partly' }, 'back_only_partly'],
+    ['only part of a way back', { takeBack: 'partly' }, 'no_way_back'],
     ['a calculated value nobody says is kept', { changes: [row({ beforeStatus: 'calculated' } as Partial<CadChangeRow>)] }, 'overwrites_formulas'],
   ])('asks with %s', (_what, over, code) => {
     expect(codes({ ...SAFE, ...over })).toEqual([code])

@@ -13,10 +13,9 @@ import { CadFrame } from '../_fixtures/cad-frame'
 import { MODE_SCENES, modeProposalId, modeTransport } from '../_fixtures/work-mode'
 
 const SWITCHES: Readonly<Record<string, WorkModeView>> = {
-  'switch-ask': { mode: 'ask', allowed: true, backToAsking: false },
-  'switch-report': { mode: 'report', allowed: true, backToAsking: false },
-  'switch-office-off': { mode: 'ask', allowed: false, backToAsking: false },
-  'switch-back-to-asking': { mode: 'report', allowed: true, backToAsking: true },
+  'switch-ask': { mode: 'ask', allowed: true },
+  'switch-report': { mode: 'report', allowed: true },
+  'switch-office-off': { mode: 'ask', allowed: false },
 }
 
 /** `?only=model-` narrows to the states whose name begins so. */
@@ -64,7 +63,7 @@ export function WorkModePreview(): JSX.Element {
 
 function Switching({ view: initial }: { view: WorkModeView }): JSX.Element {
   const [view, setView] = useState(initial)
-  return <WorkModeSwitchView view={view} onChoose={(mode) => setView({ ...view, mode, backToAsking: false })} className="self-start" />
+  return <WorkModeSwitchView view={view} onChoose={(mode) => setView({ ...view, mode })} className="self-start" />
 }
 
 const State = ({ name, children }: { name: string; children: ReactNode }): JSX.Element => (

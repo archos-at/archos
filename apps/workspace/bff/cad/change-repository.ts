@@ -4,7 +4,6 @@ import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadChanges, cadChecks, type CadChange, type CadCheck } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
-import type { DecisionSource } from '@/lib/autonomy/wire'
 import type { CadOwner } from './live'
 import type { CadPicture } from './picture'
 import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadTakeBack, CadUnrehearsed } from './wire'
@@ -34,7 +33,6 @@ export interface NewChange {
   conversationId?: string | null
   revertOf?: string
   takeBack?: CadTakeBack
-  decidedThrough?: DecisionSource
 }
 
 async function supersede(tx: DbTransaction, owner: CadOwner, by: CadChange, replaces: readonly string[]): Promise<string[]> {

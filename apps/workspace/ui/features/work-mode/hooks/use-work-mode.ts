@@ -1,56 +1,44 @@
 'use client'
 
-import { useCallback, useEffect } from 'react'
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import { readWorkMode, saveWorkMode } from '@/adapters/api/work-mode-client'
 import type { WorkMode, WorkModeView } from '@/lib/autonomy/wire'
 
-const useHeld = create<{ view: WorkModeView | null; about: string | null }>(() => ({ view: null, about: null }))
+const useHeld = create<{ view: WorkModeView | null }>(() => ({ view: null }))
 
 let latest = 0
 
 /** Only the newest question is answered: a slow read never undoes a choice made after it. */
-async function hold(about: string | null, question: Promise<WorkModeView>): Promise<void> {
+async function hold(question: Promise<WorkModeView>): Promise<void> {
   const mine = ++latest
   const view = await question
-  if (mine === latest) useHeld.setState({ view, about })
+  if (mine === latest) useHeld.setState({ view })
 }
 
-export const inForce = ({ mode, allowed, backToAsking }: WorkModeView): WorkMode =>
-  mode === 'report' && allowed && !backToAsking ? 'report' : 'ask'
+export const lookAgain = (): void => void hold(readWorkMode()).catch(() => undefined)
 
-export interface WorkModeSwitching {
-  view: WorkModeView | null
-  choose: (mode: WorkMode) => Promise<void>
-  reload: () => void
+async function choose(mode: WorkMode): Promise<void> {
+  const before = useHeld.getState()
+  if (before.view) useHeld.setState({ view: { ...before.view, mode } })
+  try {
+    await hold(saveWorkMode(mode))
+  } catch (error) {
+    useHeld.setState(before)
+    lookAgain()
+    throw error
+  }
 }
 
 /** The person's own switch, read again whenever a turn or another window may have moved it. */
-export function useWorkMode(conversationId: string | null, turnRunning: boolean): WorkModeSwitching {
-  const { view, about } = useHeld()
-  const reload = useCallback(() => {
-    void hold(conversationId, readWorkMode(conversationId)).catch(() => undefined)
-  }, [conversationId])
+export function useWorkMode(turnRunning: boolean): { view: WorkModeView | null; choose: (mode: WorkMode) => Promise<void> } {
+  const view = useHeld((held) => held.view)
   useEffect(() => {
-    if (!turnRunning) reload()
-  }, [turnRunning, reload])
+    if (!turnRunning) lookAgain()
+  }, [turnRunning])
   useEffect(() => {
-    window.addEventListener('focus', reload)
-    return () => window.removeEventListener('focus', reload)
-  }, [reload])
-  const choose = useCallback(
-    async (mode: WorkMode): Promise<void> => {
-      const before = useHeld.getState()
-      if (before.view) useHeld.setState({ view: { ...before.view, mode, backToAsking: false }, about: conversationId })
-      try {
-        await hold(conversationId, saveWorkMode(mode))
-      } catch (error) {
-        useHeld.setState(before)
-        reload()
-        throw error
-      }
-    },
-    [conversationId, reload]
-  )
-  return { view: view && { ...view, backToAsking: view.backToAsking && about === conversationId }, choose, reload }
+    window.addEventListener('focus', lookAgain)
+    return () => window.removeEventListener('focus', lookAgain)
+  }, [])
+  return { view, choose }
 }
