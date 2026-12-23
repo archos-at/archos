@@ -74,7 +74,7 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
             onEnd={() =>
               setLeaving({
                 id: computer.id,
-                computer: said(computer).title,
+                computer: Object.values(said(computer)).filter(Boolean).join(' · '),
                 person: computer.mine ? null : (computer.person.name ?? t('office.computers.unnamed')),
               })
             }
@@ -123,6 +123,12 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
             t('office.computers.neverSeen')
           )}
         </p>
+        {computer.version && (
+          <p className="text-meta text-muted-foreground">
+            {t('office.computers.version', { version: computer.version })}
+            {computer.newerVersion && <span className="text-foreground"> · {t('office.computers.newer', { version: computer.newerVersion })}</span>}
+          </p>
+        )}
         {projects && (
           <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{t('office.computers.projects', { projects })}</p>
         )}

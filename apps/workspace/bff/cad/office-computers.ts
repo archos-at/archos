@@ -10,6 +10,7 @@ import { projectsHolding } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
+import { newerVersion } from './installers'
 import type { OfficeComputerView } from './office-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
@@ -20,6 +21,7 @@ interface OfficeDevice extends Record<string, unknown> {
   model: string | null
   connected_at: string
   last_seen_at: string | null
+  version: string | null
   project_ids: string[]
 }
 
@@ -29,7 +31,7 @@ type Manager = Pick<AuthorizedSession, 'organizationId' | 'userId' | 'role' | 'p
 const officeDevices = (manager: Manager, deviceId?: string): Promise<OfficeDevice[]> =>
   withTenant({ organizationId: manager.organizationId, userId: manager.userId }, async () => [
     ...(await getDb().execute<OfficeDevice>(sql`
-      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, project_ids
+      SELECT id, user_id, name, platform, model, connected_at, last_seen_at, version, project_ids
       FROM cad_office_devices(${canManageMembers(manager)})
       ${deviceId === undefined ? sql`` : sql`WHERE id = ${deviceId}`}
       ORDER BY last_seen_at DESC NULLS LAST, id`)),
@@ -61,6 +63,8 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       connectedAt: new Date(device.connected_at).toISOString(),
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
+      version: device.version,
+      newerVersion: newerVersion(device.platform, device.version),
       projects: seen.map(({ id, name }) => ({ id, name })),
       hiddenProjects: worked.filter((project) => device.project_ids.includes(project.id)).length - seen.length,
     }

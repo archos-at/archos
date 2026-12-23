@@ -22,10 +22,10 @@ UPDATE "cad_models" SET "copying_since" = "created_at" WHERE "copying_since" > "
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION cad_office_devices(may_manage_people boolean) RETURNS TABLE (
   id uuid, user_id text, name text, platform text, model text,
-  connected_at timestamp with time zone, last_seen_at timestamp with time zone, project_ids uuid[]
+  connected_at timestamp with time zone, last_seen_at timestamp with time zone, version text, project_ids uuid[]
 )
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT d.id, d.user_id, d.name, d.platform, d.model, d.connected_at, d.last_seen_at,
+  SELECT d.id, d.user_id, d.name, d.platform, d.model, d.connected_at, d.last_seen_at, d.connector_version,
     ARRAY(
       SELECT DISTINCT l.project_id
       FROM cad_instances i

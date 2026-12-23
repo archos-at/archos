@@ -10,7 +10,7 @@ $graphisoft = Join-Path $env:ProgramFiles 'GRAPHISOFT'
 if (Test-Path $graphisoft) { throw "Run this on a computer without Archicad: $graphisoft exists" }
 $archicad = Join-Path $graphisoft 'Archicad 30'
 $panel = Join-Path $archicad 'Add-Ons\WorkspacePanel'
-$remover = Join-Path $env:ProgramFiles "$product for Archicad\remove.exe"
+$remover = Join-Path $env:ProgramFiles "$product in Archicad\remove.exe"
 New-Item -ItemType Directory -Force $Pictures | Out-Null
 $script:step = 0
 
@@ -28,7 +28,7 @@ function Save([string] $Name) {
 }
 
 function Windows {
-    $named = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), "$product for Archicad"
+    $named = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), "$product in Archicad"
     [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $named)
 }
 

@@ -14,7 +14,7 @@ def facts(pins: dict, archicads: list[str], marks: list[str]) -> str:
     name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
     texts = {
         "ProductName": name,
-        "Title": f"{name} for Archicad",
+        "Title": f"{name} in Archicad",
         "Version": pins["version"],
         "Mark": f" ({', '.join(marks)})" if marks else "",
         "DefaultWorkspace": pins["defaultWorkspaceUrl"],

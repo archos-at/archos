@@ -71,7 +71,7 @@ $other.ReleaseMutex()
 $other.Dispose()
 Assert (-not (Test-Path $panel)) 'and installs nothing'
 
-$program = Join-Path $env:ProgramFiles "$product for Archicad"
+$program = Join-Path $env:ProgramFiles "$product in Archicad"
 New-Item -ItemType Directory $program | Out-Null
 Set-Content (Join-Path $program 'unins000.exe') 'the uninstaller of the setup before this one'
 

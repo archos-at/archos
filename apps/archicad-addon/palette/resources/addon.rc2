@@ -16,7 +16,7 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "{productName}"
-            VALUE "FileDescription", "{productName} for Archicad{englishMark}"
+            VALUE "FileDescription", "{productName} in Archicad{englishMark}"
             VALUE "FileVersion", "{version}"
             VALUE "ProductName", "{productName}"
             VALUE "ProductVersion", "{version}"

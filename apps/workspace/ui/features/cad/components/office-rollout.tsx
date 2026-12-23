@@ -1,12 +1,16 @@
 'use client'
 
 import { useRef, useState, type JSX } from 'react'
+import Link from 'next/link'
 import { Check, Copy, Download, Laptop } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
+import { usePublicSiteUrl } from '@/shared/context'
+import { publicSiteLink } from '@/shared/public-site'
+import { OFFICE_CAD_PATH } from '../lib/office'
 import { fileAddress, rolloutText } from '../lib/office-rollout'
 
 /** For the person who looks after the office: the file, and one text their IT can work from. */
@@ -29,6 +33,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-rollout">
+      <BeforeAllowing />
       <p className="text-muted-foreground text-sm text-pretty">{t('install.office.body')}</p>
       <div className="flex flex-wrap gap-2">
         {installers.map(({ system }) => (
@@ -44,7 +49,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
           {t('install.office.copy')}
         </Button>
       </div>
-      <div role="status" className="flex flex-col gap-1 text-sm empty:hidden">
+      <div role="status" className="flex min-h-5 flex-col gap-1 text-sm">
         {taken.length > 0 && <p>{t('install.taken')}</p>}
         {copied && <p>{t(copied === 'yes' ? 'install.office.copied' : 'install.office.notCopied')}</p>}
       </div>
@@ -58,6 +63,36 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
       >
         {written}
       </pre>
+    </div>
+  )
+}
+
+const LINK = 'text-foreground underline underline-offset-4'
+
+/** What the person who has to say yes for the office wants answered first. */
+function BeforeAllowing(): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
+  return (
+    <div className="flex flex-col gap-1 text-sm" data-testid="cad-rollout-before">
+      <p className="font-medium">{t('install.office.first')}</p>
+      <ul className="text-muted-foreground flex list-disc flex-col gap-1 pl-4 text-pretty">
+        <li>{t('install.office.changes')}</li>
+        <li>
+          {t('install.office.copies')}{' '}
+          <Link href={OFFICE_CAD_PATH} className={LINK} data-attr="cad-rollout-copies">
+            {t('install.office.copiesMore')}
+          </Link>
+        </li>
+        {security && (
+          <li>
+            <a href={security} target="_blank" rel="noopener" className={LINK} data-attr="cad-rollout-security">
+              {t('install.office.security')}
+            </a>
+          </li>
+        )}
+      </ul>
     </div>
   )
 }
