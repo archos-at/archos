@@ -1,9 +1,0 @@
----
-# area: bim
-# date: 2026-12-22
-operators:
-  - >
-    A change applied to a model open in Archicad is answered as soon as it is written and read back.
-    The rooms beside a changed wall are updated right afterwards and appear on the same card. The
-    person's window comes back afterwards, also the 3D window. Update the connector together with the
-    workspace: with an older workspace the rooms are named as not updated.

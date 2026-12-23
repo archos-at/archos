@@ -6,3 +6,7 @@ other:
     In a narrow window the chat keeps to the essentials: the steps behind an
     answer fold into one line you can open, and the effort setting moves into
     the paperclip's menu.
+fixes:
+  - >
+    After you choose an option in a question, the answer now comes into view by itself, and lists of short values stay
+    a table in a narrow window.

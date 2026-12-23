@@ -1,8 +1,0 @@
----
-# area: bim
-# date: 2026-12-22
-operators:
-  - >
-    The window in Archicad now opens on a start for the open model, and says in one sentence
-    with at most one button what is missing when it cannot reach the model. An office without the
-    cad-connector flag sees a sentence there instead of a 404 page.
