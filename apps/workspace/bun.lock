@@ -191,6 +191,7 @@
     },
   },
   "patchedDependencies": {
+    "happy-dom@20.11.15": "patches/happy-dom@20.11.15.patch",
     "@ifc-lite/renderer@9.0.0": "patches/@ifc-lite%2Frenderer@9.0.0.patch",
     "drizzle-orm@0.45.4": "patches/drizzle-orm@0.45.4.patch",
     "@workos-inc/authkit-nextjs@4.6.4": "patches/@workos-inc%2Fauthkit-nextjs@4.6.4.patch",
