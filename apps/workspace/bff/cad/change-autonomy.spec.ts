@@ -27,7 +27,6 @@ const REASONS: readonly [AskReason['code'], string, (safe: Previewed) => Preview
   ['deletes_elements', 'one element goes', plus(row({ guid: 'w-2', action: 'delete', field: null, before: null, after: null }))],
   ['not_rehearsed', 'one step was not rehearsed', (safe) => ({ ...safe, unrehearsed: [{ step: 1, command: 'x', note: 'x', reason: null }] as unknown as Previewed['unrehearsed'] })],
   ['overwrites_formulas', 'one value was calculated so far', plus(row({ guid: 'w-3', beforeStatus: 'calculated', afterStatus: 'set' } as unknown as Partial<CadChangeRow>))],
-  ['stays_in_project', 'one attribute stays behind', plus(row({ guid: null, type: 'Composite', elementId: 'AW 38', action: 'create', field: null, kept: true }))],
   ['no_way_back', 'nobody promised a way back', (safe) => ({ ...safe, takeBack: 'not' })],
 ]
 
@@ -36,7 +35,7 @@ const PAIRS = REASONS.flatMap((first, at) => REASONS.slice(at + 1).map((second) 
 
 describe('whether a change to the open model may run on its own', () => {
   it('may when everything it needs was established', () => {
-    expect(weighChange(SAFE)).toMatchObject({ asks: [], facts: { elements: 1, rehearsed: true, takeBack: 'whole', deleted: 0, formulas: 0, staysInProject: 0 } })
+    expect(weighChange(SAFE)).toMatchObject({ asks: [], facts: { elements: 1, rehearsed: true, takeBack: 'whole', deleted: 0, formulas: 0 } })
   })
 
   it.each(REASONS)('%s alone is enough to ask: %s', (code, _what, make) => {
@@ -67,7 +66,7 @@ describe('whether a change to the open model may run on its own', () => {
 
 describe('what became of a change that ran on its own', () => {
   type After = Parameters<typeof measureChange>[0]
-  const after = (outcome: object | null, over: Partial<After> = {}): After => ({ status: 'applied', changes: [row()], revertible: true, outcome: outcome as CadChangeView['outcome'], ...over })
+  const after = (outcome: object | null, over: Partial<After> = {}): After => ({ status: 'applied', changes: [row()], takeBack: 'whole', outcome: outcome as CadChangeView['outcome'], ...over })
   const FINE = { verified: 1, unverified: 0 }
 
   it('is as announced when every value reads back and the way back is there', () => {
@@ -79,7 +78,8 @@ describe('what became of a change that ran on its own', () => {
     ['an element that was missed', { ...FINE, missed: [{ guid: 'w-1' }] }, {}, 'not_confirmed'],
     ['a value read back as something else', { ...FINE, notConfirmed: [{ guid: 'w-1', found: 2 }] }, {}, 'not_confirmed'],
     ['an element nobody announced', { ...FINE, alsoChanged: [row({ guid: 'c-1', type: 'Column' })] }, {}, 'touched_more'],
-    ['a way back that is gone', FINE, { revertible: false }, 'no_way_back'],
+    ['a way back that is gone', FINE, { takeBack: 'not' }, 'no_way_back'],
+    ['something that stays when it is taken back', { ...FINE, zonesFollow: false }, { takeBack: 'partly' }, 'no_way_back'],
   ])('is not as announced with %s', (_what, outcome, over, code) => {
     const { measured, differs } = measureChange(after(outcome, over))
     expect([measured, differs.map((one) => one.code)]).toEqual(['otherwise', [code]])
@@ -89,6 +89,7 @@ describe('what became of a change that ran on its own', () => {
     expect(measureChange(after(null)).measured).toBe('unknown')
     expect(measureChange(after(FINE, { status: 'applying' })).measured).toBe('unknown')
     expect(measureChange(after(FINE, { status: 'unknown' })).measured).toBe('unknown')
+    expect(measureChange(after({ ...FINE, zonesFollow: true }, { takeBack: 'not' })).measured).toBe('unknown')
     expect(measureChange(after(null, { status: 'refused' })).measured).toBe('nothing_changed')
   })
 })

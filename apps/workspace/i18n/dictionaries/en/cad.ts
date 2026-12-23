@@ -28,6 +28,10 @@ const problems = {
     'The selection does not match this proposal. Include all elements again and choose anew.',
   nothing_left: 'No element is left. Include at least one again.',
   not_revertible: 'This cannot be taken back from here.',
+  not_last:
+    'The model was worked on since. Ask in the chat for a change that gives the former values back.',
+  not_as_before:
+    'Archicad undid the change, but not everything is as it was before. Have a look at the model.',
   unnamed: 'This is not possible as it stands. Ask in the chat what the reason is.',
 }
 
@@ -41,7 +45,6 @@ export const cad = {
   types: {
     Label: 'Label',
     Dimension: 'Dimension',
-    Layout: 'Layout',
     Wall: 'Wall',
     Column: 'Column',
     Beam: 'Beam',
@@ -64,7 +67,6 @@ export const cad = {
   counts: {
     Label: '{count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{count, plural, one {# dimension} other {{shown} dimensions}}',
-    Layout: '{count, plural, one {# layout} other {{shown} layouts}}',
     Wall: '{count, plural, one {# wall} other {{shown} walls}}',
     Column: '{count, plural, one {# column} other {{shown} columns}}',
     Beam: '{count, plural, one {# beam} other {{shown} beams}}',
@@ -87,7 +89,6 @@ export const cad = {
   parts: {
     Label: '{part} of {count, plural, one {# label} other {{shown} labels}}',
     Dimension: '{part} of {count, plural, one {# dimension} other {{shown} dimensions}}',
-    Layout: '{part} of {count, plural, one {# layout} other {{shown} layouts}}',
     Wall: '{part} of {count, plural, one {# wall} other {{shown} walls}}',
     Column: '{part} of {count, plural, one {# column} other {{shown} columns}}',
     Beam: '{part} of {count, plural, one {# beam} other {{shown} beams}}',
@@ -128,6 +129,9 @@ export const cad = {
     notRehearsedSteps: 'Archicad cannot rehearse this beforehand. This is what happens:',
     moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
     newInProject: 'New in the project: {names}',
+    staysAll: 'Cannot be taken back afterwards.',
+    staysSome: 'Stays even when you take the change back:',
+    stayed: 'What stayed:',
     answered:
       '{count, plural, one {# step was confirmed by Archicad and cannot be measured.} other {# steps were confirmed by Archicad and cannot be measured.}}',
     times: '{count} ×',

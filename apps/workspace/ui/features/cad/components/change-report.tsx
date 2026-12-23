@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, EyeOff, Link2, PencilLine, Plus, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, EyeOff, Link2, PencilLine, Pin, Plus, SquareDashed, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -30,9 +30,10 @@ export function AppliedReport({
   change: ChangeOnCard
   onChanged?: () => void | Promise<void>
 }): JSX.Element | null {
-  const { revertible, revertedBy } = decisionOf(change)
+  const t = useTranslations(cadCopy)
+  const { revertible, revertedBy, stays } = decisionOf(change)
   const takingBack = useTakingBack(change)
-  if (revertedBy) return null
+  if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays} /> : null
   return (
     <div className="flex flex-col items-start gap-2">
       <AppliedFacts change={change} />
@@ -100,7 +101,7 @@ export function BeforeApplying({
   rows: readonly CadChangeRow[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { zones } = decisionOf(change)
+  const { zones, takeBack, stays } = decisionOf(change)
   const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
   const fields = [...new Set(writtenFields(withoutFlagsBeside(rows)).map(words.field))]
@@ -131,31 +132,49 @@ export function BeforeApplying({
         </FactLine>
       )}
       <Unrehearsed change={change} />
+      {stays.length > 0 && (
+        <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
+      )}
     </div>
   )
 }
 
 const NAMED_STEPS = 3
 
+function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const more = notes.length - NAMED_STEPS
+  if (notes.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-0.5 pl-5 text-sm">
+      {notes.slice(0, NAMED_STEPS).map((note) => (
+        <li key={note} className="text-pretty [overflow-wrap:anywhere]">
+          {note}
+        </li>
+      ))}
+      {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
+    </ul>
+  )
+}
+
+function Remains({ lead, what }: { lead: string; what: readonly string[] }): JSX.Element {
+  return (
+    <div className="flex flex-col gap-1" data-testid="cad-stays">
+      <FactLine icon={Pin}>{lead}</FactLine>
+      <StepNotes notes={what} />
+    </div>
+  )
+}
+
 function Unrehearsed({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { rehearsed, unrehearsed } = decisionOf(change)
   const notes = [...new Set(unrehearsed.flatMap(({ note }) => (note ? [note] : [])))]
-  const more = notes.length - NAMED_STEPS
   if (rehearsed) return null
   return (
     <div className="flex flex-col gap-1" data-testid="cad-unrehearsed">
       <FactLine icon={EyeOff}>{t(notes.length > 0 ? 'change.notRehearsedSteps' : 'change.notRehearsed')}</FactLine>
-      {notes.length > 0 && (
-        <ul className="flex flex-col gap-0.5 pl-5 text-sm">
-          {notes.slice(0, NAMED_STEPS).map((note) => (
-            <li key={note} className="text-pretty [overflow-wrap:anywhere]">
-              {note}
-            </li>
-          ))}
-          {more > 0 && <li className="text-muted-foreground">{t('change.moreSteps', { count: more })}</li>}
-        </ul>
-      )}
+      <StepNotes notes={notes} />
     </div>
   )
 }

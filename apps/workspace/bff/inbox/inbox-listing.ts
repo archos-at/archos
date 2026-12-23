@@ -8,7 +8,7 @@ import { INBOX_LIST_LIMIT, listInboxItems, listUnreadAnchors } from './repositor
 import { withLiveCounts } from './live-counts'
 import {
   canonicalInboxType,
-  listsWaiting,
+  isListedByKey,
   type InboxItemView,
   type InboxListFilter,
   type InboxListResponse,
@@ -54,18 +54,19 @@ export async function listInbox(
       ),
     ),
   )
-  const merged = perLane.flat().sort(listsWaiting(filter) ? earliestDueFirst : newestFirst)
+  const merged = perLane.flat().sort(isListedByKey(filter) ? earliestDueFirst : newestFirst)
   const rows = merged.slice(0, pageSize)
   const hasMore = merged.length > pageSize
   const last = rows.at(-1)
 
-  const actorIds = [...new Set(rows.flatMap((row) => (row.actorUserId ? [row.actorUserId] : [])))]
+  const actorIds = [...new Set(rows.flatMap(peopleOf))]
 
-  const [targets, withheld, people, counts] = await Promise.all([
+  const [targets, withheld, people, counts, badge] = await Promise.all([
     resolveTargets(session, rows),
     withheldRows(session, rows),
     resolvePeople(session.organizationId, actorIds),
     countFiltersAcross(session, lanes),
+    countBadgeAcross(session, lanes),
   ])
 
   const actorNames = new Map([...people].map(([userId, person]) => [userId, person.name]))
@@ -74,12 +75,14 @@ export async function listInbox(
 
   return {
     items: await withLiveCounts(rows.map((row) => toItemView(row, targets, actorNames, withheld, answers, projectNames))),
-    pending: counts.requests,
+    pending: badge.pending,
     counts,
     hasMore,
     nextCursor: hasMore && last ? encodeInboxCursor({ micros: microsOf(last).toString(), id: last.id, due: last.listedDue }) : null,
   }
 }
+
+const peopleOf = (row: InboxItem): string[] => [row.actorUserId, row.askedBy].filter((id) => id !== null)
 
 async function withheldRows(session: AuthorizedSession, rows: readonly InboxItem[]): Promise<Set<string>> {
   const [unreadableRuns, shelfChats] = await Promise.all([
@@ -102,7 +105,7 @@ export async function viewInboxItemAs(session: AuthorizedSession, row: InboxItem
   const [targets, withheld, people] = await Promise.all([
     resolveTargets(session, [row]),
     withheldRows(session, [row]),
-    resolvePeople(session.organizationId, row.actorUserId ? [row.actorUserId] : []),
+    resolvePeople(session.organizationId, peopleOf(row)),
   ])
   const actorNames = new Map([...people].map(([userId, person]) => [userId, person.name]))
   const projectNames = await listProjectNamesInOrg(session.organizationId, projectIdsOf(targets))

@@ -25,7 +25,7 @@ describe('bindWords', () => {
 })
 
 describe('in the rendered answer', () => {
-  it('binds the words of a paragraph, and nothing in a table, a list or code', () => {
+  it('binds the words of a paragraph and a table cell, and nothing in a list or code', () => {
     const { container } = render(
       <MarkdownRenderer
         content={['Zulässig sind 40 m nach § 108.', '', '- Länge 38 m', '', '| Wert |', '| --- |', '| 38 m |', '', '`38 m`'].join('\n')}
@@ -33,7 +33,7 @@ describe('in the rendered answer', () => {
     )
     expect(container.querySelector('p')?.textContent).toBe(`Zulässig sind 40${N}m nach §${N}108.`)
     expect(container.querySelector('li')?.textContent).toBe('Länge 38 m')
-    expect(container.querySelector('td')?.textContent).toBe('38 m')
+    expect(container.querySelector('td')?.textContent).toBe(`38${N}m`)
     expect(container.querySelector('code')?.textContent).toBe('38 m')
   })
 })

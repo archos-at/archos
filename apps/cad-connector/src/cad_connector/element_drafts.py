@@ -23,9 +23,9 @@ OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 WRAPPERS = ("details", "typeSpecificDetails", "meshData", "contourPolygon")
 OPTIONS = frozenset({"copy", "keepPosition", "allowOverlap"})
 STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "profileId"})
-TECHNICAL = frozenset(
-    {"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "lookId", "hasDoor", "hasWindow"}
-)
+TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
+TEXT, RAW_TEXT, RUNS = "text", "rawText", "runs"
+FOLLOWS_THE_TEXT = frozenset({TEXT, RAW_TEXT, RUNS, "lines", "style.boxWidth", "style.boxHeight", "style.lineCount"})
 SIDES = frozenset({"flipped", "reflected", "isFlipped", "isMirrored", "refSide", "oSide"})
 OTHER_NAMES = (
     ("thickness", "begThickness"),
@@ -52,8 +52,6 @@ class FieldChange:
 
 @dataclass
 class ElementDraft:
-    """One element as Archicad shows it, and as the steps would leave it."""
-
     guid: str
     kind: str
     before: dict[str, Any]
@@ -122,6 +120,11 @@ class ElementDraft:
         self.asked[MIRRORED] = "modify"
 
     @property
+    def shows_model_values(self) -> bool:
+        """Whether its text names a value of the model, so that it follows the model by itself."""
+        return RAW_TEXT in self.before and _lines(self.before[RAW_TEXT]) != _lines(self.before.get(TEXT))
+
+    @property
     def told(self) -> dict[str, str]:
         implied = {"structureType"} if self.asked.keys() & (STRUCTURE - {"structureType"}) else set()
         return {path: action for path, action in self.asked.items() if path not in implied}
@@ -138,6 +141,8 @@ class ElementDraft:
             return self._moved(now) and self._same_points(now)
         if name == SHIFT:
             return self._moved(now)
+        if path == TEXT:
+            return _lines(self.after[TEXT]) == _lines(now.get(RAW_TEXT, now.get(TEXT)))
         wanted = self._value(path, self.after, True)
         return wanted is not UNKNOWN and same(wanted, self._value(path, now, False))
 
@@ -176,6 +181,8 @@ class ElementDraft:
         if name in TECHNICAL:
             return True
         if name in STRUCTURE and self.asked.keys() & STRUCTURE:
+            return True
+        if path in FOLLOWS_THE_TEXT and self.asked.keys() & {TEXT, RUNS}:
             return True
         if SHIFT in {one.split(".")[0] for one in self.asked}:
             return name in ("centerOffset", "sillHeight", "startPoint", "ownerElementId")
@@ -217,6 +224,10 @@ class ElementDraft:
         wanted, found = _corners(self.after), _corners(now)
         near = [min((math.dist(one, other) for other in found), default=math.inf) for one in wanted]
         return all(one < TOLERANCE * 10 for one in near)
+
+
+def _lines(text: Any) -> list[str]:
+    return str(text or "").splitlines()
 
 
 def _place(leaves: Mapping[str, Any], axis: str) -> float | None:

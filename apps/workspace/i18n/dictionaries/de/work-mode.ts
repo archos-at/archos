@@ -16,7 +16,7 @@ export const workMode: typeof en.workMode = {
   office: {
     title: 'Arbeiten ohne Nachfrage',
     description:
-      'Wer im Chat „Machen und berichten“ wählt, bekommt Sicheres gleich erledigt: {productName} prüft jedes Ergebnis nach und nimmt es selbst zurück, wenn es anders herauskam als angekündigt.',
+      'Wer im Chat „Machen und berichten“ wählt, bekommt Sicheres gleich erledigt: {productName} prüft jedes Ergebnis nach. Kam eines anders heraus als angekündigt, nimmt {productName} es zurück, soweit das geht, und fragt ab dann wieder.',
     switch: '„Machen und berichten“ anbieten',
     switchHint: 'Löschen, Versenden und Zugriffsrechte fragen immer. Ausgeschaltet fragt jede Änderung, bei allen im Büro.',
     saved: 'Gespeichert.',
@@ -29,8 +29,6 @@ export const workMode: typeof en.workMode = {
     deletes_elements: 'löscht {elements}',
     not_rehearsed: 'Archicad kann es nicht vorab proben',
     overwrites_formulas: '{count, plural, one {überschreibt # berechneten Wert} other {überschreibt # berechnete Werte}}',
-    stays_in_project: 'lässt etwas Neues im Projekt zurück',
-    stays_named: 'lässt {names} im Projekt zurück',
     no_way_back: 'lässt sich nicht ganz zurücknehmen',
     outdated: 'das Modell hat sich seither geändert',
     comes_back: 'läuft oder erinnert später von selbst',
@@ -62,7 +60,7 @@ export const workMode: typeof en.workMode = {
   differs: {
     not_confirmed: '{count, plural, one {# Wert ließ sich nicht bestätigen} other {# Werte ließen sich nicht bestätigen}}',
     touched_more: '{count, plural, one {{elements} änderte sich mit} other {{elements} änderten sich mit}}',
-    no_way_back: 'es lässt sich nicht zurücknehmen',
+    no_way_back: 'es lässt sich nicht ganz zurücknehmen',
     not_as_asked: 'es steht nicht so da wie verlangt',
   },
 }

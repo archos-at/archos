@@ -45,6 +45,7 @@ afterEach(() => {
 describe('what was done without asking', () => {
   it.each([
     ['model-running', 'running', /^Wird gemacht: 15 Außenwände/],
+    ['model-rooms-follow', 'running', /^Wird gemacht: 15 Außenwände/],
     ['model-done', 'done', /^Erledigt: 15 Außenwände/],
     ['model-taken-back-by-itself', 'takenBack', /^Zurückgenommen: 12 Türen/],
     ['model-taken-back-by-person', 'takenBack', /^Zurückgenommen: 15 Außenwände/],
@@ -98,9 +99,25 @@ describe('what was done without asking', () => {
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the full card where nobody knows how it ended', async () => {
+  it('says plainly when Archicad cannot give back all of it, and which rooms are the reason', async () => {
+    draw(['model-not-whole'])
+    const { textContent } = await line()
+    expect(textContent).toContain('es lässt sich nicht ganz zurücknehmen. Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')
+    expect(textContent).not.toContain('Von selbst')
+    expect(screen.getByTestId('cad-zones-left')).toBeTruthy()
+  })
+
+  it('says which rooms it still waits for before it calls anything done', async () => {
+    draw(['model-rooms-follow'])
+    await line()
+    expect(screen.getByTestId('cad-zones-following')).toBeTruthy()
+    expect(button('Zurücknehmen')).toBeNull()
+  })
+
+  it('keeps the full card where nobody knows how it ended, and says there that the switch was put back', async () => {
     draw(['model-unclear'])
     expect(await screen.findByText('Unklar, ob die Änderung übernommen wurde')).toBeTruthy()
+    expect(screen.getByText('Der Schalter wurde deshalb auf „Erst fragen“ zurückgestellt.')).toBeTruthy()
     expect(screen.queryByTestId('mode-line')).toBeNull()
   })
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
+import { cadTrailSchema } from './take-back-wire'
 
 export const CAD_PROTOCOL = 1
 export const CAD_LIMITS = {
@@ -21,6 +22,7 @@ export const CAD_CALL_KINDS = [
   'call',
   'rehearse',
   'apply',
+  'undo',
   'show',
   'zones',
   'publish',
@@ -303,6 +305,7 @@ export type CadModelNames = z.infer<typeof cadOverviewSchema>
 
 export const CAD_TAKE_BACK = ['whole', 'partly', 'not'] as const
 export type CadTakeBack = (typeof CAD_TAKE_BACK)[number]
+const wayBack = { takeBack: z.enum(CAD_TAKE_BACK).default('not'), stays: z.array(z.string().max(1000)).max(1000).default([]) }
 
 const cadUnrehearsedSchema = z.object({ step: z.number().int().min(0), command: z.string().max(200), note: z.string().max(300).nullable(), reason: z.string().max(1000) })
 export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
@@ -313,7 +316,7 @@ export const cadRehearsalSchema = z.object({
   unchanged: z.number().int().min(0),
   rehearsed: z.boolean().default(true),
   unrehearsed: z.array(cadUnrehearsedSchema).max(CAD_LIMITS.steps).default([]),
-  takeBack: z.enum(CAD_TAKE_BACK).default('not'),
+  ...wayBack,
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
   plans: z.unknown().optional(),
@@ -336,10 +339,11 @@ export const cadAppliedSchema = z.object({
   missed: z.array(cadMissedSchema).max(5000).optional(),
   answered: z.number().int().min(0).optional(),
   rehearsed: z.boolean().optional(),
-  inverse: z.array(step).max(5000).optional(),
+  ...wayBack,
+  trail: cadTrailSchema.optional(),
 })
 
-export const cadZonesSchema = z.object({ updatedZones: outdatedZones, outdatedZones })
+export const cadZonesSchema = z.object({ updatedZones: outdatedZones, outdatedZones, trail: cadTrailSchema.optional() })
 export type CadZonesDone = z.infer<typeof cadZonesSchema>
 
 export interface CadConflict {
@@ -351,9 +355,9 @@ export interface CadConflict {
   now: unknown
 }
 
-type CadApplied = Omit<z.infer<typeof cadAppliedSchema>, 'changes' | 'inverse'>
+type CadApplied = Omit<z.infer<typeof cadAppliedSchema>, 'changes' | 'trail' | keyof typeof wayBack>
 
-export interface CadChangeOutcome extends Partial<CadApplied>, Partial<CadZonesDone> {
+export interface CadChangeOutcome extends Partial<CadApplied>, Partial<Omit<CadZonesDone, 'trail'>> {
   error?: CadCallError
   conflicts?: CadConflict[]
 }
@@ -374,6 +378,7 @@ export interface CadChangeView {
   rehearsed: boolean
   unrehearsed: CadUnrehearsed[]
   takeBack: CadTakeBack
+  stays: string[]
   outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
   waiting: CadWaiting | null
@@ -511,10 +516,7 @@ export interface CadShownView {
   plan: CadPlan | null
 }
 
-export interface CadPending {
-  status: 'running'
-  callId: string
-}
+export type CadPending = { status: 'running'; callId: string }
 export type CadWorkDone =
   | { status: 'checked'; check: CadCheckView }
   | { status: 'filed'; document: CadFiledView }

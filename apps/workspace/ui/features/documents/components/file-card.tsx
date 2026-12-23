@@ -95,6 +95,7 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
     isRenditionSource(file)
   const [state, setState] = useState<ThumbState>(canHaveThumbnail ? 'loading' : 'none')
   const [imgUrl, setImgUrl] = useState<string | null>(null)
+  const [drawn, setDrawn] = useState<string | null>(null)
 
   useEffect(() => {
     if (!canHaveThumbnail) {
@@ -124,18 +125,22 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
 
   if (state === 'ready' && imgUrl) {
     return (
+      <>
+      {drawn !== imgUrl && <Skeleton className="absolute inset-0 h-full w-full rounded-none" />}
       <Image
         src={imgUrl}
         alt=""
         fill
         sizes="(min-width: 1280px) 240px, (min-width: 768px) 33vw, 50vw"
         unoptimized={!isOptimizerEligible(imgUrl)}
-        className="object-cover"
+        className={cn('duration-quick object-cover transition-opacity ease-out motion-reduce:transition-none', drawn !== imgUrl && 'opacity-0')}
+        onLoad={() => setDrawn(imgUrl)}
         onError={() => {
           thumbnailCache.delete(file.id)
           setState('none')
         }}
       />
+      </>
     )
   }
 

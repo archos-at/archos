@@ -195,6 +195,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     vi.clearAllMocks()
     program = new FakeProgram()
     program.picture = { takeBack: 'whole' }
+    program.undoesByName = true
     holdBack = () => null
     for (const [at, guid] of [W1, W2, W3].entries()) {
       program.add(guid, { type: 'Wall', elementId: `W-${at + 1}`, properties: { [FIRE]: 'EI 60' }, details: { height: 2.8 } })
@@ -234,7 +235,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect((await back()).decision).toMatchObject({ takenBack: 'by_person', canTakeBack: false })
       expect(fireOf(W1)).toBe('EI 60')
       await expect(back()).rejects.toMatchObject({ status: 409 })
-      expect(program.writes).toHaveLength(2)
+      expect([program.writes.length, program.undoSteps]).toEqual([1, []])
     })
   })
 
@@ -341,14 +342,13 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       if (kind !== 'apply' || program.writes.length > 0) return null
       program.answerNextWriteWith = {
         outcome: 'completed',
-        result: { changes: [{ guid: W1, type: 'Wall', elementId: 'W-1', story: 0, action: 'set', field: FIRE, before: 'EI 60', after: 'EI 90' }], verified: 0, unverified: 1, undoName: 'Feuerwiderstand', alsoChanged: [] },
+        result: { changes: [{ guid: W1, type: 'Wall', elementId: 'W-1', story: 0, action: 'set', field: FIRE, before: 'EI 60', after: 'EI 90' }], verified: 0, unverified: 1, undoName: 'Feuerwiderstand', alsoChanged: [], takeBack: 'whole', stays: [], trail: { name: 'Feuerwiderstand', steps: ['Feuerwiderstand'], before: {}, after: {} } },
       } as never
       return null
     }
 
     it('is taken back at once and said so, and one is enough: the switch is back on asking until the person sets it again', async () => {
       program.alsoChanged = [NEIGHBOUR]
-      program.inverse = heights([W1], 2.8).steps!
       const { said, row } = await preview(heights([W1], 3))
       expect(program.elements.get(W1)?.details.height).toBe(2.8)
       expect(said).toContain('TAKEN BACK')
@@ -357,7 +357,6 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(await modeNow()).toBe('ask')
       expect(audited.mock.calls.map(([event]) => event).filter(({ action }) => action === 'agent.work_mode.chosen').at(-1)?.metadata).toMatchObject({ mode: 'ask', previous: 'report', missed: row.id })
       program.alsoChanged = []
-      program.inverse = null
       expect((await preview(fire([W2]))).row).toMatchObject({ status: 'proposed', decision_source: null })
       await switchTo('report')
       expect((await preview(fire([W3]))).row).toMatchObject({ status: 'applied', decision_source: 'mode' })
@@ -367,7 +366,6 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       const change = await waiting(fire([W2]))
       const weighed = await change.weigh()
       program.alsoChanged = [NEIGHBOUR]
-      program.inverse = heights([W1], 2.8).steps!
       await preview(heights([W1], 3))
       const writes = program.writes.length
       expect(await asAnna(() => standing.runOnStandingYes(ANNA, change.id, autonomy.changeStandsAlone, weighed))).toMatchObject({ status: 'proposed', decisionSource: null })
@@ -381,6 +379,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     })
 
     it('is a miss too when the way back that was promised is not there afterwards', async () => {
+      program.undoesByName = false
       const { said, row } = await preview(heights([W1], 3))
       expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', differs: [{ code: 'no_way_back' }] } })
       expect(row.decision_facts?.takenBack).toBeUndefined()
@@ -390,17 +389,47 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
 
     it('is said loudly where it cannot be taken back', async () => {
       program.alsoChanged = [NEIGHBOUR]
-      let writes = 0
-      holdBack = (kind) => {
-        if (kind === 'apply' && ++writes === 2) program.answerNextWriteWith = { outcome: 'failed', error: { code: 'archicad', message: 'Nein', changed: 'none' } }
-        return null
-      }
-      program.inverse = heights([W1], 2.8).steps!
+      program.staysOtherwise = [W1]
       const { said, row } = await preview(heights([W1], 3))
       expect(said).toContain('NOT as announced, and it could not be taken back')
       expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise' } })
       expect((await card(row.id)).decision).toMatchObject({ takenBack: null })
       expect(await modeNow()).toBe('ask')
+    })
+  })
+
+  describe('the rooms beside it, which Archicad works out later', () => {
+    const room = { guid: randomUUID(), elementId: 'R-01', story: 0, name: 'Bad', number: '02' }
+    const roomsEnd = (updated: boolean) => {
+      program.zonesBeside = [room]
+      const trail = { name: 'Räume', steps: ['Räume'], before: {}, after: {} }
+      program.answerZonesWith = { outcome: 'completed', result: { updatedZones: updated ? [room] : [], outdatedZones: updated ? [] : [room], trail } }
+    }
+
+    it('are waited for before anything is called done', { timeout: 10_000 }, async () => {
+      roomsEnd(true)
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      holdBack = (kind) => (kind === 'zones' ? held : null)
+      const first = preview(fire([W1]))
+      await vi.waitFor(async () => expect((await rows()).at(-1)).toMatchObject({ applying_by: ANNA.userId }), 5_000)
+      await vi.waitFor(() => expect(program.asked.map(({ kind }) => kind)).toContain('apply'), 5_000)
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      expect((await card((await lastRow()).id)).decision).toMatchObject({ running: true, measured: null })
+      release()
+      expect((await first).row).toMatchObject({ status: 'applied', decision_facts: { measured: 'as_announced', differs: [] } })
+      expect(await modeNow()).toBe('report')
+    })
+
+    it('leave it standing and said when they stay behind, and the next change asks', async () => {
+      roomsEnd(false)
+      const { said, row } = await preview(fire([W1]))
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'otherwise', differs: [{ code: 'no_way_back' }] } })
+      expect(row.decision_facts?.takenBack).toBeUndefined()
+      expect([fireOf(W1), program.asked.some(({ kind }) => kind === 'undo')]).toEqual(['EI 90', false])
+      expect(said).toContain('no way back')
+      program.zonesBeside = []
+      expect((await preview(fire([W2]))).row).toMatchObject({ status: 'proposed', decision_source: null })
     })
   })
 

@@ -1,6 +1,6 @@
 import type { InboxItem } from '@/lib/db/schema/inbox'
 import { INBOX_ITEM_TYPES } from '@/lib/db/schema/inbox'
-import type { PushCategory, PushPreferences, PushUrgency } from './push-categories'
+import { isMutable, type PushCategory, type PushPreferences, type PushUrgency } from './push-categories'
 import { inboxTypeDefinition, type InboxPushPolicy } from './registry'
 import { canonicalInboxType } from './types'
 
@@ -20,6 +20,12 @@ export function pushCategoryOf(type: string, payload?: unknown): PushCategory | 
 export function isPushWanted(type: string, preferences: PushPreferences, payload?: unknown): boolean {
   const category = pushCategoryOf(type, payload)
   return category !== null && preferences.categories[category]
+}
+
+/** A request always arrives, whatever kind of thing it is about. */
+export function arrivesInInbox(type: string, preferences: PushPreferences, payload?: unknown): boolean {
+  const category = pushCategoryOf(type, payload)
+  return category === null || !isMutable(category) || inboxTypeDefinition(type).actionable || preferences.inbox[category]
 }
 
 export type InboxPushCandidate = Pick<InboxItem, 'type' | 'readAt' | 'archivedAt' | 'resolvedAt' | 'inertAt'>

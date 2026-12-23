@@ -1,4 +1,5 @@
 import 'server-only'
+import { onRoundAnswered } from '@/lib/drawing-reviews/review-notices'
 import { z } from 'zod'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { directoryNames } from '@/lib/annotations/annotation-views'
@@ -268,6 +269,8 @@ export async function respondAsGuest(guest: GuestContext, input: ReviewResponseR
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(guest, [], 'updated')
+  const round = await findReview(guest.organizationId, guest.document.id)
+  if (round) await onRoundAnswered(guest.document, round, guest.guestId)
   return { review: await roundView(guest) }
 }
 

@@ -34,7 +34,8 @@ def test_an_apply_is_one_undo_step_and_is_read_back(open_office):
     wanted = rehearsed(open_office, change(setting(), setting(45, ANGLE), steps=(moving(),)))
     found = open_office.workspace.result("apply", wanted)
     assert (found["verified"], found["unverified"]) == (3, 0)
-    assert found["undoName"] == f"{PRODUCT_NAME}: Türen EG" == archicad.undo_steps[-1].name
+    assert found["undoName"] == archicad.undo_steps[-1].name
+    assert found["undoName"].startswith(f"{PRODUCT_NAME}: Türen EG · ")
     assert {one["action"] for one in found["changes"]} == {"set", "modify"}
     assert fire_of(open_office) == RATED
     archicad.undo()

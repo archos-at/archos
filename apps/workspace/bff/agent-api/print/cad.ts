@@ -175,6 +175,12 @@ function newFacts(rows: readonly Row[]): string[] {
   return [`new in the project with it, and staying there after the change is taken back: ${added.map(({ type, elementId }) => `${String(type)} ${quotedWord(String(elementId))}`).join(', ')}`]
 }
 
+function wayBackFacts({ takeBack, stays }: Row): string[] {
+  if (!Array.isArray(stays) || stays.length === 0) return []
+  if (takeBack === 'not') return ['once applied it CANNOT be taken back, and the card says so']
+  return [`stays when the change is taken back, and the card says so: ${stays.map((one) => oneLine(String(one))).join(', ')}`]
+}
+
 const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...unrehearsedFacts(body),
   ...newFacts(rows),
@@ -182,6 +188,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows),
+  ...wayBackFacts(body),
 ]
 
 const READY = ' It is ready for the person to accept or decline; until then nothing in the model has changed.'

@@ -12,7 +12,6 @@ export const ASK_REASONS = [
   'deletes_elements',
   'not_rehearsed',
   'overwrites_formulas',
-  'stays_in_project',
   'no_way_back',
   'outdated',
   'comes_back',
@@ -27,7 +26,6 @@ export const askReasonSchema = z.object({
   code: z.enum(ASK_REASONS),
   count: z.number().int().min(1).optional(),
   type: z.string().max(60).nullable().optional(),
-  names: z.array(z.string().max(200)).max(5).optional(),
 })
 export type AskReason = z.infer<typeof askReasonSchema>
 

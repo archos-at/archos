@@ -18,7 +18,7 @@ import {
   useElementWords,
 } from '@/features/cad'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
-import { ranByMode } from '@/features/work-mode'
+import { ranByMode, SwitchPutBack } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -94,6 +94,7 @@ function ChangeProposal({
           ) : (
             <>
               <ChangeBody change={told} onAsk={onAsk} onChanged={reload} />
+              <SwitchPutBack decision={decision} />
               <ChangeDetails change={told} />
             </>
           )}

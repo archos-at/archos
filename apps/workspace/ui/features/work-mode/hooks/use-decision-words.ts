@@ -18,11 +18,7 @@ export function useDecisionWords(): DecisionWords {
   const { locale } = useLocale()
   const elements = useElementCount()
   const list = (said: readonly string[]): string => new Intl.ListFormat(locale).format([...new Set(said)])
-  const reason = ({ code, count = 1, type = null, names = [] }: AskReason): string => {
-    if (code === 'deletes_elements') return t('asks.deletes_elements', { elements: elements(type, count) })
-    if (code === 'stays_in_project' && names.length > 0) return t('asks.stays_named', { names: list(names) })
-    return t(`asks.${code}`, { count })
-  }
+  const reason = ({ code, count = 1, type = null }: AskReason): string => t(`asks.${code}`, { count, elements: elements(type, count) })
   return {
     needsYes: (asks = []) => (asks.length > 0 ? t('asks.needsYes', { reasons: asks.map(reason).join(CLAUSE_JOIN) }) : null),
     differences: (differs) =>

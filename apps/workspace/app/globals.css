@@ -1785,17 +1785,87 @@ body {
 }
 
 /* =============================================================================
-   ANSWER TABLES ON A PHONE (`MarkdownRenderer/table-shape.ts`).
-   A table of three or more columns (`data-stack`) stacks each row below 30rem
-   of its OWN container, the answer column or a tab, not the viewport: a row
-   becomes a block whose first cell is its title and whose other cells name
-   their column from `data-label`. Scrolling a four-column check sideways hid
-   the Status and the Fundstelle, the two cells a reader came for.
-   Unlayered on purpose: the cells carry Tailwind padding utilities, and only
-   an unlayered rule outranks the utilities layer on a phone without an
-   `!important` on every line.
+   ANSWER TABLES ON A PHONE (`MarkdownRenderer/table-shape.ts`), below 30rem of
+   the table's OWN container, not the viewport.
+   A table stays a table: the reader compares down a column, which a row taken
+   apart into label and value cannot show. Compact type and word-wise wrapping
+   make most of them fit; a wider one scrolls sideways under a pinned first
+   column, so a row never loses its name. Only sentences in several columns
+   (`data-stack`) become a list, since nobody reads a sentence sideways.
+   Unlayered on purpose: the cells carry Tailwind utilities, and only an
+   unlayered rule outranks the utilities layer without an `!important`.
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
+  table:not([data-stack]) {
+    --hold-columns-from: first-row;
+  }
+  :has(> * > table:not([data-stack])) {
+    --scroll-fade-start: 0px;
+  }
+  table:not([data-stack]) > * > tr > * {
+    padding: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  table:not([data-stack]) > thead > tr > * {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    vertical-align: bottom;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="text"] {
+    min-width: 4.5rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="status"] {
+    min-width: 6rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="sentence"] {
+    min-width: 11rem;
+  }
+  table:not([data-stack], [data-columns="held"]) > tbody > tr > [data-width="value"] {
+    white-space: nowrap;
+  }
+
+  table:not([data-stack]) > tbody > tr {
+    background-color: var(--card);
+  }
+  table:not([data-stack]) > tbody > tr:nth-child(even) {
+    background-color: color-mix(in oklab, var(--muted) 30%, var(--card));
+  }
+  table:not([data-stack]) > tbody > tr[data-active] {
+    background-color: var(--background-color-feedback-success-subtle);
+  }
+  table:not([data-stack]) > tbody > tr[data-conflict] {
+    background-color: var(--background-color-feedback-warning-subtle);
+  }
+  table:not([data-stack]) > thead > tr {
+    background-color: color-mix(in oklab, var(--foreground) 8%, var(--card));
+  }
+  table:not([data-stack]) > * > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 45cqi;
+    background-color: inherit;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child {
+    font-weight: 500;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child:not([data-width="value"]) {
+    min-width: 6rem;
+  }
+  /* A cell of a collapsed-border table draws no box-shadow: the edge of the
+     pinned column, once something is under it, is a strip of its own. */
+  [data-overflow-start] table:not([data-stack]) > * > tr > :first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0 -0.5rem 0 100%;
+    border-left: 1px solid var(--edge);
+    background: linear-gradient(to right, rgb(15 14 13 / 0.08), transparent);
+    pointer-events: none;
+  }
+
   table[data-stack] {
     display: block;
   }
@@ -1807,72 +1877,53 @@ body {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  table[data-stack] > tbody,
+  table[data-stack] > :is(tbody, caption),
   table[data-stack] > tbody > tr {
     display: block;
   }
   table[data-stack] > tbody > tr {
-    padding: 0.5rem 0.75rem;
+    position: relative;
+    padding: 0.75rem 0.875rem;
   }
   table[data-stack] > tbody > tr > td {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding: 0.125rem 0;
+    display: flow-root;
+    padding: 0.125rem 0 0.125rem 6.5rem;
     text-align: left;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
-    flex: 0 0 38%;
+    float: left;
+    width: 6rem;
+    margin-left: -6.5rem;
     color: var(--muted-foreground);
     font-size: 0.75rem;
+    line-height: 1.25rem;
   }
-  table[data-stack] > tbody > tr > td:first-child {
+  table[data-stack] > tbody > tr > :is(:first-child, [data-width="sentence"]) {
+    padding-left: 0;
+  }
+  table[data-stack] > tbody > tr > [data-width="sentence"]::before {
+    float: none;
+    display: block;
+    margin-left: 0;
+    width: auto;
+  }
+  table[data-stack] > tbody > tr > :first-child {
     font-weight: 500;
-    padding-bottom: 0.25rem;
   }
-  table[data-stack] > tbody > tr > td:first-child::before {
+  table[data-stack] > tbody > tr > :is(:first-child, [data-cell])::before {
     display: none;
   }
-  table[data-stack] > caption {
-    display: block;
+  table[data-stack] > tbody > tr > [data-cell] {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: auto;
+    padding: 0;
   }
-  table[data-stack][data-labels="above"] > tbody > tr > td {
-    display: block;
-  }
-  table[data-stack][data-labels="above"] > tbody > tr > td:not(:first-child)::before {
-    display: block;
-  }
-}
-
-/* Short cells stay a table (`data-compact`): forty rooms are forty lines, not forty cards. */
-@container answer-table (max-width: 30rem) {
-  table[data-compact] > :is(thead, tbody) > tr > :is(th, td) {
-    padding: 0.3125rem 0.25rem;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    vertical-align: top;
-  }
-  table[data-compact] > thead > tr > th {
-    overflow-wrap: anywhere;
-    hyphens: auto;
-    min-width: 2.375rem;
-  }
-  table[data-compact] > tbody > tr > td[data-numeric] {
-    white-space: nowrap;
-  }
-  table[data-compact] > :is(thead, tbody) > tr > :first-child {
-    padding-left: 0.5rem;
-  }
-  table[data-compact] > :is(thead, tbody) > tr > :last-child {
-    padding-right: 0.5rem;
-  }
-}
-
-@container answer-table (max-width: 16rem) {
-  table[data-compact] > :is(thead, tbody) > tr > :is(th, td) {
-    padding-inline: 0.1875rem;
-    font-size: 0.6875rem;
+  table[data-stack] > tbody > tr:has(> [data-cell] > *) > :first-child {
+    min-height: 2.25rem;
+    padding-right: 8rem;
   }
 }
 

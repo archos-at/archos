@@ -11,12 +11,12 @@ from pydantic import ValidationError
 from cad_connector import (
     change_run,
     command_reads,
-    drawing_run,
     element_reads,
     model_overview,
     model_publish,
     model_show,
     phases,
+    take_back,
     wire,
     zone_updates,
 )
@@ -27,7 +27,8 @@ from cad_connector.wire import RESULT_BYTES, CallFailed
 
 log = logging.getLogger(__name__)
 ANSWER_SPARE_SECONDS = 2.0
-TIMED = frozenset({"rehearse", "apply", "zones"})
+TIMED = frozenset({"rehearse", "apply", "zones", "undo"})
+WRITES = frozenset({"apply", "undo"})
 PICTURES = frozenset({"plan", "composites"})
 
 
@@ -46,16 +47,13 @@ Handler = Callable[[CallContext, Any], Awaitable[dict]]
 
 
 async def _rehearse(context: CallContext, wanted: wire.ChangeInput) -> dict:
-    if drawing_run.is_drawing_change(wanted):
-        return (await drawing_run.preview(context.instance, wanted)).as_result()
     with context.instance.archicad.changing(context.remaining):
         return (await change_run.rehearse(context.instance, wanted, context.remaining)).as_result()
 
 
 async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
-    run = drawing_run if drawing_run.is_drawing_change(wanted) else change_run
     with context.instance.archicad.changing(context.remaining):
-        applied = await run.apply(context.instance, wanted, context.remaining, context.still_connected)
+        applied = await change_run.apply(context.instance, wanted, context.remaining, context.still_connected)
     context.instance.applied(wanted.title, applied)
     return applied
 
@@ -63,6 +61,12 @@ async def _apply(context: CallContext, wanted: wire.ApplyInput) -> dict:
 async def _update_zones(context: CallContext, wanted: wire.ZonesInput) -> dict:
     with context.instance.archicad.changing(context.remaining):
         return await zone_updates.update_zones(context.instance, wanted, context.remaining, context.still_connected)
+
+
+async def _undo(context: CallContext, wanted: wire.UndoInput) -> dict:
+    with context.instance.archicad.changing(context.remaining):
+        found = await take_back.take_back(context.instance, wanted.trail, context.still_connected)
+    return found.model_dump(by_alias=True)
 
 
 KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
@@ -76,6 +80,7 @@ KINDS: dict[str, tuple[type[wire.Wire], Handler]] = {
     "apply": (wire.ApplyInput, _apply),
     "show": (wire.ShowInput, lambda at, wanted: model_show.show(at.instance, wanted)),
     "zones": (wire.ZonesInput, _update_zones),
+    "undo": (wire.UndoInput, _undo),
     "publish": (
         wire.PublishInput,
         lambda at, wanted: model_publish.publish(at.instance, wanted, at.remaining(), at.send_file),
@@ -102,7 +107,7 @@ async def run_call(
         outcome, ended = _failed(error), error.code
     except Exception as error:
         log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, place_of(error))
-        changed = "unknown" if call.kind == "apply" else "none"
+        changed = "unknown" if call.kind in WRITES else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"
     spent = f" ({measured.told()})" if call.kind in TIMED else ""
@@ -121,7 +126,7 @@ async def _run(call: wire.Call, ends_at: float, open_instances: OpenInstances, s
     except ValidationError as error:
         raise CallFailed("invalid", _explained(error)) from error
     context = CallContext(open_instances.find(call.instance_id), ends_at, send_file, still_connected)
-    if call.kind == "apply":
+    if call.kind in WRITES:
         with waiting_for_the_person(context.remaining):
             with phases.phase("project"):
                 await context.instance.confirm_project()

@@ -14,7 +14,7 @@ export const workMode = {
   office: {
     title: 'Working without asking',
     description:
-      'Whoever chooses “Do it and report” in the chat has safe work done right away: {productName} checks each result and takes it back itself if it came out differently than announced.',
+      'Whoever chooses “Do it and report” in the chat has safe work done right away: {productName} checks each result. If one came out differently than announced, {productName} takes it back as far as possible and asks again from then on.',
     switch: 'Offer “Do it and report”',
     switchHint: 'Deleting, sending and access rights always ask. Switched off, every change asks, for everyone in the office.',
     saved: 'Saved.',
@@ -27,8 +27,6 @@ export const workMode = {
     deletes_elements: 'deletes {elements}',
     not_rehearsed: 'Archicad cannot try it out beforehand',
     overwrites_formulas: '{count, plural, one {overwrites # calculated value} other {overwrites # calculated values}}',
-    stays_in_project: 'leaves something new in the project',
-    stays_named: 'leaves {names} in the project',
     no_way_back: 'cannot be taken back completely',
     outdated: 'the model has changed since',
     comes_back: 'runs or reminds by itself later',
@@ -60,7 +58,7 @@ export const workMode = {
   differs: {
     not_confirmed: '{count, plural, one {# value could not be confirmed} other {# values could not be confirmed}}',
     touched_more: '{elements} changed as well',
-    no_way_back: 'it cannot be taken back',
+    no_way_back: 'it cannot be taken back completely',
     not_as_asked: 'it does not read as requested',
   },
 }

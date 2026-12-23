@@ -33,7 +33,8 @@
       "defaultValue": null,
       "routes": {
         "add": "assignment-add",
-        "remove": "assignment-remove"
+        "remove": "assignment-remove",
+        "remind": "inbox-waiting-on-remind"
       }
     },
     "base-knowledge-change": {
@@ -238,6 +239,7 @@
         "sheets": "project-sheet-list",
         "uploads": "project-upload-list",
         "upload-batch": "upload-batch-get",
+        "arriving": "upload-arriving-get",
         "quarantine": "quarantine-list",
         "deletions": "deletion-list"
       }
@@ -510,6 +512,8 @@
       "routes": {
         "archive": "inbox-item-archive",
         "restore": "inbox-item-restore",
+        "snooze": "inbox-item-snooze",
+        "unsnooze": "inbox-item-unsnooze",
         "archive-all": "inbox-archive-all",
         "restore-all": "inbox-restore-all",
         "mark-read": "inbox-item-mark-read",
@@ -521,7 +525,8 @@
       "defaultValue": "list",
       "routes": {
         "list": "inbox-list",
-        "summary": "inbox-summary-get"
+        "summary": "inbox-summary-get",
+        "waiting-on": "inbox-waiting-on-get"
       }
     },
     "issue-change": {
@@ -1530,6 +1535,7 @@
     "session-document-upload": {
       "body": true
     },
+    "upload-arriving-get": {},
     "upload-batch-get": {
       "params": [
         "id"
@@ -2814,6 +2820,17 @@
         "id"
       ]
     },
+    "inbox-item-snooze": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "inbox-item-unsnooze": {
+      "params": [
+        "id"
+      ]
+    },
     "inbox-list": {
       "query": [
         "filter",
@@ -2831,6 +2848,12 @@
       "query": [
         "resourceType",
         "resourceId"
+      ]
+    },
+    "inbox-waiting-on-get": {},
+    "inbox-waiting-on-remind": {
+      "params": [
+        "id"
       ]
     },
     "memory-note-create": {

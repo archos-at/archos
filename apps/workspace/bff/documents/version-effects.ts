@@ -67,12 +67,6 @@ function normaliseDueAt(value: string | null | undefined): string | null {
   return parsed.toISOString()
 }
 
-function reviewExcerpt(orderMessage: string | null, dueAtIso: string | null): string | null {
-  if (!orderMessage) return null
-  if (!dueAtIso) return orderMessage
-  return `${orderMessage} — Frist: ${dueAtIso.slice(0, 10)}`
-}
-
 async function findPreviousVersionId(
   documentId: string,
   organizationId: string,
@@ -85,6 +79,8 @@ async function findPreviousVersionId(
     return null
   }
 }
+
+const DECIDED: Partial<Record<DocumentVersionTransition['op'], string>> = { approve: 'approved', request_changes: 'changes_requested', reject: 'rejected' }
 
 const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
   audit: async ({ session, document, version, transition, input }) => {
@@ -138,8 +134,9 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
           subject: documentDisplayName(context.document),
           orderMessage,
           dueAt,
+          dueOn: dueAt?.slice(0, 10) ?? null,
           previousVersionId,
-          excerpt: reviewExcerpt(orderMessage, dueAt),
+          excerpt: orderMessage,
         },
       })),
     )
@@ -159,6 +156,25 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         groupKey,
       })),
     )
+  },
+
+  tellSubmitter: async ({ session, document, version, transition, input }) => {
+    const submitter = version.submittedBy ?? version.createdBy
+    const variant = DECIDED[transition.op]
+    if (!submitter || !variant) return
+    await emitInboxItems([
+      {
+        organizationId: session.organizationId,
+        recipientUserId: submitter,
+        type: 'document.review_decided',
+        resourceType: 'document',
+        resourceId: document.id,
+        anchorId: version.id,
+        actorUserId: session.userId,
+        groupKey: inboxGroupKey('document.review_decided', 'document', document.id, version.id),
+        payload: { subject: documentDisplayName(document), variant, excerpt: input.comment?.trim() || null },
+      },
+    ])
   },
 
   eventHint: async ({ session, document, version, transition }) => {
@@ -187,11 +203,12 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
     await declareDocuments(session.organizationId, [document.id], { readAgain: true })
   },
 
-  announceNewRevision: async ({ session, document, version, previous }) => {
+  announceNewRevision: async ({ session, document, version, previous, transition }) => {
     if (!previous) return
     void announceNewRevision({
       organizationId: session.organizationId,
-      actorUserId: session.userId,
+      actorUserId: transition.op === 'approve' ? (version.submittedBy ?? version.createdBy) : session.userId,
+      approvedBy: transition.op === 'approve' ? session.userId : null,
       newerId: document.id,
       olderId: document.id,
       versionId: version.id,

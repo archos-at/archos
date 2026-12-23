@@ -1,5 +1,6 @@
 import { elementOf, guidKey, guidOf, guidSet, withoutElements } from './change-selection'
-import { CAD_LIMITS, cadSettableSchema, type CadChangeInput, type CadChangeOutcome, type CadChangeRow, type CadConflict } from './wire'
+import type { CadTrail } from './take-back-wire'
+import { cadSettableSchema, type CadChangeInput, type CadChangeOutcome, type CadChangeRow, type CadConflict } from './wire'
 
 type Step = CadChangeInput['steps'][number]
 type Fields = Record<string, unknown>
@@ -140,13 +141,14 @@ export const NOT_REVERTIBLE = {
 } as const
 export type NotRevertible = keyof typeof NOT_REVERTIBLE
 
+export const isOnUndoList = ({ trail }: { trail: CadTrail | null }): boolean => (trail?.steps.length ?? 0) > 0
+
 export interface AppliedChange {
   title: string
   input: CadChangeInput
   changes: CadChangeRow[]
   leftOutRows: CadChangeRow[]
   undoSteps: CadChangeInput['steps'] | null
-  inverseSteps: CadChangeInput['steps'] | null
   outcome: CadChangeOutcome | null
 }
 
@@ -159,16 +161,11 @@ export interface Inverse {
 
 const written = (value: unknown): unknown => (Array.isArray(value) ? value.map(String) : value)
 
-function namedByMachine(title: string, rows: readonly CadChangeRow[], steps: Step[]): Inverse | NotRevertible {
-  if (steps.length === 0 || steps.length > CAD_LIMITS.steps) return 'former_values_unknown'
-  const created = rows.flatMap((row) => (row.action === 'create' && row.guid ? [row.guid] : []))
-  return { input: { title, properties: [], steps }, applied: [], undo: [], created }
-}
+export const revertTitle = ({ title }: Pick<AppliedChange, 'title'>): string => `↩ ${title}`.slice(0, UNDO_TITLE_LENGTH)
 
 export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
   const rows = change.changes.filter((row) => !row.kept)
-  const titled = `↩ ${change.title}`.slice(0, UNDO_TITLE_LENGTH)
-  if (change.inverseSteps) return namedByMachine(titled, rows, change.inverseSteps)
+  const titled = revertTitle(change)
   if ([...rows, ...(change.outcome?.alsoChanged ?? [])].some((row) => row.action === 'delete')) return 'deleted_elements'
   const properties = rows
     .filter((row) => row.action === 'set')

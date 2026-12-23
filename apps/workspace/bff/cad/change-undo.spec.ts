@@ -8,7 +8,7 @@ const row = (over: Partial<CadChangeRow> = {}): CadChangeRow => ({
   guid: A, type: 'Wall', elementId: 'W-1', story: 0, action: 'set', field: 'Status', before: 'Bestand', after: 'Abbruch', ...over,
 })
 const applied = (over: Partial<AppliedChange> = {}): AppliedChange => ({
-  title: 'Abbruch', input: { title: 'Abbruch', properties: [{ guid: A, property: 'Status', value: 'Abbruch' }], steps: [] }, changes: [row()], leftOutRows: [], undoSteps: [], inverseSteps: null, outcome: null, ...over,
+  title: 'Abbruch', input: { title: 'Abbruch', properties: [{ guid: A, property: 'Status', value: 'Abbruch' }], steps: [] }, changes: [row()], leftOutRows: [], undoSteps: [], outcome: null, ...over,
 })
 const modify = (fields: Record<string, unknown>) => ({ command: 'elements_modify_walls', params: { wallsWithDetails: [{ elementId: { guid: A }, ...fields }] } })
 const states = (details: Record<string, unknown>) => new Map([[guidKey(A), { type: 'Wall', details }]])
@@ -57,14 +57,6 @@ describe('inverseOf', () => {
     const steps = [{ command: 'elements_create_walls', params: { walls: [{}] } }]
     const change = applied({ input: { title: 'Neu', properties: [], steps }, changes: [row({ action: 'create', field: null })], undoSteps: null })
     expect(inverseOf(change)).toMatchObject({ created: [A], input: { steps: [{ command: 'elements_delete_elements' }] } })
-  })
-
-  it('takes the commands the machine itself named', () => {
-    const inverseSteps = [{ command: 'elements_modify_labels', params: { labelsWithDetails: [{ elementId: { guid: A }, text: 'EI 60' }] } }]
-    const change = applied({ input: { title: 'Text', properties: [], steps: inverseSteps }, changes: [row({ type: 'Label', field: 'labelText' })], undoSteps: null })
-    expect(inverseOf({ ...change, inverseSteps })).toMatchObject({ input: { properties: [], steps: inverseSteps } })
-    expect(inverseOf({ ...change, inverseSteps: [] })).toBe('former_values_unknown')
-    expect(inverseOf(change)).toBe('former_values_unknown')
   })
 
   it('says why there is no way back', () => {

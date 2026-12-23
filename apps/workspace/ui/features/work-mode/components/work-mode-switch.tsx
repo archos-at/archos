@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, type JSX } from 'react'
-import { ChevronDown, Hand, ListChecks, type LucideIcon } from 'lucide-react'
+import { Hand, ListChecks, type LucideIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -41,14 +41,13 @@ export function WorkModeSwitchView({ view, onChoose, onOpen, disabled = false, c
           data-testid="work-mode-trigger"
           data-mode={mode}
           className={cn(
-            'h-8 gap-1.5 rounded-control px-2 text-xs font-medium @max-xl:size-8 @max-xl:px-0',
+            'h-8 gap-1.5 rounded-control px-2 text-xs font-medium @max-xl:size-8 @max-xl:px-0 @xl:max-w-max @xl:min-w-0 @xl:grow @xl:basis-8',
             mode === 'ask' ? 'text-muted-foreground' : 'bg-foreground/10 text-foreground',
             className
           )}
         >
           <Glyph className="size-3.5 @max-xl:size-4" aria-hidden />
           <span className="truncate @max-xl:hidden">{label}</span>
-          <ChevronDown className="size-3 @max-xl:hidden" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1 p-2" data-testid="work-mode">

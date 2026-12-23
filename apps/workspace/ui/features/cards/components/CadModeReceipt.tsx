@@ -59,7 +59,7 @@ export function CadModeReceipt({
         }
       />
       {running && <WaitingForPerson change={change} />}
-      {!running && !change.revertedBy && <AppliedFacts change={change} />}
+      {change.status === 'applied' && !change.revertedBy && <AppliedFacts change={change} />}
       {!running && <ChangeDetails change={change} pictured />}
     </ProposalShell>
   )

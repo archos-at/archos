@@ -187,7 +187,7 @@ function Previews(): JSX.Element {
       </section>
 
       <section className="space-y-3">
-        <Eyebrow>Touch, a chat column of 301 px (245 px inside the card): „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
+        <Eyebrow>Touch, a chat column of 301 px (245 px inside the card, under 18.5rem): „Aufwand“ is the last entry of the paperclip’s menu</Eyebrow>
         <ChatColumn width={301} testId="composer-column-301-touch">
           <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch effortInMenu>
             <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
@@ -196,9 +196,9 @@ function Previews(): JSX.Element {
       </section>
 
       <section className="space-y-3">
-        <Eyebrow>Touch, a chat column of 440 px (24rem inside the card): „Aufwand“ is in the paperclip’s menu here too</Eyebrow>
+        <Eyebrow>Touch, a chat column of 440 px (24rem inside the card, the narrowest where the switch keeps its word and „Aufwand“ its chevron)</Eyebrow>
         <ChatColumn width={440} testId="composer-column-440-touch">
-          <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch effortInMenu>
+          <MockComposer text="Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?" touch>
             <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={() => undefined} />
           </MockComposer>
         </ChatColumn>

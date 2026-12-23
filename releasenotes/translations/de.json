@@ -372,6 +372,10 @@
     "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
   },
   {
+    "en": "A comparison of variants shows them side by side on a phone, too, and a table of long sentences reads as a list.",
+    "de": "Ein Variantenvergleich zeigt Varianten auch auf dem Smartphone nebeneinander, und eine Tabelle mit langen Sätzen liest sich wie eine Liste."
+  },
+  {
     "en": "A comparison that broke off says so, and can be started again from the list of changes.",
     "de": "Ein abgebrochener Vergleich wird entsprechend gekennzeichnet und kann über die Liste der Änderungen erneut gestartet werden."
   },
@@ -614,6 +618,10 @@
   {
     "en": "A document the agent wrote and you published no longer drops out of search after the weekly cleanup. Until now it could only be found again once it was published anew.",
     "de": "Ein vom Agenten erstelltes und von Ihnen veröffentlichtes Dokument verschwindet nach der wöchentlichen Bereinigung nicht mehr aus der Suche. Bislang lässt es sich erst wieder finden, wenn es erneut veröffentlicht wird."
+  },
+  {
+    "en": "A document whose preview picture fails to load shows a drawing of its file type. Before, it showed a broken picture.",
+    "de": "Kann das Vorschaubild eines Dokuments nicht geladen werden, wird jetzt eine Zeichnung des Dateityps statt eines defekten Bildes angezeigt."
   },
   {
     "en": "A document whose reading failed can be read again from its own card: \"Erneut lesen\" is in the ⋯ menu, beside rename and delete, wherever the failure is shown. Until now the card only said it had failed, and the one retry was two clicks inside a viewer you had no reason to open.",
@@ -1340,6 +1348,10 @@
     "de": "Ein Hinweis auf eine neue Version eines Dokuments unter anderem Namen geht nicht mehr verloren, wenn er in diesem Moment nicht erstellt werden kann."
   },
   {
+    "en": "A number in an answer's table no longer breaks away from its unit.",
+    "de": "Eine Zahl wird in einer Antworttabelle nicht mehr von ihrer Einheit getrennt."
+  },
+  {
     "en": "A one-off task now has the same colour on its card as its block in the timetable.",
     "de": "Eine einmalige Aufgabe trägt auf ihrer Karte jetzt dieselbe Farbe wie ihr Block im Stundenplan."
   },
@@ -2014,6 +2026,10 @@
   {
     "en": "A source you open from an answer now looks like a file opened from Dateien: the document fills the screen, opened at the cited passage and marked, with the copy actions under ⋯.",
     "de": "Eine Quelle, die Sie aus einer Antwort öffnen, wird jetzt wie eine Datei aus Dateien angezeigt: Das Dokument füllt den Bildschirm, öffnet sich an der zitierten Stelle und ist markiert; die Kopieraktionen finden Sie unter ⋯."
+  },
+  {
+    "en": "A spreadsheet opens with every sheet whole and under its own name. Before, it was cut into printed pages, and wide tables lost their columns to the next page.",
+    "de": "Eine Tabellenkalkulation öffnet sich mit jedem Tabellenblatt vollständig und unter seinem eigenen Namen. Bisher wird sie in Druckseiten aufgeteilt, wodurch bei breiten Tabellen Spalten auf die nächste Seite rutschen."
   },
   {
     "en": "A standard in Grundlagen des Büros now opens as its file, in the same viewer as any document, with its edition, validity and last check beside it. Editing its details is one press away instead of the first thing you see.",
@@ -4700,6 +4716,10 @@
     "de": "Wenn Sie mehreren Büros angehören, können Sie im Menü unter Ihrem Namen in der Seitenleiste und auf dem Smartphone unter „Mehr“ zwischen den Büros wechseln. Bisher war der Wechsel nur über das Menü in der Leiste oberhalb der Projektübersicht möglich."
   },
   {
+    "en": "If you cannot answer yet, say by when, and the person who asked sees the day. Or pass a point on a drawing on to a colleague.",
+    "de": "Wenn Sie noch nicht antworten können, geben Sie an, bis wann – die anfragende Person sieht das Datum. Oder leiten Sie einen Punkt auf einer Zeichnung an eine Kollegin oder einen Kollegen weiter."
+  },
+  {
     "en": "If you connected your own AI assistant to the workspace, that connection keeps working under its old addresses for at least one more release. We will publish the new connection names first, and only then retire the old.",
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbunden haben, funktioniert die Verbindung mindestens noch ein weiteres Release unter den bisherigen Adressen. Wir veröffentlichen zuerst die neuen Verbindungsnamen und nehmen erst danach die alten außer Betrieb."
   },
@@ -5460,6 +5480,10 @@
     "de": "Am Computer können Sie in Files jetzt neben der Dateiliste eine Ordnerstruktur anzeigen. Aktivieren Sie sie über die Sidebar-Schaltfläche neben den Ansichtsoptionen. Sie bleibt eingeblendet, bis Sie sie wieder ausschalten. Klicken Sie in der Ordnerstruktur auf einen Ordner, um ihn zu öffnen, navigieren Sie mit den Pfeiltasten darin und legen Sie Dateien oder Ordner auf einem beliebigen Ordner ab, um sie dorthin zu verschieben oder hochzuladen."
   },
   {
+    "en": "On a computer, the title of every page stands in the same place, and the organization pages use the full width.",
+    "de": "Am Computer befindet sich der Titel jeder Seite an derselben Stelle, und Organisationsseiten nutzen die volle Breite."
+  },
+  {
     "en": "On a model placed at its real height above sea level, the cut of a storey now lands a metre above that storey's floor instead of somewhere else in the building.",
     "de": "Bei einem Modell auf seiner tatsächlichen Höhe über dem Meeresspiegel liegt die Schnittebene eines Geschosses jetzt einen Meter über dessen Fußboden statt an einer anderen Stelle im Gebäude."
   },
@@ -5550,6 +5574,10 @@
   {
     "en": "On a phone, a document's title in the search register is a full finger-sized target, so tapping it opens the document instead of missing.",
     "de": "Auf dem Smartphone ist der Dokumenttitel im Suchregister jetzt groß genug, um ihn sicher anzutippen und das Dokument zu öffnen, statt daneben zu tippen."
+  },
+  {
+    "en": "On a phone, a table in an answer stays a table, so you can compare down a column again. If it is wider than the screen, you swipe sideways while the first column stays in place.",
+    "de": "Auf dem Smartphone bleibt eine Tabelle in einer Antwort eine Tabelle, sodass Sie Werte wieder spaltenweise vergleichen können. Ist sie breiter als der Bildschirm, wischen Sie horizontal, während die erste Spalte fixiert bleibt."
   },
   {
     "en": "On a phone, a tap beside an open menu closes it and no longer opens what lies under the finger.",
@@ -7888,6 +7916,10 @@
     "de": "Die Seiten zu Impressum, Datenschutz, Nutzungsbedingungen und KI-Transparenz in der App enthalten jetzt die aktuellen Unternehmensangaben ohne offene Platzhalter und beschreiben das Produkt als Arbeitsumgebung für Architektur- und Planungsbüros."
   },
   {
+    "en": "The inbox also tells you what came in, such as uploads with how many files are read so far, their results and new versions of drawings. One press clears the news, and you can undo it.",
+    "de": "Der Posteingang zeigt Ihnen auch, was eingegangen ist, etwa Uploads mit der Anzahl der bereits eingelesenen Dateien, deren Ergebnisse und neue Versionen von Zeichnungen. Mit einem Klick leeren Sie die Meldungen und können den Vorgang rückgängig machen."
+  },
+  {
     "en": "The inbox header offers \"Copy address\" instead of showing the whole address, and Files centres its content on a wide screen without a side rail. Search results mark the words they matched.",
     "de": "Der Posteingangs-Header bietet „Adresse kopieren“, statt die vollständige Adresse anzuzeigen. Der Bereich Dateien zentriert seine Inhalte auf breiten Bildschirmen ohne Seitenleiste. Suchergebnisse markieren die Wörter, auf die sie zutreffen."
   },
@@ -7916,8 +7948,16 @@
     "de": "Der Posteingang zeigt nicht mehr an, dass alles erledigt ist, obwohl noch Nachrichten ungelesen sind. Stattdessen zeigt er die Anzahl ungelesener Elemente und führt Sie direkt zu ihnen."
   },
   {
+    "en": "The inbox now opens with the people waiting for you and what each of them asked, whoever has waited longest first. You see the marked spot on the drawing and answer beside the list.",
+    "de": "Der Posteingang öffnet sich jetzt mit den Personen, die auf Sie warten, und ihren jeweiligen Anliegen – zuerst die Person, die am längsten wartet. Sie sehen die markierte Stelle im Plan und antworten direkt neben der Liste."
+  },
+  {
     "en": "The inbox opens in one movement. It used to slide up twice, and its placeholder now has the shape of the list that replaces it.",
     "de": "Der Posteingang öffnet sich in einer Bewegung. Bisher fuhr er zweimal nach oben, und sein Platzhalter hat jetzt die Form der Liste, die ihn ersetzt."
+  },
+  {
+    "en": "The inbox shows whom you are waiting for, and you can remind them once a day.",
+    "de": "Im Posteingang sehen Sie, auf wen Sie warten, und können die betreffenden Personen einmal täglich erinnern."
   },
   {
     "en": "The inbox tells you when you were added to a project or your role in it changed, with a link to the project and what you may do there.",
@@ -8144,6 +8184,10 @@
     "de": "Die Zahl bei einem Ordner zählt ältere Versionen, die in der Liste ausgeblendet sind, nicht mehr mit."
   },
   {
+    "en": "The number on the bell now counts the people waiting for you, not the messages.",
+    "de": "Die Zahl auf der Glocke zählt jetzt die Personen, die auf Sie warten, nicht die Nachrichten."
+  },
+  {
     "en": "The numbers of two neighbouring parcels no longer lie on top of each other on the site plan. Enlarge the plan to see the one that was left out.",
     "de": "Die Nummern zweier benachbarter Grundstücke liegen im Lageplan nicht mehr übereinander. Vergrößern Sie den Plan, um die fehlende Nummer zu sehen."
   },
@@ -8240,6 +8284,10 @@
     "de": "Das Produktbild oben auf der Startseite und bei „Planrevisionen vergleichen“ zeigt den Namen ARCHOS; auf der Vergleichsseite ist er nicht mehr an den Rändern abgeschnitten. „Baurecht durchsuchen“ zeigt jetzt eine Baurechtsfrage."
   },
   {
+    "en": "The project brief starts with its first question near the top. Before, two headings stood above it.",
+    "de": "Das Projektbriefing beginnt nahe am oberen Rand mit seiner ersten Frage. Zuvor stehen zwei Überschriften darüber."
+  },
+  {
     "en": "The project details stay open to changes on any day: contradictions stand first, at most three, and what is not known yet is a short list below.",
     "de": "Die Projektdetails können jederzeit geändert werden: Widersprüche werden zuerst angezeigt, höchstens drei, und noch Unbekanntes darunter kurz aufgelistet."
   },
@@ -8270,6 +8318,10 @@
   {
     "en": "The project overview now opens at once over the page you are on, as search does, from every way in: the header, the project picker, the search palette, G then P and the phone's project list. The page underneath stays exactly as it was while you look, and Escape brings you back to it.",
     "de": "Die Projektübersicht öffnet sich jetzt wie die Suche sofort über der Seite, auf der Sie gerade sind – egal, ob Sie sie über den Header, die Projektauswahl, die Suchpalette, mit G und dann P oder über die Projektliste auf dem Smartphone öffnen. Die Seite darunter bleibt beim Ansehen genau so, wie sie ist, und mit Escape kehren Sie zu ihr zurück."
+  },
+  {
+    "en": "The project overview shows the five most recent files.",
+    "de": "Die Projektübersicht zeigt die fünf neuesten Dateien."
   },
   {
     "en": "The project overview shows your six latest projects as cards and every other one as a row with its place, phase and when you last worked in it. The long wall of cards is gone, and the older projects are easier to scan.",
@@ -8366,6 +8418,10 @@
   {
     "en": "The rooms read on a plan export as an Excel room list: storey, number, name, area and its range, the printed stamp and whether the area agrees with it, scale and plan version. Balconies, loggias and terraces get a total of their own, and rooms on a page whose scale changed since the reading are marked and left out of the totals.",
     "de": "Die aus einem Plan ausgelesenen Räume werden als Excel-Raumliste exportiert: Geschoss, Nummer, Name, Fläche und Flächenbereich, der aufgedruckte Stempel und ob die Fläche damit übereinstimmt, Maßstab und Planversion. Balkone, Loggien und Terrassen erhalten eine eigene Summe. Räume auf einem Planblatt, dessen Maßstab sich seit dem Auslesen geändert hat, werden markiert und nicht in die Summen einbezogen."
+  },
+  {
+    "en": "The row under an answer no longer offers a Word file or the hand-over of the whole answer as an open point. To hand something over, mark the passage in the answer.",
+    "de": "Die Zeile unter einer Antwort bietet nicht mehr die Möglichkeit, eine Word-Datei zu erstellen oder die gesamte Antwort als offenen Punkt zu übergeben. Für eine Übergabe markieren Sie die Passage in der Antwort."
   },
   {
     "en": "The rows in the @-mention and /-command lists now round their corners to match the list around them.",

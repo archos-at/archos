@@ -11,8 +11,8 @@ from test_zone_updates_end_to_end import COMPOSITE, THICK, of_kind, office  # no
 pytestmark = pytest.mark.e2e
 THIN = COMPOSITES[6]
 WALLS = 10
-COMMANDS = 11
-PHASES = ("project", "plan", "rows", "zones", "baseline", "view", "run", "read back", "view back", "rest")
+COMMANDS = 13
+PHASES = ("project", "plan", "rows", "zones", "baseline", "view", "run", "read back", "way back", "view back", "rest")
 
 
 @pytest.fixture

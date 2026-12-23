@@ -24,6 +24,7 @@ export function MetaLine({
 }): JSX.Element {
   const present = (list: ReadonlyArray<ReactNode | null | undefined | false>): ReactNode[] => list.filter((part): part is ReactNode => Boolean(part))
   const items = [...present(lead).map((node, index) => ({ node, dot: index === 0 })), ...present(parts).map((node) => ({ node, dot: true }))]
+  if (items.length === 0) return <span data-meta-empty />
   return (
     <span className="block min-w-0 max-w-full overflow-hidden">
       <span className="-ml-3 flex min-w-0 flex-wrap items-center gap-y-0.5">

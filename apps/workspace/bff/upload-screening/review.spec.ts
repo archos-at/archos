@@ -14,10 +14,16 @@ vi.mock('@/lib/documents/repository', () => ({
   QUARANTINE_LIST_LIMIT: 3,
 }))
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/lib/documents/quarantine-reviewers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/quarantine-reviewers')>()),
+  isQuarantineReviewer: vi.fn(),
+}))
 vi.mock('@/lib/upload-batches/settle', () => ({ quarantineReviewersOf: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn().mockResolvedValue(0),
   resolveInboxItemsAnchoredOn: vi.fn().mockResolvedValue(0),
+  openRecipientsOf: vi.fn().mockResolvedValue([]),
+  resolveInboxItemsFor: vi.fn().mockResolvedValue(0),
 }))
 
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -28,7 +34,8 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { findDocumentInOrg, listQuarantinedDocuments, markScreeningReleased } from '@/lib/documents/repository'
 import { mayReadDocument } from '@/lib/documents/document-reader'
 import { declareDocuments } from '../files/declaration'
-import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
+import { isQuarantineReviewer } from '@/lib/documents/quarantine-reviewers'
+import { emitInboxItems, openRecipientsOf, resolveInboxItemsAnchoredOn, resolveInboxItemsFor } from '@/lib/inbox/service'
 import { quarantineReviewersOf } from '@/lib/upload-batches/settle'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -39,6 +46,7 @@ import {
   quarantineReviewAccess,
   releaseQuarantinedDocument,
   requestQuarantineRelease,
+  settleQuarantineNotices,
 } from './review'
 
 const member: AuthorizedSession = {
@@ -364,5 +372,30 @@ describe('quarantineReviewAccess (what the Files preview offers)', () => {
 
   it('does not exist for a member who neither uploaded nor reviews it', async () => {
     await expect(quarantineReviewAccess(member, 'doc-q')).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('settleQuarantineNotices', () => {
+  const groupKey = 'document.quarantined:organization:org-1'
+
+  it('settles the notice of a reviewer with nothing held left, and leaves it with one who still has something to decide', async () => {
+    vi.mocked(openRecipientsOf).mockResolvedValueOnce(['done', 'busy'])
+    vi.mocked(listQuarantinedDocuments).mockResolvedValueOnce([makeDocument({ id: 'still-held' })])
+    vi.mocked(isQuarantineReviewer).mockImplementation(async (_org, _document, userId) => userId === 'busy')
+    await settleQuarantineNotices('org-1', 'doc-q')
+    expect(openRecipientsOf).toHaveBeenCalledWith('org-1', groupKey)
+    expect(resolveInboxItemsFor).toHaveBeenCalledExactlyOnceWith([{ organizationId: 'org-1', recipientUserId: 'done', groupKey }])
+  })
+
+  it('settles nobody while more is held than one page shows', async () => {
+    vi.mocked(openRecipientsOf).mockResolvedValueOnce(['done'])
+    vi.mocked(listQuarantinedDocuments).mockResolvedValueOnce(['a', 'b', 'c'].map((id) => makeDocument({ id })))
+    await settleQuarantineNotices('org-1', 'doc-q')
+    expect(resolveInboxItemsFor).not.toHaveBeenCalled()
+  })
+
+  it('does not fail the decision when the notices cannot be read', async () => {
+    vi.mocked(openRecipientsOf).mockRejectedValueOnce(new Error('down'))
+    await expect(settleQuarantineNotices('org-1', 'doc-q')).resolves.toBeUndefined()
   })
 })

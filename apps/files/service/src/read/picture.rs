@@ -1,5 +1,5 @@
 use crate::domain::FileId;
-use crate::read::form::{FormError, Forms, Kind, Original};
+use crate::read::form::{FormError, Forms, Kind, Original, by_sheets};
 use crate::storage::db::Db;
 use crate::storage::store::{Held, Store, StoreError};
 use bytes::Bytes;
@@ -18,6 +18,8 @@ pub(crate) const DEFAULT_LONG_SIDE: u32 = 1600;
 pub(crate) const SHORTEST_SIDE: u32 = 16;
 pub(crate) const LONGEST_SIDE: u32 = 4000;
 const THUMBNAIL_QUALITY: u8 = 80;
+const MOST_STRETCHED: f32 = 3.0;
+const BEGINNING_SHAPE: f32 = std::f32::consts::SQRT_2;
 const PICTURE_QUALITY: u8 = 85;
 const OPEN_AT_MOST: u64 = 4;
 const KEPT_OPEN: Duration = Duration::from_secs(30);
@@ -125,19 +127,28 @@ impl Opened {
     }
 }
 
-pub(crate) fn thumbnail_key(original: &str) -> String {
-    format!("{original}.thumb.jpg")
+pub(crate) fn thumbnail_key(original: &str, kind: Kind) -> String {
+    format!("{original}{}.thumb.jpg", by_sheets(kind))
+}
+
+fn beginning((width, height): (f32, f32)) -> Option<Rect> {
+    let stretched = |long: f32, short: f32| short > 0.0 && long / short > MOST_STRETCHED;
+    match () {
+        () if stretched(height, width) => Rect::shares(0.0, 0.0, 1.0, width * BEGINNING_SHAPE / height),
+        () if stretched(width, height) => Rect::shares(0.0, 0.0, height * BEGINNING_SHAPE / width, 1.0),
+        () => None,
+    }
 }
 
 pub(crate) async fn thumbnail(drawing: Drawing<'_>, original: Original<'_>) -> Result<Bytes, PictureError> {
-    let Drawing { db, store, .. } = drawing;
-    let key = thumbnail_key(original.key);
+    let Drawing { forms, db, store, .. } = drawing;
+    let key = thumbnail_key(original.key, forms.kind(db, original).await?);
     match store.held(&key).await {
         Ok(kept) => return Ok(Bytes::clone(&kept)),
         Err(StoreError::Objects(object_store::Error::NotFound { .. })) => {}
         Err(other) => return Err(other.into()),
     }
-    let drawn = drawn(drawing, false, original, Asked { number: 1, part: None, long_side: THUMBNAIL_LONG_SIDE, quality: THUMBNAIL_QUALITY }).await?;
+    let drawn = drawn(drawing, false, original, Asked { number: 1, part: Part::Beginning, long_side: THUMBNAIL_LONG_SIDE, quality: THUMBNAIL_QUALITY }).await?;
     store.put(&key, Bytes::clone(&drawn)).await?;
     if !db.still_stored(original.id).await.map_err(FormError::from)? {
         store.discard(&key).await?;
@@ -156,7 +167,7 @@ pub(crate) struct Drawing<'a> {
 
 pub(crate) async fn page(drawing: Drawing<'_>, original: Original<'_>, number: u32, part: Option<Rect>, long_side: Option<u32>) -> Result<Bytes, PictureError> {
     let long_side = long_side.unwrap_or(DEFAULT_LONG_SIDE).clamp(SHORTEST_SIDE, LONGEST_SIDE);
-    drawn(drawing, true, original, Asked { number, part, long_side, quality: PICTURE_QUALITY }).await
+    drawn(drawing, true, original, Asked { number, part: Part::Shares(part), long_side, quality: PICTURE_QUALITY }).await
 }
 
 enum Source {
@@ -182,9 +193,15 @@ async fn opened(forms: &Forms, db: &Db, store: &Store, original: Original<'_>) -
 }
 
 #[derive(Debug, Clone, Copy)]
+enum Part {
+    Shares(Option<Rect>),
+    Beginning,
+}
+
+#[derive(Debug, Clone, Copy)]
 struct Asked {
     number: u32,
-    part: Option<Rect>,
+    part: Part,
     long_side: u32,
     quality: u8,
 }
@@ -208,6 +225,10 @@ async fn drawn(drawing: Drawing<'_>, kept_open: bool, original: Original<'_>, as
                 Measured::Page(pdf, footprint?)
             }
         };
+        let part = match part {
+            Part::Shares(shares) => shares,
+            Part::Beginning => measured.beginning(),
+        };
         let needs = measured.drawing_bytes(part, long_side)?;
         let (drawn, _) =
             room.run(needs, move || measured.drawn(number, part, long_side)?.jpeg(quality).map(Bytes::from).map_err(|_| PictureError::Undrawable)).await?;
@@ -222,6 +243,13 @@ enum Measured {
 }
 
 impl Measured {
+    fn beginning(&self) -> Option<Rect> {
+        match self {
+            Self::Page(_, footprint) => beginning(footprint.size()),
+            Self::Picture(_) => None,
+        }
+    }
+
     fn drawing_bytes(&self, part: Option<Rect>, long_side: u32) -> Result<u64, PictureError> {
         match self {
             Self::Page(_, footprint) => {
@@ -275,6 +303,16 @@ mod tests {
         offsets.iter().for_each(|offset| pdf.push_str(&format!("{offset:010} 00000 n \n")));
         pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
         Pdf::open(pdf.into_bytes()).map_err(|_| PictureError::Undrawable)
+    }
+
+    #[test]
+    fn a_long_list_is_recognised_by_its_beginning_and_a_plan_is_shown_whole() {
+        assert_eq!(beginning((595.0, 842.0)), None);
+        assert_eq!(beginning((2384.0, 1684.0)), None);
+        let list = beginning((500.0, 5000.0)).map(|part| part.on_page(500.0, 5000.0));
+        assert!(list.is_some_and(|part| part.y0 == 0.0 && part.width() == 500.0 && (part.height() - 707.0).abs() < 1.0), "{list:?}");
+        let schedule = beginning((6000.0, 400.0)).map(|part| part.on_page(6000.0, 400.0));
+        assert!(schedule.is_some_and(|part| part.x0 == 0.0 && part.height() == 400.0 && (part.width() - 565.7).abs() < 1.0), "{schedule:?}");
     }
 
     const SOON_IDLE: Duration = Duration::from_millis(300);

@@ -33,6 +33,7 @@ export interface NewChange {
   conversationId?: string | null
   revertOf?: string
   takeBack?: CadTakeBack
+  stays?: string[]
 }
 
 async function supersede(tx: DbTransaction, owner: CadOwner, by: CadChange, replaces: readonly string[]): Promise<string[]> {
@@ -120,7 +121,7 @@ export async function latestReverts(owner: CadOwner, changeIds: readonly string[
 export async function settleUnsent(
   owner: CadOwner,
   changeId: string,
-  settled: { status: 'applied' | 'refused'; outcome: CadChangeOutcome; leftOutRows?: CadChangeRow[] }
+  settled: { status: 'applied' | 'refused' | 'unknown'; outcome: CadChangeOutcome; leftOutRows?: CadChangeRow[] }
 ): Promise<void> {
   const now = new Date()
   await withTenant(owner, () =>

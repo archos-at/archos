@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
 
@@ -23,6 +24,7 @@ export const MERGED_ROUTES = {
     sheets: 'project-sheet-list',
     uploads: 'project-upload-list',
     'upload-batch': 'upload-batch-get',
+    arriving: 'upload-arriving-get',
     quarantine: 'quarantine-list',
     deletions: 'deletion-list',
   },
@@ -364,14 +366,18 @@ export const MERGED_ROUTES = {
   'assignment-change': {
     add: 'assignment-add',
     remove: 'assignment-remove',
+    remind: 'inbox-waiting-on-remind',
   },
   'inbox-get': {
     list: 'inbox-list',
     summary: 'inbox-summary-get',
+    'waiting-on': 'inbox-waiting-on-get',
   },
   'inbox-change': {
     archive: 'inbox-item-archive',
     restore: 'inbox-item-restore',
+    snooze: 'inbox-item-snooze',
+    unsnooze: 'inbox-item-unsnooze',
     'archive-all': 'inbox-archive-all',
     'restore-all': 'inbox-restore-all',
     'mark-read': 'inbox-item-mark-read',
@@ -529,27 +535,7 @@ export const MERGED_ROUTES = {
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
   },
-  'preference-get': {
-    'saved-searches': 'saved-search-list',
-    'release-notes': 'release-note-list',
-    user: 'user-preference-get',
-    push: 'push-preference-get',
-    'push-devices': 'push-device-list',
-    'release-notice': 'release-summary-notice-get',
-    'release-unseen': 'release-summary-unseen-get',
-    'work-mode': 'work-mode-get',
-  },
-  'preference-change': {
-    'saved-search-create': 'saved-search-create',
-    'saved-search-update': 'saved-search-update',
-    'saved-search-delete': 'saved-search-delete',
-    user: 'user-preference-update',
-    push: 'push-preference-update',
-    'push-device-remove': 'push-device-remove',
-    'release-notice': 'release-summary-notice-set',
-    'release-seen': 'release-summary-seen-mark',
-    'work-mode': 'work-mode-set',
-  },
+  ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>
 

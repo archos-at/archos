@@ -37,6 +37,7 @@ import {
   findUploadBatch,
   insertUploadBatch,
   listBatchDocuments,
+  listOwnOpenBatches,
   listProjectUploadBatchPage,
   sealUploadBatch,
 } from './repository'
@@ -373,3 +374,59 @@ export async function listProjectUploadHistory(
   })
   return { uploads, nextCursor: nextCursor ? encodeDocumentListCursor(nextCursor) : null }
 }
+
+export interface ArrivingUpload {
+  id: string
+  scope: UploadBatchScope
+  projectId: string | null
+  projectName: string | null
+  createdAt: string
+  sending: boolean
+  expected: number
+  read: number
+  failed: number
+  held: number
+}
+
+const ARRIVING_LIMIT = 10
+const ARRIVING_DAYS = 2
+
+export async function listArrivingUploads(session: AuthorizedSession): Promise<{ arriving: ArrivingUpload[] }> {
+  const since = new Date(Date.now() - ARRIVING_DAYS * 86_400_000)
+  const batches = await listOwnOpenBatches(session.organizationId, session.userId, since, ARRIVING_LIMIT)
+  const arriving = await Promise.all(batches.map((batch) => arrivingUpload(session, batch)))
+  return { arriving: arriving.filter((upload) => upload !== null) }
+}
+
+async function arrivingUpload(session: AuthorizedSession, batch: UploadBatch): Promise<ArrivingUpload | null> {
+  const inProject = batch.scope === 'project' && batch.projectId ? batch.projectId : null
+  if (inProject && !(await mayViewProject(session, inProject))) return null
+  const [project, folders] = await Promise.all([
+    inProject ? findProjectInOrg(inProject, session.organizationId) : null,
+    inProject ? readerFolders(session, inProject) : null,
+  ])
+  const rows = await countBatchDocumentsByStatus(session.organizationId, [batch.id], {
+    hiddenFolderIds: folders ? [...folders.access.hiddenFolderIds] : [],
+    reader: memberReader(session.userId),
+  })
+  const count = (...outcomes: UploadSummaryDocument['outcome'][]): number =>
+    rows.filter((row) => outcomes.includes(outcomeOf(row.status))).reduce((sum, row) => sum + row.count, 0)
+  return {
+    id: batch.id,
+    scope: batch.scope,
+    projectId: batch.projectId,
+    projectName: project?.name ?? null,
+    createdAt: new Date(batch.createdAt).toISOString(),
+    sending: batch.sealedAt === null,
+    expected: Math.max(batch.expectedCount - batch.unchangedCount - batch.failedCount, count('ready', 'stored', 'reading', 'failed', 'quarantined')),
+    read: count('ready', 'stored'),
+    failed: count('failed') + batch.failedCount,
+    held: count('quarantined'),
+  }
+}
+
+const mayViewProject = (session: AuthorizedSession, projectId: string): Promise<boolean> =>
+  requireProjectAccess(session, projectId, 'project:view').then(
+    () => true,
+    () => false
+  )

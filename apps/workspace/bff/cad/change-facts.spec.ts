@@ -6,7 +6,7 @@ const row = (at: number, over: Partial<CadChangeRow> = {}): CadChangeRow => ({
   guid: `g${at}`, type: 'Wall', elementId: `W-${at}`, story: 0, action: 'modify', field: 'Höhe', before: 2.8, after: 3, ...over,
 })
 const change = (over: Partial<DecidedChange> = {}): DecidedChange => ({
-  id: 'c1', title: 'Wände höher', status: 'previewed', changes: [row(1), row(1, { field: 'Dicke' }), row(2)], leftOutRows: [], outcome: null, supersededBy: null, ...over,
+  id: 'c1', title: 'Wände höher', status: 'previewed', changes: [row(1), row(1, { field: 'Dicke' }), row(2)], leftOutRows: [], outcome: null, supersededBy: null, stays: [], ...over,
 })
 const applied = { status: 'applied', outcome: { verified: 3, unverified: 0 } } as const
 
@@ -54,6 +54,7 @@ describe('changeFact', () => {
 
   it('says a change was taken back, and that a failed try to take it back left it applied', () => {
     expect(changeFact(change(applied), change({ status: 'applied' }))).toContain('TAKEN BACK')
+    expect(changeFact(change({ ...applied, stays: ['Ordner „Einreichung“'] }), change({ status: 'applied' }))).toContain('still there: Ordner „Einreichung“')
     expect(changeFact(change(applied), change({ status: 'refused' }))).toContain('applied to 2')
   })
 })

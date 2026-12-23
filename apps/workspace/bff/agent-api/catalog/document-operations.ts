@@ -52,7 +52,7 @@ export const documentList = mergeOperations({
     'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`id`, a project id): ' +
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
     '`uploads` says who brought how many files into a project and when; `upload-batch` what one upload held and what ' +
-    'the screening kept back (`id`, the batch id; only its uploader reads it). `quarantine` lists the ' +
+    'the screening kept back (`id`, the batch id; only its uploader reads it); `arriving` which of the person’s uploads are still being read. `quarantine` lists the ' +
     'documents upload screening holds back that the person may allow or delete. To find documents by what they say, ' +
     'use workspace-search.',
   discriminator: 'view',
@@ -63,6 +63,7 @@ export const documentList = mergeOperations({
     sheets: route(LIST_ROUTES.sheets),
     uploads: route(LIST_ROUTES.uploads),
     'upload-batch': route(LIST_ROUTES['upload-batch']),
+    arriving: route(LIST_ROUTES.arriving),
     quarantine: route(LIST_ROUTES.quarantine),
     deletions: route(LIST_ROUTES.deletions),
   },

@@ -1666,6 +1666,20 @@
     "upload-batch-get"
    ]
   },
+  "document-list#arriving": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-arriving-get"
+   ]
+  },
   "document-list#quarantine": {
    "kind": "variant",
    "domain": "documents",
@@ -4860,6 +4874,20 @@
     "assignment-remove"
    ]
   },
+  "assignment-change#remind": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-remind"
+   ]
+  },
   "inbox-get#list": {
    "kind": "variant",
    "domain": "collaboration",
@@ -4886,6 +4914,20 @@
    "reason": null,
    "routes": [
     "inbox-summary-get"
+   ]
+  },
+  "inbox-get#waiting-on": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-waiting-on-get"
    ]
   },
   "inbox-change#archive": {
@@ -4920,6 +4962,40 @@
    "reason": null,
    "routes": [
     "inbox-item-restore"
+   ]
+  },
+  "inbox-change#snooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "takes a request out of the person's sight until a later time; the same reason archive is withheld"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-snooze"
+   ]
+  },
+  "inbox-change#unsnooze": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the reverse of snooze, which an agent cannot do; what the person put off is theirs to bring back"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-unsnooze"
    ]
   },
   "inbox-change#archive-all": {

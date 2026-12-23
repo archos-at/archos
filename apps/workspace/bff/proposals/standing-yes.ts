@@ -89,7 +89,8 @@ export async function runOnStandingYes(session: AuthorizedSession, proposalId: s
   if (isMiss(result)) await askAgainAfter(session, proposalId)
   const made = madeIn(run.answer?.body)
   const wayBack = weighed.wayBack?.(made)
-  const back = result.measured === 'otherwise' && wayBack !== undefined && (await bestEffort('taking back what went otherwise', () => callBack(session, proposalId, wayBack, true))) === true
+  const givesAllBack = !result.differs.some(({ code }) => code === 'no_way_back')
+  const back = result.measured === 'otherwise' && givesAllBack && wayBack !== undefined && (await bestEffort('taking back what went otherwise', () => callBack(session, proposalId, wayBack, true))) === true
   const decisionFacts: DecisionFacts = { asks: [], facts, ...result, made, ...(wayBack ? { wayBack } : {}), ...(back ? { takenBack: 'by_mode' } : {}) }
   const settled = await settleProposedChange(session.organizationId, claim, {
     status: !back && run.results.every(({ ok }) => ok) ? 'applied' : 'failed',

@@ -84,8 +84,8 @@ export function standingOf(row: ProposedChangeRow | 'late'): Standing {
   return row.status === 'failed' || row.status === 'dismissed' ? 'failed' : 'done'
 }
 
-const said = ({ code, count, type, names }: AskReason | (Difference & { names?: string[] })): string => {
-  const more = [count, type, names?.join(', ')].filter(Boolean).join(' ')
+const said = ({ code, count, type }: AskReason | Difference): string => {
+  const more = [count, type].filter(Boolean).join(' ')
   return `${code.replaceAll('_', ' ')}${more ? ` (${more})` : ''}`
 }
 const list = (reasons: readonly (AskReason | Difference)[]): string => reasons.map(said).join('; ')

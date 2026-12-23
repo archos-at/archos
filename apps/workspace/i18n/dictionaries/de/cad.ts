@@ -36,6 +36,10 @@ const problems = {
     'Die Auswahl passt nicht zu diesem Vorschlag. Nehmen Sie alle Elemente wieder dazu und wählen Sie neu.',
   nothing_left: 'Es ist kein Element mehr dabei. Nehmen Sie mindestens eines wieder dazu.',
   not_revertible: 'Das lässt sich von hier aus nicht zurücknehmen.',
+  not_last:
+    'Im Modell wurde seither weitergearbeitet. Lassen Sie sich im Chat eine Änderung zurück vorschlagen.',
+  not_as_before:
+    'Archicad hat die Änderung rückgängig gemacht, aber nicht alles ist wieder wie vorher. Sehen Sie im Modell nach.',
   unnamed: 'Das ist so nicht möglich. Fragen Sie im Chat nach, woran es liegt.',
 }
 
@@ -49,7 +53,6 @@ export const cad: typeof en.cad = {
   types: {
     Label: 'Etikett',
     Dimension: 'Bemaßung',
-    Layout: 'Layout',
     Wall: 'Wand',
     Column: 'Stütze',
     Beam: 'Unterzug',
@@ -72,7 +75,6 @@ export const cad: typeof en.cad = {
   counts: {
     Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
-    Layout: '{count, plural, one {# Layout} other {{shown} Layouts}}',
     Wall: '{count, plural, one {# Wand} other {{shown} Wände}}',
     Column: '{count, plural, one {# Stütze} other {{shown} Stützen}}',
     Beam: '{count, plural, one {# Unterzug} other {{shown} Unterzüge}}',
@@ -95,7 +97,6 @@ export const cad: typeof en.cad = {
   parts: {
     Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
     Dimension: '{part} von {count, plural, one {# Bemaßung} other {{shown} Bemaßungen}}',
-    Layout: '{part} von {count, plural, one {# Layout} other {{shown} Layouts}}',
     Wall: '{part} von {count, plural, one {# Wand} other {{shown} Wänden}}',
     Column: '{part} von {count, plural, one {# Stütze} other {{shown} Stützen}}',
     Beam: '{part} von {count, plural, one {# Unterzug} other {{shown} Unterzügen}}',
@@ -137,6 +138,9 @@ export const cad: typeof en.cad = {
     notRehearsedSteps: 'Archicad kann das nicht vorab proben. Es passiert Folgendes:',
     moreSteps: '{count, plural, one {und # weiterer Schritt} other {und # weitere Schritte}}',
     newInProject: 'Neu im Projekt: {names}',
+    staysAll: 'Lässt sich danach nicht zurücknehmen.',
+    staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
+    stayed: 'Geblieben ist:',
     answered:
       '{count, plural, one {# Schritt hat Archicad bestätigt, nachmessen lässt er sich nicht.} other {# Schritte hat Archicad bestätigt, nachmessen lassen sie sich nicht.}}',
     times: '{count} ×',

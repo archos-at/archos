@@ -17,6 +17,7 @@ import type {
   CadWorkDone,
 } from '@/lib/cad/wire'
 import type { CadShowInput } from '@/lib/cad/show-wire'
+import type { CadTrail } from '@/lib/cad/take-back-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
 import { projects } from './projects'
@@ -205,13 +206,14 @@ export const cadChanges = pgTable(
     outcome: jsonb('outcome').$type<CadChangeOutcome>(),
     picture: jsonb('picture').$type<CadPicture>(),
     rehearsed: boolean('rehearsed').notNull().default(true),
-    takeBack: text('take_back').$type<CadTakeBack>().notNull().default('not'),
     unrehearsed: jsonb('unrehearsed').$type<CadUnrehearsed[]>().notNull().default([]),
+    takeBack: text('take_back').$type<CadTakeBack>().notNull().default('not'),
+    stays: jsonb('stays').$type<string[]>().notNull().default([]),
+    trail: jsonb('trail').$type<CadTrail>(),
     outdatedZones: jsonb('outdated_zones').$type<CadOutdatedZone[]>().notNull().default([]),
     reason: text('reason'),
     leftOut: jsonb('left_out').$type<CadLeftOut[]>().notNull().default([]),
     leftOutRows: jsonb('left_out_rows').$type<CadChangeRow[]>().notNull().default([]),
-    inverseSteps: jsonb('inverse_steps').$type<CadChangeInput['steps']>(),
     undoSteps: jsonb('undo_steps').$type<CadChangeInput['steps']>(),
     conversationId: text('conversation_id'),
     supersededBy: uuid('superseded_by'),

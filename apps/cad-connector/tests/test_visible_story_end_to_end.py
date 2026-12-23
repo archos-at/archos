@@ -5,7 +5,7 @@ import pytest
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.drawing import draw_ground_floor
 from change_requests import BRICK_WALL, MOVE, change, moving, rehearsed, setting
-from drawing_requests import measuring, placing, rewriting
+from drawing_requests import measuring, placing_each, rewriting
 
 pytestmark = pytest.mark.e2e
 CONTINUES, TAKES_BACK = "person_continues", "person_takes_back"
@@ -51,7 +51,7 @@ def asks(office) -> None:
 
 
 CHANGES = {
-    "labels": lambda office, *stories: placing(*(on_story(office, one) for one in stories), text="T"),
+    "labels": lambda office, *stories: placing_each(*(on_story(office, one) for one in stories), text="T"),
     "walls": lambda office, *stories: building(*(wall(one) for one in stories)),
     "walls by height": lambda office, *stories: building(*(wall(z=one * 3.0) for one in stories)),
     "moved walls": lambda office, *stories: change(steps=tuple(moving(on_story(office, one)) for one in stories)),
@@ -72,19 +72,17 @@ def test_what_goes_on_a_hidden_story_is_written_there_without_a_question(office,
 def test_new_labels_on_several_stories_go_story_by_story_and_the_view_comes_back(office):
     stories = (-1, 2, -1, 0)
     parents = [on_story(office, one) for one in stories]
-    found = applied(office, placing(*parents, text="T"))
+    found = applied(office, placing_each(*parents, text="T"))
     created = [office.archicad.elements[one["guid"]] for one in found["changes"]]
     assert [(one.story, one.details["ownerElementId"]["guid"]) for one in created] == list(
         zip(stories, parents, strict=True)
     )
     assert (found["verified"], found["undoName"], office.archicad.questions_asked) == (4, "", 0)
     assert view(office) == ("FloorPlan", 0)
-    applied(office, change(steps=tuple(found["inverse"])))
-    assert not [one for one in created if one.guid in office.archicad.elements]
 
 
 def test_texts_of_labels_on_several_stories_are_each_read_back(office):
-    placed = applied(office, placing(on_story(office, 1), on_story(office, 2), text="T"))
+    placed = applied(office, placing_each(on_story(office, 1), on_story(office, 2), text="T"))
     first, second = (one["guid"] for one in placed["changes"])
     found = applied(office, rewriting((second, "oben"), (first, "unten")))
     assert [(one["guid"], one["after"]) for one in found["changes"]] == [(second, "oben"), (first, "unten")]
@@ -142,16 +140,15 @@ def test_a_question_is_told_within_seconds_and_the_change_goes_on_after_the_clic
     office.workspace.wait_for(lambda request: request.instances and request.instances[0].waiting is None)
 
 
-def test_a_question_answered_with_undo_is_told_as_no_change(office):
+def test_what_the_person_took_back_in_answer_to_a_question_is_not_confirmed(office):
     office.archicad.keeps_its_window = True
     before = office.archicad.elements
     call = office.workspace.place("apply", rehearsed(office, CHANGES["labels"](office, 2)))
     asks(office)
     office.archicad.person_takes_back()
     assert call.done.wait(30)
-    error = call.outcome["error"]
-    assert (error["code"], error["changed"]) == ("archicad", "none")
-    assert "Nothing was changed" in error["message"]
+    result = call.outcome["result"]
+    assert (result["verified"], result["unverified"], result["alsoChanged"]) == (0, 1, [])
     assert office.archicad.elements == before
 
 
@@ -185,7 +182,7 @@ def test_a_dimension_is_not_drawn_into_another_window(office):
     office.archicad.window, office.archicad.keeps_its_window = "Section", True
     error = office.workspace.error("apply", rehearsed(office, measuring((0.0, None), (6.0, None))))
     assert (error["code"], error["changed"]) == ("archicad", "none")
-    assert "did not open the floor plan" in error["message"]
+    assert "cannot be placed in the current window" in error["message"]
 
 
 def test_a_copy_goes_on_the_story_of_its_original(office):

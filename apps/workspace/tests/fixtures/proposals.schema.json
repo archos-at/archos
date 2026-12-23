@@ -926,7 +926,6 @@
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
-                              "stays_in_project",
                               "no_way_back",
                               "outdated",
                               "comes_back",
@@ -951,14 +950,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "names": {
-                            "maxItems": 5,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "maxLength": 200
-                            }
                           }
                         },
                         "required": [
@@ -1466,7 +1457,6 @@
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
-                              "stays_in_project",
                               "no_way_back",
                               "outdated",
                               "comes_back",
@@ -1491,14 +1481,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "names": {
-                            "maxItems": 5,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "maxLength": 200
-                            }
                           }
                         },
                         "required": [
@@ -1867,7 +1849,6 @@
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
-                              "stays_in_project",
                               "no_way_back",
                               "outdated",
                               "comes_back",
@@ -1892,14 +1873,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "names": {
-                            "maxItems": 5,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "maxLength": 200
-                            }
                           }
                         },
                         "required": [
@@ -2255,7 +2228,6 @@
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
-                              "stays_in_project",
                               "no_way_back",
                               "outdated",
                               "comes_back",
@@ -2280,14 +2252,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "names": {
-                            "maxItems": 5,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "maxLength": 200
-                            }
                           }
                         },
                         "required": [
@@ -2666,7 +2630,6 @@
                               "deletes_elements",
                               "not_rehearsed",
                               "overwrites_formulas",
-                              "stays_in_project",
                               "no_way_back",
                               "outdated",
                               "comes_back",
@@ -2691,14 +2654,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "names": {
-                            "maxItems": 5,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "maxLength": 200
-                            }
                           }
                         },
                         "required": [
@@ -3078,7 +3033,6 @@
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
-                                  "stays_in_project",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
@@ -3103,14 +3057,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "names": {
-                                "maxItems": 5,
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
                               }
                             },
                             "required": [
@@ -3618,7 +3564,6 @@
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
-                                  "stays_in_project",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
@@ -3643,14 +3588,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "names": {
-                                "maxItems": 5,
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
                               }
                             },
                             "required": [
@@ -4019,7 +3956,6 @@
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
-                                  "stays_in_project",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
@@ -4044,14 +3980,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "names": {
-                                "maxItems": 5,
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
                               }
                             },
                             "required": [
@@ -4407,7 +4335,6 @@
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
-                                  "stays_in_project",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
@@ -4432,14 +4359,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "names": {
-                                "maxItems": 5,
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
                               }
                             },
                             "required": [
@@ -4818,7 +4737,6 @@
                                   "deletes_elements",
                                   "not_rehearsed",
                                   "overwrites_formulas",
-                                  "stays_in_project",
                                   "no_way_back",
                                   "outdated",
                                   "comes_back",
@@ -4843,14 +4761,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "names": {
-                                "maxItems": 5,
-                                "type": "array",
-                                "items": {
-                                  "type": "string",
-                                  "maxLength": 200
-                                }
                               }
                             },
                             "required": [

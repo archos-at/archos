@@ -15,11 +15,12 @@ import {
   markResourceItemsRead,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
+  unsnoozeInboxItem,
 } from './repository'
 import { countBadgeAcross, lanesFor, mutateAcross, type InboxLane } from './inbox-lanes'
 import type { InboxArchiveAllResult, InboxMutationResult } from './types'
 
-async function publishPending(
+export async function publishPending(
   session: AuthorizedSession,
   lanes: readonly InboxLane[],
   affected: number,
@@ -54,11 +55,14 @@ export async function markNewsRead(session: AuthorizedSession, upTo: string): Pr
   return publishPending(session, lanes, affected)
 }
 
-export async function archiveAll(session: AuthorizedSession): Promise<InboxArchiveAllResult> {
+export async function archiveAll(session: AuthorizedSession, only: { newsUpTo?: string; itemIds?: readonly string[] } = {}): Promise<InboxArchiveAllResult> {
   const lanes = await lanesFor(session)
   const at = new Date()
   const affected = await mutateAcross(session, lanes, (lane) =>
-    archiveAllInboxItems(lane.organizationId, session.userId, lane.types, at),
+    archiveAllInboxItems(lane.organizationId, session.userId, lane.types, at, {
+      ...(only.newsUpTo && { newsUpTo: new Date(only.newsUpTo) }),
+      ...(only.itemIds && { itemIds: only.itemIds }),
+    }),
   )
   return { ...(await publishPending(session, lanes, affected)), archivedAt: at.toISOString() }
 }
@@ -79,6 +83,15 @@ export async function archiveItem(session: AuthorizedSession, itemId: string): P
   )
   if (archived === 0) throw new NotFoundError()
   return publishPending(session, lanes, archived)
+}
+
+export async function unsnoozeItem(session: AuthorizedSession, itemId: string): Promise<InboxMutationResult> {
+  const lanes = await lanesFor(session)
+  const returned = await mutateAcross(session, lanes, async (lane) =>
+    (await unsnoozeInboxItem(lane.organizationId, session.userId, itemId, lane.types)) ? 1 : 0,
+  )
+  if (returned === 0) throw new NotFoundError()
+  return publishPending(session, lanes, returned)
 }
 
 export async function markUnread(

@@ -40,6 +40,9 @@ export {
   markInboxItemsUnread,
   markInboxNewsRead,
   markResourceItemsRead,
+  returnSnoozedItem,
+  snoozeInboxItem,
+  unsnoozeInboxItem,
   unarchiveInboxItem,
   unarchiveInboxItemsArchivedAt,
 } from './inbox-item-state-changes'
@@ -50,6 +53,7 @@ export {
   markItemsInertForSubjectInProject,
   markItemsInertForSubjectRow,
   resolveInboxItemsForTargets,
+  resolveItemsOfMatter,
   reopenItemsAnchoredOn,
   resolveOpenItemsAnchoredOn,
   resolveOpenItemsOfType,

@@ -225,6 +225,11 @@ def elements_by_type(archicad: Archicad, given: dict) -> dict:
     return {"elements": element_ids(one.guid for one in found)}
 
 
+def elements_by_criteria(archicad: Archicad, given: dict) -> dict:
+    found = [one for one in _listed(archicad, {"filter": {"types": given["types"]}}) if not one.hidden]
+    return {"count": len(found), "elements": element_ids(one.guid for one in found[: given.get("limit")])}
+
+
 def elements_by_ifc_ids(archicad: Archicad, given: dict) -> dict:
     by_ifc_id = {one.ifc_global_id: one.guid for one in archicad.elements.values()}
     return {

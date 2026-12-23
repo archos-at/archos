@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    Taking a change back now also restores what was deleted, moved or turned in Archicad, as long as nobody has worked
+    on in the model since. What would stay behind stands on the card before you decide.

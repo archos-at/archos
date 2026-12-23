@@ -32,6 +32,14 @@ export function modeOutcome(status: ProposedChangeStatus, { running, takenBack, 
   return measured === 'otherwise' ? 'otherwise' : 'done'
 }
 
+const putBackBy = ({ measured }: ProposalDecision): boolean => measured === 'otherwise' || measured === 'unknown'
+
+/** For a card that tells its own story of something done without asking. */
+export function SwitchPutBack({ decision }: { decision: ProposalDecision | null | undefined }): JSX.Element | null {
+  const t = useTranslations(workModeCopy)
+  return ranByMode(decision) && putBackBy(decision) ? <p className="text-muted-foreground text-sm">{t('report.asksAgain')}</p> : null
+}
+
 /** What was done without asking, in one line, with the way back beside it. */
 export function ModeLine({
   outcome,
@@ -47,17 +55,16 @@ export function ModeLine({
   const t = useTranslations(workModeCopy)
   const words = useDecisionWords()
   const glyph = outcome === 'running' ? null : GLYPH[outcome]
-  const missed = decision.measured === 'otherwise' || decision.measured === 'unknown'
   const because = decision.differs.length > 0 ? [t('report.because', { differences: words.differences(decision.differs) })] : []
   const notes: Record<ModeOutcome, string[]> = {
     running: [t('report.runningNote')],
     done: decision.measured === 'as_announced' ? [t('report.checked')] : [],
     takenBack: decision.takenBack === 'by_mode' ? [...because, t('report.asBefore')] : [],
-    otherwise: [...because, t('report.notTakenBack')],
+    otherwise: decision.differs.some(({ code }) => code === 'no_way_back') ? because : [...because, t('report.notTakenBack')],
     unclear: [t('report.unchecked')],
     failed: [t('report.untouched')],
   }
-  const said = [...notes[outcome], ...(missed ? [t('report.asksAgain')] : [])].join(' ')
+  const said = [...notes[outcome], ...(putBackBy(decision) ? [t('report.asksAgain')] : [])].join(' ')
   return (
     <div className="flex min-w-0 items-start gap-2" data-testid="mode-line" data-outcome={outcome}>
       {glyph ? (

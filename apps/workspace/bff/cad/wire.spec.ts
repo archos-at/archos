@@ -13,9 +13,11 @@ import {
   cadRehearsalSchema,
   cadResultSchema,
   cadSyncSchema,
+  cadZonesSchema,
   fromMachine,
 } from './wire'
 import { cadShowInputSchema } from './show-wire'
+import { cadUndoneSchema } from './take-back-wire'
 import { cadPiece, cadStateFrame } from './states/piece'
 import { hashOf, stateHash } from './states/state-hash'
 import { cadPiecesSchema, cadPiecesWantedSchema, cadStateSchema } from './states/state-wire'
@@ -40,7 +42,9 @@ describe('the wire both sides of the connector share', () => {
     expect(cadResultSchema.parse(examples.resultCompleted)).toEqual(examples.resultCompleted)
     expect(cadResultSchema.parse(examples.resultFailed)).toEqual(examples.resultFailed)
     expect(cadRehearsalSchema.safeParse({ ...kinds.rehearse.result, basis: HASH }).success).toBe(true)
-    expect(cadAppliedSchema.safeParse(kinds.apply.result).success).toBe(true)
+    expect(cadAppliedSchema.parse(kinds.apply.result)).toMatchObject({ takeBack: 'whole', stays: [], trail: kinds.apply.result.trail })
+    expect(cadZonesSchema.parse(kinds.zones.result).trail).toEqual(kinds.undo.input.trail)
+    expect(cadUndoneSchema.parse(kinds.undo.result)).toEqual(kinds.undo.result)
   })
 
   it('takes the state of an open model as the connector sends it, and counts the same hash over it', () => {

@@ -9,12 +9,13 @@ from cad_connector.element_reads import as_elements
 from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.phases import phase
 from cad_connector.story_plans import named_zones, still_as_before
+from cad_connector.undo_history import History
 from cad_connector.visible_story import StoryView, most_common_story, story_view
 from cad_connector.wire import CallFailed, ZonesInput
 
 log = logging.getLogger(__name__)
 UPDATE = "elements_update_zones"
-UPDATE_SECONDS = 4.0
+UPDATE_SECONDS = 10.0
 LOOK_SECONDS = 0.3
 LEAST_SECONDS = 10.0
 GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")
@@ -27,13 +28,18 @@ async def update_zones(
     with phase("zones"):
         details = await read_details(instance, wanted.zones)
     zones = {guid: one for guid, one in details.items() if exists(one) and one["type"] == "Zone"}
-    left = zones
+    left, trail = zones, wanted.trail
     async with story_view(instance) as view:
         if zones and remaining() > LEAST_SECONDS:
             await before_writing()
+            history = await History.watched(instance, trail.name, trail.steps) if trail else None
             left = await _updated(view, zones, remaining)
+            if history and trail:
+                await history.after(UPDATE)
+                trail = trail.model_copy(update={"steps": await history.proven_steps()})
     updated = {guid: one for guid, one in zones.items() if guid not in left}
-    return {"updatedZones": named_zones(updated), "outdatedZones": named_zones(left)}
+    result = {"updatedZones": named_zones(updated), "outdatedZones": named_zones(left)}
+    return result | ({"trail": trail.model_dump(by_alias=True)} if trail else {})
 
 
 async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]) -> Zones:

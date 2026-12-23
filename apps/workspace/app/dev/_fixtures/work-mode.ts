@@ -76,6 +76,12 @@ const DELETED: ChangeOnCard['changes'] = WALL_SCENE.changes
 export const MODE_SCENES: readonly ModeScene[] = [
   model('model-running', 'proposed', drawn(WALL_SCENE, 'applying', { id: 'running' }), said({ through: 'mode', running: true })),
   model(
+    'model-rooms-follow',
+    'proposed',
+    drawn(WALL_SCENE, 'applied', { id: 'rooms', outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', outdatedZones: LEFT_ZONES, zonesFollow: true } }),
+    said({ through: 'mode', running: true })
+  ),
+  model(
     'model-running-question',
     'proposed',
     drawn(WALL_SCENE, 'applying', { id: 'question', waiting: 'question' }),
@@ -83,13 +89,14 @@ export const MODE_SCENES: readonly ModeScene[] = [
   ),
   model('model-done', 'applied', drawn(WALL_SCENE, 'applied', { id: 'done' }), DONE),
   model(
-    'model-done-told',
+    'model-not-whole',
     'applied',
     drawn(WALL_SCENE, 'applied', {
-      id: 'told',
-      outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', updatedZones: [], outdatedZones: LEFT_ZONES },
+      id: 'not-whole',
+      takeBack: 'not',
+      outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', updatedZones: [], outdatedZones: LEFT_ZONES, zonesFollow: false },
     }),
-    DONE
+    said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'no_way_back' }] })
   ),
   model(
     'model-taken-back-by-itself',
@@ -119,7 +126,7 @@ export const MODE_SCENES: readonly ModeScene[] = [
   model(
     'model-asked-twice',
     'proposed',
-    drawn(WALL_SCENE, 'previewed', { id: 'twice' }),
+    drawn(WALL_SCENE, 'previewed', { id: 'twice', takeBack: 'partly', stays: ['Mehrschichtaufbau „AW 38 HLZ + 14 WDVS“'] }),
     said({ asks: [{ code: 'overwrites_formulas', count: 2 }, { code: 'no_way_back' }] })
   ),
   plain('plain-running', 'proposed', said({ through: 'mode', running: true })),
