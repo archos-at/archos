@@ -1,4 +1,3 @@
-import importlib
 import re
 from collections.abc import Iterator, Mapping
 from functools import cache
@@ -17,8 +16,10 @@ def answer_paths(title: str) -> tuple[str, ...] | None:
     """What a later step can name of a command's answer, as the library behind the official server types it.
 
     [0] stands for each entry of a list. None: the library has no type for this command."""
-    source = "official" if title.startswith(OFFICIAL) else "tapir"
-    typed = importlib.import_module(f"multiconn_archicad.dicts.{source}.commands")
+    from multiconn_archicad.dicts.official import commands as of_archicad
+    from multiconn_archicad.dicts.tapir import commands as of_tapir
+
+    typed = of_archicad if title.startswith(OFFICIAL) else of_tapir
     answer = getattr(typed, f"{title.removeprefix(OFFICIAL)}Result", None)
     if answer is None:
         return None
