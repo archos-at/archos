@@ -2,7 +2,7 @@ const de = {
   meta: {
     title: 'Der Workspace für Architekturbüros',
     description:
-      'Projektwissen, Unterlagen, Pläne und Modelle in einem Workspace. {name} durchsucht Projekte, vergleicht Planstände und prüft Modelle gegen Vorgaben und Baurecht.',
+      '{name} ist das Company Brain für Architekturbüros. Projekte, Pläne, Modelle und Entscheidungen in einem Workspace, mit KI, der ein Büro vertrauen kann.',
   },
   hero: {
     title: 'Der Workspace für Architekturbüros.',
@@ -34,10 +34,16 @@ const de = {
       },
     ],
   },
+  frontier: {
+    title: 'Ein Modell ändern kann bald jede KI.\nWir bauen den\u00a0Weg,\nihr zu vertrauen.',
+    text: '{name} prüft nach jedem Schritt Baurecht, Geometrie und Ihren Bürostandard und korrigiert sich, bevor Sie die Änderung sehen.',
+    link: 'Wie Vertrauen entsteht',
+  },
   knowledge: {
     title: 'Das Wissen Ihres Büros\nwird nutzbar.',
     text: 'Jedes Projekt erzeugt Wissen: Pläne, Modelle, Protokolle, E-Mails, Details, Entscheidungen. Heute liegt es verteilt in Ordnern, Servern, Systemen und Köpfen. {name} führt es zusammen und macht es für das ganze Team nutzbar.',
     videoLabel: 'Animation: Jedes Projekt erzeugt Wissen. Wer es braucht, muss suchen. Ihr Wissen arbeitet für Sie.',
+    link: 'Ein Vormittag mit dem Company Brain',
     intelligence: {
       title: 'Vom Projektwissen\nzur Projektintelligenz.',
       text: 'Neue Kolleg:innen finden sich schneller ein, gelöste Fragen müssen nicht neu gelöst werden, und jede Antwort zeigt, woher sie kommt. {name} ist das Rückgrat, an dem die Systeme des Büros andocken.',
@@ -83,7 +89,7 @@ const de = {
       },
       {
         when: 'Als Nächstes',
-        text: '{name} übernimmt ganze Abläufe. Neue Planstände werden automatisch auf Risiken, Anforderungen und Wünsche der Bauherrschaft geprüft.',
+        text: '{name} arbeitet im Modell. Jede Änderung ist geprüft, bevor Sie sie sehen. Neue Planstände werden automatisch auf Risiken, Anforderungen und Wünsche der Bauherrschaft geprüft.',
       },
       {
         when: 'Langfristig',
@@ -133,7 +139,7 @@ const en: typeof de = {
   meta: {
     title: 'The workspace for architecture firms',
     description:
-      'Project knowledge, documents, plans and models in one workspace. {name} searches projects, compares plan revisions and checks models against requirements and building law.',
+      '{name} is the company brain for architecture firms. Projects, plans, models and decisions in one workspace, with AI an office can trust.',
   },
   hero: {
     title: 'The workspace for architecture firms.',
@@ -165,10 +171,16 @@ const en: typeof de = {
       },
     ],
   },
+  frontier: {
+    title: 'Soon any AI can change a model.\nWe are building\nthe way to trust it.',
+    text: '{name} checks building law, geometry and your office standard after every step and corrects itself before you see the change.',
+    link: 'How trust is built',
+  },
   knowledge: {
     title: 'The knowledge of your office\nbecomes usable.',
     text: 'Every project creates knowledge: plans, models, minutes, emails, details, decisions. Today it is spread across folders, servers, systems and people’s heads. {name} brings it together and makes it usable for the whole team.',
     videoLabel: 'Animation: every project creates knowledge. Whoever needs it has to search. Your knowledge works for you.',
+    link: 'A morning with the company brain',
     intelligence: {
       title: 'From project knowledge\nto project intelligence.',
       text: 'New colleagues get up to speed faster, solved questions do not have to be solved again, and every answer shows where it comes from. {name} is the backbone the office’s systems connect to.',
@@ -214,7 +226,7 @@ const en: typeof de = {
       },
       {
         when: 'Next',
-        text: '{name} takes over entire workflows. Every new plan revision is checked automatically against risks, requirements and the client’s wishes.',
+        text: '{name} works in the model. Every change is checked before you see it. Every new plan revision is checked automatically against risks, requirements and the client’s wishes.',
       },
       {
         when: 'Long term',

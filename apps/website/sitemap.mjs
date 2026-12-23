@@ -13,6 +13,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { isPreviewPath } from './runtime/security-headers.mjs'
 import { ROUTES, isUnlisted } from './src/i18n/paths.ts'
 
 const ROOT = fileURLToPath(new URL('./', import.meta.url))
@@ -26,6 +27,9 @@ const PAGE_SOURCES = {
   firms: ['src/views/FirmsView.astro', 'src/i18n/pages/firms.ts'],
   buildingLaw: ['src/views/BuildingLawView.astro', 'src/i18n/pages/building-law.ts'],
   revisions: ['src/views/RevisionsView.astro', 'src/i18n/pages/revisions.ts'],
+  buildingModel: ['src/views/BuildingModelView.astro', 'src/i18n/pages/building-model.ts'],
+  projectMail: ['src/views/ProjectMailView.astro', 'src/i18n/pages/project-mail.ts'],
+  changelog: ['src/views/ChangelogView.astro', 'src/i18n/pages/changelog.ts'],
   security: ['src/views/SecurityView.astro', 'src/i18n/pages/security.ts'],
   contact: ['src/views/ContactView.astro', 'src/i18n/pages/contact.ts'],
   imprint: ['src/views/ImprintView.astro', 'src/i18n/pages/imprint.ts'],
@@ -73,8 +77,8 @@ export function serializeSitemapItem(item) {
   return item
 }
 
-/** @astrojs/sitemap `filter`: no error page, nothing that only redirects, and no unlisted page (paths.ts). */
+/** @astrojs/sitemap `filter`: no error page, nothing that only redirects, no draft preview, and no unlisted page (paths.ts). */
 export function sitemapFilter(page) {
   const { pathname } = new URL(page)
-  return !/\/(404|500|sign-in)(\/|$)/.test(pathname) && !isUnlisted(pathname)
+  return !/\/(404|500|sign-in)(\/|$)/.test(pathname) && !isPreviewPath(pathname) && !isUnlisted(pathname)
 }

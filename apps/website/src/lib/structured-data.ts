@@ -1,5 +1,7 @@
+import entity from '../i18n/pages/entity';
+import home from '../i18n/pages/home';
 import type { Locale } from '../i18n/paths';
-import identity from './identity';
+import identity, { withName } from './identity';
 import { socialProfiles } from './social';
 
 export type GraphNode = Record<string, unknown>;
@@ -8,7 +10,8 @@ const homeUrl = (site: URL) => new URL('/', site).href;
 const organizationId = (site: URL) => `${homeUrl(site)}#organization`;
 
 export function siteGraph(site: URL, locale: Locale, nodes: GraphNode[] = []) {
-  const home = homeUrl(site);
+  const start = homeUrl(site);
+  const about = withName(entity[locale]);
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -18,7 +21,11 @@ export function siteGraph(site: URL, locale: Locale, nodes: GraphNode[] = []) {
         name: identity.name,
         legalName: identity.legalEntity,
         slogan: identity.tagline,
-        url: home,
+        description: about.description,
+        disambiguatingDescription: about.disambiguation,
+        knowsAbout: about.topics,
+        founder: home[locale].founders.people.map(({ name, role }) => ({ '@type': 'Person', name, jobTitle: role })),
+        url: start,
         logo: new URL('/icons/icon-512.png', site).href,
         email: identity.email,
         address: {
@@ -32,9 +39,10 @@ export function siteGraph(site: URL, locale: Locale, nodes: GraphNode[] = []) {
       },
       {
         '@type': 'WebSite',
-        '@id': `${home}#website`,
+        '@id': `${start}#website`,
         name: identity.name,
-        url: home,
+        alternateName: identity.domain,
+        url: start,
         inLanguage: locale,
         publisher: { '@id': organizationId(site) },
       },
