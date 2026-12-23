@@ -19,6 +19,7 @@ WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51
 REFUSED_COMMAND = -2130312312
 NOT_IN_3D = ("Label", "Dimension", "Hatch", "Text", "Zone")
 WHOLE_PLAN = {"xMin": -20.0, "yMin": -20.0, "xMax": 60.0, "yMax": 40.0}
+CLOSE_UP = {"xMin": 2.0, "yMin": 1.0, "xMax": 6.0, "yMax": 4.0}
 
 
 def _failure(message: str, code: int = BAD_PARAMETERS) -> dict:
@@ -66,18 +67,27 @@ def zoom(archicad: Archicad, given: dict) -> dict:
     if not visible:
         return _failure("None of the elements could be selected.")
     archicad.zoomed_to = tuple(visible)
+    if archicad.window != "3DModel":
+        archicad.areas[archicad.window] = CLOSE_UP
     return SUCCESS
 
 
 def set_zoom(archicad: Archicad, given: dict) -> dict:
     if archicad.window == "3DModel":
         return _failure("The zoom of a 3D window cannot be set.")
-    archicad.plan_area = given["zoomBox"]
+    archicad.areas[archicad.window] = given["zoomBox"]
     return SUCCESS
 
 
 def plan_views(archicad: Archicad, given: dict) -> dict:
-    return {"transformations": [{"zoom": archicad.plan_area or WHOLE_PLAN, "rotation": 0}]}
+    if archicad.window == "3DModel":
+        return {"transformations": []}
+    return {"transformations": [{"zoom": archicad.areas.get(archicad.window, WHOLE_PLAN), "rotation": 0}]}
+
+
+def containing_databases(archicad: Archicad, given: dict) -> dict:
+    windows = [archicad.element(guid).window for guid in given_guids(given["elements"])]
+    return {"databases": [{"databaseId": {"guid": WINDOWS[one]}, "windowType": one, "name": ""} for one in windows]}
 
 
 def projection(archicad: Archicad, given: dict) -> dict:

@@ -21,7 +21,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { DOORWAY_PATH, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
-import { useLastChat } from '@/features/chat/hooks/use-last-chat'
+import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
 import { useWorksWithoutAsking } from '@/features/work-mode'

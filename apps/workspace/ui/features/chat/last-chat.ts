@@ -1,8 +1,8 @@
 import { useShallow } from 'zustand/react/shallow'
-import { confirmedOnSide } from '../lib/confirmed-on-side'
-import { conversationsOnSide } from '../lib/project-scope'
-import { serverSideKey, useChatStore } from '../store'
-import type { Conversation } from '../types'
+import { confirmedOnSide } from './confirmed-on-side'
+import { conversationsOnSide } from './lib/project-scope'
+import { serverSideKey, useChatStore } from './store'
+import type { Conversation } from './types'
 
 export interface LastChat {
   chat: Conversation

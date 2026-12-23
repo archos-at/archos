@@ -223,6 +223,7 @@ def test_a_picture_comes_as_one_and_no_larger_than_it_can_be_looked_at(shared_of
 
 def test_showing_highlights_selects_and_clears(shared_office):
     archicad, ask = shared_office.archicad, shared_office.workspace.result
+    archicad.window = "3DModel"
     second = doors(shared_office)[1]
     groups = [{"color": "#d92d20", "guids": [FIRST_DOOR, NOWHERE]}, {"ifcGlobalIds": [second.ifc_global_id]}]
     steps_before = list(archicad.undo_steps)
