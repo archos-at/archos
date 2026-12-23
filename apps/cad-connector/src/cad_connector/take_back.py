@@ -20,7 +20,7 @@ def prospect(plan: Plan, title: str, ran: Collection[int] | None = None) -> dict
     """What Archicad's own undo would give back of this change, and in words what would stay."""
     steps = [one for one in plan.steps if ran is None or one.number in ran]
     undo = {one.number: command_policy().commands[one.command].undo for one in steps}
-    if "fails" in undo.values():
+    if "fails" in undo.values() or (ran is None and None in undo.values()):
         return {"takeBack": "not", "stays": [title]}
     stays = [one.note or title for one in steps if undo[one.number] != "restores"]
     stays += [one.name for one in plan.made]

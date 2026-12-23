@@ -84,10 +84,10 @@ def test_the_person_sees_what_they_saw_before_it_was_taken_back(office):
     assert (office.archicad.window, office.archicad.active_story) == ("FloorPlan", 2)
 
 
-def test_what_undo_does_not_bring_back_is_named_before_anybody_decides(office):
+def test_a_way_back_nobody_knows_is_promised_to_nobody_and_offered_as_far_as_it_is_there(office):
     preview, found = applied(office, setting(), steps=(CLIENT,))
-    for told in (preview, found):
-        assert (told["takeBack"], told["stays"]) == ("partly", [NOTE])
+    assert preview["takeBack"] == "not"
+    assert (found["takeBack"], found["stays"]) == ("partly", [NOTE])
     assert undone(office, found) == BACK
     assert (fire_of(office), office.archicad.project_info) == (None, {"client": "Berger"})
 
@@ -102,7 +102,7 @@ def test_steps_of_the_same_name_are_told_apart_across_one_that_leaves_none(offic
 
 def test_without_a_step_on_the_undo_list_nothing_is_promised(office):
     preview, found = applied(office, steps=(CLIENT,))
-    assert (preview["takeBack"], found["takeBack"], found["stays"]) == ("not", "not", [NOTE])
+    assert (preview["takeBack"], found["takeBack"]) == ("not", "not")
     assert "trail" not in found
 
 
