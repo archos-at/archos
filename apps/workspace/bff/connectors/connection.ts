@@ -28,8 +28,7 @@ export const mayServeOffice = (session: AuthorizedSession): boolean => hasPermis
 export const hostOf = (url: string): string => new URL(url).host
 
 function addressWithoutKey(url: string, manages: boolean): string {
-  const { origin, pathname, search } = new URL(url)
-  return search && (!manages || actingReaderIsAgent()) ? `${origin}${pathname}` : url
+  return manages && !actingReaderIsAgent() ? url : new URL(url).origin
 }
 
 export function viewOf(session: AuthorizedSession, connection: Connection, membersMayAdd: boolean): ConnectorView {

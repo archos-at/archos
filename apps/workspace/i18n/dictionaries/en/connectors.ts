@@ -73,7 +73,8 @@ export const connectors = {
   removeConfirm: {
     title: 'Remove {name}?',
     mine: 'Your sign-in and your settings for it are deleted.',
-    office: 'It disappears for everybody in the office. All sign-ins and settings for it are deleted.',
+    office:
+      'It disappears for everybody in the office. All sign-ins and settings for it are deleted. At the service itself, each person’s access stays until they end it there.',
     confirm: 'Remove',
     cancel: 'Cancel',
   },

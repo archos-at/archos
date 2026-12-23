@@ -76,7 +76,8 @@ export const connectors: typeof en.connectors = {
   removeConfirm: {
     title: '{name} entfernen?',
     mine: 'Ihre Anmeldung und Ihre Einstellungen dafür werden gelöscht.',
-    office: 'Der Konnektor verschwindet für alle im Büro. Alle Anmeldungen und Einstellungen dafür werden gelöscht.',
+    office:
+      'Der Konnektor verschwindet für alle im Büro. Alle Anmeldungen und Einstellungen dafür werden gelöscht. Beim Dienst selbst bleibt der Zugang jeder Person bestehen, bis sie ihn dort beendet.',
     confirm: 'Entfernen',
     cancel: 'Abbrechen',
   },

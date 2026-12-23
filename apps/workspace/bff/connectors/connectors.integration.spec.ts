@@ -624,13 +624,12 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect(service.requests).toHaveLength(asked)
   })
 
-  it('shows the part of an address that may hold a key to nobody but who manages the connector', async () => {
-    const address = `${SERVICE_URL}?key=secret`
+  it.each([`${SERVICE_URL}?key=secret`, `${SERVICE_URL}/secret`])('shows an address that may hold a key to nobody but who manages the connector: %s', async (address) => {
     const { id, url: seen } = await add(admin, { forOffice: true, url: address })
     expect(seen).toBe(address)
-    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe(SERVICE_URL)
+    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe('https://service.example')
     const toAgent = await as(admin, () => runAsActingSession(admin, () => connectors.getConnector(admin, id), 'agent'))
-    expect(toAgent.url).toBe(SERVICE_URL)
+    expect(toAgent.url).toBe('https://service.example')
   })
 
   it('refuses the same address twice and an address inside our network', async () => {
