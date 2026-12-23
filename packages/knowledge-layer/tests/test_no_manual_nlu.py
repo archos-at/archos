@@ -80,6 +80,57 @@ def test_binding_editions_come_from_signed_context_and_put_binding_passages_firs
     assert [item.name for item in binding_editions_first(ranked)] == [item.name for item in ranked]
 
 
+def _open_scope_uses() -> tuple[EditionUse, ...]:
+    def rule(number: str, **extra) -> EditionUse:
+        return EditionUse(
+            work_id=f"work:rl{number}", edition_id=f"edition:rl{number}", role="binding", via="territory", **extra
+        )
+
+    def notes(number: str) -> EditionUse:
+        return EditionUse(
+            work_id=f"work:rl{number}-notes",
+            edition_id=f"edition:rl{number}-notes",
+            role="interpretation",
+            via="none",
+            related_edition_id=f"edition:rl{number}",
+        )
+
+    return rule("2"), notes("2"), rule("2-3", scope_unsettled=True), notes("2-3")
+
+
+def _passages(*named: str) -> list[SimpleNamespace]:
+    return [
+        SimpleNamespace(name=name, metadata={"knowledge_edition_id": f"edition:{edition}", "clause_id": clause})
+        for name in named
+        for edition, clause in [name.split()]
+    ]
+
+
+def test_a_guideline_for_particular_buildings_and_its_commentary_stand_behind_the_general_rule():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    assert site_editions() == ["edition:rl2", "edition:rl2-notes"]
+    ranked = _passages("rl2-3 4.1.1", "rl2-3-notes 4.1.5", "rl2 5.1.1")
+    assert [hit.name for hit in binding_editions_first(ranked)] == ["rl2 5.1.1", "rl2-3 4.1.1", "rl2-3-notes 4.1.5"]
+
+
+def test_a_commentary_stands_behind_the_point_it_explains():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    ranked = _passages("rl2-notes 5.1.5", "rl2-notes 5.1.1", "rl2 7.8.12", "rl2-notes 5.1.1", "rl2 5.1.1")
+    assert [hit.name for hit in binding_editions_first(ranked)] == [
+        "rl2-notes 5.1.5",
+        "rl2 5.1.1",
+        "rl2-notes 5.1.1",
+        "rl2 7.8.12",
+        "rl2-notes 5.1.1",
+    ]
+
+
+def test_two_passages_of_one_rule_keep_the_places_the_search_gave_them():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    ranked = _passages("rl2 5.1.1", "rl2 7.8.12", "rl2 5.1.1")
+    assert binding_editions_first(ranked) == ranked
+
+
 def test_folder_hints_are_not_filtered_by_query_words():
     hits = [
         FolderHit("org_x", "Schnitte", "Schnitte zur Fassade.", "fresh", 0.4),

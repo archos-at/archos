@@ -1,0 +1,11 @@
+---
+# area: building-law
+# date: 2026-12-23
+improvements:
+  - >
+    When the building guidelines say nothing about what you asked, the search
+    now tells you so more often, instead of listing rules for something
+    similar as if they answered you.
+  - >
+    When both a rule and its commentary fit your question, the rule itself now
+    comes first and the commentary follows it.

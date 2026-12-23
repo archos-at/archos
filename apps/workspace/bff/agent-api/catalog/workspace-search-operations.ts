@@ -25,6 +25,7 @@ export const workspaceSearchOperations = [
     readOnly: true,
     spansProjects: 'unlessScoped',
     shelfSelector: { in: 'query', required: false },
+    flatNames: { 'body.text': 'query' },
     load: () => import('@/app/api/search/route'),
   },
   {

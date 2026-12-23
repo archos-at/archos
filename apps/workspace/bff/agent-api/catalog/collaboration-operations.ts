@@ -83,14 +83,14 @@ export const peopleList = mergeOperations({
   summary: 'List people: project members, who has access or is assigned, who can be invited, assigned, mentioned or asked to review, the office’s members and roles',
   description:
     'Who is where, with the user ids the next call takes. `of`: `project-members` the people holding a project role ' +
-    '(`id`, a project id; `scope: organization` lists everyone); `folder-access` who may open a project ' +
+    '(`projectId`; `scope: organization` lists everyone); `folder-access` who may open a project ' +
     'folder (`folderId` from folder-list); `shares` who has access to a resource and with which role, ' +
     '`share-candidates` whom its owner could invite; `assignees` who it is assigned to, `assignee-candidates` whom it ' +
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
     'a typed name); `organization` every member of the office (admins only); `invitations` who is invited to it and has not joined; `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
     '`review-guests` the guest links of people outside the office on a drawing’s review; `issue-assignees` who can settle an open point ' +
-    'of a project (`id`, a project id). Assign with ' +
+    'of a project (`projectId`). Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',
   variants: {
@@ -173,7 +173,7 @@ export const memoryGet = mergeOperations({
   summary: 'List memory notes of a project, of the person, or of the organization',
   description:
     'What the agent keeps, pinned first then newest, with item ids and `topics` counts, paged by ' +
-    '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`id`, a project id), ' +
+    '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`projectId`), ' +
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
     'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
@@ -192,7 +192,7 @@ export const memoryChange = mergeOperations({
   description:
     'Writes what the agent keeps. `act`: `create` remembers one note, its `scope` ' +
     '(`project`, `personal`, `organization`) deciding who reads it; a personal note that says what one already says ' +
-    'returns that one, and content holding a secret is refused. Project memory (`id`, a project id; ' +
+    'returns that one, and content holding a secret is refused. Project memory (`projectId`; ' +
     '`itemId` from memory-get): `project-update` edits an item or sets its status (`dismissed`, ' +
     '`superseded`) rather than deleting it, `project-delete` deletes one for good, `project-topic-rename` renames or ' +
     'merges a topic; `extract-experience` reads a closing project’s documents once into suggestions a person ' +

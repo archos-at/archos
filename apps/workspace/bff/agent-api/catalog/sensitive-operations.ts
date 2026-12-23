@@ -38,7 +38,7 @@ export const accessChange = mergeOperations({
   description:
     'Every `act` widens or narrows someone’s access, so each runs only on the person’s own yes, and an outside agent ' +
     'is offered it only once the office has switched such changes on for agents. Read who has access now with ' +
-    'people-list first. On a project (`id` from project-list): `member-add` gives an office member a project ' +
+    'people-list first. On a project (`projectId` from project-list): `member-add` gives an office member a project ' +
     'role, or clears it, by `organizationMembershipId` from people-list `of: project-members`; `member-remove` ends ' +
     'one role assignment from that list. On a conversation or document (`resourceType`, `resourceId`): ' +
     '`grant` gives a person from people-list `of: share-candidates` a role on it; `grant-change` changes the role of ' +
@@ -84,7 +84,7 @@ export const controlChange = mergeOperations({
     'one held upload through screening (`id`, a document id from document-list `view: quarantine`); ' +
     '`quarantine-decide` allows, deletes or rechecks up to 50 of them at once; both need the reviewer permission ' +
     'and neither can be taken back. `thread-follow` is the person’s standing decision that later replies to an ' +
-    'email thread (`id`, a project id, and `threadId` from mail-get `view: threads`) are filed as ' +
+    'email thread (`projectId`, and `threadId` from mail-get `view: threads`) are filed as ' +
     'them; mail-thread-change `act: unfollow` ends it. The office’s privacy, screening and retention policies are ' +
     'set by a person in Settings. Place a hold with organization-change `act: hold-place`.',
   discriminator: 'act',

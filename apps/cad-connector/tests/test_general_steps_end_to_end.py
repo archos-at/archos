@@ -251,7 +251,7 @@ def test_the_pieces_of_a_changed_duct_are_no_surprise_and_a_slab_beside_it_is(op
     plain = TAPIR["ModifyDoors"]
 
     def with_side_effects(archicad, given):
-        archicad.put(replace(piece, element_id="L-2"))
+        archicad.put(piece.with_details(thickness=0.3))
         archicad.put(slab.with_details(thickness=0.3))
         return plain(archicad, given)
 
