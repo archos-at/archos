@@ -328,7 +328,7 @@ export function DocumentRevisions({
         attr: 'revision-text-compare',
       })
     }
-    if (canManage && !row.current && (version.state === 'published' || version.state === 'superseded')) {
+    if (canManage && !row.current && !version.copiedAt && (version.state === 'published' || version.state === 'superseded')) {
       menu.push({
         type: 'item',
         id: 'restore',

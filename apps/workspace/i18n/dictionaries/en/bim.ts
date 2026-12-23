@@ -601,7 +601,7 @@ export const bim = {
     structure: 'Structure',
     tables: 'Tables',
     check: 'Check model',
-    bcf: 'Exchange annotations with other programs',
+    bcf: 'Annotations as BCF',
   },
   marks: {
     title: 'Annotations',

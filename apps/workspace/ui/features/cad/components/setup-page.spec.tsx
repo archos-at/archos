@@ -14,7 +14,7 @@ import { CadOffer } from './cad-offer'
 import { CadConnectionCard } from './connection-card'
 import { BRIDGE_PATIENCE_MS, CadDoorway, CadSwitchedOff } from './doorway'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), back: vi.fn() }), usePathname: () => '/app/cad' }))
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({
   useAuth: () => ({ switchToOrganization: vi.fn(), user: null, loading: false }),
   useAccessToken: () => ({}),

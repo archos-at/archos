@@ -432,7 +432,7 @@ export const cad: typeof en.cad = {
   },
   sharing: {
     sentence:
-      'Solange das Modell offen ist, kommt jede Änderung als neue Fassung ins Projekt, auch von ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
+      'Solange das Modell offen ist, kommt es als neue Fassung ins Projekt: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
     sentenceOff: 'Ins Projekt kommt nichts. Fragen können Sie trotzdem, und geändert wird nur auf Ihren Wunsch. Einschalten können Sie es später in Ihrem Profil.',
     asks:
       'Neu: Solange „{model}“ in Archicad offen ist, kann jede neue Fassung davon von selbst ins Projekt kopiert werden. Alle Mitglieder des Projekts können sie dann öffnen.',
@@ -447,8 +447,9 @@ export const cad: typeof en.cad = {
     paused: 'Kopieren ist ausgeschaltet',
     off: 'Das Büro hat das Kopieren ausgeschaltet',
     switch: 'Ins Projekt kopieren',
-    whileOn: 'Solange das Modell offen ist, kommt jede Änderung als neue Fassung ins Projekt, auch von ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, gilt das für alle. Fassungen, die schon da sind, bleiben.',
-    whileOff: 'Es kommt keine neue Fassung ins Projekt. Die letzte ({time}) sehen dort weiterhin alle. Löschen kann sie, wer die Personen im Büro verwaltet, unter „Archicad & Rechner“.',
+    whileOn: 'Solange das Modell offen ist, kommt es als neue Fassung ins Projekt: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, kommt von diesem Modell nichts mehr ins Projekt, auch wenn es jemand anderes öffnet. Fassungen, die schon da sind, bleiben.',
+    whileOff: 'Es kommt keine neue Fassung ins Projekt. Alle Fassungen bis zur letzten ({time}) sehen dort weiterhin alle mit Zugang zum Projekt. Löschen kann sie, wer die Personen im Büro verwaltet, unter',
+    whileOffWhere: '„Archicad & Rechner“',
     offSince: 'Ausgeschaltet {time}.',
     offSinceBy: 'Ausgeschaltet {time}, {name}.',
     whileOffNone: 'Es kommt keine Fassung ins Projekt. Das Büro sieht von diesem Modell nichts.',
@@ -558,7 +559,7 @@ export const cad: typeof en.cad = {
           text: 'Das ganze 3D-Modell im offenen Austauschformat IFC: Bauteile, Räume und Objekte mit Maßen, Materialien und Eigenschaften, auch auf ausgeblendeten Ebenen.',
         },
         not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst, Pläne, Layouts, Texte und Bemaßungen.' },
-        when: { label: 'Wann', text: 'Von selbst, solange das Modell in Archicad offen ist und sich etwas ändert.' },
+        when: { label: 'Wann', text: 'Von selbst, solange das Modell in Archicad offen ist: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Was sich nicht geändert hat, kommt nicht noch einmal.' },
         where: { label: 'Wo es liegt', text: 'Bei den Dateien des Projekts in {productName}, als eine einzige Datei mit ihren Fassungen, gespeichert in {place}.' },
         who: { label: 'Wer es sieht', text: 'Alle, die diese Datei im Projekt öffnen dürfen. Wer keinen Zugang zum Projekt hat, etwa Ihr Auftraggeber, sieht das Modell nicht, auch nicht über einen Link.' },
         long: {
@@ -592,7 +593,7 @@ export const cad: typeof en.cad = {
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
     copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu, vorher wird nichts kopiert. Dorthin wird dann von selbst jede neue Fassung in 3D kopiert, die alle im Projekt öffnen können.',
-    copiesOff: 'Abschalten lässt sich das für jedes Modell, jederzeit in der Ablage des Projekts unter „Details“ oder, solange es in Archicad offen ist,',
+    copiesOff: 'Abschalten lässt sich das jederzeit für jedes Modell, bei seiner Datei im Projekt oder',
     copiesOffWhere: 'in Ihrem Profil',
     providers: 'Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU.',
     providersList: 'Alle Dienstleister',

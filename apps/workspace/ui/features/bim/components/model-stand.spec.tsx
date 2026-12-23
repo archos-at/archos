@@ -45,7 +45,7 @@ describe('which version is drawn', () => {
   it('says in one word that it is the newest there is, from when and by whom, and claims no more for a file put there by hand', async () => {
     listProjectModels.mockResolvedValue([shared({ documentId: 'another-file' })])
     render(<Stand filed={ANNA} />)
-    await waitFor(() => expect(said()).toMatch(/^Current version: \d.*, Anna$/))
+    await waitFor(() => expect(said()).toMatch(/^Current version: today, \d.*, Anna$/))
   })
 
   it.each([

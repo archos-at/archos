@@ -605,7 +605,7 @@ export const bim: typeof en.bim = {
     structure: 'Struktur',
     tables: 'Tabellen',
     check: 'Modell prüfen',
-    bcf: 'Anmerkungen mit anderen Programmen austauschen',
+    bcf: 'Anmerkungen als BCF',
   },
   marks: {
     title: 'Anmerkungen',

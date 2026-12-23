@@ -419,7 +419,7 @@ export const cad = {
   },
   sharing: {
     sentence:
-      'While the model is open, each change goes to the project as a new version, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
+      'While the model is open, it goes to the project as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
     sentenceOff: 'Nothing goes to the project. You can still ask, and only what you ask for is changed. You can switch it on later in your profile.',
     asks:
       'New: while “{model}” is open in Archicad, each new version of it can be copied to the project by itself. All members of the project can then open it.',
@@ -434,8 +434,9 @@ export const cad = {
     paused: 'Copying is switched off',
     off: 'The office has switched copying off',
     switch: 'Copy to the project',
-    whileOn: 'While the model is open, each change goes to the project as a new version, hidden layers included. Only people with access to the project can see it. Switching it off applies to everyone. Versions already there stay.',
-    whileOff: 'No new version goes to the project. Everyone there still sees the last one ({time}). Whoever manages the people of the office can delete it, under “Archicad & computers”.',
+    whileOn: 'While the model is open, it goes to the project as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. Switch it off, and nothing more of this model goes to the project, also when someone else opens it. Versions already there stay.',
+    whileOff: 'No new version goes to the project. Everyone with access to the project still sees every version up to the last one ({time}). Whoever manages the people of the office can delete them, under',
+    whileOffWhere: '“Archicad & computers”',
     offSince: 'Switched off {time}.',
     offSinceBy: 'Switched off {time}, {name}.',
     whileOffNone: 'No version goes to the project. The office sees nothing of this model.',
@@ -542,7 +543,7 @@ export const cad = {
           text: 'The whole 3D model in the open exchange format IFC: building elements, rooms and objects with dimensions, materials and properties, also on hidden layers.',
         },
         not: { label: 'What not', text: 'The Archicad file itself, drawings, layouts, texts and dimension lines.' },
-        when: { label: 'When', text: 'By itself, while the model is open in Archicad and something changes.' },
+        when: { label: 'When', text: 'By itself, while the model is open in Archicad: when it is opened, when it is saved and two minutes after the last change. What has not changed is not sent again.' },
         where: { label: 'Where it is', text: 'Among the files of the project in {productName}, as one single file with its versions, kept in {place}.' },
         who: { label: 'Who sees it', text: 'Everyone who may open this file in the project. Someone without access to the project, such as your client, does not see the model, not even through a link.' },
         long: {
@@ -576,7 +577,7 @@ export const cad = {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
     copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and nothing is copied before that. From then on each new version is copied there by itself in 3D, and everyone in the project can open it.',
-    copiesOff: 'You can switch that off for each model, at any time in the files of the project under “Details” or, while it is open in Archicad,',
+    copiesOff: 'You can switch that off at any time for each model, at its file in the project or',
     copiesOffWhere: 'in your profile',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',
     providersList: 'All service providers',

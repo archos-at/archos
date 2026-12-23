@@ -133,7 +133,7 @@ describe('a linked model', () => {
       Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
     )
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByText(/Aktuelle Fassung: \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aktuelle Fassung: heute, \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
     const copying = screen.getByRole('switch', { name: '„Haus B neu.pln“ ins Projekt kopieren' })
     expect(copying).toBeChecked()
     fireEvent.click(copying)
@@ -146,11 +146,12 @@ describe('a linked model', () => {
   it('says when copies come and who sees them, and what stays to be seen without', async () => {
     const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ sharing: 'paused' })]))
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/jede Änderung als neue Fassung ins Projekt.+Sehen kann sie nur, wer Zugang zum Projekt hat/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung.+Sehen kann sie nur, wer Zugang zum Projekt hat.+auch wenn es jemand anderes öffnet/)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() =>
-      expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Fassung ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
+      expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Fassung ins Projekt\. Alle Fassungen bis zur letzten \(heute, .+\) sehen dort weiterhin alle/)
     )
+    expect(screen.getByRole('link', { name: '„Archicad & Rechner“' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
   })
 
   it('says who switched it off, so that nobody wonders about a colleague', async () => {

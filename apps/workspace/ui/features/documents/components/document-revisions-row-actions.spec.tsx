@@ -43,6 +43,24 @@ vi.mock('./document-view/ifc-viewers', () => ({
 }))
 
 describe('DocumentRevisions — one visible action per row, the rest behind ⋯', () => {
+  it('offers an earlier upload back as a draft, but not an earlier copy from Archicad, which the open model would only overwrite', async () => {
+    const copied = { copiedAt: '2026-09-01T13:16:00.000Z' }
+    await renderOpen({
+      file: { ...fileFixture({ versionCount: 3 }), filename: 'Haus.ifc', contentType: 'application/x-step' },
+      viewer: reviewer,
+      canManage: true,
+      client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'superseded', copied), makeVersion(3, 'published', copied)]),
+    })
+
+    const rows = await screen.findAllByTestId('revision-timeline-row')
+    await openRowMenu(rows[1])
+    expect(await screen.findByTestId('revision-version-download')).toBeInTheDocument()
+    expect(screen.queryByTestId('revision-version-restore')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await openRowMenu(rows[2])
+    expect(await screen.findByTestId('revision-version-restore')).toBeInTheDocument()
+  })
+
   it('shows the building of an earlier version of a model here, and leaves the file itself to Herunterladen', async () => {
     await renderOpen({
       file: { ...fileFixture({ versionCount: 2 }), filename: 'Haus.ifc', contentType: 'application/x-step' },

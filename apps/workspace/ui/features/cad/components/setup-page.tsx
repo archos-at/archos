@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowRight, Check } from 'lucide-react'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { Logo } from '@/components/brand/logo'
+import { BackLink } from '@/components/shell/back-link'
 import { FIRST_PLACE } from '@/components/shell/landing'
 import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -64,6 +65,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
               <Inline href={DEVICES_PATH} data-attr="cad-setup-copies-off">
                 {t('setup.copiesOffWhere')}
               </Inline>
+              .
             </p>
           )}
           {getsFile && (
@@ -236,9 +238,12 @@ const SetupFrame = ({ children }: { children: ReactNode }): JSX.Element => {
   return (
     <main className="bg-background h-dvh min-w-0 overflow-y-auto" data-testid="cad-setup-page">
       <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col px-5 py-5 sm:px-8">
-        <Link href={FIRST_PLACE} aria-label={t('setup.back')} className="text-foreground rounded-control self-start">
-          <Logo size="small" />
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link href={FIRST_PLACE} aria-label={t('setup.back')} className="text-foreground rounded-control">
+            <Logo size="small" />
+          </Link>
+          <BackLink fallbackHref={FIRST_PLACE} fallbackLabel={t('setup.back')} className="text-sm" />
+        </div>
         <div className="grid flex-1 content-start items-start gap-8 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:pt-[max(1.5rem,calc(50dvh-20rem))]">
           <div className="lg:sticky lg:top-6">
             <SetupPicture />

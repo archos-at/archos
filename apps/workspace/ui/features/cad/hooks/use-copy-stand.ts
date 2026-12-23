@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CopyStand } from '@/lib/cad/states/state-wire'
-import { formatMoment } from '@/lib/format'
+import { formatMomentNamingToday } from '@/lib/format'
 
 export interface CopyStandWords {
   version: string
@@ -14,7 +14,7 @@ export function useCopyStand(): (copy: CopyStand) => CopyStandWords {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const when = ({ at, by }: { at: string; by: string | null }): string =>
-    [formatMoment(at, locale), by].filter(Boolean).join(', ')
+    [formatMomentNamingToday(at, locale), by].filter(Boolean).join(', ')
   return ({ at, by, sharing, switchedOff }) => {
     if (sharing === 'on') return { version: t('sharing.version.newest', { when: when({ at, by }) }), stopped: null }
     const version = t('sharing.version.last', { when: when({ at, by }) })

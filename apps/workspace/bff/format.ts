@@ -209,6 +209,12 @@ export const formatMoment = (isoDate: string, locale?: string): string => {
   return day === localCalendarDay() ? time : `${formatShortDay(day, locale)}, ${time}`
 }
 
+export const formatMomentNamingToday = (isoDate: string, locale?: string): string => {
+  const day = localCalendarDay(new Date(isoDate))
+  if (day !== localCalendarDay()) return formatMoment(isoDate, locale)
+  return `${new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day')}, ${formatTimeOfDay(isoDate, locale)}`
+}
+
 export const formatDurationShort = (seconds: number, locale?: string): string => {
   const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
   const unit: Intl.NumberFormatOptions['unit'] =

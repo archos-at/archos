@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useCopyStand, useSharedModel, type CopyStandWords } from '@/features/cad'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import { formatMoment } from '@/lib/format'
+import { formatMomentNamingToday } from '@/lib/format'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSurface } from './viewer'
@@ -27,7 +27,7 @@ export function ModelStand({ model }: { model: ModelViewController }): JSX.Eleme
   if (!coming && !known) return null
   const source = followedBy(shared)
   const { version, stopped }: CopyStandWords = coming
-    ? { version: t('stand.older', { time: [formatMoment(filed.at, locale), filed.by].filter(Boolean).join(', ') }), stopped: null }
+    ? { version: t('stand.older', { time: [formatMomentNamingToday(filed.at, locale), filed.by].filter(Boolean).join(', ') }), stopped: null }
     : standOf({ ...filed, sharing: source?.sharing ?? 'on', switchedOff: source?.switchedOff ?? null })
   const beside = coming
     ? t(`stand.${coming}`)
