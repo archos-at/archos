@@ -228,7 +228,7 @@ def settle_streamed_citations(
         return None
     verified = _verify(prose.rstrip() + "\n\n" + sources_text.strip(), registry)
     grounding = _ground(verified, registry)
-    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text)
+    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     return SettledStream(
