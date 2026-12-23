@@ -139,7 +139,7 @@ describe('taking one away', () => {
   test('says that it goes for everybody, and only then removes it', async () => {
     await open()
     await userEvent.click(screen.getByRole('button', { name: `Remove ${materials.name}` }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('It disappears for everybody in the office.')
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/It disappears for everybody in the office\..* each person’s access stays until they end it there\./)
     expect(api.removeConnector).not.toHaveBeenCalled()
     await userEvent.click(screen.getByTestId('connector-remove-confirm'))
 

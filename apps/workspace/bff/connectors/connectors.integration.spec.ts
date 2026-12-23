@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { SERVICE_URL, outsideService, type OutsideService } from './outside-service.fixtures'
+import { SERVICE_URL, json, outsideService, type OutsideService } from './outside-service.fixtures'
+import { connectorCallbackQuery } from './wire'
 
 const recordAuditEvent = vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined)
 vi.mock('@/lib/audit/service', async (original) => ({
@@ -72,6 +73,9 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const outcome = await as(session, () => connectors.finishConnectorSignIn(session, service.approve(signInUrl ?? ''), REQUEST))
     expect(outcome).toEqual({ connectorId: id, problem: null })
   }
+
+  const comeBack = (session: AuthorizedSession, answer: Record<string, string>) =>
+    as(session, () => connectors.finishConnectorSignIn(session, connectorCallbackQuery.parse(answer), REQUEST))
 
   async function chatOf(session: AuthorizedSession): Promise<string> {
     chats += 1
@@ -187,6 +191,71 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const { state } = service.approve(signInUrl ?? '')
     expect(await as(asker, () => connectors.finishConnectorSignIn(asker, { state }, REQUEST))).toEqual({ connectorId: id, problem: 'declined' })
     expect((await call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).text).toBe('Einreichplan.pdf')
+  })
+
+  it('still takes a yes after a no, and tells a repeated no the same', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const yes = service.approve(signInUrl ?? '')
+    const no = { state: yes.state, error: 'access_denied', iss: yes.iss }
+    expect(await comeBack(asker, no)).toEqual({ connectorId: id, problem: 'declined' })
+    expect(await comeBack(asker, no)).toEqual({ connectorId: id, problem: 'declined' })
+    expect(await comeBack(colleague, no)).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await comeBack(asker, yes)).toEqual({ connectorId: id, problem: null })
+  })
+
+  it('does not blame the person for an error of the service, and logs its code only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const { state } = service.approve(signInUrl ?? '')
+    const answer = { state, error: 'server_error', error_description: 'asker@office.example is unknown' }
+    expect(await comeBack(asker, answer)).toEqual({ connectorId: id, problem: 'failed' })
+    expect(warn.mock.calls).toEqual([['[connectors] service.example ended a sign-in: server_error']])
+    warn.mockRestore()
+  })
+
+  it.each([
+    ['signs out', () => connectors.signOutOfConnector],
+    ['removes the connector', () => connectors.removeConnector],
+  ])('keeps no sign-in that arrives after the person %s, and gives it back to the service', async (_what, ending) => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    service.during('authorization_code', () => as(asker, async () => void (await ending()(asker, id, REQUEST))))
+    expect(await comeBack(asker, service.approve(signInUrl ?? ''))).toEqual({ connectorId: id, problem: 'failed' })
+    expect(service.revoked).toHaveLength(1)
+    const [account] = await as(asker, () => db.execute(sql`select status, sealed_sign_in from connector_accounts`))
+    expect(account ?? { status: 'signed_out', sealed_sign_in: null }).toEqual({ status: 'signed_out', sealed_sign_in: null })
+  })
+
+  it('says that a service has no sign-in page and wants a key, for a person and for the office', async () => {
+    service = outsideService({ signIn: false, key: 'secret-key' })
+    for (const { id } of [await add(asker), await add(admin, { forOffice: true })]) {
+      expect(await begin(asker, id)).toMatchObject({ needs: 'key', signInUrl: null, connector: { status: 'signed_out' } })
+    }
+  })
+
+  it('says that the sign-in page names itself differently, before the person goes there and after', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const answer = { ...service.approve(signInUrl ?? ''), iss: 'https://other.example' }
+    expect(await comeBack(asker, answer)).toEqual({ connectorId: id, problem: 'issuer-mismatch' })
+    service.describeSignInDifferently({ issuer: 'https://other.example' })
+    await expect(begin(asker, id)).rejects.toMatchObject({ details: { reason: 'connector-issuer-mismatch' } })
+  })
+
+  it('says that the service refused the registered app', async () => {
+    const { id } = await add(asker, { clientId: 'office-app', clientSecret: 'mistyped' })
+    const { signInUrl } = await begin(asker, id)
+    service.answerFromNowOn('/token', () => json({ error: 'invalid_client' }, 401))
+    expect(await comeBack(asker, service.approve(signInUrl ?? ''))).toEqual({ connectorId: id, problem: 'app-refused' })
+  })
+
+  it('takes a key the service answers with 403 for a refused one', async () => {
+    service = outsideService({ signIn: false, key: 'secret-key' })
+    const { id } = await add(asker, { signIn: 'key' })
+    service.answerFromNowOn('/mcp', () => json({ error: 'forbidden' }, 403))
+    await expect(begin(asker, id, 'wrong')).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
   })
 
   it('takes a key where the service wants one', async () => {
@@ -404,6 +473,24 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect(found).toEqual({ instructions: [], tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
   })
 
+  it('asks for a new sign-in where the service calls this one dead in words of its own', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.answerFromNowOn('/token', () => json({ error: 'bad_refresh_token' }))
+    await expect(call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
+  })
+
+  it('goes on with a newer sign-in that came in during a renewal, and hands the renewed one back', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.during('refresh_token', () => signIn(asker, id))
+    expect((await as(asker, () => connectors.refreshConnectorTools(asker, id))).status).toBe('signed_in')
+    expect(service.revoked).toHaveLength(1)
+  })
+
   it('hands the agent what the service says about its tools, only beside tools of that service', async () => {
     service = outsideService({ instructions: 'Without a named place, make a private draft.' })
     const { id } = await add(asker)
@@ -540,13 +627,12 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect(service.requests).toHaveLength(asked)
   })
 
-  it('shows the part of an address that may hold a key to nobody but who manages the connector', async () => {
-    const address = `${SERVICE_URL}?key=secret`
+  it.each([`${SERVICE_URL}?key=secret`, `${SERVICE_URL}/secret`])('shows an address that may hold a key to nobody but who manages the connector: %s', async (address) => {
     const { id, url: seen } = await add(admin, { forOffice: true, url: address })
     expect(seen).toBe(address)
-    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe(SERVICE_URL)
+    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe('https://service.example')
     const toAgent = await as(admin, () => runAsActingSession(admin, () => connectors.getConnector(admin, id), 'agent'))
-    expect(toAgent.url).toBe(SERVICE_URL)
+    expect(toAgent.url).toBe('https://service.example')
   })
 
   it('takes a registered app for the address a person already has, and keeps what they set there', async () => {
@@ -563,6 +649,16 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
     expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_in' })
     expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toContain('app-secret')
+  })
+
+  it('takes a key in place of a sign-in page there, and lets no sign-in from before finish', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+
+    expect(await add(asker, { signIn: 'key' })).toMatchObject({ id, signIn: 'key', status: 'signed_out' })
+    const late = await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(late).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_out' })
   })
 
   it('takes another way to sign in only for the person’s own connector', async () => {

@@ -7,7 +7,7 @@ const leaveForSignIn = vi.hoisted(() => vi.fn())
 vi.mock('@/adapters/api/connectors-client', () => api)
 vi.mock('../lib/leave-for-sign-in', () => ({ leaveForSignIn }))
 
-import type { ConnectorDirectory, DirectoryEntry } from '@/lib/connectors/wire'
+import type { ConnectorDirectory, ConnectorView, DirectoryEntry } from '@/lib/connectors/wire'
 import { CONNECTOR_FIXTURES, CONNECTOR_IDS, DIRECTORY_ENTRIES, directoryFixture } from '../fixtures'
 import { AddConnectorDialog } from './add-connector-dialog'
 
@@ -19,12 +19,12 @@ const answers = (byQuery: Record<string, ConnectorDirectory>): void => {
   api.searchDirectory.mockImplementation(async ({ query = '' }: { query?: string }) => byQuery[query] ?? directoryFixture({ entries: [] }))
 }
 
-function open(): void {
+function open(connectors: ConnectorView[] = Object.values(CONNECTOR_FIXTURES)): void {
   render(
     <AddConnectorDialog
       adding={{ isOpen: true, start: 'store', again: null, attempt: 1, open: vi.fn(), close: vi.fn() }}
       forOffice={false}
-      connectors={Object.values(CONNECTOR_FIXTURES)}
+      connectors={connectors}
       onAdded={onAdded}
       onListChanged={vi.fn()}
       onOpenConnector={onOpenConnector}
@@ -70,6 +70,14 @@ describe('browsing', () => {
       'https://majestic.com/reports/majestic-million',
       'https://creativecommons.org/licenses/by/3.0/',
     ])
+  })
+
+  test('one of the office is marked for a member too, who sees only the start of its address', async () => {
+    answers({ '': directoryFixture({ entries: [{ ...schedule, connectorId: CONNECTOR_IDS.surveying }] }) })
+    open([{ ...CONNECTOR_FIXTURES.surveying, url: new URL(schedule.url).origin }])
+
+    await userEvent.click(await screen.findByRole('button', { name: `${schedule.title} ${schedule.domain} Added` }))
+    expect(onOpenConnector).toHaveBeenCalledWith(CONNECTOR_IDS.surveying)
   })
 
   test('one the person has already is marked and opens instead of being added again', async () => {

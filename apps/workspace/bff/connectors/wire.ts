@@ -125,7 +125,7 @@ export const connectorSignInSchema = z
   .strict()
 export type ConnectorSignInRequest = z.infer<typeof connectorSignInSchema>
 
-export const SIGN_IN_NEEDS = ['none', 'browser', 'registered-app'] as const
+export const SIGN_IN_NEEDS = ['none', 'browser', 'registered-app', 'key'] as const
 export const connectorSignInResponseSchema = z.object({
   needs: z.enum(SIGN_IN_NEEDS),
   signInUrl: z.url().nullable(),
@@ -137,7 +137,12 @@ export const connectorCallbackQuery = z.object({
   state: z.string().min(1).max(512),
   code: z.string().min(1).max(4096).optional(),
   iss: z.string().max(2048).optional(),
+  error: z
+    .string()
+    .regex(/^[\x20-\x7e]{1,200}$/)
+    .optional(),
 })
+export type ConnectorCallback = z.infer<typeof connectorCallbackQuery>
 
 export const connectorFindQuery = z.object({
   query: z.string().trim().max(200).optional().describe('What to do or find, in a few plain words. Empty lists every tool.'),

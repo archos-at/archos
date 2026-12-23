@@ -19,6 +19,7 @@ import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { MAX_CONNECTOR_NAME, MAX_CONNECTOR_URL, type ConnectorAdd, type ConnectorView, type DirectoryEntry } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
+import { AGAIN_BECAUSE, type AddAgain } from '../hooks/use-adding'
 import { fullAddress } from '../lib/full-address'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
 
@@ -27,14 +28,17 @@ type SignInWay = (typeof SIGN_IN_WAYS)[number]
 
 const WAY_LABELS: Record<SignInWay, string> = { automatic: 'form.automatic', key: 'form.withKey', app: 'form.withApp' }
 
-const ADD_PROBLEMS = ['urlInvalid', 'urlRefused', 'unreachable', 'exists', 'limit', 'keyRefused', 'needsApp', 'appRefused', 'failed'] as const
-type AddProblem = (typeof ADD_PROBLEMS)[number]
+type AddressProblem = 'urlInvalid' | 'urlRefused' | 'unreachable' | 'issuerMismatch' | 'exists'
+type AddProblem = AddressProblem | AddAgain['because'] | 'keyRefused' | 'limit' | 'failed'
 
-const ADDRESS_PROBLEMS: readonly (AddProblem | null)[] = ['urlInvalid', 'urlRefused', 'unreachable', 'exists']
+const ADDRESS_PROBLEMS: readonly (AddProblem | null)[] = ['urlInvalid', 'urlRefused', 'unreachable', 'issuerMismatch', 'exists']
+
+const WAY_BECAUSE: Partial<Record<AddProblem, SignInWay>> = { needsApp: 'app', appRefused: 'app', needsKey: 'key' }
 
 const PROBLEM_OF_REASON: Readonly<Record<string, AddProblem>> = {
   'connector-address': 'urlRefused',
   'connector-unreachable': 'unreachable',
+  'connector-issuer-mismatch': 'issuerMismatch',
   'connector-exists': 'exists',
   'connector-limit': 'limit',
   'connector-signed-out': 'keyRefused',
@@ -46,8 +50,7 @@ const addProblemOf = (error: unknown): AddProblem =>
 export interface AddConnectorFormProps {
   forOffice: boolean
   connectors: readonly ConnectorView[]
-  /** A connector whose service wants a registered app: it is added again, with one. */
-  again: ConnectorView | null
+  again: AddAgain | null
   /** Picked in the directory: its address is fixed, and how it signs people in is known. */
   entry: DirectoryEntry | null
   /** What the address field starts with. */
@@ -72,15 +75,15 @@ export function AddConnectorForm({
   onBusy,
 }: AddConnectorFormProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
-  const [name, setName] = useState(again?.name ?? entry?.title.slice(0, MAX_CONNECTOR_NAME) ?? '')
-  const [url, setUrl] = useState(again?.url ?? entry?.url ?? startAddress)
-  const [way, setWay] = useState<SignInWay>(again ? 'app' : (entry?.signIn ?? 'automatic'))
+  const [name, setName] = useState(again?.connector.name ?? entry?.title.slice(0, MAX_CONNECTOR_NAME) ?? '')
+  const [url, setUrl] = useState(again?.connector.url ?? entry?.url ?? startAddress)
+  const [way, setWay] = useState<SignInWay>((again && WAY_BECAUSE[again.because]) ?? entry?.signIn ?? 'automatic')
   const [key, setKey] = useState('')
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const [advanced, setAdvanced] = useState(again !== null)
   const [confirmed, setConfirmed] = useState(false)
-  const [problem, setProblem] = useState<AddProblem | null>(again ? 'needsApp' : null)
+  const [problem, setProblem] = useState<AddProblem | null>(again?.because ?? null)
   const [toReplace, setToReplace] = useState<string | null>(null)
 
   const keyGiven = way !== 'key' || forOffice || key.trim() !== ''
@@ -98,8 +101,9 @@ export function AddConnectorForm({
 
   const takeBack = async (id: string, because: AddProblem): Promise<void> => {
     setProblem(because)
-    if (because === 'needsApp') setWay('app')
-    if (because === 'needsApp' || because === 'appRefused' || (because === 'keyRefused' && !wantsKey)) setAdvanced(true)
+    const wayNow = WAY_BECAUSE[because]
+    if (wayNow) setWay(wayNow)
+    if (wayNow || (because === 'keyRefused' && !wantsKey)) setAdvanced(true)
     const wasThereBefore = connectors.some((connector) => connector.id === id)
     if (wasThereBefore) return onListChanged()
     try {
@@ -120,7 +124,7 @@ export function AddConnectorForm({
     if (forOffice && way === 'key') return onAdded(connector)
     try {
       const answer = await signInToConnector(connector.id, way === 'key' ? key.trim() : undefined)
-      if (answer.needs === 'registered-app') return await takeBack(connector.id, way === 'app' ? 'appRefused' : 'needsApp')
+      if (answer.needs === 'registered-app' || answer.needs === 'key') return await takeBack(connector.id, AGAIN_BECAUSE[answer.needs])
       if (answer.signInUrl && !forOffice) await leaveForSignIn(answer.signInUrl)
       onAdded(answer.connector)
     } catch (error) {
@@ -245,8 +249,8 @@ export function AddConnectorForm({
             {t('form.advanced')}
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-4 pt-3">
-            {(problem === 'needsApp' || problem === 'appRefused') && (
-              <Alert variant="warning" data-testid="connector-form-app-note">
+            {problem && WAY_BECAUSE[problem] && (
+              <Alert variant="warning" data-testid="connector-form-note">
                 <Info aria-hidden />
                 <AlertDescription className="text-foreground">{t(`form.${problem}`)}</AlertDescription>
               </Alert>

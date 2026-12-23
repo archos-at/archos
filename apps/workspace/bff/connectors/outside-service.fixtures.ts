@@ -5,6 +5,7 @@ import { z } from 'zod'
 export const SERVICE_URL = 'https://service.example/mcp'
 const RESOURCE_METADATA = 'https://service.example/.well-known/oauth-protected-resource/mcp'
 const LOGIN = 'https://login.example'
+const LOGIN_METADATA_PATH = '/.well-known/oauth-authorization-server'
 
 interface Behaviour {
   signIn?: boolean
@@ -23,7 +24,9 @@ interface Grant {
   redirectUri: string
 }
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+type Answer = (request: Request, usual: () => Promise<Response>) => Response | Promise<Response>
+
+export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 
 /** An MCP server with its own sign-in server, answering in memory. It hands out every renewal token once. */
@@ -45,6 +48,7 @@ export function outsideService({
   const revoked: string[] = []
   const labels = { deleteReadOnly: false }
   const meanwhile: { asked: string; then: () => Promise<unknown> }[] = []
+  const otherwise = new Map<string, Answer>()
   let tokenLife = 3600
   let down = false
   let accessWithdrawn = false
@@ -116,6 +120,12 @@ export function outsideService({
   async function respond(request: Request): Promise<Response> {
     const { origin, pathname } = new URL(request.url)
     requests.push(`${request.method} ${origin}${pathname}`)
+    const usual = () => usualAnswer(request)
+    return otherwise.get(pathname)?.(request, usual) ?? usual()
+  }
+
+  async function usualAnswer(request: Request): Promise<Response> {
+    const { origin, pathname } = new URL(request.url)
     const body = request.method === 'GET' ? '' : await request.clone().text()
     const waiting = meanwhile.findIndex(({ asked }) => request.method === asked || body.includes(asked))
     if (waiting >= 0) await meanwhile.splice(waiting, 1)[0].then()
@@ -127,7 +137,7 @@ export function outsideService({
       }
     }
     if (origin === LOGIN) {
-      if (pathname === '/.well-known/oauth-authorization-server') {
+      if (pathname === LOGIN_METADATA_PATH) {
         return json({
           issuer: LOGIN,
           authorization_endpoint: `${LOGIN}/authorize`,
@@ -181,6 +191,12 @@ export function outsideService({
     /** What happens while the service still works on the next request that carries these words. */
     during: (asked: string, then: () => Promise<unknown>) => {
       meanwhile.push({ asked, then })
+    },
+    answerFromNowOn: (path: string, answer: Answer) => {
+      otherwise.set(path, answer)
+    },
+    describeSignInDifferently: (changed: Record<string, unknown>) => {
+      otherwise.set(LOGIN_METADATA_PATH, async (_request, usual) => json({ ...(await (await usual()).json()), ...changed }))
     },
     withdrawAccess: () => {
       accessWithdrawn = true
