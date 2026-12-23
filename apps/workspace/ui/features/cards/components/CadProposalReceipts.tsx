@@ -18,6 +18,7 @@ import {
   useChangeSelection,
   useElementWords,
 } from '@/features/cad'
+import { useChatStore } from '@/features/chat/store'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
 import { ranByMode, SwitchPutBack } from '@/features/work-mode'
 import { useTranslations } from '@/i18n'
@@ -58,8 +59,9 @@ function ChangeProposal({
   const { change, problem, reload } = useCadChange(projectId, changeId)
   const server = useServerProposal(proposalId, 'operation', () => void reload())
   const selection = useChangeSelection(changeId, change)
-  const askInChat = useHtmlViewAsk()
-  const onAsk = askInChat ? (text: string) => void askInChat(text) : undefined
+  const inChat = useHtmlViewAsk() !== null
+  const sendInChat = useChatStore((state) => state.sendOrPrefill)
+  const onAsk = inChat ? sendInChat : undefined
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 

@@ -6,6 +6,8 @@ import { WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { FILINGS, filingProposal, refusedAs } from '@/app/dev/_fixtures/cad-proposals'
 import { CadClientProvider, type ChangeOnCard } from '@/features/cad'
 import { useTakenOutStore } from '@/features/cad/hooks/use-change-selection'
+import { useChatStore } from '@/features/chat/store'
+import { HtmlViewAskProvider, type HtmlViewAsk } from '@/features/html-views/view-host'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -55,7 +57,8 @@ const notThere = () => Promise.reject(new ProposalRequestError(404, 'NOT_FOUND',
 function draw(
   held: ChangeOnCard,
   decided: ProposedChangeStatus,
-  over: Partial<ProposalTransport> = {}
+  over: Partial<ProposalTransport> = {},
+  ask: HtmlViewAsk | null = null
 ) {
   const apply = vi.fn<ProposalTransport['apply']>(() =>
     Promise.resolve({ proposal: proposal('applied', held.id) })
@@ -69,12 +72,14 @@ function draw(
   }
   render(
     <Office changes={[held]} transport={transport}>
-      <OperationProposalReceipt
-        proposalId={`proposal-${held.id}`}
-        title={held.title}
-        operation="cad-change-apply"
-        input={{ params: { id: PROJECT_ID, changeId: held.id } }}
-      />
+      <HtmlViewAskProvider value={ask}>
+        <OperationProposalReceipt
+          proposalId={`proposal-${held.id}`}
+          title={held.title}
+          operation="cad-change-apply"
+          input={{ params: { id: PROJECT_ID, changeId: held.id } }}
+        />
+      </HtmlViewAskProvider>
     </Office>
   )
   return apply
@@ -193,6 +198,14 @@ describe('a proposed change to the open model', () => {
     expect(await screen.findByText('Unklar, ob die Änderung übernommen wurde')).toBeTruthy()
     expect(screen.queryByText('In Archicad übernommen')).toBeNull()
     expect(acceptButton()).toBeNull()
+  })
+
+  it('has the outcome looked up with one press, without a sentence to send first', async () => {
+    const chatSendFn = vi.fn()
+    useChatStore.setState({ chatSendFn })
+    draw(change('unknown', { id: 'looked-up' }), 'applied', {}, () => true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nachsehen lassen' }))
+    expect(chatSendFn).toHaveBeenCalledWith(expect.stringMatching(/^Bitte sieh im Modell nach/))
   })
 
   it('says nothing was changed when the change never reached the model', async () => {
