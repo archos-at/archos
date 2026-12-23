@@ -1072,6 +1072,10 @@
     "de": "Eine Folgefrage baut jetzt auf der vorherigen Frage und Antwort auf – auch nach einer Antwort, bei der lange Passagen gelesen wurden, sowohl im Chat als auch, wenn ein anderer Agent Piloti fragt."
   },
   {
+    "en": "A general building-law question shows the general rule first, with the guideline for particular buildings right after it.",
+    "de": "Bei einer allgemeinen baurechtlichen Frage wird zuerst die allgemeine Regel und direkt danach die Richtlinie für bestimmte Gebäude angezeigt."
+  },
+  {
     "en": "A guideline now opens by the title people write, such as OIB-Richtlinie 2 „Brandschutz“, with or without the edition. Without an edition ARCHOS reads the one binding in your project, or lists the editions if none is.",
     "de": "Richtlinien lassen sich jetzt über den eingegebenen Titel öffnen, z. B. OIB-Richtlinie 2 „Brandschutz“, mit oder ohne Ausgabe. Ohne Ausgabe verwendet ARCHOS die in Ihrem Projekt verbindliche Ausgabe oder listet die verfügbaren Ausgaben auf, wenn keine verbindlich ist."
   },
@@ -2020,6 +2024,10 @@
     "de": "Eine Quelle in einer Antwort wird jetzt als „Quelle 1“ statt nur als Ziffer angezeigt, und ein darin genannter Ort ist im Text und auf seiner Karte mit demselben eingekreisten Buchstaben markiert."
   },
   {
+    "en": "A source line that names a whole section now opens the subsection the answer read.",
+    "de": "Eine Quellenangabe, die einen ganzen Abschnitt nennt, öffnet jetzt den Unterabschnitt, aus dem die Antwort stammt."
+  },
+  {
     "en": "A source of an answer opens at the places it cites on the plan and marks each of them also after the conversation is reopened, for answers given from this release on.",
     "de": "Eine Antwortquelle öffnet den Plan an den zitierten Stellen und markiert diese auch nach erneutem Öffnen der Unterhaltung – bei Antworten ab diesem Release."
   },
@@ -2038,6 +2046,10 @@
   {
     "en": "A source under an answer now says its name once, „OIB-Richtlinie 2.1\" rather than „OIB OIB-Richtlinie 2.1\", and shows the whole name wherever the row has room for it.",
     "de": "Eine Quelle unter einer Antwort nennt ihren Namen jetzt nur einmal: „OIB-Richtlinie 2.1“ statt „OIB OIB-Richtlinie 2.1“ und zeigt den vollständigen Namen überall dort an, wo in der Zeile genug Platz ist."
+  },
+  {
+    "en": "A source whose file name is only a string of digits and letters now shows the start of that name, so you can find the file.",
+    "de": "Eine Quelle mit einem Dateinamen, der nur aus Ziffern und Buchstaben besteht, zeigt jetzt den Namensanfang an, damit Sie die Datei finden können."
   },
   {
     "en": "A source you open from an answer now looks like a file opened from Dateien: the document fills the screen, opened at the cited passage and marked, with the copy actions under ⋯.",
@@ -3212,6 +3224,10 @@
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
   {
+    "en": "Ask what is open for you and get your issues from all projects in one answer, with the number of reviews and tasks that also wait. Ask what changed since a day and see the uploaded files by name.",
+    "de": "Fragen Sie, was für Sie offen ist, und erhalten Sie Ihre Issues aus allen Projekten in einer Antwort – inklusive der Anzahl ausstehender Reviews und Tasks. Fragen Sie, was sich im letzten Tag geändert hat, und sehen Sie die hochgeladenen Dateien nach Namen."
+  },
+  {
     "en": "Ask your assistant about a parcel in a DXF and it draws the site plan, with the distance of each building to the boundary. Change the setback in the plan and the area that is left is measured again.",
     "de": "Fragen Sie Ihren Assistenten zu einem Grundstück in einer DXF-Datei, und er erstellt den Lageplan mit dem Abstand jedes Gebäudes zur Grundstücksgrenze. Ändern Sie den Abstand im Plan, wird die verbleibende Fläche erneut vermessen."
   },
@@ -3302,6 +3318,10 @@
   {
     "en": "Asking for a whole OIB-Richtlinie, for example „OIB 2“, now shows every edition of each part, newest first. Before, only one edition per part was listed, so the edition that applies in your Bundesland could be missing.",
     "de": "Wenn Sie eine ganze OIB-Richtlinie wie „OIB 2“ aufrufen, werden jetzt alle Ausgaben jedes Teils angezeigt, beginnend mit der neuesten. Bislang zeigt die Liste pro Teil nur eine Ausgabe, sodass die in Ihrem Bundesland geltende Ausgabe fehlen kann."
+  },
+  {
+    "en": "Asking for one subsection, such as § 63 Abs 1, returns only that subsection and names the others, instead of printing the whole section again.",
+    "de": "Bei der Abfrage eines einzelnen Absatzes, etwa § 63 Abs 1, wird nur dieser Absatz ausgegeben; die übrigen werden genannt, statt den gesamten Paragraphen erneut auszugeben."
   },
   {
     "en": "Asking for several counts on one plan at once no longer leaves symbols unchecked: the plan is read and sorted once, and every count uses it.",
@@ -7730,6 +7750,10 @@
   {
     "en": "The confidence under an answer is now a check of the whole answer against everything Piloti read for it, and the chip names the statements nothing backs or a source contradicts. A listing of your files or an answer drawn from the project details no longer shows low confidence for a suggested next step.",
     "de": "Die Konfidenz unter einer Antwort prüft jetzt die gesamte Antwort anhand aller Inhalte, die Piloti dafür gelesen hat. Der Chip kennzeichnet Aussagen, die unbelegt sind oder denen eine Quelle widerspricht. Eine Dateiliste oder eine Antwort auf Basis der Projektdetails zeigt bei einem vorgeschlagenen nächsten Schritt nicht mehr eine niedrige Konfidenz an."
+  },
+  {
+    "en": "The confidence under an answer now says what was checked. A condition the answer leaves out appears as a note, and an answer with nothing to check says \"Not checked\" instead of \"high\".",
+    "de": "Die Konfidenz unter einer Antwort zeigt jetzt, was geprüft wurde. Eine in der Antwort ausgelassene Bedingung erscheint als Hinweis; bei Antworten, bei denen nichts zu prüfen ist, steht „Nicht geprüft“ statt „hoch“."
   },
   {
     "en": "The connection state appears only while the connection is being restored or is gone; the green „Verbunden“ is no longer shown all the time.",
