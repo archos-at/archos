@@ -340,6 +340,10 @@
     "de": "Ein Zitat aus einer Richtlinie oder ihren Erläuterungen nennt jetzt den Punkt, aus dessen Text zitiert wird, sowie die Seiten, auf denen der Text steht; zuvor konnte ein umfangreicher Punkt unter einem früheren Punkt oder nur mit seiner ersten Seite zitiert werden."
   },
   {
+    "en": "A citation of the first paragraph of a section, such as § 81 Abs 1 of the Vienna building code, now carries its full text. In some laws only the section number was shown.",
+    "de": "Ein Verweis auf den ersten Absatz eines Paragraphen, etwa § 81 Abs 1 der Wiener Bauordnung, enthält nun den vollständigen Text; bei manchen Gesetzen erscheint nur die Paragraphennummer."
+  },
+  {
     "en": "A cited OIB guideline or another document of the shared building-law corpus opens in the viewer at the cited page again, instead of only offering the publisher's website.",
     "de": "Eine zitierte OIB-Richtlinie oder ein anderes Dokument aus dem gemeinsamen Baurechtskorpus wird im Viewer wieder auf der zitierten Seite geöffnet, statt lediglich auf die Website des Herausgebers zu verweisen."
   },
@@ -1914,6 +1918,10 @@
   {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
     "de": "Ein zweiter Drop wird jetzt eingereiht, wenn ein Upload noch läuft, statt zu verschwinden; nach einem abgebrochenen Drag bleibt der Drop-Bereich nicht mehr sichtbar."
+  },
+  {
+    "en": "A section or paragraph that does not exist is now named as missing, together with the sections nearest to it.",
+    "de": "Ein nicht vorhandener Abschnitt oder Absatz wird jetzt als fehlend ausgewiesen, zusammen mit den nächstgelegenen Abschnitten."
   },
   {
     "en": "A section the assistant picked out of a whole law now says the day of its version, like a section you name, and its footnote on the amending gazettes reads as one line.",
@@ -5200,6 +5208,10 @@
     "de": "Große Plansätze mit vielen Zeichnungen lassen sich jetzt hochladen und werden durchsuchbar, ohne dass der Upload mittendrin abbricht. Auch umfangreiche Dokumente werden verarbeitet, ohne dass dem System der Arbeitsspeicher ausgeht."
   },
   {
+    "en": "Law in force today now goes by the date in Vienna. Around midnight it could still show the day before.",
+    "de": "Das heute geltende Recht richtet sich jetzt nach dem Datum in Wien. Um Mitternacht konnte bisher noch der Vortag angezeigt werden."
+  },
+  {
     "en": "Law lookups and edition readings now take the state, edition and provisions you name explicitly, and refuse an unknown or ambiguous state with the names it accepts. A comparison returns both editions' passages side by side with their citations, so what changed is judged from the wording itself.",
     "de": "Gesetzesabfragen und das Abrufen von Fassungen berücksichtigen jetzt das von Ihnen ausdrücklich angegebene Bundesland, die Fassung und die Bestimmungen. Unbekannte oder mehrdeutige Bundesländer werden zurückgewiesen, wobei die akzeptierten Bezeichnungen genannt werden. Ein Vergleich stellt die Textstellen beider Fassungen samt Fundstellen nebeneinander, sodass sich Änderungen direkt anhand des Wortlauts beurteilen lassen."
   },
@@ -5386,6 +5398,10 @@
   {
     "en": "Naming a skill with a slash now simply writes its name into your message, and Piloti picks that skill from there. What reaches Piloti is exactly the text you sent.",
     "de": "Einen Skill mit Schrägstrich zu nennen schreibt jetzt einfach seinen Namen in Ihre Nachricht, und Piloti greift von dort zum gemeinten Skill. Bei Piloti kommt genau der Text an, den Sie abgeschickt haben."
+  },
+  {
+    "en": "National law, such as the civil code, is read in about two seconds instead of twelve, shows the date of its version, and can be read as it stood on an earlier day.",
+    "de": "Bundesrecht wie das Allgemeine Bürgerliche Gesetzbuch wird in etwa zwei statt zwölf Sekunden eingelesen, das Versionsdatum wird angezeigt und frühere Gesetzesstände lassen sich abrufen."
   },
   {
     "en": "Neuerungen is easier to read: each week shows its dates, its summary and how many changes it holds, and opens on demand. Inside a week the changes are grouped by area, and a single fix now reads \"1 fix\".",
@@ -6754,6 +6770,10 @@
   {
     "en": "Searching the documents from outside a project, for example \"OIB 2\", now works without naming a shelf: it reads the office shelf and the OIB guidelines, as the description of the search says, instead of asking for a shelf first.",
     "de": "Die Suche nach Dokumenten außerhalb eines Projekts, zum Beispiel nach „OIB 2“, funktioniert jetzt ohne Angabe einer Ablage: Wie in der Suchbeschreibung angegeben, durchsucht sie die Büroablage und die OIB-Richtlinien, statt zuerst nach einer Ablage zu fragen."
+  },
+  {
+    "en": "Searching the law by a word now gives you the text of the provisions that use it. Before, you got the table of contents of each law and had to ask again for the right one.",
+    "de": "Die Suche im Gesetz nach einem Wort zeigt Ihnen jetzt den Text der Bestimmungen, in denen es vorkommt. Bisher erhielten Sie das Inhaltsverzeichnis jedes Gesetzes und mussten erneut nach der passenden Bestimmung suchen."
   },
   {
     "en": "Searching your files keeps the view you chose, list or cards. In the list, you can sort by relevance, and each row shows the matching passage and its page.",
