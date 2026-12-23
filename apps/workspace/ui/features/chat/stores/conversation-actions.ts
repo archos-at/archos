@@ -6,6 +6,7 @@ import { withErrorMessage } from './connection-errors'
 import { errorConcernsTheThread, getErrorMeta } from '../lib/error-registry'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
 import { withUnseenAnswer } from '../lib/turn-selectors'
+import { endsOnApproval } from '../lib/turn-row'
 import {
   createNewConversation,
   updateConversationInList,
@@ -51,7 +52,9 @@ export const createConversationActions = (
       if (!currentConversation) return
 
       const updatedMessages = currentConversation.messages.map((msg) =>
-        msg.id === messageId ? { ...msg, promptResponse: response, isPromptResponded: true } : msg
+        msg.id === messageId
+          ? { ...msg, promptResponse: response, isPromptResponded: true, promptRespondedAt: new Date().toISOString() }
+          : msg
       )
 
       const updatedConversation: Conversation = {
@@ -68,6 +71,7 @@ export const createConversationActions = (
           conversations: updatedConversations,
           isLoading: true,
           pendingInteraction: null,
+          ...(updatedMessages.some((msg) => msg.id === messageId && endsOnApproval(msg)) && { currentTurnStartedAt: Date.now() }),
         },
         false,
         'respondToPrompt'

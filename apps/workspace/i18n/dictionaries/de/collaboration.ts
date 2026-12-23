@@ -731,7 +731,10 @@ export const collaboration: typeof en.collaboration = {
           assign: { title: '{productName} schlägt eine Zuweisung vor' },
           memory: { title: '{productName} möchte sich eine Notiz merken' },
           project_profile: { title: '{productName} schlägt eine Änderung am Projektkontext vor' },
-          operation: { title: '{productName} schlägt eine Aktion vor' },
+          operation: {
+            title: '{productName} schlägt eine Aktion vor',
+            body: 'Sie entscheiden, ob sie ausgeführt wird. Bis dahin ändert sich nichts.',
+          },
           office_shelf_norm: { title: '{productName} schlägt eine Norm für die Bürobibliothek vor' },
         },
       },
@@ -1186,6 +1189,7 @@ export const collaboration: typeof en.collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} und {second}',
     spectatorPrompt: '{productName} hat eine Rückfrage gestellt und wartet auf eine Antwort: „{question}“',
+    spectatorApproval: '{productName} wartet auf die Erlaubnis für „{call}“.',
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',

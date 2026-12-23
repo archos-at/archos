@@ -20,7 +20,7 @@ import { ComposerSearchPicker } from '@/features/search'
 import { useInputAreaController } from './input-area/use-input-area-controller'
 import { useComposerArriving } from '../hooks/use-composer-arrival'
 import type { InputAreaProps } from './input-area/use-input-area-controller'
-import { ComposerAboveField } from './input-area/composer-above-field'
+import { ComposerAboveField, ComposerApproval } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
 import { composerHoldsMaterial, composerSaysSomething } from './input-area/composer-contents'
@@ -58,7 +58,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           spanning its full width — the Slack/Linear placement. Caret-pixel tracking
           inside a textarea is fragile and buys nothing here. */}
       <Popover
-        open={controller.mentionPickerOpen || controller.slash.open || controller.reference.open}
+        open={!controller.coversField && (controller.mentionPickerOpen || controller.slash.open || controller.reference.open)}
         onOpenChange={(open) => {
           if (open) return
           controller.setMentionDismissed(true)
@@ -85,14 +85,17 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
               controller.isDisabledByAuth && 'opacity-60'
             )}
           >
-            <ComposerAboveField controller={controller} />
-            <ComposerField controller={controller} resting={resting} />
-            <ComposerControls controller={controller} />
+            <ComposerApproval controller={controller} />
+            <div className={controller.coversField ? 'hidden' : 'contents'} data-testid="composer-writing">
+              <ComposerAboveField controller={controller} />
+              <ComposerField controller={controller} resting={resting} />
+              <ComposerControls controller={controller} />
 
-            {/* Single hint slot: the first applicable helper line, announced
-                politely. The Deep-Research intent echo was deleted — the pill's
-                title carries it — so an armed pill shows no line at all. */}
-            <div aria-live="polite">{controller.composerHint}</div>
+              {/* Single hint slot: the first applicable helper line, announced
+                  politely. The Deep-Research intent echo was deleted — the pill's
+                  title carries it — so an armed pill shows no line at all. */}
+              <div aria-live="polite">{controller.composerHint}</div>
+            </div>
           </div>
         </PopoverAnchor>
 

@@ -100,7 +100,9 @@ export interface ChatMessage {
   promptOptions?: StoredPromptOption[]
   promptQuestions?: StoredQuestion[]
   promptPlaceholder?: string
+  promptProposalId?: string
   promptResponse?: string
+  promptRespondedAt?: string
   isPromptResponded?: boolean
   promptFor?: string
   fileData?: FileCardData

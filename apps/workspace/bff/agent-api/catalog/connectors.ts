@@ -150,8 +150,8 @@ export const connectorOperations = [
     summary: 'Find a tool of the person’s connectors for what the question needs',
     description:
       'Searches the tools of the connectors this chat may use, ranked by `query`; without one it lists them. Each comes with ' +
-      'the connector’s `id`, the `tool` name and the `inputSchema` a call has to fit; `waitsForPerson` says that the call goes ' +
-      'on a card first. `unavailable` names the person’s connectors this chat cannot use now, and why.',
+      'the connector’s `id`, the `tool` name and the `inputSchema` a call has to fit; `waitsForPerson` says that the ' +
+      'person is asked before it runs. `unavailable` names the person’s connectors this chat cannot use now, and why.',
     method: 'GET',
     path: '/api/connectors/tools',
     query: connectorFindQuery,
@@ -164,7 +164,7 @@ export const connectorOperations = [
     summary: 'Use a tool of one of the person’s connectors',
     description:
       'Runs one tool of a connector with the `arguments` its `inputSchema` asks for and answers what the service said. Where ' +
-      'the person wants to be asked first, the call waits on a card and runs once they say yes.',
+      'the person wants to be asked first, they are asked, and the answer comes once they decided.',
     method: 'POST',
     path: '/api/connectors/[id]/call',
     params: connectorParams,

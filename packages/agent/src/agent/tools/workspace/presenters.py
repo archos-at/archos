@@ -11,10 +11,13 @@ from agent.common.door_sources import hits_from_door_sources
 from agent.common.merged_routes import input_in_slots
 from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
+from agent.common.tool_facts import Awaited
+from agent.common.tool_facts import note_awaited
 from agent.common.tool_facts import note_citations
 from agent.common.tool_facts import note_proposed
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
+from agent.common.waiting_calls import call_may_wait
 from agent.common.wire_action import ActionFailure
 from agent.knowledge import files_door
 from agent.knowledge import search_door
@@ -39,6 +42,7 @@ from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
 from ..measuring_rows import search_row
 from .cards import REVISION_COMPARE_OPERATION
+from .cards import OperationProposal
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
 from .cards import emit_task_card
@@ -86,16 +90,27 @@ async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
     return arguments
 
 
+def put_on_its_card(
+    proposal: OperationProposal, given: dict[str, Any] | None, text: str, outcome: dict[str, Any]
+) -> str:
+    note_proposed(proposal.summary, proposal.proposal_id)
+    shown = emit_operation_proposal_card(proposal, given)
+    outcome.update({"proposed": proposal.operation, "card": shown})
+    return text if shown else text + _PROPOSED_WITHOUT_CARD
+
+
 def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, outcome: dict[str, Any]) -> str:
     proposal = proposal_from(result.records, result.structured)
     if proposal is None:
         return text
-    note_proposed(proposal.summary, proposal.proposal_id)
-    shown = emit_operation_proposal_card(proposal, input_in_slots(arguments))
-    outcome.update({"proposed": proposal.operation, "card": shown})
     if proposal.proposal_id not in text:
         text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
+    given = input_in_slots(arguments)
+    if proposal.awaited and call_may_wait():
+        note_awaited(Awaited(proposal.proposal_id, proposal.operation, proposal.summary, given))
+        outcome.update({"proposed": proposal.operation, "awaited": True})
+        return text
+    return put_on_its_card(proposal, given, text, outcome)
 
 
 def _record_read(

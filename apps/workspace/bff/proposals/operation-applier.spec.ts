@@ -121,10 +121,15 @@ describe('what an outside service answered to an accepted call', () => {
   }
 
   it('is kept with the result, clipped', async () => {
-    expect(await answers({})).toEqual([{ label: call.summary, ok: true, answer: 'Page created' }])
+    expect(await answers({})).toEqual([{ label: call.summary, ok: true, from: 'Notion', answer: 'Page created' }])
     const [long] = await answers({ text: 'x'.repeat(MAX_KEPT_ANSWER_CHARS * 2) })
     expect(long?.answer?.length).toBeLessThanOrEqual(MAX_KEPT_ANSWER_CHARS)
-    expect(await answers({ text: '' })).toEqual([{ label: call.summary, ok: true }])
+    expect(long?.cut).toBe(true)
+    expect(await answers({ text: '' })).toEqual([{ label: call.summary, ok: true, from: 'Notion' }])
+  })
+
+  it('says that it is cut where the service’s answer already was', async () => {
+    expect(await answers({ cut: true })).toEqual([{ label: call.summary, ok: true, from: 'Notion', answer: 'Page created', cut: true }])
   })
 
   it('is a failure where the service says so', async () => {

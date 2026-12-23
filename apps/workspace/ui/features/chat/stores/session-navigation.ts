@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand'
-import type { ChatStore, Conversation } from '../types'
+import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { useLayoutStore } from '@/features/layout/store'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
@@ -8,6 +8,7 @@ import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
 import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
+import { turnStartedBy } from '../lib/turn-row'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
@@ -276,11 +277,12 @@ export const createSessionNavigationSlice: StateCreator<
     const meaningfulTypes = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
     const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
     const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
+    const isAskedOf = ({ promptFor }: ChatMessage): boolean => !promptFor || promptFor === get().currentUserId
     const turnId =
       last?.messageType === 'user' && mine && !last.unsent
         ? last.id
         : last?.messageType === 'prompt'
-          ? last.promptParentId
+          ? (last.promptParentId ?? (last.isPromptResponded && isAskedOf(last) ? turnStartedBy(conversation.id, last) : undefined))
           : undefined
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
     else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')

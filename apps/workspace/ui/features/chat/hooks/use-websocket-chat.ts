@@ -13,6 +13,7 @@ import type { AddresseeSet } from '@/lib/mentions/types'
 import { useChatStore } from '../store'
 import { isTransientConnectionError } from '@/features/layout/lib/thread-phase'
 import { registerStopStreamingHandler, runningTurnIn } from '../stores/messages-store'
+import type { RespondToInteraction } from '../stores/interaction-store'
 import { openQuestionIn, replyTurnId } from '../lib/turn-selectors'
 import { useConnectionRecovery } from './use-connection-recovery'
 import { useEffortStore } from '../stores/effort-store'
@@ -132,7 +133,7 @@ export interface SteerRequest {
 
 interface UseWebSocketChatReturn {
   sendMessage: (content: string, options?: SendMessageOptions) => boolean | Promise<SendMessageOutcome>
-  respondToInteraction: (response: string) => void
+  respondToInteraction: RespondToInteraction
   noteSendIntent: () => void
   isLoading: boolean
   pendingInteraction: PendingInteraction | null
@@ -579,10 +580,10 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     [sendMessage]
   )
 
-  const respondToInteraction = useCallback(
-    (response: string) => {
+  const respondToInteraction = useCallback<RespondToInteraction>(
+    (response, to) => {
       const { pendingInteraction: waiting, currentConversation, beginTurn } = useChatStore.getState()
-      const pending = waiting ?? openQuestionIn(currentConversation?.messages)
+      const pending = to ?? waiting ?? openQuestionIn(currentConversation?.messages)
       if (!pending || !currentConversation) return
       const prompt = currentConversation.messages.findLast(
         (m) => m.messageType === 'prompt' && m.promptId === pending.interactionId

@@ -19,6 +19,7 @@ interface ComposerAttachmentsInput {
   cannotContribute: boolean
   isBusy: boolean
   isResponseMode: boolean
+  awaitsApproval: boolean
   questions: OpenQuestions | null
   upload: ReturnType<typeof useFileUpload>
   setComposerNote: SetComposerNote
@@ -29,6 +30,7 @@ export function useComposerAttachments({
   cannotContribute,
   isBusy,
   isResponseMode,
+  awaitsApproval,
   questions,
   upload,
   setComposerNote,
@@ -110,6 +112,7 @@ export function useComposerAttachments({
     canContribute: !cannotContribute,
     isStreaming,
     awaitsAnswer: isResponseMode && !answersWithFile,
+    awaitsApproval,
     isUploading,
     knowledgeLayerAvailable,
   })

@@ -916,6 +916,25 @@ describe('a question the turn ended on (awaiting_input)', () => {
     expect(messages().at(-1)).toMatchObject({ isPromptResponded: true, promptResponse: '2' })
     expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
   })
+
+  it('a turn that waits for a decision ends on an approval, and the decision starts the turn that goes on', () => {
+    const CALL = { ...QUESTION, input: 'text', text: 'Files: Share file', options: [], proposal_id: 'prop-1' }
+    const paused = [
+      ended[0]!,
+      eventOf(frameOf(2, { type: 'RUN_FINISHED', outcome: 'awaiting_input', result: { message_id: 'answer-1', text: CALL.text, pending_interaction: CALL } })),
+    ]
+    const { result } = openTurn(paused)
+    deliver(paused)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', messageType: 'prompt', content: CALL.text, promptProposalId: 'prop-1' })
+
+    act(() => void result.current.respondToInteraction('Einmal erlaubt', { turnId: 'answer-1', interactionId: 'int-1', input: 'text' }))
+
+    expect(sentOf('interaction_response')).toEqual([
+      expect.objectContaining({ turn_id: 'answer-1', interaction_id: 'int-1', answer: { text: 'Einmal erlaubt' } }),
+    ])
+    expect(messages().filter((message) => message.role === 'user')).toHaveLength(1)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', isPromptResponded: true, promptResponse: 'Einmal erlaubt' })
+  })
 })
 
 describe('the socket', () => {

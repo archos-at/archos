@@ -724,7 +724,10 @@ export const collaboration = {
           assign: { title: '{productName} suggests an assignment' },
           memory: { title: '{productName} would like to remember a note' },
           project_profile: { title: '{productName} suggests a change to the project context' },
-          operation: { title: '{productName} suggests an action' },
+          operation: {
+            title: '{productName} suggests an action',
+            body: 'You decide whether it runs. Nothing changes until then.',
+          },
           office_shelf_norm: { title: '{productName} suggests a norm for the office library' },
         },
       },
@@ -1172,6 +1175,7 @@ export const collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} and {second}',
     spectatorPrompt: '{productName} asked a question and is waiting for an answer: “{question}”',
+    spectatorApproval: '{productName} is waiting for permission to use “{call}”.',
     spectatorFailed: 'This turn ended with an error.',
     composerBusy: '{productName} is answering {name}’s question — you can send once it finishes.',
     accessLost:

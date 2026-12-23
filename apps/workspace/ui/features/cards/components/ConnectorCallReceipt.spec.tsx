@@ -2,12 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ToolSetting } from '@/lib/connectors/vocabulary'
-import type { ConnectorView } from '@/lib/connectors/wire'
-import type { ProposedChangeView } from '@/lib/proposals/types'
 import { server } from '@/mocks/server'
+import { CONNECTOR_ID, drive, inputOf, serveApply, serveConnector, serveSettings, settings, shareCall, SUMMARY } from './connector-call-test-kit'
 import { hasOwnReceipt, OperationProposalReceipt } from './operation-receipts'
-import { decidedByAnna, PROPOSAL_ID, proposalBase, requests, resetKit, serve, startRecording } from './proposal-test-kit'
+import { decidedByAnna, PROPOSAL_ID, requests, resetKit, serve, startRecording } from './proposal-test-kit'
 
 vi.mock('@/features/chat/store', () => {
   const state = { projectId: 'proj-1', currentConversation: null, conversations: [], setCardDecision: vi.fn() }
@@ -19,69 +17,6 @@ vi.mock('@/features/chat/hooks/use-project-facts', () => ({
   invalidateProjectFacts: vi.fn(),
   useProjectFacts: () => null,
 }))
-
-type OperationProposal = Extract<ProposedChangeView, { kind: 'operation' }>
-
-const CONNECTOR_ID = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
-const SUMMARY = 'Google Drive: Share file'
-
-const inputOf = (args: Record<string, unknown>) => ({
-  params: { id: CONNECTOR_ID },
-  body: { tool: 'share_file', arguments: args },
-})
-
-const shareCall = (args: Record<string, unknown> = { fileId: 'f-1' }, patch: Partial<OperationProposal> = {}): OperationProposal => ({
-  ...proposalBase(),
-  kind: 'operation',
-  payload: { operation: 'connector-call', input: inputOf(args), summary: SUMMARY },
-  targets: [],
-  ...patch,
-})
-
-const drive = (tool: { setting?: ToolSetting; overwrites?: boolean } = {}): ConnectorView => ({
-  id: CONNECTOR_ID,
-  name: 'Google Drive',
-  icon: `/api/connectors/${CONNECTOR_ID}/icon?v=1`,
-  url: 'https://drive.example/mcp',
-  forOffice: false,
-  signIn: 'automatic',
-  status: 'signed_in',
-  mayRemove: true,
-  paused: false,
-  toolsReadAt: '2026-10-13T08:00:00.000Z',
-  tools: [
-    {
-      name: 'share_file',
-      title: 'Share file',
-      description: '',
-      group: 'write',
-      changes: true,
-      overwrites: tool.overwrites ?? false,
-      setting: tool.setting ?? 'approval',
-    },
-  ],
-})
-
-const serveConnector = (connector: ConnectorView) =>
-  server.use(http.get(`/api/connectors/${CONNECTOR_ID}`, () => HttpResponse.json({ connector })))
-
-const settings: unknown[] = []
-const serveSettings = (status = 200) =>
-  server.use(
-    http.put(`/api/connectors/${CONNECTOR_ID}/settings`, async ({ request }) => {
-      settings.push(await request.json())
-      return status === 200
-        ? HttpResponse.json({ connector: drive({ setting: 'allow' }) })
-        : HttpResponse.json({ error: 'down', code: 'DOWN' }, { status })
-    })
-  )
-
-const serveApply = (results: OperationProposal['results'], status: 'applied' | 'failed' = 'applied') =>
-  server.use(
-    http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () =>
-      HttpResponse.json({ proposal: shareCall(undefined, decidedByAnna(status, results)) })
-    )
-  )
 
 const card = (
   <OperationProposalReceipt proposalId={PROPOSAL_ID} title={SUMMARY} operation="connector-call" input={inputOf({ fileId: 'f-1' })} />

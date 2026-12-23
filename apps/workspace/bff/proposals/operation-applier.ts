@@ -70,15 +70,17 @@ const failed = (label: string, reason: string, reasonCode?: string): ProposedCha
   { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}) },
 ]
 
-export const MAX_KEPT_ANSWER_CHARS = 8_000
+export const MAX_KEPT_ANSWER_CHARS = 30_000
 const MAX_KEPT_FAILURE_CHARS = 500
 
 function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
   const outside = op.outsideAnswer?.(body)
   if (!outside) return [{ label, ok: true }]
   if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${oneLine(outside.text)}`, MAX_KEPT_FAILURE_CHARS))
-  const answer = clip(outside.text.trim(), MAX_KEPT_ANSWER_CHARS)
-  return [{ label, ok: true, ...(answer ? { answer } : {}) }]
+  const said = outside.text.trim()
+  const answer = clip(said, MAX_KEPT_ANSWER_CHARS)
+  const cut = outside.cut || answer !== said
+  return [{ label, ok: true, from: oneLine(outside.from), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
 }
 
 export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {

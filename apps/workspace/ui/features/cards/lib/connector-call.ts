@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { connectorCallSchema, connectorIdParams } from '@/lib/connectors/wire'
-import type { ProposedChangeResult } from '@/lib/proposals/types'
+import type { ProposedChangeResult, ProposedChangeStatus } from '@/lib/proposals/types'
 import { truncateGraphemes } from '@/lib/text/graphemes'
 import { holdsHidden } from './hidden-characters'
 
@@ -69,3 +69,6 @@ export function withFailuresWorded(
 export function connectorAnswersOf(results: readonly ProposedChangeResult[] | null): string[] {
   return (results ?? []).flatMap(({ answer }) => (answer?.trim() ? [answer] : []))
 }
+
+export const endingOf = (status: ProposedChangeStatus): 'declined' | 'failed' | 'done' =>
+  status === 'dismissed' ? 'declined' : status === 'failed' ? 'failed' : 'done'
