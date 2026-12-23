@@ -2228,6 +2228,10 @@
     "de": "ARCHOS zeigt am Anfang einer Antwort keine fehlgeschlagene Suche mehr an, wenn es die Suche wie jeden anderen Vorgang formuliert. Die Suche wird jetzt beim ersten Versuch ausgeführt."
   },
   {
+    "en": "ARCHOS now asks before it guesses: for a presentation, a letter or a concept it puts up to four short questions right above the message field. Pick an answer with one press, write your own, upload a file or leave it to ARCHOS.",
+    "de": "ARCHOS fragt jetzt nach, statt zu raten: Für eine Präsentation, einen Brief oder ein Konzept stellt ARCHOS direkt über dem Nachrichtenfeld bis zu vier kurze Fragen. Wählen Sie eine Antwort mit einem Klick, formulieren Sie eine eigene, laden Sie eine Datei hoch oder überlassen Sie es ARCHOS."
+  },
+  {
     "en": "ARCHOS now checks its answer against every row it read in a project, also when the list holds comments it wrote itself. Before, one such comment in a long list left the whole list out of the check.",
     "de": "ARCHOS prüft seine Antwort jetzt anhand jeder Zeile, die es in einem Projekt gelesen hat – auch wenn die Liste selbst verfasste Kommentare enthält. Bisher blieb eine ganze Liste von der Prüfung ausgeschlossen, sobald sie einen solchen Kommentar enthielt."
   },
@@ -2254,6 +2258,10 @@
   {
     "en": "ARCHOS now works a plan check from start to finish: plans against the room schedule, a new revision with the old one's open marks, a consultant's plan on yours, counting doors, a site photo against open marks, and which revision of a drawing is current. It asks before it marks or resolves anything, and says what it could not read.",
     "de": "ARCHOS führt eine Planprüfung von Anfang bis Ende durch: Pläne mit der Raumliste abgleichen, eine neue Revision mit den offenen Markierungen der alten versehen, den Plan eines Fachplaners mit Ihrem überlagern, Türen zählen, ein Baustellenfoto mit offenen Markierungen abgleichen und feststellen, welche Revision eines Plans aktuell ist. ARCHOS fragt nach, bevor es etwas markiert oder als erledigt kennzeichnet, und sagt, was es nicht lesen konnte."
+  },
+  {
+    "en": "ARCHOS offers your office its own look where you miss it: beside the first Word, PDF, PowerPoint or Excel file it makes for you, and on an empty chat. Dismiss it once and it stays away.",
+    "de": "ARCHOS verleiht Ihrem Büro dort einen eigenen Auftritt, wo er bislang fehlt: neben der ersten Word-, PDF-, PowerPoint- oder Excel-Datei, die ARCHOS für Sie erstellt, und in einem leeren Chat. Blenden Sie ihn einmal aus, bleibt er ausgeblendet."
   },
   {
     "en": "ARCHOS on your Home Screen now always opens your workspace. After a sign-in ran out it could open our website instead; now it asks you to sign in.",
@@ -3496,6 +3504,10 @@
     "de": "Die Prüfung des Skills ist jetzt ein Schritt, den Sie vor dem Speichern ausführen. Die Ergebnisse bewerten Sie selbst, und sie verhindern nie das Speichern."
   },
   {
+    "en": "Choose how your office designs under Appearance: how titles stand, where your colour goes, how tables look, where the logo sits, and anything else in your own words. The page and slide beside it change as you pick, and Word, Excel, PowerPoint and PDF files follow.",
+    "de": "Legen Sie unter „Erscheinungsbild“ fest, wie Ihr Büroauftritt gestaltet ist: wie Überschriften aussehen, wo Ihre Farben zum Einsatz kommen, wie Tabellen aussehen, wo das Logo platziert ist und was Sie sonst noch ändern möchten. Die daneben angezeigte Seite und Folie passen sich Ihrer Auswahl an, ebenso Word-, Excel-, PowerPoint- und PDF-Dateien."
+  },
+  {
     "en": "Choosing sources before the first message no longer creates an empty chat. The choice applies to the chat your first message starts.",
     "de": "Wenn Sie Quellen vor der ersten Nachricht auswählen, wird kein leerer Chat mehr erstellt. Die Auswahl gilt für den Chat, den Sie mit Ihrer ersten Nachricht starten."
   },
@@ -4590,6 +4602,10 @@
   {
     "en": "Freigeben now names the Anmerkungen still open on the document before you sign, such as „4 offene Anmerkungen – trotzdem freigeben?“, with a link to the Prüfansicht. It does not stop the Freigabe.",
     "de": "Beim Freigeben werden jetzt die noch offenen Anmerkungen zum Dokument angezeigt, bevor Sie unterschreiben, z. B. „4 offene Anmerkungen – trotzdem freigeben?“, mit einem Link zur Prüfansicht. Die Freigabe wird dadurch nicht verhindert."
+  },
+  {
+    "en": "Give your office or a project its own look in the chat: upload your letterhead and ARCHOS takes colours, type and page from it, then shows you the result as a page, a slide and a table. Say what to change, or take it with one press; nothing is saved before that.",
+    "de": "Verleihen Sie Ihrem Büro oder einem Projekt im Chat einen eigenen Look: Laden Sie Ihren Briefkopf hoch, und ARCHOS übernimmt daraus Farben, Schrift und Seitenlayout und zeigt Ihnen das Ergebnis als Seite, Folie und Tabelle. Sagen Sie, was geändert werden soll, oder übernehmen Sie es mit einem Klick; vorher wird nichts gespeichert."
   },
   {
     "en": "Going back in the browser after starting a new chat now returns you to the chat you had open. Before, the page could break with „Etwas ist schiefgelaufen“.",
@@ -6804,6 +6820,10 @@
     "de": "Stellen Sie eine Feststellung aus einer Planprüfung mit einem Tippen auf „So vorgesehen“, „Mit dem Bauherrn abgestimmt“ oder „Hier nicht relevant“ zurück und machen Sie dies jederzeit rückgängig. Bei späteren Prüfungen des Plans, einer Mengenermittlung oder der Raumliste wird sie nicht erneut angezeigt – auch nicht bei der nächsten Revision, wenn sie auf dem neuen Planblatt platziert werden kann. Zudem wird dezent angezeigt, wie viele Feststellungen zurückgestellt wurden."
   },
   {
+    "en": "Set your files in one of four new typefaces: Archivo, IBM Plex Sans, Source Serif 4 or EB Garamond. Pick one under Appearance; your own font files still work.",
+    "de": "Legen Sie für Ihre Dateien eine von vier neuen Schriftarten fest: Archivo, IBM Plex Sans, Source Serif 4 oder EB Garamond. Wählen Sie eine unter Appearance aus; Ihre eigenen Schriftdateien funktionieren weiterhin."
+  },
+  {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
     "de": "Einstellungs-, Plattform- und Projektbereiche, die nicht geladen werden, zeigen jetzt an, was fehlgeschlagen ist, und bieten dieselbe Schaltfläche „Erneut versuchen“, die während des Vorgangs an ihrer Stelle und im Fokus bleibt, statt ausgegraut zu werden."
   },
@@ -7106,6 +7126,10 @@
   {
     "en": "The Anmerkung draft is one field: the first @ names who has it next, with no @ you hold it yourself (a guest's goes to the office), and „Setzen“ sets it. Titel, Art, „Bei“, due date, visibility and photo are no longer in the draft.",
     "de": "Der Entwurf der Anmerkung besteht aus einem Feld: Das erste @ legt fest, wer sie als Nächstes erhält; ohne @ behalten Sie sie selbst (bei Gästen geht sie ans Büro), und „Setzen“ legt sie fest. Titel, Art, „Bei“, Fälligkeitsdatum, Sichtbarkeit und Foto sind nicht mehr Teil des Entwurfs."
+  },
+  {
+    "en": "The Appearance page saves nothing until you press Save, a new logo or font included. It tells you while you pick when a colour is too pale to read.",
+    "de": "Die Seite „Darstellung“ speichert nichts, bis Sie auf „Speichern“ klicken – auch ein neues Logo oder eine neue Schriftart nicht. Während Sie eine Farbe auswählen, weist sie Sie darauf hin, wenn diese zu blass ist, um lesbar zu sein."
   },
   {
     "en": "The Archiv and the inbox now rise as a large panel over whatever you were looking at, instead of taking over the whole screen as a separate page. Open one from inside a project and the project stays visible underneath, so you never lose your place — close it and you are exactly where you left off.",
@@ -10128,6 +10152,10 @@
     "de": "Wörter, die direkt nach dem Start eines neuen Chats eingegeben wurden, gingen verloren. Außerdem fehlten zuletzt verwendete Chats, wenn ein Projekt in der Dateienansicht geöffnet wurde. Beides funktioniert jetzt."
   },
   {
+    "en": "Working with ARCHOS from Claude, Cursor or another assistant, you can get the same questions there as a card. An assistant that draws no cards asks in its reply.",
+    "de": "Wenn Sie mit ARCHOS über Claude, Cursor oder einen anderen Assistenten arbeiten, erhalten Sie dieselben Fragen dort als Karte. Assistenten, die keine Karten anzeigen, stellen die Fragen in ihrer Antwort."
+  },
+  {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",
     "de": "Wenn Sie in einem Anmerkungs-Thread schreiben oder aus Ihrem Posteingang darauf antworten, wird die Seite auf iPhone oder iPad nicht mehr vergrößert. Nach dem Senden, Speichern oder Abbrechen springt der Tastaturfokus zurück zum Button, von dem Sie gestartet sind."
   },
@@ -10270,6 +10298,10 @@
   {
     "en": "Your conversation about a document you renamed carries the name you gave it.",
     "de": "Ihre Unterhaltung über ein Dokument, das Sie umbenannt haben, trägt den von Ihnen vergebenen Namen."
+  },
+  {
+    "en": "Your letterhead keeps its header, footer and page when ARCHOS writes a Word file on it, and your logo appears in every file.",
+    "de": "Wenn ARCHOS eine Word-Datei auf Ihrem Briefpapier erstellt, bleiben Kopf- und Fußzeile sowie das Seitenlayout erhalten, und Ihr Logo erscheint in jeder Datei."
   },
   {
     "en": "Your office can now build its own roles in Piloti, under Organisation → Personen & Zugriff → Eigene Rollen, and decide per project folder which roles may read it and which may edit it. A role not on a folder's list does not see the folder, its files or what Piloti finds in them, and organization admins may read and edit everything.",
