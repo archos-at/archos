@@ -83,6 +83,16 @@ const Chosen = ({ change: chosen }: { change: ChangeOnCard }) => (
   <ChangeBody change={chosen} selection={useChangeSelection(chosen.id, chosen)} />
 )
 
+const ChosenWithDetails = ({ change: chosen }: { change: ChangeOnCard }) => {
+  const selection = useChangeSelection(chosen.id, chosen)
+  return (
+    <>
+      <ChangeBody change={chosen} selection={selection} />
+      <ChangeDetails change={chosen} selection={selection} />
+    </>
+  )
+}
+
 const draw = (children: ReactNode, own: CadClient = client()) =>
   render(
     <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
@@ -260,6 +270,30 @@ describe('a change', () => {
     expect(screen.queryByRole('button', { name: /übernehmen|erneut|Neu ausrechnen/i })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Nachsehen lassen' }))
     expect(onAsk.mock.calls[0][0]).toContain('Ändere dabei nichts')
+  })
+
+  it('asks the agent for a new proposal once a change was refused', () => {
+    const onAsk = vi.fn()
+    const { container } = draw(<Opened change={change({ status: 'refused' })} onAsk={onAsk} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Neu ausrechnen' }))
+    expect(onAsk.mock.calls[0][0]).toContain('Trennwände auf EI 90')
+    expect(container.querySelector('[data-attr="cad-change-propose-again"]')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Nachsehen lassen' })).toBeNull()
+  })
+
+  it('takes every element in again with one press, in the picture and below it', () => {
+    const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
+    const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
+    const proposal = change({ id: 'all-in', picture: { plan, composites: {} } })
+    draw(<ChosenWithDetails change={proposal} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    const element = () => screen.getByRole('checkbox', { name: /^IW-1\b/ })
+    for (const name of ['Dazunehmen', 'Alle wieder aufnehmen']) {
+      fireEvent.click(element())
+      expect(element()).toHaveAttribute('aria-checked', 'false')
+      fireEvent.click(screen.getByRole('button', { name }))
+      expect(element()).toHaveAttribute('aria-checked', 'true')
+    }
   })
 
   it('says nothing was changed only when Archicad said so', () => {

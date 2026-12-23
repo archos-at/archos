@@ -191,16 +191,7 @@ function ChangePlan({
                   <Key className="border-muted-foreground border border-dashed">
                     {t('plan.stays', { count: selection.takenOut })}
                   </Key>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={cn(WRAPPING_LABEL.sm, 'px-2')}
-                    onClick={selection.restore}
-                    data-attr="cad-change-take-all-in"
-                  >
-                    {t('plan.takeIn')}
-                  </Button>
+                  <TakeAllIn selection={selection}>{t('plan.takeIn')}</TakeAllIn>
                 </span>
               )}
             </>
@@ -208,6 +199,21 @@ function ChangePlan({
           </>
         )}
       </StoryPicture>
+  )
+}
+
+export function TakeAllIn({ selection, children }: { selection: ChangeSelection; children: string }): JSX.Element {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={cn(WRAPPING_LABEL.sm, 'px-2')}
+      onClick={selection.restore}
+      data-attr="cad-change-take-all-in"
+    >
+      {children}
+    </Button>
   )
 }
 
