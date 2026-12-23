@@ -10,4 +10,4 @@ operators:
   - >
     The platform skill open-model says how the agent works in an open Archicad model. It is on for every
     organization and can be edited in Platform, Skills; an organization's own skill can set other
-    habits. The task be:eval:cad-tasks checks office tasks on an open model; it previews and never applies.
+    habits.
