@@ -750,6 +750,7 @@ export const chat = {
       dismissed: 'Discarded. Nothing was changed.',
       notStored: 'Could not be created as a proposal. Ask {productName} to propose the change again.',
     },
+    textBeforeDecision: 'What {productName} wrote before that:',
     proposalReceipt: {
       prompt: 'Apply this?',
       accept: 'Apply',
@@ -1246,7 +1247,7 @@ export const chat = {
         reads: { doing: 'Reads in Archicad: {what}', done: 'Read in Archicad: {what}', weighing: 'Going through: {what}' },
         readsSelection: { doing: 'Reads your selection in Archicad', done: 'Selection in Archicad read', weighing: 'Going through your selection' },
         looksUp: { doing: 'Looks for the property “{property}” in the model', done: 'Looked for the property “{property}” in the model', weighing: 'Going through “{property}”' },
-        findsCommand: { doing: 'Looks for the command in Archicad', done: 'Looked for the command in Archicad', weighing: 'Preparing the command' },
+        findsCommand: { doing: 'Looks for the command in Archicad', done: 'Looked for the command in Archicad', weighing: 'Preparing the next step in Archicad' },
         showedNothing: { doing: 'Nothing highlighted in Archicad', done: 'Nothing highlighted in Archicad' },
         clears: { doing: 'Clears the highlight in Archicad', done: 'Highlight in Archicad cleared' },
         weighing: {

@@ -31,7 +31,7 @@ export function StoryPicture({
   ...picture
 }: StoryPlanProps & {
   belongsTo: string
-  /** Beside the switch, for the view that is open. */
+  /** Beside the switch. A view in space takes a large model long, so it is only named once the person chose it. */
   action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
@@ -50,7 +50,7 @@ export function StoryPicture({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 grow basis-40">{action?.(view)}</div>
+      <div className="min-w-0 grow basis-40">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       <ToggleGroup
         type="single"
         segmented

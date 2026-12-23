@@ -148,11 +148,29 @@ describe('a proposed change to the open model', () => {
 
   it('points out the elements unlike the others, and leaves them out with one press and back', async () => {
     draw(drawn(WALL_SCENE, 'previewed', { id: 'unlike' }), 'proposed')
-    expect(await screen.findByText(/^5 haben bisher .*Stahlbeton/)).toBeTruthy()
+    expect(await screen.findByText(/^5 weichen ab, .* bisher .*Stahlbeton/)).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Diese auslassen' }))
     expect(await screen.findByRole('button', { name: '10 Wände ändern' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dazunehmen' }))
     expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()
+  })
+
+  it('names what the elements apart had so far, also where they had several values', async () => {
+    const [first, second, ...rest] = WALL_SCENE.changes.map((row) => ({ ...row, field: 'Höhe', before: 0.2, after: 0.9 }))
+    const changes = [{ ...first, before: 2.46 }, { ...second, before: 0 }, ...rest]
+    const unlike = [first, second].map(({ guid }) => guid ?? '')
+    draw(drawn({ ...WALL_SCENE, changes, picture: { ...WALL_SCENE.picture, unlike } }, 'previewed', { id: 'several' }), 'proposed')
+    expect(await screen.findByText(/^2 weichen ab, Höhe bisher 2,46.* und 0/)).toBeTruthy()
+  })
+
+  it('brings the one line that remains back into view when a card in sight is turned down', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined)
+    draw(drawn(WALL_SCENE, 'previewed', { id: 'turned-down' }), 'proposed')
+    await screen.findByRole('button', { name: '15 Wände ändern' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwerfen' }))
+    const line = await screen.findByTestId('cad-change-closed')
+    await waitFor(() => expect(scrolled.mock.contexts.at(-1)).toBe(line))
+    scrolled.mockRestore()
   })
 
   it('has nothing to apply once every element is taken out', async () => {

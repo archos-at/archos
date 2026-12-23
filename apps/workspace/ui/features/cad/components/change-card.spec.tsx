@@ -11,6 +11,7 @@ import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { summarize } from '../lib/change-table'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
+import { withUnitsBeside } from '../lib/values'
 import { ChangeBody, ChangeDetails } from './change-body'
 import { ShownByAnswer } from './shown-by-answer'
 
@@ -82,7 +83,7 @@ describe('the card of a change', () => {
     draw(<ChangeBody change={change('previewed', { id: 'open', ...open })} />)
     const told = screen.getByTestId('cad-unrehearsed').textContent
     for (const { note, command } of UNREHEARSED_STEPS) {
-      expect(told).toContain(note)
+      expect(told).toContain(withUnitsBeside(note))
       expect(document.body.textContent).not.toContain(command)
     }
     expect(summarize(UNREHEARSED_ROWS).elements).toBe(4)

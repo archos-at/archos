@@ -9,6 +9,7 @@ import {
   ChangeBody,
   ChangeDetails,
   FiledCoverage,
+  STATE_LINE,
   commonAction,
   commonType,
   closedOf,
@@ -25,6 +26,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { UNLICENSED_MESSAGE } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { ProposalOfKind } from '../hooks/use-server-proposal'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { useStateInView } from '../hooks/use-state-in-view'
@@ -61,22 +63,23 @@ function ChangeProposal({
   const status = server.proposal?.status ?? 'proposed'
   const decided = status !== 'proposed' && status !== 'dismissed'
 
-  const card = useStateInView<HTMLDivElement>(
-    change && `${decided && change.status === 'previewed' ? 'applying' : change.status}:${change.revertedBy !== null}`
-  )
-
   const refused = server.problem ? problemOf(server.failure) : null
   useEffect(() => {
     if (refused) void reload()
   }, [refused, reload])
 
   const withdrawn = change ? closedOf(change) : null
-  const closed = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
-  if (closed && !(decided && change?.status === 'previewed'))
-    return <ClosedLine>{t(`change.${closed}`)}</ClosedLine>
-  const gone = server.problem === 'load' && refused === 'gone'
-  if (gone && (change ? change.status === 'previewed' : problem === 'gone'))
-    return <ClosedLine>{t('problems.gone')}</ClosedLine>
+  const ended = withdrawn ?? (change?.status === 'previewed' && status === 'dismissed' ? status : null)
+  const closed = ended && !(decided && change?.status === 'previewed') ? ended : null
+  const gone = server.problem === 'load' && refused === 'gone' && (change ? change.status === 'previewed' : problem === 'gone')
+  const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
+  const card = useStateInView<HTMLDivElement>(change && (closed ?? `${stage}:${change.revertedBy !== null}`))
+  if (closed || gone)
+    return (
+      <div ref={card} className={CARD_WIDTH}>
+        <ClosedLine>{t(closed ? `change.${closed}` : 'problems.gone')}</ClosedLine>
+      </div>
+    )
 
   if (change && (decided || change.status !== 'previewed')) {
     const told =
@@ -153,7 +156,7 @@ function ChangeProposal({
 }
 
 const ClosedLine = ({ children }: { children: string }): JSX.Element => (
-  <p className="text-muted-foreground text-sm" role="status" data-testid="cad-change-closed">
+  <p className={cn(STATE_LINE, 'text-muted-foreground text-sm')} role="status" data-card-state="" data-testid="cad-change-closed">
     {children}
   </p>
 )

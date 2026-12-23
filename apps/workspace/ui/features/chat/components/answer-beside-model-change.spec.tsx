@@ -65,6 +65,18 @@ describe('an answer beside a model change', () => {
   })
 })
 
+describe('the text beside a decided proposal', () => {
+  test('is said to be from before, once the person decided', () => {
+    render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[change]} messageId="m-1" />)
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+
+    act(() => useDecidedProposals.getState().record({ id: ID, status: 'applied' } as ProposedChangeView))
+    const said = screen.getByTestId('text-before-decision')
+    expect(said.compareDocumentPosition(screen.getByTestId('prose')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(said.compareDocumentPosition(screen.getByTestId('card')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+  })
+})
+
 describe('a proposal in a running answer', () => {
   test('stands from the first moment and stays while the text is still typed', async () => {
     const sentence = 'Die Karte versetzt die Wände um einen Meter. '.repeat(60)

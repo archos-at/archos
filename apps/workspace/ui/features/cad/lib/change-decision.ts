@@ -115,11 +115,13 @@ const RUNNING_NUMBER = /[\d\s._-]+/g
 const lettersOf = ({ elementId }: CadChangeRow): string => (elementId ?? '').replace(RUNNING_NUMBER, '').toUpperCase()
 
 export type UnlikeBy =
-  | { by: 'value'; field: string; value: unknown }
+  | { by: 'values'; field: string; values: readonly unknown[] }
   | { by: 'field'; field: string }
   | { by: 'thickness' }
   | { by: 'name'; example: string }
   | { by: 'unsaid' }
+
+const VALUES_NAMED = 3
 
 const usual = (values: readonly string[]): string | null => {
   const counts = new Map<string, number>()
@@ -144,9 +146,9 @@ export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: rea
     const most = usual(of(rest).map(print))
     const values = of(own).map(print)
     if (most === null || values.length < own.length / fields.size || values.includes(most)) continue
-    const [{ before }] = of(own)
-    return new Set(values).size === 1 && typeof before === 'string' && before
-      ? { by: 'value', field, value: before }
+    const told = [...new Set(of(own).map(({ before }) => before))].filter((before) => before !== '' && before != null)
+    return told.length === new Set(values).size && told.length <= VALUES_NAMED
+      ? { by: 'values', field, values: told }
       : { by: 'field', field }
   }
   if (own.every(({ section }) => section) && differs(({ section }) => String(section?.before?.thickness)))
