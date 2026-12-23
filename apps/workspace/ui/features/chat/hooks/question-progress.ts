@@ -34,4 +34,6 @@ export function keepProgress(id: string, progress: QuestionProgress | null): voi
   })
 }
 
-export const forgetProgress = (): void => useQuestionProgress.setState({ open: {} })
+export const forgetProgress = (): void => {
+  useQuestionProgress.setState({ open: {} })
+}

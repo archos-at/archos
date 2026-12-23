@@ -31,7 +31,7 @@ function composer(overrides: Partial<Input> = {}, typed = '') {
     pendingCount: 0,
     uploadFailed: false,
     isReady: () => false,
-    heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), readyToSend: false } as unknown as Input['heldForUpload'],
+    heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), fileFailed: false, readyToSend: false } as unknown as Input['heldForUpload'],
     screeningHold: null,
     setScreeningHold,
     screenChat: clean,
@@ -95,7 +95,7 @@ describe('a question asked outside the composer', () => {
 
   it('is held like a typed one while files for the chat are still read', async () => {
     const holdForUpload = vi.fn()
-    composer({ pendingCount: 1, heldForUpload: { held: null, holdForUpload, release: vi.fn(), readyToSend: false } })
+    composer({ pendingCount: 1, heldForUpload: { held: null, holdForUpload, release: vi.fn(), fileFailed: false, readyToSend: false } })
     await ask()
     expect(sendMessage).not.toHaveBeenCalled()
     expect(holdForUpload).toHaveBeenCalledWith({ text: QUESTION, mentions: [] })
