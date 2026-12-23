@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createPageRequestSchema, editPageRequestSchema } from '@/lib/pages/page-wire'
+import { arrangePageRequestSchema, createPageRequestSchema, editPageRequestSchema, pageRenditionQuerySchema } from '@/lib/pages/page-wire'
 import type { AgentOperation } from '../operation'
 
 const pageParams = z.object({
@@ -21,19 +21,61 @@ export const pageOperations = [
     load: () => import('@/app/api/documents/[id]/page/route'),
   },
   {
+    name: 'wiki-rendition-get',
+    domain: 'documents',
+    summary: 'Draw a page on sheets, as people see it, as PDF',
+    description:
+      'The page as people see it, with its icon, pictures, columns and open toggles, as a PDF: an attached resource (base64 `blob`) up to 5 MiB. ' +
+      'It shows the text as it stands now, or that of `versionId`; formulas and diagrams stand as their source. ' +
+      'To look at it yourself take document-look with the page’s file name, to read its text document-read `how: page`.',
+    method: 'GET',
+    path: '/api/documents/[id]/page/rendition',
+    params: pageParams,
+    query: pageRenditionQuerySchema,
+    binaryResponse: ['application/pdf'],
+    load: () => import('@/app/api/documents/[id]/page/rendition/route'),
+  },
+  {
     name: 'wiki-add',
     domain: 'documents',
-    summary: 'Add a new wiki page',
+    summary: 'Add a new wiki page, or take one over from Notion',
     description:
       'Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text ' +
       '(`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. ' +
-      'It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. ' +
-      'It answers the `href` other pages link it by, and what stayed behind.',
+      'A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. ' +
+      'Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. ' +
+      'It answers the `href` other pages link it by, and what stayed behind, which you tell the person.',
     method: 'POST',
     path: '/api/pages',
     shelfSelector: { in: 'body', required: true },
     body: createPageRequestSchema,
     load: () => import('@/app/api/pages/route'),
+  },
+  {
+    name: 'wiki-duplicate',
+    domain: 'documents',
+    summary: 'Duplicate a wiki page',
+    description:
+      'Makes a second page beside it, with the text it has now, in the same folder and the same parent page, named after it with „(Kopie)“. ' +
+      'Pages inside it, annotations and versions stay with the original.',
+    method: 'POST',
+    path: '/api/documents/[id]/page/duplicate',
+    params: pageParams,
+    load: () => import('@/app/api/documents/[id]/page/duplicate/route'),
+  },
+  {
+    name: 'wiki-arrange',
+    domain: 'documents',
+    summary: 'Nest a page inside another, or give it an emoji',
+    description:
+      '`parentId` nests it under a page on the same shelf, null takes it out again; not into itself or into one below it. ' +
+      '`icon` is one emoji that stands before its title wherever it is shown, null takes it off. Folder, text and links stay as they are.',
+    method: 'PATCH',
+    path: '/api/documents/[id]/page/arrangement',
+    params: pageParams,
+    body: arrangePageRequestSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/page/arrangement/route'),
   },
   {
     name: 'wiki-edit',

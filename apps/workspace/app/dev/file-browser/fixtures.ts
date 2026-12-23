@@ -76,7 +76,7 @@ export const FILES: FileItem[] = [
 ]
 
 const PLAN_OPENING: PageOpening = [
-  { kind: 'callout', tone: 'warning', blocks: [{ kind: 'text', runs: [{ text: 'Der ' }, { text: 'Fluchtweg im Hof', look: 'strong' }, { text: ' ist noch nicht freigegeben.' }] }] },
+  { kind: 'callout', tone: 'warning', icon: null, blocks: [{ kind: 'text', runs: [{ text: 'Der ' }, { text: 'Fluchtweg im Hof', look: 'strong' }, { text: ' ist noch nicht freigegeben.' }] }] },
   { kind: 'heading', level: 2, runs: [{ text: 'Phase 1' }] },
   { kind: 'item', mark: 'done', depth: 0, runs: [{ text: 'Bestand aufnehmen' }] },
   { kind: 'item', mark: 'open', depth: 0, runs: [{ text: 'Dach abdichten' }] },

@@ -32,13 +32,16 @@ export const pages = {
   },
   agentEdit: {
     title: '{productName} changed this page',
+    written: 'Written by {productName}',
     keep: 'Keep',
     undo: 'Undo',
     failed: 'That did not work. Try again.',
     undone: 'Change undone',
   },
   draft: 'Draft',
-  parent: 'Made in {title}',
+  parent: 'In {title}',
+  beside: 'Pages in “{title}”',
+  inside: { title: 'Pages in this page', create: 'New page in this one' },
   cited: { missing: 'The cited passage is no longer on this page. The text has changed since.' },
   linkedFrom: { title: 'Linked from', one: '1 page links here', other: '{count} pages link here' },
   editedBy: 'Last edited by {name}, {when}',
@@ -59,8 +62,8 @@ export const pages = {
     strike: 'Strikethrough',
     code: 'Code',
     link: 'Link',
-    linkField: 'Address of the link',
-    linkApply: 'Set link',
+    linkField: 'Search pages or paste an address',
+    linkTo: 'Link to {address}',
     linkRemove: 'Remove link',
   },
   menu: {
@@ -72,11 +75,51 @@ export const pages = {
     links: 'Pages, people and dates',
     count: '{count} found',
     empty: 'Nothing found',
+    dateExamples: 'For example: Monday, Jan 15 or yesterday',
+    you: 'You',
     searching: 'Searching',
     createNamed: 'New page “{title}”',
     groups: { text: 'Text', layout: 'Layout', links: 'From the workspace', office: 'For planning' },
   },
-  dates: { today: 'Today', tomorrow: 'Tomorrow' },
+  picker: {
+    search: 'Find a page',
+    recent: 'Recently opened',
+    newest: 'Newest pages',
+    found: 'Pages',
+    holdsIt: 'Already added',
+    noPages: 'There are no pages yet.',
+    noOtherPages: 'There is no other page here yet.',
+    nothingFound: 'No page found.',
+    failed: 'The search is not answering right now. Try again.',
+  },
+  own: {
+    moveInto: 'Move into a page',
+    moveIntoTitle: 'Which page should “{title}” go into?',
+    moveIntoHint: 'You can choose from the pages on the same shelf.',
+    movedInto: '“{title}” is now in “{parent}”',
+    takeOut: 'Take out of “{parent}”',
+    takenOut: '“{title}” is no longer in “{parent}”',
+    movedBack: '“{title}” is back where it was',
+    moveFailed: '“{title}” could not be moved. Try again.',
+    insideItself: '“{title}” cannot lie in itself, nor in a page that lies in it.',
+    undo: 'Undo',
+    duplicating: 'Duplicating “{title}”',
+    duplicated: '“{title}” is ready',
+    duplicateFailed: '“{title}” could not be duplicated. Try again.',
+    duplicateScreened: 'The office keeps files named “{title}” back, copies included.',
+    deleteFailed: '“{title}” could not be deleted. Try again.',
+    deleteHeld: '“{title}” is under a legal hold and cannot be deleted.',
+  },
+  rename: {
+    title: 'Rename page',
+    description: 'The new title appears wherever the page is named, citations included.',
+    label: 'Title',
+    failed: 'The page could not be renamed.',
+    empty: 'Enter a title.',
+    tooLong: 'This title is too long.',
+    invalidCharacters: 'A title cannot contain slashes or line breaks.',
+    nameTaken: '“{name}” already exists in this folder. Choose another title.',
+  },
   blocks: {
     paragraph: { name: 'Text', hint: 'Plain text', words: 'text paragraph plain' },
     heading1: { name: 'Heading 1', hint: 'Large section', words: 'heading title h1' },
@@ -96,9 +139,10 @@ export const pages = {
     code: { name: 'Code', hint: 'Text exactly as typed', words: 'code snippet' },
     image: { name: 'Image', hint: 'Upload a picture', words: 'image picture photo upload' },
     subpage: { name: 'Page', hint: 'A new page inside this one', words: 'page subpage new' },
+    date: { name: 'Date', hint: 'Today, tomorrow or another day', words: 'date day calendar today tomorrow' },
     file: { name: 'File or plan', hint: 'A document with its preview', words: 'file plan drawing pdf document embed' },
     link: { name: 'Link to a page', hint: 'Mention a page, person or project', words: 'link mention reference' },
-    openPoints: { name: 'Open points', hint: 'What is open in this project, always current', words: 'open points issues defects live' },
+    openPoints: { name: 'Open points', hint: 'Open in this project, always current', words: 'open points issues defects live' },
     check: { name: 'Requirement check', hint: 'Required, actual and result', words: 'check requirement compliance limit' },
     procedure: { name: 'Procedure', hint: 'Steps one after another', words: 'procedure steps process checklist' },
     metrics: { name: 'Key figures', hint: 'Numbers at a glance', words: 'metrics figures numbers areas' },
@@ -106,7 +150,7 @@ export const pages = {
     formula: { name: 'Formula', hint: 'A calculation, set properly', words: 'formula math equation' },
   },
   callout: {
-    tone: 'Kind of note',
+    tone: 'Sign of the note',
     tones: { note: 'Note', tip: 'Tip', warning: 'Warning', important: 'Important' },
   },
   toggle: { open: 'Unfold', close: 'Fold' },
@@ -119,13 +163,20 @@ export const pages = {
     deleteRow: 'Delete row',
     deleteColumn: 'Delete column',
     deleteTable: 'Delete table',
+    addRow: 'Add row',
+    addColumn: 'Add column',
     align: 'Align column',
+    width: 'Column width',
+    wider: 'Wider',
+    narrower: 'Narrower',
+    widthsAuto: 'Automatic',
     left: 'Left',
     center: 'Centred',
     right: 'Right',
   },
   source: { edit: 'Edit', done: 'Done', field: 'What this block is made from', empty: 'Nothing to show yet' },
   card: { open: 'Open {title}', gone: 'Not available to you', subpage: 'Page', file: 'File' },
+  awaited: { bring: 'Not here yet. Drop the file here or choose it.', missing: 'Not on this page yet.', choose: 'Choose file' },
   contents: { empty: 'Headings of this page appear here.' },
   openPoints: {
     title: 'Open points',
@@ -202,6 +253,59 @@ export const pages = {
   },
   image: { alt: 'Describe the picture', uploading: 'Uploading {name}', failed: '{name} could not be uploaded.', remove: 'Remove image' },
   filePicker: { title: 'Add a file or plan', search: 'Search by name or content', empty: 'Type to find a file.' },
+  icon: {
+    add: 'Add icon',
+    change: 'Change icon',
+    remove: 'Remove',
+    search: 'Search icons',
+    empty: 'No icon found',
+    failed: 'The icon could not be saved.',
+    offered:
+      '🏠 house roof home | 🏡 house garden | 🏘️ housing estate terraced houses | 🏢 office building | 🏬 store retail | 🏫 school education | ' +
+      '🏥 hospital health | 🏨 hotel | 🏭 factory industry | 🏛️ authority museum | ⛪ church | 🏚️ old building existing | ' +
+      '🏗️ construction site crane | 🚧 roadworks barrier | 👷 builder site manager | 🧱 brick facade masonry wall | 🪵 wood timber | 🪨 stone foundation concrete | ' +
+      '🪟 window | 🚪 door | 🪜 ladder stairs scaffold | 🛗 lift elevator | 🛁 bath sanitary | 🚿 shower water | ' +
+      '💡 idea light | 🔌 power electrical | 🔥 fire heating | ❄️ cold cooling winter | 🌡️ temperature building physics | 💨 ventilation wind | ' +
+      '☀️ sun solar | 🌧️ rain drainage | 🔨 tool hammer | 🔧 tool repair maintenance | 🪛 screwdriver assembly | 🧰 toolbox | ' +
+      '📐 set square plan design detail | 📏 ruler survey scale dimensions | ✏️ pencil sketch draw | 🖍️ crayon colour | 🎨 colour design material | 🖼️ picture rendering | ' +
+      '📷 photo | 🗺️ site plan plot map | 📍 place location | 🧭 compass orientation | 🌳 tree landscape | 🌿 plant green | ' +
+      '♻️ recycling sustainability | 🚗 car parking | 🚲 bicycle | ♿ accessible | 📌 important pin | ⭐ star favourite | ' +
+      '❗ attention important | ⚠️ warning risk | ❓ question open | ✅ done approval | ☑️ task list | ❌ rejected no | ' +
+      '🎯 goal target | 🚀 launch start | 🏁 finish handover | 🏆 competition prize | 🗓️ date calendar | 📅 date day | ' +
+      '⏰ deadline clock | ⏳ waiting duration | 📝 note minutes | 📋 list checklist | 📄 document page | 📑 documents tabs | ' +
+      '📁 folder | 🗂️ filing index | 📚 knowledge books handbook | 📖 book guide | 📓 notebook site diary | 📎 attachment | ' +
+      '🔗 link connection | 🔍 search check | 🔒 confidential lock | 🔑 key access | ⚖️ law standard | 📜 permit contract | ' +
+      '✍️ signature | 🖨️ print plot | 💻 computer software | 🧊 model volume | 📊 report bars | 📈 trend growth | ' +
+      '💶 cost budget euro | 🧾 invoice fee | 📦 delivery material | 🛒 purchase order | 🤝 partner agreement | 👥 team people | ' +
+      '👤 person contact | 👋 welcome new in the office | 💬 talk meeting | 📣 announcement | 📞 phone call | ✉️ letter mail | ' +
+      '☕ break coffee | 🎉 party celebration | 🏖️ holiday beach | 🎓 learning training | 🧪 experiment test | ⚙️ settings technical | ' +
+      '🧩 module puzzle | 🌍 world environment | ❤️ heart | 🔴 red | 🟡 yellow | 🟢 green | ' +
+      '🔵 blue | ' +
+      '🧯 extinguisher fire safety | 🔊 sound insulation acoustics | 🛋️ furniture interior living room | 🛏️ bedroom bed | 🍽️ kitchen dining | 🪴 indoor plant | 🌊 flood water lake | ⛰️ mountain slope terrain',
+  },
+  starters: {
+    label: 'Start with',
+    meeting: {
+      name: 'Meeting',
+      title: 'Meeting {date}',
+      text: '**Place:**\n\n**Attending:**\n\n## Topics\n\n- \n\n## Decisions\n\n- \n\n## Tasks\n\n- [ ] ',
+    },
+    visit: {
+      name: 'Site visit',
+      title: 'Site visit {date}',
+      text: '**Weather:**\n\n**Present:**\n\n## State of the works\n\n- \n\n## Findings\n\n| Place | Finding | Responsible | By |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n\n## Photos\n\n',
+    },
+    decision: {
+      name: 'Decision',
+      title: 'Decision of {date}',
+      text: '**What it is about:**\n\n## Options\n\n| Option | For | Against |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\n## Decided\n\n:::callout{tone="important"}\nStill open\n:::\n\n## Why\n\n',
+    },
+    overview: {
+      name: 'Project at a glance',
+      title: 'Project at a glance',
+      text: '**What it is about:**\n\n**Phase:**\n\n## People\n\n| Role | Name | Contact |\n| --- | --- | --- |\n| Client |  |  |\n| Structure |  |  |\n| Services |  |  |\n\n## Open\n\n::open-points\n\n## Dates\n\n- \n\n## Key documents\n\n- ',
+    },
+  },
   templates: {
     check: '| Requirement | Required | Actual | Status |\n| --- | --- | --- | --- |\n| Escape route | max. 40 m | 38 m | met |\n| Stair width | min. 1.20 m |  | open |',
     procedure: '1. First step\n2. Second step\n3. Third step',

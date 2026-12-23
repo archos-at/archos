@@ -1,4 +1,4 @@
-import type { InboxItemType } from './inbox-vocabulary'
+import { INBOX_ITEM_TYPES, type InboxItemType } from './inbox-vocabulary'
 import type { InboxItemView } from './types'
 
 /** The four places an item can be. It is always in exactly one, and `placeOf` is the only thing that says which. */
@@ -41,7 +41,7 @@ export function movesFor(item: PlacedItem): readonly InboxMove[] {
   return MOVES_FROM[placeOfItem(item)]
 }
 
-export type InboxSettledBy = 'answer' | 'completion' | 'decision' | 'remedy'
+export type InboxSettledBy = 'answer' | 'completion' | 'decision' | 'remedy' | 'finish'
 
 export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = {
   'mention.requested': 'answer',
@@ -63,6 +63,9 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'inbound_mail.cap_reached': 'remedy',
   'mail_thread.follow_expiring': 'remedy',
   'base_knowledge.new_edition': 'remedy',
+  'document.mentioned': 'finish',
 }
+
+export const ENDED_BY_READER: readonly InboxItemType[] = INBOX_ITEM_TYPES.filter((type) => INBOX_SETTLED_BY[type] === 'finish')
 
 export const SNOOZE_MAX_DAYS = 365

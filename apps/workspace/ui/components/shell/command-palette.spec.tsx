@@ -11,7 +11,7 @@ import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useLayoutStore } from '@/features/layout/store'
-import { useOfferNewPageInFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
+import { useOfferNewPageInFiles, useOfferNewPageInOwnFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -559,6 +559,10 @@ describe('CommandPalette: a new page', () => {
     useOfferNewPageInProject(page)
     return null
   }
+  function Own({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInOwnFiles(page)
+    return null
+  }
   const withPalette = (around: ReactElement | null): ReactElement => (
     <I18nProvider initialLocale="de" fixedLocale>
       {around}
@@ -609,6 +613,28 @@ describe('CommandPalette: a new page', () => {
     rerender(withPalette(<Project page={inProject} />))
     await userEvent.click(screen.getByTestId('palette-new-page'))
     expect(inProject.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes into the own files where no project is around, and into the project where one is', async () => {
+    const own = offer()
+    const inProject = offer()
+    const { rerender } = render(withPalette(<Own page={own} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(own.create).toHaveBeenCalledTimes(1)
+
+    rerender(withPalette(<><Own page={own} /><Project page={inProject} /></>))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inProject.create).toHaveBeenCalledTimes(1)
+    expect(own.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the words that were typed as its title', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    expect(screen.queryByTestId('palette-new-page-named')).not.toBeInTheDocument()
+    await userEvent.type(field(), 'Attika Haus B')
+    await userEvent.click(await screen.findByTestId('palette-new-page-named'))
+    expect(page.create).toHaveBeenCalledWith({ title: 'Attika Haus B' })
   })
 
   it('is not offered outside of a place that takes one', () => {

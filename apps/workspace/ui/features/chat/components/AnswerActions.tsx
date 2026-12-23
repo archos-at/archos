@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState, useSyncExternalStore, type FC } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
 import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
 import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
@@ -39,10 +39,16 @@ import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './Cop
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { useAnswerAsAnnotation, useWordsAnswered } from '../hooks/use-answer-as-annotation'
+import { useKeepAnswer } from '../hooks/use-keep-answer'
+import { isConversationOnServer } from '../conversation-on-server'
+import { questionOf } from '../lib/question-of'
+import { KeepAnswerButton, PickPageForAnswer } from './KeepAnswerButton'
 
 export interface AnswerActionsProps {
   content: string
   body: string
+  /** The short answer shown above the text. */
+  lead?: string
   documents: CitedDocument[]
   cards?: readonly (AnswerCard | undefined)[]
   conversationId?: string | null
@@ -81,6 +87,7 @@ function useNativeShare(): boolean {
 export const AnswerActions: FC<AnswerActionsProps> = ({
   content,
   body,
+  lead,
   documents,
   cards,
   conversationId,
@@ -169,6 +176,21 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId, words: useWordsAnswered(messageId) })
   const asAnnotationLabel =
     asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
+  const more = useRef<HTMLButtonElement>(null)
+  const keep = useKeepAnswer({
+    messageId: content.trim() ? messageId : undefined,
+    projectId,
+    answer: () => ({
+      question: messageId ? questionOf(messageId) : null,
+      lead,
+      body,
+      cards,
+      documents,
+      sourceLabels,
+      strip,
+      place: { conversationId: conversationId && isConversationOnServer(conversationId) ? conversationId : null, projectId },
+    }),
+  })
   const showPlainCopy = !withSources
   const copyLabel = copied === 'plain' ? t('answerActions.copied') : t('answerActions.copy')
   const citations = useCopyCitations(citationRefs)
@@ -180,6 +202,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     if (nativeShare) {
       moreEntries.push({ type: 'item', id: 'share', label: t('answerActions.share'), icon: Share, onSelect: () => void handleShare(), testId: 'answer-share', attr: 'answer-share' })
     }
+    if (keep.offered) moreEntries.push(...keep.entries)
     if (asAnnotation.offered) {
       moreEntries.push({ type: 'item', id: 'annotation', label: asAnnotationLabel, icon: MapPin, disabled: asAnnotation.busy, movesFocus: true, onSelect: () => void asAnnotation.open(), testId: 'answer-as-annotation', attr: 'answer-as-annotation' })
     }
@@ -274,6 +297,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
+      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} wordClassName={wordButton} />}
       {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
@@ -310,6 +334,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           entries={moreEntries}
           trigger={
             <button
+              ref={more}
               data-attr="answer-more"
               data-testid="answer-more"
               type="button"
@@ -328,6 +353,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           }
         />
       )}
+      {phone && keep.offered && <PickPageForAnswer keep={keep} nearProjectId={projectId} opener={more} />}
     </div>
   )
 }

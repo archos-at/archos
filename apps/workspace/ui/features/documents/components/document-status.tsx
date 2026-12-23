@@ -14,6 +14,7 @@ import type { Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { InFlight } from '@/lib/documents/in-flight'
 import { cn } from '@/lib/utils'
+import { isPageFile, type ListedDocument } from '../document-kind'
 import { findableDetail, inFlightLabel, retryAtLine, waitsItsTurn } from '../lib/in-flight-wording'
 import { IngestionGlyph } from './ingestion-atoms'
 
@@ -48,6 +49,11 @@ export function isCitableStatus(status: string | null | undefined): boolean {
 
 export function isFailedStatus(status: string | null | undefined): boolean {
   return documentStatusFacts(status)?.variant === 'destructive'
+}
+
+export function showsStatusBadge(file: ListedDocument & { status?: string | null }): boolean {
+  if (!file.status || isCitableStatus(file.status)) return false
+  return !isPageFile(file) || isFailedStatus(file.status) || isHeldStatus(file.status)
 }
 
 export function failedWithPreviousVersion(file: {

@@ -4,9 +4,12 @@ import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
+import { documentVersions } from '@/lib/db/schema/document-versions'
+import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
+import { isPageRow } from '@/lib/pages/page-rows'
 import { shelfFolderWhere, type DocumentShelf } from '../shelf'
-import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
+import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
@@ -30,10 +33,18 @@ export type CompleteLevelPage = (
 
 export const asRead: CompleteLevelPage = async (page) => page
 
+function lastEditOfPageOrNewestVersion(): SQL {
+  const page = sql`(SELECT ${pages.editedAt} FROM ${pages} WHERE ${pages.documentId} = ${documents.id} AND ${pages.organizationId} = ${documents.organizationId})`
+  const version = sql`(SELECT ${documentVersions.createdAt} FROM ${documentVersions} WHERE ${documentVersions.documentId} = ${documents.id} AND ${documentVersions.organizationId} = ${documents.organizationId} ORDER BY ${documentVersions.versionNumber} DESC LIMIT 1)`
+  return sql`coalesce(CASE WHEN ${isPageRow()} THEN ${page} END, ${version}, ${documents.createdAt})`
+}
+
 function levelSortKey(sort: DocumentLevelSort): SQL {
   switch (sort) {
     case 'added':
       return sql`${documents.createdAt}`
+    case 'edited':
+      return lastEditOfPageOrNewestVersion()
     case 'name':
       return sql`coalesce(${documents.displayName}, ${documents.filename}) COLLATE "natural_name"`
     case 'size':
@@ -45,6 +56,8 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
   switch (sort) {
     case 'added':
       return cursorCreatedAtColumn
+    case 'edited':
+      return sql<string>`to_char(${lastEditOfPageOrNewestVersion()} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`
     case 'name':
       return sql<string>`coalesce(${documents.displayName}, ${documents.filename})`
     case 'size':
@@ -55,6 +68,7 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
 function levelCursorBound(cursor: DocumentLevelCursor): SQL {
   switch (cursor.sort) {
     case 'added':
+    case 'edited':
       return sql`(${cursor.value}::timestamp AT TIME ZONE 'UTC')`
     case 'name':
       return sql`${cursor.value}::text`

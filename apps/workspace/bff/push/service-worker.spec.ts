@@ -174,6 +174,26 @@ describe('a page opened through the worker', () => {
   })
 })
 
+describe('a save sent while the page closes', () => {
+  it('goes past the worker, which would lose it with the page', async () => {
+    const addRoutes = vi.fn(async (_routes: { condition: { requestMethod: string }; source: string }[]) => undefined)
+    const { fire, scope } = boot()
+    await fire('install', { addRoutes })
+    const routes = addRoutes.mock.calls.flatMap(([given]) => given)
+    expect(routes.map(({ condition }) => condition.requestMethod).toSorted()).toEqual(['DELETE', 'PATCH', 'POST', 'PUT'])
+    expect(new Set(routes.map(({ source }) => source))).toEqual(new Set(['network']))
+    expect(scope.skipWaiting).toHaveBeenCalledOnce()
+  })
+
+  it('does not keep the worker from installing where the browser knows no routes or refuses them', async () => {
+    for (const event of [{}, { addRoutes: () => Promise.reject(new TypeError('unknown condition')) }]) {
+      const { fire, scope } = boot()
+      await fire('install', event)
+      expect(scope.skipWaiting).toHaveBeenCalledOnce()
+    }
+  })
+})
+
 describe('the registered worker', () => {
   it('never touches a cache, whatever it handles', async () => {
     const touched: string[] = []

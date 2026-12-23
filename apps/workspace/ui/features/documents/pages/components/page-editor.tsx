@@ -13,26 +13,32 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
+import { BringFilesContext, type BringFiles } from '../blocks/page-context'
 import type { PageWriting } from '../hooks/use-page-writing'
+import { awaitedNameAt, fillAwaited } from '../lib/awaited-file'
 import { selectedRun } from '../lib/block-selection'
 import { isFromOthers } from '../lib/edit-origin'
 import { pageClient } from '../lib/page-client'
-import { placeBlocks, type BlockHost } from '../lib/page-blocks'
+import { placeBlocks, type BlockHost, type InsertAs } from '../lib/page-blocks'
 import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
+import { followLink } from '../lib/page-links'
 import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
-import { isAtTop, writeAtStart } from '../lib/page-top'
+import { isAtTop, writeAtStart, type CaretBeside } from '../lib/page-top'
+import type { TitleRestMoves } from '../lib/title-rest'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
 import { isPicture, pictureSource, uploadBesidePage } from '../lib/page-upload'
 import { BlockActions } from './block-actions'
-import { BlockSurface } from './block-surface'
-import { CaretMenu, type InsertAs } from './caret-menu'
+import { BlockSurface, type OpenMenuAt } from './block-surface'
+import { CaretMenu } from './caret-menu'
 import { PhoneBar } from './phone-bar'
 import { CitedPassage } from './cited-passage'
 import { PageThreads } from './page-threads'
+import { PageStarters } from './page-starters'
 import { SelectionToolbar } from './selection-toolbar'
 import { TableControls } from './table-controls'
+import { TableSurface } from './table-surface'
 
 const PICTURES = 'image/png,image/jpeg,image/webp,image/gif'
 const HINTS = { page: 'placeholder', line: 'lineHint', heading: 'headingHint', toggle: 'toggleHint' } as const satisfies Record<PlaceholderKind, string>
@@ -46,8 +52,13 @@ export interface PageDiscussion {
 
 export const NO_DISCUSSION: PageDiscussion = { marks: null, markLinkBase: null, onAsk: null, cited: null }
 
+interface FilePlace {
+  readonly at?: number
+  readonly awaited?: string | null
+}
+
 export interface PageEditorHandle {
-  readonly writeAtStart: (carried: string) => void
+  readonly writeAtStart: (carried: string, caret?: CaretBeside) => void
 }
 
 export function PageEditor({
@@ -56,14 +67,18 @@ export function PageEditor({
   discussion: { marks, markLinkBase, onAsk, cited },
   openDocument,
   onReady,
+  onStart,
   onLeaveTop,
+  titleRest,
 }: {
   page: PageView
   writing: PageWriting
   discussion: PageDiscussion
   openDocument: (href: string) => void
   onReady: (handle: PageEditorHandle) => void
+  onStart: (title: string) => void
   onLeaveTop: () => void
+  titleRest: TitleRestMoves
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const [caretMenu] = useState(createTriggerMenuController)
@@ -72,7 +87,7 @@ export function PageEditor({
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const pictures = useRef<HTMLInputElement>(null)
   const pictureRange = useRef<Range | null>(null)
-  const latest = useRef({ t, writing, onLeaveTop, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
+  const latest = useRef({ t, writing, onLeaveTop, titleRest, openDocument, addFiles: (_files: File[], _place?: FilePlace): void => undefined, openBlockMenu: (): boolean => false })
 
   const [setup] = useState(() => ({
     content: pageContent(readPageSource(page.markdown)),
@@ -80,6 +95,10 @@ export function PageEditor({
       placeholder: (kind) => latest.current.t(HINTS[kind]),
       taskLabel: (text) => text.trim() || latest.current.t('blocks.taskList.name'),
       openBlockMenu: () => latest.current.openBlockMenu(),
+      titleRest: {
+        onReturned: (rest) => latest.current.titleRest.onReturned(rest),
+        onTakenAgain: (rest) => latest.current.titleRest.onTakenAgain(rest),
+      },
     }),
   }))
   const editor = useEditor({
@@ -94,11 +113,15 @@ export function PageEditor({
         if (isLeaving) latest.current.onLeaveTop()
         return isLeaving
       },
+      handleDOMEvents: { click: (view, event) => followLink(view, event, latest.current.openDocument) },
       attributes: { class: cn(PAGE_SURFACE, PAGE_GUTTER), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body'), 'data-testid': 'page-body' },
       transformPastedHTML: pastedHtml,
       clipboardTextParser: (text, $context, plain, view) => pastedText(text, $context, plain, view.state.schema) as never,
-      handlePaste: (_view, event) => takeFiles(event.clipboardData?.files),
-      handleDrop: (view, event, _slice, moved) => !moved && takeFiles(event.dataTransfer?.files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
+      handlePaste: (view, event) => takeFiles(event.clipboardData?.files, { awaited: awaitedNameAt(view.state.doc, view.state.selection.from) }),
+      handleDrop: (view, event, _slice, moved) => {
+        const over = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        return !moved && takeFiles(event.dataTransfer?.files, over ? { at: over.pos, awaited: awaitedNameAt(view.state.doc, over.inside) } : {})
+      },
     },
     onCreate: ({ editor: created }) => writing.started(created),
     onUpdate: ({ transaction }) => {
@@ -106,40 +129,46 @@ export function PageEditor({
     },
   })
 
-  const takeFiles = (files: FileList | null | undefined, at?: number): boolean => {
+  const takeFiles = (files: FileList | null | undefined, place: FilePlace): boolean => {
     const taken = Array.from(files ?? [])
     if (taken.length === 0) return false
-    latest.current.addFiles(taken, at)
+    latest.current.addFiles(taken, place)
     return true
   }
 
   const addFiles = useCallback(
-    (files: File[], at?: number) => {
+    async (files: File[], { at, awaited }: FilePlace = {}): Promise<void> => {
       if (!editor) return
-      for (const file of files) {
+      const uploads = files.map((file, order) => {
         const waiting = toast.loading(t('image.uploading', { name: file.name }))
-        void uploadBesidePage(page, file)
+        const waitsHere = order === 0 ? awaited : null
+        return uploadBesidePage(page, file)
           .then(({ id, name }) => {
             toast.dismiss(waiting)
             if (editor.isDestroyed) return
             const block: JSONContent = isPicture(file)
-              ? { type: 'image', attrs: { src: pictureSource(id), alt: null } }
+              ? { type: 'image', attrs: { src: pictureSource(id), alt: waitsHere || null } }
               : { type: 'fileCard', attrs: { href: hrefOfDocument(page, id), label: name } }
+            if (waitsHere && fillAwaited(editor, waitsHere, block)) return
             if (at !== undefined && at <= editor.state.doc.content.size) editor.chain().insertContentAt(at, block).run()
             else placeBlocks(editor, { from: editor.state.selection.to, to: editor.state.selection.to }, [block], 'after')
           })
-          .catch(() => toast.error(t('image.failed', { name: file.name }), { id: waiting }))
-      }
+          .catch(() => void toast.error(t('image.failed', { name: file.name }), { id: waiting }))
+      })
+      await Promise.all(uploads)
     },
     [editor, page, t]
   )
-  const openMenuAt = useCallback((anchor: HTMLElement) => void blockMenu.open({ anchor }), [blockMenu])
+  const bringFiles = useCallback<BringFiles>((files, awaited) => addFiles(files, { awaited }), [addFiles])
+  const openMenuAt = useCallback<OpenMenuAt>((anchor, event) => void blockMenu.open({ anchor, ...(event ? { event, reason: 'trigger-press' } : {}) }), [blockMenu])
   useEffect(() => {
     latest.current = {
       t,
       writing,
       onLeaveTop,
-      addFiles,
+      titleRest,
+      openDocument,
+      addFiles: (files, place) => void addFiles(files, place),
       openBlockMenu: () => {
         const run = editor && selectedRun(editor.state)
         const block = run ? editor.view.nodeDOM(run.from) : null
@@ -153,11 +182,11 @@ export function PageEditor({
     if (editor && editor.isEditable !== writing.mayEdit) editor.setEditable(writing.mayEdit, false)
   }, [editor, writing.mayEdit])
   useEffect(() => {
-    if (editor) onReady({ writeAtStart: (carried) => writeAtStart(editor.view, carried) })
+    if (editor) onReady({ writeAtStart: (carried, caret) => writeAtStart(editor.view, carried, caret) })
   }, [editor, onReady])
 
   const create = useCallback(
-    async (title: string, range: Range, as: 'link' | 'card') => {
+    async (title: string, range: Range, as: InsertAs) => {
       if (!editor) return
       editor.chain().focus().deleteRange(range).run()
       const at = editor.state.selection.from
@@ -198,7 +227,7 @@ export function PageEditor({
         pictureRange.current = { from: range.from, to: range.from }
         pictures.current?.click()
       },
-      pickDocument: (range, as) => {
+      pickFromList: (range, as) => {
         editor?.chain().focus().deleteRange(range).run()
         setInsertAs(as)
         queueMicrotask(() => void caretMenu.open({ trigger: '@' }))
@@ -211,11 +240,15 @@ export function PageEditor({
   return (
     <BlockSurface editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt}>
       <CitedPassage editor={editor} cited={cited} />
-      <EditorContent editor={editor} />
+      <BringFilesContext.Provider value={bringFiles}>
+        <EditorContent editor={editor} />
+      </BringFilesContext.Provider>
       {marks && <PageThreads editor={editor} marks={marks} linkBase={markLinkBase} />}
-      {!marks?.review.draft && <SelectionToolbar editor={editor} onMark={marks?.mark ?? null} onAsk={onAsk} />}
+      {!marks?.review.draft && <SelectionToolbar editor={editor} page={writing.view} onMark={marks?.mark ?? null} onAsk={onAsk} />}
       {writing.mayEdit && (
         <>
+          <PageStarters editor={editor} projectId={page.projectId} onStart={onStart} />
+          <TableSurface editor={editor} />
           <TableControls editor={editor} />
           <PhoneBar editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt} />
           <BlockActions editor={editor} menu={blockMenu} onOpenChange={setIsMenuOpen} />
@@ -236,7 +269,7 @@ export function PageEditor({
             hidden
             data-testid="page-picture-input"
             onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []))
+              void addFiles(Array.from(event.target.files ?? []))
               event.target.value = ''
             }}
           />

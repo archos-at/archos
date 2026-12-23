@@ -1,3 +1,4 @@
+import { documentTitle } from './display-name'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
 import {
   profileDisagreements,
@@ -41,7 +42,7 @@ export interface FindingsRow {
 export function toFindingsDocument(row: FindingsRow): FindingsDocument {
   return {
     id: row.id,
-    name: row.displayName ?? row.filename,
+    name: documentTitle(row),
     filename: row.filename,
     superseded: Boolean(row.revision?.supersededBy),
     tags: row.tags ?? [],

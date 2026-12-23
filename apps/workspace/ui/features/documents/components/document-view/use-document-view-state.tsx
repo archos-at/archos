@@ -58,6 +58,7 @@ import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { askInDocumentConversation } from '../../lib/ask-in-document'
 import { askAboutFile } from '../../lib/ask-about-file'
+import type { CopyTarget } from '@/lib/projects/document-copy-runs/types'
 import type { OutsideProjectShelf } from '../../lib/document-question'
 import type { DocumentScope } from '../document-actions'
 import { useModelViewController, type ModelLinkRoute, type ModelTool } from '@/features/bim/model-view'
@@ -108,6 +109,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onRevisionChanged,
     onRenamed,
     onDeleted,
+    onMoved,
+    onArranged,
     showMetadataPanel = true,
     visible = true,
     showModels = true,
@@ -229,6 +232,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   const openLinked = useOpenLinked({ besideChat: chatHosted })
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const askShelf = projectId ? null : outsideProjectShelfOf(scope)
+  const folderShelf = useMemo((): CopyTarget | null => (projectId ? { scope: 'project', projectId } : askShelf && { scope: askShelf }), [projectId, askShelf])
   const filed = Boolean(projectId) || askShelf !== null
   const canAsk = reviewEnabled && mayChat && (chatHosted || filed)
   const canAskDocument = !isHeld && mayChat && filed
@@ -460,7 +464,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
       ? new URL(reviewFilesHref(projectId, { documentId: file.id }), window.location.origin).toString()
       : null
   const { locale } = useLocale()
-  const company = useRoomCompany(review.room)
+  const company = useRoomCompany(discussion.room)
   const presenceNames = [...company.people.map((person) => person.name), ...(company.piloti ? [PRODUCT_NAME] : [])]
   const presenceSentence =
     presenceNames.length > 0
@@ -547,6 +551,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     stepBack,
     discussHint,
     file,
+    folderShelf,
     fileFacts: threadFacts ?? fileFacts,
     findSimilar,
     handleDeleted,
@@ -569,6 +574,8 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onAssigneesChanged,
     onClose,
     onLifecycleChanged,
+    onArranged,
+    onMoved,
     onOpenDocument,
     onRenamed,
     onReingested,

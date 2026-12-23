@@ -94,7 +94,7 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     slug: 'org:office_shelf:manage',
     name: 'Manage the office shelf',
     description:
-      'Upload, delete, re-ingest and retag documents in the org-wide office shelf (ADR-0024). Reads stay open to every member.',
+      'Upload, delete, re-ingest and retag files and folders in the org-wide office shelf (ADR-0024). Every member reads it and writes its pages.',
     tier: 'org',
   },
   {

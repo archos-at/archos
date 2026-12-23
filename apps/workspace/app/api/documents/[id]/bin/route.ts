@@ -8,7 +8,7 @@ export const POST = apiRoute<Params>(
   {
     authz: {
       enforcedBy:
-        'moveDocumentToBin -> binPolicyOf(shelf).assertMayBinDocument (requireFolderWrite on a project | org:office_shelf:manage | the owner through the personal shelf door)',
+        'moveDocumentToBin -> binPolicyOf(shelf).assertMayBinDocument (requireFolderWrite on a project | org:office_shelf:manage, or any member for a page | the owner through the personal shelf door)',
     },
   }
 )

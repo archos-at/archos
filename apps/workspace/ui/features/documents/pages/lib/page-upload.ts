@@ -1,4 +1,5 @@
 import { changeDocuments } from '@/lib/documents/document-changes'
+import { isPictureType } from '@/lib/pages/page-pictures'
 import type { PageView } from '@/lib/pages/page-wire'
 import { PageRequestError, retryAfterIn } from './page-client'
 
@@ -31,6 +32,6 @@ export async function uploadBesidePage(
   return { id: body.documentId, name: file.name }
 }
 
-export const isPicture = (file: File): boolean => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)
+export const isPicture = (file: File): boolean => isPictureType(file.type)
 
 export const pictureSource = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}/file`

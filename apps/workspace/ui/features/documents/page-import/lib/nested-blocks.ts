@@ -1,6 +1,6 @@
-import { calloutHead } from '@/lib/pages/callout-tone'
+import { calloutHead, calloutOpening } from '@/lib/pages/callout-tone'
 import { stretchesOf } from '@/lib/text/code-fence'
-import { CALLOUT, TOGGLE } from '../../pages/lib/page-elements'
+import { TOGGLE } from '../../pages/lib/page-elements'
 
 export const SUMMARY_MARK = '\uE000'
 
@@ -78,8 +78,8 @@ function directive(held: Holder): string {
   const body = written(held.body)
   const lines = (opening: string, text: string): string => ['', `${indent}${fence}${opening}`, text, `${indent}${fence}`, ''].join('\n')
   if (tag === 'aside') {
-    const { tone, rest } = calloutHead(body)
-    return lines(`${CALLOUT}{tone="${tone}"}`, rest.trim() === '' ? '' : `${indent}${rest.trimStart()}`)
+    const head = calloutHead(body)
+    return lines(calloutOpening(head), head.rest.trim() === '' ? '' : `${indent}${head.rest.trimStart()}`)
   }
   const summary = held.summary.map((line) => line.trim()).join(' ').trim()
   return lines(TOGGLE, `${indent}${SUMMARY_MARK} ${summary}\n\n${body}`)

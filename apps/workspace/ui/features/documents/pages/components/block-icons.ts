@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   CheckSquare,
   ChevronRight,
   CircleDot,
@@ -49,6 +50,7 @@ export const BLOCK_ICONS: Record<BlockId, LucideIcon> = {
   code: Code,
   subpage: NotebookText,
   link: Link2,
+  date: CalendarDays,
   file: FileText,
   openPoints: CircleDot,
   check: ListChecks,

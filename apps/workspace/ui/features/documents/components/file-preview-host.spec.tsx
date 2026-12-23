@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
+import { ROVING_ITEM, rovingKey } from '../hooks/use-roving-focus'
 
 const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown> }))
 const nav = vi.hoisted(() => ({ pathname: '/app/projects/p1/files' }))
@@ -392,6 +393,23 @@ describe('FilePreviewHost', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
 
       expect(useFilePreviewStore.getState().file).toBeNull()
+    })
+
+    it.each([
+      ['where the list was left', null, true],
+      ['at the file walked to with the arrows, which may lie outside what was shown', 'doc-1', false],
+    ])('gives the focus back %s', (_where, steppedTo, preventScroll) => {
+      const card = document.createElement('button')
+      card.setAttribute(ROVING_ITEM, rovingKey('file', 'doc-1'))
+      document.body.append(card)
+      const focused = vi.spyOn(card, 'focus')
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      useFilePreviewStore.setState({ steppedTo })
+      render(<FilePreviewHost />)
+      fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+      expect(focused).toHaveBeenLastCalledWith({ preventScroll })
+      card.remove()
+      useFilePreviewStore.setState({ steppedTo: null })
     })
 
     it('closes the page on Escape once nothing inside it took the key', () => {

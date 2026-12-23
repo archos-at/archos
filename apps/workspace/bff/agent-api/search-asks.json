@@ -645,6 +645,14 @@
         "Seite eines Plans als Bild"
       ]
     },
+    "document-get#page-rendition": {
+      "en": [
+        "draw a page as people see it, as PDF"
+      ],
+      "de": [
+        "Seite so zeichnen, wie man sie sieht, als PDF"
+      ]
+    },
     "document-get#preview": {
       "en": [
         "preview link for a document"
@@ -923,6 +931,17 @@
         "Dokument archivieren"
       ]
     },
+    "document-update#arrange-page": {
+      "en": [
+        "move a page into another page",
+        "nest a wiki page under another",
+        "set the emoji of a page"
+      ],
+      "de": [
+        "Seite in eine andere Seite verschieben",
+        "Emoji für eine Seite setzen"
+      ]
+    },
     "document-update#bin": {
       "en": [
         "move a document to the bin"
@@ -1072,11 +1091,24 @@
       "en": [
         "create a new page",
         "create a page",
-        "write a page with the meeting notes"
+        "write a page with the meeting notes",
+        "copy a page from Notion",
+        "take a Notion document over into the project"
       ],
       "de": [
         "neue Seite anlegen",
-        "Seite anlegen"
+        "Seite anlegen",
+        "Kopier die Seite aus Notion hier herüber",
+        "Notion-Dokument ins Projekt übernehmen"
+      ]
+    },
+    "document-upload#page-copy": {
+      "en": [
+        "duplicate a page",
+        "make a copy of a wiki page"
+      ],
+      "de": [
+        "Seite duplizieren"
       ]
     },
     "document-upload#revision": {

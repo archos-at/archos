@@ -1,14 +1,22 @@
 import 'server-only'
-import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItem } from '@/lib/db/schema/inbox'
 import { canonicalRows } from './canonical-rows'
 import { type InboxTypeScope, typeFilter } from './inbox-item-predicates'
+import { ENDED_BY_READER } from './inbox-state'
+import { storedInboxTypesOf } from './types'
 
 const ASKED_LIMIT = 200
 
-/** Still open, whatever the one who was asked did with it in their own inbox. */
-const stillOpen = () => and(eq(inboxItems.actionable, true), isNull(inboxItems.resolvedAt), isNull(inboxItems.inertAt))
+/** Still open, whatever the one who was asked did with it in their own inbox, unless that is what ends it. */
+const stillOpen = () =>
+  and(
+    eq(inboxItems.actionable, true),
+    isNull(inboxItems.resolvedAt),
+    isNull(inboxItems.inertAt),
+    or(isNull(inboxItems.archivedAt), notInArray(inboxItems.type, storedInboxTypesOf(ENDED_BY_READER))),
+  )
 
 const askedBy = (organizationId: string, askedByUserId: string) =>
   and(eq(inboxItems.organizationId, organizationId), eq(inboxItems.askedBy, askedByUserId), ne(inboxItems.recipientUserId, askedByUserId), stillOpen())

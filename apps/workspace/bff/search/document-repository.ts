@@ -7,6 +7,7 @@ import { getDb } from '@/lib/db'
 import { executeRows } from '@/lib/db/execute-rows'
 import { documentSearchFacets, type SearchFacetChange } from '@/lib/db/schema/document-search'
 import { documents } from '@/lib/db/schema/documents'
+import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -354,6 +355,7 @@ export interface DocumentSearchRow {
   matchedReading: boolean
   matchedContentKey: boolean
   similarOnly: boolean
+  pageIcon: string | null
 }
 
 export async function searchDocumentPage(
@@ -402,8 +404,10 @@ export async function searchDocumentPage(
         matchedReading: text ? sql<boolean>`coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}, false)` : sql<boolean>`false`,
         matchedContentKey: sql<boolean>`coalesce(${(text && contentKeyMatch(text)) ?? sql`false`}, false)`,
         similarOnly: text ? sql<boolean>`coalesce(${similarOnly(text)}, false)` : sql<boolean>`false`,
+        pageIcon: pages.icon,
       })
         .from(documents)
+        .leftJoin(pages, and(eq(pages.documentId, documents.id), eq(pages.organizationId, documents.organizationId)))
         .leftJoin(f, eq(f.documentId, documents.id))
         .leftJoin(projects, eq(projects.id, documents.projectId))
         .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))

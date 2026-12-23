@@ -16,7 +16,7 @@ import { FETCHED_PAGE } from './fetched-page.fixtures'
 import type { EditPageRequest } from './page-wire'
 
 const mocks = vi.hoisted(() => ({
-  files: { upload: vi.fn(), forgetFile: vi.fn(), bytes: vi.fn() },
+  files: { upload: vi.fn(), forgetFile: vi.fn(), bytes: vi.fn(), pdf: vi.fn(), picture: vi.fn() },
   declareDocuments: vi.fn(async (..._args: unknown[]) => []),
   publishToDocumentRoom: vi.fn(async (..._args: unknown[]) => undefined),
   writer: { by: 'person' } as DraftWriter,
@@ -43,6 +43,10 @@ vi.mock('@/lib/authz/projects', () => ({
     return { role: 'project-editor', closed: false, readsBecauseClosed: false }
   }),
 }))
+vi.mock('@/lib/authz/project-membership', async (original) => ({
+  ...(await original<typeof import('@/lib/authz/project-membership')>()),
+  userHoldsProjectPermission: vi.fn(async (_session: unknown, _projectId: string, userId: string) => userId === 'user_bert'),
+}))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined), recordAuditEventOrThrow: vi.fn(async () => undefined) }))
 vi.mock('@/lib/organizations/service', () => ({
@@ -59,8 +63,12 @@ vi.mock('@/lib/storage/service', () => ({
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
+vi.mock('@/i18n/server', async () => {
+  const { translatorFor } = await import('@/i18n/namespace')
+  return { getLocale: vi.fn(async () => 'de'), getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
+})
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
-vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn(async () => undefined) }))
+vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn(async () => undefined), publishToUsers: vi.fn(async () => undefined) }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -162,7 +170,9 @@ describe.skipIf(!url)('a page, against Postgres', () => {
   afterAll(async () => {
     if (!db) return
     await withPlatformAccess('test teardown', async () => {
+      await db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
+      await db.execute(sql`DELETE FROM project_folders WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
     })
     const { closeDb } = await import('@/lib/db')
@@ -180,6 +190,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await read(page.id, bert)).toMatchObject({ id: page.id, mayEdit: true })
     expect(await read(page.id, session(VIEWER))).toMatchObject({ id: page.id, mayEdit: false, editRefusal: { reason: 'no-right' } })
     expect((await create('Unbenannte Seite')).title).toBe('Unbenannte Seite 2')
+    expect((await create('Besprechung EG/OG')).title).toBe('Besprechung EG-OG')
   })
 
   it('takes a page another tool’s fetch answered over in one call, as an edit to keep or undo, and says what stayed behind', async () => {
@@ -187,7 +198,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       as(anna, () => service.createPage(anna, { kind: 'project', projectId }, { title: 'Jour fixe', markdown: FETCHED_PAGE }, REQUEST)),
     )
     expect(page).toMatchObject({ title: 'Jour fixe', standing: 'agent_edit' })
-    expect(page.markdown).toContain(':::callout{tone="tip"}\n**Zuerst lesen:** Hier steht alles.')
+    expect(page.markdown).toContain(':::callout{tone="tip" icon="💡"}\n**Zuerst lesen:** Hier steht alles.')
     expect(page.markdown).not.toContain('<callout')
     expect(leftOut).toContainEqual({ kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' })
     expect(await edit(page.id, { insert: [{ markdown: '<b>Neu</b>', position: 'end' }] })).toMatchObject({ standing: 'agent_edit' })
@@ -363,6 +374,63 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     await expect(pictured(session('user_elsewhere', OTHER_ORG), id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
+  describe('drawn on sheets', () => {
+    const drawn = (id: string, { who = anna, versionId }: { who?: AuthorizedSession; versionId?: string } = {}): Promise<string> =>
+      as(who, async () => {
+        const { renderWikiPage } = await import('./page-rendition')
+        const { strFromU8, unzipSync } = await import('fflate')
+        mocks.files.pdf.mockImplementation(async (_org: string, _name: string, sent: { body: Uint8Array }) => new Response(new Uint8Array(sent.body)))
+        const word = new Uint8Array(await (await renderWikiPage(who, id, versionId)).arrayBuffer())
+        return strFromU8(unzipSync(word)['word/document.xml'] as Uint8Array)
+      })
+
+    it('shows the text as it stands now, and that of a version when one is asked for', async () => {
+      const { id } = await create('Protokoll')
+      await save(id, 'Erste Fassung')
+      await settleAt(later())
+      await save(id, 'Zweite Fassung')
+      const [{ id: first }] = Array.from(
+        await as(anna, () => db.execute<{ id: string }>(sql`SELECT id FROM document_versions WHERE document_id = ${id}::uuid AND state = 'published'`)),
+      )
+
+      expect(await drawn(id, { who: bert })).toContain('Zweite Fassung')
+      const before = await drawn(id, { versionId: first })
+      expect(before).toContain('Erste Fassung')
+      expect(before).toContain('Protokoll')
+      expect(before).not.toContain('Zweite')
+    })
+
+    it('masks for an agent what it would mask in the text, and names only what the reader may open', async () => {
+      const other = await create('Nachtrag')
+      const { id } = await create('Bankdaten')
+      await save(id, `IBAN AT61 1904 3002 3457 3201\n\n::page[Alt]{href="${other.href}"}\n\n::page[Fremd]{href="/app/projects/p?doc=${randomUUID()}"}`)
+
+      expect(await drawn(id)).toContain('AT61 1904')
+      const forAgent = await byTheAgent(() => drawn(id))
+      expect(forAgent).not.toContain('AT61 1904')
+      expect(forAgent).toContain('Nachtrag')
+      expect(forAgent).toContain('Für Sie nicht verfügbar')
+    })
+
+    it('holds a picture the reader may open, and leaves one that cannot be drawn to its words', async () => {
+      const { NotFoundError } = await import('@/lib/api/errors')
+      const { id: shown } = await create('Foto')
+      const { id } = await create('Fotobericht')
+      await save(id, `![Attika](/api/documents/${shown}/file)\n\n![Fremd](/api/documents/${randomUUID()}/file)`)
+      mocks.files.picture.mockResolvedValue(new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 90, 0, 160, 3, 1, 0x22, 0, 2])))
+      expect(await drawn(id)).toMatch(/<wp:extent cx="1524000" cy="857250"\/>[\s\S]*Attika[\s\S]*Fremd/)
+      expect(mocks.files.picture).toHaveBeenCalledTimes(1)
+
+      mocks.files.picture.mockRejectedValue(new NotFoundError())
+      expect(await drawn(id)).not.toContain('<wp:extent')
+    })
+
+    it('does not exist for another office', async () => {
+      const { id } = await create('Intern')
+      await expect(drawn(id, { who: session('user_elsewhere', OTHER_ORG) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    })
+  })
+
   it('stays a draft while it holds what the office keeps back, says so, and settles once that is gone', async () => {
     const { id } = await create('Bankverbindung')
     expect(await save(id, 'IBAN AT61 1904 3002 3457 3201')).toMatchObject({ standing: 'typing', held: [{ kind: 'iban' }] })
@@ -384,8 +452,8 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       const href = `/app/projects/${projectId}/files?doc=${target.id}`
       await save(source.id, `Siehe [Brandschutz](${href}) und [weg](/app/office-shelf?doc=${randomUUID()})`)
 
-      expect((await read(target.id)).linkedFrom).toEqual([{ id: source.id, title: 'Schulbau', href: `/app/projects/${projectId}/files?doc=${source.id}` }])
-      expect((await read(source.id)).links).toEqual([{ id: target.id, title: 'Brandschutz', href }])
+      expect((await read(target.id)).linkedFrom).toEqual([{ id: source.id, title: 'Schulbau', href: `/app/projects/${projectId}/files?doc=${source.id}`, icon: null }])
+      expect((await read(source.id)).links).toEqual([{ id: target.id, title: 'Brandschutz', href, icon: null }])
 
       await save(source.id, 'Ohne Verweis')
       expect((await read(target.id)).linkedFrom).toEqual([])
@@ -395,9 +463,97 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       const parent = await create('Handbuch')
       const child = await create('Kapitel 1', { parentId: parent.id })
       const second = await create('Kapitel 2', { parentId: parent.id })
-      expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href })
-      expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href }) => ({ id, title, href })))
+      expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href, icon: null })
+      expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href, icon }) => ({ id, title, href, icon })))
+      expect((await read(child.id)).siblings.map(({ id }) => id)).toEqual([child.id, second.id])
+      expect(parent.siblings).toEqual([])
       expect(child).toMatchObject({ href: `/app/projects/${projectId}/files?doc=${child.id}`, children: [] })
+    })
+
+    it('gives a page an icon that shows wherever it is named, and only who may write it may change it', async () => {
+      const [book, chapter] = [await create('Leitbild'), await create('Baustelle')]
+      await as(anna, () => service.arrangePage(anna, chapter.id, { parentId: book.id }))
+      const marked = await as(anna, () => service.arrangePage(anna, chapter.id, { icon: '🏗️' }))
+      expect(marked.icon).toBe('🏗️')
+      expect((await read(book.id)).children.map(({ title, icon }) => [title, icon])).toEqual([['Baustelle', '🏗️']])
+      expect((await read(chapter.id)).parent?.icon).toBeNull()
+      const stranger = session(ANNA, OTHER_ORG)
+      await expect(as(stranger, () => service.arrangePage(stranger, chapter.id, { icon: '🚀' }))).rejects.toMatchObject({ status: 404 })
+      expect((await as(anna, () => service.arrangePage(anna, chapter.id, { icon: null }))).icon).toBeNull()
+  })
+
+  it('puts a page into another and takes it out again, and never into itself', async () => {
+      const [book, chapter, detail] = [await create('Handbuch'), await create('Kapitel'), await create('Detail')]
+      const place = (id: string, parentId: string | null, who = anna) => as(who, () => service.arrangePage(who, id, { parentId }))
+
+      expect((await place(chapter.id, book.id)).parent?.id).toBe(book.id)
+      await place(detail.id, chapter.id)
+      for (const inside of [book.id, chapter.id, detail.id]) await expect(place(book.id, inside)).rejects.toMatchObject({ status: 409, details: { reason: 'inside-itself' } })
+      expect((await read(book.id)).children.map(({ title }) => title)).toEqual(['Kapitel'])
+
+      const { pageFactsOf } = await import('./shelf-facts')
+      const listed = [book, chapter].map(({ id, filename }) => ({ id, filename, contentType: 'text/markdown' }))
+      const facts = await as(anna, () => pageFactsOf(anna, [...listed, { id: detail.id, filename: 'Schnitt.pdf', contentType: 'application/pdf' }]))
+      expect(Object.fromEntries([...facts].map(([id, { parent }]) => [id, parent]))).toEqual({ [book.id]: null, [chapter.id]: { id: book.id, title: book.title } })
+      expect(facts.size).toBe(2)
+      expect((await as(session(ANNA, OTHER_ORG), () => pageFactsOf(session(ANNA, OTHER_ORG), listed))).size).toBe(0)
+
+      expect((await place(chapter.id, null)).parent).toBeNull()
+      expect((await read(chapter.id)).children.map(({ title }) => title)).toEqual(['Detail'])
+      expect((await place(book.id, detail.id)).parent?.id).toBe(detail.id)
+    })
+  })
+
+  describe('a copy', () => {
+    const duplicate = (id: string, who = anna) => as(who, () => service.duplicatePage(who, id, REQUEST))
+
+    it('holds what was typed last, lies in the same page, and is current at once', async () => {
+      const [book, target] = [await create('Handbuch'), await create('Brandschutz')]
+      const chapter = await create('Bemusterung', { parentId: book.id })
+      const typed = `Siehe [Brandschutz](/app/projects/${projectId}/files?doc=${target.id})`
+      await save(chapter.id, typed)
+
+      const copy = await duplicate(chapter.id, bert)
+
+      expect(copy).toMatchObject({ title: 'Bemusterung (Kopie)', markdown: typed, standing: 'settled', parent: { id: book.id }, links: [{ id: target.id }] })
+      expect(copy.id).not.toBe(chapter.id)
+      expect(await read(chapter.id)).toMatchObject({ title: 'Bemusterung', markdown: typed, standing: 'typing' })
+      expect((await duplicate(chapter.id)).title).not.toBe(copy.title)
+    })
+
+    it('is what copying among files takes too: the words typed last, and none that are held back', async () => {
+      const page = await create('Raumbuch')
+      const { getAccessibleDocument } = await import('@/lib/documents/access')
+      const { newestBytesOf } = await import('./working-copy')
+      const copied = () => as(anna, async () => new TextDecoder().decode(stored.get((await newestBytesOf(await getAccessibleDocument(anna, page.id, 'read'))).fileId)))
+      await save(page.id, 'Sichtbeton im Foyer')
+      expect(await copied()).toBe('Sichtbeton im Foyer')
+      await settleAt(later())
+      await save(page.id, 'IBAN AT61 1904 3002 3457 3201')
+      expect(await copied()).toBe('Sichtbeton im Foyer')
+    })
+
+    it('stays a draft while it holds what the office keeps back', async () => {
+      const page = await create('Zahlung')
+      const { markdown } = await save(page.id, 'IBAN AT61 1904 3002 3457 3201').then(() => read(page.id))
+      expect(await duplicate(page.id)).toMatchObject({ markdown, standing: 'typing', held: [{ kind: 'iban' }] })
+    })
+
+    it('is made by the agent too, through the same operation', async () => {
+      const page = await create('Baustellenordnung', { markdown: 'Helm auf.' })
+      const copy = await byTheAgent(() => duplicate(page.id))
+      expect((await read(copy.id)).markdown).toBe((await read(page.id)).markdown)
+    })
+
+    it('is not made under a name the office holds back, though a person once released it', async () => {
+      const page = await create('Honorar Tragwerk', { screeningRelease: 'name' })
+      await expect(duplicate(page.id)).rejects.toMatchObject({ code: 'UPLOAD_SCREENED' })
+    })
+
+    it('is refused to who may only read, and to another office', async () => {
+      const page = await create('Vergabe')
+      await expect(duplicate(page.id, session(VIEWER))).rejects.toMatchObject({ status: 404 })
+      await expect(duplicate(page.id, session(ANNA, OTHER_ORG))).rejects.toMatchObject({ status: 404 })
     })
   })
 
@@ -452,6 +608,103 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       await as(anna, () => service.decidePageEdit(anna, id, { keep: false, ifMatch: edited.contentHash }, REQUEST))
       expect(await mark()).toEqual({ words: 'bis Freitag', versionId: await publishedVersionOf(id) })
     })
+  })
+
+  describe('in the office library, for a colleague who does not manage it', () => {
+    const LIBRARY = { kind: 'office_shelf' } as const
+    const inLibrary = (title: string, more: { folderId?: string; markdown?: string } = {}, who = anna) =>
+      as(who, async () => (await service.createPage(who, LIBRARY, { title, ...more }, REQUEST)).page)
+    const move = async (documentId: string, folderId: string | null, who = bert) =>
+      as(who, async () => (await import('@/lib/documents/move-to-folder')).moveDocumentToFolder({ documentId, folderId }, who))
+    const folder = async (name: string): Promise<string> => {
+      const [row] = Array.from(
+        await as(anna, () =>
+          db.execute<{ id: string }>(
+            sql`INSERT INTO project_folders (organization_id, scope, name, path) VALUES (${ORG}, 'office_shelf', ${name}, ${name}) RETURNING id`,
+          ),
+        ),
+      )
+      return row.id
+    }
+
+    it('is written, moved, put in the bin and brought back by everyone in the office', async () => {
+      const page = await inLibrary('Bürohandbuch', { markdown: 'Wir gießen Freitags.' })
+      expect(await read(page.id, bert)).toMatchObject({ mayEdit: true })
+      await save(page.id, 'Wir gießen Montags.', bert)
+      expect((await read(page.id)).markdown).toBe('Wir gießen Montags.')
+
+      const place = await folder('Organisation')
+      expect(await move(page.id, place)).toMatchObject({ ok: true })
+      const bin = await import('@/lib/projects/document-bin')
+      await as(bert, () => bin.moveDocumentToBin(bert, page.id))
+      await expect(read(page.id)).rejects.toMatchObject({ status: 404 })
+      expect(await as(bert, () => bin.restoreDocumentFromBin(bert, page.id))).toMatchObject({ folderId: place })
+      expect(await read(page.id)).toMatchObject({ title: 'Bürohandbuch' })
+    })
+
+    it('is written by the agent too, as an edit to keep or undo', async () => {
+      const page = await inLibrary('Urlaub', { markdown: 'Eintragen.' })
+      expect(await append(page.id, 'Rechtzeitig.')).toMatchObject({ standing: 'agent_edit' })
+      expect(await byTheAgent(() => inLibrary('Protokollvorlage', { markdown: 'Ort, Datum' }))).toMatchObject({ standing: 'agent_edit' })
+    })
+
+    it('stays out of the norms, which who manages them keeps', async () => {
+      const { STANDARDS_FOLDER_NAME } = await import('@/lib/office-shelf/standards-folder')
+      const norms = await folder(STANDARDS_FOLDER_NAME)
+      await expect(inLibrary('Eigene Norm', { folderId: norms })).rejects.toMatchObject({ status: 403 })
+      const page = await inLibrary('Kein Regelwerk')
+      await expect(move(page.id, norms)).rejects.toMatchObject({ status: 403 })
+    })
+
+    it('opens no file of the library', async () => {
+      const [plan] = Array.from(
+        await as(anna, () =>
+          db.execute<{ id: string }>(
+            sql`INSERT INTO documents (organization_id, scope, collection_name, filename, content_type, authored_by, created_by, status) VALUES (${ORG}, 'office_shelf', 'coll', 'Preisliste.pdf', 'application/pdf', 'user', ${ANNA}, 'completed') RETURNING id`,
+          ),
+        ),
+      )
+      await expect(move(plan.id, null)).rejects.toMatchObject({ status: 403 })
+      const bin = await import('@/lib/projects/document-bin')
+      await expect(as(bert, () => bin.moveDocumentToBin(bert, plan.id))).rejects.toMatchObject({ status: 403 })
+    })
+
+    it('does not exist for another office', async () => {
+      const page = await inLibrary('Intern')
+      await expect(read(page.id, session(BERT, OTHER_ORG))).rejects.toMatchObject({ status: 404 })
+    })
+  })
+
+  describe('on one’s own shelf', () => {
+    const own = (title: string, who = anna) =>
+      as(who, async () => (await service.createPage(who, { kind: 'personal', userId: who.userId }, { title, markdown: 'Nur für mich.' }, REQUEST)).page)
+
+    it('is written by its owner and by the agent working for them, and found by nobody else', async () => {
+      const page = await own('Notizen')
+      await save(page.id, 'Noch mehr.')
+      expect(await append(page.id, 'Vom Agenten.')).toMatchObject({ standing: 'agent_edit' })
+      expect(await byTheAgent(() => own('Vom Agenten'))).toMatchObject({ standing: 'agent_edit' })
+      await expect(read(page.id, bert)).rejects.toMatchObject({ status: 404 })
+      await expect(as(bert, () => service.savePage(bert, page.id, { markdown: 'x', ifMatch: page.contentHash }))).rejects.toMatchObject({ status: 404 })
+    })
+  })
+
+  it('puts a line that names somebody into their inbox once it settles, and only there', async () => {
+    const { id } = await create('Türen')
+    await save(id, 'Lift prüft :person[Bert]{user="user_bert"}, nicht :person[Vera]{user="user_viewer"}.\n')
+    await settleAt(later())
+    await save(id, 'Lift prüft :person[Bert]{user="user_bert"} bis Freitag.\n')
+    await settleAt(later())
+    const items = Array.from(
+      await as(anna, () =>
+        db.execute<{ recipient_user_id: string; actor_user_id: string; count: number; payload: { subject: string; excerpt: string } }>(
+          sql`SELECT recipient_user_id, actor_user_id, count, payload FROM inbox_items WHERE type = 'document.mentioned' AND resource_id = ${id}`,
+        ),
+      ),
+    )
+    expect(items).toMatchObject([
+      { recipient_user_id: BERT, actor_user_id: ANNA, count: 1, payload: { subject: 'Türen', excerpt: 'Lift prüft @Bert, nicht @Vera.' } },
+    ])
   })
 
   it('does not exist for another office', async () => {

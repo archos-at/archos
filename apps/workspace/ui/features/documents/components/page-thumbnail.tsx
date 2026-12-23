@@ -51,5 +51,5 @@ export function PageThumbnail({ file, visible, footed }: { file: FileItem; visib
     return <DocumentKindThumbnail kind="page" variant="fill" failed={shown.state === 'failed'} failedLabel={t('thumbnail.unavailable')} />
   }
   const opening: PageOpening = shown.opening.length > 0 ? shown.opening : [{ kind: 'text', runs: [{ text: t('thumbnail.emptyPage') }] }]
-  return <PageMiniature opening={opening} footed={footed} />
+  return <PageMiniature opening={opening} icon={file.pageFacts?.icon ?? null} footed={footed} />
 }

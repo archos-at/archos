@@ -3,6 +3,7 @@ import type { AlignType, BlockContent, Paragraph, PhrasingContent, RootContent, 
 import type { ContainerDirective, LeafDirective } from 'mdast-util-directive'
 import { CALLOUT, COLUMN, COLUMNS, CONTENTS, FILE_CARD, OPEN_POINTS, PAGE_CARD, PERSON, TOGGLE } from './page-elements'
 import { EMPTY_LINE } from './markdown-to-blocks'
+import { sharesOf } from './table-widths'
 
 const childrenOf = (node: JSONContent): JSONContent[] => node.content ?? []
 const attr = (node: JSONContent, name: string): string => String(node.attrs?.[name] ?? '')
@@ -173,7 +174,7 @@ function list(node: JSONContent): RootContent {
   }
 }
 
-const EMPTY_CELL: JSONContent = {}
+const emptyCell = (width?: number): JSONContent => (width ? { attrs: { colwidth: [width] } } : {})
 const spanOf = (cell: JSONContent, attribute: 'colspan' | 'rowspan'): number => Math.max(1, Number(cell.attrs?.[attribute] ?? 1))
 
 function withoutSpans(node: JSONContent): JSONContent[][] {
@@ -183,11 +184,11 @@ function withoutSpans(node: JSONContent): JSONContent[][] {
       let left = 0
       while (laid[top][left]) left += 1
       const covered = laid.slice(top, top + spanOf(cell, 'rowspan'))
-      for (const cells of covered) for (let column = 0; column < spanOf(cell, 'colspan'); column += 1) cells[left + column] = EMPTY_CELL
+      for (const cells of covered) for (let column = 0; column < spanOf(cell, 'colspan'); column += 1) cells[left + column] = emptyCell(cell.attrs?.colwidth?.[column])
       laid[top][left] = cell
     }
   }
-  return laid.map((cells) => Array.from(cells, (cell) => cell ?? EMPTY_CELL))
+  return laid.map((cells) => Array.from(cells, (cell) => cell ?? emptyCell()))
 }
 
 function table(node: JSONContent): RootContent {
@@ -202,7 +203,8 @@ function table(node: JSONContent): RootContent {
       })),
     })
   )
-  return { type: 'table', align, children }
+  const widths = sharesOf(align.map((_, column) => rows.map((cells) => cells[column]?.attrs?.colwidth?.[0]).find(Boolean)))
+  return { type: 'table', align, children, ...(widths ? { data: { widths } } : {}) }
 }
 
 export function blockToMdast(node: JSONContent): RootContent {
@@ -224,10 +226,10 @@ export function blockToMdast(node: JSONContent): RootContent {
     case 'image':
       return line([{ type: 'image', url: attr(node, 'src'), alt: attr(node, 'alt') || null, title: attr(node, 'title') || null }])
     case 'callout':
-      return container(CALLOUT, inside(childrenOf(node)), { tone: attr(node, 'tone') })
+      return container(CALLOUT, inside(childrenOf(node)), { tone: attr(node, 'tone'), ...(node.attrs?.icon ? { icon: attr(node, 'icon') } : {}) })
     case 'toggle': {
       const [summary, ...body] = childrenOf(node)
-      return container(TOGGLE, [...directiveLabel(summary ? inline(summary) : []), ...inside(body)])
+      return container(TOGGLE, [...directiveLabel(summary ? inline(summary) : []), ...inside(body)], node.attrs?.level ? { level: attr(node, 'level') } : {})
     }
     case 'columns':
       return container(COLUMNS, childrenOf(node).map((column) => container(COLUMN, inside(childrenOf(column)))))
@@ -239,7 +241,7 @@ export function blockToMdast(node: JSONContent): RootContent {
     case 'pageCard':
       return leaf(PAGE_CARD, attr(node, 'label'), { href: attr(node, 'href') })
     case 'fileCard':
-      return leaf(FILE_CARD, attr(node, 'label'), { href: attr(node, 'href') })
+      return leaf(FILE_CARD, attr(node, 'label'), attr(node, 'href') ? { href: attr(node, 'href') } : {})
     case 'contents':
       return leaf(CONTENTS, '')
     case 'openPoints':

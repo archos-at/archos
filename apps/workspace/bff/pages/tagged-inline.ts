@@ -33,6 +33,13 @@ function marked(mark: string, inner: string, { before, next }: InlineSurrounding
   return `${lead}${front}${mark}${kept}${mark}${behind}${trail}`
 }
 
+/** Code is taken word for word, so the ticks around it are more than any within. */
+function listing(words: string): string {
+  const ticks = '`'.repeat(1 + Math.max(0, ...Array.from(words.matchAll(/`+/g), ([run]) => run.length)))
+  const gap = /^`|`$|^ .* $/.test(words) && words.trim() !== '' ? ' ' : ''
+  return `${ticks}${gap}${words}${gap}${ticks}`
+}
+
 const isWeb = (address: string): boolean => /^https?:\/\//i.test(address)
 
 const linkTarget = (address: string): string => address.replace(/[\s()<>\\]/g, (char) => encodeURIComponent(char).replace('(', '%28').replace(')', '%29'))
@@ -52,23 +59,28 @@ function nameIn(source: string): string {
   return new URLSearchParams(query).get('name') ?? decodeURIComponent(path.slice(path.lastIndexOf('/') + 1).replace(/%(?![0-9a-f]{2})/gi, '%25'))
 }
 
-const PLACES: Readonly<Record<string, LeftOut['kind']>> = { page: 'page', folder: 'folder', database: 'database' }
+export const isFileLeftBehind = ({ tag, attributes: { source = '' } }: TaggedNode): boolean => !(tag in PLACES) && source !== '' && !isWeb(source)
 
-function placeOrFile({ tag, attributes }: TaggedNode, label: string, leftOut: LeftOut[]): string {
+export const nameOfFile = ({ attributes: { source = '' } }: TaggedNode, inner: string): string => oneLine(inner) || nameIn(source)
+
+const PLACES: Readonly<Record<string, LeftOut['kind']>> = { page: 'page', folder: 'folder', database: 'database' }
+const MENTIONED: Readonly<Record<string, LeftOut['kind']>> = { collection: 'database', view: 'database', user: 'person', agent: 'person' }
+
+function placeOrFile(node: TaggedNode, label: string, leftOut: LeftOut[]): string {
+  const { tag, attributes } = node
   const { source = '', url = '' } = attributes
   const address = isWeb(source) ? source : url
   const place = PLACES[tag]
   if (place) leftOut.push({ kind: place, name: label, source: url })
-  else if (source !== '' && !isWeb(source)) leftOut.push({ kind: 'file', name: label || nameIn(source), source })
+  else if (isFileLeftBehind(node)) leftOut.push({ kind: 'file', name: nameOfFile(node, label), source })
   else if (tag === 'custom-block') leftOut.push({ kind: 'embed', name: label, source: url })
   if (isWeb(address)) return link(label || hostOf(address), address)
   return label || nameIn(source)
 }
 
 function mention({ attributes: { url = '' } }: TaggedNode, label: string, leftOut: LeftOut[]): string {
-  if (isWeb(url)) return link(label || hostOf(url), url)
-  if (label === '' && url !== '') leftOut.push({ kind: 'person', name: '', source: url })
-  return label
+  if (label === '' && url !== '') leftOut.push({ kind: MENTIONED[url.split(':', 1)[0] ?? ''] ?? 'page', name: '', source: url })
+  return isWeb(url) ? link(label || hostOf(url), url) : label
 }
 
 function dateWords({ attributes: { start = '', end = '', 'start-time': from = '', 'end-time': to = '' } }: TaggedNode): string {
@@ -92,6 +104,8 @@ export function writeInline(node: TaggedNode, inner: string, around: InlineSurro
   switch (node.tag) {
     case 'br':
       return lineBreak(around)
+    case 'code':
+      return listing(inner)
     case 'date':
       return dateWords(node)
     case 'mention':

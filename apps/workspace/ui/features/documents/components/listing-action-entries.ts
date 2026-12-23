@@ -14,6 +14,7 @@ export interface ListingActionLabels {
   sortSize: string
   sortType: string
   sortAdded: string
+  sortEdited: string
 }
 
 export interface ListingActionEntriesInput {
@@ -29,12 +30,13 @@ export interface ListingActionEntriesInput {
   onSortChange?: (sort: FileSort) => void
 }
 
-const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded' | 'sortType'> }[] = [
+const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded' | 'sortEdited' | 'sortType'> }[] = [
+  { key: 'edited', labelKey: 'sortEdited' },
+  { key: 'added', labelKey: 'sortAdded' },
   { key: 'name', labelKey: 'sortName' },
   { key: 'type', labelKey: 'sortType' },
   { key: 'status', labelKey: 'sortStatus' },
   { key: 'size', labelKey: 'sortSize' },
-  { key: 'added', labelKey: 'sortAdded' },
 ]
 
 export function listingActionEntries({

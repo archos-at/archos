@@ -1,6 +1,7 @@
 import { getSchema } from '@tiptap/core'
 import { Node as PageNode } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
+import { isDelimiterRow } from '@/lib/text/markdown-table'
 import { PageText, pageContent, readPageSource } from './page-source'
 import { PAGE_SCHEMA } from './page-schema'
 
@@ -28,13 +29,17 @@ const CASES: Record<string, string> = {
   'an empty line kept': 'Oben\n\n\u00a0\n\nUnten',
   lists: '- eins\n- zwei\n  - innen\n\n1. erst\n2. dann',
   'to-dos': '- [ ] offen\n- [x] fertig\n  - [ ] darunter',
+  'a box written out': '- \\[ ]',
   'a quote': '> Zitat\n>\n> zweiter Absatz',
   'a table': '| Bauteil | U-Wert |\n| - | -: |\n| Dach | 0,15 |\n| Wand | 0,20 |',
   code: '```ts title="a"\nconst a = 1\n```',
   'a line': 'a\n\n---\n\nb',
   'an image': '![Ansicht](/api/documents/x/image "Süd")',
+  'a callout with its own emoji': ':::callout{tone="note" icon="📌"}\nAblage\n:::',
   'a callout': ':::callout{tone="warning"}\nFrist **beachten**\n\n- eins\n:::',
   'a toggle': ':::details[Mehr dazu]\nInhalt\n\n- eins\n:::',
+  'a heading that folds away': ':::details[Dach]{level="2"}\nInhalt\n:::',
+  'the place of a file still missing': '::file[Grundriss \\[EG\\].pdf]',
   columns: '::::columns\n:::column\nlinks\n:::\n\n:::column\nrechts\n:::\n::::',
   'a check': ':::check[Fluchtweg]\n| Anforderung | Soll | Ist | Status |\n| - | - | - | - |\n| Länge | max. 40 m | 38 m | erfüllt |\n:::',
   'page and file cards': `::page[Brandschutz]{href="${HREF}"}\n\n::file[Plan EG.pdf]{href="${HREF}"}`,
@@ -68,6 +73,29 @@ describe('a page as blocks', () => {
   it.each(KEPT)('leaves %j as it is while nobody edits it', (markdown) => {
     const { page, text } = open(markdown)
     expect(text.write(page)).toBe(markdown === '' || markdown.trim() === '' ? '\n' : markdown.endsWith('\n') ? markdown : `${markdown}\n`)
+  })
+
+  it.each([
+    ['one after the other', '- eins\n- [ ] offen\n- [x] fertig\n- zwei\n', ['bulletList', 'taskList', 'bulletList']],
+    ['with a line between them', '- eins\n\n- [ ] offen\n', ['bulletList', 'taskList']],
+  ])('has a list of points and a list of tasks where both follow each other, %s', (_name, markdown, lists) => {
+    const { page, text } = open(markdown)
+    expect(page.children.map((node) => node.type.name)).toEqual(lists)
+    expect(text.write(page)).toBe(markdown)
+    expect(open(rewritten(markdown)).page.eq(page)).toBe(true)
+  })
+
+  it('has them apart inside a point and inside a frame too', () => {
+    const markdown = '- eins\n  - innen\n  - [ ] offen\n\n:::details[Mehr]\n- a\n- [x] b\n:::\n'
+    const types = (node: PageNode): string[] => [node.type.name, ...node.children.flatMap(types)]
+    expect(types(open(markdown).page).filter((type) => type === 'taskList' || type === 'source')).toEqual(['taskList', 'taskList'])
+    expect(open(rewritten(markdown)).page.eq(open(markdown).page)).toBe(true)
+  })
+
+  it('reads a box without words as a task', () => {
+    const { page } = open('- [ ] \n- [x]\n- [ ] Statik\n')
+    expect(page.firstChild?.type.name).toBe('taskList')
+    expect(page.firstChild?.children.map((item) => [item.attrs.checked, item.textContent])).toEqual([[false, ''], [true, ''], [false, 'Statik']])
   })
 
   it('rewrites only the block that changed', () => {
@@ -108,6 +136,61 @@ describe('a table', () => {
       content: [{ type: 'table', content: [row(cell('Bauteil', { colspan: 2 }), cell('U-Wert')), row(cell('Dach', { rowspan: 2 }), cell('innen'), cell('0,15')), row(cell('außen'), cell('0,11'))] }],
     })
     expect(new PageText().write(page).trimEnd().replace(/ +/g, ' ')).toBe('| Bauteil | | U-Wert |\n| - | - | - |\n| Dach | innen | 0,15 |\n| | außen | 0,11 |')
+  })
+})
+
+describe('the column widths of a table', () => {
+  const lines = (...lengths: number[]): string => `| ${lengths.map((length) => '-'.repeat(length)).join(' | ')} |`
+  const widthsIn = (markdown: string): unknown[] => {
+    const widths: unknown[] = []
+    open(markdown).page.descendants(({ type, attrs }) => {
+      if (type.name === 'tableHeader' || type.name === 'tableCell') widths.push(attrs.colwidth)
+    })
+    return widths
+  }
+  const WIDE = `| Bauteil | U-Wert |\n${lines(70, 30)}\n| Dach | 0,15 |`
+
+  it.each([
+    ['on its own', WIDE],
+    ['with aligned columns', `| a | b | c |\n| :${'-'.repeat(48)}: | ${'-'.repeat(29)}: | :${'-'.repeat(19)} |\n| 1 | 2 | 3 |`],
+    ['in a callout', `:::callout{tone="tip"}\n${WIDE}\n:::`],
+    ['in a quote', `> ${WIDE.replaceAll('\n', '\n> ')}`],
+    ['in a list', `- Punkt\n  ${WIDE.replaceAll('\n', '\n  ')}`],
+  ])('come back the way they were saved: %s', (_name, markdown) => {
+    expect(rewritten(markdown).trimEnd()).toBe(markdown)
+    expect(widthsIn(markdown)).not.toContain(null)
+  })
+
+  it('stand in a row every other reader takes for the line under the header', () => {
+    expect(isDelimiterRow(lines(70, 30))).toBe(true)
+    expect(open(WIDE).page.textContent).toBe('BauteilU-WertDach0,15')
+  })
+
+  it.each([
+    ['short marks', lines(3, 3)],
+    ['marks as long as the words', lines(7, 6)],
+    ['one column', lines(100)],
+    ['marks without spaces', `|${'-'.repeat(50)}|${'-'.repeat(50)}|`],
+    ['a column too narrow to hold', lines(98, 2)],
+  ])('are not read out of %s', (_name, row) => {
+    const columns = row.split('|').length - 2
+    const header = `|${' a |'.repeat(columns)}`
+    expect(new Set(widthsIn(`${header}\n${row}\n${header}`))).toEqual(new Set([null]))
+  })
+
+  it('stay under their own columns when cells are joined', () => {
+    const page = schema.nodeFromJSON({
+      type: 'doc',
+      content: [
+        {
+          type: 'table',
+          content: [
+            { type: 'tableRow', content: [{ type: 'tableHeader', attrs: { colspan: 2, colwidth: [100, 300] }, content: [{ type: 'paragraph' }] }, { type: 'tableHeader', attrs: { colwidth: [100] }, content: [{ type: 'paragraph' }] }] },
+          ],
+        },
+      ],
+    })
+    expect(new PageText().write(page)).toContain(lines(20, 60, 20))
   })
 })
 

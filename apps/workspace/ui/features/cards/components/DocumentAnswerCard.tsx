@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { searchHref, withSearchOrigin } from '@/features/search/lib/search-hrefs'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { SearchScopeQuery } from '@/lib/search/search-wire'
 import { FileCard } from '@/features/documents/components/file-card'
 import { FileGrid, FileCardSkeleton } from '@/features/documents/components/file-grid'
@@ -104,7 +105,7 @@ export const DocumentAnswerCard: FC<DocumentAnswerCardProps> = ({ title, query: 
                   source={entry.docSource}
                   sourceLabel={entry.docSource ? t(`documentAnswer.source.${entry.docSource}`) : undefined}
                   hideFooter
-                  ariaLabel={t('documentAnswer.openAria', { label: file.filename })}
+                  ariaLabel={t('documentAnswer.openAria', { label: documentTitle(file) })}
                 />
               ) : (
                 <UnresolvedCard key={entry.key} entry={entry} projectId={projectId} />

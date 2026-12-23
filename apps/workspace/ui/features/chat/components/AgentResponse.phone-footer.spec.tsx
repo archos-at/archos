@@ -66,6 +66,7 @@ describe('the answer footer on a phone', () => {
     render(answer)
     await user.click(screen.getByTestId('answer-more'))
     expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Add to a page …',
       'Answer details',
     ])
     await user.click(screen.getByTestId('answer-details-open'))

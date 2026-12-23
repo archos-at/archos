@@ -13,8 +13,14 @@ const typesIn = (content: JSONContent): string[] => [content.type ?? '', ...(con
 describe('the block syntax an agent is taught', () => {
   it('reads as one real block after the other, none of them kept as raw source', () => {
     const blocks = blocksOf(own.join('\n'))
-    expect(blocks.map(({ type }) => type)).toEqual(['callout', 'toggle', 'columns', 'pageCard', 'fileCard', 'contents', 'openPoints', 'paragraph'])
+    expect(blocks.map(({ type }) => type)).toEqual(['callout', 'toggle', 'columns', 'pageCard', 'fileCard', 'fileCard', 'contents', 'openPoints', 'paragraph'])
     expect(blocks.flatMap(typesIn)).not.toContain('source')
+  })
+
+  it('knows a heading that folds away, and a file still missing from one that is here', () => {
+    const blocks = blocksOf(own.join('\n'))
+    expect(blocks.find(({ type }) => type === 'toggle')?.attrs).toEqual({ level: 2 })
+    expect(blocks.filter(({ type }) => type === 'fileCard').map(({ attrs }) => attrs?.href)).toEqual([HREF, ''])
   })
 
   it('names a page and a colleague within a line', () => {
@@ -26,7 +32,8 @@ describe('the block syntax an agent is taught', () => {
   it('names every tone, and as many columns as a page takes', () => {
     expect(PAGE_BLOCK_SYNTAX).toContain(`tone="${CALLOUT_TONES.join('|')}"`)
     expect(PAGE_BLOCK_SYNTAX).toContain(`2 to ${MAX_COLUMNS} of these`)
-    for (const tone of CALLOUT_TONES) expect(blocksOf(`:::callout{tone="${tone}"}\ntext\n:::`)[0]?.attrs).toEqual({ tone })
+    for (const tone of CALLOUT_TONES) expect(blocksOf(`:::callout{tone="${tone}"}\ntext\n:::`)[0]?.attrs).toEqual({ tone, icon: null })
+    expect(blocksOf(own.join('\n'))[0]?.attrs).toMatchObject({ icon: '📌' })
   })
 
   const ORDINARY: Record<string, readonly [markdown: string, type: string]> = {
@@ -42,6 +49,12 @@ describe('the block syntax an agent is taught', () => {
   it.each(Object.entries(ORDINARY))('promises %s, which a page has a block for', (named, [markdown, type]) => {
     expect(ordinary).toContain(named)
     expect(blocksOf(markdown).map((block) => block.type)).toEqual([type])
+  })
+
+  it('says how a table sets its column widths', () => {
+    expect(ordinary).toContain('100 characters long together, their lengths are its column widths')
+    const [table] = blocksOf(`| a | b |\n| ${'-'.repeat(70)} | ${'-'.repeat(29)}: |\n| 1 | 2 |`)
+    expect(table?.content?.[0]?.content?.map(({ attrs }) => attrs?.colwidth)).toEqual([[70], [30]])
   })
 
   it('promises formulas in a line and diagrams, which a page draws from their source', () => {

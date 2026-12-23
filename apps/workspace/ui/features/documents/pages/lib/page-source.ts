@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { PAGE_LIMITS, normalizeDirectiveFences } from '@/lib/text/directive-fences'
 import { blockToMdast, isEmptyParagraph } from './blocks-to-markdown'
-import { blockOrSource, readingOf } from './markdown-to-blocks'
+import { blockOrSource, eachListApart, readingOf } from './markdown-to-blocks'
 import { parseMarkdown, writeMarkdown } from './page-syntax'
 
 export interface SourceBlock {
@@ -21,7 +21,7 @@ export function readPageSource(markdown: string): PageSource {
   const source = normalizeDirectiveFences(markdown, PAGE_LIMITS)
   const tree = parseMarkdown(source)
   const reading = readingOf(source, tree)
-  const spans = tree.children.map((node) => {
+  const spans = eachListApart(tree.children).map((node) => {
     const start = node.position?.start.offset ?? 0
     const lineStart = source.lastIndexOf('\n', start - 1) + 1
     return { node, start: source.slice(lineStart, start).trim() === '' ? lineStart : start, end: node.position?.end.offset ?? source.length }
@@ -74,7 +74,8 @@ export class PageText {
       const text = this.textOf(node)
       const previous = texts[texts.length - 1]
       const marker = listMarkerOf(text)
-      const joins = previous !== undefined && marker !== undefined && isList(node) && marker === listMarkerOf(previous)
+      const stoodSo = previous !== undefined && this.gaps.has(previous + PAIR + text)
+      const joins = previous !== undefined && !stoodSo && marker !== undefined && isList(node) && marker === listMarkerOf(previous)
       texts.push(joins ? writeMarkdown(blockToMdast(node.toJSON() as JSONContent), 'second') : text)
     }
     return texts

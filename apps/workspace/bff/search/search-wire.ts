@@ -210,6 +210,7 @@ export interface DocumentHit {
   author: string | null
   matchedOn: Array<'name' | 'reading' | 'content' | 'meaning'>
   passage: SearchPassage | null
+  pageIcon?: string
 }
 
 export interface AnnotationHit {

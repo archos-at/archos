@@ -38,15 +38,15 @@ describe('blocksOfExport', () => {
   })
 
   it.each([
-    ['💡 Zuerst lesen', 'tip', 'Zuerst lesen'],
-    ['⚠️\n\nAchtung', 'warning', 'Achtung'],
-    ['❗ Frist', 'important', 'Frist'],
-    ['📐 Maße prüfen', 'note', '📐 Maße prüfen'],
-    ['<img src="https://www.notion.so/icons/warning_red.svg" alt="warning" width="40px" />\n\nNicht betreten', 'warning', 'Nicht betreten'],
-  ])('makes a callout of %j', (body, tone, words) => {
+    ['💡 Zuerst lesen', 'tip', '💡', 'Zuerst lesen'],
+    ['⚠️\n\nAchtung', 'warning', '⚠️', 'Achtung'],
+    ['❗ Frist', 'important', '❗', 'Frist'],
+    ['📐 Maße prüfen', 'note', '📐', 'Maße prüfen'],
+    ['<img src="https://www.notion.so/icons/warning_red.svg" alt="warning" width="40px" />\n\nNicht betreten', 'warning', null, 'Nicht betreten'],
+  ])('makes a callout of %j', (body, tone, icon, words) => {
     const [callout, ...rest] = contentOf(importedText(`<aside>\n${body}\n\n</aside>`))
     expect(rest).toEqual([])
-    expect(callout).toMatchObject({ type: 'callout', attrs: { tone }, content: [{ type: 'paragraph', content: [{ text: words }] }] })
+    expect(callout).toMatchObject({ type: 'callout', attrs: { tone, icon }, content: [{ type: 'paragraph', content: [{ text: words }] }] })
   })
 
   it('keeps a callout in a toggle in a callout nested', () => {

@@ -68,7 +68,7 @@ vi.mock('./operation-targets-repository', () => ({
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleTo: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./conversation-audience', () => ({ proposalReachRefusal: vi.fn(async () => null) }))
-vi.mock('./own-shelf-proposal', () => ({ ownShelfOfProposal: vi.fn(async () => null) }))
+vi.mock('./own-shelf-write', () => ({ admitOwnShelfWrite: vi.fn(async () => null) }))
 
 const dispatch = vi.hoisted(() => ({ callOperation: vi.fn() }))
 vi.mock('./dispatch', async (original) => ({

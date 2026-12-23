@@ -4,6 +4,8 @@ import type { JSX } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { cn } from '@/lib/utils'
+import { FILE_LIST_DATE_WIDTH } from './file-list-layout'
 
 export function FileListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
@@ -43,7 +45,7 @@ function FileListSkeletonHeader(): JSX.Element {
       <span className="hidden w-[120px] shrink-0 @3xl/filelist:block">{t('list.columns.approval')}</span>
       <span className="hidden w-[76px] shrink-0 text-right @5xl/filelist:block">{t('list.columns.pages')}</span>
       <span className="hidden w-[104px] shrink-0 text-right @3xl/filelist:block">{t('list.columns.size')}</span>
-      <span className="hidden w-[120px] shrink-0 @4xl/filelist:block">{t('list.columns.added')}</span>
+      <span className={cn('hidden shrink-0 @4xl/filelist:block', FILE_LIST_DATE_WIDTH)}>{t('list.columns.edited')}</span>
     </div>
   )
 }

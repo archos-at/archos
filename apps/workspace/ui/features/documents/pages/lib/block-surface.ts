@@ -37,7 +37,7 @@ export interface BlockSurfaceOptions {
   blocks: SurfaceBlocks
   isHeld?: boolean
   onAdd?: (run: BlockRun) => void
-  onGrip?: (run: BlockRun, grip: HTMLElement) => void
+  onGrip?: (run: BlockRun, grip: HTMLElement, press?: Event) => void
 }
 
 interface BlockSurfaceState {
@@ -50,7 +50,7 @@ interface BlockSurfaceState {
 export const PAGE_CANVAS = '[data-page-canvas]'
 
 const between = (one: Point, other: Point): Box => ({ left: Math.min(one.x, other.x), top: Math.min(one.y, other.y), width: Math.abs(one.x - other.x), height: Math.abs(one.y - other.y) })
-const placed = ({ left, top, width, height }: Box): string => `left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px`
+export const placed = ({ left, top, width, height }: Box): string => `left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px`
 const isMain = (event: PointerEvent | MouseEvent): boolean => event.button === 0 && !(event instanceof PointerEvent && event.pointerType === 'touch')
 
 export const blockSurface = definePrimitive({
@@ -113,9 +113,9 @@ export const blockSurface = definePrimitive({
         const { spot } = store.get()
         if (spot) context.options().onAdd?.(spot.run)
       },
-      openMenu(grip: HTMLElement): void {
+      openMenu(grip: HTMLElement, press?: Event): void {
         const { spot } = store.get()
-        if (spot) context.options().onGrip?.(blocks().pick(spot.run), grip)
+        if (spot) context.options().onGrip?.(blocks().pick(spot.run), grip, press)
       },
       carry(event: PointerEvent, grip: HTMLElement): void {
         const { spot } = store.get()
@@ -243,8 +243,8 @@ export const blockSurface = definePrimitive({
       role: 'button',
       focus: 'native',
       attrs: () => ({ type: 'button', tabindex: '-1', 'aria-haspopup': 'menu' }),
-      press: ({ el, api }) => {
-        if (el) api.openMenu(el)
+      press: ({ el, api }, event) => {
+        if (el) api.openMenu(el, event)
       },
       on: {
         mousedown: (event) => event.preventDefault(),

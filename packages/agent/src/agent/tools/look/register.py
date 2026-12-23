@@ -29,6 +29,7 @@ from .cards import looked_document
 from .cards import note_look
 from .draft import draft_view
 from .draft import run_file_view
+from .page import draw_page
 from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
@@ -59,6 +60,8 @@ DESCRIPTION = (
     "`document`: the file name from the inventory or a hit's citation, a document id, or a draft's path "
     "(`/drafts/…`), `@v3` added for a version; empty means the document "
     "open on the canvas, then this chat's document. `page` starts at 1. "
+    "A page people write here (a `.md` file) is shown as they see it, as it stands now: icon, pictures, columns, "
+    "tables, tick boxes; its formulas and diagrams stand as their source. "
     "`run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, "
     "PowerPoint, PNG or JPEG), while its link lives. "
     f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file from `page` on into "
@@ -358,6 +361,7 @@ async def _rendered(resolved: Resolved, page: int, region: list[float] | None, l
         document_id=resolved.document_id,
         text_region=roi,
         version=resolved.version,
+        draw=draw_page(resolved.file_name, resolved.version),
     )
     if _may_glow(resolved):
         glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)

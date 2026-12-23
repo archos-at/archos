@@ -110,7 +110,7 @@ export function FolderObjectMenu({
       folders,
       isCreatingPage: newPage?.creating,
       onOpen,
-      onNewPageInside: newPage ? () => void newPage.create(folder.id) : undefined,
+      onNewPageInside: newPage ? () => void newPage.create({ folderId: folder.id }) : undefined,
       onNewInside,
       onRename,
       onDescribe,
@@ -208,6 +208,7 @@ export function FolderObjectMenu({
           title={t('copyRun.titleOne', { name: folder.name })}
           description={t('copyRun.description')}
           destinations={copyDestinations}
+          pagesOnly={false}
           onCloseAutoFocus={returnFocus}
           onPick={(parentId, parentName, place) => {
             setCopyOpen(false)

@@ -12,6 +12,7 @@ import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { leftToTheSweep } from '@/lib/documents/stale-pending'
 import { promoteVersionToPublished } from '@/lib/documents/version-repository'
 import { declareDocuments } from '@/lib/files/declaration'
+import { onPageSettled } from './mentions'
 import type { PageHold } from './page-wire'
 import { listPagesToSettle, passScreening, stopSettling } from './repository'
 import { holdsOn } from './screening'
@@ -34,7 +35,8 @@ const LOST: Settling = { settled: false, held: [] }
 export async function settleDraft(document: Document, draft: DocumentVersion, by: SettledBy): Promise<Settling> {
   const { id, organizationId } = document
   if (!draft.fileId || !draft.contentHash) return LOST
-  const held = await holdsOn(organizationId, await storedText(organizationId, draft.fileId))
+  const text = await storedText(organizationId, draft.fileId)
+  const held = await holdsOn(organizationId, text)
   if (held.length > 0) return { settled: false, held }
 
   const promoted = await promoteVersionToPublished(
@@ -67,6 +69,7 @@ export async function settleDraft(document: Document, draft: DocumentVersion, by
       projectId: document.projectId ?? '',
     },
   })
+  await onPageSettled(promoted.version, text, by.userId)
   return { settled: true }
 }
 

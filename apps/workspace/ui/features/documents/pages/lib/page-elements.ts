@@ -9,10 +9,12 @@ import {
   OPEN_POINTS_DIRECTIVE,
   PAGE_CARD_DIRECTIVE,
   PERSON_DIRECTIVE,
+  toggleLevel,
   type CalloutTone,
+  type ToggleLevel,
 } from '@/lib/text/page-directives'
 
-export { CALLOUT_TONES, MAX_COLUMNS, type CalloutTone }
+export { CALLOUT_TONES, MAX_COLUMNS, toggleLevel, type CalloutTone, type ToggleLevel }
 export const isCalloutTone = (value: unknown): value is CalloutTone => (CALLOUT_TONES as readonly unknown[]).includes(value)
 
 export const CALLOUT = CALLOUT_DIRECTIVE

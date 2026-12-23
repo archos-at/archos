@@ -5,6 +5,7 @@ import { NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tipta
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
+import { toggleLevel } from '../lib/page-elements'
 import { SELECTED_BLOCK } from './block-frame'
 
 const INDENT = ['pl-2', 'pl-6', 'pl-10'] as const
@@ -16,7 +17,8 @@ export function ContentsBlock({ editor, selected }: ReactNodeViewProps): JSX.Ele
     selector: ({ editor: current }) => {
       const found: { at: number; level: number; text: string }[] = []
       current.state.doc.descendants((node, at) => {
-        if (node.type.name === 'heading' && node.textContent.trim() !== '') found.push({ at, level: Number(node.attrs.level), text: node.textContent })
+        const named = node.type.name === 'heading' ? node : node.type.name === 'toggle' && toggleLevel(node.attrs.level) ? node.firstChild : null
+        if (named && named.textContent.trim() !== '') found.push({ at, level: Number(node.attrs.level), text: named.textContent })
         return !node.isTextblock
       })
       return found

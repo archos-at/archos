@@ -70,20 +70,28 @@ const entryOf = (ref: CitationRef, number: number | undefined, options: SourceLi
   return { ...(number !== undefined && { number }), label: sourceLabel(ref, options), ...(url && { url }) }
 }
 
-export const sourceListEntries = (documents: CitedDocument[], options: SourceListOptions): SourceListEntry[] => {
+export interface ListedSource {
+  ref: CitationRef
+  number?: number
+}
+
+export const listedSources = (documents: CitedDocument[]): ListedSource[] => {
   const listed = answerDocuments(documents)
   const rows = bibliographyRows(listed)
-  const entries: SourceListEntry[] = []
+  const sources: ListedSource[] = []
   const numbers = new Set<number>()
-  for (const row of rows) {
-    if (numbers.has(row.number)) continue
-    numbers.add(row.number)
-    entries.push(entryOf({ document: row.document, locus: row.locus }, row.number, options))
+  for (const { number, document, locus } of rows) {
+    if (numbers.has(number)) continue
+    numbers.add(number)
+    sources.push({ ref: { document, locus }, number })
   }
   const claimed = new Set(rows.map((row) => row.document.id))
-  for (const document of listed) if (!claimed.has(document.id)) entries.push(entryOf({ document }, undefined, options))
-  return entries
+  for (const document of listed) if (!claimed.has(document.id)) sources.push({ ref: { document } })
+  return sources
 }
+
+export const sourceListEntries = (documents: CitedDocument[], options: SourceListOptions): SourceListEntry[] =>
+  listedSources(documents).map(({ ref, number }) => entryOf(ref, number, options))
 
 export const storedSourceList = (citations: unknown, answeredAt: Date, options: SourceListOptions): SourceListEntry[] => {
   const decoded = decodeCitations(citations, answeredAt)

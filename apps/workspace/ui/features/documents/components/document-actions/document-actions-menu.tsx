@@ -24,7 +24,15 @@ import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
 import { CopyPickerSheet } from '../copy-picker-sheet'
+import { ShelfFolderPickerSheet } from '../shelf-folder-picker-sheet'
+import { isPageFile } from '../../document-kind'
 import type { CopyPlace } from '../../lib/copy-shelf'
+import type { CopyTarget } from '@/lib/projects/document-copy-runs/types'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
+import { ParentPageDialog } from '../../pages/components/parent-page-dialog'
+import { usePageActions, type PageActionsHost } from '../../pages/hooks/use-page-actions'
+import { typedTextSaved } from '../../pages/lib/open-pages'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { documentKey, type SelectionKey } from '../../lib/selection-key'
 import { explorerLink } from '../../lib/explorer-link'
 
@@ -45,8 +53,12 @@ const DEFAULT_ACTIONS: readonly DocumentActionKind[] = [
 
 export type MoveTargetFolder = PathFolder
 
+export interface PageMenuHost extends PageActionsHost {
+  readonly shelf: CopyTarget
+}
+
 export interface DocumentActionsMenuProps {
-  document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null }
+  document: ActionableDocument & { originPath?: string | null; tags?: readonly string[] | null; pageFacts?: PageShelfFacts | null }
   scope: DocumentScope
   onTagsUpdated?: (documentId: string, tags: string[]) => void
   actions?: readonly DocumentActionKind[]
@@ -59,6 +71,7 @@ export interface DocumentActionsMenuProps {
   destinations?: readonly FolderDestination[]
   onMoved?: (documentId: string, folderId: string | null) => void
   onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string, place?: CopyPlace) => unknown
+  pages?: PageMenuHost
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
@@ -85,6 +98,7 @@ export function useDocumentActionMenu({
   destinations,
   onMoved,
   onCopy,
+  pages,
   onOpen,
   onAsk,
   onSelectMode,
@@ -104,12 +118,14 @@ export function useDocumentActionMenu({
 }) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
+  const pagesT = useTranslations(pagesCopy)
   const [renameOpen, setRenameOpen] = useState(false)
   const [tagsOpen, setTagsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [rereadOpen, setRereadOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
+  const [parentOpen, setParentOpen] = useState(false)
   const focusAnchors = useRef<HTMLElement[]>([])
   const remember = (): void => {
     focusAnchors.current = returnsFocusToObject ? objectAnchors('file', document.id) : []
@@ -120,12 +136,8 @@ export function useDocumentActionMenu({
     event.preventDefault()
     target.focus()
   }
-  const openByKey = (kind: 'rename' | 'delete'): boolean => {
-    if (!offersKeyedAction(kind, actions, canManage)) return false
-    remember()
-    if (kind === 'rename') setRenameOpen(true)
-    else setDeleteOpen(true)
-    return true
+  const focusNeighbour = (): void => {
+    if (window.document.activeElement === window.document.body) focusAnchors.current.find((element) => element.isConnected)?.focus()
   }
   const documentActions = useDocumentActions({
     document,
@@ -138,6 +150,34 @@ export function useDocumentActionMenu({
     folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
   const fetching = downloads ?? documentActions
+  const isPage = isPageFile(document)
+  const page = isPage ? pages : undefined
+  const parentPage = document.pageFacts?.parent ?? null
+  const pageActions = usePageActions({ id: document.id, title: documentActions.name, parent: parentPage }, page)
+
+  const binning = useRef(false)
+  const binPage = async (): Promise<void> => {
+    if (binning.current) return
+    binning.current = true
+    await typedTextSaved(document.id).catch(() => undefined)
+    if (await documentActions.remove()) requestAnimationFrame(focusNeighbour)
+    binning.current = false
+  }
+  const askToDelete = (): void => {
+    remember()
+    if (isPage && !documentActions.erases) void binPage()
+    else setDeleteOpen(true)
+  }
+  const openByKey = (kind: 'rename' | 'delete'): boolean => {
+    if (!offersKeyedAction(kind, actions, canManage)) return false
+    if (kind === 'delete') {
+      askToDelete()
+      return true
+    }
+    remember()
+    setRenameOpen(true)
+    return true
+  }
 
   if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name, openByKey }
 
@@ -172,6 +212,8 @@ export function useDocumentActionMenu({
       downloadPdf: t('actions.downloadPdf'),
       rename: t('actions.rename'),
       move: t('actions.move'),
+      moveIntoPage: pagesT('own.moveInto'),
+      takeOutOfPage: parentPage ? pagesT('own.takeOut', { parent: parentPage.title }) : undefined,
       duplicate: filesT('actions.duplicate'),
       copyTo: filesT('actions.copyTo'),
       copyOriginPath: t('actions.copyOriginPath'),
@@ -179,7 +221,7 @@ export function useDocumentActionMenu({
       tags: filesT('actions.editTags'),
       openNewTab: t('actions.openNewTab'),
       showInFolder: filesT('actions.showInFolder'),
-      delete: t('actions.delete'),
+      delete: isPage && !documentActions.erases ? t('delete.confirmAction') : t('actions.delete'),
       reingest: t('actions.reingest'),
       reingesting: t('actions.reingesting'),
       cancel: t('actions.cancel'),
@@ -189,6 +231,7 @@ export function useDocumentActionMenu({
     canManage,
     folders,
     destinations,
+    readsFoldersWhenAsked: page !== undefined && !destinations && !folders,
     isDownloading: fetching.isDownloading,
     isReingesting: documentActions.isReingesting,
     isCancelling: documentActions.isCancelling,
@@ -201,7 +244,18 @@ export function useDocumentActionMenu({
       remember()
       setMoveOpen(true)
     },
-    onDuplicate: onCopy ? () => void onCopy([documentKey(document.id)], document.folderId ?? null) : undefined,
+    onPickParentPage: page
+      ? () => {
+          remember()
+          setParentOpen(true)
+        }
+      : undefined,
+    onTakeOutOfPage: page && parentPage ? () => void pageActions.takeOut() : undefined,
+    onDuplicate: page
+      ? () => void pageActions.duplicate()
+      : onCopy
+        ? () => void onCopy([documentKey(document.id)], document.folderId ?? null)
+        : undefined,
     onPickCopyTarget: onCopy
       ? () => {
           remember()
@@ -214,10 +268,7 @@ export function useDocumentActionMenu({
       remember()
       setRenameOpen(true)
     },
-    onDelete: () => {
-      remember()
-      setDeleteOpen(true)
-    },
+    onDelete: askToDelete,
     onReingest: () => {
       remember()
       if (reingestOffer(document) === 'reread') setRereadOpen(true)
@@ -237,6 +288,19 @@ export function useDocumentActionMenu({
   const entries: readonly ActionMenuEntry[] =
     extraEntries.length > 0 && ownEntries.length > 0 ? [...ownEntries, { type: 'separator' }, ...extraEntries] : [...ownEntries, ...extraEntries]
 
+  const moveSheet = {
+    open: moveOpen,
+    onOpenChange: setMoveOpen,
+    title: filesT('picker.titleOne', { name: documentActions.name }),
+    currentFolderId: document.folderId ?? null,
+    pending: documentActions.isMoving,
+    onCloseAutoFocus: returnFocus,
+    onPick: (folderId: string | null, folderName: string) => {
+      setMoveOpen(false)
+      void documentActions.move(folderId, folderName)
+    },
+  }
+
   const dialogs = (
     <>
       {entries.some((entry) => entry.type === 'item' && entry.id === 'tags') && (
@@ -250,19 +314,21 @@ export function useDocumentActionMenu({
           onCloseAutoFocus={returnFocus}
         />
       )}
-      {entries.some((entry) => entry.type === 'item' && entry.id === 'move') && (
-        <FolderPickerSheet
-          open={moveOpen}
-          onOpenChange={setMoveOpen}
-          title={filesT('picker.titleOne', { name: documentActions.name })}
-          destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
-          currentFolderId={document.folderId ?? null}
-          pending={documentActions.isMoving}
+      {entries.some((entry) => entry.type === 'item' && entry.id === 'move') &&
+        (page && !destinations && !folders ? (
+          <ShelfFolderPickerSheet {...moveSheet} shelf={page.shelf} />
+        ) : (
+          <FolderPickerSheet {...moveSheet} destinations={destinations ?? sortedFolderDestinations(folders ?? [])} />
+        ))}
+      {page && entries.some((entry) => entry.type === 'item' && entry.id === 'moveIntoPage') && (
+        <ParentPageDialog
+          open={parentOpen}
+          onOpenChange={setParentOpen}
+          title={documentActions.name}
+          shelf={page.shelf}
+          except={new Set([document.id, ...(parentPage ? [parentPage.id] : [])])}
+          onPick={(parent) => void pageActions.moveInto(parent)}
           onCloseAutoFocus={returnFocus}
-          onPick={(folderId, folderName) => {
-            setMoveOpen(false)
-            void documentActions.move(folderId, folderName)
-          }}
         />
       )}
       {onCopy && entries.some((entry) => entry.type === 'item' && entry.id === 'copyTo') && (
@@ -272,6 +338,7 @@ export function useDocumentActionMenu({
           title={filesT('copyRun.titleOne', { name: documentActions.name })}
           description={filesT('copyRun.description')}
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
+          pagesOnly={isPage}
           onCloseAutoFocus={returnFocus}
           onPick={(folderId, folderName, place) => {
             setCopyOpen(false)

@@ -90,6 +90,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
+    'When the newest version of a listed row was made, to order the level by. A subquery on the row that `listingWhere` admits for this reader in the same statement.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
@@ -236,6 +238,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/pages/settle.ts#settlePage': {
     makes: ['internal:reloaded'],
     why: 'The scheduled sweep that makes a quiet page current: reloads the document of a row `listPagesToSettle` named, to publish its draft once the text passes the check (no person).',
+  },
+  'lib/pages/mentions.ts#onPageSettled': {
+    makes: ['internal:reloaded'],
+    why: 'The document of the version that just became current, to tell the people its text newly names; `mayOpenDocument` then keeps only those who may open it.',
   },
   'lib/upload-batches/settle.ts#onQuarantined': {
     makes: ['internal:audit'],

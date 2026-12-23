@@ -34,13 +34,16 @@ export const pages: typeof en.pages = {
   },
   agentEdit: {
     title: '{productName} hat diese Seite geändert',
+    written: 'Von {productName} geschrieben',
     keep: 'Behalten',
     undo: 'Rückgängig',
     failed: 'Das hat nicht geklappt. Versuchen Sie es erneut.',
     undone: 'Änderung zurückgenommen',
   },
   draft: 'Entwurf',
-  parent: 'Angelegt in {title}',
+  parent: 'Liegt in {title}',
+  beside: 'Seiten in „{title}“',
+  inside: { title: 'Seiten in dieser Seite', create: 'Neue Seite in dieser' },
   cited: { missing: 'Die zitierte Stelle steht nicht mehr auf dieser Seite. Der Text wurde seither geändert.' },
   linkedFrom: { title: 'Verlinkt von', one: '1 Seite verweist hierher', other: '{count} Seiten verweisen hierher' },
   editedBy: 'Zuletzt bearbeitet von {name}, {when}',
@@ -61,8 +64,8 @@ export const pages: typeof en.pages = {
     strike: 'Durchgestrichen',
     code: 'Code',
     link: 'Link',
-    linkField: 'Adresse des Links',
-    linkApply: 'Link setzen',
+    linkField: 'Seite suchen oder Adresse einfügen',
+    linkTo: 'Mit {address} verlinken',
     linkRemove: 'Link entfernen',
   },
   menu: {
@@ -74,11 +77,51 @@ export const pages: typeof en.pages = {
     links: 'Seiten, Personen und Datum',
     count: '{count} gefunden',
     empty: 'Nichts gefunden',
+    dateExamples: 'Zum Beispiel: Montag, 15.1. oder übermorgen',
+    you: 'Sie',
     searching: 'Sucht',
     createNamed: 'Neue Seite „{title}“',
     groups: { text: 'Text', layout: 'Aufbau', links: 'Aus dem Büro', office: 'Für die Planung' },
   },
-  dates: { today: 'Heute', tomorrow: 'Morgen' },
+  picker: {
+    search: 'Seite suchen',
+    recent: 'Zuletzt geöffnet',
+    newest: 'Neueste Seiten',
+    found: 'Seiten',
+    holdsIt: 'Schon hinzugefügt',
+    noPages: 'Es gibt noch keine Seiten.',
+    noOtherPages: 'Hier gibt es noch keine andere Seite.',
+    nothingFound: 'Keine Seite gefunden.',
+    failed: 'Die Suche antwortet gerade nicht. Versuchen Sie es noch einmal.',
+  },
+  own: {
+    moveInto: 'In eine Seite verschieben',
+    moveIntoTitle: 'In welche Seite soll „{title}“?',
+    moveIntoHint: 'Zur Wahl stehen die Seiten derselben Ablage.',
+    movedInto: '„{title}“ liegt jetzt in „{parent}“',
+    takeOut: 'Aus „{parent}“ herausnehmen',
+    takenOut: '„{title}“ liegt nicht mehr in „{parent}“',
+    movedBack: '„{title}“ liegt wieder, wo sie war',
+    moveFailed: '„{title}“ konnte nicht verschoben werden. Versuchen Sie es erneut.',
+    insideItself: '„{title}“ kann nicht in sich selbst liegen, auch nicht in einer Seite, die in ihr liegt.',
+    undo: 'Rückgängig',
+    duplicating: '„{title}“ wird dupliziert',
+    duplicated: '„{title}“ ist angelegt',
+    duplicateFailed: '„{title}“ konnte nicht dupliziert werden. Versuchen Sie es erneut.',
+    duplicateScreened: 'Ihr Büro hält Dateien mit dem Namen „{title}“ zurück, auch als Kopie.',
+    deleteFailed: '„{title}“ konnte nicht gelöscht werden. Versuchen Sie es erneut.',
+    deleteHeld: '„{title}“ unterliegt einer rechtlichen Sperre und kann nicht gelöscht werden.',
+  },
+  rename: {
+    title: 'Seite umbenennen',
+    description: 'Der neue Titel steht überall, wo die Seite genannt wird, auch in Zitaten.',
+    label: 'Titel',
+    failed: 'Die Seite konnte nicht umbenannt werden.',
+    empty: 'Bitte einen Titel eingeben.',
+    tooLong: 'Dieser Titel ist zu lang.',
+    invalidCharacters: 'Ein Titel darf keine Schrägstriche oder Zeilenumbrüche enthalten.',
+    nameTaken: 'In diesem Ordner gibt es schon „{name}“. Wählen Sie einen anderen Titel.',
+  },
   blocks: {
     paragraph: { name: 'Text', hint: 'Einfacher Text', words: 'text absatz' },
     heading1: { name: 'Überschrift 1', hint: 'Großer Abschnitt', words: 'überschrift titel h1' },
@@ -98,6 +141,7 @@ export const pages: typeof en.pages = {
     code: { name: 'Code', hint: 'Text genau wie getippt', words: 'code' },
     image: { name: 'Bild', hint: 'Ein Bild hochladen', words: 'bild foto hochladen' },
     subpage: { name: 'Seite', hint: 'Eine neue Seite in dieser', words: 'seite unterseite neu' },
+    date: { name: 'Datum', hint: 'Heute, morgen oder ein anderer Tag', words: 'datum tag termin kalender heute morgen date' },
     file: { name: 'Datei oder Plan', hint: 'Ein Dokument mit Vorschau', words: 'datei plan pdf dokument zeichnung' },
     link: { name: 'Seite verlinken', hint: 'Seite, Person oder Projekt erwähnen', words: 'link verweis erwähnen' },
     openPoints: { name: 'Offene Punkte', hint: 'Was im Projekt offen ist, immer aktuell', words: 'offene punkte mängel live' },
@@ -108,7 +152,7 @@ export const pages: typeof en.pages = {
     formula: { name: 'Formel', hint: 'Eine Berechnung, sauber gesetzt', words: 'formel berechnung mathematik' },
   },
   callout: {
-    tone: 'Art des Hinweises',
+    tone: 'Zeichen des Hinweises',
     tones: { note: 'Notiz', tip: 'Tipp', warning: 'Achtung', important: 'Wichtig' },
   },
   toggle: { open: 'Aufklappen', close: 'Einklappen' },
@@ -121,13 +165,20 @@ export const pages: typeof en.pages = {
     deleteRow: 'Zeile löschen',
     deleteColumn: 'Spalte löschen',
     deleteTable: 'Tabelle löschen',
+    addRow: 'Zeile anfügen',
+    addColumn: 'Spalte anfügen',
     align: 'Spalte ausrichten',
+    width: 'Spaltenbreite',
+    wider: 'Breiter',
+    narrower: 'Schmaler',
+    widthsAuto: 'Automatisch',
     left: 'Links',
     center: 'Mittig',
     right: 'Rechts',
   },
   source: { edit: 'Bearbeiten', done: 'Fertig', field: 'Woraus dieser Baustein entsteht', empty: 'Noch nichts zu sehen' },
   card: { open: '{title} öffnen', gone: 'Für Sie nicht verfügbar', subpage: 'Seite', file: 'Datei' },
+  awaited: { bring: 'Fehlt noch. Ziehen Sie die Datei hierher oder wählen Sie sie aus.', missing: 'Fehlt auf dieser Seite noch.', choose: 'Datei wählen' },
   contents: { empty: 'Hier erscheinen die Überschriften dieser Seite.' },
   openPoints: {
     title: 'Offene Punkte',
@@ -204,6 +255,59 @@ export const pages: typeof en.pages = {
   },
   image: { alt: 'Bild beschreiben', uploading: '{name} wird hochgeladen', failed: '{name} konnte nicht hochgeladen werden.', remove: 'Bild entfernen' },
   filePicker: { title: 'Datei oder Plan einfügen', search: 'Nach Name oder Inhalt suchen', empty: 'Tippen Sie, um eine Datei zu finden.' },
+  icon: {
+    add: 'Symbol hinzufügen',
+    change: 'Symbol ändern',
+    remove: 'Entfernen',
+    search: 'Symbol suchen',
+    empty: 'Kein Symbol gefunden',
+    failed: 'Das Symbol konnte nicht gespeichert werden.',
+    offered:
+      '🏠 Haus Dach Einfamilienhaus Wohnen | 🏡 Haus Garten Siedlung | 🏘️ Siedlung Reihenhaus Quartier | 🏢 Büro Gebäude | 🏬 Kaufhaus Geschäft | 🏫 Schule Bildung | ' +
+      '🏥 Krankenhaus Gesundheit | 🏨 Hotel | 🏭 Fabrik Industrie Gewerbe | 🏛️ Amt Behörde Museum | ⛪ Kirche | 🏚️ Altbau Bestand | ' +
+      '🏗️ Baustelle Kran Rohbau | 🚧 Baustelle Absperrung | 👷 Bauleitung Polier | 🧱 Ziegel Fassade Mauerwerk Wand | 🪵 Holz Holzbau | 🪨 Stein Fundament Beton | ' +
+      '🪟 Fenster | 🚪 Tür | 🪜 Leiter Treppe Stiege Gerüst | 🛗 Aufzug Lift | 🛁 Bad Sanitär | 🚿 Dusche Wasser | ' +
+      '💡 Idee Licht | 🔌 Strom Elektro | 🔥 Brandschutz Feuer Heizung | ❄️ Kälte Kühlung Winter | 🌡️ Temperatur Bauphysik | 💨 Lüftung Wind | ' +
+      '☀️ Sonne Solar | 🌧️ Regen Entwässerung | 🔨 Werkzeug Hammer | 🔧 Werkzeug Reparatur Wartung | 🪛 Schraube Montage | 🧰 Werkzeugkasten | ' +
+      '📐 Geodreieck Plan Entwurf Detail | 📏 Maßstab Aufmaß Lineal Maße | ✏️ Bleistift Skizze Zeichnen | 🖍️ Farbe Stift | 🎨 Farbe Gestaltung Material | 🖼️ Bild Rendering | ' +
+      '📷 Foto | 🗺️ Lageplan Grundstück Karte | 📍 Ort Standort | 🧭 Orientierung Leitbild | 🌳 Baum Freiraum Landschaft | 🌿 Pflanze Grün | ' +
+      '♻️ Kreislauf Nachhaltigkeit | 🚗 Auto Stellplatz | 🚲 Fahrrad | ♿ Barrierefrei | 📌 Wichtig Pin | ⭐ Stern Favorit | ' +
+      '❗ Achtung Wichtig | ⚠️ Warnung Risiko | ❓ Frage Offen | ✅ Erledigt Freigabe | ☑️ Aufgabe Liste | ❌ Abgelehnt Nein | ' +
+      '🎯 Ziel | 🚀 Start Projektstart | 🏁 Abschluss Übergabe | 🏆 Wettbewerb Preis | 🗓️ Termin Kalender | 📅 Termin Tag | ' +
+      '⏰ Frist Uhr | ⏳ Warten Dauer | 📝 Notiz Protokoll | 📋 Liste Checkliste | 📄 Dokument Seite | 📑 Unterlagen Register | ' +
+      '📁 Ordner | 🗂️ Ablage Register | 📚 Wissen Bücher Handbuch | 📖 Buch Anleitung | 📓 Heft Bautagebuch | 📎 Anhang | ' +
+      '🔗 Link Verbindung | 🔍 Suche Prüfung | 🔒 Vertraulich Schloss | 🔑 Schlüssel Zugang | ⚖️ Recht Norm Gesetz | 📜 Bescheid Vertrag | ' +
+      '✍️ Unterschrift | 🖨️ Druck Plot | 💻 Computer Software | 🧊 Modell Volumen | 📊 Auswertung Balken | 📈 Entwicklung Wachstum | ' +
+      '💶 Kosten Budget Euro | 🧾 Rechnung Honorar | 📦 Lieferung Material | 🛒 Einkauf Bestellung | 🤝 Partner Vereinbarung | 👥 Team Beteiligte | ' +
+      '👤 Person Kontakt | 👋 Willkommen Neu im Büro | 💬 Gespräch Besprechung | 📣 Ankündigung | 📞 Telefon Anruf | ✉️ Brief Mail | ' +
+      '☕ Pause Kaffee | 🎉 Feier Fest | 🏖️ Urlaub Strand | 🎓 Lernen Fortbildung | 🧪 Versuch Test | ⚙️ Einstellung Technik | ' +
+      '🧩 Baustein Puzzle | 🌍 Welt Umwelt | ❤️ Herz | 🔴 Rot | 🟡 Gelb | 🟢 Grün | ' +
+      '🔵 Blau | ' +
+      '🧯 Feuerlöscher Brandschutz | 🔊 Schallschutz Akustik Ton | 🛋️ Möbel Einrichtung Wohnzimmer | 🛏️ Schlafzimmer Bett | 🍽️ Küche Essen | 🪴 Innenraum Topfpflanze | 🌊 Hochwasser Wasser See | ⛰️ Berg Hang Gelände',
+  },
+  starters: {
+    label: 'Beginnen mit',
+    meeting: {
+      name: 'Besprechung',
+      title: 'Besprechung {date}',
+      text: '**Ort:**\n\n**Teilnehmende:**\n\n## Themen\n\n- \n\n## Beschlüsse\n\n- \n\n## Aufgaben\n\n- [ ] ',
+    },
+    visit: {
+      name: 'Baubegehung',
+      title: 'Baubegehung {date}',
+      text: '**Wetter:**\n\n**Anwesend:**\n\n## Stand der Arbeiten\n\n- \n\n## Feststellungen\n\n| Ort | Feststellung | Zuständig | Bis |\n| --- | --- | --- | --- |\n|  |  |  |  |\n|  |  |  |  |\n\n## Fotos\n\n',
+    },
+    decision: {
+      name: 'Entscheidung',
+      title: 'Entscheidung vom {date}',
+      text: '**Worum es geht:**\n\n## Möglichkeiten\n\n| Möglichkeit | Dafür | Dagegen |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n\n## Entschieden\n\n:::callout{tone="important"}\nNoch offen\n:::\n\n## Warum\n\n',
+    },
+    overview: {
+      name: 'Projekt auf einen Blick',
+      title: 'Projekt auf einen Blick',
+      text: '**Worum es geht:**\n\n**Phase:**\n\n## Beteiligte\n\n| Rolle | Name | Kontakt |\n| --- | --- | --- |\n| Bauherr |  |  |\n| Tragwerk |  |  |\n| Haustechnik |  |  |\n\n## Offen\n\n::open-points\n\n## Termine\n\n- \n\n## Wichtige Unterlagen\n\n- ',
+    },
+  },
   templates: {
     check: '| Anforderung | Soll | Ist | Status |\n| --- | --- | --- | --- |\n| Fluchtweg | max. 40 m | 38 m | erfüllt |\n| Treppenbreite | min. 1,20 m |  | offen |',
     procedure: '1. Erster Schritt\n2. Zweiter Schritt\n3. Dritter Schritt',

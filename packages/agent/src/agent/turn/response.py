@@ -8,6 +8,7 @@ from typing import Any
 from langchain_core.messages import ToolMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
+from agent.common.turn_decision import current_turn_decision
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
@@ -35,6 +36,14 @@ def turn_answer_message_id(conversation_id: str | None) -> str:
     from agent.project_context import get_user_message_id_from_context
 
     return answer_message_id(conversation_id, get_user_message_id_from_context())
+
+
+def answer_a_tool_works_for(conversation_id: str) -> str:
+    """The answer the turn was decided for: a tool run for the workspace knows no message of the person."""
+    decision = current_turn_decision()
+    if decision is not None and decision.conversation_id == conversation_id and decision.answer_message_id:
+        return decision.answer_message_id
+    return turn_answer_message_id(conversation_id)
 
 
 def answer_text(state: ConversationState) -> str:
