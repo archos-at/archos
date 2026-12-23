@@ -28,18 +28,20 @@ export interface BimModelFiles {
   sourceFileId: string | null
   digestFileId: string | null
   shapeFileId: string | null
+  pictureFileId: string | null
 }
 
-const NO_FILES: BimModelFiles = { indexFileId: null, sourceFileId: null, digestFileId: null, shapeFileId: null }
+const NO_FILES: BimModelFiles = { indexFileId: null, sourceFileId: null, digestFileId: null, shapeFileId: null, pictureFileId: null }
 
 const fileIdsOf = (rows: readonly BimModelFiles[]): string[] =>
-  rows.flatMap((row) => [row.indexFileId, row.sourceFileId, row.digestFileId, row.shapeFileId]).filter((id): id is string => id !== null)
+  rows.flatMap((row) => [row.indexFileId, row.sourceFileId, row.digestFileId, row.shapeFileId, row.pictureFileId]).filter((id): id is string => id !== null)
 
 const FILE_COLUMNS = {
   indexFileId: bimModels.indexFileId,
   sourceFileId: bimModels.sourceFileId,
   digestFileId: bimModels.digestFileId,
   shapeFileId: bimModels.shapeFileId,
+  pictureFileId: bimModels.pictureFileId,
 }
 
 /** A new run takes the model's row and the files of the run before it off the row; the caller forgets those. */
@@ -78,6 +80,7 @@ export async function startBimModel(input: {
             extractedAt: null,
             updatedAt: new Date(),
             ...NO_FILES,
+            pictureDrawn: false,
           },
         })
         .returning({ id: bimModels.id })
@@ -115,7 +118,7 @@ export async function completeBimModel(input: {
   summary: BimModelSummary
   elements: readonly BimElement[]
   bounds?: ReadonlyMap<number, ElementBounds> | null
-  files: Omit<BimModelFiles, 'shapeFileId'>
+  files: Omit<BimModelFiles, 'shapeFileId' | 'pictureFileId'>
 }): Promise<boolean> {
   const db = getDb()
   const { modelId } = input.run
