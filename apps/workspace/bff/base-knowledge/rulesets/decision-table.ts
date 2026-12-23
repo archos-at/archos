@@ -69,7 +69,8 @@ export function failingExamples(table: DecisionTable): ExampleFailure[] {
       'then' in example.expect
         ? actual.status === 'decided' && isDeepStrictEqual(actual.then, example.expect.then)
         : actual.status === 'undetermined' &&
-          isDeepStrictEqual(actual.reason === 'unknown_inputs' ? actual.unknownInputs : [], example.expect.undeterminedBy)
+          actual.reason === 'unknown_inputs' &&
+          JSON.stringify(actual.unknownInputs) === JSON.stringify(example.expect.undeterminedBy)
     return passes ? [] : [{ index, expected: example.expect, actual }]
   })
 }

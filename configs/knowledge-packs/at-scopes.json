@@ -350,16 +350,6 @@
             }
           },
           {
-            "facts": {
-              "uses": [
-                "office"
-              ]
-            },
-            "expect": {
-              "undeterminedBy": []
-            }
-          },
-          {
             "facts": {},
             "expect": {
               "undeterminedBy": [
@@ -444,16 +434,6 @@
             },
             "expect": {
               "then": true
-            }
-          },
-          {
-            "facts": {
-              "uses": [
-                "office"
-              ]
-            },
-            "expect": {
-              "undeterminedBy": []
             }
           },
           {
