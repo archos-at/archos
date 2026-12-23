@@ -132,9 +132,13 @@ jobs:
           if-no-files-found: error
 
   connector-tests:
-    name: Connector tests (Linux)
+    name: Connector tests (Linux, part ${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     defaults:
       run:
         working-directory: apps/cad-connector
@@ -148,7 +152,13 @@ jobs:
       - name: Lint
         run: uv run --locked ruff check . && uv run --locked ruff format --check .
       - name: Test against the official Archicad MCP server and a simulated Archicad
-        run: uv run --locked pytest
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          uv run --locked pytest --collect-only -q > "$RUNNER_TEMP/collected"
+          grep '::' "$RUNNER_TEMP/collected" | awk "NR % $PARTS == $PART" > "$RUNNER_TEMP/part"
+          uv run --locked pytest "@$RUNNER_TEMP/part"
 
   connector:
     name: Connector
