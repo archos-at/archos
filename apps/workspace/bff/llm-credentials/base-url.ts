@@ -2,7 +2,7 @@ import type { LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import type { LookupFunction } from 'node:net'
 import ipaddr from 'ipaddr.js'
-import { Agent } from 'undici'
+import { Agent, buildConnector } from 'undici'
 
 const NAMES_ONLY_A_PRIVATE_NETWORK_KNOWS = ['localhost', 'local', 'localdomain', 'internal', 'svc']
 
@@ -95,4 +95,33 @@ export async function checkedLookup(effectiveBaseUrl: string, resolve: Resolve =
 export async function publicAgentFor(effectiveBaseUrl: string, resolve?: Resolve): Promise<Agent> {
   const pinned = await checkedLookup(effectiveBaseUrl, resolve)
   return new Agent(pinned ? { connect: { lookup: pinned } } : {})
+}
+
+export function checkingLookup(resolve: Resolve = systemResolve): LookupFunction {
+  return (hostname, options, callback) => {
+    checkedAddresses(hostOf(new URL(`https://${hostname}`)), resolve).then(
+      (addresses) => pinnedLookup(addresses)(hostname, options, callback),
+      (error: NodeJS.ErrnoException) => callback(error, '', 0),
+    )
+  }
+}
+
+type Connector = ReturnType<typeof buildConnector>
+
+export function publicOnlyConnector(open: Connector): Connector {
+  return (target, callback) => {
+    try {
+      assertSafeBaseUrl(`${target.protocol}//${target.hostname}`)
+    } catch (error) {
+      callback(error as Error, null)
+      return
+    }
+    open(target, callback)
+  }
+}
+
+/** For addresses only known while the calls run (redirects, sign-in servers): every connection is checked when it is opened. */
+export function publicOnlyAgent(options: Omit<Agent.Options, 'connect'> = {}, resolve: Resolve = systemResolve): Agent {
+  const lookup = privateNetworksMayBeReached() ? {} : { lookup: checkingLookup(resolve) }
+  return new Agent({ ...options, connect: publicOnlyConnector(buildConnector({ timeout: options.connectTimeout, ...lookup })) })
 }

@@ -1,10 +1,10 @@
 const de = {
-  title: 'Company Brain und KI für Architekturbüros',
+  title: 'KI-Agent und Company Brain für Architekturbüros',
   description:
-    '{name} ist das Company Brain für Architekturbüros. Es arbeitet mit Ihren Projekten, Plänen, Modellen und Entscheidungen, dort, wo Sie gerade sind.',
+    '{name} ist Company Brain und KI-Agent für Architekturbüros. Es arbeitet mit Ihren Projekten, Plänen, Modellen und Entscheidungen, dort, wo Sie gerade sind.',
   hero: {
     title: 'KI für Architekturbüros.\nMit Ihrem Bürowissen.',
-    text: '{name} ist das Company Brain Ihres Büros. Es arbeitet mit Ihren Projekten, Plänen und Entscheidungen, dort, wo Sie gerade sind.',
+    text: '{name} ist das Company Brain Ihres Büros und der KI-Agent, der damit an Ihren Projekten arbeitet, dort, wo Sie gerade sind.',
   },
   landscape: {
     label: 'Das Gedächtnis eines Büros als Landschaft aus Höhenlinien. Pläne, Modelle, Entscheidungen, Protokolle und E-Mails sind Erhebungen darin, die ineinander übergehen.',
@@ -53,12 +53,16 @@ const de = {
   faqTitle: 'Häufige Fragen.',
   faq: [
     {
+      q: 'Was macht ein KI-Agent im Architekturbüro?',
+      a: 'Er beantwortet Fragen und erledigt Aufgaben. {name} sucht die Unterlagen dazu heraus, vergleicht Planstände, schreibt Protokolle und legt Aufgaben an. Die Quellen stehen dabei, die Entscheidung bleibt bei Ihnen.',
+    },
+    {
       q: 'Müssen wir unsere Ablage umstellen?',
       a: 'Nein. Sie laden Ordner so hoch, wie sie auf Ihrem Server liegen, samt Unterordnern. {name} findet nach dem, was in den Unterlagen steht, und braucht dafür keine neue Struktur.',
     },
     {
       q: 'Was unterscheidet {name} von ChatGPT?',
-      a: 'ChatGPT ist ein allgemeiner Assistent. {name} ist der gemeinsame Workspace eines Architekturbüros. Es liest Pläne und IFC-Modelle, arbeitet mit der aktuellen Fassung jedes Dokuments und antwortet allen im Projekt aus denselben Unterlagen.',
+      a: 'ChatGPT ist ein allgemeiner Assistent. {name} ist der gemeinsame Workspace eines Architekturbüros. Es liest Pläne und IFC-Modelle, arbeitet mit der aktuellen Fassung jedes Dokuments und antwortet allen im Projekt aus denselben Unterlagen. Wer lieber in ChatGPT oder Claude bleibt, verbindet {name} dort als MCP-Server.',
     },
     {
       q: 'Erzeugt {name} Entwürfe?',
@@ -76,10 +80,6 @@ const de = {
       q: 'In welchen Ländern funktioniert {name}?',
       a: 'Pläne, Modelle, Unterlagen und Bürowissen nutzt {name} in jedem Land. Die Rechtstexte decken heute Österreich ab.',
     },
-    {
-      q: 'Wie fangen wir an?',
-      a: 'Mit einer Demo an einem echten Projekt. Wir zeigen Ihnen {name} mit Ihren Fragen und klären, wie Ihr Büro einsteigt.',
-    },
   ],
   cta: {
     title: '{name} an Ihrem Projekt sehen.',
@@ -88,12 +88,12 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Company brain and AI for architecture firms',
+  title: 'AI agent and company brain for architecture firms',
   description:
-    '{name} is the company brain for architecture firms. It works with your projects, plans, models and decisions, wherever you are working.',
+    '{name} is the company brain and AI agent for architecture firms. It works with your projects, plans, models and decisions, wherever you are working.',
   hero: {
     title: 'AI for architecture firms.\nWith your knowledge.',
-    text: '{name} is the company brain of your firm. It works with your projects, plans and decisions, wherever you are working.',
+    text: '{name} is the company brain of your firm and the AI agent that uses it to work on your projects, wherever you are.',
   },
   landscape: {
     label: 'The memory of a firm as a landscape of contour lines. Plans, models, decisions, minutes and emails are hills in it that run into each other.',
@@ -142,12 +142,16 @@ const en: typeof de = {
   faqTitle: 'Frequently asked questions.',
   faq: [
     {
+      q: 'What does an AI agent do in an architecture firm?',
+      a: 'It answers questions and gets tasks done. {name} finds the documents, compares drawing revisions, writes minutes and creates tasks. It names its sources, and the decision stays with you.',
+    },
+    {
       q: 'Do we have to reorganise our files?',
       a: 'No. You upload folders as they sit on your server, subfolders included. {name} finds things by what the documents say and needs no new structure for it.',
     },
     {
       q: 'How is {name} different from ChatGPT?',
-      a: 'ChatGPT is a general assistant. {name} is the shared workspace of an architecture firm. It reads plans and IFC models, works with the current revision of every document and answers everyone on the project from the same documents.',
+      a: 'ChatGPT is a general assistant. {name} is the shared workspace of an architecture firm. It reads plans and IFC models, works with the current revision of every document and answers everyone on the project from the same documents. If you prefer to stay in ChatGPT or Claude, connect {name} there as an MCP server.',
     },
     {
       q: 'Does {name} generate designs?',
@@ -164,10 +168,6 @@ const en: typeof de = {
     {
       q: 'In which countries does {name} work?',
       a: '{name} works with plans, models, documents and office knowledge in any country. The legal texts cover Austria today.',
-    },
-    {
-      q: 'How do we start?',
-      a: 'With a demo on a real project. We show you {name} with your questions and agree how your firm gets started.',
     },
   ],
   cta: {

@@ -2,6 +2,7 @@ import type { AgentOperation, MergedOperation, ShelfRoutes } from '../operation'
 import { variantsOfRoutes } from '../variants'
 import { bimMergedOperations } from './bim-operations'
 import { collaborationMergedOperations } from './collaboration-operations'
+import { connectorMergedOperations } from './connector-operations'
 import { conversationMergedOperations } from './conversation-operations'
 import { documentMergedOperations } from './document-operations'
 import { fileRunMergedOperations } from './file-run-operations'
@@ -27,6 +28,7 @@ export const MERGED_OPERATIONS = [
   ...mailMergedOperations,
   ...knowledgeMergedOperations,
   ...organizationMergedOperations,
+  ...connectorMergedOperations,
   ...sensitiveMergedOperations,
 ] as const
 

@@ -160,6 +160,14 @@ describe('ChatThinking', () => {
       expect(line.querySelector('.text-warning')).not.toBeNull()
     })
 
+    test('beside an approval, only a warning is worth the „without research“ line', () => {
+      const answer = { steps: [], answerText: 'Der Plan ist geteilt.', isThinking: false, userQuestion: 'Teile den Plan', besideApproval: true }
+      const { rerender } = render(<ChatThinking {...answer} />)
+      expect(screen.queryByTestId('derivation-no-research')).toBeNull()
+      rerender(<ChatThinking {...answer} confidenceCheck={contradicted()} />)
+      expect(screen.getByTestId('derivation-no-research')).toBeInTheDocument()
+    })
+
     const ledger: RetrievalLedger = [
       {
         index: 0,

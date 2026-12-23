@@ -7,6 +7,24 @@ export const operationWording = (
 ): OperationWording | null =>
   action.verb === 'workspace' && action.target ? (OPERATION_WORDING[action.target.trim()] ?? null) : null
 
+export const isConnectorStep = (action: Pick<StoredAction, 'verb' | 'target'>): boolean =>
+  operationWording(action)?.step === 'connectors'
+
+const NAMES_ITS_CONNECTOR: ReadonlySet<string> = new Set(['connectorCall', 'connectorToolFind'])
+
+export const operationPhrase = (
+  t: Translator,
+  action: Pick<StoredAction, 'verb' | 'target' | 'title'>,
+  form: 'doing' | 'done' | 'name'
+): string | null => {
+  const wording = operationWording(action)
+  if (!wording) return null
+  const connector = NAMES_ITS_CONNECTOR.has(wording.phrase) ? action.title?.trim() : undefined
+  return connector
+    ? t(`thinking.work.ofConnector.${wording.phrase}.${form}`, { connector })
+    : t(`thinking.work.operation.${wording.phrase}.${form}`)
+}
+
 export const workspaceReadName = (t: Translator, operation: string, title?: string): string => {
   if (title) return title
   const wording = operationWording({ verb: 'workspace', target: operation })

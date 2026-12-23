@@ -2,6 +2,7 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { callOfRoute } from './call'
 import { isEmpty, type Row } from './cell'
+import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
@@ -328,5 +329,11 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'connector-overview-get': connectors,
+  'connector-get': connector,
+  'connector-chat-get': connectorsInChat,
+  'connector-tool-find': foundTools,
+  'connector-directory-search': connectorDirectory,
+  'organization-member-connectors-get': memberConnectors,
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

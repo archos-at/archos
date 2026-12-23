@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/ids'
 import type { Shelf, SourceKind, SourceSignal } from '@/lib/source-kinds'
 import { modernizeLane } from '@/lib/source-kinds'
 import { modernizeTurnEventKey, modernizeTurnEventValueName } from './legacy-turn-event'
@@ -73,6 +74,7 @@ export interface StoredAction {
   operation?: string
   title?: string
   documentId?: string
+  connectorId?: string
   pages?: string
   shelf?: string
   mount?: ActionMount
@@ -361,6 +363,8 @@ function sanitizeAction(input: unknown): StoredAction | null {
     const text = cap(input[key], limit)
     if (text) action[key] = text
   }
+  const connectorId = cap(input.connectorId, 128)
+  if (connectorId && isUuid(connectorId)) action.connectorId = connectorId
   const mode = oneOf(input.mode, ACTION_MODES)
   if (mode) action.mode = mode
   const mount = oneOf(input.mount, ACTION_MOUNTS)

@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { Brain, Building2, UserRound } from 'lucide-react'
+import { Brain, Building2, Cable, UserRound } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { BackLink, ShellContent } from '@/components/shell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -17,7 +17,7 @@ import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
-import { isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
@@ -160,6 +160,23 @@ export default async function ProfilePage(): Promise<JSX.Element> {
               </Button>
             </CardHeader>
           </Card>
+
+          {session.organizationId && isConnectorsEnabled(session) && (
+            <Card data-testid="profile-connectors">
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <CardTitle className="flex items-center gap-2">
+                    <Cable className="text-muted-foreground size-4" aria-hidden />
+                    {t('connectors.title')}
+                  </CardTitle>
+                  <CardDescription>{t('connectors.description')}</CardDescription>
+                </div>
+                <Button asChild variant="secondary" size="sm" className="shrink-0" data-testid="profile-connectors-link">
+                  <Link href="/app/connectors">{t('connectors.open')}</Link>
+                </Button>
+              </CardHeader>
+            </Card>
+          )}
 
           {session.organizationId && isSkillsEnabled(session) && <SkillsSection holder="user" canWrite />}
 

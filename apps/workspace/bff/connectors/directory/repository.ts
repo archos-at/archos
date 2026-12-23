@@ -1,0 +1,219 @@
+import 'server-only'
+import { and, asc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { getDb } from '@/lib/db'
+import {
+  connectorDirectoryEntries as entries,
+  connectorDirectoryIcons as icons,
+  connectorDirectoryReading as reading,
+  type ConnectorDirectoryEntryRow,
+  type ConnectorDirectoryReadingRow,
+} from '@/lib/db/schema/connector-directory'
+import type { ConnectorIcon, ServerIdentity } from '../icon'
+import { orderInDomain, type Listing, type RegistryChange } from './listing'
+import { domainWords, searchVector, type WordQueries } from './words'
+
+export const MAX_PER_DOMAIN = 3
+
+export interface Page {
+  readonly offset: number
+  readonly limit: number
+}
+
+type FoundEntry = Pick<ConnectorDirectoryEntryRow, 'id' | 'title' | 'description' | 'domain' | 'url' | 'signIn'> & { iconVersion: string | null }
+
+/** What a service goes by. A stranger's registry name is a stranger's text, so the domain stands in for it. */
+const serviceId = sql<string>`case when ${entries.publisherProven} then ${entries.id} else ${entries.domain} end`
+
+const isListed = sql`(${entries.publisherProven} or ${entries.popularity} is not null)`
+
+const itsPicture = and(eq(icons.entryId, entries.id), eq(icons.domain, entries.domain))
+
+const shown = {
+  id: serviceId,
+  title: entries.title,
+  description: entries.description,
+  domain: entries.domain,
+  url: entries.url,
+  signIn: entries.signIn,
+  iconVersion: icons.version,
+}
+
+/** One entry a domain: a rank belongs to one domain alone, so it stands for it. */
+export async function selectBestKnown({ offset, limit }: Page): Promise<FoundEntry[]> {
+  const firstOfEach = getDb()
+    .selectDistinctOn([entries.popularity], { id: entries.id, popularity: entries.popularity })
+    .from(entries)
+    .where(sql`${entries.popularity} is not null`)
+    .orderBy(asc(entries.popularity), asc(entries.orderInDomain))
+    .offset(offset)
+    .limit(limit)
+    .as('best_known')
+  return getDb()
+    .select(shown)
+    .from(firstOfEach)
+    .innerJoin(entries, eq(entries.id, firstOfEach.id))
+    .leftJoin(icons, itsPicture)
+    .orderBy(asc(firstOfEach.popularity))
+}
+
+export interface Wanted {
+  readonly label: string
+  readonly domain: string | null
+  readonly words: WordQueries
+}
+
+export async function selectMatching({ label, domain, words }: Wanted, { offset, limit }: Page): Promise<FoundEntry[]> {
+  const isNamed: SQL = domain ? sql`(${entries.label} = ${label} or ${entries.domain} = ${domain})` : sql`${entries.label} = ${label}`
+  const db = getDb()
+  const matching = db.$with('matching').as(
+    db
+      .select({
+        id: entries.id,
+        publisherProven: entries.publisherProven,
+        orderInDomain: entries.orderInDomain,
+        domain: entries.domain,
+        popularity: entries.popularity,
+        fit: sql<number>`case when ${isNamed} then 0 when ${entries.words} @@ ${words.named}::tsquery then 1 else 2 end`.as('fit'),
+      })
+      .from(entries)
+      .where(and(isListed, sql`(${entries.words} @@ ${words.anywhere}::tsquery or ${isNamed})`)),
+  )
+  const placed = db.$with('placed').as(
+    db
+      .select({
+        id: matching.id,
+        publisherProven: matching.publisherProven,
+        popularity: matching.popularity,
+        fit: matching.fit,
+        place: sql<number>`row_number() over (partition by ${matching.domain} order by ${matching.fit}, ${matching.orderInDomain})`.as('place'),
+      })
+      .from(matching),
+  )
+  const order = [asc(placed.fit), sql`${placed.popularity} asc nulls last`, asc(placed.id)]
+  const page = db.$with('page').as(
+    db
+      .select({ id: placed.id, popularity: placed.popularity, fit: placed.fit })
+      .from(placed)
+      .where(sql`${placed.place} <= case when ${placed.publisherProven} then ${MAX_PER_DOMAIN}::int else 1 end`)
+      .orderBy(...order)
+      .offset(offset)
+      .limit(limit),
+  )
+  return db
+    .with(matching, placed, page)
+    .select(shown)
+    .from(page)
+    .innerJoin(entries, eq(entries.id, page.id))
+    .leftJoin(icons, itsPicture)
+    .orderBy(asc(page.fit), sql`${page.popularity} asc nulls last`, asc(page.id))
+}
+
+const valuesOf = ({ id, publisherProven, title, description, domain, label, url, signIn, websiteUrl, icons: pictures }: Listing) => ({
+  id,
+  publisherProven,
+  title,
+  description,
+  domain,
+  label,
+  url,
+  signIn,
+  websiteUrl,
+  icons: pictures,
+  orderInDomain: orderInDomain({ publisherProven, id, url }),
+  words: searchVector(`${title} ${domainWords(domain)}`, description),
+  popularity: sql<number | null>`(select min(known.popularity) from ${entries} known where known.domain = ${domain})`,
+})
+
+const given = (column: { name: string }): SQL => sql`excluded.${sql.identifier(column.name)}`
+
+export async function storeChanges(changes: readonly RegistryChange[]): Promise<void> {
+  const latest = [...new Map(changes.map((change) => [change.id, change.listing])).entries()]
+  const gone = latest.filter(([, listing]) => listing === null).map(([id]) => id)
+  const listed = latest.flatMap(([, listing]) => (listing ? [valuesOf(listing)] : []))
+  if (gone.length > 0) await getDb().delete(entries).where(inArray(entries.id, gone))
+  if (listed.length === 0) return
+  const { id: _id, ...told } = getTableColumns(entries)
+  await getDb()
+    .insert(entries)
+    .values(listed)
+    .onConflictDoUpdate({
+      target: entries.id,
+      set: Object.fromEntries(Object.entries(told).map(([key, column]) => [key, given(column)])),
+    })
+}
+
+export async function selectDomains(): Promise<Set<string>> {
+  const rows = await getDb().selectDistinct({ domain: entries.domain }).from(entries)
+  return new Set(rows.map(({ domain }) => domain))
+}
+
+export async function storeRanking(ranks: ReadonlyMap<string, number>): Promise<void> {
+  await getDb().execute(sql`
+    update ${entries} set popularity = ranked.rank
+    from (
+      select known.id, ranks.rank
+      from ${entries} known
+      left join unnest(${sql.param([...ranks.keys()])}::text[], ${sql.param([...ranks.values()])}::int[]) as ranks (domain, rank)
+        on ranks.domain = known.domain
+    ) ranked
+    where ranked.id = ${entries.id} and ${entries.popularity} is distinct from ranked.rank`)
+}
+
+export type ReadingState = Omit<ConnectorDirectoryReadingRow, 'id'>
+
+const NOTHING_READ: ReadingState = {
+  cursor: null,
+  passStartedAt: null,
+  passFinishedAt: null,
+  changesReadUntil: null,
+  rankingTriedAt: null,
+  rankingReadAt: null,
+}
+
+export async function selectReading(): Promise<ReadingState> {
+  const [row] = await getDb().select().from(reading).limit(1)
+  return row ?? NOTHING_READ
+}
+
+export async function saveReading(progress: Partial<ReadingState>): Promise<void> {
+  await getDb().insert(reading).values(progress).onConflictDoUpdate({ target: reading.id, set: progress })
+}
+
+export type EntryAtDomain = Pick<ConnectorDirectoryEntryRow, 'id' | 'domain' | 'url'>
+
+export interface KnownIcon {
+  readonly entry: EntryAtDomain
+  readonly server: ServerIdentity
+  readonly lookedAt: Date | null
+  readonly picture: { image: Uint8Array; type: string } | null
+}
+
+export async function selectDirectoryIcon(service: string): Promise<KnownIcon | null> {
+  const [row] = await getDb()
+    .select({
+      goesBy: serviceId,
+      entry: { id: entries.id, domain: entries.domain, url: entries.url },
+      websiteUrl: entries.websiteUrl,
+      named: entries.icons,
+      image: icons.image,
+      type: icons.type,
+      lookedAt: icons.lookedAt,
+    })
+    .from(entries)
+    .leftJoin(icons, itsPicture)
+    .where(and(isListed, or(eq(entries.id, service), eq(entries.domain, service))))
+    .orderBy(asc(entries.orderInDomain))
+    .limit(1)
+  if (row?.goesBy !== service) return null
+  const { entry, websiteUrl, named, image, type, lookedAt } = row
+  return { entry, server: { icons: named, websiteUrl: websiteUrl ?? undefined }, lookedAt, picture: image && type ? { image, type } : null }
+}
+
+/** Null notes that the service has none, so nobody looks again right away. */
+export async function saveDirectoryIcon({ id, domain }: EntryAtDomain, icon: ConnectorIcon | null): Promise<void> {
+  const found = icon && { image: icon.image, type: icon.type, version: icon.version, namedByServer: icon.namedByServer }
+  await getDb()
+    .insert(icons)
+    .values({ entryId: id, domain, ...found })
+    .onConflictDoUpdate({ target: [icons.entryId, icons.domain], set: { ...found, lookedAt: new Date() } })
+}

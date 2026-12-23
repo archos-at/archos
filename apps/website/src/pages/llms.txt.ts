@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import assistants from '../i18n/pages/assistants';
 import buildingLaw from '../i18n/pages/building-law';
 import buildingModel from '../i18n/pages/building-model';
 import firms from '../i18n/pages/firms';
@@ -23,6 +24,7 @@ interface Entry {
 const PRODUCT_PAGES: Entry[] = [
   { path: ROUTES.home, copy: { de: home.de.meta, en: home.en.meta } },
   { path: ROUTES.firms, copy: firms },
+  { path: ROUTES.assistants, copy: assistants },
   { path: ROUTES.buildingModel, copy: buildingModel },
   { path: ROUTES.buildingLaw, copy: buildingLaw },
   { path: ROUTES.revisions, copy: revisions },

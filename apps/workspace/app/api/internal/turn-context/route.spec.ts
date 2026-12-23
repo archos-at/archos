@@ -35,6 +35,7 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
   markAnswerRestrictedUse: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/conversation-context/record', () => ({ recordDecidedAnswer: vi.fn(async () => true) }))
+vi.mock('@/lib/connectors/turn-facts', () => ({ connectorsForTurn: vi.fn(async () => []) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/inbox/repository', () => ({ EVERY_INBOX_TYPE: 'every-type', countInboxBadge: vi.fn(async () => ({ pending: 3, unread: 0 })) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
@@ -80,6 +81,7 @@ import { closedContext } from '@/lib/conversation-context/context.fixtures'
 import { decisionOf, signDecision, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { markAnswerRestrictedUse, readConversationAudience } from '@/lib/conversations/restricted-use-repository'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
+import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { countInboxBadge } from '@/lib/inbox/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
@@ -457,9 +459,44 @@ describe('POST /api/internal/turn-context', () => {
     expect(data.workspace).toContain('organization role member · project role project-editor')
     expect(data.workspace).toContain('conversation: s_text-conversation · solo')
     expect(data.workspace).toContain('inbox: 3 item(s) wait for the asker')
-    expect(data.workspace).toContain('- prop-2 · failed · operation: Create a folder (name: Fotos) · failed: folder exists')
+    expect(data.workspace).toContain('- prop-2 · failed · operation: Create a folder (name: Fotos) · failed: "folder exists"')
     expect(data.workspace).toContain('- prop-1 · waiting for the person · operation: Create a folder (name: Fotos)')
     expect(listConversationProposals).toHaveBeenCalledWith('org_1', 's_text-conversation', 9)
+  })
+
+  describe('the connectors of the chat', () => {
+    const decided = (kind: 'chat' | 'run', solo = true) => {
+      const closed = closedContext(kind, 's_text-conversation')
+      const context = { ...closed, audience: { ...closed.audience, solo }, may: { ...closed.may, workspaceRead: 'all' as const } }
+      const { header, signature } = signDecision(decisionOf(context, { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
+      return { ...signedHeaders(), [TURN_DECISION_HEADER]: header, [TURN_DECISION_SIGNATURE_HEADER]: signature }
+    }
+    const workspaceOf = async (headers: Record<string, string>) => (await (await call({}, headers)).json()).data.workspace as string
+
+    beforeEach(() => {
+      vi.stubEnv('REQUIRE_AUTH', 'true')
+      vi.mocked(connectorsForTurn).mockResolvedValue([{ name: 'Google Drive', signedIn: true }])
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: ['connectors'] })
+    })
+
+    it('are named in a chat only the asker reads', async () => {
+      expect(await workspaceOf(decided('chat'))).toContain('Google Drive')
+      expect(connectorsForTurn).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 's_text-conversation')
+    })
+
+    it('are not read for a shared chat, a run, a turn without a decision or an office without the feature', async () => {
+      expect(await workspaceOf(decided('chat', false))).not.toContain('Google Drive')
+      expect(await workspaceOf(decided('run'))).not.toContain('Google Drive')
+      expect(await workspaceOf(signedHeaders())).not.toContain('Google Drive')
+      vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue({ ...SESSION, featureFlags: [] })
+      expect(await workspaceOf(decided('chat'))).not.toContain('Google Drive')
+      expect(connectorsForTurn).not.toHaveBeenCalled()
+    })
+
+    it('leave the turn standing when they cannot be read', async () => {
+      vi.mocked(connectorsForTurn).mockRejectedValue(new Error('db down'))
+      expect(await workspaceOf(decided('chat'))).toContain('WORKSPACE v1')
+    })
   })
 
   it('says a shared conversation is shared, and answers without the parts it could not read', async () => {

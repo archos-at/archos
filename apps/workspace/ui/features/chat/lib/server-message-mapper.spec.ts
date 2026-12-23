@@ -438,6 +438,25 @@ describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
     promptFor: 'user_matthias',
   }
 
+  it('brings an approval back with the decision it waits for and when that was made', () => {
+    const mapped = mapServerMessageToChatMessage(
+      serverMessage({
+        role: 'assistant',
+        metadata: {
+          messageType: 'prompt',
+          prompt: { promptId: 'p-1', promptInputType: 'text', promptProposalId: 'prop-1' },
+          promptState: { response: 'Einmal erlaubt', respondedAt: '2026-07-01T10:05:00.000Z' },
+        },
+      }),
+    )
+    expect(mapped).toMatchObject({
+      messageType: 'prompt',
+      promptProposalId: 'prop-1',
+      promptResponse: 'Einmal erlaubt',
+      promptRespondedAt: '2026-07-01T10:05:00.000Z',
+    })
+  })
+
   it('derives isPromptResponded from the stored answer rather than a second field', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({

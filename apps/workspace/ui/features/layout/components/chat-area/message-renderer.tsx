@@ -1,6 +1,7 @@
 import { type FC, memo } from 'react'
 import { FileText } from 'lucide-react'
 import { AgentPrompt, AgentResponse, AskedQuestions, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
+import { ConnectorCallLine } from '@/features/chat/open-approval'
 import type { ChatMessage } from '@/features/chat/types'
 import type { MessageFile } from '@/features/chat/message-files'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
@@ -60,13 +61,23 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
         />
       )
 
-    case 'prompt':
+    case 'prompt': {
+      const isAddressee = !message.promptFor || message.promptFor === currentUserId
+      if (message.promptProposalId) {
+        return (
+          <ConnectorCallLine
+            proposalId={message.promptProposalId}
+            summary={message.content}
+            waitsFor={isAddressee ? undefined : { name: promptAddresseeName ?? null }}
+          />
+        )
+      }
       if (message.promptQuestions) {
         return (
           <AskedQuestions
             questions={message.promptQuestions}
             answers={message.promptResponse}
-            isAddressee={!message.promptFor || message.promptFor === currentUserId}
+            isAddressee={isAddressee}
             addresseeName={promptAddresseeName}
           />
         )
@@ -78,10 +89,11 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           isResponded={message.isPromptResponded}
           response={message.promptResponse}
           timestamp={message.timestamp}
-          isAddressee={!message.promptFor || message.promptFor === currentUserId}
+          isAddressee={isAddressee}
           addresseeName={promptAddresseeName}
         />
       )
+    }
 
     case 'agent_response': {
       const answer = (

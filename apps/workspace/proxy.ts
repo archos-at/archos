@@ -22,6 +22,7 @@ const middleware = authkitMiddleware({
       '/api/mcp/server-card',
       '/api/a2a',
       '/api/platform/mcp',
+      '/api/connectors/client-metadata',
       '/api/webhooks/posthog-support',
       '/.well-known/(.*)',
       '/api/documents/(.*)/image',

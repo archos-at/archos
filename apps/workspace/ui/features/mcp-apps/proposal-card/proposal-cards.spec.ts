@@ -36,4 +36,8 @@ describe('cardOfProposal', () => {
       kind: 'not-drawn',
     })
   })
+
+  it('leaves a call to a connector to the workspace, whose card shows where it goes and what is sent', () => {
+    expect(cardOfProposal(operation('connector-call'), TITLES)).toEqual({ kind: 'connector-call' })
+  })
 })

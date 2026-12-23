@@ -69,7 +69,7 @@ const mergeFans = (first: readonly FanCard[], second: readonly FanCard[]): FanCa
   const seen = new Set<string>()
   const out: FanCard[] = []
   for (const slot of [...first, ...second]) {
-    const key = normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key
+    const key = `${normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key}:${slot.connectorId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(slot)

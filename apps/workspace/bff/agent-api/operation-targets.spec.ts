@@ -57,6 +57,12 @@ describe('targetsOf', () => {
     expect(() => targetsOf(op('conversation-list'), { query: { projectIds: ids(MAX_TARGETS + 1) } })).toThrow(TooManyTargetsError)
   })
 
+  it('takes no id out of what goes to an outside service', () => {
+    const input = { body: { toolId: 't1', arguments: { documentId: 'theirs', userId: 'theirs', projectId: 'theirs' } } }
+    expect(targetsOf(op('connector-call'), input)).toEqual([])
+    expect(targetsOf({ path: '/api/things' }, input)).not.toEqual([])
+  })
+
   it('names nothing for a resource of a type it cannot place, and says so', () => {
     const input = { params: { resourceType: 'annotation', resourceId: 'a1' } }
     expect(targetsOf(op('assignment-candidate-list'), input)).toEqual([])

@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { FolderX, ScanSearch, ShieldAlert } from 'lucide-react'
+import { Cable, FolderX, ScanSearch, ShieldAlert } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +8,9 @@ import { UploadScreeningCard } from '@/features/organization/components/upload-s
 import { DeletedFolderContentCard } from '@/features/organization/components/deleted-folder-content-card'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
 import { ConfidentialReleaseCard } from '@/features/organization/components/confidential-release-card'
+import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
+import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
+import { memberConnectorsAllowed } from '@/lib/organizations/member-connectors'
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
@@ -64,6 +67,24 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
             />
           </CardContent>
         </Card>
+
+        {isConnectorsEnabled(session) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Cable className="size-4 text-muted-foreground" aria-hidden />
+                {t('memberConnectors.title')}
+              </CardTitle>
+              <CardDescription>{t('memberConnectors.description')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <MemberConnectorsCard
+                canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
+                initial={await memberConnectorsAllowed(session.organizationId)}
+              />
+            </CardContent>
+          </Card>
+        )}
       </div>
     )
   })

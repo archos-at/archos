@@ -207,7 +207,7 @@ beforeEach(() => {
   rows = new Map([[MARK_ID, record()]])
   fakeRepository()
   vi.mocked(actingReaderIsAgent).mockReturnValue(true)
-  vi.mocked(actingTurn).mockReturnValue({ conversationId: 'conv_1', answerMessageId: ANSWER, focus: null })
+  vi.mocked(actingTurn).mockReturnValue({ conversationId: 'conv_1', answerMessageId: ANSWER, focus: null, kind: 'chat' })
   vi.mocked(getAccessibleDocument).mockResolvedValue(DOC_ROW)
   vi.mocked(userHoldsProjectPermission).mockResolvedValue(true)
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(

@@ -41,18 +41,14 @@ export class TemporaryConversationError extends ApiError {
 
 export class ConversationConfinedError extends ApiError {
   constructor(
-    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'taskBasis' | 'personalShelf',
+    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'taskBasis' | 'personalShelf' | 'connector',
     message: string
   ) {
     super(403, 'CONVERSATION_CONFINED', message, { action })
   }
 }
 
-export interface ConfidentialSource {
-  kind: 'folder' | 'project'
-  name: string
-  project?: string
-}
+export type ConfidentialSource = { kind: 'folder' | 'project'; name: string; project?: string } | { kind: 'connector' }
 
 export class ConfidentialReleaseRequiredError extends ApiError {
   constructor(message: string, readonly sources: ConfidentialSource[]) {

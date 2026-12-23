@@ -45,6 +45,7 @@ describe('the registry', () => {
         'agent-thread-replies',
         'byok-llm',
         'collaboration',
+        'connectors',
         'deep-research',
         'drawing-measure',
         'folder-cards',

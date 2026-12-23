@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientMessage, WireEvent } from '@/adapters/api/wire-v2'
 import type { TurnSocketOptions, TurnSocketStatus } from '@/adapters/api/turn-socket'
@@ -86,12 +86,15 @@ const client = vi.hoisted(() => ({
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
+const switchChatConnector = vi.hoisted(() => vi.fn())
+vi.mock('@/adapters/api/connector-chat-client', () => ({ switchChatConnector }))
 
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useChatStore } from '../store'
 import { startSavingChats } from '../save-chats'
 import { resetUnsaved } from '../lib/unsaved-chats'
 import { runningTurnIn } from '../lib/turn-selectors'
+import { chooseConnector, resetConnectorChoices } from '../lib/connector-choices'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, useWebSocketChat } from './use-websocket-chat'
@@ -190,6 +193,39 @@ beforeEach(() => {
   useAskedArea.setState({ area: null })
 })
 afterEach(() => vi.useRealTimers())
+
+describe('a question while a connector is being switched off', () => {
+  afterEach(resetConnectorChoices)
+
+  it('goes out only once the server has stored the switch', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    expect(useChatStore.getState()).toMatchObject({ isStreaming: true })
+    expect(sentOf('user_message')).toEqual([])
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
+    expect(switchChatConnector).toHaveBeenCalledWith(CONVERSATION, { connectorId: 'drive', on: false })
+  })
+
+  it('does not go out when the switch could not be stored: the turn ends and the chat says why', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    switchChatConnector.mockRejectedValue(new Error('down'))
+    await chooseConnector(CONVERSATION, 'drive', false)
+
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+
+    await waitFor(() => expect(useChatStore.getState().isStreaming).toBe(false))
+    expect(messages().find((message) => message.errorData)).toMatchObject({
+      errorData: { errorMessage: 'menu.turnHeld' },
+    })
+    expect(sentOf('user_message')).toEqual([])
+  })
+})
 
 describe('a question', () => {
   it('states no source selection while the source list has not loaded, rather than selecting none', () => {
@@ -879,6 +915,25 @@ describe('a question the turn ended on (awaiting_input)', () => {
     ])
     expect(messages().at(-1)).toMatchObject({ isPromptResponded: true, promptResponse: '2' })
     expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
+  })
+
+  it('a turn that waits for a decision ends on an approval, and the decision starts the turn that goes on', () => {
+    const CALL = { ...QUESTION, input: 'text', text: 'Files: Share file', options: [], proposal_id: 'prop-1' }
+    const paused = [
+      ended[0]!,
+      eventOf(frameOf(2, { type: 'RUN_FINISHED', outcome: 'awaiting_input', result: { message_id: 'answer-1', text: CALL.text, pending_interaction: CALL } })),
+    ]
+    const { result } = openTurn(paused)
+    deliver(paused)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', messageType: 'prompt', content: CALL.text, promptProposalId: 'prop-1' })
+
+    act(() => void result.current.respondToInteraction('Einmal erlaubt', { turnId: 'answer-1', interactionId: 'int-1', input: 'text' }))
+
+    expect(sentOf('interaction_response')).toEqual([
+      expect.objectContaining({ turn_id: 'answer-1', interaction_id: 'int-1', answer: { text: 'Einmal erlaubt' } }),
+    ])
+    expect(messages().filter((message) => message.role === 'user')).toHaveLength(1)
+    expect(messages().at(-1)).toMatchObject({ id: 'answer-1', isPromptResponded: true, promptResponse: 'Einmal erlaubt' })
   })
 })
 

@@ -11,7 +11,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
-import { derivationOverview } from './derivation-basis'
+import { derivationOverview, openPoints } from './derivation-basis'
 import { foldRows, operationStep, recoveredFailures, roundGist, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
@@ -229,6 +229,54 @@ describe('a workspace step says what it does', () => {
     expect(operationStep(round(call('task-delegate'), call('memory-note-create')))).toBeNull()
     expect(operationStep(round(call('project-member-list')))).toBe('people')
     expect(operationStep(round(call('no-such-route')))).toBeNull()
+  })
+})
+
+describe('a step that used a connector', () => {
+  const DRIVE = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+  const NOTION = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+  const used = (connectorId: string, title: string, fields: Partial<StoredAction> = {}): StoredAction => ({
+    ...call('connector-call'),
+    connectorId,
+    title,
+    ...fields,
+  })
+
+  test('names the connector where it is one, and says the plain sentence where it is several', () => {
+    const drive = used(DRIVE, 'Google Drive')
+    expect(workPartsText(workParts(tDe, drive))).toBe('Verwendet Google Drive')
+    expect(settledHead(tDe, drive)).toBe('Google Drive verwendet')
+    expect(settledHead(tEn, { ...drive, target: 'connector-tool-find' })).toBe('Looked in Google Drive')
+    expect(settledHead(tDe, { ...drive, proposed: true })).toBe('Vorgeschlagen: Google Drive verwenden')
+    expect(workPartsText(workParts(tDe, call('connector-tool-find')))).toBe('Sieht in den Konnektoren nach')
+  })
+
+  test('folds with calls to the same connector only, and keeps its name', () => {
+    const drives = Array.from({ length: 3 }, () => used(DRIVE, 'Google Drive'))
+    const folded = foldRows([...drives, used(NOTION, 'Notion')].map((action, index) => ({ ...row(action), id: `r${index}` })))
+    expect(folded).toHaveLength(2)
+    const [first] = folded
+    expect(workParts(tDe, first!.action, { fold: first!.fold }).object).toBe('Verwendet Google Drive')
+  })
+
+  test('is not made good by another connector', () => {
+    const recovered = (connectorId: string) =>
+      recoveredFailures([
+        { id: 'bad', isComplete: true, action: used(DRIVE, 'Google Drive', { status: 'error', failure: 'busy' }) },
+        { id: 'good', isComplete: true, action: used(connectorId, 'Service') },
+      ] as StoredThinkingStep[]).has('bad')
+    expect(recovered(DRIVE)).toBe(true)
+    expect(recovered(NOTION)).toBe(false)
+  })
+
+  test('is one mark for each connector in the folded step', () => {
+    const gist = roundGist(round(used(DRIVE, 'Google Drive'), used(DRIVE, 'Google Drive'), used(NOTION, 'Notion'), call('project-list')))
+    expect(gist.marks.map(({ target, connectorId }) => connectorId ?? target)).toEqual([DRIVE, NOTION, 'project-list'])
+  })
+
+  test('that failed is named by its connector among the open points', () => {
+    const failed = used(DRIVE, 'Google Drive', { status: 'error', failure: 'unreachable' })
+    expect(openPoints(tDe, [round(failed)])).toEqual(['Nicht beurteilbar, weil die Anfrage an Google Drive fehlgeschlagen ist.'])
   })
 })
 

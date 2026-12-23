@@ -26,6 +26,7 @@ const APP_SECTIONS: Record<string, PathLabel> = {
   'office-shelf': { namespace: 'nav', key: 'sections.officeShelf' },
   'base-knowledge': { namespace: 'nav', key: 'sections.baseKnowledge' },
   archiv: { namespace: 'nav', key: 'sections.officeShelf' },
+  connectors: { namespace: 'nav', key: 'sections.connectors' },
   inbox: { namespace: 'collaboration', key: 'inbox.navLabel' },
   organization: { namespace: 'nav', key: 'returnTargets.organization' },
   platform: { namespace: 'nav', key: 'returnTargets.platform' },

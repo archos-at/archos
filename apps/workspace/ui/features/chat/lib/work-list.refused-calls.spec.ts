@@ -54,8 +54,8 @@ describe.each([
 
   test('leaves no row, no count, no open point and no warning', () => {
     expect(idsOf(steps)).toEqual(['call:r3', 'call:r4'])
-    expect(workRounds(steps).map(roundGist)).toEqual([
-      { calls: 2, misses: 0, failed: 0, verbs: ['law', 'search'] },
+    expect(workRounds(steps).map(roundGist)).toMatchObject([
+      { calls: 2, misses: 0, failed: 0, marks: [{ verb: 'law' }, { verb: 'search' }] },
     ])
     expect(openPoints(tDe, workRounds(steps))).toEqual([])
     expect(derivationOverview(steps, [])).toMatchObject({ steps: 1, failed: 0, open: 0 })

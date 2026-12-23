@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
@@ -17,11 +17,13 @@ import { findDoorOperation, findOperation } from './index'
 import { projectGet } from './project-operations'
 import { routeNamesOfRow, variantKeyOfRoute } from './merged-routes'
 import type { OperationInput } from '../dispatch'
-import { visibleRoute, visibleVariants } from '../policy'
+import { callDecision, canSee, visibleRoute, visibleVariants } from '../policy'
 import { mailGet } from './mail-operations'
 import { normSort } from './knowledge-operations'
 import {
   organizationChange,
+  preferenceChange,
+  preferenceGet,
 } from './organization-operations'
 import { documentGet, documentRead } from './document-operations'
 import { accessChange, controlChange, organizationSecretChange } from './sensitive-operations'
@@ -341,5 +343,51 @@ describe('sensitive operations', () => {
       expect(isOnDoor('control-change')).toBe(true)
       expect(isOnDoor('organization-secret-change')).toBe(false)
     })
+  })
+})
+
+describe('connector operations', () => {
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: ['connectors'],
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
+  const ourAgent: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
+  const connectorValues = (principal: AgentPrincipal) =>
+    [preferenceGet, preferenceChange].flatMap((op) => visibleVariants(principal, op).filter((value) => value.startsWith('connector')))
+
+  beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+  afterAll(() => vi.unstubAllEnvs())
+
+  it('lets our own agent’s turn alone go to a service: to find, call or read again its tools', () => {
+    const shared = ['connectors', 'connector', 'connector-chat', 'connector-directory', 'connector-sign-out', 'connector-remove']
+    expect(connectorValues(outside).sort()).toEqual([...shared].sort())
+    expect(connectorValues(ourAgent).sort()).toEqual([...shared, 'connector-tools', 'connector-call', 'connector-tools-refresh'].sort())
+  })
+
+  it('lets a tool call run at once and puts signing out and removing on a card', () => {
+    const decides = (name: string) => callDecision(ourAgent, findOperation(name)!)
+    expect(['connector-call', 'connector-tools-refresh'].map(decides)).toEqual(['run', 'run'])
+    expect(['connector-sign-out', 'connector-remove'].map(decides)).toEqual(['propose', 'propose'])
+  })
+
+  it.each(['connector-add', 'connector-sign-in', 'connector-setting-set', 'connector-chat-set', 'organization-member-connectors-set'])(
+    'offers %s to no agent: only a person adds a connector or loosens what one may do',
+    (route) => {
+      for (const principal of [outside, ourAgent]) expect(canSee(principal, findOperation(route)!)).toBe(false)
+    },
+  )
+
+  it('offers nothing of it to an office without the feature', () => {
+    for (const principal of [outside, ourAgent]) {
+      expect(connectorValues({ ...principal, session: { ...session, featureFlags: [] } })).toEqual([])
+    }
   })
 })

@@ -171,14 +171,17 @@ const restorePrompt = (prompt: unknown, promptState: unknown): Partial<ChatMessa
     if (typeof detail.promptPlaceholder === 'string') {
       out.promptPlaceholder = detail.promptPlaceholder
     }
+    if (typeof detail.promptProposalId === 'string') out.promptProposalId = detail.promptProposalId
     if (typeof detail.promptFor === 'string') out.promptFor = detail.promptFor
   }
 
   if (typeof promptState === 'object' && promptState !== null && !Array.isArray(promptState)) {
-    const answer = (promptState as { response?: unknown }).response
+    const { response: answer, respondedAt } = promptState as { response?: unknown; respondedAt?: unknown }
     if (typeof answer === 'string' && answer.length > 0) {
       out.promptResponse = answer
       out.isPromptResponded = true
+      const at = markedAt({ at: respondedAt })
+      if (at) out.promptRespondedAt = at
     }
   }
 

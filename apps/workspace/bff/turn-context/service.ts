@@ -19,6 +19,7 @@ import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { buildFolderDescriptionBlocks } from '@/lib/filing/folder-descriptions-block'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { promptFacts, type PromptFacts } from '@/lib/conversation-context'
+import type { ContextKind } from '@/lib/conversation-context/types'
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
 import { markAnswerRestrictedUse } from '@/lib/conversations/restricted-use-repository'
@@ -28,6 +29,8 @@ import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
 import { buildConversationRunBlock } from '@/lib/tasks/run-chat'
+import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
+import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { officeConventionsForTurn } from '@/lib/office-conventions/service'
 import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/office/service'
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
@@ -75,9 +78,11 @@ async function loadWorkspaceBlock(
   projectAccess: ProjectAccess | null,
   query: string | undefined,
   decided: PromptFacts,
+  kind: ContextKind | null,
 ): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions] = await Promise.all([
+  const ownChat = conversationId && decided.solo && kind === 'chat' && isConnectorsEnabled(session) ? conversationId : null
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, connectors] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -89,6 +94,7 @@ async function loadWorkspaceBlock(
         )
       : Promise.resolve(null),
     advisory('load the office conventions', () => officeConventionsForTurn(organizationId, query)),
+    ownChat ? advisory('list the connectors', () => connectorsForTurn(session, ownChat)) : Promise.resolve(null),
   ])
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
@@ -97,6 +103,7 @@ async function loadWorkspaceBlock(
     conversation: conversationId ? { id: conversationId, workspaceRead: decided.workspaceRead } : null,
     inboxWaiting,
     activeRuns,
+    connectors,
     proposals: (proposals ?? []).slice(0, MAX_WORKSPACE_PROPOSALS).map((row) => ({
       id: row.id,
       kind: row.kind,
@@ -207,7 +214,7 @@ export async function loadTurnContext(
       ? Promise.resolve(null)
       : timed('references', () => advisory('load reference projects', () => loadReferenceBrief(organizationId, projectId ?? null))),
     timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
-    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided))),
+    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided, decision?.kind ?? null))),
     timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
     knowledge,
     projectId

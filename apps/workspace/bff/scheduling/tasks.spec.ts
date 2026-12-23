@@ -36,6 +36,7 @@ describe('the scheduling tasks', () => {
       'folder-placement-sweep': '* * * * *',
       'conversation-trace-erasure': '* * * * *',
       'source-monitor': '*/15 * * * *',
+      'connector-directory': '11 * * * *',
       'agent-ask-expiry': '*/5 * * * *',
       'schedule-repair': '*/5 * * * *',
       'task-runs-prune': '41 * * * *',

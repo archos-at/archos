@@ -5,6 +5,7 @@ import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
+import { ConnectorApprovalPanel } from '@/features/chat/open-approval'
 import { QuestionPanel } from '@/features/chat/agent-questions'
 import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
@@ -19,6 +20,12 @@ function showSubjectFile(controller: InputAreaController): void {
   void openSubjectFile(subject, controller.projectId).then((opened) => {
     if (!opened) toast.error(controller.t('inputArea.showFileFailed'))
   })
+}
+
+export function ComposerApproval({ controller }: { controller: InputAreaController }) {
+  if (!controller.approvalPanel) return null
+  const { id, ...panel } = controller.approvalPanel
+  return <ConnectorApprovalPanel key={id} {...panel} />
 }
 
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {

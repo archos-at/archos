@@ -184,6 +184,10 @@ class DocumentFilesystem(FilesystemMiddleware):
     def name(self) -> str:
         return "FilesystemMiddleware"
 
+    async def evicted(self, message: ToolMessage) -> ToolMessage:
+        shown = await self._aintercept_large_tool_result(message)
+        return shown if isinstance(shown, ToolMessage) else message
+
     def _create_read_file_tool(self) -> BaseTool:
         stock = super()._create_read_file_tool()
         if self._estate is None:

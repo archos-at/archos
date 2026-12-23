@@ -2542,6 +2542,20 @@
       "when": 1797576420000,
       "tag": "0362_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797940800000,
+      "tag": "0363_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797944400000,
+      "tag": "0364_connector_directory",
+      "breakpoints": true
     }
   ]
 }

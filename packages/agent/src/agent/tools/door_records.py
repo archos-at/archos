@@ -58,7 +58,7 @@ PLAN_KEY = "plan"
 COUNTED = ("documents", "searched", "files", "folders")
 
 
-_LANE_FIELDS = ("name", "title", "detail", "shelf")
+_LANE_FIELDS = ("name", "title", "detail", "shelf", "connector_id")
 
 _READ_FIELDS = {
     "status": "status",
@@ -141,7 +141,13 @@ class Replayed:
 def _replay_reads(records: dict[str, Any]) -> None:
     for hit in records.get(READS_KEY) or []:
         if isinstance(hit, dict) and isinstance(hit.get("name"), str):
-            record_lane_hit(hit["name"], title=hit.get("title"), detail=hit.get("detail"), shelf=hit.get("shelf"))
+            record_lane_hit(
+                hit["name"],
+                title=hit.get("title"),
+                detail=hit.get("detail"),
+                shelf=hit.get("shelf"),
+                connector_id=hit.get("connector_id"),
+            )
 
 
 def _replay_measurements(records: dict[str, Any]) -> None:

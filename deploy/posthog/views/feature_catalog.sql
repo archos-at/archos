@@ -63,8 +63,9 @@ FROM (SELECT arrayJoin([
         tuple(51, 'office.admin', 'Büro', 'Büro verwalten', true, true, false, ''),
         tuple(52, 'office.appearance', 'Büro', 'Erscheinungsbild der Dateien', true, true, false, ''),
         tuple(53, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
-        tuple(54, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
-        tuple(55, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
-        tuple(56, 'person.product_feedback', 'Person', 'Rückmeldung ans Team', true, false, false, ''),
-        tuple(57, 'agents.own_agents', 'Eigene Agenten', 'Eigene Agenten (MCP, A2A)', true, false, false, '')
+        tuple(54, 'person.connectors', 'Person', 'Konnektoren', true, true, true, ''),
+        tuple(55, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
+        tuple(56, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
+        tuple(57, 'person.product_feedback', 'Person', 'Rückmeldung ans Team', true, false, false, ''),
+        tuple(58, 'agents.own_agents', 'Eigene Agenten', 'Eigene Agenten (MCP, A2A)', true, false, false, '')
     ]) AS t)

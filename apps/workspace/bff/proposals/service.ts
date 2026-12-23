@@ -7,13 +7,17 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findConversationInOrg } from '@/lib/conversations/repository'
+import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
+import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
 import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { PRODUCT_NAME } from '@/lib/brand'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
+import { stripJsonNullBytes } from '@/lib/text/jsonb'
 import { onProposalCreated, onProposalDecided } from './attention'
 import { auditProposalCreated, auditProposalDecided } from './audit'
 import { resolveItemDocuments, type ItemDocument } from './executors'
@@ -43,6 +47,7 @@ import {
   type ProposedChangeRow,
 } from './repository'
 import {
+  operationPayloadSchema,
   PROPOSAL_LIST_SHELVES,
   type ApplyProposalBody,
   type ListedProposal,
@@ -320,6 +325,17 @@ export interface ApplyProposalOptions extends ApplyProposalBody {
   locale?: Locale
 }
 
+/** A program the person connected shows neither what is sent nor may it read what a service answers. */
+const sendsOutside = (row: ProposedChangeRow): boolean => {
+  const payload = operationPayloadSchema.safeParse(row.payload)
+  return row.kind === 'operation' && payload.success && findOperation(payload.data.operation)?.outsideAnswer !== undefined
+}
+
+const decidedOnItsCard = () =>
+  new ForbiddenError(`The person allows this only on its card in ${PRODUCT_NAME}, where they see everything that is sent.`, {
+    reason: 'proposal-decided-in-app',
+  })
+
 export async function applyProposal(
   session: AuthorizedSession,
   id: string,
@@ -329,6 +345,7 @@ export async function applyProposal(
   requirePersonDecision('Applying a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
+  if (actingDecision() && sendsOutside(row)) throw decidedOnItsCard()
   await requireDecider(session, row)
   await requireTargetsOfOperationReadable(session, row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
@@ -354,7 +371,7 @@ export async function applyProposal(
     await releaseProposedChange(session.organizationId, claim)
     throw error
   }
-  const settled = await settleProposedChange(session.organizationId, claim, { status: outcomeOf(results), results })
+  const settled = await settleProposedChange(session.organizationId, claim, { status: outcomeOf(results), results: stripJsonNullBytes(results) })
   if (!settled) throw new ConflictError('This proposal was decided while it was being applied', { reason: 'proposal-decided' })
   afterDecision(session, settled)
   return toView(session, settled)
@@ -415,6 +432,8 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
   })
   const hasMore = rows.length > query.limit
   const page = hasMore ? rows.slice(0, query.limit) : rows
+  const otherChats = page.flatMap(({ originConversationId: from }) => (from && from !== actingTurn()?.conversationId ? [from] : []))
+  const hiddenChats = await personalUseChatsHiddenFromAgent(session.organizationId, session.userId, otherChats)
   const decides = oncePer(
     (row: ProposedChangeRow) => `${row.scope} ${row.projectId} ${row.kind}`,
     (row) => mayDecide(session, row)
@@ -425,7 +444,7 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
   )
   const listed = await Promise.all(
     page.map(async (row): Promise<ListedProposal | null> => {
-      if (row.originConversationId && !(await readableBy(session, row))) return null
+      if (row.originConversationId && (hiddenChats.has(row.originConversationId) || !(await readableBy(session, row)))) return null
       if (hiddenFromOthers(session, row)) return null
       const typed = parseKindPayload(row.kind, row.payload)
       const named = await documentsFor(session, row, typed)
