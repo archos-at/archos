@@ -44,6 +44,13 @@ def _no_retrieval_round_from_another_test():
 
 
 @pytest.fixture(autouse=True)
+def _no_turn_focus_from_another_test():
+    from agent.common.focus_file import set_turn_intent
+
+    set_turn_intent()
+
+
+@pytest.fixture(autouse=True)
 def _no_live_decisions(monkeypatch):
     monkeypatch.setenv("DECISIONS_ENABLED", "false")
 
