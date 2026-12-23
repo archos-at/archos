@@ -169,7 +169,7 @@ async def _measured(
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
-    besides = [guid for guid in besides if canonical(details.get(guid)) != instance.restless.get(guid)]
+    besides = _really_changed(instance, besides, details)
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
@@ -255,6 +255,16 @@ async def changes_since(instance: Instance, baseline: Baseline) -> Changes:
     await instance.archicad.call(RELEASE, asked)
     lists = (changes[name] for name in ("newElements", "modifiedElements", "deletedElements"))
     return Changes(*([one["elementId"]["guid"].upper() for one in some] for some in lists))
+
+
+async def left_something(instance: Instance, baseline: Baseline) -> bool:
+    found = await changes_since(instance, baseline)
+    details = await read_details(instance, found.modified)
+    return bool(found.new or found.deleted or _really_changed(instance, found.modified, details))
+
+
+def _really_changed(instance: Instance, guids: Sequence[str], details: dict[str, dict]) -> list[str]:
+    return [guid for guid in guids if canonical(details.get(guid)) != instance.restless.get(guid)]
 
 
 def _is_whole(detail: dict | None) -> bool:
