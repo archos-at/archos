@@ -60,6 +60,22 @@ def test_the_picture_has_the_color_of_each_group(office):
     assert painted == {red: "#d92d20", green: "#12b76a"}
 
 
+def on_white_paper(color: tuple[int, ...]) -> float:
+    *grey, alpha = color
+    return 255 - alpha / 255 * (255 - sum(grey) / len(grey))
+
+
+def test_the_elements_not_shown_stay_readable_beside_the_shown_ones(office):
+    walls = of_kind(office, 0, count=1)
+    shown(office, walls, groups=[{"color": "#d92d20", "guids": walls}])
+    rest = office.archicad.highlight.others
+    if office.archicad.version == 25:
+        assert rest is None
+        return
+    assert 150 <= on_white_paper(rest) <= 210
+    assert on_white_paper(rest) - on_white_paper(office.archicad.highlight.colors[walls[0]]) >= 50
+
+
 def test_the_3d_window_stays(office):
     office.archicad.window = "3DModel"
     assert shown(office, of_kind(office, 2)) == (2, "3d", True)

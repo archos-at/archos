@@ -12,7 +12,7 @@ from cad_connector.visible_story import FLOOR_PLAN_WINDOW, MODEL_WINDOW, StoryVi
 from cad_connector.wire import CallFailed, ShowGroup, ShowInput
 
 log = logging.getLogger(__name__)
-DIMMED = [200, 200, 200, 20]
+DIMMED = [128, 128, 128, 128]
 WINDOWS = {FLOOR_PLAN_WINDOW: "plan", MODEL_WINDOW: "3d"}
 NOT_HIDDEN = ("IsVisibleByLayer", "IsVisibleByRenovation")
 NOT_OPENED = "Archicad did not open the {} window. Nothing was shown."
