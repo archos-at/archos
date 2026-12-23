@@ -60,6 +60,28 @@ describe('a table that streams in', () => {
     expect(opened.container.querySelector('table')!.dataset.stack).toBe('always')
   })
 
+  it('on a phone waits for the first row before it holds the columns, as the header alone says little about them', () => {
+    const style = vi.spyOn(window, 'getComputedStyle').mockImplementation(
+      () => ({ display: 'table', getPropertyValue: (name: string) => (name === '--hold-columns-from' ? 'first-row' : '') }) as unknown as CSSStyleDeclaration
+    )
+    const { container, rerender } = render(<MarkdownRenderer content={[...HEAD, FIRST].join('\n')} isStreaming />)
+    expect(columnsOf(container)).toEqual([])
+
+    rerender(<MarkdownRenderer content={[...HEAD, FIRST, '| B |'].join('\n')} isStreaming />)
+    expect(columnsOf(container)).toHaveLength(3)
+    style.mockRestore()
+  })
+
+  it('turns into a phone list as soon as its first row brings the sentences, and never at every width', () => {
+    const sentences = Array(2).fill('Die Abstandsfläche reicht nur mit einer Ausnahme, die beim Bauamt zu beantragen wäre.')
+    const { container, rerender } = render(<MarkdownRenderer content={HEAD.join('\n')} isStreaming />)
+    expect(container.querySelector('table')!.dataset.stack).toBeUndefined()
+    rerender(<MarkdownRenderer content={[...HEAD, `| A | ${sentences.join(' | ')} |`].join('\n')} isStreaming />)
+    expect(container.querySelector('table')!.dataset.stack).toBe('phone')
+    rerender(<MarkdownRenderer content={[...HEAD, `| A | ${sentences.join(' | ')} |`, `| B | ${sentences.join(' ')} | gut |`].join('\n')} />)
+    expect(container.querySelector('table')!.dataset.stack).toBe('phone')
+  })
+
   it('leaves a table the reader opened already written to the browser’s own layout', () => {
     const { container } = render(<MarkdownRenderer content={[...HEAD, FIRST, LONG].join('\n')} />)
     const table = container.querySelector('table')!

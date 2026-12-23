@@ -39,12 +39,6 @@ export const FIGURE_TAG = 'answer-figure'
 export const FIGURE_VALUE_TAG = 'answer-figure-value'
 export const FIGURE_LABEL_TAG = 'answer-figure-label'
 export const FIGURE_LIMIT_TAG = 'answer-figure-limit'
-export const COMPARE_STACK_TAG = 'answer-compare-stack'
-export const COMPARE_VARIANT_TAG = 'answer-compare-variant'
-export const COMPARE_TITLE_TAG = 'answer-compare-title'
-export const COMPARE_ROW_TAG = 'answer-compare-row'
-export const COMPARE_LABEL_TAG = 'answer-compare-label'
-export const COMPARE_VALUE_TAG = 'answer-compare-value'
 export const NOT_FOUND_TAG = 'answer-not-found'
 export const PANE_TAG = 'answer-pane'
 export const SUBSUMPTION_TAG = 'answer-subsumption'
@@ -291,7 +285,7 @@ function shapeActions(block: Element): void {
   for (const table of descendants(block, 'table')) {
     const parts = tableParts(table)
     if (!parts) continue
-    setProps(table, { dataVariant: 'actions' })
+    setProps(table, { dataVariant: 'actions', dataStack: table.properties?.dataStack ?? 'phone' })
     const columns = actionColumns(parts.head)
     const at = (cells: Element[], column: number) =>
       column >= 0 && cells[column] ? capText(valueText(visibleText(cells[column])), ASK_DETAIL_CHARS) : ''
@@ -527,35 +521,16 @@ function shapeComparison(block: Element): void {
   const parts = tableParts(table)
   if (!parts) return
   const { head, rows } = parts
-  setProps(table, { dataVariant: 'compare', dataStack: undefined, dataLabels: undefined })
+  setProps(table, { dataVariant: 'compare', dataStack: table.properties?.dataStack ? 'phone' : undefined })
   const recommended = head.cells.findIndex((cell) => cell.properties?.dataRecommended)
   for (const { cells } of rows) {
     cells.forEach((cell, column) => {
       if (column === 0) return
       const tone = statusTone(valueText(cellText(cell)))
-      if (tone) setProps(cell, { dataStatus: tone })
+      if (tone) setProps(cell, { dataStatus: tone, dataWidth: 'status' })
       if (column === recommended) setProps(cell, { dataRecommended: 'true' })
     })
   }
-  const withoutIds = (node: ElementContent): ElementContent => {
-    if (node.type !== 'element') return node
-    const { id: _id, ...properties } = node.properties ?? {}
-    return { ...node, properties, children: node.children.map(withoutIds) }
-  }
-  const clone = (nodes: ElementContent[]): ElementContent[] => structuredClone(nodes).map(withoutIds)
-  const variants = head.cells.slice(1).map((headCell, offset) => {
-    const column = offset + 1
-    return el(COMPARE_VARIANT_TAG, { dataRecommended: column === recommended ? 'true' : undefined }, [
-      el(COMPARE_TITLE_TAG, {}, clone(headCell.children)),
-      ...rows.map(({ cells }) =>
-        el(COMPARE_ROW_TAG, {}, [
-          el(COMPARE_LABEL_TAG, {}, clone(cells[0]?.children ?? [])),
-          el(COMPARE_VALUE_TAG, { dataStatus: cells[column]?.properties?.dataStatus }, clone(cells[column]?.children ?? [])),
-        ])
-      ),
-    ])
-  })
-  block.children.splice(index + 1, 0, el(COMPARE_STACK_TAG, {}, variants))
 }
 
 function shapeDetails(block: Element): void {
