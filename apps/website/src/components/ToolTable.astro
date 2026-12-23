@@ -6,36 +6,30 @@ interface Props {
 }
 
 const { words } = Astro.props;
-const WIDE = { width: 1216, height: 690 };
-const NARROW = { width: 358, height: 852 };
+const WIDE = { width: 1216, height: 510 };
+const NARROW = { width: 358, height: 788 };
 type Place = [x: number, y: number, width: number];
 
-const TABLE: Record<DraftingTool, { wide: Place; narrow?: Place; turn: number }> = {
+const TABLE: Record<DraftingTool, { wide: Place; narrow: Place; turn: number }> = {
   plans: { wide: [0, 0, 440], narrow: [0, 0, 358], turn: -4 },
-  notebook: { wide: [488, 0, 200], narrow: [0, 322, 150], turn: 5 },
-  model: { wide: [736, 0, 220], turn: -7 },
-  loupe: { wide: [1004, 0, 124], narrow: [202, 322, 80], turn: 14 },
-  compass: { wide: [1152, 0, 64], turn: -11 },
-  envelope: { wide: [0, 400, 200], narrow: [0, 594, 156], turn: 8 },
-  clips: { wide: [248, 400, 192], turn: -16 },
-  stamp: { wide: [488, 410, 200], narrow: [202, 604, 156], turn: 12 },
-  square: { wide: [736, 310, 220], turn: 9 },
-  roll: { wide: [1004, 437, 212], turn: -9 },
-  ruler: { wide: [0, 606, 688], narrow: [0, 742, 358], turn: 3 },
-  pencil: { wide: [736, 619, 480], narrow: [0, 806, 358], turn: -5 },
+  notebook: { wide: [520, 0, 200], narrow: [0, 322, 150], turn: 5 },
+  loupe: { wide: [800, 0, 124], narrow: [202, 322, 80], turn: 14 },
+  envelope: { wide: [1004, 0, 212], narrow: [0, 594, 156], turn: 8 },
+  stamp: { wide: [1004, 224, 212], narrow: [202, 604, 156], turn: 12 },
+  pencil: { wide: [520, 444, 696], narrow: [0, 742, 358], turn: -5 },
 };
 const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(3)}%`;
 const at = (name: string, [x, y, width]: Place, table: typeof WIDE) =>
   `--${name}-x:${percent(x, table.width)};--${name}-y:${percent(y, table.height)};--${name}-w:${percent(width, table.width)};`;
 const tools = (Object.keys(TABLE) as DraftingTool[]).map((name, i) => {
   const { wide, narrow, turn } = TABLE[name];
-  return { name, drawing: DRAFTING_TOOLS[name], look: name === 'compass' ? 'only-largest' : narrow ? undefined : 'only-wide', style: `${at('wide', wide, WIDE)}${narrow ? at('narrow', narrow, NARROW) : ''}--turn:${turn};--i:${i}` };
+  return { name, drawing: DRAFTING_TOOLS[name], style: `${at('wide', wide, WIDE)}${at('narrow', narrow, NARROW)}--turn:${turn};--i:${i}` };
 });
 ---
 
 <ul class="tool-table" style={`--wide:${WIDE.width}/${WIDE.height};--narrow:${NARROW.width}/${NARROW.height}`} role="list" data-reveal="draw">
-  {tools.map(({ name, drawing, look, style }) => (
-    <li class={look} style={style}>
+  {tools.map(({ name, drawing, style }) => (
+    <li style={style}>
       <svg viewBox={`0 0 ${drawing.width} ${drawing.height}`} aria-hidden="true" set:html={drawing.marks} />
       <span class="small">{words[name]}</span>
     </li>
@@ -48,21 +42,17 @@ const tools = (Object.keys(TABLE) as DraftingTool[]).map((name, i) => {
   .tool-table svg { display: block; width: 100%; height: auto; overflow: visible; }
   .tool-table span { position: absolute; top: 100%; left: 0; margin-top: var(--space-2); white-space: nowrap; color: var(--ink-muted); }
 
-  .tool-table .only-largest span { left: auto; right: 0; }
-
   .tool-table svg :global(*) { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .tool-table svg :global(.tool-paper) { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
   .tool-table svg :global(.tool-glass) { fill: var(--surface-sunken); }
   .tool-table svg :global(.tool-ink) { fill: var(--ink); }
   .tool-table svg :global(.tool-gap) { fill: var(--surface); }
   .tool-table svg :global(.tool-red) { fill: var(--markup); }
-  .tool-table svg :global(:is(.tool-line, .tool-fine, .tool-wall, .tool-former, .tool-change, .tool-changeline, .tool-wire, .tool-ring, .tool-cut)) { fill: none; stroke: var(--ink); stroke-width: 1.2; }
-  .tool-table svg :global(.tool-fine) { stroke: var(--line-strong); }
+  .tool-table svg :global(:is(.tool-line, .tool-wall, .tool-former, .tool-change, .tool-changeline, .tool-ring, .tool-cut)) { fill: none; stroke: var(--ink); stroke-width: 1.2; }
   .tool-table svg :global(.tool-wall) { stroke-width: 6; stroke-linejoin: miter; vector-effect: none; }
   .tool-table svg :global(.tool-former) { stroke: var(--line-strong); stroke-dasharray: 4 4; }
   .tool-table svg :global(.tool-change) { stroke: var(--markup); stroke-width: 6; vector-effect: none; }
   .tool-table svg :global(.tool-changeline) { stroke: var(--markup); }
-  .tool-table svg :global(.tool-wire) { stroke-width: 2.4; }
   .tool-table svg :global(.tool-ring) { stroke-width: 9; vector-effect: none; }
   .tool-table svg :global(.tool-cut) { stroke: var(--surface); stroke-width: 1; }
 
@@ -76,14 +66,12 @@ const tools = (Object.keys(TABLE) as DraftingTool[]).map((name, i) => {
 
   @media (max-width: 1279px) {
     .tool-table span { white-space: normal; text-wrap: balance; }
-    .tool-table .only-largest { display: none; }
   }
   @media (max-width: 1023px) {
-    .tool-table { aspect-ratio: 1216 / 800; }
+    .tool-table { aspect-ratio: 1216 / 580; }
   }
   @media (max-width: 767px) {
     .tool-table { aspect-ratio: var(--narrow); }
     .tool-table li { left: var(--narrow-x); top: var(--narrow-y); width: var(--narrow-w); }
-    .tool-table .only-wide { display: none; }
   }
 </style>

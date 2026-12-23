@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import copy from '../i18n/pages/assistants'
-import { FUNCTIONS_PER_TOOL, NAMED } from './fan'
+import { LINES, NAMED } from './fan'
 import { FUNCTIONS_AT_LEAST, KEPT, OPENS } from './toolbox'
 
 interface Exposure {
@@ -28,17 +28,17 @@ describe('the toolbox the site shows', () => {
   })
 
   test('names every tool at the end of a line of its own', () => {
-    expect(new Set(NAMED.map(({ bundle }) => bundle)).size).toBe(Object.keys(OPENS).length)
+    expect(NAMED.length).toBe(Object.keys(OPENS).length)
   })
 
   test('says is kept back only what is kept back', () => {
     expect(KEPT.filter((name) => !EXPOSURE[name]?.withheld)).toEqual([])
   })
 
-  test('never promises more functions than there are', () => {
-    for (const { toolbox } of Object.values(copy)) expect(toolbox.text).toContain(` ${FUNCTIONS_AT_LEAST} `)
-    const drawn = FUNCTIONS_PER_TOOL.reduce<number>((sum, count) => sum + count, 0)
-    expect(drawn).toBeGreaterThanOrEqual(FUNCTIONS_AT_LEAST)
-    expect(Object.values(EXPOSURE).filter(isOpen).length).toBeGreaterThanOrEqual(drawn)
+  test('never shows more tools or promises more functions than there are', () => {
+    const open = Object.keys(EXPOSURE).filter((name) => isOpen(EXPOSURE[name]))
+    expect(new Set(open.map((name) => name.split('#')[0])).size).toBeGreaterThanOrEqual(LINES)
+    for (const { faq } of Object.values(copy)) expect(faq[0].a).toContain(` ${FUNCTIONS_AT_LEAST} `)
+    expect(open.length).toBeGreaterThanOrEqual(FUNCTIONS_AT_LEAST)
   })
 })
