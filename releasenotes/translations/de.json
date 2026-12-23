@@ -180,6 +180,10 @@
     "de": "Eine kurze Verbindungsunterbrechung beim Einlesen einer Datei führt nicht mehr dazu, dass Seitenvorschauen, Bilder oder Thumbnails fehlen. Bei großen Plänen und langen Dokumenten bleiben Dokumenttyp und wichtige Fakten erhalten, die {productName} daraus ausliest."
   },
   {
+    "en": "A building model in your files now shows a picture of the building itself, drawn like a white architectural model, instead of the same sketch for every model. Models you already have get theirs a moment after you first see them in the list of files.",
+    "de": "Ein Gebäudemodell in Ihren Dateien zeigt jetzt ein Bild des Gebäudes selbst, dargestellt als weißes Architekturmodell, statt bei jedem Modell dieselbe Skizze. Bei bereits vorhandenen Modellen wird das Bild kurz nachdem Sie sie zum ersten Mal in der Dateiliste sehen, angezeigt."
+  },
+  {
     "en": "A building you remove from the project brief stays removed. Before, open suggestions for it could bring it back when you saved.",
     "de": "Ein Gebäude, das Sie aus dem Projektbrief entfernen, bleibt entfernt. Zuvor konnten offene Vorschläge es beim Speichern wieder hinzufügen."
   },
