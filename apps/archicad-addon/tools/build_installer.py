@@ -107,7 +107,8 @@ def main() -> None:
     program = compile_program(stage, pins["version"], "full", Payload=payload)
     if args.pictures:
         shutil.copy(compile_program(stage, pins["version"], "pictures", Pictures="true"), args.out / "pictures.exe")
-    target = args.out / "-".join(file_marks) / f"workspace-panel-setup-{pins['version']}.exe"
+    name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
+    target = args.out / "-".join(file_marks) / f"{name}-in-Archicad-{pins['version']}.exe"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(program, target)
     sign(signing, target)

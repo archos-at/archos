@@ -27,6 +27,7 @@ const shared = (over: Partial<CadSharedModelView>): CadSharedModelView => ({
   documentId: model().documentId,
   sharing: 'on',
   newest: { at: ANNA.at, by: 'Anna', message: null },
+  switchedOff: null,
   current: true,
   fileShowsNewest: true,
   ...over,
@@ -62,7 +63,7 @@ describe('from when the drawn model is', () => {
 
   it('names the day of an older state, and no person who is unknown', () => {
     render(<Stand filed={{ version: 3, at: '2025-03-04T12:00:00.000Z', by: null }} />)
-    expect(said()).toBe('As of 4 Mar 2025')
+    expect(said()).toMatch(/^As of 4 Mar 2025, \d/)
   })
 
   it('says that a newer state is being read, or could not be', () => {

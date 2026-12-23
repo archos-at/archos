@@ -72,8 +72,8 @@ export const files: typeof en.files = {
   },
   status: {
     modelRead: 'Modell gelesen',
-    modelCopy: 'Aus Archicad kopiert {time}',
-    modelCopyBy: 'Aus Archicad kopiert {time}, {name}',
+    modelCopy: 'Aus Archicad, {time}',
+    modelCopyBy: 'Aus Archicad, {time}, {name}',
     ready: 'Zitierbar',
     processing: 'Wird gelesen',
     uploading: 'Wird hochgeladen',

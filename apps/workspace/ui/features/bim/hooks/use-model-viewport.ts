@@ -27,6 +27,7 @@ import {
 } from '../lib/viewer-camera'
 import { addMeasurement, type Measured } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
+import { buildingAmong } from '../lib/element-framing'
 import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
 import { renumbering, renumberedVisibility } from '../lib/renumbering'
 import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
@@ -357,6 +358,11 @@ export function useModelViewport({
     [storeyExpressIds, edits.isolated]
   )
 
+  const framedExpressIds = useMemo(
+    () => (edits.isolated ? isolatedExpressIds : buildingAmong(elements, isolatedExpressIds)),
+    [elements, edits.isolated, isolatedExpressIds]
+  )
+
   const selectedElementExpressId = useMemo(
     () => elements.find((element) => element.globalId === selectedGlobalId)?.expressId ?? null,
     [elements, selectedGlobalId]
@@ -433,6 +439,7 @@ export function useModelViewport({
       elements,
       colorOverrides,
       isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
+      framedExpressIds,
       hiddenExpressIds: edits.hidden,
       boxedExpressId: edits.boxed ?? null,
       selectedExpressId,
@@ -469,6 +476,7 @@ export function useModelViewport({
     elements,
     colorOverrides,
     isolatedExpressIds,
+    framedExpressIds,
     edits.hidden,
     edits.boxed,
     selectedExpressId,

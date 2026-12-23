@@ -472,7 +472,7 @@ export const bim: typeof en.bim = {
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
       description:
-        'Es fehlt nur das Bild. Das Modell und alles daraus Gelesene sind in Ordnung, die Zahlen daneben gelten weiter.',
+        'Räume und Bauteile, die {productName} aus dem Modell gelesen hat, sehen Sie trotzdem.',
       cause: {
         expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
         download: 'Die Modelldatei ist gerade nicht erreichbar. Versuchen Sie es in ein paar Minuten noch einmal.',
@@ -497,7 +497,7 @@ export const bim: typeof en.bim = {
   facts: {
     title: 'Aus dem Modell',
     caption:
-      'Beim Hochladen aus der Modelldatei übernommen. Eine Zahl, die die Datei nicht enthält, fehlt hier und wird nie als Null gezeigt.',
+      'Beim Hochladen aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
   },
   preview: {
     loading: 'Modell wird geladen…',
@@ -568,7 +568,7 @@ export const bim: typeof en.bim = {
   },
   stand: {
     today: 'Stand von {time}',
-    earlier: 'Stand vom {day}',
+    earlier: 'Stand vom {day}, {time}',
     sameAsOpen: 'so wie jetzt in Archicad offen',
     changedSince: 'in Archicad seither geändert',
     newestCopy: 'neueste Kopie aus Archicad',

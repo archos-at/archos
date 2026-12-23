@@ -44,7 +44,7 @@ The Windows installer builds on Linux too, with the .NET SDK 8:
 program that draws every screen of the window, in both languages and looks.
 
 ```
-workspace-panel-setup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /WORKSPACE=https://office.example.com /LOG=setup.log
+<installer>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /WORKSPACE=https://office.example.com /LOG=setup.log
 ```
 
 `/WORKSPACE` is an https address without a path. Left out, an update keeps the
@@ -80,7 +80,7 @@ from the installation folder at sign-in.
 support="/Library/Application Support/WorkspacePanel"
 sudo mkdir -p "$support"
 echo https://office.example.com | sudo tee "$support/workspace-address"
-sudo installer -pkg workspace-panel-setup-<version>.pkg -target /
+sudo installer -pkg <installer>.pkg -target /
 sudo "$support/uninstall.sh"   # removes it again
 ```
 

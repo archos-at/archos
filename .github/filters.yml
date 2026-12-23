@@ -91,6 +91,8 @@ backend:
   - '.github/filters.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/security.yml'
+  - 'apps/archicad-addon/addon.json'
+  - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'

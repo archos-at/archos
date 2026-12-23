@@ -62,6 +62,7 @@ export function ModelStarters({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
+  const inside = useOpenModel()?.inside ?? false
   const sendOrPrefill = useChatStore((state) => state.sendOrPrefill)
   const { selection } = model
   const count = selection?.count ?? 0
@@ -74,6 +75,7 @@ export function ModelStarters({
       data-testid="model-starters"
     >
       <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">
+        {!inside && <span className="block text-xs">{t('starters.openInProgram')}</span>}
         <span className="text-foreground font-medium">{name}</span>
         {count > 0 && (
           <span className="block">

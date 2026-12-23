@@ -315,15 +315,15 @@ describe('ModelView — the bar', () => {
     await waitFor(() => expect(controller.mode).toBe('plan'))
     await user.click(screen.getByRole('radio', { name: '3D' }))
     const section = screen.getByTestId('model-tool-section')
-    expect(section).toHaveAttribute('aria-pressed', 'true')
-
-    await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByRole('slider')).toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 })
 
@@ -505,6 +505,26 @@ describe('ModelView — the plan', () => {
     await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
     expect(controller.storey).toBe('Erdgeschoss')
     expect(controller.section?.atMetres).toBe(1)
+  })
+
+  it('shows the whole house on the first press of 3D, and the storey a reader chose in the plan as that storey', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await waitFor(() => expect(controller.mode).toBe('plan'))
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.storey).toBeNull()
+    expect(controller.section).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.storey).toBe('Obergeschoss')
+    expect(controller.section?.atMetres).toBe(4.2)
+
+    await user.click(screen.getByRole('button', { name: /All storeys/ }))
+    expect(controller.storey).toBeNull()
+    expect(controller.section).toBeNull()
   })
 
   it('keeps the cut in 3D, and goes back to the plan at that height', async () => {

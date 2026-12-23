@@ -292,6 +292,7 @@ export const cad = {
     selected: '{elements} selected',
     lastChat: 'Last chat: {title}',
     otherProject: 'Another project',
+    openInProgram: 'Open in Archicad:',
     onlyWithYou: 'Only what you confirm is changed.',
     short: {
       wall: 'Check walls',
@@ -399,6 +400,8 @@ export const cad = {
     switch: 'Copy to the project',
     whileOn: 'While the model is open, changes go to the project by themselves as a copy, for everyone there to see. If you switch it off, copies already there stay visible.',
     whileOff: 'No new copy goes to the project. Everyone there still sees the last one ({time}).',
+    offSince: 'Switched off {time}.',
+    offSinceBy: 'Switched off {time}, {name}.',
     whileOffNone: 'No copy goes to the project. The office sees nothing of this model.',
     switchNamed: 'Copy “{model}” to the project',
     sameTitle: 'Is this model in the project already?',
@@ -518,8 +521,8 @@ export const cad = {
   setup: {
     title: '{productName} in Archicad',
     lead: 'Ask, check and change, right in your open model. Only what you confirm, or allow beforehand, is changed.',
-    versions: 'For Archicad 25 to 30',
-    copies: 'When your model belongs to a project, a copy goes there by itself that everyone in the project can open.',
+    versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
+    copies: 'Your Archicad file stays where it is. When the model belongs to a project, a 3D copy goes there by itself that everyone in the project can open.',
     copiesMore: 'What is copied and how to switch it off',
     watching: 'Leave this page open. As soon as Archicad is connected, you continue here.',
     connected: 'Archicad is connected',

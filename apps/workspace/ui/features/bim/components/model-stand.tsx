@@ -12,7 +12,7 @@ import { useSharedModel } from '../hooks/use-shared-model'
 function when({ at, by }: FiledState, t: Translator, locale: string): string {
   const day = localCalendarDay(new Date(at))
   const today = day === localCalendarDay()
-  const words = today ? t('stand.today', { time: formatTimeOfDay(at, locale) }) : t('stand.earlier', { day: formatShortDay(day, locale) })
+  const words = today ? t('stand.today', { time: formatTimeOfDay(at, locale) }) : t('stand.earlier', { day: formatShortDay(day, locale), time: formatTimeOfDay(at, locale) })
   return by ? `${words}, ${by}` : words
 }
 

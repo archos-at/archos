@@ -34,6 +34,7 @@ const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => (
   documentId: 'doc',
   sharing: 'on',
   newest: { at: new Date().toISOString(), by: 'Anna', message: null },
+  switchedOff: null,
   current: true,
   fileShowsNewest: true,
   ...over,
@@ -133,6 +134,12 @@ describe('a linked model', () => {
     await waitFor(() =>
       expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Kopie ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
     )
+  })
+
+  it('says who switched it off, so that nobody wonders about a colleague', async () => {
+    const switchedOff = { at: new Date().toISOString(), by: 'Bert Zweiter' }
+    draw(row, { models: () => Promise.resolve([shared({ sharing: 'paused', switchedOff })]) })
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Kopie/)
   })
 
   it('says that the office sees nothing where no copy was made before it was switched off', async () => {

@@ -407,7 +407,7 @@ jobs:
           if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then arguments+=(--registered); fi
           if [ -n "$INSTALLER_IDENTITY" ]; then arguments+=(--signing-identity "$INSTALLER_IDENTITY"); fi
           python tools/build_macos_installer.py "${arguments[@]}"
-          package=$(find build/installer -name 'workspace-panel-setup-*.pkg')
+          package=$(find build/installer -name '*-in-Archicad-*.pkg')
           shasum -a 256 "$package"
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
       - name: Have it notarized
@@ -425,7 +425,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-installer
-          path: apps/archicad-addon/build/installer/**/workspace-panel-setup-*.pkg
+          path: apps/archicad-addon/build/installer/**/*-in-Archicad-*.pkg
           retention-days: 30
           if-no-files-found: error
       - name: Take a picture of its first page
