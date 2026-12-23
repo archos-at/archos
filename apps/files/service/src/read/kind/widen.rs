@@ -6,9 +6,8 @@ use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
 const WORKBOOK: &str = "xl/workbook.xml";
-const END_OF_ROWS: &str = "</sheetData>";
 const LARGEST_SHEET: u64 = 64 << 20;
-static ROW: Lazy<Regex> = lazy_regex!(r#"<row\b[^>]*?\sr="(\d+)""#);
+static ROW: Lazy<Regex> = lazy_regex!(r#"<((?:\w+:)?)row\b[^>]*?\sr=["'](\d+)["']"#);
 
 fn letters(column: u32) -> String {
     let (before, last) = (column / 26, column % 26);
@@ -17,11 +16,13 @@ fn letters(column: u32) -> String {
 }
 
 fn reaching(sheet: &str, column: u32) -> Option<String> {
-    let last = ROW.captures_iter(sheet).filter_map(|row| row.get(1)?.as_str().parse::<u32>().ok()).max()?;
+    let numbered = ROW.captures_iter(sheet).filter_map(|row| Some((row.get(2)?.as_str().parse::<u32>().ok()?, row.get(1)?.as_str())));
+    let (last, x) = numbered.max_by_key(|(number, _)| *number)?;
     let row = last + 1;
-    let blank = format!(r#"<c r="{}{row}" t="inlineStr"><is><t xml:space="preserve"> </t></is></c>"#, letters(column));
-    let (rows, rest) = sheet.rsplit_once(END_OF_ROWS)?;
-    Some(format!(r#"{rows}<row r="{row}" ht="1" customHeight="1">{blank}</row>{END_OF_ROWS}{rest}"#))
+    let blank = format!(r#"<{x}c r="{}{row}" t="inlineStr"><{x}is><{x}t xml:space="preserve"> </{x}t></{x}is></{x}c>"#, letters(column));
+    let end = format!("</{x}sheetData>");
+    let (rows, rest) = sheet.rsplit_once(&end)?;
+    Some(format!(r#"{rows}<{x}row r="{row}" ht="1" customHeight="1">{blank}</{x}row>{end}{rest}"#))
 }
 
 pub(crate) fn widened(workbook: &[u8], reach: &BTreeMap<String, u32>) -> Option<Vec<u8>> {
@@ -76,6 +77,14 @@ mod tests {
         assert!(sheet(2).contains("Rohbau") && sheet(2).contains(r#"<c r="AE2""#));
         assert!(!sheet(1).contains("customHeight"));
         assert_eq!(listed_sheets(&wide).map(|sheets| sheets.len()), Some(2));
+    }
+
+    #[test]
+    fn a_row_is_found_in_either_kind_of_quotes_and_under_a_prefix() {
+        let wide = reaching("<sheetData><row r='7'></row></sheetData>", 1);
+        assert!(wide.is_some_and(|sheet| sheet.contains(r#"<c r="B8""#)));
+        let prefixed = reaching(r#"<x:sheetData><x:row r="7"></x:row></x:sheetData>"#, 1);
+        assert!(prefixed.is_some_and(|sheet| sheet.contains(r#"<x:c r="B8""#) && sheet.ends_with("</x:row></x:sheetData>")));
     }
 
     #[test]

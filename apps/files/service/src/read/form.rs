@@ -302,7 +302,10 @@ impl Forms {
         let Some(wide) = wider(bytes, &layout.reach(sheets)).await else {
             return Ok(Some(layout));
         };
-        let widened = Layout::of(sheets, self.sent(base, OFFICE_ROUTE, whole(wide)).await?).await;
+        let Ok(again) = self.sent(base, OFFICE_ROUTE, whole(wide)).await else {
+            return Ok(Some(layout));
+        };
+        let widened = Layout::of(sheets, again).await;
         Ok(Some(widened.filter(|widened| widened.shows_more_than(&layout)).unwrap_or(layout)))
     }
 
@@ -421,6 +424,23 @@ mod tests {
         let bytes = workbook(&[("Räume", &[&["Flur mit Garderobe"]])]);
         let asked = asked_for(&[("Flur mit Gard", 0)], "Raumbuch.xlsx", bytes).await?;
         assert_eq!(asked.iter().map(|(_, body)| body.contains("singlePageSheets")).collect::<Vec<_>>(), [true, true]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_sheet_that_cannot_be_laid_out_wider_keeps_its_first_layout() -> Result<(), Box<dyn std::error::Error>> {
+        let first = testing::pdf::of(&[("Flur mit Gard", 0)]);
+        let (printed, turns) = (first.clone(), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let answer = move || {
+            let first_time = turns.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            std::future::ready(if first_time { Ok(printed.clone()) } else { Err(StatusCode::SERVICE_UNAVAILABLE) })
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let office = Url::parse(&format!("http://{}", listener.local_addr()?))?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().fallback(answer)).await });
+        let forms = Forms::new(Converters { office: Some(office), drawing: None, token: Secret::from(""), at_once: 1 })?;
+        let bytes = Bytes::from(workbook(&[("Räume", &[&["Flur mit Garderobe"]])]));
+        assert_eq!(forms.loose("Raumbuch.xlsx", "", async { Ok::<_, FormError>(bytes) }).await?, Bytes::from(first));
         Ok(())
     }
 

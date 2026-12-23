@@ -7,6 +7,7 @@ use std::io::Cursor;
 use zip::result::ZipResult;
 use zip::{ZipArchive, ZipWriter};
 
+const MOST_TEXT_COPIED: usize = 4 << 20;
 const UNPACKED_AT_MOST: u64 = 128 << 20;
 
 fn cell(data: &Data) -> Option<String> {
@@ -77,6 +78,7 @@ pub(crate) struct ListedSheet {
 #[derive(Default)]
 struct Cells {
     filled: usize,
+    copied: usize,
     last: BTreeMap<u32, (u32, Option<String>)>,
 }
 
@@ -84,7 +86,9 @@ impl Cells {
     fn hold(&mut self, (row, column): (u32, u32), text: Option<&str>) {
         self.filled += 1;
         if self.last.get(&row).is_none_or(|(last, _)| *last <= column) {
-            self.last.insert(row, (column, text.map(str::to_owned)));
+            self.copied += text.map_or(0, str::len);
+            let affordable = text.filter(|_| self.copied <= MOST_TEXT_COPIED);
+            self.last.insert(row, (column, affordable.map(str::to_owned)));
         }
     }
 
@@ -225,6 +229,14 @@ pub(crate) mod tests {
             Some(vec![sheet("Kosten", true, &["Gewerk", "Rohbau"]), sheet("Leer", true, &[]), sheet("Notizen", false, &["intern"])])
         );
         assert_eq!(listed_sheets(b"PK\x03\x04 broken"), None);
+    }
+
+    #[test]
+    fn a_sheet_copies_only_so_much_text() {
+        let mut held = Cells::default();
+        let text = "x".repeat(MOST_TEXT_COPIED / 2);
+        (0..5).for_each(|row| held.hold((row, 0), Some(&text)));
+        assert_eq!((held.filled, held.row_ends(&[]).len()), (5, 2));
     }
 
     #[test]
