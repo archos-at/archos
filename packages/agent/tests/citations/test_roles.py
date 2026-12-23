@@ -117,6 +117,14 @@ def test_each_role_has_the_status_the_chip_shows(role, via, status):
     assert binding_status_for(context.uses[0]) == status
 
 
+@pytest.mark.parametrize(("role", "status"), [("binding", "unknown"), ("interpretation", "interpretive")])
+def test_an_open_scope_leaves_a_rule_unknown_and_a_commentary_a_commentary(role, status):
+    use = {**OIB_2_2023, "role": role, "applicability": {"verdict": "check", "open": ["escape_level_m"]}}
+    context = parse_knowledge_context(_with(STYRIA, [use]))
+    assert context.uses[0].scope_unsettled
+    assert binding_status_for(context.uses[0]) == status
+
+
 def test_a_malformed_use_is_dropped_never_guessed():
     context = parse_knowledge_context(_with(STYRIA, [{**OIB_2_2023, "role": "verbindlich"}, "x", OIB_2_2023]))
     assert [use.edition_id for use in context.uses] == ["edition:oib-rl-2-2023"]

@@ -163,7 +163,7 @@ export const intakeProfileStep = {
     applicability: {
       check: 'to check',
       applies: 'Applies to this project because of: {facts}.',
-      open: 'Whether it applies to this project depends on: {facts}. Once that is known, it shows here.',
+      open: 'Whether it applies to this project depends on: {facts}. Once that is confirmed, it shows here.',
       case: 'Whether its scope covers this project is a case-by-case call.',
       provision: 'Basis: {provision}',
     },

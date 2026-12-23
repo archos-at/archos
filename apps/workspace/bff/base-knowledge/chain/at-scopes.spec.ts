@@ -99,6 +99,11 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
     })
   })
 
+  it('leaves 2.2 open for a project that lists no garage: one below the building may only be missing from the list', () => {
+    expect(inVienna({ uses: ['education'], escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: [] } })
+    expect(inVienna({ escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: ['uses'] } })
+  })
+
   it('names 2.1 for a production hall, and 2.3 once the escape level passes 22 m', () => {
     expect(inVienna({ uses: ['production'], escape_level_m: 8 })).toMatchObject({ '2-1': { verdict: 'applies' }, '2-3': 'not named' })
     expect(inVienna({ uses: ['office'], escape_level_m: 30 })).toMatchObject({ '2-1': 'not named', '2-3': { verdict: 'applies' } })

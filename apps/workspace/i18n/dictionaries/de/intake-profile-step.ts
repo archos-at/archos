@@ -165,7 +165,7 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     applicability: {
       check: 'zu prüfen',
       applies: 'Gilt für dieses Projekt wegen: {facts}.',
-      open: 'Ob sie für dieses Projekt gilt, hängt ab von: {facts}. Sobald das bekannt ist, steht es hier.',
+      open: 'Ob sie für dieses Projekt gilt, hängt ab von: {facts}. Sobald das bestätigt ist, steht es hier.',
       case: 'Ob ihr Anwendungsbereich dieses Projekt erfasst, entscheidet der Einzelfall.',
       provision: 'Grundlage: {provision}',
     },
