@@ -4,7 +4,7 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { SERVICE_URL, outsideService, type OutsideService } from './outside-service.fixtures'
+import { SERVICE_URL, json, outsideService, type OutsideService } from './outside-service.fixtures'
 
 const recordAuditEvent = vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined)
 vi.mock('@/lib/audit/service', async (original) => ({
@@ -399,6 +399,24 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
     expect(found).toEqual({ instructions: [], tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+  })
+
+  it('asks for a new sign-in where the service calls this one dead in words of its own', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.answerFromNowOn('/token', () => json({ error: 'bad_refresh_token' }))
+    await expect(call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
+  })
+
+  it('goes on with a newer sign-in that came in during a renewal, and hands the renewed one back', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.during('refresh_token', () => signIn(asker, id))
+    expect((await as(asker, () => connectors.refreshConnectorTools(asker, id))).status).toBe('signed_in')
+    expect(service.revoked).toHaveLength(1)
   })
 
   it('hands the agent what the service says about its tools, only beside tools of that service', async () => {

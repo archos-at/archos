@@ -49,7 +49,7 @@ async function renewAtService(person: Person, connection: Connection, held: { se
     const next = await renewSignIn(held.record, app, (url, init) => outbound.fetch(url, { ...init, signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MS) }))
     if (await replaceSignIn(person, id, held.sealed, await sealSignIn(person, id, next))) return next
     await revokeSignIn(next, app, outbound.fetch)
-    throw new SignInNeeded()
+    return (await storedSignIn(person, id)).record
   } finally {
     await outbound.close()
   }

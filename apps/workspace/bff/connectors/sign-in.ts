@@ -2,7 +2,6 @@ import 'server-only'
 import {
   OAuthClientFlowError,
   OAuthError,
-  OAuthErrorCode,
   RegistrationRejectedError,
   auth,
   refreshAuthorization,
@@ -170,11 +169,15 @@ export async function finishSignIn(
   return record
 }
 
-const GONE_FOR_GOOD: ReadonlySet<string> = new Set([
-  OAuthErrorCode.InvalidGrant,
-  OAuthErrorCode.InvalidClient,
-  OAuthErrorCode.UnauthorizedClient,
-])
+const isPassing = (status: number): boolean => status >= 500 || status === 408 || status === 429
+
+const ERRORS_THAT_PASS: ReadonlySet<unknown> = new Set(['server_error', 'temporarily_unavailable', 'slow_down', 'too_many_requests'])
+
+async function refusesForGood(answer: Response): Promise<boolean> {
+  if (isPassing(answer.status)) return false
+  const said: unknown = await answer.clone().json().catch(() => null)
+  return !(typeof said === 'object' && said !== null && 'error' in said && ERRORS_THAT_PASS.has(said.error))
+}
 
 function clientOf(record: SignInRecord, app: RegisteredApp | null): StoredOAuthClientInformation | null {
   if (app) return { client_id: app.clientId, ...(app.clientSecret ? { client_secret: app.clientSecret } : {}) }
@@ -186,17 +189,22 @@ export async function renewSignIn(record: SignInRecord, app: RegisteredApp | nul
   const refreshToken = record.tokens?.refresh_token
   const clientInformation = clientOf(record, app)
   if (!refreshToken || !record.discovery || !clientInformation) throw new SignInLapsed()
+  let forGood = false
   try {
     const tokens = await refreshAuthorization(record.discovery.authorizationServerUrl, {
       metadata: record.discovery.authorizationServerMetadata,
       clientInformation,
       refreshToken,
       resource: record.resource,
-      fetchFn,
+      fetchFn: async (url, init) => {
+        const answer = await fetchFn(url, init)
+        forGood = await refusesForGood(answer)
+        return answer
+      },
     })
     return withTokens(record, { ...tokens, issuer: record.tokens?.issuer })
   } catch (error) {
-    if (error instanceof OAuthError && GONE_FOR_GOOD.has(error.code)) throw new SignInLapsed()
+    if (error instanceof OAuthError && forGood) throw new SignInLapsed()
     throw error
   }
 }

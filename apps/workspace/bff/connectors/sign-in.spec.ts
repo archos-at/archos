@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SERVICE_URL, outsideService } from './outside-service.fixtures'
+import { SERVICE_URL, json, outsideService } from './outside-service.fixtures'
 import { RegisteredAppNeeded, SignInLapsed, clientMetadataDocument, finishSignIn, renewSignIn, revokeSignIn, startSignIn } from './sign-in'
 
 describe('signing in to a service', () => {
@@ -67,6 +67,28 @@ describe('signing in to a service', () => {
     const next = await renewSignIn(record, null, service.fetch)
     expect(next.tokens?.access_token).not.toBe(record.tokens?.access_token)
     await expect(renewSignIn(record, null, service.fetch)).rejects.toBeInstanceOf(SignInLapsed)
+  })
+
+  it.each([
+    ['words of its own beside a 200', () => json({ error: 'bad_refresh_token' })],
+    ['another error', () => json({ error: 'invalid_token' }, 400)],
+    ['no error that can be read', () => new Response('Unauthorized', { status: 401 })],
+  ])('takes a refused renewal for the end of the sign-in, said with %s', async (_said, refusal) => {
+    const service = outsideService()
+    const record = await signedIn(service)
+    service.answerFromNowOn('/token', refusal)
+    await expect(renewSignIn(record, null, service.fetch)).rejects.toBeInstanceOf(SignInLapsed)
+  })
+
+  it.each([
+    ['is broken', () => json({ error: 'invalid_grant' }, 503)],
+    ['is asked too often', () => new Response('Slow down', { status: 429 })],
+    ['says it may pass', () => json({ error: 'temporarily_unavailable' }, 400)],
+  ])('keeps the sign-in while the service %s', async (_state, answer) => {
+    const service = outsideService()
+    const record = await signedIn(service)
+    service.answerFromNowOn('/token', answer)
+    await expect(renewSignIn(record, null, service.fetch)).rejects.not.toBeInstanceOf(SignInLapsed)
   })
 
   it('does not take an outage for the end of the sign-in', async () => {
