@@ -42,6 +42,14 @@ describe('picking a page', () => {
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: pageId(1), title: 'Protokoll', href: `/app/projects/proj-1/files?doc=${pageId(1)}` }))
   })
 
+  it('shows the icon of a page, of one opened before as well', async () => {
+    rememberPages([1, 'Protokoll'])
+    const { handler } = searchRoute(({ scope }) => (scope === 'office' ? [pageHit(1, 'Protokoll', { pageIcon: '📋' }), pageHit(3, 'Bauphysik', { pageIcon: '🧱' }), pageHit(2, 'Ohne')] : []))
+    server.use(handler)
+    open()
+    await waitFor(() => expect(rows()).toEqual(['📋ProtokollHaus am Hang', '🧱BauphysikHaus am Hang', 'OhneHaus am Hang']))
+  })
+
   it('searches by title as one types, titles before pages that only mention the words', async () => {
     rememberPages([1, 'Protokoll'], [2, 'Bauphysik'])
     const { handler } = searchRoute(({ scope, body }) =>

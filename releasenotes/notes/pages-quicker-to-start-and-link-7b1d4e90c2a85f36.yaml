@@ -7,7 +7,8 @@ features:
     It opens at once, ready to type, blank or as minutes, a site visit, a
     decision or a project overview.
   - >
-    Give a page an icon. It shows wherever the page is named.
+    Give a page an icon. It shows wherever the page is named, in Files and in
+    the search too.
   - >
     A page shows the pages inside it and those beside it, so you can move
     between them without going back to the files.

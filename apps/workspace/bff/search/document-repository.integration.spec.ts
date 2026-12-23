@@ -546,6 +546,16 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await firstSteps.reachesPlanNumbers(nowhere, false)).toBe(false)
     })
 
+    it('answers the icon of a page and none for another file', async () => {
+      const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+      await withPlatformAccess('test page icon', () =>
+        db.execute(sql`INSERT INTO pages (document_id, organization_id, edited_by, icon) VALUES (${ids.A1}::uuid, ${ORG}, ${ME}, '📋')`)
+      )
+      const { rows, total } = await repo.searchDocumentPage(officeReach(), query(), ALL)
+      expect(total).toBe(VISIBLE.length)
+      expect(rows.filter(({ pageIcon }) => pageIcon !== null).map(({ id, pageIcon }) => [keyOf[id], pageIcon])).toEqual([['A1', '📋']])
+    })
+
     it('shows archived rows only when asked', async () => {
       expect(await found(officeReach(), query({ includeArchived: true }))).toEqual(keys(...VISIBLE, 'A10'))
     })

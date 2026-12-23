@@ -371,7 +371,7 @@ const FileListRowItem = memo(function FileListRowItem({
               {/* A Verlauf's mails beside its name at desk width; a narrow list says them on its second line. */}
               {file.mailThread ? <MailThreadFileFacts file={file} className="hidden shrink-0 font-normal @xl/filelist:inline" /> : <RevisionCount file={file} />}
               {parentPage && (
-                <span className="text-muted-foreground hidden max-w-[45%] min-w-0 truncate text-xs @xl/filelist:inline" title={parentPage.title} data-testid="file-list-in-page">
+                <span className="text-muted-foreground hidden max-w-[45%] min-w-0 self-center truncate text-xs leading-5 @xl/filelist:block" title={parentPage.title} data-testid="file-list-in-page">
                   {t('list.inPage', { title: parentPage.title })}
                 </span>
               )}
@@ -390,7 +390,7 @@ const FileListRowItem = memo(function FileListRowItem({
             </span>
             {/* A narrow list's second line: what the columns say at desk width (a phone's 56px row, finding 14). */}
             <span className="flex min-w-0 items-center gap-1.5 @xl/filelist:hidden">
-              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta">
+              <span className={FILE_LIST_META_LINE} data-testid="file-list-meta" suppressHydrationWarning>
                 {narrowFacts.filter(Boolean).join(CLAUSE_JOIN)}
               </span>
               {(file.assignees?.length ?? 0) > 0 && <AssignmentFaces assignees={file.assignees} size="xs" className="shrink-0" />}

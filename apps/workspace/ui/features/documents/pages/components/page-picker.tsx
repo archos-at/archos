@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState, type JSX } from 'react'
-import { Check, NotebookText } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { usePageChoices, type PageChoice, type PagesOffered } from '../hooks/use-page-choices'
+import { PageIcon } from './page-icon'
 
 export interface PagePickerProps extends PagesOffered {
   label: string
@@ -36,7 +37,7 @@ export function PagePicker({ label, holding, onPick, ...offered }: PagePickerPro
     const place = offered.shelf ? null : placeOf(page)
     return (
       <CommandItem key={page.id} value={page.id} onSelect={() => onPick(page)} className="pointer-coarse:min-h-11" data-testid="page-picker-page" data-attr="page-picker-page">
-        <NotebookText className="text-muted-foreground size-4" aria-hidden />
+        <PageIcon icon={page.icon} />
         <span className="min-w-0 flex-1 truncate">{page.title}</span>
         {place && <span className="text-muted-foreground max-w-2/5 shrink-0 truncate text-xs">{place}</span>}
         {holding?.has(page.id) && <Check className="text-muted-foreground size-4" role="img" aria-label={t('picker.holdsIt')} />}

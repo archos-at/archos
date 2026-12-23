@@ -20,7 +20,7 @@ describe('the pages around a page', () => {
   it('leads to the page it was made in, and to those beside it', async () => {
     const page = createdPage({ id: 'details', parent: HANDBOOK, siblings: [DETAILS, COLOURS] })
     inGerman(<PagesBeside page={page} parent={HANDBOOK} openDocument={openDocument} />)
-    await userEvent.click(screen.getByRole('link', { name: 'Angelegt in Projekthandbuch' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Liegt in Projekthandbuch' }))
     await userEvent.click(screen.getByRole('button', { name: 'Seiten in „Projekthandbuch“' }))
     expect(screen.getByRole('menuitemradio', { name: 'Details' })).toBeChecked()
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Farbkonzept' }))

@@ -18,6 +18,7 @@ export interface PageChoice {
   readonly href: string
   readonly shelf: SearchShelf
   readonly projectName: string | null
+  readonly icon: string | null
 }
 
 export interface PagesOffered {
@@ -45,16 +46,17 @@ function recentPages(owner: string, only: CopyTarget['scope'] | undefined, proje
   return readRecentPages(owner).flatMap(({ title, href, projectName }) => {
     const target = storedDocumentIn(href)
     const isOffered = target && (!only || (SHELVES[target.source] === only && (target.projectId ?? null) === projectId))
-    return isOffered ? [{ id: target.documentId, title, href, shelf: SHELVES[target.source], projectName }] : []
+    return isOffered ? [{ id: target.documentId, title, href, shelf: SHELVES[target.source], projectName, icon: null }] : []
   })
 }
 
-const choiceOf = ({ id, name, shelf, projectId, projectName }: DocumentHit): PageChoice => ({
+const choiceOf = ({ id, name, shelf, projectId, projectName, pageIcon }: DocumentHit): PageChoice => ({
   id,
   title: nameWithoutMarkdownEnding(name),
   href: documentHitHref({ id, shelf, projectId }),
   shelf,
   projectName,
+  icon: pageIcon ?? null,
 })
 
 const isNamed = ({ matchedOn }: DocumentHit): boolean => matchedOn.includes('name')
@@ -115,8 +117,9 @@ export function usePageChoices(typed: string, { nearProjectId = null, shelf, exc
     const recent = opened.filter((page) => isOffered(page) && holds(page.title, query))
     const listed = new Set(recent.map(({ id }) => id))
     const current = answer?.query === query ? answer : null
+    const icons = new Map(current?.pages.map(({ id, icon }) => [id, icon]))
     return {
-      recent,
+      recent: recent.map((page) => ({ ...page, icon: icons.get(page.id) ?? null })),
       others: current?.pages.filter((page) => isOffered(page) && !listed.has(page.id)) ?? [],
       isLoading: current === null,
       failed: current?.failed ?? false,

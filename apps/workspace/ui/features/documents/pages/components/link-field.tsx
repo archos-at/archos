@@ -44,7 +44,7 @@ export function LinkField({
   const nearby = query === '' ? [...page.links, ...page.linkedFrom].filter(({ id }, index, all) => all.findIndex((other) => other.id === id) === index).slice(0, MANY) : []
   const found = [
     ...nearby.map(({ id, title, href, icon }) => ({ id, title, href, icon, isPage: !readsAsFileName(title), place: null })),
-    ...documents.map((hit) => ({ id: hit.id, title: titleOfHit(hit), href: documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), icon: null, isPage: isPageHit(hit), place: hit.projectName ?? null })),
+    ...documents.map((hit) => ({ id: hit.id, title: titleOfHit(hit), href: documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), icon: hit.pageIcon ?? null, isPage: isPageHit(hit), place: hit.projectName ?? null })),
   ]
   return (
     <Command

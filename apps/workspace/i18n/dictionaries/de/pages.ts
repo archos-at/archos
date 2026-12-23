@@ -40,7 +40,7 @@ export const pages: typeof en.pages = {
     undone: 'Änderung zurückgenommen',
   },
   draft: 'Entwurf',
-  parent: 'Angelegt in {title}',
+  parent: 'Liegt in {title}',
   beside: 'Seiten in „{title}“',
   inside: { title: 'Seiten in dieser Seite', create: 'Neue Seite in dieser' },
   cited: { missing: 'Die zitierte Stelle steht nicht mehr auf dieser Seite. Der Text wurde seither geändert.' },

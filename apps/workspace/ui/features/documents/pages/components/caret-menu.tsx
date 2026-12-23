@@ -184,7 +184,7 @@ function LinkChoices({
           .filter(({ id }) => id !== page.id)
           .map((hit) => {
             const href = documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId })
-            return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: null }, isPageHit(hit), hit.projectName ?? undefined)
+            return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: hit.pageIcon ?? null }, isPageHit(hit), hit.projectName ?? undefined)
           }),
         ...(query === '' || isLoading
           ? []
