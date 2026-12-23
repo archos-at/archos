@@ -18,6 +18,7 @@ describe('the title a phone shows in the bar', () => {
     expect(titleOf('/app/organization/budgets')).toBe('Organization')
     expect(titleOf('/app/profile')).toBe('Profile')
     expect(titleOf('/app/memory')).toBe('My memory')
+    expect(titleOf('/app/connectors')).toBe('Connectors')
     expect(titleOf('/app/whats-new')).toBe("What's new")
     expect(titleOf('/app/personal-shelf')).toBe('My files')
     expect(titleOf('/app/office-shelf')).toBe('Office library')
@@ -26,7 +27,7 @@ describe('the title a phone shows in the bar', () => {
   })
 
   it('offers the way back on the pages opened from anywhere, not on the places of the menu', () => {
-    expect(['/app/organization/models', '/app/profile', '/app/inbox'].every(returnsToLastPage)).toBe(true)
+    expect(['/app/organization/models', '/app/profile', '/app/connectors', '/app/inbox'].every(returnsToLastPage)).toBe(true)
     expect(['/app/projects/p1/files', '/app/personal-shelf', '/app/search'].some(returnsToLastPage)).toBe(false)
   })
 })

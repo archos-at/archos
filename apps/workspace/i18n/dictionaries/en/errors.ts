@@ -47,6 +47,8 @@ export const errors = {
   confinement: {
     personalShelf:
       'This conversation read from “My files”, so these steps are blocked in it: filing outside My files, tasks, memory, changes to the project profile, and annotations on documents outside My files. A file from My files enters a project only by a step of its own.',
+    connector:
+      'This conversation read from a connector, with your account there, so these steps are blocked in it: tasks, project and office memory, changes to the project profile, and annotations on documents. You can file a draft yourself once you checked it.',
     task: 'This conversation draws on a folder with restricted access or on another project, so it cannot create a task: tasks are visible to everyone in the project, including people who may not read that folder or project.',
     memory:
       'This conversation draws on a folder with restricted access or on another project, so nothing from it can be kept in memory: memory is read by everyone in the project or the office, including people who may not read that folder or project.',

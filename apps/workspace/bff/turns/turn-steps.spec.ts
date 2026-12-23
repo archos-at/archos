@@ -9,9 +9,12 @@ vi.mock('@/lib/conversations/repository', () => ({
   findMessageInConversation: vi.fn(),
   mergeMessageMetadata: vi.fn(),
 }))
+vi.mock('@/lib/conversations/approval-prompts', () => ({ listApprovalPrompts: vi.fn(async () => []) }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import { findConversationInOrg, findMessageInConversation, mergeMessageMetadata } from '@/lib/conversations/repository'
+import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
+import { replyTurnId } from './reply-turn'
 import { foldTurnEvents } from './turn-fold'
 import { MAX_THINKING_STEPS_READ } from '@/lib/conversations/message-provenance'
 import { MAX_TURN_STEP_FRAMES, foldedTurnSteps, recordTurnSteps } from './turn-steps'
@@ -137,6 +140,22 @@ describe('recordTurnSteps', () => {
     const [, , patch, deep] = vi.mocked(mergeMessageMetadata).mock.calls[0]!
     expect(patch).toEqual({ provenance: { thinkingSteps: [expect.objectContaining({ id: 's1', isComplete: true })] } })
     expect(deep).toEqual(['provenance'])
+  })
+
+  it('keeps the steps of a turn a decision started on the approval, which has no question of its own', async () => {
+    const goesOn = replyTurnId('conv_1', { turnId: 'answer-1', interactionId: 'int-1' })
+    vi.mocked(findMessageInConversation).mockResolvedValue(null)
+    vi.mocked(listApprovalPrompts).mockResolvedValue([
+      { messageId: 'answer-2', interactionId: 'int-2' },
+      { messageId: 'answer-1', interactionId: 'int-1' },
+    ])
+
+    const own = frames.map((frame) => ({ ...frame, turn_id: goesOn }))
+    await expect(recordTurnSteps('org_1', 'conv_1', goesOn, own)).resolves.toEqual({ stored: 1 })
+
+    expect(listApprovalPrompts).toHaveBeenCalledWith('org_1', 'conv_1')
+    expect(mergeMessageMetadata).toHaveBeenCalledWith('conv_1', 'answer-1', expect.anything(), ['provenance'])
+    await expect(recordTurnSteps('org_1', 'conv_1', 'another-turn', own)).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('writes nothing for a turn that took no step', async () => {

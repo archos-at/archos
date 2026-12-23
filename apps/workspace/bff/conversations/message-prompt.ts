@@ -27,6 +27,8 @@ export interface StoredPromptDetail {
   promptOptions?: StoredPromptOption[]
   promptQuestions?: StoredQuestion[]
   promptPlaceholder?: string
+  /** The run waits for the person's decision on this proposal, not for words. */
+  promptProposalId?: string
   promptFor?: string
 }
 
@@ -120,6 +122,8 @@ export function sanitizePromptDetail(input: unknown): StoredPromptDetail | null 
   }
   const placeholder = cap(input.promptPlaceholder, MAX_PLACEHOLDER_CHARS)
   if (placeholder) out.promptPlaceholder = placeholder
+  const proposalId = cap(input.promptProposalId, MAX_ID_CHARS)
+  if (proposalId) out.promptProposalId = proposalId
   const promptFor = cap(input.promptFor, MAX_ID_CHARS)
   if (promptFor) out.promptFor = promptFor
 

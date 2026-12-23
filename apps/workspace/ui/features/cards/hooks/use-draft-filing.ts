@@ -32,11 +32,7 @@ export interface DraftConflict {
   displayName: string
 }
 
-export interface ConfidentialSource {
-  kind: 'folder' | 'project'
-  name: string
-  project?: string
-}
+export type ConfidentialSource = { kind: 'folder' | 'project'; name: string; project?: string } | { kind: 'connector' }
 
 export interface ProjectChange {
   versionNumber: number | null
@@ -89,7 +85,9 @@ function confidentialSourcesOf(error: unknown): ConfidentialSource[] | null {
   if (details?.reason !== 'confidential-release' || !Array.isArray(details.sources)) return null
   return details.sources.filter(
     (source): source is ConfidentialSource =>
-      typeof source === 'object' && source !== null && typeof (source as ConfidentialSource).name === 'string',
+      typeof source === 'object' &&
+      source !== null &&
+      ((source as ConfidentialSource).kind === 'connector' || typeof (source as { name?: unknown }).name === 'string'),
   )
 }
 

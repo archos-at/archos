@@ -2,6 +2,7 @@ import 'server-only'
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { ContextKind } from '@/lib/conversation-context/types'
 import type { TurnFocus } from '@/lib/conversation-context/wire'
 import type { CallDoor, SessionSource } from './call-door'
 
@@ -11,6 +12,7 @@ export interface ActingTurn {
   readonly conversationId: string
   readonly answerMessageId: string | null
   readonly focus: TurnFocus | null
+  readonly kind: ContextKind | null
 }
 
 interface ActingCall {

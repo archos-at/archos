@@ -266,3 +266,19 @@ def test_builder_output_matches_the_wire_fixture():
         ),
     ]
     assert build_retrieval_ledger(announcements, hits) == fixture
+
+
+def test_readings_from_two_connectors_stay_two_readings():
+    def read(connector_id, title):
+        return {**_hit(0, "connector-call"), "title": title, "shelf": "workspace", "connector_id": connector_id}
+
+    ledger = build_retrieval_ledger(
+        [_announcement(0, ["call-operation"], ["workspace"])],
+        [read("drive", "Google Drive"), read("drive", "Google Drive"), read("notion", "Notion")],
+    )
+
+    assert ledger is not None
+    assert [(doc["connector_id"], doc["title"]) for doc in ledger[0]["docs"]] == [
+        ("drive", "Google Drive"),
+        ("notion", "Notion"),
+    ]

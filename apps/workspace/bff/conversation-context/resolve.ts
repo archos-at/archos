@@ -45,7 +45,7 @@ const NO_ROW: ConversationAudienceRow = {
   version: null,
 }
 
-const NOTHING_RECORDED: ContextRecorded = { folders: [], projects: [], personalShelf: false }
+const NOTHING_RECORDED: ContextRecorded = { folders: [], projects: [], personalShelf: false, connectors: false }
 
 function isAuthorized(session: UserSession | null): session is AuthorizedSession {
   return Boolean(session?.organizationId && session.userId)
@@ -132,7 +132,7 @@ export async function resolveConversationContext(
       : Promise.resolve([]),
   ])
   const recorded: ContextRecorded = record
-    ? { folders: record.folders, projects: record.otherProjects, personalShelf: record.personalShelf }
+    ? { folders: record.folders, projects: record.otherProjects, personalShelf: record.personalShelf, connectors: record.connectors }
     : NOTHING_RECORDED
   const confined = isConfined({ restrictedCollections }, recorded)
   const personalMemory = isAuthorized(session) && mayPersonalMemory(kind, conversationId, audience.solo)

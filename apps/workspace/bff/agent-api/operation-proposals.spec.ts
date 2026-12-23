@@ -142,6 +142,7 @@ import {
   settleProposedChange,
 } from '@/lib/proposals/repository'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { MAX_OPERATION_SUMMARY_LENGTH } from '@/lib/proposals/types'
 import { requireProposable, type KindPayload } from '@/lib/proposals/kinds'
 import { applyProposal, createProposal, dismissProposal, getProposal, listOpenProposals } from '@/lib/proposals/service'
 import { proposalReachRefusal } from './conversation-audience'
@@ -374,6 +375,18 @@ describe('proposeOperation', () => {
       expect.arrayContaining([{ type: 'project', id: PROJECT }])
     )
     expect(insertProposedChange).not.toHaveBeenCalled()
+  })
+
+  it('takes a summary the route gave over one made from the input, on one line and no longer than a card shows', async () => {
+    const given = await proposeOperation({
+      principal: { session: ASKER, conversationId: 'conv_1' },
+      op: ORG_MEMORY_CREATE,
+      input: { body: { content: 'Holz' } },
+      summary: `Create a page\nin Notion ${'x'.repeat(MAX_OPERATION_SUMMARY_LENGTH)}`,
+    })
+    expect(given.summary).toMatch(/^Create a page in Notion x+…?$/)
+    expect(given.summary.length).toBeLessThanOrEqual(MAX_OPERATION_SUMMARY_LENGTH)
+    expect(store.get(given.proposalId)).toMatchObject({ payload: { summary: given.summary } })
   })
 
   it('names nested inputs in the summary and counts the ones it leaves out', async () => {

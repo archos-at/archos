@@ -144,6 +144,34 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'organization' }],
     metadata: { forbidden: 'string', previous: 'string' },
   },
+  'org.connectors.updated': {
+    targets: [{ type: 'organization' }],
+    metadata: { allowed: 'string', previous: 'string' },
+  },
+  'connector.added': {
+    targets: [{ type: 'connector' }],
+    metadata: { host: 'string', forOffice: 'string' },
+  },
+  'connector.removed': {
+    targets: [{ type: 'connector' }],
+    metadata: { host: 'string', forOffice: 'string' },
+  },
+  'connector.signed_in': {
+    targets: [{ type: 'connector' }],
+    metadata: { host: 'string' },
+  },
+  'connector.signed_out': {
+    targets: [{ type: 'connector' }],
+    metadata: { host: 'string' },
+  },
+  'connector.setting_changed': {
+    targets: [{ type: 'connector' }],
+    metadata: { tools: 'string', setting: 'string' },
+  },
+  'connector.called': {
+    targets: [{ type: 'connector' }],
+    metadata: { tool: 'string', setting: 'string', outcome: 'string', conversationId: 'string' },
+  },
   'conversation.confidential_released': {
     targets: [{ type: 'conversation' }],
     metadata: {

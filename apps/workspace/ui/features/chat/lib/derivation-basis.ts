@@ -33,7 +33,7 @@ import {
   sentenceKind,
   workParts,
 } from './work-sentence'
-import { isKnownChange, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, isKnownChange, outcomeUnclear } from './workspace-operations'
 
 const SHELF_KEYS: Record<string, string> = {
   project: 'project',
@@ -254,6 +254,10 @@ export function basisLines(t: Translator, cards: readonly CitedDocument[]): Basi
 const TARGET_VERBS: ReadonlySet<string> = new Set(['list', 'read', 'look'])
 
 const callNoun = (t: Translator, action: StoredAction): string => {
+  if (isConnectorStep(action))
+    return action.title
+      ? t('thinking.node.basis.callConnector', { connector: action.title })
+      : t('thinking.node.basis.call.connector')
   const place = actionPlace(action)
   if (place) {
     const kind = sentenceKind(action)

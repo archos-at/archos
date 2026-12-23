@@ -21,6 +21,7 @@ import {
 } from './exposure-presets'
 import { MAIL_EXPOSURE } from './exposure-mail'
 import { BASE_KNOWLEDGE_EXPOSURE } from './exposure-base-knowledge'
+import { CONNECTOR_EXPOSURE } from './exposure-connectors'
 import { PLATFORM_EXPOSURE } from './exposure/platform'
 import { PLATFORM_KNOWLEDGE_EXPOSURE } from './exposure/platform-knowledge'
 import { PLATFORM_SKILL_EXPOSURE } from './exposure/platform-skills'
@@ -216,6 +217,7 @@ export const EXPOSURE = {
 
   ...MAIL_EXPOSURE,
   ...BASE_KNOWLEDGE_EXPOSURE,
+  ...CONNECTOR_EXPOSURE,
 
   'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
   'annotation-create': { agentWrites: 'direct', reason: CANVAS },

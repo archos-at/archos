@@ -89,7 +89,9 @@ export const SpectatedTurn: FC<SpectatedTurnProps> = ({ turn, label, question, s
       {/* The agent put a question to the asker. Stated, not offered. */}
       {waitingOn && (
         <p className="text-muted-foreground bg-muted rounded-lg px-3 py-2 text-xs">
-          {t('thread.spectatorPrompt', { question: waitingOn })}
+          {turn.interaction?.proposal_id
+            ? t('thread.spectatorApproval', { call: waitingOn })
+            : t('thread.spectatorPrompt', { question: waitingOn })}
         </p>
       )}
 

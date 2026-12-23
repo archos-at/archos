@@ -93,7 +93,7 @@ describe('POST /api/projects/[id]/tasks/delegate', () => {
   })
 
   it('hands the conversation of the agent’s turn, and none for a person', async () => {
-    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: null, focus: null })
+    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: null, focus: null, kind: 'chat' })
     await post()
     expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({ conversationId: 's_conv_1' })
 

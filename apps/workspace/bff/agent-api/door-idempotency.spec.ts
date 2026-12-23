@@ -284,4 +284,16 @@ describe('oncePerKey', () => {
     expect(answer).toMatchObject({ status: 503, body: { code: 'IDEMPOTENCY_UNAVAILABLE' } })
     expect(run).not.toHaveBeenCalled()
   })
+
+  it('keeps what an outside service answered to the chat that asked, and does not send a call again whose end is unknown', async () => {
+    setCacheStore(memory())
+    const call = { name: 'connector-call', outsideAnswer: () => null } as unknown as AgentOperation
+    const input = { body: { tool: 'send' }, idempotencyKey: 'k-1' }
+    const run = vi.fn(async (): Promise<OperationResult> => ({ status: 502, ok: false, body: { error: 'no answer' } }))
+    await oncePerKey(call, input, session, false, run, 'chat:a')
+    expect(await oncePerKey(call, input, session, false, run, 'chat:a')).toMatchObject({ status: 502, replayed: true })
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(await oncePerKey(call, input, session, false, run, 'chat:b')).not.toHaveProperty('replayed')
+    expect(run).toHaveBeenCalledTimes(2)
+  })
 })

@@ -6814,6 +6814,23 @@
     "organization-confidential-release-get"
    ]
   },
+  "organization-settings-get#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-get"
+   ]
+  },
   "organization-settings-get#deleted-folder-content": {
    "kind": "variant",
    "domain": "organization",
@@ -7273,6 +7290,77 @@
     "release-summary-unseen-get"
    ]
   },
+  "preference-get#connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-overview-get"
+   ]
+  },
+  "preference-get#connector": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-get"
+   ]
+  },
+  "preference-get#connector-chat": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-chat-get"
+   ]
+  },
+  "preference-get#connector-tools": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person switched their connectors on for our agent in a chat only they read; an outside agent has connectors of its own, and through ours it would reach the person’s services past the consent they gave",
+   "routes": [
+    "connector-tool-find"
+   ]
+  },
+  "preference-get#connector-directory": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-directory-search"
+   ]
+  },
   "preference-change#saved-search-create": {
    "kind": "variant",
    "domain": "documents",
@@ -7398,6 +7486,132 @@
    "reason": null,
    "routes": [
     "release-summary-seen-mark"
+   ]
+  },
+  "preference-change#connector-call": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "Whether a tool runs or waits is the person’s own setting for it, which the route reads: one they want to be asked about is refused there and becomes a card, so a proposal for every call would ask again for what they allowed. An outside agent has connectors of its own",
+   "routes": [
+    "connector-call"
+   ]
+  },
+  "preference-change#connector-tools-refresh": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "turn": "only",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "It goes to the service with the person’s sign-in, which an outside agent never does. It only reads the service’s list of tools again; what the person set for a tool stays, and a new tool starts at its default, so there is nothing to decide",
+   "routes": [
+    "connector-tools-refresh"
+   ]
+  },
+  "preference-change#connector-sign-out": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-sign-out"
+   ]
+  },
+  "preference-change#connector-remove": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "connector-remove"
+   ]
+  },
+  "connector-setup-change#add": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "connects a server outside the office for which the person takes responsibility; only they can confirm that, in the Connectors window"
+   },
+   "reason": null,
+   "routes": [
+    "connector-add"
+   ]
+  },
+  "connector-setup-change#sign-in": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "the service’s own consent page, or an API key: both belong in the person’s browser and never pass through an agent"
+   },
+   "reason": null,
+   "routes": [
+    "connector-sign-in"
+   ]
+  },
+  "connector-setup-change#tool-setting": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether the agent may use a tool and asks before it does; an agent that set it would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-setting-set"
+   ]
+  },
+  "connector-setup-change#chat-switch": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "which connectors the agent may use in a chat; an agent that turned one back on would loosen its own limits"
+   },
+   "reason": null,
+   "routes": [
+    "connector-chat-set"
    ]
   },
   "access-change#member-add": {
@@ -7704,6 +7918,23 @@
    "reason": null,
    "routes": [
     "organization-confidential-release-set"
+   ]
+  },
+  "control-change#member-connectors": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether members may add connectors of their own; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-member-connectors-set"
    ]
   },
   "control-change#deleted-folder-content": {

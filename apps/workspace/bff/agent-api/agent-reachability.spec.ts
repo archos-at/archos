@@ -50,6 +50,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
   },
+  'GET /api/connectors/[id]/icon': {
+    category: 'other',
+    reason: 'the bytes of a connected service’s own picture, for an <img>; connector-overview-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/directory/icon': {
+    category: 'other',
+    reason: 'the bytes of a listed service’s public picture, for an <img>; connector-directory-search names it by its path, and an agent reads no pixels through the API',
+  },
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
     reason: 'the image bytes an <img> in a feedback message loads; feedback-thread-get names each image by its path in the Markdown, and an agent reads no pixels through the API',
@@ -77,6 +85,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/auth/callback': {
     category: 'other',
     reason: 'the AuthKit OAuth callback; it creates the browser session an agent does not have',
+  },
+  'GET /api/connectors/callback': {
+    category: 'other',
+    reason: 'where a connected service sends the person’s browser back after its consent page; an agent has no browser session to finish the sign-in with',
   },
   '* /api/auth/signin': {
     category: 'other',
@@ -218,6 +230,7 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
   'POST /api/organization/invitations': 'access',
+  'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',
@@ -241,6 +254,9 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/download-log/retention': 'control',
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
+  'PUT /api/organization/connectors': 'control',
+  'PUT /api/connectors/[id]/settings': 'control',
+  'PUT /api/conversations/[id]/connectors': 'control',
   'PUT /api/organization/web-search': 'control',
   'POST /api/projects/[id]/mail-threads/[threadId]/follow': 'control',
 }
@@ -257,6 +273,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/projects/[id]/upload-screening',
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
+  '/api/organization/connectors',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',
   '/api/skills/curated',

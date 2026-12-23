@@ -1,0 +1,543 @@
+/**
+ * @vitest-environment node
+ */
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { SERVICE_URL, outsideService, type OutsideService } from './outside-service.fixtures'
+
+const recordAuditEvent = vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined)
+vi.mock('@/lib/audit/service', async (original) => ({
+  ...(await original<typeof import('@/lib/audit/service')>()),
+  recordAuditEvent,
+  recordAuditEventAfterCommit: () => undefined,
+}))
+
+let service: OutsideService = outsideService()
+vi.mock('./outbound', () => ({ openOutbound: () => ({ fetch: service.fetch, close: async () => undefined }) }))
+
+const url = process.env.TEST_DATABASE_URL
+const STAMP = Date.now()
+const ORG = `org_connectors_${STAMP}`
+const ASKER = `user_asker_${STAMP}`
+const COLLEAGUE = `user_colleague_${STAMP}`
+const REQUEST = new Request('https://app.example/api/connectors')
+
+const sessionOf = (userId: string, permissions: string[] = []): AuthorizedSession => ({
+  userId,
+  email: `${userId}@office.example`,
+  name: null,
+  accessToken: '',
+  organizationId: ORG,
+  organizationMembershipId: `om_${userId}`,
+  role: 'member',
+  permissions,
+  featureFlags: ['connectors'],
+})
+
+const asker = sessionOf(ASKER)
+const colleague = sessionOf(COLLEAGUE)
+const admin = sessionOf(`user_admin_${STAMP}`, ['org:settings:manage'])
+
+describe('the connector suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset, so nothing verified that a sign-in belongs to one person. Check `task db:test:rls`.').toBeTruthy()
+  })
+})
+
+describe.skipIf(!url)('connectors against live Postgres', () => {
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let connectors: typeof import('./service') & typeof import('./signing-in') & typeof import('./calls')
+  let runAsActingSession: typeof import('@/lib/agent-api/acting-session').runAsActingSession
+  let saveMemberConnectorsAllowed: typeof import('@/lib/organizations/member-connectors').saveMemberConnectorsAllowed
+  let chats = 0
+
+  const as = <T>(session: AuthorizedSession, run: () => Promise<T>): Promise<T> =>
+    withTenant({ organizationId: ORG, userId: session.userId }, run)
+
+  const add = (session: AuthorizedSession, more: Partial<Parameters<typeof connectors.addConnector>[1]> = {}) =>
+    as(session, () =>
+      connectors.addConnector(session, { name: 'Files', url: SERVICE_URL, responsibilityConfirmed: true, ...more }, REQUEST),
+    )
+
+  const begin = (session: AuthorizedSession, id: string, key?: string) =>
+    as(session, () => connectors.beginConnectorSignIn(session, id, key ? { key } : {}, REQUEST))
+
+  async function signIn(session: AuthorizedSession, id: string) {
+    const { needs, signInUrl } = await begin(session, id)
+    expect(needs).toBe('browser')
+    const outcome = await as(session, () => connectors.finishConnectorSignIn(session, service.approve(signInUrl ?? ''), REQUEST))
+    expect(outcome).toEqual({ connectorId: id, problem: null })
+  }
+
+  async function chatOf(session: AuthorizedSession): Promise<string> {
+    chats += 1
+    const id = `chat-${STAMP}-${chats}`
+    await as(session, () => db.execute(sql`insert into conversations (id, organization_id, created_by, title, started_in_personal) values (${id}, ${ORG}, ${session.userId}, 'Chat', true)`))
+    return id
+  }
+
+  const inChat = <T>(session: AuthorizedSession, conversationId: string, run: () => Promise<T>, kind: 'chat' | 'run' = 'chat'): Promise<T> =>
+    as(session, () =>
+      runAsActingSession(session, run, 'agent', { turn: { conversationId, answerMessageId: null, focus: null, kind } }),
+    )
+
+  const call = (session: AuthorizedSession, conversationId: string, id: string, tool: string, given: Record<string, unknown>) =>
+    inChat(session, conversationId, () => connectors.callConnectorTool(session, id, { tool, arguments: given }, REQUEST))
+
+  const allow = (id: string, tool: string) =>
+    as(asker, () => connectors.changeToolSetting(asker, id, { tools: [tool], setting: 'allow' }, REQUEST))
+
+  const markOf = async (conversationId: string) => {
+    const [row] = await as(asker, () => db.execute(sql`select connectors_used_at from conversations where id = ${conversationId}`))
+    return row?.connectors_used_at ?? null
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('BYOK_SECRET_BACKEND', 'local')
+    vi.stubEnv('BYOK_LOCAL_KEK', Buffer.alloc(32, 7).toString('base64'))
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example/callback')
+    withTenant = (await import('@/lib/db/tenant-context')).withTenant
+    db = (await import('@/lib/db')).getDb()
+    connectors = { ...(await import('./service')), ...(await import('./signing-in')), ...(await import('./calls')) }
+    runAsActingSession = (await import('@/lib/agent-api/acting-session')).runAsActingSession
+    saveMemberConnectorsAllowed = (await import('@/lib/organizations/member-connectors')).saveMemberConnectorsAllowed
+    await as(admin, () =>
+      db.execute(sql`insert into organizations (workos_organization_id, display_name) values (${ORG}, 'Office') on conflict do nothing`),
+    )
+  })
+
+  beforeEach(async () => {
+    service = outsideService()
+    recordAuditEvent.mockClear()
+    for (const session of [asker, colleague, admin]) await as(session, () => db.execute(sql`delete from connectors`))
+  })
+
+  afterAll(() => vi.unstubAllEnvs())
+
+  it('lets a person add one, sign in and see its tools with the starting settings', async () => {
+    const added = await add(asker)
+    expect(added).toMatchObject({ forOffice: false, status: 'signed_out', mayRemove: true, paused: false, tools: [] })
+    await signIn(asker, added.id)
+    const view = await as(asker, () => connectors.getConnector(asker, added.id))
+    expect(view.status).toBe('signed_in')
+    expect(view.tools.map(({ name, group, setting }) => [name, group, setting])).toEqual([
+      ['search_files', 'read', 'allow'],
+      ['share_file', 'write', 'approval'],
+      ['delete_file', 'write', 'approval'],
+      ['fails', 'read', 'allow'],
+    ])
+  })
+
+  it('stores the sign-in as ciphertext and audits no secret', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const [row] = await as(asker, () => db.execute(sql`select sealed_sign_in, sealed_pending from connector_accounts`))
+    expect(String(row.sealed_sign_in)).toMatch(/^local:/)
+    expect(String(row.sealed_sign_in)).not.toContain('access-')
+    expect(row.sealed_pending).toBeNull()
+    expect(recordAuditEvent.mock.calls.map(([event]) => event.action)).toEqual(['connector.added', 'connector.signed_in'])
+    expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toMatch(/access-|renew-/)
+  })
+
+  it('shows a personal connector to nobody else, in the query and in the table', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    expect((await as(colleague, () => connectors.listConnectors(colleague))).connectors).toEqual([])
+    await expect(as(colleague, () => connectors.getConnector(colleague, id))).rejects.toMatchObject({ status: 404 })
+    expect([...(await as(colleague, () => db.execute(sql`select id from connectors`)))]).toEqual([])
+    expect([...(await as(colleague, () => db.execute(sql`select user_id from connector_accounts`)))]).toEqual([])
+  })
+
+  it('finishes a sign-in only for the person who started it, once, and tells a repeated return the same', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const answer = service.approve(signInUrl ?? '')
+    const finish = (session: AuthorizedSession) => as(session, () => connectors.finishConnectorSignIn(session, answer, REQUEST))
+    expect(await finish(colleague)).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await Promise.all([finish(asker), finish(asker)])).toEqual([
+      { connectorId: id, problem: null },
+      { connectorId: id, problem: null },
+    ])
+    expect(await finish(asker)).toEqual({ connectorId: id, problem: null })
+    expect(service.requests.filter((request) => request.includes('/token'))).toHaveLength(1)
+    await as(asker, () => connectors.signOutOfConnector(asker, id, REQUEST))
+    expect(await finish(asker)).toEqual({ connectorId: null, problem: 'lapsed' })
+  })
+
+  it('tells both returns that the service refused', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const answer = { ...service.approve(signInUrl ?? ''), code: 'invented' }
+    const finish = () => as(asker, () => connectors.finishConnectorSignIn(asker, answer, REQUEST))
+    const outcomes = await Promise.all([finish(), finish()])
+    expect(outcomes.map(({ problem }) => problem)).not.toContain(null)
+    expect(outcomes).toContainEqual({ connectorId: id, problem: 'failed' })
+  })
+
+  it('keeps the sign-in that works when a new one is started and declined', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const { signInUrl } = await begin(asker, id)
+    const { state } = service.approve(signInUrl ?? '')
+    expect(await as(asker, () => connectors.finishConnectorSignIn(asker, { state }, REQUEST))).toEqual({ connectorId: id, problem: 'declined' })
+    expect((await call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).text).toBe('Einreichplan.pdf')
+  })
+
+  it('takes a key where the service wants one', async () => {
+    service = outsideService({ signIn: false, key: 'secret-key' })
+    const { id } = await add(asker, { signIn: 'key' })
+    await expect(begin(asker, id)).rejects.toMatchObject({ status: 400 })
+    await expect(begin(asker, id, 'wrong')).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect(await begin(asker, id, 'secret-key')).toMatchObject({ needs: 'none', connector: { status: 'signed_in' } })
+    await expect(begin(asker, id, 'mistyped')).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('signed_in')
+  })
+
+  it('needs no sign-in where the service is open', async () => {
+    service = outsideService({ signIn: false })
+    const { id } = await add(asker)
+    expect(await begin(asker, id)).toMatchObject({ needs: 'none', connector: { status: 'signed_in' } })
+  })
+
+  it('offers an office connector to everybody, each with their own sign-in and settings', async () => {
+    await expect(add(asker, { forOffice: true })).rejects.toMatchObject({ status: 403 })
+    const { id } = await add(admin, { forOffice: true })
+    await signIn(asker, id)
+    const seen = await as(colleague, () => connectors.getConnector(colleague, id))
+    expect(seen).toMatchObject({ forOffice: true, status: 'signed_out', mayRemove: false, tools: [] })
+    await expect(as(colleague, () => connectors.removeConnector(colleague, id, REQUEST))).rejects.toMatchObject({ status: 403 })
+    await as(admin, () => connectors.removeConnector(admin, id, REQUEST))
+    expect([...(await as(asker, () => db.execute(sql`select user_id from connector_accounts`)))]).toEqual([])
+  })
+
+  it('pauses personal connectors while the office does not allow them', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    await as(admin, () => saveMemberConnectorsAllowed(admin, false, REQUEST))
+    try {
+      expect(await as(asker, () => connectors.listConnectors(asker))).toMatchObject({ mayAddOwn: false, connectors: [{ paused: true }] })
+      await expect(add(asker, { url: 'https://other.example/mcp' })).rejects.toMatchObject({ status: 403 })
+      await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ status: 403 })
+    } finally {
+      await as(admin, () => saveMemberConnectorsAllowed(admin, true, REQUEST))
+    }
+    expect((await call(asker, chat, id, 'search_files', { query: 'x' })).failed).toBe(false)
+  })
+
+  it('does nothing without the feature', async () => {
+    const without = { ...asker, featureFlags: [] }
+    await expect(as(without, () => connectors.listConnectors(without))).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('reads at once, holds the chat to its owner and leaves a change to the person', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const waiting = call(asker, chat, id, 'share_file', { file: 'a', with: 'b' })
+    await expect(waiting).rejects.toMatchObject({ status: 403, details: { reason: 'needs-person', summary: 'Files: Share file' } })
+    expect(service.calls).toEqual([])
+    expect(await markOf(chat)).toBeNull()
+    expect(await call(asker, chat, id, 'search_files', { query: 'plan' })).toEqual({
+      id,
+      connector: 'Files',
+      tool: 'search_files',
+      text: 'Einreichplan.pdf',
+      failed: false,
+      cut: false,
+    })
+    expect(await markOf(chat)).not.toBeNull()
+  })
+
+  it('checks a change before it asks, and hides what the person blocked', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400 })
+    await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['delete_file'], setting: 'blocked' }, REQUEST))
+    await expect(call(asker, chat, id, 'delete_file', { file: 'a' })).rejects.toMatchObject({ status: 403 })
+    const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
+    expect(found.tools.map(({ tool, waitsForPerson }) => [tool, waitsForPerson])).toEqual([
+      ['search_files', false],
+      ['share_file', true],
+      ['fails', false],
+    ])
+  })
+
+  it('runs what the person always allows, until the chat has read restricted content', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await allow(id, 'share_file')
+    const chat = await chatOf(asker)
+    expect((await call(asker, chat, id, 'share_file', { file: 'a', with: 'b' })).text).toBe('Shared.')
+    await as(asker, () => db.execute(sql`update conversations set personal_shelf_used_at = now() where id = ${chat}`))
+    await expect(call(asker, chat, id, 'share_file', { file: 'a', with: 'b' })).rejects.toMatchObject({ details: { reason: 'needs-person' } })
+    await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ details: { reason: 'needs-person' } })
+  })
+
+  async function cardOf(chat: string, id: string, given: Record<string, unknown>): Promise<string> {
+    const { proposeOperation } = await import('@/lib/agent-api/operation-proposals')
+    const { findOperation } = await import('@/lib/agent-api/catalog')
+    const op = findOperation('connector-call')
+    if (!op) throw new Error('connector-call is not in the catalog')
+    const input = { params: { id }, body: { tool: 'share_file', arguments: given } }
+    const principal = { session: asker, conversationId: chat, projectId: null }
+    return (await as(asker, () => proposeOperation({ principal, op, input, summary: 'Files: Share file' }))).proposalId
+  }
+
+  it('runs the call on an approved card, once, and keeps the answer there', async () => {
+    const { applyProposal } = await import('@/lib/proposals/service')
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const card = await cardOf(await chatOf(asker), id, { file: 'a', with: 'b' })
+    const decided = await as(asker, () => applyProposal(asker, card, REQUEST))
+    expect(decided).toMatchObject({ status: 'applied', results: [{ ok: true, answer: 'Shared.' }] })
+    expect(service.calls).toEqual([{ tool: 'share_file', given: { file: 'a', with: 'b' } }])
+    await expect(as(asker, () => applyProposal(asker, card, REQUEST))).rejects.toMatchObject({ status: 409 })
+    expect(service.calls).toHaveLength(1)
+  })
+
+  it('takes a yes only on the card in our own app, never through a connected program', async () => {
+    const { applyProposal } = await import('@/lib/proposals/service')
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const card = await cardOf(await chatOf(asker), id, { file: 'a', with: 'b' })
+    for (const decisionSource of ['elicitation', 'app'] as const) {
+      const through = as(asker, () => runAsActingSession(asker, () => applyProposal(asker, card, REQUEST), 'person', { decisionSource }))
+      await expect(through).rejects.toMatchObject({ status: 403, details: { reason: 'proposal-decided-in-app' } })
+    }
+    expect(service.calls).toEqual([])
+  })
+
+  it('counts a yes for the person who asked and for the call that stood on the card', async () => {
+    const { id } = await add(admin, { forOffice: true })
+    await signIn(asker, id)
+    await signIn(colleague, id)
+    const proposalId = await cardOf(await chatOf(asker), id, { file: 'a', with: 'b' })
+    const approve = (session: AuthorizedSession, given: Record<string, unknown>) =>
+      as(session, () =>
+        runAsActingSession(
+          session,
+          () => connectors.callConnectorTool(session, id, { tool: 'share_file', arguments: given }, REQUEST),
+          'person',
+          { proposalId },
+        ),
+      )
+    await expect(approve(colleague, { file: 'a', with: 'b' })).rejects.toMatchObject({ status: 403 })
+    await expect(approve(asker, { file: 'a', with: 'somebody else' })).rejects.toMatchObject({ status: 403 })
+    expect((await approve(asker, { with: 'b', file: 'a' })).text).toBe('Shared.')
+    expect(service.calls).toHaveLength(1)
+  })
+
+  it('works only in a chat the person alone reads, and only while they talk to the agent', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const search = () => connectors.callConnectorTool(asker, id, { tool: 'search_files', arguments: { query: 'x' } }, REQUEST)
+    await expect(as(asker, search)).rejects.toMatchObject({ status: 403 })
+    await expect(inChat(asker, chat, search, 'run')).rejects.toMatchObject({ status: 403 })
+    await as(asker, () => db.execute(sql`update conversations set visibility = 'organization' where id = ${chat}`))
+    await expect(inChat(asker, chat, search)).rejects.toMatchObject({ status: 403 })
+    expect(service.calls).toEqual([])
+  })
+
+  it('tells the agent what it can reach in this chat', async () => {
+    const { connectorsForTurn } = await import('./turn-facts')
+    const { switchConnectorInChat } = await import('./chat-use')
+    const { id } = await add(asker)
+    const chat = await chatOf(asker)
+    const told = (session = asker) => as(session, () => connectorsForTurn(session, chat))
+    expect(await told()).toEqual([{ name: 'Files', signedIn: false }])
+    await signIn(asker, id)
+    expect(await told()).toEqual([{ name: 'Files', signedIn: true }])
+    expect(await told({ ...asker, featureFlags: [] })).toEqual([])
+    await as(asker, () => switchConnectorInChat(asker, chat, { connectorId: id, on: false }))
+    expect(await told()).toEqual([])
+    await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('ranks by the question and still says what else there is', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, { query: 'share a file with somebody', limit: 1 }))
+    expect(found.tools.map(({ tool }) => tool)).toEqual(['share_file'])
+    expect(found.more).toBe(3)
+  })
+
+  it('renews the sign-in once when several calls find it run out', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    service.forgetAccess()
+    const answers = await Promise.all([1, 2, 3].map(() => call(asker, chat, id, 'search_files', { query: 'x' })))
+    expect(answers.every((answer) => !answer.failed)).toBe(true)
+    expect(service.requests.filter((request) => request.endsWith('/token'))).toHaveLength(2)
+  })
+
+  it('renews ahead of time when the service said how long the sign-in holds', async () => {
+    service.expireTokensAfter(5)
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const before = service.requests.filter((request) => request.endsWith('/token')).length
+    await call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })
+    expect(service.requests.filter((request) => request.endsWith('/token')).length).toBe(before + 1)
+  })
+
+  it('asks for a new sign-in once the service has forgotten this one', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    service.forgetEverything()
+    await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
+    const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
+    expect(found).toEqual({ tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+  })
+
+  it('does not end the sign-in when the service is down', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.breakDown(true)
+    await expect(call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).rejects.toMatchObject({ status: 502 })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('signed_in')
+  })
+
+  it('takes a standing yes back when the service says a tool now changes something', async () => {
+    service.callDeleteReadOnly(true)
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await allow(id, 'delete_file')
+    service.callDeleteReadOnly(false)
+    const view = await as(asker, () => connectors.refreshConnectorTools(asker, id))
+    expect(view.tools.find((tool) => tool.name === 'delete_file')).toMatchObject({ overwrites: true, setting: 'approval' })
+  })
+
+  it('tells the service and forgets the sign-in on signing out and on removing', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await allow(id, 'share_file')
+    const out = await as(asker, () => connectors.signOutOfConnector(asker, id, REQUEST))
+    expect(out.status).toBe('signed_out')
+    expect(service.revoked).toHaveLength(1)
+    const [row] = await as(asker, () => db.execute(sql`select sealed_sign_in from connector_accounts`))
+    expect(row.sealed_sign_in).toBeNull()
+    await signIn(asker, id)
+    await as(asker, () => connectors.removeConnector(asker, id, REQUEST))
+    expect(service.revoked).toHaveLength(2)
+    expect((await as(asker, () => connectors.listConnectors(asker))).connectors).toEqual([])
+  })
+
+  it('keeps the picture the service names, for those who see the connector', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+    service = outsideService({ icons: [{ src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}` }] })
+    const added = await add(asker)
+    expect(added.icon).toBeNull()
+    await signIn(asker, added.id)
+    const seen = await as(asker, () => connectors.getConnector(asker, added.id))
+    expect(seen.icon).toMatch(new RegExp(`^/api/connectors/${added.id}/icon\\?v=[0-9a-f]{16}$`))
+    const { image, type } = await as(asker, () => connectors.getConnectorIcon(asker, added.id))
+    expect([Buffer.from(image).toString(), type]).toEqual([svg, 'image/svg+xml'])
+    await expect(as(colleague, () => connectors.getConnectorIcon(colleague, added.id))).rejects.toMatchObject({ status: 404 })
+    expect([...(await as(colleague, () => db.execute(sql`select connector_id from connector_icons`)))]).toEqual([])
+  })
+
+  const refresh = (id: string) => as(asker, () => connectors.refreshConnectorTools(asker, id))
+  const outOfDate = (id: string) =>
+    as(asker, () => db.execute(sql`update connector_accounts set tools_read_at = now() - interval '2 days', tools_tried_at = null where connector_id = ${id}`))
+
+  it('keeps what the person set while the tools were being read', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.during('tools/list', () =>
+      as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['search_files'], setting: 'blocked' }, REQUEST)),
+    )
+    const view = await refresh(id)
+    expect(view.tools.find(({ name }) => name === 'search_files')?.setting).toBe('blocked')
+  })
+
+  it('stays signed out when that happens while the tools are being read', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.during('tools/list', () => as(asker, () => connectors.signOutOfConnector(asker, id, REQUEST)))
+    expect((await refresh(id)).status).toBe('signed_out')
+    const [row] = await as(asker, () => db.execute(sql`select sealed_sign_in from connector_accounts`))
+    expect(row.sealed_sign_in).toBeNull()
+  })
+
+  it('stays signed out when that happens during a renewal, and hands the new sign-in back', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.during('refresh_token', () => as(asker, () => connectors.signOutOfConnector(asker, id, REQUEST)))
+    await expect(refresh(id)).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    const [row] = await as(asker, () => db.execute(sql`select status, sealed_sign_in from connector_accounts`))
+    expect(row).toEqual({ status: 'signed_out', sealed_sign_in: null })
+    expect(service.revoked).toHaveLength(2)
+  })
+
+  it('asks for a new sign-in where the service refuses even a renewed one', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.withdrawAccess()
+    await expect(refresh(id)).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
+  })
+
+  it('says that a sign-in worked and only the tools could not be read', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    service.during('tools/list', async () => {
+      throw new TypeError('fetch failed')
+    })
+    const outcome = await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(outcome).toEqual({ connectorId: id, problem: 'unread' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('signed_in')
+    expect(recordAuditEvent.mock.calls.map(([event]) => event.action)).toContain('connector.signed_in')
+  })
+
+  it('leaves a newer sign-in alone when an earlier one fails', async () => {
+    const { id } = await add(asker)
+    const first = await begin(asker, id)
+    service.during('authorization_code', () => begin(asker, id))
+    const answer = { ...service.approve(first.signInUrl ?? ''), code: 'invented' }
+    expect(await as(asker, () => connectors.finishConnectorSignIn(asker, answer, REQUEST))).toEqual({ connectorId: id, problem: 'failed' })
+    const [row] = await as(asker, () => db.execute(sql`select pending_state_hash from connector_accounts`))
+    expect(row.pending_state_hash).not.toBeNull()
+  })
+
+  it('finds tools in the list it has while a service does not answer, and leaves that service alone for a while', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    await outOfDate(id)
+    service.breakDown(true)
+    const find = () => inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
+    expect((await find()).tools).toHaveLength(4)
+    const asked = service.requests.length
+    expect((await find()).tools).toHaveLength(4)
+    expect(service.requests).toHaveLength(asked)
+  })
+
+  it('shows the part of an address that may hold a key to nobody but who manages the connector', async () => {
+    const address = `${SERVICE_URL}?key=secret`
+    const { id, url: seen } = await add(admin, { forOffice: true, url: address })
+    expect(seen).toBe(address)
+    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe(SERVICE_URL)
+    const toAgent = await as(admin, () => runAsActingSession(admin, () => connectors.getConnector(admin, id), 'agent'))
+    expect(toAgent.url).toBe(SERVICE_URL)
+  })
+
+  it('refuses the same address twice and an address inside our network', async () => {
+    await add(asker)
+    await expect(add(asker)).rejects.toMatchObject({ status: 409 })
+    for (const inside of ['http://service.example/mcp', 'https://10.0.0.1/mcp', 'https://workspace.svc/mcp', 'https://user:pw@service.example/']) {
+      await expect(add(asker, { url: inside })).rejects.toMatchObject({ code: 'CONNECTOR_ADDRESS' })
+    }
+  })
+})

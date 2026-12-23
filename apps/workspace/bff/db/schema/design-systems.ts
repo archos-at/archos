@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
   check,
-  customType,
   foreignKey,
   index,
   integer,
@@ -14,16 +13,11 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { bytea } from './bytea'
 import { projects } from './projects'
 
 export const DESIGN_SYSTEM_SCOPES = ['organization', 'project'] as const
 export type DesignSystemScopeName = (typeof DESIGN_SYSTEM_SCOPES)[number]
-
-const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
-  dataType: () => 'bytea',
-  toDriver: (value) => Buffer.from(value.buffer, value.byteOffset, value.byteLength),
-  fromDriver: (value) => new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
-})
 
 export const designSystems = pgTable(
   'design_systems',

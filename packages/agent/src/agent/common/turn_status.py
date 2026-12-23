@@ -190,6 +190,7 @@ def record_lane_hit(
     title: str | None = None,
     detail: str | None = None,
     shelf: str | None = None,
+    connector_id: str | None = None,
 ) -> None:
     try:
         log = _lane_captured_hits.get()
@@ -206,6 +207,8 @@ def record_lane_hit(
             entry["detail"] = detail.strip()
         if shelf and shelf.strip():
             entry["shelf"] = shelf.strip()
+        if connector_id:
+            entry["connector_id"] = connector_id
         log.append(entry)
     except Exception:  # noqa: BLE001 — capture must never take a turn down
         logger.debug("Lane hit not captured", exc_info=True)

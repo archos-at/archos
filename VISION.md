@@ -175,6 +175,8 @@ places, not the frame around them.
    - *do, then show*: an action done and shown, undoable where the ladder says so;
    - *a person, always*: a one-way door for the office, such as approving a
      revision, sending anything outside the office, or deleting.
+     For a service a person connected themselves, "Always allow" on one of its
+     tools is that yes, given in advance.
 5. **The office's own knowledge first.** The project's documents, the office's
    library, past projects and the office's conventions come before general
    knowledge. The base corpus serves the office, never the reverse.

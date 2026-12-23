@@ -521,6 +521,28 @@ describe('ShareDialog — refusals', () => {
     expect(screen.queryByTestId('confirm-personal-shelf')).toBeNull()
   })
 
+  test.each([
+    ['connector-content', 'After that it no longer uses connectors.'],
+    ['personal-shelf-and-connector-content', 'After that it no longer reads your files or uses connectors.'],
+  ])('a chat refused with %s asks its creator, and shares only once they confirm', async (reason, asks) => {
+    const user = userEvent.setup()
+    renderDialog({ failure: { reason, message: null, confirmable: true } })
+
+    expect(screen.getByTestId('share-failure')).toHaveTextContent(asks)
+    await user.click(screen.getByTestId('confirm-personal-shelf'))
+    expect(confirmPersonalShelf).toHaveBeenCalledTimes(1)
+  })
+
+  test.each(['connector-content', 'personal-shelf-and-connector-content'])(
+    'a chat refused with %s offers a colleague no confirmation',
+    (reason) => {
+      renderDialog({ failure: { reason, message: null, confirmable: false } })
+
+      expect(screen.getByTestId('share-failure')).toHaveTextContent('Only they can share it further.')
+      expect(screen.queryByTestId('confirm-personal-shelf')).toBeNull()
+    },
+  )
+
   test('an unrecognised refusal still surfaces — a failed change never looks like it worked', () => {
     renderDialog({ failure: { reason: null, message: null } })
 

@@ -19,7 +19,7 @@ import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
 import { userHoldsProjectPermission, userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getDb } from '@/lib/db'
-import { personalShelfUsed } from './personal-shelf-use'
+import { personalUse } from './personal-use'
 import { findProjectCollectionName } from '@/lib/projects/repository'
 import { readConversationRow } from '@/lib/conversation-context/audience'
 import { recordAnswerReads } from '@/lib/conversation-context/record'
@@ -201,6 +201,7 @@ export interface ConversationRecord {
   folders: string[]
   otherProjects: string[]
   personalShelf: boolean
+  connectors: boolean
 }
 
 export async function conversationRecord(
@@ -208,18 +209,18 @@ export async function conversationRecord(
   conversationId: string,
   projectId: string | null
 ): Promise<ConversationRecord> {
-  const [recorded, projects, personalShelf] = await Promise.all([
+  const [recorded, projects, { shelf: personalShelf, connectors }] = await Promise.all([
     listRecordedSourceFolders(getDb(), organizationId, conversationId),
     listRestrictingSourceProjects(getDb(), organizationId, conversationId),
-    personalShelfUsed(organizationId, conversationId),
+    personalUse(organizationId, conversationId),
   ])
-  if (recorded.length === 0) return { folders: [], otherProjects: projects, personalShelf }
+  if (recorded.length === 0) return { folders: [], otherProjects: projects, personalShelf, connectors }
   const view = await recordView(organizationId, projectId, recorded)
   const folders = stillRestricting(view.tree, recorded)
   const foreign = folders
     .filter((folderId) => view.ownerOf.get(folderId) !== projectId)
     .map((folderId) => view.ownerOf.get(folderId) ?? folderId)
-  return { folders, otherProjects: [...new Set([...projects, ...foreign])], personalShelf }
+  return { folders, otherProjects: [...new Set([...projects, ...foreign])], personalShelf, connectors }
 }
 
 export async function recordedRestrictedFolders(conversationId: string, organizationId: string): Promise<string[]> {

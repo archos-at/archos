@@ -57,7 +57,7 @@ beforeEach(() => {
 
 describe('the lookups the agent asks in a conversation', () => {
   beforeEach(() => {
-    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: ANSWER, focus: null })
+    vi.mocked(actingTurn).mockReturnValue({ conversationId: 's_conv_1', answerMessageId: ANSWER, focus: null, kind: 'chat' })
     vi.mocked(actingDoor).mockReturnValue({ door: LEGACY_AGENT_KIND, sessionSource: 'ui' })
   })
 

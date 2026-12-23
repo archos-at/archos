@@ -1,3 +1,4 @@
+import { replyTurnId } from '@/lib/turns/reply-turn'
 import { PROJECT_ID, storedRunMessage, type Scenario, type TimedBody } from './scenarios'
 
 const OPEN = 1
@@ -8,7 +9,9 @@ export interface SocketSink {
   onBody: (body: Record<string, unknown>) => void
 }
 
-export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => void) => {
+export type PlayedTurn = Pick<Scenario, 'script' | 'afterAnswer' | 'goesOn' | 'afterCancel'>
+
+export const installFakeSocket = (scenario: PlayedTurn, sink: SocketSink): (() => void) => {
   const RealWebSocket = window.WebSocket
   const timers = new Set<number>()
   const chat: { socket: FakeSocket | null } = { socket: null }
@@ -90,14 +93,27 @@ export const installFakeSocket = (scenario: Scenario, sink: SocketSink): (() => 
         type?: string
         message_id?: string
         conversation_id?: string
+        turn_id?: string
+        interaction_id?: string
       }
       if (message.type === 'user_message' && message.message_id && !turn.started) {
         turn.started = true
         turn.id = message.message_id
         turn.conversationId = message.conversation_id ?? ''
         play(scenario.script)
+      } else if (message.type === 'interaction_response' && scenario.goesOn) {
+        const { turn_id: turnId = '', interaction_id: interactionId = '' } = message
+        turn.id = replyTurnId(turn.conversationId, { turnId, interactionId })
+        turn.seq = 0
+        turn.sentText = ''
+        play(scenario.goesOn)
       } else if (message.type === 'interaction_response' && scenario.afterAnswer) {
         play(scenario.afterAnswer)
+      } else if (message.type === 'attach' && message.turn_id && scenario.goesOn) {
+        turn.id = message.turn_id
+        turn.conversationId = message.conversation_id ?? ''
+        turn.started = true
+        send({ type: 'CUSTOM', name: 'rejected', value: { of: 'attach', code: 'turn_not_found' } })
       } else if (message.type === 'cancel_turn' && scenario.afterCancel) {
         stopAll()
         play(scenario.afterCancel(turn.sentText))

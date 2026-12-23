@@ -1,10 +1,13 @@
 import type { StateCreator } from 'zustand'
 import type { ChatStore, PendingInteraction } from '../types'
 
+/** Answers the question the chat waits on, or the one named. */
+export type RespondToInteraction = (response: string, to?: PendingInteraction) => void
+
 export type InteractionSlice = {
   pendingInteraction: PendingInteraction | null
-  respondToInteractionFn: ((response: string) => void) | null
-  setRespondToInteractionFn: (fn: ((response: string) => void) | null) => void
+  respondToInteractionFn: RespondToInteraction | null
+  setRespondToInteractionFn: (fn: RespondToInteraction | null) => void
   filesToAttach: readonly File[]
   attachFiles: (files: readonly File[]) => void
   /** Files taken for upload that the chat does not list yet. */
@@ -14,7 +17,7 @@ export type InteractionSlice = {
 
 export const initialInteractionState = {
   pendingInteraction: null as PendingInteraction | null,
-  respondToInteractionFn: null as ((response: string) => void) | null,
+  respondToInteractionFn: null as RespondToInteraction | null,
   filesToAttach: [] as readonly File[],
   filesOnTheirWay: false,
 }
