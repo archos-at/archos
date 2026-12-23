@@ -175,9 +175,10 @@ const rowsOf = (
     }))
   )
 
-const drawnAs = (plan: Plan, composites: Picture['composites'] = {}): Picture & { plan: Plan } => ({
+const drawnAs = (plan: Plan, composites: Picture['composites'] = {}, unlike: readonly Element[] = []): Picture & { plan: Plan } => ({
   plan,
   composites,
+  unlike: unlike.map(({ guid }) => guid),
 })
 
 type Scene = Pick<ChangeOnCard, 'title' | 'changes' | 'reason' | 'leftOut' | 'picture'>
@@ -200,25 +201,27 @@ export const WALL_SCENE = {
     },
   })),
   picture: drawnAs(
-    planWith(({ part }) => (part === 'facade' ? 'changed' : part === 'core' ? 'odd' : 'context')),
+    planWith(({ part }) => (part === 'facade' || part === 'core' ? 'changed' : 'context')),
     {
-    [OLD]: {
-      thickness: 0.45,
-      layers: [
-        { name: 'Außenputz', thickness: 0.005, core: false },
-        { name: 'Dämmung', thickness: 0.18, core: false },
-        { name: 'Hochlochziegel', thickness: 0.25, core: true },
-        { name: 'Innenputz', thickness: 0.015, core: false },
-      ],
+      [OLD]: {
+        thickness: 0.45,
+        layers: [
+          { name: 'Außenputz', thickness: 0.005, core: false },
+          { name: 'Dämmung', thickness: 0.18, core: false },
+          { name: 'Hochlochziegel', thickness: 0.25, core: true },
+          { name: 'Innenputz', thickness: 0.015, core: false },
+        ],
+      },
+      [NEW]: {
+        thickness: 0.52,
+        layers: [
+          { name: 'Dämmung', thickness: 0.14, core: false },
+          { name: 'Hochlochziegel', thickness: 0.38, core: true },
+        ],
+      },
     },
-    [NEW]: {
-      thickness: 0.52,
-      layers: [
-        { name: 'Dämmung', thickness: 0.14, core: false },
-        { name: 'Hochlochziegel', thickness: 0.38, core: true },
-      ],
-    },
-  }),
+    outer.filter(({ part }) => part === 'core')
+  ),
 } satisfies Scene
 
 const doors = STORY.filter(({ part }) => part === 'door')

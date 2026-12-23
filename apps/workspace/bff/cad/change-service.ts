@@ -66,8 +66,8 @@ const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Ma
 async function rehearse(owner: CadOwner, model: LiveModel, input: CadChangeInput, timeoutMs: number, signal?: AbortSignal) {
   const rehearsal = cadRehearsalSchema.safeParse(await ask(owner, model, { kind: 'rehearse', input, timeoutMs }, signal))
   if (!rehearsal.success) throw new UpstreamError('The CAD program sent a preview that could not be read.')
-  const { plan, composites, outdatedZones = [], ...answer } = rehearsal.data
-  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites }) }
+  const { plan, composites, unlike, outdatedZones = [], ...answer } = rehearsal.data
+  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites, unlike }) }
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

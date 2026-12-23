@@ -61,6 +61,11 @@ def test_odd_is_what_differs_from_most_others_of_its_type():
     assert odd_ones(usual | others) == {"thin", "bare", "lift"}
 
 
+def test_odd_is_a_wall_without_a_composite_among_walls_of_several():
+    several = {str(at): ("Wall", wall(id=f"AW-{at}", compositeId="ABCD"[at])) for at in range(4)}
+    assert odd_ones(several | {"bare": ("Wall", wall(id="AW-9"))}) == {"bare"}
+
+
 def test_two_alike_and_two_other_ones_have_no_majority():
     kinds = {str(at): ("Wall", wall(id="W-1", compositeId="AB"[at % 2])) for at in range(4)}
     assert odd_ones(kinds) == set()

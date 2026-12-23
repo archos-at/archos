@@ -87,14 +87,6 @@ export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
 /** The answer whose highlight is the rooms of a story. */
 export const ROOMS_ANSWER = 'cad-rooms-a'
 
-const WALL_PLAN = WALL_SCENE.picture.plan
-const SHOWN_PLAN = {
-  ...WALL_PLAN,
-  shapes: WALL_PLAN.shapes.map((shape) =>
-    shape.role === 'odd' ? { ...shape, role: 'context' as const } : shape
-  ),
-}
-
 /** A change with its drawing. */
 export function drawn(
   scene: Pick<ChangeOnCard, 'title' | 'changes'> & Partial<ChangeOnCard>,
@@ -192,7 +184,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       return soon(shared, 300)
     },
     shown: (_project, answerId) =>
-      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: SHOWN_PLAN }),
+      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: WALL_SCENE.picture.plan }),
     show: (_project, { mode }) => {
       if (scene.show === 'failed') return refuse('unavailable')
       showing = mode !== 'clear'

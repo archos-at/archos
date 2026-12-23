@@ -4,7 +4,7 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Awaitable, Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from cad_connector.attribute_names import read_composites
 from cad_connector.composite_builds import CompositeBuild
@@ -37,13 +37,23 @@ async def unless_it_fails[Found](what: str, reading: Awaitable[Found]) -> Found 
         return None
 
 
+class Drawn(NamedTuple):
+    plan: dict
+    unlike: list[str]
+
+
+def unlike_others(details: Mapping[str, dict], marked: Mapping[str, int | None]) -> list[str]:
+    changed = {guid: (one["type"], leaves_of(one)) for guid, one in details.items() if guid in marked and exists(one)}
+    odd = odd_ones(changed)
+    return [guid for guid in marked if guid in odd] if len(odd) < len(changed) else []
+
+
 async def read_plan(
     instance: Instance,
     marked: Mapping[str, int | None],
     known: Mapping[str, dict],
     creations: Sequence[Creation] = (),
-    compared: bool = True,
-) -> dict | None:
+) -> Drawn | None:
     counted = Counter(one for one in [*marked.values(), *(one.story for one in creations)] if one is not None)
     if not counted:
         return None
@@ -62,7 +72,6 @@ async def read_plan(
     rises = {
         guid: rise_of(details[guid]["type"], one, owned[guid], own.elevation) for guid, one in leaves.items() if own
     }
-    odd = odd_ones({guid: (details[guid]["type"], leaves[guid]) for guid in here if guid in leaves}) if compared else ()
     new = [
         _shape(None, one.type, _outline_of_new(one), "changed", rise=_rise_of_new(one, own))
         for one in creations
@@ -73,7 +82,7 @@ async def read_plan(
         one = details[guid]
         return _shape(guid, one["type"], drawn[guid], role, zone_name_or_number(one), rises.get(guid))
 
-    affected = [placed(guid, "odd" if guid in odd else "changed") for guid in here if guid in leaves]
+    affected = [placed(guid, "changed") for guid in here if guid in leaves]
     context = [
         placed(one.guid, "context")
         for kind in DRAWN_TYPES
@@ -84,7 +93,8 @@ async def read_plan(
     if not shapes:
         return None
     plan = {"story": story, "storyName": own.name if own else None, "shapes": shapes}
-    return plan | (await _building_around(instance, stories, own, shapes) if own else {})
+    around_it = await _building_around(instance, stories, own, shapes) if own else {}
+    return Drawn(plan | around_it, unlike_others(details, marked))
 
 
 async def _building_around(instance: Instance, stories: Sequence[Story], own: Story, shapes: list[dict]) -> dict:

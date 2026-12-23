@@ -1,6 +1,6 @@
 export type Point = readonly [x: number, y: number]
 
-export type PlanRole = 'changed' | 'odd' | 'context'
+export type PlanRole = 'changed' | 'context'
 
 export interface PlanShape {
   guid: string | null

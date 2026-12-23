@@ -6,11 +6,12 @@ const MAX_COMPOSITES = 200
 const MAX_LAYERS = 60
 const MAX_STORIES_BELOW = 60
 const MAX_OUTLINES = 8
+const MAX_UNLIKE = 5000
 
 const metres = z.number().finite()
 const outline = z.array(z.tuple([metres, metres]).readonly()).min(1).max(MAX_POINTS).readonly()
 
-/** A story to draw, in metres, heights above its floor. `odd` is an affected element that stands out from the others. */
+/** A story to draw, in metres, heights above its floor. */
 export const cadPlanSchema = z.object({
   story: z.number().int().nullable(),
   storyName: z.string().max(200).nullable(),
@@ -21,7 +22,7 @@ export const cadPlanSchema = z.object({
         type: z.string().max(100),
         points: outline,
         closed: z.boolean(),
-        role: z.enum(['changed', 'odd', 'context']),
+        role: z.enum(['changed', 'context']),
         name: z.string().max(300).nullish(),
         base: metres.optional(),
         height: metres.optional(),
@@ -53,13 +54,19 @@ export interface CadPicture {
   plan: CadPlan | null
   /** The wall, slab and roof builds the rows name, by that name. */
   composites: Record<string, CadComposite>
+  unlike?: string[]
 }
 
+const unlikeSchema = z.array(z.string().max(36)).max(MAX_UNLIKE)
+
+export const saysMoreThanItsPlan = ({ composites, unlike }: CadPicture): boolean => Object.keys(composites).length > 0 || Boolean(unlike?.length)
+
 /** A drawing that cannot be read costs the drawing, never the answer it came with. */
-export function pictureOf({ plan, composites }: { plan?: unknown; composites?: unknown }): CadPicture | null {
+export function pictureOf({ plan, composites, unlike }: { plan?: unknown; composites?: unknown; unlike?: unknown }): CadPicture | null {
   const picture = {
     plan: cadPlanSchema.safeParse(plan).data ?? null,
     composites: cadCompositesSchema.safeParse(composites).data ?? {},
+    unlike: unlikeSchema.safeParse(unlike).data,
   }
-  return picture.plan || Object.keys(picture.composites).length > 0 ? picture : null
+  return picture.plan || saysMoreThanItsPlan(picture) ? picture : null
 }

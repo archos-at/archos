@@ -319,6 +319,7 @@ export const cadRehearsalSchema = z.object({
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
   composites: z.unknown().optional(),
+  unlike: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000) })

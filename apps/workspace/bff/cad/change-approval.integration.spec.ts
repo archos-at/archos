@@ -14,7 +14,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { FakeProgram } from './testing/program'
-import { unlikeInChange } from './unlike'
 import type { CadCallKind, CadChangeProposal, CadChangeRow, CadSyncRequest } from './wire'
 
 const mayEdit = vi.fn((_userId: string) => true)
@@ -450,9 +449,11 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       program.elements.clear()
       const walls = ['AW_1', 'AW_2', 'AW_3', 'AW_Lift_4'].map((elementId, at) => ({ guid: `aaaaaaaa-0000-4000-8000-00000000010${at}`, elementId }))
       for (const [at, { guid, elementId }] of walls.entries()) program.add(guid, { type: 'Wall', elementId, properties: { Construction_CompositeName: at < 3 ? 'AW 25' : null } })
+      program.picture = { unlike: [walls[3].guid] }
       const { view } = await ask({ ...fire([]), title: '{count} Wände', sets: [{ property: 'Construction_CompositeName', value: 'AW 38', types: ['Wall'] }] })
       expect(view).toMatchObject({ title: '4 Wände', leftOut: [], unrehearsed: [] })
-      expect(unlikeInChange(view.changes).map(({ elementId }) => elementId)).toEqual(['AW_Lift_4'])
+      program.picture = {}
+      expect(view.picture).toEqual({ plan: null, composites: {}, unlike: [walls[3].guid] })
     })
 
     it('keeps what Archicad could not rehearse with the change, and what the person is told instead', async () => {

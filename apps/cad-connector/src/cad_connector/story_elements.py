@@ -14,6 +14,7 @@ DRAWN_FIELDS = frozenset(
         "offsetFromOutside",
         "flipped",
         "structureType",
+        "compositeId",
         "polygonOutline",
         "polygonArcs",
         "origin",

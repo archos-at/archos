@@ -4,7 +4,7 @@ import { standsAsRevert } from './change-repository'
 import { inverseOf, isOnUndoList } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
-import type { CadPicture } from './picture'
+import { saysMoreThanItsPlan, type CadPicture } from './picture'
 import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView, CadWaiting } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
@@ -48,9 +48,9 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
   return change.withdrawnAt ? 'withdrawn' : 'previewed'
 }
 
-/** An agent reads what the build-ups are made of and leaves the drawings, thousands of points, to the person. */
+/** An agent reads what the build-ups are made of and what stands out, and leaves the drawings, thousands of points, to the person. */
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
-  picture && Object.keys(picture.composites).length > 0 ? { plan: null, composites: picture.composites } : null
+  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null } : null
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadWaiting | null = null): CadChangeView => ({
   id: change.id,

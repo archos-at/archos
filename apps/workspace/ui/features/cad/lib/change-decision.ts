@@ -5,7 +5,6 @@ import {
   type CadConflict,
 } from '@/lib/cad/wire'
 import type { Composites } from './composites'
-import { sameElement } from './plan-labels'
 import type { StoryPlan } from './plan-shapes'
 
 export type ChangeOnCard = CadChangeView
@@ -101,12 +100,8 @@ export function tickedOf(rows: readonly CadChangeRow[], without: ReadonlySet<str
 
 /** Elements of the proposal that look unlike the others. They are part of it like any other. */
 export function unlikeOthers(change: ChangeOnCard): string[] {
-  const odd = new Set(
-    decisionOf(change).plan?.shapes.flatMap(({ guid, role }) => (guid && role === 'odd' ? [sameElement(guid)] : []))
-  )
   const guids = new Set(change.changes.filter(canTakeOut).map((row) => row.guid))
-  const unlike = [...guids].filter((guid) => odd.has(sameElement(guid)))
-  return unlike.length === guids.size ? [] : unlike
+  return change.picture?.unlike?.filter((guid) => guids.has(guid)) ?? []
 }
 
 const RUNNING_NUMBER = /[\d\s._-]+/g
