@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-23
+fixes:
+  - >
+    In a project without a site, the agent no longer reads the building law of
+    your office's own state as if it applied. It asks where the project is, or
+    reads the law of the state you name.

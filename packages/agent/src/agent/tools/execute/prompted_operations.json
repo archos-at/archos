@@ -36,7 +36,7 @@
             "type": "string"
           },
           "jurisdiction": {
-            "description": "The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
+            "description": "The state, or the country for national law, whose binding law this call reads: a full name, alias or territory id. Omitted, the project’s site. Without a project site, a call that reads building law is refused until this is passed: the office’s own place is never assumed. Never read from the question; an unknown or ambiguous value is refused with the names it accepts.",
             "type": "string"
           },
           "provisions": {
@@ -107,7 +107,7 @@
           },
           "jurisdiction": {
             "type": "string",
-            "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names."
+            "description": "The state, or the country for national law, whose binding law this call reads: a full name, alias or territory id. Omitted, the project’s site. Without a project site, a call that reads building law is refused until this is passed: the office’s own place is never assumed. Never read from the question; an unknown or ambiguous value is refused with the names it accepts."
           },
           "limit": {
             "maximum": 50,
@@ -214,7 +214,7 @@
           },
           "jurisdiction": {
             "type": "string",
-            "description": "The Land whose binding editions this read is for: a full name, alias or territory id the binding data names. Omitted, the read uses the project's site or the office's default. An unknown or ambiguous jurisdiction is refused with the names it accepts."
+            "description": "The state, or the country for national law, whose binding law this call reads: a full name, alias or territory id. Omitted, the project’s site. Without a project site, a call that reads building law is refused until this is passed: the office’s own place is never assumed. Never read from the question; an unknown or ambiguous value is refused with the names it accepts."
           },
           "page": {
             "anyOf": [

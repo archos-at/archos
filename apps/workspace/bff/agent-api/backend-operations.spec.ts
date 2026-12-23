@@ -687,3 +687,82 @@ describe('explicit jurisdiction on document and law operations', () => {
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(filed)
   })
 })
+
+describe('a project without a site', () => {
+  const OFFICE_PLACED = {
+    ...KNOWLEDGE_CONTEXT,
+    gate: { state: 'core', leaves: [{ territoryId: 'AT-9', basis: 'office', places: ['Wien'] }] },
+  }
+  const refusalOf = (result: { body: unknown }) => result.body as { code: string; error: string }
+
+  beforeEach(() => {
+    knowledgeContextForTurn.mockResolvedValue(OFFICE_PLACED)
+    backendAnswers(200, { tool: 'x', result: 'x' })
+  })
+
+  it.each([
+    ['law-lookup', { instrument: 'Bauordnung' }],
+    ['knowledge-search', { query: 'Fluchtweg' }],
+    ['knowledge-search', { query: 'Fluchtweg', shelf: 'base' }],
+    ['passage-read', { document: 'OIB-Richtlinie 4' }],
+    ['law-lookup', { instrument: 'Bauordnung', jurisdiction: ' ' }],
+  ] as const)('refuses %s %j without jurisdiction, naming the missing site, and reads no law', async (name, args) => {
+    const result = await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
+
+    expect(result).toMatchObject({ status: 400, ok: false })
+    expect(refusalOf(result).code).toBe('site_unknown')
+    expect(refusalOf(result).error).toContain('this project has no site')
+    expect(refusalOf(result).error).toContain('the office’s default place (Wien) is no project’s site')
+    expect(refusalOf(result).error).toContain('`jurisdiction`')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('says a conversation in no project has no project site', async () => {
+    const result = await callBackendOperation('law-lookup', { instrument: 'Bauordnung' }, session, { kind: 'external' })
+
+    expect(refusalOf(result).code).toBe('site_unknown')
+    expect(refusalOf(result).error).toContain('this conversation belongs to no project')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['knowledge-search', 'passage-read', 'law-lookup'])('reads %s for an explicit jurisdiction', async (name) => {
+    const args = { query: 'x', document: 'OIB 4', instrument: 'Baugesetz', jurisdiction: 'Steiermark' }
+    const result = await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
+
+    expect(result.ok).toBe(true)
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).arguments.jurisdiction).toBe('AT-6')
+  })
+
+  it.each(['knowledge-search', 'passage-read'])('lets %s read the project’s own documents without one', async (name) => {
+    const args = { query: 'Baubeschreibung', document: 'Baubeschreibung', shelf: 'project' }
+    const result = await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
+
+    expect(result.ok).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the law of a site the project names, as before', async () => {
+    knowledgeContextForTurn.mockResolvedValue({
+      ...OFFICE_PLACED,
+      gate: { state: 'core', leaves: [{ territoryId: 'AT-5', basis: 'project', places: ['Salzburg'] }] },
+    })
+    const result = await callBackendOperation('law-lookup', { instrument: 'Baupolizeigesetz' }, session, {
+      projectId: PROJECT,
+      kind: 'external',
+    })
+
+    expect(result.ok).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['knowledge-search', 'passage-read', 'law-lookup'])('never tells the agent %s falls back to the office', (name) => {
+    const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
+    const jurisdiction = (op?.inputSchema.properties as Record<string, { description: string }>).jurisdiction
+
+    for (const text of [op?.description ?? '', jurisdiction.description]) {
+      expect(text).not.toMatch(/office[’']s default(?! place \()/)
+      expect(text).toContain('never assumed')
+    }
+  })
+})
