@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
-import { canTakeOut, decisionOf, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
+import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
 import { writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
@@ -53,7 +53,7 @@ export function ChangePicture({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {plan && <ChangePlan change={change} plan={plan} selection={selection} action={action} />}
-      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} />}
+      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} proposed={change.status === 'previewed'} />}
     </div>
   )
 }
@@ -176,7 +176,7 @@ function ChangePlan({
             <>
               {MARKS.filter(({ mark }) => marks.has(mark)).map(({ mark, ink, says }) => (
                 <Key key={mark} className={ink}>
-                  {t(says)}
+                  {t(mark === 'added' && onlyNotesAreNew(changes) ? 'plan.annotated' : says)}
                 </Key>
               ))}
               {selection.takenOut === 0 && unlike.size > 0 && (

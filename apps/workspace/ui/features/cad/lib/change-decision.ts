@@ -152,6 +152,8 @@ const HOSTS: ReadonlySet<string | null> = new Set(['Wall', 'CurtainWall', 'Slab'
 const OPENINGS: ReadonlySet<string | null> = new Set(['Window', 'Door', 'Opening', 'Skylight'])
 const NOTES: ReadonlySet<string | null> = new Set(['Label', 'Dimension'])
 
+export const onlyNotesAreNew = (rows: readonly CadChangeRow[]): boolean => rows.every(({ action, type }) => action !== 'create' || NOTES.has(type))
+
 export interface AlsoChanged {
   /** Openings in a changed wall, slab or roof, and notes at an element: they go where it goes. */
   followed: CadChangeRow[]

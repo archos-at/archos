@@ -63,7 +63,7 @@ export function AppliedReport({
       )}
       {own.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-own-changed">
-          {t('change.ownChanged', { fields: [...new Set(own.map(({ field }) => words.field(field ?? '')))].join(', ') })}
+          {t('change.ownChanged', { fields: words.adjusted(own) })}
         </FactLine>
       )}
       {unexpected.length > 0 && (

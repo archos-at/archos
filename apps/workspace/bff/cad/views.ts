@@ -55,7 +55,7 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
   picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null } : null
 
-export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadWaiting | null = null): CadChangeView => ({
+export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({
   id: change.id,
   projectId: change.projectId,
   cadProjectName: change.cadProjectName,

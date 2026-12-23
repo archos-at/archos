@@ -63,6 +63,7 @@ export const cad = {
     Stair: 'Stair',
     Railing: 'Railing',
     Opening: 'Opening',
+    Layer: 'Layer',
   },
   counts: {
     Label: '{count, plural, one {# label} other {{shown} labels}}',
@@ -85,6 +86,7 @@ export const cad = {
     Stair: '{count, plural, one {# stair} other {{shown} stairs}}',
     Railing: '{count, plural, one {# railing} other {{shown} railings}}',
     Opening: '{count, plural, one {# opening} other {{shown} openings}}',
+    Layer: '{count, plural, one {# layer} other {{shown} layers}}',
   },
   parts: {
     Label: '{part} of {count, plural, one {# label} other {{shown} labels}}',
@@ -107,6 +109,7 @@ export const cad = {
     Stair: '{part} of {count, plural, one {# stair} other {{shown} stairs}}',
     Railing: '{part} of {count, plural, one {# railing} other {{shown} railings}}',
     Opening: '{part} of {count, plural, one {# opening} other {{shown} openings}}',
+    Layer: '{part} of {count, plural, one {# layer} other {{shown} layers}}',
     elements: '{part} of {count, plural, one {# element} other {{shown} elements}}',
   },
   change: {
@@ -124,6 +127,7 @@ export const cad = {
     waiting: {
       question: 'Archicad is probably asking something. Please confirm it there, then this continues.',
       drawing: 'You are drawing in Archicad right now. This continues as soon as you have finished.',
+      away: 'Archicad no longer answers. Please open the project there again, then this continues.',
     },
     notRehearsed: 'Archicad could not rehearse this change.',
     notRehearsedSteps: 'Archicad cannot rehearse this beforehand. This is what happens:',
@@ -165,7 +169,7 @@ export const cad = {
     untouched: 'Nothing in the model was changed.',
     maybeTouched: 'Parts of the change may be in the model. Look at the undo list in Archicad.',
     unknownBody:
-      'Archicad did not confirm it. In Archicad, open Edit: if “{title}” is the step to undo, the change is in.',
+      'Archicad did not confirm it. Parts of the change may be in the model. Have it checked before you work on.',
     proposeAgain: 'Work it out again',
     proposeAgainAsk: 'Please propose the change “{title}” again, based on the model as it is now.',
     lookUp: 'Have it checked',
@@ -232,6 +236,7 @@ export const cad = {
     leaveOut: 'Leave these out',
     deleted: 'will be deleted',
     added: 'New',
+    annotated: 'gets a label',
     left: 'until now',
     wall: {
       before: 'Build-up until now: {name}, {thickness}',

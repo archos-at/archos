@@ -321,7 +321,7 @@ function Outcome({
     )
   }
   if (status === 'unknown')
-    return <p className="text-sm">{t('change.unknownBody', { title: change.title })}</p>
+    return <p className="text-sm">{t('change.unknownBody')}</p>
   return null
 }
 
