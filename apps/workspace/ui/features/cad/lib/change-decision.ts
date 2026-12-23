@@ -77,9 +77,7 @@ function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
 }
 
 export const replacesFormula = (row: CadChangeRow): boolean =>
-  row.beforeStatus
-    ? row.beforeStatus === 'calculated' && row.afterStatus === 'own'
-    : row.beforeCalculated === true
+  row.beforeStatus === 'calculated' && row.afterStatus === 'own'
 
 export type Closed = (typeof CAD_CLOSED_STATES)[number]
 

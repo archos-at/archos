@@ -280,7 +280,6 @@ export const cadChangeRowSchema = z.object({
   before: z.unknown(),
   after: z.unknown(),
   beforeStatus: valueStatus.optional(),
-  beforeCalculated: z.boolean().optional(),
   afterStatus: valueStatus.optional(),
   section: z.object({ before: wallSection.optional(), after: wallSection.optional() }).optional(),
   kept: z.literal(true).optional(),

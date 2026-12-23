@@ -296,7 +296,7 @@ describe('the decision about a change', () => {
   })
 
   it('says before the button what a value overwrites, and that nothing was rehearsed', () => {
-    const calculated = rows(2).map((row) => ({ ...row, beforeCalculated: true }))
+    const calculated = rows(2).map((row) => ({ ...row, beforeStatus: 'calculated' as const, afterStatus: 'own' as const }))
     draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-zones-planned').textContent).toBe('1 Raum wird mit aktualisiert')

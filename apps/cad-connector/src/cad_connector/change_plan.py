@@ -63,13 +63,13 @@ class Setting:
         return self.state.is_default if self.use_default else self.prop.same(self.before, self.after)
 
     @property
-    def statuses(self) -> dict[str, ValueStatus | bool]:
+    def statuses(self) -> dict[str, ValueStatus]:
         without_own: ValueStatus = "calculated" if self.calculated else "default"
         before: ValueStatus = without_own if self.state and self.state.is_default else "own"
         after: ValueStatus = without_own if self.use_default else "own"
         if self.state is None:
             return {"after_status": after}
-        return {"before_status": before, "before_calculated": before != "own", "after_status": after}
+        return {"before_status": before, "after_status": after}
 
     def came_true(self, now: PropertyState | None) -> bool:
         if now is None:

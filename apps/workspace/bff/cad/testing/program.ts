@@ -26,8 +26,6 @@ export class FakeProgram {
   readonly asked: { kind: CadCallKind; input: Fields }[] = []
   undoSteps: string[] = []
   answerNextWriteWith: CadResult | null = null
-  /** An older connector names a modified element without its fields, and knows nothing of `alsoChanged`. */
-  speaksOldAnswers = false
   alsoChanged: CadChangeRow[] = []
   picture: Fields = {}
   zonesBeside: CadOutdatedZone[] = []
@@ -68,7 +66,7 @@ export class FakeProgram {
     const trail = { name: change.title, steps: [change.title], before: {}, after: {} }
     return {
       outcome: 'completed',
-      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.undoesByName ? { trail, takeBack: 'whole', stays: [] } : {}), ...(this.speaksOldAnswers ? {} : { alsoChanged: this.alsoChanged }), ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
+      result: { changes: written, verified: written.length, unverified: 0, undoName: change.title, ...(this.undoesByName ? { trail, takeBack: 'whole', stays: [] } : {}), alsoChanged: this.alsoChanged, ...(this.zonesBeside.length > 0 ? { outdatedZones: this.zonesBeside, zonesFollow: true } : {}) },
     }
   }
 
@@ -140,9 +138,9 @@ export class FakeProgram {
       const before = element.properties[property] ?? null
       const formula = element.formulas?.[property]
       const wasCalculated = formula !== undefined && !element.overwritten?.has(property)
-      const said = this.speaksOldAnswers ? {} : { beforeStatus: wasCalculated ? ('calculated' as const) : ('own' as const) }
+      const beforeStatus = wasCalculated ? ('calculated' as const) : ('own' as const)
       const after = useDefault ? formula : value
-      if (before !== after || wasCalculated !== useDefault) rows.push(row(guid, element, { field: property, before, after, ...said }))
+      if (before !== after || wasCalculated !== useDefault) rows.push(row(guid, element, { field: property, before, after, beforeStatus }))
     }
     for (const step of change.steps) {
       for (const item of this.itemsOf(step)) {
@@ -159,8 +157,7 @@ export class FakeProgram {
         }
         const { elementId: _id, ...fields } = item
         const changed = Object.entries(fields).filter(([name, value]) => element.details[name] !== value)
-        if (this.speaksOldAnswers) rows.push(...(changed.length > 0 ? [row(guid, element, { action: 'modify' })] : []))
-        else rows.push(...changed.map(([field, after]) => row(guid, element, { action: 'modify', field, before: element.details[field] ?? null, after })))
+        rows.push(...changed.map(([field, after]) => row(guid, element, { action: 'modify', field, before: element.details[field] ?? null, after })))
       }
     }
     return rows

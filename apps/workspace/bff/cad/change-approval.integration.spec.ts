@@ -249,13 +249,11 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await facts())[0]).toContain('applied by the person to 2 element(s) · 2 of 2')
     })
 
-    it('reports what changed along with it, and takes the answer of a connector that does not know', async () => {
+    it('reports what changed along with it', async () => {
       await open()
       const door: CadChangeRow = { guid: W3, type: 'Door', elementId: 'T-1', story: 0, action: 'modify', field: 'Höhe', before: 2, after: 2.1 }
       program.alsoChanged = [door]
       expect((await applied(fire([W1]))).outcome?.alsoChanged).toEqual([door])
-      program.speaksOldAnswers = true
-      expect((await applied(heights([W1], 3))).outcome).toMatchObject({ verified: 1, alsoChanged: [] })
     })
 
     describe('the rooms beside a changed wall', () => {
@@ -317,8 +315,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect([fireOf(W1), fireOf(W2)]).toEqual(['EI 90', 'EI 90'])
     })
 
-    it('leaves elements out of a command, also with a connector that names no fields', async () => {
-      program.speaksOldAnswers = true
+    it('leaves elements out of a command', async () => {
       await open()
       const { proposal } = await ask(heights([W1, W2], 3))
       expect(await click(proposal.id, [W1])).toMatchObject({ status: 'applied' })
@@ -622,8 +619,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       expect((await facts())[0]).toContain('TAKEN BACK by the person')
     })
 
-    it.each([false, true])('gives elements the fields a command changed (old connector: %s)', async (old) => {
-      program.speaksOldAnswers = old
+    it('gives elements the fields a command changed', async () => {
       await open()
       const view = await applied(heights([W1, W2], 3))
       expect(view.revertible).toBe(true)

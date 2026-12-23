@@ -185,7 +185,6 @@ describe('a change as the server sends it', () => {
     const calculated = { ...row({}), beforeStatus: 'calculated' as const }
     expect(replacesFormula({ ...calculated, afterStatus: 'own' })).toBe(true)
     expect(replacesFormula({ ...calculated, afterStatus: 'default' })).toBe(false)
-    expect(replacesFormula({ ...row({}), beforeCalculated: true })).toBe(true)
     expect(replacesFormula(row({}))).toBe(false)
   })
 })

@@ -178,9 +178,9 @@ def test_writing_over_a_formula_is_said_and_can_be_taken_back(open_office):
 
 def test_an_undo_that_names_the_calculated_text_gives_the_formula_back_instead_of_fixing_the_text(open_office):
     written = applied(open_office, change(setting("T2.01", NUMBER)))["changes"][0]
-    assert written["beforeCalculated"] is True
+    assert written["beforeStatus"] == "calculated"
     undo = change({"guid": FIRST_DOOR, "property": NUMBER, "value": written["before"], "calculated": True})
-    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeCalculated"] is False
+    assert open_office.workspace.result("rehearse", undo)["changes"][0]["beforeStatus"] == "own"
     found = applied(open_office, undo)["changes"][0]
     assert (found["after"], found["afterStatus"]) == (written["before"], "calculated")
 
