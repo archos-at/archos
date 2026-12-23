@@ -18,6 +18,7 @@ const std::pair<ConnectorState, const char*> stateNames[] = {
     { ConnectorState::Connected, "connected" },
     { ConnectorState::Offline, "offline" },
     { ConnectorState::Problem, "problem" },
+    { ConnectorState::AskingThePerson, "asking" },
 };
 
 const char* stateName (ConnectorState state)
@@ -37,7 +38,7 @@ bool readState (const JsonObject& object, ConnectorState& state)
         return false;
     }
     for (const auto& entry : stateNames) {
-        if (found->second.text == entry.second) {
+        if (entry.first != ConnectorState::AskingThePerson && found->second.text == entry.second) {
             state = entry.first;
             return true;
         }

@@ -5,6 +5,7 @@ import type { HostStatus } from './host'
 export const WAITING_KINDS = [
   'loading',
   'connecting',
+  'asking',
   'slow',
   'signed-out',
   'offline',
@@ -139,6 +140,7 @@ export function stationOf(connection: CadConnectionView | null, around: Circumst
   if (around.signedOut) return waiting('signed-out')
   if (!around.online) return waiting('offline')
   if (problem === 'denied') return waiting('switched-off')
+  if (host?.state === 'asking') return waiting('asking')
   if (!connection) {
     if (problem) return waiting('unreachable')
     return waiting(patience === 'over' ? 'slow' : 'loading')

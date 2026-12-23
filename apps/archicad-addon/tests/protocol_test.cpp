@@ -65,6 +65,7 @@ void refusesOtherLines ()
 {
     const char* const lines[] = {
         "", "null", "[]", "{", "{}", "{\"type\":\"status\"}", "{\"type\":\"status\",\"state\":\"happy\"}", "{\"type\":\"other\"}",
+        "{\"type\":\"status\",\"state\":\"asking\"}",
         "{\"type\":\"confirm\",\"personName\":\"A\"}", "{\"type\":\"confirm\",\"personName\":\"\",\"organizationName\":\"B\"}",
         "{\"type\":\"status\",\"state\":\"connected\"} x", "{\"type\":\"status\",\"state\":\"connected\",}",
         "{\"type\":\"status\",\"state\":\"connected\",\"personName\":\"\xFF\"}", "\xEF\xBB\xBF{\"type\":\"status\",\"state\":\"connected\"}",

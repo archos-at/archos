@@ -177,6 +177,11 @@ describe('where the person stands', () => {
     expect(kind({ models }, { host: opened })).toBe('connecting')
     expect(kind({ models }, { host: opened, patience: 'waiting' })).toBe('several')
   })
+  it('says that the program waits for the person while it asks them, however long that takes', () => {
+    expect(kind({ devices: [] }, { host: host('asking') })).toBe('asking')
+    expect(kind({ models: [two[0]] }, { host: host('asking'), patience: 'over' })).toBe('asking')
+    expect(stationOf(null, around({ host: host('asking') })).kind).toBe('asking')
+  })
   it('asks to connect this machine even while another one is connected', () => {
     expect(kind({ models: [two[0]] }, { host: host('not-connected') })).toBe('not-connected')
   })
@@ -236,6 +241,9 @@ describe('where the person stands', () => {
       const about = { ...blocked, problems: [{ ...blocked.problems[0], instanceId: 'x' }] }
       expect(notice({ models: [two[0]], devices: [about] }, { status: host('connected') })).toBeNull()
     })
+    it('says that the program waits for an answer, beside any chat', () => {
+      expect(notice({ models: [two[0]] }, { status: host('asking') })).toMatchObject({ kind: 'asking' })
+    })
     it('leaves a browser alone, unless the model it has seen is gone', () => {
       expect(notice({}, {})).toBeNull()
       expect(notice({}, { wasOpen: true })).toEqual({ kind: 'closed' })
@@ -259,6 +267,7 @@ describe('small readings', () => {
       openProject: '',
       reason: null,
     })
+    expect(readHostStatus('{"state":"asking"}')?.state).toBe('asking')
     expect(readHostStatus('{"state":"dancing"}')).toBeNull()
     expect(readHostStatus('nonsense')).toBeNull()
   })

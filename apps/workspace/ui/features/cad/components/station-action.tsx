@@ -20,6 +20,7 @@ type Solution = 'sign-in' | 'office' | 'install' | 'without' | null
 const SOLUTION: Readonly<Record<WaitingKind, Solution>> = {
   loading: null,
   connecting: null,
+  asking: null,
   offline: null,
   unreachable: null,
   'signed-out': 'sign-in',

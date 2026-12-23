@@ -140,6 +140,9 @@ void ConnectorSession::projectShown (const std::string& path)
 std::string ConnectorSession::status () const
 {
     ConnectorStatus shown = lastStatus;
+    if (asking) {
+        shown.state = ConnectorState::AskingThePerson;
+    }
     shown.openProject = openProject;
     return statusLine (shown);
 }

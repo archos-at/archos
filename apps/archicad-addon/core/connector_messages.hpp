@@ -4,7 +4,7 @@
 
 namespace workspace_panel {
 
-enum class ConnectorState { Starting, NotConnected, Connecting, Connected, Offline, Problem };
+enum class ConnectorState { Starting, NotConnected, Connecting, Connected, Offline, Problem, AskingThePerson };
 
 struct OptionalText {
     bool present = false;

@@ -4,6 +4,7 @@ export const HOST_STATES = [
   'starting',
   'not-connected',
   'connecting',
+  'asking',
   'connected',
   'offline',
   'problem',

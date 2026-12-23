@@ -387,6 +387,7 @@ export const cad: typeof en.cad = {
     states: {
       loading: 'Ihr Modell wird gesucht',
       connecting: 'Archicad wird verbunden',
+      asking: 'Archicad wartet auf Ihre Antwort: Bestätigen Sie dort, dass Sie es sind.',
       slow: 'Archicad braucht länger als sonst.',
       'signed-out': 'Bitte melden Sie sich wieder an.',
       offline: 'Kein Internet. Sobald es wieder da ist, geht es hier weiter.',

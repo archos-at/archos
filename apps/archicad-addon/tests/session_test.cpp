@@ -118,6 +118,21 @@ void asksOneQuestionAtATime ()
     CHECK_EQUAL (f.host.written.back (), confirmedLine (true));
 }
 
+void tellsThePageThatArchicadWaitsForTheAnswer ()
+{
+    Fixture f;
+    const std::string connecting = "{\"type\":\"status\",\"state\":\"connecting\"}";
+    f.session.connect ("code");
+    f.session.connectorSaid (connecting);
+    f.host.whileAsking = [&f, &connecting] {
+        CHECK (f.shows ("\"state\":\"asking\""));
+        f.session.connectorSaid (connecting);
+        CHECK (f.shows ("\"state\":\"asking\""));
+    };
+    f.session.connectorSaid (Confirm);
+    CHECK (f.shows ("\"state\":\"connecting\""));
+}
+
 void forgetsAnAnswerForAConnectorThatStopped ()
 {
     Fixture f;
@@ -269,6 +284,7 @@ int main ()
     tellsTheConnectorAboutANo ();
     holdsBackRepeatedCodes ();
     asksOneQuestionAtATime ();
+    tellsThePageThatArchicadWaitsForTheAnswer ();
     forgetsAnAnswerForAConnectorThatStopped ();
     restartsWithGrowingDelaysAndGivesUp ();
     comesBackByItselfAfterGivingUp ();

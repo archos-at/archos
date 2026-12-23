@@ -374,6 +374,7 @@ export const cad = {
     states: {
       loading: 'Looking for your model',
       connecting: 'Connecting to Archicad',
+      asking: 'Archicad is waiting for your answer: confirm there that it is you.',
       slow: 'Archicad is taking longer than usual.',
       'signed-out': 'Please sign in again.',
       offline: 'No internet. This continues as soon as it is back.',

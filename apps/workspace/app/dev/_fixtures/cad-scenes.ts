@@ -90,6 +90,7 @@ export const SCENES = {
   relink: inside({ relink: true, connection: connection({ models: [model({ linkedProjectId: 'project-0' })] }) }),
   loading: inside({ connection: 'loading' }),
   connecting: inside({ connection: nothing, host: { state: 'connecting' } }),
+  asking: inside({ connection: nothing, host: { state: 'asking' } }),
   slow: inside({ connection: nothing, host: { state: 'connecting' } }),
   'signed-out': inside({ connection: 'failed', signedOut: true }),
   offline: inside({ connection: 'failed', offline: true }),

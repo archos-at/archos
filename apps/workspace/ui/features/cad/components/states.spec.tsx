@@ -64,6 +64,7 @@ describe('every state of the window beside the program', () => {
   const STATES: [SceneName, string, string | null][] = [
     ['loading', 'loading', null],
     ['connecting', 'connecting', null],
+    ['asking', 'asking', null],
     ['signed-out', 'signed-out', 'Anmelden'],
     ['offline', 'offline', null],
     ['unreachable', 'unreachable', null],
@@ -194,7 +195,7 @@ describe('above the message field', () => {
     expect(within(await notice('elsewhere')).getByRole('link')).toBeTruthy()
   })
 
-  it.each(['no-model', 'connector-missing', 'not-connected', 'other-office'] satisfies SceneName[])('has something to say about %s', async (name) => {
+  it.each(['no-model', 'connector-missing', 'not-connected', 'other-office', 'asking'] satisfies SceneName[])('has something to say about %s', async (name) => {
     beside(name)
     expect(await screen.findByTestId('open-model-notice')).toBeTruthy()
   })

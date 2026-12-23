@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Repeat2,
   Unplug,
+  UserRoundCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ export type PicturedKind = WaitingKind | Notice['kind']
 export const ICON_OF: Readonly<Record<PicturedKind, LucideIcon | 'busy'>> = {
   loading: 'busy',
   connecting: 'busy',
+  asking: UserRoundCheck,
   slow: Hourglass,
   'signed-out': LogIn,
   offline: CloudOff,
