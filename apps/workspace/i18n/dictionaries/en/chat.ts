@@ -2224,7 +2224,7 @@ export const chat = {
     zdrRefused: {
       title: 'Model not available under zero data retention',
       message:
-        'Your organization’s zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Models.',
+        'Your organization’s zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Artificial intelligence.',
     },
     workflowError: {
       title: 'Request failed',

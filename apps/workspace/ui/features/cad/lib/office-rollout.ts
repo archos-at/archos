@@ -1,7 +1,7 @@
 import type { Translator } from '@/i18n'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
-import { OFFICE_CAD_PATH } from './office'
+import { OFFICE_COPIES_PATH } from './office'
 
 export const fileAddress = (system: CadSystem): string => `/api/cad/installer/${system}`
 
@@ -17,6 +17,9 @@ export function silentCommand({ system, fileName }: CadInstaller, origin: string
   ].join(' && ')
 }
 
+export const checksumCommand = ({ system, fileName }: CadInstaller): string =>
+  system === 'windows' ? `certutil -hashfile ${fileName} SHA256` : `shasum -a 256 ${fileName}`
+
 export const removalCommand = (system: CadSystem): string =>
   system === 'windows' ? `"%ProgramFiles%\\${PRODUCT_NAME} in Archicad\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
 
@@ -25,11 +28,12 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
   const say = (key: string, values?: Record<string, string>): string => t(`install.office.text.${key}`, values)
   const named = (system: CadSystem): string => t(`install.system.${system}`)
   const listed = (lines: string[]): string => lines.map((line) => `- ${line}`).join('\n')
+  const checksums = installers.flatMap((one) => (one.sha256 ? [`${say('checksum', { system: named(one.system) })}\n  ${one.sha256}\n  ${checksumCommand(one)}`] : []))
   return [
     say('title'),
     ...installers.map((one) => `${say('file', { system: named(one.system), address: one.address })}\n${silentCommand(one, origin)}`),
-    `${say('before')}\n${listed([say('versions'), say('rights'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`))])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens'), say('copies', { address: `${origin}${OFFICE_CAD_PATH}` })])}`,
+    `${say('before')}\n${listed([say('versions'), say('rights'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens'), say('copies', { address: `${origin}${OFFICE_COPIES_PATH}` })])}`,
     `${say('later')}\n${listed([say('update'), ...installers.map(({ system }) => `${say('remove', { system: named(system) })}\n  ${removalCommand(system)}`)])}`,
   ].join('\n\n')
 }

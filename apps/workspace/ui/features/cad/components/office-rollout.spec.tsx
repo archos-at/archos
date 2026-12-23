@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
@@ -6,8 +6,8 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { OfficeRolloutCard } from './office-rollout'
 
-const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null }
-const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null }
+const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
+const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: null }
 
 let keepsNothing = true
 const card = (...installers: CadInstaller[]) =>
@@ -18,8 +18,12 @@ const card = (...installers: CadInstaller[]) =>
       </AppConfigProvider>
     </I18nProvider>
   )
-const text = () => screen.getByTestId('cad-rollout-text').textContent ?? ''
-const before = () => screen.getByTestId('cad-rollout-before').textContent ?? ''
+const text = () => {
+  if (!screen.queryByTestId('cad-rollout-text')) fireEvent.click(screen.getByRole('button', { name: 'Text zuerst lesen' }))
+  return screen.getByTestId('cad-rollout-text').textContent ?? ''
+}
+const all = () => screen.getByTestId('cad-rollout-card').textContent ?? ''
+const leadsTo = (name: string | RegExp) => screen.getByRole('link', { name }).getAttribute('href')
 const clipboard = (writeText: (value: string) => Promise<void>) =>
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
 
@@ -33,11 +37,12 @@ describe('what the office sends its IT', () => {
     card(WINDOWS)
     for (const answer of [
       'Datei laden von https://files.example.test/setup.exe',
-      `${window.location.origin}/app/organization/cad`,
+      `${window.location.origin}/app/organization/cad#office-copies`,
       `setup.exe /VERYSILENT /WORKSPACE=${window.location.origin}`,
       'Archicad 25 bis 30 ist installiert und geschlossen',
       'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
-      'noch nicht signiert',
+      'noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster',
+      `${'0a'.repeat(32)}\n  certutil -hashfile setup.exe SHA256`,
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       'Aktualisieren:',
@@ -54,21 +59,45 @@ describe('what the office sends its IT', () => {
     expect(text()).toContain('uninstall.sh')
   })
 
-  it('says before the yes that models are copied, and where to switch that off', () => {
-    card(WINDOWS)
-    expect(before()).toContain('kommt von selbst eine Kopie dorthin. Ohne Projekt wird nichts kopiert.')
-    expect(screen.getByRole('link', { name: /wie Sie es abschalten/ }).getAttribute('href')).toBe('/app/organization/cad')
+  it('shows what Windows asks and what to press, only while the file is not signed', () => {
+    card(WINDOWS, MACOS)
+    expect(screen.getAllByTestId('cad-installer-warning')).toHaveLength(1)
+    expect(screen.getByRole('img', { name: 'Zuerst „Weitere Informationen“, dann „Trotzdem ausführen“' })).toBeTruthy()
+    cleanup()
+    card({ ...WINDOWS, signed: true })
+    expect(screen.queryByTestId('cad-installer-warning')).toBeNull()
+    expect(text()).not.toContain('blaues Fenster')
   })
 
-  it('answers what whoever is responsible for the data asks, by the settings of this very office', () => {
+  it('names no checksum where the deployment gave none', () => {
+    card({ ...WINDOWS, sha256: null })
+    expect(text()).not.toMatch(/Prüfsumme|certutil/)
+  })
+
+  it('says what happens at which of three places, by the settings of this very office', () => {
     card(WINDOWS)
-    for (const answer of ['Wien. Dort liegen Projekte', 'nichts damit trainiert', 'Auftragsverarbeitungsvertrag', 'Einladung', 'Für den Mac gibt es']) expect(before()).toContain(answer)
+    const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
+    expect(more).toEqual([])
+    expect(computer).toContain('Die Archicad-Datei bleibt hier.')
+    expect(workspace).toMatch(/in Wien.*kommt von selbst eine 3D-Kopie hierher.*Ohne Projekt wird nichts kopiert/)
+    expect(provider).toMatch(/auch außerhalb der EU.*Nichts davon wird gespeichert oder zum Trainieren verwendet/)
     cleanup()
     keepsNothing = false
+    card(WINDOWS)
+    expect(all()).toContain('darf der Anbieter sie speichern')
+    expect(all()).not.toContain('Trainieren')
+  })
+
+  it('says who does what, and how to stop it again', () => {
+    card(WINDOWS)
+    for (const answer of ['Das machen Sie', 'Auftragsverarbeitungsvertrag', 'Das macht Ihre IT', 'Administratorrechte', 'So beenden Sie es wieder', 'Für den Mac gibt es']) expect(all()).toContain(answer)
+    expect(leadsTo('Personen einladen')).toBe('/app/organization/access')
+    expect(leadsTo('Einstellungen dazu')).toBe('/app/organization/models')
+    expect(leadsTo('Verbindung beenden')).toBe('/app/organization/cad#office-computers')
+    expect(leadsTo('Abschalten oder löschen')).toBe('/app/organization/cad#office-copies')
+    cleanup()
     card(WINDOWS, MACOS)
-    expect(before()).toContain('Der Anbieter darf sie')
-    expect(before()).not.toContain('trainiert')
-    expect(before()).not.toContain('Für den Mac')
+    expect(all()).not.toContain('Für den Mac gibt es')
   })
 
   it('answers both presses', async () => {
@@ -76,16 +105,17 @@ describe('what the office sends its IT', () => {
     clipboard(written)
     card(WINDOWS)
     fireEvent.click(screen.getByRole('link', { name: 'Datei für Windows laden' }))
-    expect(screen.getByRole('status').textContent).toContain('Die Datei kommt in Ihre Downloads.')
+    expect(screen.getByText('Die Datei kommt in Ihre Downloads.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Text kopieren' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Kopiert.'))
+    await screen.findByText(/^Kopiert\./)
     expect(written).toHaveBeenCalledWith(text())
   })
 
-  it('selects the text where the browser refuses to copy', async () => {
+  it('opens and selects the text where the browser refuses to copy', async () => {
     clipboard(() => Promise.reject(new Error('refused')))
     card(WINDOWS)
     fireEvent.click(screen.getByRole('button', { name: 'Text kopieren' }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Der Text ist markiert'))
+    await screen.findByText(/Der Text ist markiert/)
+    await waitFor(() => expect(window.getSelection()?.toString()).toContain('/VERYSILENT'))
   })
 })

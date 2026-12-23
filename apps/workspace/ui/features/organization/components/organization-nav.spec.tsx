@@ -1,4 +1,5 @@
 import { render, screen } from '@/test-utils'
+import { I18nProvider } from '@/i18n'
 import { describe, expect, test, vi } from 'vitest'
 import {
   ORGANIZATION_SECTIONS,
@@ -20,9 +21,19 @@ describe('OrganizationNav', () => {
     render(<OrganizationNav sections={['overview', 'budgets']} />)
 
     expect(screen.getAllByRole('link')).toHaveLength(4)
-    expect(screen.queryAllByRole('link', { name: 'Models' })).toHaveLength(0)
+    expect(screen.queryAllByRole('link', { name: 'Artificial intelligence' })).toHaveLength(0)
     expect(screen.queryAllByRole('link', { name: 'People & access' })).toHaveLength(0)
     expect(screen.queryAllByRole('link', { name: 'Enterprise' })).toHaveLength(0)
+  })
+
+  test('names its places in German where the office reads German, and no model a building could be', () => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <OrganizationNav sections={['models', 'compliance', 'enterprise']} />
+      </I18nProvider>
+    )
+    const names = new Set(screen.getAllByRole('link').map((link) => link.textContent))
+    expect([...names]).toEqual(['Künstliche Intelligenz', 'Änderungsprotokoll', 'Anmeldung & Anbindung'])
   })
 
   test('marks only the overview active at the bare organization path', () => {
@@ -40,7 +51,7 @@ describe('OrganizationNav', () => {
 
     const current = screen.getAllByRole('link', { current: 'page' })
     expect(current).toHaveLength(2)
-    for (const link of current) expect(link.textContent).toBe('Models')
+    for (const link of current) expect(link.textContent).toBe('Artificial intelligence')
   })
 
   test('does not mark a sibling route active on a shared prefix', () => {

@@ -9,7 +9,7 @@ export const organization = {
     overview: 'Overview',
     access: 'People & access',
     cad: 'Archicad & computers',
-    models: 'Models',
+    models: 'Artificial intelligence',
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',
@@ -32,10 +32,10 @@ export const organization = {
     },
     cad: {
       title: 'Archicad & computers',
-      subtitle: 'Which computers of the office are connected, and what is copied from the models to the project.',
+      subtitle: 'How {productName} in Archicad comes to the office, which computers are connected, and what is copied.',
     },
     models: {
-      title: 'Models',
+      title: 'Artificial intelligence',
       subtitle:
         'Which AI model does which work, and whose provider key pays for it.',
     },

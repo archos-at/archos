@@ -2235,7 +2235,7 @@ export const chat: typeof en.chat = {
     zdrRefused: {
       title: 'Modell unter Zero Data Retention nicht verfügbar',
       message:
-        'Die Zero-Data-Retention-Einstellung Ihrer Organisation erlaubt nur Modelle mit einem Zero-Data-Retention-Endpunkt, und das Modell für diese Aufgabe hat keinen. Eine Administratorin oder ein Administrator der Organisation muss unter Organisation → Modelle ein solches Modell wählen.',
+        'Die Zero-Data-Retention-Einstellung Ihrer Organisation erlaubt nur Modelle mit einem Zero-Data-Retention-Endpunkt, und das Modell für diese Aufgabe hat keinen. Eine Administratorin oder ein Administrator der Organisation muss unter Organisation → Künstliche Intelligenz ein solches Modell wählen.',
     },
     workflowError: {
       title: 'Anfrage fehlgeschlagen',

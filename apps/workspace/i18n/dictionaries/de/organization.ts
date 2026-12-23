@@ -11,15 +11,15 @@ export const organization: typeof en.organization = {
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
     cad: 'Archicad & Rechner',
-    models: 'Modelle',
+    models: 'Künstliche Intelligenz',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
     design: 'Erscheinungsbild',
     quarantine: 'Quarantäne',
     downloads: 'Download-Protokoll',
-    compliance: 'Compliance',
-    enterprise: 'Enterprise',
+    compliance: 'Änderungsprotokoll',
+    enterprise: 'Anmeldung & Anbindung',
   },
   sections: {
     overview: {
@@ -34,10 +34,10 @@ export const organization: typeof en.organization = {
     },
     cad: {
       title: 'Archicad & Rechner',
-      subtitle: 'Welche Rechner des Büros verbunden sind und was aus den Modellen ins Projekt kopiert wird.',
+      subtitle: 'Wie {productName} in Archicad ins Büro kommt, welche Rechner verbunden sind und was kopiert wird.',
     },
     models: {
-      title: 'Modelle',
+      title: 'Künstliche Intelligenz',
       subtitle:
         'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
     },
@@ -66,14 +66,14 @@ export const organization: typeof en.organization = {
         'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
-      title: 'Compliance',
+      title: 'Änderungsprotokoll',
       subtitle:
         'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
-      title: 'Enterprise',
+      title: 'Anmeldung & Anbindung',
       subtitle:
-        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Nur Administratoren können das ändern.',
     },
   },
   downloadLog: {
@@ -435,7 +435,7 @@ export const organization: typeof en.organization = {
     pickerLoadError: 'Die Modellliste konnte nicht geladen werden.',
     saveErrorZdrUnavailable:
       'Die Zero-Data-Retention-Liste konnte nicht geladen werden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert – bitte versuchen Sie es gleich noch einmal.',
-    zdrTitle: 'Zero Data Retention',
+    zdrTitle: 'KI-Anbieter speichern nichts (Zero Data Retention)',
     zdrHintMore: 'Mehr anzeigen',
     zdrHintLess: 'Weniger anzeigen',
     zdrHint:
@@ -630,11 +630,11 @@ export const organization: typeof en.organization = {
     loadError: 'Die Verbrauchsdaten konnten nicht geladen werden.',
   },
   audit: {
-    title: 'Audit-Logs',
+    title: 'Protokoll der Änderungen',
     description:
       'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
-    open: 'Audit-Logs ansehen',
-    error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
+    open: 'Protokoll ansehen',
+    error: 'Das Protokoll konnte nicht geöffnet werden.',
   },
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',

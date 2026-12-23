@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useLiveResource } from '../hooks/use-live-resource'
+import { COPIES_ANCHOR } from '../lib/office'
 import { CopiedModelRow } from './copied-model-row'
 import { Fact } from './fact'
 
@@ -56,7 +57,7 @@ export function OfficeCopiesCard({
   }
 
   return (
-    <Card data-testid="office-copies">
+    <Card id={COPIES_ANCHOR} data-testid="office-copies" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Box className="text-muted-foreground size-4" aria-hidden />
