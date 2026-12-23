@@ -18,6 +18,7 @@ from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
 from agent.knowledge.law_lookup.asked import also_matched_line
 from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import other_subsections_lines
 from agent.knowledge.law_lookup.asked import reads_for
 from agent.knowledge.law_lookup.asked import swap_lines
 from agent.knowledge.law_lookup.asked import unfound_lines
@@ -88,7 +89,7 @@ class LawLookupToolConfig(FunctionBaseConfig, name="law_lookup"):
         default=True,
         description=(
             "Ingest each fetched document's FULL text into the per-session knowledge collection, so "
-            "read_passage can reopen another provision of it later in the conversation"
+            "a later search in the conversation finds its other provisions too"
         ),
     )
     cache_ttl_days: int = Field(default=7, description="How long fetched documents stay in the shared cache")
@@ -250,9 +251,7 @@ class _Lookup:
         selections = select_passages(address, documents, trace, law, reads)
         dates = await picked_versions(bound.search, picked_sections(selections), address)
         passages = build_passages(selections, address, law, now, dates)
-        ingested = await ingest_documents(
-            documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
-        )
+        await ingest_documents(documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings)
         emit_lookup_span(query or instrument, address, trace, passages, tool)
         outcome.hits = len(passages)
         notes = [line for line in (note, today_note(as_of, now) if current else "") if line]
@@ -268,6 +267,6 @@ class _Lookup:
         day = parse_day(trace.as_of) or now
         facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
         facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
-        facts += also_matched_line(address, trace, law)
+        facts += other_subsections_lines(selections, law) + also_matched_line(address, trace, law)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
-        return format_passages(passages, ingested, address, law, tool, notes, facts)
+        return format_passages(passages, address, law, tool, notes, facts, trace)

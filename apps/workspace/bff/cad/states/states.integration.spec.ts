@@ -296,7 +296,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await execute(sql`UPDATE cad_states SET created_at = '2026-01-05T08:00:00Z'::timestamptz + (interval '1 hour' * (SELECT version_number FROM document_versions v WHERE v.id = version_id)) WHERE project_id = ${projectId}`)
     const [marked] = await execute<{ id: string; document_id: string }>(sql`SELECT id, document_id FROM document_versions WHERE project_id = ${projectId} AND version_number = 1`)
     await execute(sql`UPDATE document_versions SET restored_from_version_id = ${marked.id} WHERE project_id = ${projectId} AND version_number = 4`)
-    await execute(sql`UPDATE cad_pieces SET asked_at = now() - interval '2 days' WHERE project_id = ${projectId}`)
+    await execute(sql`UPDATE cad_pieces SET asked_at = '2026-01-05T08:00:00Z' WHERE project_id = ${projectId}`)
     await sweep.sweepCadStates(new Date('2026-12-22T12:00:00Z'))
     expect((await execute<{ version_number: number }>(sql`SELECT version_number FROM document_versions WHERE project_id = ${projectId} ORDER BY 1`)).map((row) => row.version_number)).toEqual([1, 3, 4])
     expect(await count('cad_pieces')).toBe(3)

@@ -130,6 +130,18 @@ export const UPLOADING_FILES: FileItem[] = [
   }),
 ]
 
+const makeModel = (name: string, filename: string, summary: string) =>
+  makeFile(`model-${name}`, filename, summary, { contentType: 'application/x-step', fileSize: 2_270_000, pageCount: null })
+
+/** `drawing` never gets its picture and `empty` has none; the others are drawn by `model-picture/[name]`. */
+export const MODEL_FILES: FileItem[] = [
+  makeModel('house', 'Wohnhaus.ifc', 'Einfamilienhaus mit Tonnendach, ein Geschoss.'),
+  makeModel('building', 'Bestand.ifc', 'Bestandsmodell mit Wänden, Decken und Öffnungen.'),
+  makeModel('stair', 'Stiege_Kern-1.ifc', 'Dreiläufige Stiege im Kern 1.'),
+  makeModel('drawing', 'Zubau.ifc', 'Zubau, eben eingelesen.'),
+  makeModel('empty', 'Raumprogramm.ifc', 'Räume ohne Geometrie.'),
+]
+
 export const FOLDERS: FolderItem[] = [
   { id: 'f-brand', parentId: null, name: 'Brandschutz', path: '/Brandschutz' },
   { id: 'f-brand-plan', parentId: 'f-brand', name: 'Fluchtwege', path: '/Brandschutz/Fluchtwege' },
@@ -147,6 +159,9 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (/\/api\/documents\/u1\/thumbnail$/.test(url)) {
         return Response.json({ url: PAGE_THUMBNAIL })
       }
+      const model = /\/api\/documents\/model-(\w+)\/thumbnail$/.exec(url)?.[1]
+      if (model === 'drawing') return Response.json({ url: null, pending: true })
+      if (model) return Response.json({ url: model === 'empty' ? null : `/dev/file-browser/model-picture/${model}` })
       if (/\/api\/documents\/r-v3\/thumbnail$/.test(url)) return Response.json({ url: LETTER_THUMBNAIL })
       if (/\/api\/documents\/p7\/thumbnail$/.test(url)) return new Response(null, { status: 500 })
       if (/\/api\/documents\/.+\/thumbnail$/.test(url)) return new Response(null, { status: 404 })

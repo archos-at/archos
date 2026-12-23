@@ -416,3 +416,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ]
   }
 }
+
+/** Where the application, its databases, its files and their backups run. */
+export const HOSTED_IN: Record<'de' | 'en', string> = {"de": "Österreich (Wien)", "en": "Austria (Vienna)"}

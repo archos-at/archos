@@ -8,12 +8,14 @@ import type { CadChangeRow } from '@/lib/cad/wire'
 import { KNOWN_ELEMENT_TYPES, useElementCount } from '@/shared/hooks/use-element-count'
 import { countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
-import { fieldWordOf, isSurface, measureOf } from '../lib/field-names'
+import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
+import { useToldFields } from './told-fields'
 
 const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
 
 export interface ElementWords {
+  /** A place is told by how far it went, with nothing before. */
   pair: (before: unknown, after: unknown, field?: string | null) => { before: string; after: string }
   place: (type: string | null, story: number | null) => string
   count: (type: string | null, count: number) => string
@@ -27,31 +29,42 @@ export interface ElementWords {
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
 
+function whereItWent(pairs: readonly { before: string; after: string }[]): string {
+  const [{ before, after }] = pairs
+  if (!after || pairs.some((one) => one.after !== after)) return ''
+  if (pairs.some((one) => one.before !== before)) return `(→ ${after})`
+  return before ? `(${before} → ${after})` : `(${after})`
+}
+
 export function useElementWords(): ElementWords {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
+  const { fields: told, largest } = useToldFields()
   const field = useCallback(
     (name: string): string => {
       const word = fieldWordOf(name, KNOWN_FIELDS)
-      return word ? t(`fields.${word}`) : name
+      const theirs = isGuessed(name, KNOWN_FIELDS) ? told[name]?.name : undefined
+      return theirs || (word ? t(`fields.${word}`) : name)
     },
-    [t]
+    [t, told]
   )
+  const measure = useCallback((name: string): Measure | null => told[name]?.measure ?? measureOf(fieldWordOf(name, KNOWN_FIELDS)), [told])
   const words = useMemo<ValueWords>(
-    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure: (name) => measureOf(fieldWordOf(name, KNOWN_FIELDS)) }),
-    [t, field]
+    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure }),
+    [t, field, measure]
   )
-  const pair: ElementWords['pair'] = (before, after, field) => formatPair(before, after, locale, words, field)
+  const pair: ElementWords['pair'] = (before, after, field) =>
+    typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
+      ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
+      : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
   const adjusted = (rows: readonly CadChangeRow[]): string => {
-    const told = new Map<string, Set<string>>()
-    for (const row of rows) {
-      const word = fieldWordOf(row.field ?? '', KNOWN_FIELDS)
-      const { before, after } = pair(row.before, row.after, row.field)
-      const sized = word !== 'place' && measureOf(word) !== null && typeof row.before === 'number' && typeof row.after === 'number'
-      const name = field(row.field ?? '')
-      told.set(name, (told.get(name) ?? new Set()).add(sized ? ` (${before} → ${after})` : ''))
+    const pairs = new Map<string, { before: string; after: string }[]>()
+    for (const { field: name, before, after } of rows) {
+      const sized = typeof before === 'number' && typeof after === 'number' && measure(name ?? '') !== null
+      const said = field(name ?? '')
+      pairs.set(said, [...(pairs.get(said) ?? []), sized ? pair(before, after, name) : { before: '', after: '' }])
     }
-    return [...told].map(([name, sizes]) => (sizes.size === 1 ? `${name}${[...sizes][0]}` : name)).join(', ')
+    return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
   }
   const typeName = (type: string): string => (KNOWN_ELEMENT_TYPES.has(type) ? t(`types.${type}`) : type)
   const count = useElementCount()

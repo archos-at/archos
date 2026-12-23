@@ -54,6 +54,8 @@ import type { AgentPrincipal } from './principal'
 import { NOT_ALLOWED } from './first-words'
 import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
 
+const PROJECT = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
+
 const visibleRoutes = (principal: AgentPrincipal) => AGENT_OPERATIONS.filter((op) => canSee(principal, op))
 
 const session = {
@@ -117,7 +119,7 @@ describe('in a shared conversation', () => {
 
   it.each(unlisted.map((op) => [op.name, op.tier === 'code', op.shelfSelector !== undefined] as const))('%s never reaches callOperation', async (name, codeOnly, onShelf) => {
     const caller = codeOnly ? { ...ctx(inProduct()), codeRun: true as const } : ctx(inProduct())
-    const result = await runOperation(caller, ...doorCall(name, { params: { id: 'proj_1' }, ...(onShelf ? { shelf: 'proj_1' } : {}) }))
+    const result = await runOperation(caller, ...doorCall(name, { params: { id: PROJECT }, ...(onShelf ? { shelf: PROJECT } : {}) }))
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
@@ -338,6 +340,16 @@ describe('in a conversation that is the requester’s alone', () => {
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
     const result = await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_1' } }))
     expect(text(result)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.outsideReach}`)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('says which field takes an id where a file name stands, and that a well-formed id is nowhere', async () => {
+    vi.mocked(placesOf).mockResolvedValue([null])
+    const compare = (older: string) =>
+      runOperation(ctx(inProduct()), ...doorCall('document-revision-compare', { params: { id: 'plan.pdf' }, body: { older } }))
+
+    expect(text(await compare('older plan.pdf'))).toContain('takes an id (a UUID) for "older", not "older plan.pdf"')
+    expect(text(await compare(PROJECT))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.unknown}`)
     expect(callOperation).not.toHaveBeenCalled()
   })
 

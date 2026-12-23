@@ -1,7 +1,7 @@
 ---
 interface Props {
   /** Grey SVGs (fill line-strong), height in px per logo to balance optical size */
-  logos: { src: string; alt: string; height?: number }[];
+  logos: { src: string; alt: string; height?: number; href?: string }[];
   columns?: number;
   label?: string;
   class?: string;
@@ -15,8 +15,20 @@ const cols = columns || logos.length || 4;
   {
     logos.map((logo, i) => (
       <div class="ui-logo" style={`--ui-reveal-i: ${i}`}>
-        <img src={logo.src} alt={logo.alt} style={`height: ${logo.height || 48}px`} loading="lazy" decoding="async" />
+        {logo.href ? (
+          <a href={logo.href}>
+            <img src={logo.src} alt={logo.alt} style={`height: ${logo.height || 48}px`} loading="lazy" decoding="async" />
+          </a>
+        ) : (
+          <img src={logo.src} alt={logo.alt} style={`height: ${logo.height || 48}px`} loading="lazy" decoding="async" />
+        )}
       </div>
     ))
   }
 </div>
+
+<style>
+  .ui-logo a { display: block; }
+  .ui-logo a img { display: block; width: auto; max-width: 100%; }
+  .ui-logo a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+</style>

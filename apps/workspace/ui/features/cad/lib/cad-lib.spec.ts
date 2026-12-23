@@ -85,6 +85,12 @@ describe('values', () => {
     expect(formatPair(0.8, 0.9, 'de', words)).toEqual({ before: '0,8', after: '0,9' })
   })
 
+  it('keeps to one unit where another element of the change needs metres', () => {
+    const sized = { ...words, measure: () => 'length' as const }
+    expect(formatPair(0.2, 0.9, 'de', sized, 'sill').after).toBe('90\u00A0cm')
+    expect(formatPair(0.2, 0.9, 'de', sized, 'sill', 1.15)).toEqual({ before: '0,20\u00A0m', after: '0,90\u00A0m' })
+  })
+
   it('says yes, no and empty in words', () => {
     expect(formatPair(null, true, 'de', words)).toEqual({ before: 'leer', after: 'ja' })
     expect(formatPair(false, ['A', 'B'], 'de', words)).toEqual({ before: 'nein', after: 'A, B' })
@@ -102,6 +108,7 @@ describe('where the person stands', () => {
     cadVersion: '28',
     warning: null,
     selection: null,
+    highlighted: false,
     linkedProjectId: null,
     linkedProjectName: null,
     linkedModelId: null,

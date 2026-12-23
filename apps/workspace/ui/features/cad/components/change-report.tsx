@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, EyeOff, Link2, PencilLine, Pin, Plus, SquareDashed, Undo2 } from 'lucide-react'
+import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { FactLine } from '@/components/ui/fact-line'
@@ -13,10 +13,16 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
-import type { CadChangeRow, CadConflict } from '@/lib/cad/wire'
-import { alsoChangedOf, decisionOf, replacesFormula, type ChangeOnCard } from '../lib/change-decision'
-import { onlyAfter, summarize, withoutFlagsBeside, writtenFields } from '../lib/change-table'
-import { ShowInModel } from './show-in-model'
+import { CAD_REACHES, type CadChangeRow, type CadConflict } from '@/lib/cad/wire'
+import {
+  alsoChangedOf,
+  decisionOf,
+  reachedBy,
+  replacesFormula,
+  type ChangeOnCard,
+} from '../lib/change-decision'
+import { onlyAfter, readable, summarize, writtenFields, writtenRows } from '../lib/change-table'
+import { AppliedZones, ZonesLine } from './change-zones'
 
 const NAMED_CONFLICTS = 4
 const REVEAL = 'revealDepthFromSide'
@@ -73,7 +79,7 @@ export function AppliedFacts({ change }: { change: ChangeOnCard }): JSX.Element 
       )}
       {own.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-own-changed">
-          {t('change.ownChanged', { fields: words.adjusted(own) })}
+          {t('change.ownChanged', { fields: words.adjusted(readable(own)) })}
         </FactLine>
       )}
       {unexpected.length > 0 && (
@@ -121,10 +127,13 @@ export function BeforeApplying({
   rows: readonly CadChangeRow[]
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
   const { zones, takeBack, stays } = decisionOf(change)
   const words = useElementWords()
   const formulas = rows.filter(replacesFormula).length
-  const fields = [...new Set(writtenFields(withoutFlagsBeside(rows)).map(words.field))]
+  const written = writtenRows(readable(rows))
+  const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
+  const carried = change.picture?.carried ?? []
   const added = change.changes.flatMap(({ kept, type, elementId }) => (kept && type !== 'Composite' && elementId ? [elementId] : []))
   const surface = words.surfaces(writtenFields(rows)) ? onlyAfter(rows) : null
   return (
@@ -132,7 +141,7 @@ export function BeforeApplying({
       {fields.length > 0 && (
         <FactLine icon={PencilLine} testId="cad-written-fields">
           {surface === null
-            ? t('change.writes', { fields: fields.join(', ') })
+            ? t('change.writes', { fields: words.adjusted(written) })
             : t('change.paints', { fields: fields.join(', '), surface })}
         </FactLine>
       )}
@@ -141,17 +150,22 @@ export function BeforeApplying({
           {t('change.replacesFormula', { count: formulas })}
         </FactLine>
       )}
-      {zones.planned > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-planned">
-          {t('change.zonesPlanned', { count: zones.planned })}
+      {carried.length > 0 && (
+        <FactLine icon={Link2} testId="cad-carried">
+          {t('change.carried', {
+            count: carried.reduce((sum, one) => sum + one.count, 0),
+            elements: new Intl.ListFormat(locale).format(carried.map((one) => words.count(one.type, one.count))),
+          })}
         </FactLine>
       )}
+      <ZonesLine says="change.zonesPlanned" zones={zones.planned} testId="cad-zones-planned" />
       {added.length > 0 && (
         <FactLine icon={Plus} testId="cad-new-in-project">
           {t('change.newInProject', { names: added.join(', ') })}
         </FactLine>
       )}
       <Unrehearsed change={change} />
+      <EveryPlaceReached change={change} />
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
@@ -200,52 +214,25 @@ function Unrehearsed({ change }: { change: ChangeOnCard }): JSX.Element | null {
   )
 }
 
-function AppliedZones({ change }: { change: ChangeOnCard }): JSX.Element {
+function EveryPlaceReached({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const { following, updated, left } = decisionOf(change).zones
+  const reached = reachedBy(change)
+  const reaches = CAD_REACHES.filter((does) => reached.has(does))
+  if (reaches.length === 0) return null
   return (
-    <>
-      {following > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-following">
-          {t('change.zonesPlanned', { count: following })}
-        </FactLine>
-      )}
-      {updated > 0 && (
-        <FactLine icon={SquareDashed} testId="cad-zones-updated">
-          {t('change.zonesUpdated', { count: updated })}
-        </FactLine>
-      )}
-      {left > 0 && <ZonesLeft change={change} />}
-    </>
-  )
-}
-
-const NAMED_ZONES = 3
-
-/** The rooms that still show their old area, by name, where they are, and what to do about it. */
-function ZonesLeft({ change }: { change: ChangeOnCard }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { zonesLeft } = decisionOf(change)
-  const guids = useMemo(() => zonesLeft.map(({ guid }) => guid), [zonesLeft])
-  const names = zonesLeft
-    .slice(0, NAMED_ZONES)
-    .map(({ number, name, elementId, story }) => {
-      const said = [number, name].filter(Boolean).join(' ') || elementId || t('table.noId')
-      return said === t('table.noId') && typeof story === 'number'
-        ? `${said} (${t('table.story', { index: story })})`
-        : said
-    })
-  const more = zonesLeft.length - names.length
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5" data-testid="cad-zones-left">
-      <FactLine icon={AlertTriangle} tone="warning">
-        {t('change.zonesLeft', {
-          count: zonesLeft.length,
-          names: more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', '),
-        })}{' '}
-        <span className="font-normal">{t('change.zonesLeftDo', { count: zonesLeft.length })}</span>
-      </FactLine>
-      <ShowInModel projectId={change.projectId} changeId={`${change.id}-zones`} guids={guids} inSpace />
+    <div className="flex flex-col gap-1.5" data-testid="cad-reached">
+      {reaches.map((does) => (
+        <div key={does} className="flex flex-col gap-0.5">
+          <FactLine icon={Files}>{t(`change.touches.${does}`)}</FactLine>
+          <ul className="flex flex-col gap-0.5 pl-5 text-sm">
+            {reached.get(does)?.map((what) => (
+              <li key={what} className="[overflow-wrap:anywhere]">
+                <bdi>{what}</bdi>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }
@@ -273,7 +260,7 @@ function UndoStep({ change }: { change: ChangeOnCard }): JSX.Element | null {
   const modifier = useModifierLabel()
   const keys = modifier === '⌘' ? '⌘Z' : `${modifier}+Z`
   const { following, updated } = decisionOf(change).zones
-  const words = following + updated > 0 ? 'change.undoWithZones' : 'change.undo'
+  const words = following.length + updated.length > 0 ? 'change.undoWithZones' : 'change.undo'
   return change.outcome?.undoName ? <FactLine icon={Undo2}>{t(words, { keys })}</FactLine> : null
 }
 
@@ -370,7 +357,7 @@ export function ConflictList({
             {conflict.field && seen !== now && (
               <span className="text-muted-foreground">
                 {': '}
-                {t('change.conflict', { field: words.field(conflict.field), seen, now })}
+                {seen ? t('change.conflict', { field: words.field(conflict.field), seen, now }) : `${words.field(conflict.field)} ${now}`}
               </span>
             )}
           </li>

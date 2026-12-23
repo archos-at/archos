@@ -110,6 +110,7 @@ function PressablePicture({
   const named = elements.get(sameElement(resting ?? shown ?? ''))
   return (
     <StoryPicture
+      belongsTo={answerId}
       plan={plan}
       label={words.plan(plan)}
       toneOf={({ role }) => (role === 'context' ? null : 'changes')}

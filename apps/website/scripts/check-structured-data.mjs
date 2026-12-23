@@ -35,7 +35,7 @@ const POSTS = postPaths()
 
 /** Required fields per type. A value that is an empty string or array counts as missing. */
 const REQUIRED = {
-  Organization: ['@id', 'name', 'url', 'logo'],
+  Organization: ['@id', 'name', 'url', 'logo', 'description', 'founder'],
   WebSite: ['@id', 'name', 'url', 'publisher'],
   SoftwareApplication: ['name', 'description', 'applicationCategory', 'operatingSystem', 'publisher'],
   BreadcrumbList: ['itemListElement'],
@@ -44,6 +44,7 @@ const REQUIRED = {
   Question: ['name', 'acceptedAnswer'],
   Answer: ['text'],
   BlogPosting: ['headline', 'datePublished', 'author', 'publisher', 'image', 'mainEntityOfPage'],
+  Person: ['name'],
   PostalAddress: ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'],
 }
 
@@ -77,8 +78,15 @@ const problems = []
 let blocks = 0
 let nodes = 0
 
+function checkShareImage(page, html) {
+  const image = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1]
+  if (!image) problems.push(`${page}: no share image`)
+  else if (!statSync(join(CLIENT, new URL(image).pathname), { throwIfNoEntry: false })?.isFile()) problems.push(`${page}: its share image ${image} is not built`)
+}
+
 /** Every rule above, on one page's HTML. */
 function checkPage(page, html) {
+  checkShareImage(page, html)
   const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1])
   if (scripts.length === 0) {
     problems.push(`${page}: no JSON-LD`)

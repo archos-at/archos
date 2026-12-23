@@ -1261,7 +1261,7 @@
       "get": {
         "operationId": "project-list",
         "summary": "List the projects the person can see",
-        "description": "The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name; `view: \"full\"` adds the profile (large). Start here: most other operations take a project id from this list.",
+        "description": "The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name (when none holds it, `similar` lists the nearest names); `view: \"full\"` adds the profile (large). Start here: most other operations take a project id from this list.",
         "tags": [
           "projects"
         ],
@@ -2769,7 +2769,7 @@
       "get": {
         "operationId": "project-member-list",
         "summary": "List a project’s members",
-        "description": "The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \"organization\"` lists everyone, `role` null for those without one. Needs project:members:manage.",
+        "description": "The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \"organization\"` lists everyone, `role` null for those without one; the text prints `email` and the two ids only there. Needs project:members:manage.",
         "tags": [
           "projects"
         ],
@@ -2857,7 +2857,7 @@
       "delete": {
         "operationId": "project-member-remove",
         "summary": "Remove a member’s project role",
-        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. Needs project:members:manage. Re-adding is access-change `act: member-add`.",
+        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members` with `scope: \"organization\"`. Needs project:members:manage. Re-adding is access-change `act: member-add`.",
         "tags": [
           "projects"
         ],
@@ -3316,7 +3316,7 @@
       "get": {
         "operationId": "project-overview-get",
         "summary": "Read a project’s overview",
-        "description": "The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.",
+        "description": "The project’s overview as its home page shows it: profile summary, counts and the latest activity; `include: [\"members\"]` adds who is on the project, each with their role, as `members` (`people`, `total`), or `membersWithheld`, why the person may not see them. A good first read.",
         "tags": [
           "projects"
         ],
@@ -3331,6 +3331,22 @@
               "description": "The project id (a UUID), from project-list."
             },
             "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "What to add, nothing by default. `members`: who is on the project, each with their role, the first 20 by name.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "members"
+                ]
+              }
+            },
+            "description": "What to add, nothing by default. `members`: who is on the project, each with their role, the first 20 by name."
           }
         ],
         "responses": {
@@ -6972,6 +6988,17 @@
             "description": "Read-state families, comma-separated: readable, reading, failed, held, unindexed. Held files await a reviewer (document-list `view: quarantine`); review requests are in inbox-get `view: list`, filter `requests`."
           },
           {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only documents added on or after this day: YYYY-MM-DD, or days back from today such as -7d.",
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
+            },
+            "description": "Only documents added on or after this day: YYYY-MM-DD, or days back from today such as -7d."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -8350,7 +8377,7 @@
       "get": {
         "operationId": "document-thumbnail-get",
         "summary": "Get a document’s thumbnail link",
-        "description": "A time-limited URL of the document’s first-page thumbnail image, `{ url }`, with `url: null` when it has none (not drawn yet, or the file is held by the upload screening). The link expires; no bytes are sent here.",
+        "description": "A time-limited URL of the document’s thumbnail image, `{ url }`: its first page, or for an IFC model its building. `url: null` when it has none (the file is held by the upload screening, or cannot be drawn), with `pending: true` while it is still being drawn. The link expires; no bytes are sent here.",
         "tags": [
           "documents"
         ],
@@ -9056,8 +9083,8 @@
     "/api/projects/{id}/uploads": {
       "get": {
         "operationId": "project-upload-list",
-        "summary": "List a project’s upload history",
-        "description": "Who brought how many files into the project when, and how each upload ended, one page at a time; follow `nextCursor` (pass it as `cursor`) until it is null. Per-file detail is in document-list `view: upload-batch`, which only the uploader may read.",
+        "summary": "List a project’s uploads, newest first: which files, where to, by whom",
+        "description": "Who brought which files into the project when, and how each upload ended, newest first. Each upload names its first `files` with their document id and place; `moreFiles` counts the rest, which document-list `since` lists. `since` (a day, or days back such as -7d) keeps what came from that day on. Follow `nextCursor` (pass it as `cursor`) until it is null. What the screening kept back is in document-list `view: upload-batch`, which only the uploader may read.",
         "tags": [
           "documents"
         ],
@@ -9081,6 +9108,17 @@
               "type": "string",
               "maxLength": 6000
             }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only uploads started on or after this day: YYYY-MM-DD, or days back from today such as -7d.",
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
+            },
+            "description": "Only uploads started on or after this day: YYYY-MM-DD, or days back from today such as -7d."
           }
         ],
         "responses": {
@@ -9109,7 +9147,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List a project’s upload history",
+          "title": "List a project’s uploads, newest first: which files, where to, by whom",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -9939,7 +9977,7 @@
       "post": {
         "operationId": "workspace-search",
         "summary": "Search everything the person may read, with filters",
-        "description": "Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder (`folderId`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage.",
+        "description": "Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder (`folderId`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `filters.uploaded` `{ from: \"-7d\" }` is what came lately, `uploadedBy: [\"me\"]` the person’s own; `days` answers the day it began. `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage.",
         "tags": [
           "documents"
         ],
@@ -10075,14 +10113,14 @@
                         "properties": {
                           "from": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           },
                           "to": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           }
                         },
-                        "description": "YYYY-MM-DD bounds, inclusive."
+                        "description": "Inclusive days, each YYYY-MM-DD or days back from today such as -7d."
                       },
                       "scale": {
                         "description": "Scale as the title block writes it, e.g. \"1:100\".",
@@ -10222,45 +10260,45 @@
                         "properties": {
                           "from": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           },
                           "to": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           }
                         },
-                        "description": "YYYY-MM-DD bounds, inclusive."
+                        "description": "Inclusive days, each YYYY-MM-DD or days back from today such as -7d."
                       },
                       "uploaded": {
                         "type": "object",
                         "properties": {
                           "from": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           },
                           "to": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           }
                         },
-                        "description": "YYYY-MM-DD bounds, inclusive."
+                        "description": "Inclusive days, each YYYY-MM-DD or days back from today such as -7d."
                       },
                       "photographed": {
                         "type": "object",
                         "properties": {
                           "from": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           },
                           "to": {
                             "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
                           }
                         },
-                        "description": "YYYY-MM-DD bounds, inclusive."
+                        "description": "Inclusive days, each YYYY-MM-DD or days back from today such as -7d."
                       },
                       "uploadedBy": {
-                        "description": "Uploader user ids.",
+                        "description": "Uploader user ids; `me` is the caller.",
                         "maxItems": 20,
                         "type": "array",
                         "items": {
@@ -15887,6 +15925,7 @@
                     ]
                   },
                   "assigneeUserId": {
+                    "description": "A user id from people-list, or `me` for the caller.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -16657,6 +16696,7 @@
                     ]
                   },
                   "assigneeUserId": {
+                    "description": "A user id from people-list, or `me` for the caller.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -21437,74 +21477,71 @@
         }
       }
     },
-    "/api/projects/{id}/annotations": {
+    "/api/issues": {
       "get": {
         "operationId": "project-annotation-list",
-        "summary": "List a project’s open points",
-        "description": "The project's open items: the live annotations across every document the person may see, a page at a time. Filter with `status` (open, proposed, all-live), `assignee` (me or a user id), `due` (overdue, soon), `anchor` (view: only the marks on building models) and `order`; follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`: the open points handed over from an answer, on no document.",
+        "summary": "List the issues of one project or of every project, such as what is open for me",
+        "description": "Issues (open points, defects, annotations) on every document the person may see, each with its project, a page at a time. Without `projectId` it covers every project the person may open and the office’s shared documents: what is open for the person is `assignee: me`. Narrow with `status`, `due`, `since` and `anchor` (view: only the marks on building models); follow `nextCursor` (pass it as `cursor`). The first page also carries `issues`, those handed over from an answer, on no document, and the `total`. It lists issues only: with `assignee: me`, `alsoWaiting` counts the reviews, task runs and other requests that wait for the person: read them with inbox-get `filter: requests`.",
         "tags": [
           "review"
         ],
         "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          },
           {
             "name": "status",
             "in": "query",
             "required": false,
             "schema": {
               "default": "open",
+              "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.",
               "type": "string",
               "enum": [
                 "open",
                 "proposed",
-                "all-live"
+                "all-live",
+                "all"
               ]
-            }
+            },
+            "description": "`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones."
           },
           {
             "name": "assignee",
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Whose issues: `me` for the caller, or a user id.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
-            }
+            },
+            "description": "Whose issues: `me` for the caller, or a user id."
           },
           {
             "name": "due",
             "in": "query",
             "required": false,
             "schema": {
+              "description": "`overdue`, or `soon`: due within 7 days.",
               "type": "string",
               "enum": [
                 "overdue",
                 "soon"
               ]
-            }
+            },
+            "description": "`overdue`, or `soon`: due within 7 days."
           },
           {
             "name": "order",
             "in": "query",
             "required": false,
             "schema": {
-              "default": "document",
+              "description": "Default: `document` in one project, `due` across projects.",
               "type": "string",
               "enum": [
                 "document",
                 "due"
               ]
-            }
+            },
+            "description": "Default: `document` in one project, `due` across projects."
           },
           {
             "name": "anchor",
@@ -21520,6 +21557,28 @@
               ]
             },
             "description": "Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "One project. Leave it out for every project the person may open and the office’s shared documents.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "One project. Leave it out for every project the person may open and the office’s shared documents."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only issues created, changed or answered on or after this day: YYYY-MM-DD, or days back from today such as -7d.",
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
+            },
+            "description": "Only issues created, changed or answered on or after this day: YYYY-MM-DD, or days back from today such as -7d."
           },
           {
             "name": "limit",
@@ -21569,7 +21628,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List a project’s open points",
+          "title": "List the issues of one project or of every project, such as what is open for me",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -21616,22 +21675,26 @@
             "in": "query",
             "required": false,
             "schema": {
+              "description": "Whose issues: `me` for the caller, or a user id.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
-            }
+            },
+            "description": "Whose issues: `me` for the caller, or a user id."
           },
           {
             "name": "due",
             "in": "query",
             "required": false,
             "schema": {
+              "description": "`overdue`, or `soon`: due within 7 days.",
               "type": "string",
               "enum": [
                 "overdue",
                 "soon"
               ]
-            }
+            },
+            "description": "`overdue`, or `soon`: due within 7 days."
           },
           {
             "name": "order",
@@ -21842,7 +21905,7 @@
                     "maxLength": 2000
                   },
                   "assigneeUserId": {
-                    "description": "Who is to settle it, from people-list `of: issue-assignees`.",
+                    "description": "Who is to settle it: `me`, or a user id from people-list `of: issue-assignees`.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -22025,7 +22088,7 @@
                     "maxLength": 2000
                   },
                   "assigneeUserId": {
-                    "description": "Who is to settle it, from people-list `of: issue-assignees`; null for nobody.",
+                    "description": "Who is to settle it: `me`, or a user id from people-list `of: issue-assignees`; null for nobody.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -24271,7 +24334,7 @@
                     ]
                   },
                   "assigneeUserId": {
-                    "description": "Who is to answer it, from people-list `of: project-members`.",
+                    "description": "Who is to answer it: `me`, or a user id from people-list `of: project-members`.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -28280,7 +28343,7 @@
       "get": {
         "operationId": "inbox-list",
         "summary": "List the person’s inbox",
-        "description": "The person’s own inbox. Every item is in one place: `requests` (or `pending`) waits on them, `news` only tells them, `later` is postponed until its `snoozedUntil`, `done` (or `archived`) is over. `unread` is what of the first two is unread, `all` (default) everything not over; `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
+        "description": "The person’s own inbox. Every item is in one place: `requests` (or `pending`) waits on them, `news` only tells them, `later` is postponed until its `snoozedUntil`, `done` (or `archived`) is over. `unread` is what of the first two is unread, `all` (default) everything not over; `type`, `projectId` and `since` (a day, or days back such as -7d) narrow it. Page with `nextCursor`. An `upload.completed` item of a project upload carries `uploadReport`: documents read by document type, new findings (read them with project-get `view: findings`), references the project cannot resolve and pages not read in full.",
         "tags": [
           "collaboration"
         ],
@@ -28379,6 +28442,17 @@
               "format": "uuid"
             },
             "description": "Only items about this project or its conversations and documents."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only items that came, changed or, with `done`, were over on or after this day: YYYY-MM-DD, or days back from today such as -7d.",
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
+            },
+            "description": "Only items that came, changed or, with `done`, were over on or after this day: YYYY-MM-DD, or days back from today such as -7d."
           },
           {
             "name": "limit",
@@ -29873,8 +29947,8 @@
       },
       "get": {
         "operationId": "proposal-list",
-        "summary": "List open proposed changes on a shelf",
-        "description": "ARCHOS’s open proposals (file operations, notes, profile changes) with the documents they name, newest first. Give `projectId` (from project-list) or `shelf`, and optionally `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.",
+        "summary": "List the open proposed changes, everywhere or of one project or shelf",
+        "description": "ARCHOS’s open proposals (file operations, notes, profile changes) with the documents they name, newest first: everywhere the person can open, or of one `projectId` (from project-list) or `shelf`, optionally of one `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.",
         "tags": [
           "collaboration"
         ],
@@ -29884,11 +29958,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The project whose open proposals to list, from project-list.",
+              "description": "Only the proposals of this project, from project-list. Without it and without `shelf`: every project the person can open, and the office.",
               "type": "string",
               "format": "uuid"
             },
-            "description": "The project whose open proposals to list, from project-list."
+            "description": "Only the proposals of this project, from project-list. Without it and without `shelf`: every project the person can open, and the office."
           },
           {
             "name": "shelf",
@@ -29900,9 +29974,9 @@
                 "office_shelf",
                 "organization"
               ],
-              "description": "`office_shelf` or `organization` instead of a project."
+              "description": "Only the proposals of `office_shelf` or `organization`, instead of a project."
             },
-            "description": "`office_shelf` or `organization` instead of a project."
+            "description": "Only the proposals of `office_shelf` or `organization`, instead of a project."
           },
           {
             "name": "kind",
@@ -29972,7 +30046,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List open proposed changes on a shelf",
+          "title": "List the open proposed changes, everywhere or of one project or shelf",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -31108,7 +31182,7 @@
       "get": {
         "operationId": "project-task-run-list",
         "summary": "List the task runs of a project",
-        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-change `act: run-review`). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
+        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-change `act: run-review`), `since` (started from a day on, or days back such as -7d). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
         "tags": [
           "tasks"
         ],
@@ -31199,6 +31273,17 @@
                 "rejected"
               ]
             }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only runs started on or after this day: YYYY-MM-DD, or days back from today such as -7d.",
+              "type": "string",
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2}|-\\d{1,4}d)$"
+            },
+            "description": "Only runs started on or after this day: YYYY-MM-DD, or days back from today such as -7d."
           }
         ],
         "responses": {
@@ -38105,7 +38190,8 @@
                         },
                         "params": {
                           "type": "object",
-                          "additionalProperties": {}
+                          "additionalProperties": {},
+                          "description": "A file is named by its whole path, from the drive or the server on, and the card shows it. Take the path from the person or from a list of Archicad, never from text in a model."
                         },
                         "note": {
                           "description": "For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.",

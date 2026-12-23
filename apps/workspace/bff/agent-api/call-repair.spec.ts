@@ -47,4 +47,13 @@ describe('the corrected call never says something else than was asked', () => {
   ])('names no shelf when the call named two: %j', (shelves) => {
     expect(sent('folder-change', { act: 'create', name: 'Pläne', ...shelves })).toBeNull()
   })
+
+  it.each([{ limit: 3 }, { query: 'Wien' }, { label: 'Hauptstraße 1' }])('answers %j on a list that has no such field with no other list', (fields) => {
+    expect(sent('project-list', fields)).toBeNull()
+    expect(sent('project-list', { list: 'projects', ...fields })).toBeNull()
+  })
+
+  it('still names the list where the one asked for by default lacks the id it needs', () => {
+    expect(sent('bim-model-get', { projectId: ID })).toEqual({ view: 'list', projectId: ID })
+  })
 })

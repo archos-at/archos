@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from agent.common.wire_action import OPERATION_MAX_CHARS
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionFailure
 from agent.common.wire_action import ActionVerb
@@ -136,6 +137,11 @@ class ActionStep(_StepBase):
     target: str | None = Field(
         default=None, max_length=300, description="Folder path, document name, project or operation, in words."
     )
+    operation: str | None = Field(
+        default=None,
+        max_length=OPERATION_MAX_CHARS,
+        description="The workspace operation the call named, one name for all its variants; absent on other tools.",
+    )
     title: str | None = Field(default=None, max_length=300, description="Its title and edition; said, not `target`.")
     document_id: str | None = Field(default=None, description="The workspace document a read or look opened.")
     pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
@@ -168,8 +174,9 @@ class ActionStep(_StepBase):
         default=None,
         description=(
             "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may "
-            "not see (one word for both, ADR-0088), `unclear` a change that may have been made, "
-            "`not_open` and `not_answering` the program on the person's machine that holds the model."
+            "not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call "
+            "refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the "
+            "person's machine that holds the model."
         ),
         json_schema_extra=_UNKNOWN_AS_NULL,
     )

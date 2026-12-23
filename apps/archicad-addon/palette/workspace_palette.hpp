@@ -43,6 +43,7 @@ private:
     Stage stage = Stage::ShowingLoadingPage;
     bool hiddenByArchicad = false;
     std::int64_t browserOpenedAtMs = 0;
+    const std::unique_ptr<PointerShape> pointer = PointerShape::create ();
 
     explicit WorkspacePalette (const PaletteContext& context);
 
@@ -60,6 +61,7 @@ private:
     void openWorkspace ();
     void followProject (ProjectWatch::Event event);
     void showUnreachable ();
+    void keepPointerShape ();
     bool openInBrowser (const std::string& path);
 
     void PanelResized (const DG::PanelResizeEvent& event) override;

@@ -1,7 +1,7 @@
 import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
-import type { Layout } from './columns'
+import type { Layout } from './layout'
 import type { Section } from './page'
 import { type Column, recordsIn, table } from './table'
 
@@ -85,7 +85,12 @@ const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('
 function unrehearsedFacts(body: Row): string[] {
   const open = recordsIn(body.unrehearsed)
   if (open.length === 0) return body.rehearsed === false ? ['Archicad could not rehearse it; the values after are what the commands foretell'] : []
-  return open.map(({ step, command, note, reason }) => `step ${String(step)}, ${String(command)}, not rehearsed: ${oneLine(String(reason))} The card tells the person: ${quotedWord(String(note ?? command))}`)
+  return open.map(({ step, command, note, reason, touches }) => {
+    const reached = recordsIn(touches).map(({ does, what }) => `${String(does)} ${quotedWord(String(what))}`)
+    const named = reached.length > 0 ? ` and names by itself: ${reached.join(', ')}` : ''
+    const told = `The card tells the person: ${quotedWord(String(note ?? command))}${named}`
+    return `step ${String(step)}, ${String(command)}, not rehearsed: ${oneLine(String(reason))} ${told}`
+  })
 }
 
 const UNLIKE_NAMED = 12
@@ -102,6 +107,12 @@ function unlikeFacts(rows: readonly Row[], picture: unknown): string[] {
   })
   const more = apart.length - said.length
   return [`${apart.length} of the elements differ from most others of their type in build or name and are part of the change: ${said.join(', ')}${more > 0 ? ` and ${more} more` : ''}. The card marks them, and the person can leave them out there`]
+}
+
+function carriedFacts(picture: unknown): string[] {
+  const along = isRecord(picture) ? recordsIn(picture.carried) : []
+  if (along.length === 0) return []
+  return [`moves along with its host, without a value of its own here: ${along.map(({ type, count }) => `${String(count)} ${String(type)}`).join(', ')}. The card says so`]
 }
 
 const replacesFormula = (row: Row): boolean => row.beforeStatus === 'calculated' && row.afterStatus === 'own'
@@ -193,6 +204,7 @@ const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...thicknessFacts(rows),
   ...buildUpFacts(rows, body.picture),
   ...unlikeFacts(rows, body.picture),
+  ...carriedFacts(body.picture),
   ...wayBackFacts(body),
 ]
 

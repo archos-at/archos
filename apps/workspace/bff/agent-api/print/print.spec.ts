@@ -4,13 +4,14 @@
 import { describe, expect, it } from 'vitest'
 import { findOperation } from '../catalog'
 import { fromOperationResult } from '../discovery-results'
+import type { OperationInput } from '../dispatch'
 import { cell, quotedWord } from './cell'
 import { PAGE_CHARS, layOut } from './page'
 
-const printed = (name: string, body: unknown): string => {
+const printed = (name: string, body: unknown, input: OperationInput = { params: { id: '22acb9dd-aa27-418f-b0f6-27f7f0585c73' } }): string => {
   const op = findOperation(name)
   if (!op) throw new Error(`no operation ${name}`)
-  const result = fromOperationResult(op, { status: 200, ok: true, body }, { params: { id: '22acb9dd-aa27-418f-b0f6-27f7f0585c73' } }, 'https://archos.test')
+  const result = fromOperationResult(op, { status: 200, ok: true, body }, input, 'https://archos.test')
   const block = result.content[0]
   return block?.type === 'text' ? block.text : ''
 }
@@ -60,6 +61,35 @@ describe('the project overview print', () => {
     expect(text).not.toContain('profile.facts.')
     expect(text).not.toContain('evidence (')
     expect(text.match(/Adresse \/ Gemeinde/g)).toHaveLength(1)
+    expect(text).not.toContain('Members')
+  })
+
+  const members = {
+    people: [
+      { userId: 'user_a', name: 'Anna Amt', role: 'project-viewer' },
+      { userId: 'user_b', name: 'Berta Bau', role: 'project-viewer' },
+    ],
+    total: 2,
+    nextCursor: null,
+  }
+
+  it('shows the members beside everything the overview says without them, a shared role once', () => {
+    const text = printed('project-overview-get', { ...overviewBody, members })
+    const shown = 'Members (2): All rows: role project-viewer.\nuserId | name\nuser_a | Anna Amt\nuser_b | Berta Bau\n\n'
+    expect(text).toContain(shown)
+    expect(text.replace(shown, '')).toBe(printed('project-overview-get', overviewBody))
+  })
+
+  it('shows the members of a project that has no profile summary yet, and keeps its other fields', () => {
+    const fresh = { ...overviewBody, profileDisplay: null }
+    const text = printed('project-overview-get', { ...fresh, members })
+    expect(text).toContain('Members (2):')
+    for (const line of printed('project-overview-get', fresh).split('\n')) expect(text).toContain(line)
+  })
+
+  it('says that no one holds a role', () => {
+    const text = printed('project-overview-get', { ...overviewBody, members: { people: [], total: 0, nextCursor: null } })
+    expect(text).toContain('Members: no one holds a role on this project.')
   })
 })
 
@@ -248,5 +278,82 @@ describe('a filed or checked model', () => {
     expect(checked(coverage)).toContain('INCOMPLETE, tell the person: Wall 5 of 255')
     expect(checked(null)).toContain('not counted')
     expect(checked([coverage[0]])).not.toContain('INCOMPLETE')
+  })
+})
+
+describe('the issue list print', () => {
+  const PROJECT = '22acb9dd-aa27-418f-b0f6-27f7f0585c73'
+  const mark = { id: 'm-1', documentId: 'd-1', documentName: 'Plan.pdf', projectId: PROJECT, projectName: 'House', shelf: 'project', page: 1, kind: 'defect', body: 'Door', status: 'open' }
+  const onShelf = { ...mark, id: 'm-2', body: 'Wall', projectId: null, projectName: null, shelf: 'office_shelf' }
+  const answer = { marks: [mark, onShelf], issues: [], nextCursor: null, total: 2 }
+  const mine = { query: { assignee: 'me' } }
+
+  it('says what else waits for the person and the call that lists it, so an empty list is never read as nothing open', () => {
+    const empty = { ...answer, marks: [], total: 0, alsoWaiting: { reviews: 2, taskRuns: 1, otherRequests: 0 } }
+    expect(printed('project-annotation-list', empty, mine)).toBe(
+      'No issues.\nAlso waiting for the person and not listed here: 2 reviews, 1 task run. They are in: call-operation {"name":"inbox-get","input":{"view":"list","filter":"requests"}}'
+    )
+    expect(printed('project-annotation-list', empty, { query: { ...mine.query, projectId: PROJECT } })).toContain(`"projectId":"${PROJECT}"`)
+    const none = printed('project-annotation-list', { ...empty, alsoWaiting: { reviews: 0, taskRuns: 0, otherRequests: 0 } }, mine)
+    expect(none).toContain('Nothing else waits for the person: no review, task run or other request.')
+    expect(printed('project-annotation-list', answer, {})).not.toContain('waits for the person')
+  })
+
+  it('says the day it begins, what it does not list and which rows stand on the office shelf', () => {
+    const text = printed('project-annotation-list', { ...answer, total: 9, since: '2026-10-11', issuesNotListed: 7, restricted: true })
+    expect(text).toContain('2 of 9 issues')
+    expect(text).toContain('Only issues that changed from 2026-10-11 on.')
+    expect(text).toContain('7 more issues from an answer are not listed')
+    expect(text).toContain('a folder that not everyone in the project may open')
+    expect(text).toContain('| office shelf |')
+    expect(text).not.toContain('Not shown: shelf')
+  })
+})
+
+describe('the open proposals print', () => {
+  it('says what each would do, where, and whether the person may decide it', () => {
+    const proposal = { id: 'pr-1', kind: 'file_operation', status: 'proposed', onBehalfOfName: 'Anna Weber', createdAt: '2026-11-20T13:41:16.682Z', canDecide: true, payload: { operation: 'move' } }
+    const text = printed('proposal-list', { proposals: [{ proposal, documents: [], summary: 'Plan.pdf → Einreichung', projectName: 'School' }], nextCursor: null }, {})
+    expect(text).toContain('id | kind | what it would do | project | asked for by | proposed | the person may decide')
+    expect(text).toContain('pr-1 | file_operation | Plan.pdf → Einreichung | School | Anna Weber | 2026-11-20 | true')
+  })
+})
+
+describe('the print of what came lately', () => {
+  const batch = {
+    id: 'b-1',
+    createdBy: 'user_a',
+    createdByName: 'Anna Amt',
+    createdAt: '2026-10-21T13:28:00.000Z',
+    completedAt: '2026-10-21T13:30:00.000Z',
+    expectedCount: 23,
+    unchangedCount: 0,
+    failedCount: 1,
+    excludedCount: 0,
+    counts: { ready: 22, reading: 0, quarantined: 0, failed: 0, stored: 0 },
+    files: [
+      { id: 'd-1', name: 'Plan EG.pdf', folder: 'Submission/Plans', href: '/app/projects/p-1/files?doc=d-1' },
+      { id: 'd-2', name: 'Section.pdf', folder: null, href: '/app/projects/p-1/files?doc=d-2' },
+    ],
+    moreFiles: 20,
+  }
+
+  it('names every uploaded file with folder, day, person and link, and the uploads they came in', () => {
+    const text = printed('project-upload-list', { uploads: [batch], nextCursor: null, since: '2026-10-11' })
+    expect(text).toContain('2 uploaded files.')
+    expect(text).toContain('Only uploads from 2026-10-11 on.')
+    expect(text).toContain('added 2026-10-21; by Anna Amt')
+    expect(text).toContain('d-1 | "Plan EG.pdf"'.replaceAll('"', '') + ' | Submission/Plans')
+    expect(text).toContain('Open one: https://archos.test/app/projects/p-1/files?doc=<id>')
+    expect(text).toMatch(/The uploads they came in \(1\):\n.*more files, not named\nb-1 .*20$/m)
+    expect(text).not.toContain('Not shown')
+  })
+
+  it('says the day in every list that takes one, and the days a search counted back to', () => {
+    const since = '2026-10-11'
+    expect(printed('inbox-list', { items: [], nextCursor: null, since })).toContain('Only items that came or changed from 2026-10-11 on.')
+    expect(printed('document-list', { documents: [], nextCursor: null, since })).toContain('Only documents added from 2026-10-11 on.')
+    expect(printed('project-task-run-list', { runs: [], nextCursor: null, since })).toContain('Only runs started from 2026-10-11 on.')
+    expect(printed('workspace-search', { sections: {}, days: { uploaded: { from: since } } })).toContain('Days meant: uploaded from 2026-10-11.')
   })
 })

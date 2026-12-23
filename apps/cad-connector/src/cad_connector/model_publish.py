@@ -28,7 +28,7 @@ SendFile = Callable[[bytes], Awaitable[None]]
 
 
 async def publish(instance: Instance, wanted: PublishInput, seconds: float, send_file: SendFile) -> dict:
-    translator = await _translator(instance, wanted.translator)
+    translator = await export_translator(instance, wanted.translator)
     building = await elements_of(instance, BUILDING_TYPES)
     folder = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="cad-publish-"))
     try:
@@ -54,7 +54,7 @@ def ifc_id(guid: str) -> str:
     return "".join(IFC_ALPHABET[(number >> shift) & 63] for shift in range(126, -1, -6))
 
 
-async def _translator(instance: Instance, wanted: str | None) -> str:
+async def export_translator(instance: Instance, wanted: str | None) -> str:
     answer = await instance.archicad.call("ifc_get_ifc_export_translators")
     known = [one["name"] for one in answer["translators"]]
     if wanted is None and known:

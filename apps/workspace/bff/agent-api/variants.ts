@@ -14,7 +14,7 @@ import {
 } from './operation'
 import { PROJECT_ID, placeFields, withStrayField } from './flat-input'
 import { isObject } from './input-fields'
-import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText, twoShelves } from './shelf-word'
+import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText, twoShelves, withProjectAsShelf } from './shelf-word'
 
 export interface RoutedCall {
   readonly op: AgentOperation
@@ -102,7 +102,8 @@ type Given = Readonly<Record<string, unknown>>
 const without = (given: Given, ...names: readonly string[]): Given =>
   Object.fromEntries(Object.entries(given).filter(([name]) => !names.includes(name)))
 
-function placedOn(op: AgentOperation, given: Given, subject: string, variant?: string): RoutedCall | CallRefusal {
+function placedOn(op: AgentOperation, sent: Given, subject: string, variant?: string): RoutedCall | CallRefusal {
+  const given = op.shelfSelector ? withProjectAsShelf(sent) : sent
   const named = variant === undefined ? {} : { variant }
   const placed = placeFields(op, op.shelfSelector ? without(given, SHELF_WORD) : given)
   if ('twice' in placed) return { refusal: `${subject} got "${placed.twice}" twice, with different values: send it once`, about: 'twice' }
@@ -134,7 +135,7 @@ function shelfNamedIn(given: Given): ShelfNamed {
 
 function placedOnShelf(op: MergedOperation, routes: ShelfRoutes, given: Given, variant: string): RoutedCall | CallRefusal {
   const subject = `${op.name} ${op.discriminator} ${variant}`
-  const { shelf, rest } = shelfNamedIn(given)
+  const { shelf, rest } = shelfNamedIn(withProjectAsShelf(given))
   if (!isShelfValue(shelf)) return { refusal: shelfRefusalText(subject, shelf, routes.personal !== undefined), about: 'shelf' }
   if (shelf === OFFICE_SHELF) return placedOn(routes.office, rest, subject, variant)
   if (shelf === PERSONAL_SHELF) {

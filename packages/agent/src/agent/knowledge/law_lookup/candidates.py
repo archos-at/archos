@@ -482,7 +482,7 @@ def _takes_provision(law: LawSource) -> bool:
         operation = law.access.operation(law.lookup.search)
     except Exception:  # noqa: BLE001 — an access type with no operations narrows nothing
         return False
-    templates = [template for param in operation.params for template in (param.name, param.value)]
+    templates = [template for param in getattr(operation, "params", ()) for template in (param.name, param.value)]
     return any(name == "provision" for template in templates for name, _arg in placeholders(template))
 
 

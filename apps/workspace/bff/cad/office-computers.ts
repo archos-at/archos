@@ -10,7 +10,7 @@ import { projectsHolding } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
-import { newerVersion } from './installers'
+import { versionStanding } from './installers'
 import type { OfficeComputerView } from './office-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
@@ -64,7 +64,7 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
       version: device.version,
-      newerVersion: newerVersion(device.platform, device.version),
+      ...versionStanding(device.platform, device.version),
       projects: seen.map(({ id, name }) => ({ id, name })),
       hiddenProjects: worked.filter((project) => device.project_ids.includes(project.id)).length - seen.length,
     }

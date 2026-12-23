@@ -34,6 +34,14 @@ public:
     static std::unique_ptr<MainThread> create ();
 };
 
+class PointerShape {
+public:
+    virtual ~PointerShape () = default;
+    virtual void keepOver (void* window) = 0;
+
+    static std::unique_ptr<PointerShape> create ();
+};
+
 std::string addOnFolder ();
 std::string pathInFolder (const std::string& folder, const std::vector<std::string>& names);
 std::string connectorProgramName ();

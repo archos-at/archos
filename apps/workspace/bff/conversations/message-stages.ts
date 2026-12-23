@@ -1,5 +1,5 @@
 import { PROJECT_MEMORY_KINDS } from '@/lib/db/schema/project-memory'
-import { sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
+import { levelStands, sanitizeConfidenceCheck, type ConfidenceCheck } from './confidence-check'
 import { CAPPED_REASONS, type AnswerConfidenceCappedReason } from './message-provenance'
 
 export interface StoredFollowUp {
@@ -105,14 +105,16 @@ export function sanitizeConfidenceStage(input: unknown): StoredConfidenceStage |
   const level = input.answerConfidence ?? input.answer_confidence
   const capped = input.answerConfidenceCappedReason ?? input.answer_confidence_capped_reason
   const version = input.answerConfidenceVersion ?? input.answer_confidence_version
+  const cappedReason = CAPPED_REASONS.find((reason) => reason === capped)
   const judged =
-    confidenceCheck.status === 'judged' && typeof level === 'string' && LEVELS.includes(level)
+    confidenceCheck.status === 'judged' &&
+    levelStands(confidenceCheck, cappedReason) &&
+    typeof level === 'string' &&
+    LEVELS.includes(level)
   return {
     confidenceCheck,
     ...(judged && { answerConfidence: level as StoredConfidenceStage['answerConfidence'] }),
-    ...(judged && CAPPED_REASONS.includes(capped as AnswerConfidenceCappedReason)
-      ? { answerConfidenceCappedReason: capped as AnswerConfidenceCappedReason }
-      : {}),
+    ...(judged && cappedReason ? { answerConfidenceCappedReason: cappedReason } : {}),
     ...(judged && (version === 1 || version === 2) ? { answerConfidenceVersion: version } : {}),
   }
 }

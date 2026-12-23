@@ -45,6 +45,13 @@ def test_a_floor_plan_turns_to_the_story_of_the_elements(office):
     assert set(office.archicad.highlight.colors) == set(walls)
 
 
+def test_the_model_says_whether_colors_still_lie_over_the_drawing(office):
+    shown(office, of_kind(office, 0))
+    office.workspace.wait_for(lambda request: request.instances and request.instances[0].highlighted)
+    office.workspace.result("show", {"mode": "clear"})
+    office.workspace.wait_for(lambda request: request.instances and not request.instances[0].highlighted)
+
+
 def test_the_picture_has_the_color_of_each_group(office):
     red, green = of_kind(office, 0)
     groups = [{"color": "#d92d20", "guids": [red]}, {"color": "#12b76a", "guids": [green]}]
@@ -59,13 +66,13 @@ def test_the_3d_window_stays(office):
     assert view(office) == ("3DModel", 0)
 
 
-def test_elements_of_several_stories_are_shown_in_3d(office):
-    assert shown(office, of_kind(office, 0, 1, 2)) == (6, "3d", True)
-    assert office.archicad.window == "3DModel"
+def test_a_person_on_a_floor_plan_keeps_their_story_while_something_is_to_be_seen_there(office):
+    assert shown(office, of_kind(office, 0, 1, 2)) == (2, "plan", True)
+    assert view(office) == ("FloorPlan", 0)
 
 
-def test_what_3d_does_not_show_is_shown_on_the_story_with_the_most_of_it(office):
-    zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
+def test_elements_on_other_stories_only_are_shown_where_most_of_them_are(office):
+    zones = [*of_kind(office, 2, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
     assert shown(office, zones) == (2, "plan", True)
     assert view(office) == ("FloorPlan", 1)
 
@@ -89,11 +96,16 @@ def test_rooms_in_several_colors_keep_them_and_are_not_selected(office):
     assert office.archicad.selection == ()
 
 
-def test_what_the_person_selected_stays_and_so_does_the_view_they_moved_to(office):
-    walls, zones = of_kind(office, 0), of_kind(office, 1, kind="Zone")
+def test_what_the_person_selected_comes_back_with_their_story(office):
+    walls = of_kind(office, 0)
     office.archicad.person_selects(*walls)
-    assert shown(office, zones) == (2, "plan", True)
-    assert set(office.archicad.selection) == set(walls)
+    assert shown(office, of_kind(office, 1, kind="Zone")) == (2, "plan", True)
+    office.workspace.result("show", {"mode": "clear"})
+    assert (view(office), set(office.archicad.selection)) == (("FloorPlan", 0), set(walls))
+
+
+def test_the_story_the_person_moved_to_stays(office):
+    assert shown(office, of_kind(office, 1, kind="Zone")) == (2, "plan", True)
     office.archicad.active_story = 2
     office.workspace.result("show", {"mode": "clear"})
     assert view(office) == ("FloorPlan", 2)
@@ -102,7 +114,7 @@ def test_what_the_person_selected_stays_and_so_does_the_view_they_moved_to(offic
 def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
     zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
     found = office.workspace.result("show", {"groups": [{"guids": zones}]})
-    assert (found["shown"], found["marked"], found["alsoMarkedOnStories"]) == (2, 3, {"0": 1})
+    assert (found["shown"], found["marked"], found["alsoMarkedOnStories"]) == (1, 3, {"1": 2})
     assert set(office.archicad.highlight.colors) == set(zones)
     found = office.workspace.result("show", {"groups": [{"guids": zones}], "mode": "select"})
     assert "alsoMarkedOnStories" not in found

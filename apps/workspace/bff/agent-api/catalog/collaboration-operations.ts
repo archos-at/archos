@@ -44,10 +44,10 @@ const RESOURCE = '`resourceType` and `resourceId` name a conversation, document 
 export const proposalGet = mergeOperations({
   name: 'proposal-get',
   domain: 'collaboration',
-  summary: 'Read the open proposed changes on a project or shelf, or one',
+  summary: 'Read the open proposed changes, everywhere or of one project or shelf, or one',
   description:
     'Proposals are changes the agent suggested (file operations, notes, profile changes) that wait for the ' +
-    'person on their card. `view`: `list` the open ones with the documents they name, newest first, by `projectId` ' +
+    'person on their card. `view`: `list` the open ones with the documents they name, newest first, everywhere the person can open or of one `projectId` ' +
     '(from project-list) or `shelf`, optionally one `kind`, paged by `nextCursor`; `one` (the default) one proposal ' +
     '(`id` from the list or the answer’s card) with `canDecide`, whether the person may apply or dismiss it. ' +
     'Decide one with proposal-change.',
@@ -129,12 +129,13 @@ export const assignmentChange = mergeOperations({
 export const inboxGet = mergeOperations({
   name: 'inbox-get',
   domain: 'collaboration',
-  summary: 'Read the person’s inbox (Posteingang), or only its badge count',
+  summary: 'Read the person’s inbox (Posteingang): what waits for them, reviews, tasks and questions alike, or only its badge count',
   description:
     'The person’s own inbox. `view`: `list` (the default) the items, by `filter`: `requests` (or `pending`) what waits ' +
     'on them, by due date with the overdue first; `news` what only tells them, `later` what is postponed, by its return; ' +
-    '`done` (or `archived`) what is over; `unread`, or `all` that is not over; by type or ' +
-    'project, paged by `nextCursor`. In `counts`, `requests`, `news` and `later` say how many matters ' +
+    '`done` (or `archived`) what is over; `unread`, or `all` that is not over; by type, ' +
+    'project or `since` a day (or days back such as -7d), paged by `nextCursor`. An issue the person set for themselves sends no item: ' +
+    'issue-get `view: project-list`, `assignee: me` lists every issue of theirs. In `counts`, `requests`, `news` and `later` say how many matters ' +
     'those lists are about (items sharing a `matterKey` are one), `unread` how many have unread news. An upload’s item reports what was read; ' +
     '`summary` only what the bell shows, cheaper than the list: `pending` how many people wait, `unread` the unread news; ' +
     '`waiting-on` what the person asked of others and has no answer to yet.',

@@ -136,7 +136,7 @@ export const tasksOperations = [
     description:
       'A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by ' +
       '`taskId`, `kind`, `status`, `review` (`none`: awaiting ' +
-      'task-change `act: run-review`). Answers `{ runs, nextCursor }`, at most ' +
+      'task-change `act: run-review`), `since` (started from a day on, or days back such as -7d). Answers `{ runs, nextCursor }`, at most ' +
       `${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
     method: 'GET',
     path: '/api/projects/[id]/runs',

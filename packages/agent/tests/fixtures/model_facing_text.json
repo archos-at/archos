@@ -896,7 +896,7 @@
     }
   },
   "backend_tool:knowledge_search": {
-    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie. A commentary among the first of them brings the rule it explains, on top of that number.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -1012,6 +1012,21 @@
           "default": null,
           "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names.",
           "title": "Jurisdiction"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents; with `exact` and `regex` the passages shown, never the counts or the list of files.",
+          "title": "Limit"
         },
         "match": {
           "default": "meaning",
@@ -1190,11 +1205,13 @@
       "properties": {
         "contact_sheet": {
           "default": false,
+          "description": "Up to 16 pages of a draft or a run's file in one image.",
           "title": "Contact Sheet",
           "type": "boolean"
         },
         "document": {
           "default": "",
+          "description": "Id, file name (not the title) or a draft's path; empty: what is open on the canvas.",
           "title": "Document",
           "type": "string"
         },
@@ -1205,6 +1222,7 @@
         },
         "question": {
           "default": "",
+          "description": "A second reader answers it from the same image.",
           "title": "Question",
           "type": "string"
         },
@@ -1221,10 +1239,12 @@
             }
           ],
           "default": null,
+          "description": "[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page.",
           "title": "Region"
         },
         "run_file": {
           "default": "",
+          "description": "Instead of `document`: the `stagedFileId` a run returned.",
           "title": "Run File",
           "type": "string"
         }
@@ -1252,6 +1272,7 @@
         },
         "changes": {
           "default": false,
+          "description": "Of a change list: only the changes it marks.",
           "title": "Changes",
           "type": "boolean"
         },
@@ -1265,6 +1286,7 @@
             }
           ],
           "default": null,
+          "description": "A source's citation, instead of `document` and `page`.",
           "title": "Citation"
         },
         "clause": {
@@ -1280,6 +1302,7 @@
             }
           ],
           "default": null,
+          "description": "A number (`3.5` brings 3.5.1 and the rest) or a table's caption.",
           "title": "Clause"
         },
         "conclusion": {
@@ -1297,10 +1320,12 @@
             }
           ],
           "default": null,
+          "description": "From a read that stopped early, to go on.",
           "title": "Cursor"
         },
         "document": {
           "default": "",
+          "description": "Id, file name or title, exactly as a listing or a hit printed it; alone, its outline.",
           "title": "Document",
           "type": "string"
         },
@@ -1358,6 +1383,7 @@
             }
           ],
           "default": null,
+          "description": "A range (`4-6`), at most 30 pages.",
           "title": "Pages"
         },
         "shelf": {
@@ -10260,6 +10286,36 @@
         "name": "CheckReply",
         "schema": {
           "$defs": {
+            "_Absence": {
+              "additionalProperties": false,
+              "properties": {
+                "not_read": {
+                  "description": "One line, in the answer's language and in plain words: the document, list or place the statement depends on that was not read; 'none' when everything it depends on was.",
+                  "title": "Not Read",
+                  "type": "string"
+                },
+                "read_in": {
+                  "description": "The operation of each record and the label of each passage that was read for it, copied exactly; empty when none was.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Read In",
+                  "type": "array"
+                },
+                "statement": {
+                  "description": "The statement as the answer words it, shortened to one line.",
+                  "title": "Statement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "statement",
+                "read_in",
+                "not_read"
+              ],
+              "title": "_Absence",
+              "type": "object"
+            },
             "_Finding": {
               "additionalProperties": false,
               "properties": {
@@ -10268,18 +10324,22 @@
                   "title": "Citation",
                   "type": "string"
                 },
+                "evidence_says": {
+                  "description": "For contradicted: the evidence's own words that say otherwise, copied, at most 25 words; else 'none'.",
+                  "title": "Evidence Says",
+                  "type": "string"
+                },
                 "problem": {
-                  "description": "What the reason comes to; backed when the evidence bears the statement out.",
                   "enum": [
                     "unbacked",
                     "contradicted",
-                    "backed"
+                    "omitted"
                   ],
                   "title": "Problem",
                   "type": "string"
                 },
                 "reason": {
-                  "description": "One line: what the evidence says instead, or that it says nothing about it.",
+                  "description": "One line in the answer's language: what the evidence says instead, the condition left out, or that it says nothing about it.",
                   "title": "Reason",
                   "type": "string"
                 },
@@ -10301,11 +10361,12 @@
               },
               "required": [
                 "statement",
+                "problem",
                 "citation",
                 "regulation",
-                "source",
+                "evidence_says",
                 "reason",
-                "problem"
+                "source"
               ],
               "title": "_Finding",
               "type": "object"
@@ -10314,6 +10375,22 @@
           "additionalProperties": false,
           "description": "The structured output.",
           "properties": {
+            "absences": {
+              "description": "Every statement of the answer that something is absent, complete, the only one, or that nothing is open, due or expected from someone.",
+              "items": {
+                "$ref": "#/$defs/_Absence"
+              },
+              "title": "Absences",
+              "type": "array"
+            },
+            "borne_out_by": {
+              "description": "The operation of each record, copied exactly, 'measurements' or 'readings_off_drawings', that states what the answer says.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Borne Out By",
+              "type": "array"
+            },
             "findings": {
               "items": {
                 "$ref": "#/$defs/_Finding"
@@ -10331,8 +10408,10 @@
             }
           },
           "required": [
+            "absences",
             "findings",
-            "open_points"
+            "open_points",
+            "borne_out_by"
           ],
           "title": "CheckReply",
           "type": "object"
@@ -11954,12 +12033,12 @@
     }
   },
   "tool:chat:call_operation": {
-    "description": "Run one operation as the signed-in person, with that person's rights. All fields stand at the top of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the `shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. Do not repeat a refused call unchanged. Most writes answer \"Waits for the person\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-create, annotation-delete, annotation-reply-create, annotation-update, conversation-draft-file, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-propose, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more operations run by name through call_operation: describe-operation with input { name } returns an operation's input schema that search did not hand over; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.",
+    "description": "Run one operation as the signed-in person, with that person's rights. All fields stand at the top of `input`, as search_operations shows them, beside the `act`, `view` or `kind` of an operation with variants and the `shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. Do not repeat a refused call unchanged. Most writes answer \"Waits for the person\": nothing changed until the person accepts the card, so say in one sentence what is proposed, not that it is done. These apply at once and say what changed: annotation-batch-create, annotation-create, annotation-delete, annotation-reply-create, annotation-update, conversation-draft-file, document-version-content-replace, document-version-discard, document-version-fork, document-version-withdraw, memory-note-create, personal-memory-forget, project-intake-reading-propose, project-intake-reading-record, project-intake-reading-withdraw, proposal-create, task-delegate. Two more operations run by name through call_operation: describe-operation with input { name, variant } explains a field you do not understand, or the input of one variant where search lists only the choices; report-missing-operation with input { description, category } counts a gap after two phrasings found nothing, or friction with an operation, without names or document contents.\n\nThe whole input of the operations you call most, as `name?: type (meaning)`, `?` for a field you may leave out; any other field is refused. Call them at once. Every other operation comes from search_operations with its input beside it: call it with the input shown. Use describe-operation only for a field you do not understand, or with `variant` where search lists only the choices, and for all of them in one step.\n\nThe same in every operation that lists them:\n- projectId?: string (The project whose documents this call also reaches, from project-list. The person must be able to chat in it)\n- shelf?: string (Which shelf to read: \"office_shelf\" for the office shelf, \"personal\" for the caller’s own shelf, or a project id from project-list, or \"base\" for the shared building-law corpus (no projectId needed), or \"session\" for the conversation’s own files)\n\nlaw-lookup: Look up a law at its official source and read the provision\n- application?: \"BrKons\"|\"LrKons\"|\"BgblAuth\"|\"LgblAuth\"|\"Begut\"|\"RegV\"|\"Vwgh\"|\"Vfgh\"|\"Justiz\"|\"Bvwg\"|\"Lvwg\"|\"Dsk\"|\"Erlaesse\" (Which law collection to search; default statutes)\n- as_of?: string (YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions)\n- instrument?: string (The law’s title, a document number or a URL; for `view: editions` the work’s title or designation (e.g. a guideline family))\n- jurisdiction?: string (The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place)\n- provisions?: string[], at most 6 (Explicit citations in the law’s language, up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 ABGB\"; each is cut out by its number and subsection)\n- query?: string (Search words in the law’s language; the answer is the text of the provisions that hold every one of them)\n- view?: \"passages\"|\"editions\" = \"passages\" (`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s binding data for a work in a jurisdiction)\n\nknowledge-search: Search the project’s, the office’s and the building-law documents for quotable passages\n- query: string (Search terms in the documents' language: topic and year, not the raw question)\n- context?: integer 0 to 3 (Exact and regex only: show this many lines around every hit (0 to 3))\n- doc_class?: string (A document type key from the inventory)\n- document_type?: string (A document kind recognised at upload, e.g. `fire_safety_concept`)\n- file_name?: string (Exact file name as the inventory or a listing shows it)\n- filters?: object (Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, `$ne`, `$in`, `$nin`))\n- folder?: string (A folder path; covers everything beneath it)\n- group_by?: \"document\" (Ranked search only: `document` returns one entry per document instead of passages)\n- jurisdiction?: string (The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place)\n- limit?: integer 1 to 50 (At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents)\n- match?: \"meaning\"|\"exact\"|\"regex\" = \"meaning\" (`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern)\n- path?: string (A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path)\n- refers_to?: string (A norm, law, plan number or document kind the document cites)\n- stemmed?: boolean (Exact mode only: also match inflected forms of each word)\n- title_contains?: string (Words in the document's title)\n- excerpts?: integer 0 to 50 (Ranked search only: how many of the ranked hits carry their passage text, from the top (default 6))\n- and projectId, shelf\n\npassage-read: Read the exact text of one passage, page or outline of a named document, such as a building-law clause\n- against?: string (Another document's id, file name or display title to compare with `document`)\n- changes?: boolean (Of a change list: only the changes it marks)\n- citation?: string (A source's citation, instead of `document` and `page`)\n- clause?: string|integer (A number (`3.5` brings 3.5.1 and the rest) or a table's caption)\n- cursor?: string (From a read that stopped early, to go on)\n- document?: string (Id, file name or title, exactly as a listing or a hit printed it; alone, its outline)\n- edition?: string (The edition to read when `document` names a work with more than one: its edition label as a listing or hit prints it (for example `Ausgabe Mai 2023`), or its year)\n- jurisdiction?: string (The Land whose binding editions this read is for: a full name, alias or territory id the binding data names)\n- page?: integer|string\n- pages?: string|integer (A range (`4-6`), at most 30 pages)\n- and projectId, shelf\n\nfiles-browse: Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents\n- how: \"list\"|\"tree\"|\"revisions\"|\"glob\"|\"grep\"|\"read\" (list a folder, tree its folders as cards, list a document's revisions, glob file names, grep wording, or read one document)\n- added_since?: string (list, tree: uploaded on or after YYYY-MM-DD)\n- clause?: string (read: one clause of a structured document (\"3.5.2\", or a table’s caption))\n- compare_to?: string (revisions: another revision's or file's name, or `previous`; returns what changed page by page, tables row by row)\n- context?: integer 0 to 3 (grep with `content`: lines around each match)\n- depth?: integer 1 to 4 (list: 2 to 4 returns the tree below the folder. tree: 1 to 4, default 2)\n- doc_class?: string (list, tree: one document type)\n- glob?: string (grep: filters the file names searched)\n- limit?: integer (read: how many lines of a text file. list: how many files a page holds)\n- max_count?: integer (grep: caps the matches returned)\n- mode?: \"exact\"|\"regex\" = \"exact\" (grep: `regex` takes a regular expression in Python syntax, case-insensitive)\n- name_contains?: string (list, tree: words that must all appear in the file name or title)\n- offset?: integer (read: the first line of a text file. list: how many files to skip)\n- output_mode?: \"files_with_matches\"|\"content\"|\"count\" = \"files_with_matches\" (grep: `files_with_matches` each file with its count and pages, `content` the matching pages as citable passages, `count` occurrences per file)\n- pages?: string|integer (read: the pages to read (\"3\", \"3-5\", \"3,7,11\"; at most 30))\n- path?: string (An absolute path: the folder to list or tree, the folder or document a glob or grep is limited to, the document to read or whose revisions to list (its file name plus `.md`, or the bare name))\n- pattern?: string (glob: a name pattern with `*`, `**`, `?`, `[abc]` and `{a,b}`. grep: the wording, literal unless `mode=\"regex\"`)\n- sort?: \"folder\"|\"name\"|\"newest\" (list: the order of the files)\n- stemmed?: boolean (grep: also matches inflected forms)\n- topic?: string (list, tree: files tagged with this topic)\n- and projectId, shelf\n\ndocument-look: Look at a page, a region of a page or an embedded image of a stored document\n- contact_sheet?: boolean (Up to 16 pages of a draft or a run's file in one image)\n- document?: string (Id, file name (not the title) or a draft's path; empty: what is open on the canvas)\n- page?: integer = 1\n- question?: string (A second reader answers it from the same image)\n- region?: number[] ([x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page)\n- run_file?: string (Instead of `document`: the `stagedFileId` a run returned)\n- and projectId",
     "schema": {
       "properties": {
         "input": {
           "default": null,
-          "description": "The operation's input, as describe-operation shows it.",
+          "description": "The operation's input, as search_operations or describe-operation shows it.",
           "type": "object"
         },
         "name": {
@@ -11974,7 +12053,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `making-files` skill before a file (what a run can import, how data gets in and files get out) and `code-mode` before work over many calls. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The office's design (fonts, colours, templates) is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the name and arguments of a direct call, as your tool list declares them; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. A run is for chains where one result feeds the next call, for fan-out over many items (the same question for several Länder or editions), and for filtering or computing over large results; independent look-ups are parallel direct calls. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step that needs its effect waits for the next turn. A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) runs here through call_operation, never as a direct call. At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools a run can call: annotation_list, call_operation, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `making-files` skill before a file (what a run can import, how data gets in and files get out); a run without a file needs no skill. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The office's design (fonts, colours, templates) is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools, `await tools.<name>(args)` with the name and arguments of a direct call:\n\nimport tools from \"agent-tools\"\nexport default async () => {\n  const asked = [[\"<operation>\", { /* its input */ }], [\"<operation>\", { /* its input */ }]]\n  const answers = await Promise.allSettled(asked.map(([name, input]) => tools.call_operation({ name, input })))\n  return answers.map((answer) => answer.value?.text ?? answer.reason.message)\n}\n\nA call resolves to `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws its reason on a refusal or a failed call; the report lists every one.\n- Use a run when one result feeds the next call, for the same question over many items, and to filter or compute over large results. A few independent look-ups are parallel direct calls.\n- Put everything you already know you need into one run, side by side, instead of a run per item. What an earlier answer in this conversation holds, you have: do not ask for it again.\n- You see only the return value, the logs and the run's report. Return what you will read or quote as the call gave it, the passage with its id: no slice of a text, and no filter for lines with a word you expect, because a number and the words it belongs to often stand on different lines. The value has room for about 24,000 characters, shared between its texts; a text that is cut says so and where it goes on.\n- Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite.\n- A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step that needs its effect waits for the next turn.\n- A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) runs here through call_operation, never as a direct call.\n- At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`.\nThe tools a run can call: annotation_list, call_operation, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
     "schema": {
       "properties": {
         "code": {
@@ -12152,7 +12231,7 @@
     }
   },
   "tool:chat:search_operations": {
-    "description": "Finds workspace operations by plain words: projects and members, folders, document versions and review, the inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office's base knowledge, the organization. Answers names, one line each, marked reads, writes or destroys; a clear match brings its description and input schema as `match`. Run one with call_operation. Reading a document's text and listing files is your own tools' work; an operation that duplicates one is refused with that tool's name.",
+    "description": "Finds workspace operations by plain words: projects and members, folders, document versions and review, the inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office's base knowledge, the organization. Answers names, one line each with the input it takes, marked reads, writes or destroys; a clear match brings its description and input schema as `match`. Run one with call_operation. Reading a document's text and listing files is your own tools' work; an operation that duplicates one is refused with that tool's name.",
     "schema": {
       "properties": {
         "code": {
@@ -12485,7 +12564,7 @@
     }
   },
   "tool:intake:knowledge_search": {
-    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+    "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie. A commentary among the first of them brings the rule it explains, on top of that number.",
     "schema": {
       "properties": {
         "conclusion": {
@@ -12592,6 +12671,20 @@
           ],
           "default": null,
           "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names."
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents; with `exact` and `regex` the passages shown, never the counts or the list of files."
         },
         "match": {
           "default": "meaning",
@@ -13036,6 +13129,7 @@
         },
         "changes": {
           "default": false,
+          "description": "Of a change list: only the changes it marks.",
           "type": "boolean"
         },
         "citation": {
@@ -13047,7 +13141,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A source's citation, instead of `document` and `page`."
         },
         "clause": {
           "anyOf": [
@@ -13061,7 +13156,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A number (`3.5` brings 3.5.1 and the rest) or a table's caption."
         },
         "conclusion": {
           "default": "",
@@ -13076,10 +13172,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "From a read that stopped early, to go on."
         },
         "document": {
           "default": "",
+          "description": "Id, file name or title, exactly as a listing or a hit printed it; alone, its outline.",
           "type": "string"
         },
         "edition": {
@@ -13132,7 +13230,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "A range (`4-6`), at most 30 pages."
         },
         "shelf": {
           "anyOf": [
@@ -14204,10 +14303,12 @@
       "properties": {
         "contact_sheet": {
           "default": false,
+          "description": "Up to 16 pages of a draft or a run's file in one image.",
           "type": "boolean"
         },
         "document": {
           "default": "",
+          "description": "Id, file name (not the title) or a draft's path; empty: what is open on the canvas.",
           "type": "string"
         },
         "page": {
@@ -14216,6 +14317,7 @@
         },
         "question": {
           "default": "",
+          "description": "A second reader answers it from the same image.",
           "type": "string"
         },
         "region": {
@@ -14230,10 +14332,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page."
         },
         "run_file": {
           "default": "",
+          "description": "Instead of `document`: the `stagedFileId` a run returned.",
           "type": "string"
         }
       },

@@ -16,7 +16,8 @@ export const workspaceSearchOperations = [
       'Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder ' +
       '(`folderId`): documents by name, by what ingestion read (type, parties, facts, ' +
       'references, drawing number, revision, scale) and by content with passage and page; also annotations, ' +
-      'folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per ' +
+      'folders, projects and conversations (`kinds`). `filters.uploaded` `{ from: "-7d" }` is what came lately, `uploadedBy: ["me"]` the person’s own; ' +
+      '`days` answers the day it began. `sort` orders like a drawing register, `facets` counts per ' +
       'value, `cursor` pages one kind. Read the document before quoting a passage.',
     method: 'POST',
     path: '/api/search',

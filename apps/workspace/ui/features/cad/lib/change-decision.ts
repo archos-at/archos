@@ -3,14 +3,14 @@ import {
   type CadChangeRow,
   type CadChangeView,
   type CadConflict,
+  type CadOutdatedZone,
+  type CadTouched,
 } from '@/lib/cad/wire'
 import { sortAlsoChanged, type AlsoChanged } from '@/lib/cad/change-effects'
 import type { Composites } from './composites'
 import type { StoryPlan } from './plan-shapes'
 
 export type ChangeOnCard = CadChangeView
-
-export type ZoneLeft = CadChangeView['outdatedZones'][number]
 
 export interface ChangeDecision
   extends Pick<
@@ -24,18 +24,17 @@ export interface ChangeDecision
   /** Elements that could not be read back after the change; null when nobody can name them. */
   unconfirmed: string[] | null
   missing: number
-  zones: { planned: number; following: number; updated: number; left: number }
-  zonesLeft: readonly ZoneLeft[]
+  zones: Record<'planned' | 'following' | 'updated' | 'left', readonly CadOutdatedZone[]>
 }
 
 function zonesOf({ outcome, outdatedZones }: ChangeOnCard): ChangeDecision['zones'] {
-  const left = (outcome?.outdatedZones ?? outdatedZones).length
+  const behind = outcome?.outdatedZones ?? outdatedZones
   const follow = outcome?.zonesFollow === true
   return {
-    planned: outdatedZones.length,
-    following: follow ? left : 0,
-    updated: outcome?.updatedZones?.length ?? 0,
-    left: follow ? 0 : left,
+    planned: outdatedZones,
+    following: follow ? behind : [],
+    updated: outcome?.updatedZones ?? [],
+    left: follow ? [] : behind,
   }
 }
 
@@ -66,13 +65,21 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
         ? elements - confirmedElements
         : (unconfirmed?.length ?? 0),
     zones: zonesOf(change),
-    zonesLeft: outcome?.zonesFollow ? [] : (outcome?.outdatedZones ?? change.outdatedZones),
   }
 }
 
 function elementsIn(rows: readonly { guid: string | null }[]): string[] | null {
   if (rows.some(({ guid }) => guid === null)) return null
   return [...new Set(rows.flatMap(({ guid }) => (guid ? [guid] : [])))]
+}
+
+export function reachedBy({ unrehearsed }: Pick<ChangeOnCard, 'unrehearsed'>): Map<CadTouched['does'], string[]> {
+  const found = new Map<CadTouched['does'], string[]>()
+  for (const { does, what } of unrehearsed.flatMap(({ touches }) => touches ?? [])) {
+    const there = found.get(does) ?? []
+    if (!there.includes(what)) found.set(does, [...there, what])
+  }
+  return found
 }
 
 export const replacesFormula = (row: CadChangeRow): boolean =>

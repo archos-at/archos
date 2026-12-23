@@ -92,6 +92,7 @@
             }
           },
           "waiting": null,
+          "highlighted": true,
           "stateHash": "7755380b5fef6b15316f98e5dfeb457a5849799a2d6dc8f3addd6f4641b76051"
         }
       ],
@@ -413,6 +414,13 @@
           {
             "command": "elements_move_elements",
             "params": {}
+          },
+          {
+            "command": "favorites_import_favorites",
+            "params": {
+              "path": "\\\\buero-server\\favoriten\\Türen.prf"
+            },
+            "note": "Die Türfavoriten des Büros kommen dazu."
           }
         ]
       },
@@ -434,6 +442,21 @@
         ],
         "unchanged": 0,
         "elements": 1,
+        "rehearsed": false,
+        "unrehearsed": [
+          {
+            "step": 1,
+            "command": "favorites_import_favorites",
+            "note": "Die Türfavoriten des Büros kommen dazu.",
+            "reason": "Archicad cannot rehearse this command.",
+            "touches": [
+              {
+                "does": "reads",
+                "what": "\\\\buero-server\\favoriten\\Türen.prf"
+              }
+            ]
+          }
+        ],
         "plan": {
           "story": 0,
           "storyName": "Erdgeschoss",
@@ -538,10 +561,21 @@
         },
         "outdatedZones": [],
         "unlike": [],
-        "takeBack": "whole",
-        "stays": []
+        "takeBack": "partly",
+        "stays": [
+          "Die Türfavoriten des Büros kommen dazu."
+        ]
       },
-      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall what it is a copyOf, and in `fromToolSettings` the fields the step does not name, which Archicad takes from the last setting of its tool. A new construction element without a favorite or a build-up (composite, profile, or building material with its thickness) is refused as `invalid`. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context. `unlike` names the changed elements, on every story, that differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated; applying the change updates them. Each of these keys is left out where it could not be read. Labels, dimensions and layout names cannot be rehearsed: all steps then name the same command, there are no properties, and the result carries `rehearsed: false` with rows the connector worked out. `takeBack` says how much of the change Archicad's own undo gives back as long as it is the last step: `whole`, `partly` or `not`. `stays` names in words what would remain; both follow from the `undo` of each command in `command_policy.json`, which was measured."
+      "note": "Exactly what an apply would do, run by Archicad and rolled back (dryRun). `action` is set, create, modify or delete; A step answers one row per field it changes: `field` is the property key where one exists (Construction_CompositeName), else the name of the detail (height, position.x, story); attributes are named, lengths are metres, angles degrees. A created element, a copy too, has its story and in `after` an object with what is known of its size, its hostWall what it is a copyOf, and in `fromToolSettings` the fields the step does not name, which Archicad takes from the last setting of its tool. A new construction element without a favorite or a build-up (composite, profile, or building material with its thickness) is refused as `invalid`. field, before and after are null where they are not known. A single item Archicad refuses fails the whole rehearsal as `archicad`, naming the item. In `properties`, `useDefault: true` instead of `value` takes an element's own value away, so that its formula or default gives it again; a connector before it refuses the key. `beforeStatus` and `afterStatus` of a property row say where the value comes from: `own`, `default` or `calculated` (a formula). A `before` that is not `own` is given back with `useDefault`, never by writing it. `calculated: true` beside a `value` is taken as `useDefault`, and the value is not written. `section`, on the row that changes the build of an element, holds `before` and `after` with `thickness` and, for a wall, `outerFace` and `innerFace`, the distance of each face from the reference line in metres; the faces are left out where they cannot be told. `elements` counts the elements the rows are about. `plan` is the story with most of them, at most 1500 shapes in metres and in the order to paint them, changed ones kept before context. `unlike` names the changed elements, on every story, that differ from most of the changed ones of their type in composite, thickness or the letters of their name. `composites` holds the ones the rows name, layers from outside to inside. `outdatedZones` are the zones that border a face that will move and that Archicad only follows once zones are updated; applying the change updates them. Each of these keys is left out where it could not be read. What Archicad cannot rehearse stands in `unrehearsed` with the `note` of its step, and the result carries `rehearsed: false`. `touches` names there what such a step reaches outside the elements, in the words of its parameters and of Archicad and never of the note: `does` is one of `reaches`. The person sees all of them before the click, nothing touches them earlier, and another place at the apply is `drift`. `takeBack` says how much of the change Archicad's own undo gives back as long as it is the last step: `whole`, `partly` or `not`. `stays` names in words what would remain; both follow from the `undo` of each command in `command_policy.json`, which was measured.",
+      "reaches": {
+        "reads": "a file or a folder, by its whole path",
+        "writes": "a new file, never over one that is there",
+        "stores": "a name or a place in the project",
+        "removes": "a name or a place in the project",
+        "unloads": "a library, from the list of loaded ones",
+        "changes": "a loaded library part, by the path of its file from Archicad 28 on",
+        "publishes": "a publisher set and where it is set up to go"
+      }
     },
     "apply": {
       "writes": true,
@@ -705,7 +739,7 @@
           ]
         }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the 3D window stays; a floor plan turns to the story of the elements; elements of several stories are shown in 3D, or on the story with the most of them where 3D shows none. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the window the person looks at stays, plan or 3D; a floor plan keeps its story when it holds any of the elements, else it turns to the story with the most of them. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
     },
     "zones": {
       "writes": true,

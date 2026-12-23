@@ -15,13 +15,12 @@ import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
-import { DEVICES_PATH, OFFICE_CAD_PATH, type CadOffice } from '../lib/office'
+import { DEVICES_PATH, OFFICE_CAD_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
 import { InstallerOffer } from './installer-offer'
 import { LinkStep } from './link-step'
 import { ModelPicker } from './model-picker'
 import { MoreInPlace } from './more-in-place'
-import { OfficeRollout } from './office-rollout'
 import { OneTimeCode } from './pairing'
 import { SetupPicture } from './setup-picture'
 import { StationAction } from './station-action'
@@ -108,23 +107,29 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
             </MoreInPlace>
           )}
           {office.managesOffice && installers.length > 0 && (
-            <MoreInPlace label={t('install.office.toggle')} data-attr="cad-rollout-toggle">
-              <OfficeRollout installers={installers} />
-            </MoreInPlace>
+            <Onward href={ROLLOUT_PATH} data-attr="cad-rollout-open">
+              {t('install.office.open')}
+            </Onward>
           )}
           {known.devices.length > 0 && (
-            <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr="cad-devices-open">
-              <Link href={DEVICES_PATH}>
-                <ArrowRight aria-hidden />
-                {t('setup.devices')}
-              </Link>
-            </Button>
+            <Onward href={office.managesOffice ? OFFICE_CAD_PATH : DEVICES_PATH} data-attr="cad-devices-open">
+              {t('setup.devices')}
+            </Onward>
           )}
         </div>
       )}
     </SetupFrame>
   )
 }
+
+const Onward = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data-attr': string; children: ReactNode }): JSX.Element => (
+  <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
+    <Link href={href} data-attr={dataAttr}>
+      <ArrowRight aria-hidden />
+      {children}
+    </Link>
+  </Button>
+)
 
 function Live({
   station,
@@ -220,8 +225,10 @@ const SetupFrame = ({ children }: { children: ReactNode }): JSX.Element => {
         <Link href={FIRST_PLACE} aria-label={t('setup.back')} className="text-foreground rounded-control self-start">
           <Logo size="small" />
         </Link>
-        <div className="grid flex-1 content-start items-center gap-8 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:content-center lg:gap-14">
-          <SetupPicture />
+        <div className="grid flex-1 content-start items-start gap-8 py-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-14 lg:pt-[max(1.5rem,calc(50dvh-20rem))]">
+          <div className="lg:sticky lg:top-6">
+            <SetupPicture />
+          </div>
           <div className="flex min-w-0 flex-col gap-6">{children}</div>
         </div>
       </div>

@@ -166,6 +166,18 @@ describe('the receipt of every write', () => {
     }
   })
 
+  it('calls a dry run one, with nothing to take back', () => {
+    const answer = fromOperationResult(
+      op('platform-knowledge-records-propose'),
+      { status: 200, ok: true, body: { dryRun: true, valid: true, records: [] } },
+      { body: { changeRequestId: 'cr-1', records: [], dryRun: true } },
+      null,
+    )
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Dry run, nothing was written: /)
+    expect(text).not.toMatch(/undo|undone|Done/i)
+  })
+
   const renamed = (from: string, to: string): string => {
     const input = { params: { id: 'doc-1' }, body: { displayName: to } }
     const answer = fromOperationResult(op('document-rename'), { status: 200, ok: true, body: { id: 'doc-1', displayName: to } }, input, null, {
@@ -209,7 +221,7 @@ describe('chosen columns', () => {
     }
   })
 
-  const MOST_WITHOUT = 208
+  const MOST_WITHOUT = 200
 
   it('are missing only where the baseline says so; choose them in print/columns.ts and take the name off the list', () => {
     const missing = reads.map(({ name }) => name).filter((name) => !(name in CHOSEN_COLUMNS))

@@ -110,10 +110,12 @@ function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Fla
   return elsewhere.length === 1 ? (elsewhere[0] as Flat) : elsewhere.length > 1 ? null : valueFromFields(op, given, values)
 }
 
+const lacksWhatItNeeds = (faults: readonly Fault[]): boolean => faults.some(({ kind }) => kind === 'missing')
+
 function withFittingValue(op: DoorOperation, given: Flat, shows: ShownValue): Flat {
   if (!isMerged(op) || (given[op.discriminator] ?? op.defaultValue) !== op.defaultValue) return given
   const result = judged(op, given, shows)
-  if (!('faults' in result) || result.faults.length === 0) return given
+  if (!('faults' in result) || !lacksWhatItNeeds(result.faults)) return given
   return valueFromFields(op, given, Object.keys(op.variants).filter(shows)) ?? given
 }
 

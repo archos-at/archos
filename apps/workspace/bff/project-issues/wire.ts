@@ -12,7 +12,7 @@ export const createProjectIssueSchema = z
     conversationId: z.string().min(1).max(128).describe('The project chat the answer is in, from conversation-get `view: list`.'),
     messageId: z.guid().describe('The answer, from conversation-get `view: messages`.'),
     body: body.optional().describe('What has to be settled, in the person’s words. Omit for the answer’s first paragraph.'),
-    assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`.'),
+    assigneeUserId: assignee.optional().describe('Who is to settle it: `me`, or a user id from people-list `of: issue-assignees`.'),
     dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD.'),
     again: z.boolean().optional().describe('True to hand over the same text of the same answer once more, after the person said so.'),
   })
@@ -22,7 +22,7 @@ export type CreateProjectIssueRequest = z.infer<typeof createProjectIssueSchema>
 export const updateProjectIssueSchema = z
   .object({
     body: body.optional().describe('The new text.'),
-    assigneeUserId: assignee.optional().describe('Who is to settle it, from people-list `of: issue-assignees`; null for nobody.'),
+    assigneeUserId: assignee.optional().describe('Who is to settle it: `me`, or a user id from people-list `of: issue-assignees`; null for nobody.'),
     dueOn: calendarDaySchema.nullable().optional().describe('By when, as YYYY-MM-DD; null for no date.'),
     status: z.enum(PROJECT_ISSUE_STATUSES).optional().describe('`resolved` once settled, `dismissed` when it needs nothing, `open` to reopen.'),
     expectedStatus: z.enum(PROJECT_ISSUE_STATUSES).optional().describe('The status last read; another one now is refused (409).'),

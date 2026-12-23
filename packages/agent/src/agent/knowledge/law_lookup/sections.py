@@ -8,12 +8,12 @@ from knowledge_layer.search import PASSAGE_MAX_CHARS
 from agent.knowledge.law_lookup.locus import Grammar
 
 SECTION_MAX_CHARS = 8000
+WHOLE_SECTION_MAX_CHARS = 30_000
 
 MAX_HEADINGS = 120
 CONTENTS_MAX_HEADINGS = 300
 NEAREST_HEADINGS = 8
 
-SUBSECTION_LINE_RE = re.compile(r"(?m)^\(\s*(\d+[a-z]?)\s*\)")
 _HEADING_MAX_CHARS = 120
 
 __all__ = [
@@ -21,6 +21,7 @@ __all__ = [
     "MAX_HEADINGS",
     "PASSAGE_MAX_CHARS",
     "SECTION_MAX_CHARS",
+    "WHOLE_SECTION_MAX_CHARS",
     "Section",
     "cut_on_subsection",
     "headings_index",
@@ -28,6 +29,7 @@ __all__ = [
     "nearest_sections",
     "split_sections",
     "subsection_body",
+    "subsection_numbers",
 ]
 
 
@@ -92,7 +94,7 @@ def _heading_below(lines: list[str], index: int, marker: re.Match[str], grammar:
     if lines[index][marker.end() :].strip():
         return ""
     below = lines[index + 1].strip() if index + 1 < len(lines) else ""
-    return below if _is_heading(below, grammar) and not SUBSECTION_LINE_RE.match(below) else ""
+    return below if _is_heading(below, grammar) and not grammar.subsection_line.match(below) else ""
 
 
 def _opening(lines: list[str], start: int, end: int, marker: re.Match[str], grammar: Grammar) -> str:
@@ -115,7 +117,9 @@ def is_listing(sections: list[Section], grammar: Grammar) -> bool:
 def _states_text(section: Section, grammar: Grammar) -> bool:
     marker, *rest = section.body.splitlines()
     lines = [line.strip() for line in (grammar.section_line.sub("", marker, count=1), *rest) if line.strip()]
-    return any(line.startswith("(") or not _is_heading(line, grammar) for line in lines)
+    return any(
+        line.startswith("(") or grammar.subsection_line.match(line) or not _is_heading(line, grammar) for line in lines
+    )
 
 
 def _is_heading(line: str, grammar: Grammar) -> bool:
@@ -136,18 +140,22 @@ def subsection_body(section: Section, subsection: str, grammar: Grammar) -> tupl
     return section.body, ""
 
 
+def subsection_numbers(body: str, grammar: Grammar) -> list[str]:
+    return list(dict.fromkeys(number for number, _start in _subsection_marks(body, grammar)))
+
+
 def _subsection_marks(body: str, grammar: Grammar) -> list[tuple[str, int]]:
     inline = grammar.subsection_inline.match(body)
     own = [(inline.group(1), 0)] if inline else []
     after = inline.end() if inline else 0
-    return own + [(match.group(1), match.start()) for match in SUBSECTION_LINE_RE.finditer(body, after)]
+    return own + [(match.group(1), match.start()) for match in grammar.subsection_line.finditer(body, after)]
 
 
-def cut_on_subsection(text: str, limit: int = PASSAGE_MAX_CHARS) -> str:
+def cut_on_subsection(text: str, grammar: Grammar, limit: int = PASSAGE_MAX_CHARS) -> str:
     if len(text) <= limit:
         return text
     window = text[:limit]
-    marks = [match.start() for match in SUBSECTION_LINE_RE.finditer(window)]
+    marks = [match.start() for match in grammar.subsection_line.finditer(window)]
     cut = marks[-1] if marks and marks[-1] > limit // 2 else window.rfind("\n")
     return text[: cut if cut > 0 else limit].rstrip() + "... [truncated]"
 

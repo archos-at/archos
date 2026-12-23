@@ -5,7 +5,6 @@ import { InspectorGroup } from '@/components/ui/inspector-group'
 import { CopySwitch, CopyingSentence, problemOf, useCadClient } from '@/features/cad'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { cn } from '@/lib/utils'
 import { useSharedModel } from '../hooks/use-shared-model'
 
@@ -23,17 +22,15 @@ export function ModelCopying({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
-  const found = useSharedModel(projectId, documentId, null)
-  const [changed, setChanged] = useState<CadSharedModelView | null>(null)
+  const { shared, replace } = useSharedModel(projectId, documentId, null)
   const [problem, setProblem] = useState<string | null>(null)
-  const shared = changed?.documentId === documentId ? changed : found
   if (!shared || !projectId) return null
 
   const copy = async (on: boolean): Promise<void> => {
     setProblem(null)
     try {
       const models = await client.pause(projectId, shared.id, !on)
-      setChanged(models.find(({ id }) => id === shared.id) ?? null)
+      replace(models.find(({ id }) => id === shared.id) ?? null)
     } catch (error) {
       setProblem(problemOf(error))
     }

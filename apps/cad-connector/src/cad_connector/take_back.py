@@ -5,6 +5,7 @@ from cad_connector.command_policy import command_policy
 from cad_connector.element_details import exists, read_details
 from cad_connector.element_reads import named_properties
 from cad_connector.instances import BeforeWriting, Instance
+from cad_connector.persons_selection import same_selection
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.seen_previews import digest
 from cad_connector.undo_history import REDO, menu_text, redo_steps, undo_steps
@@ -51,7 +52,7 @@ async def take_back(instance: Instance, trail: Trail, before_writing: BeforeWrit
     if not trail.steps or await menu_text(instance) != trail.steps[-1]:
         return not_last
     await before_writing()
-    async with same_view(instance):
+    async with same_selection(instance), same_view(instance):
         next_redo = await menu_text(instance, REDO) or ""
         undone = await undo_steps(instance, trail.steps)
         instance.changed()

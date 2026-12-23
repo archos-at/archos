@@ -551,6 +551,27 @@ describe.skipIf(!url)('what waits, and the rest, against Postgres', () => {
     expect(await as(ME, () => repo.countInboxBadge(COUNT_ORG, ME, repo.EVERY_INBOX_TYPE))).toEqual({ pending: ASKERS, unread: counts.unread })
   })
 
+  it('counts what waits by the kind of work, for this person in this office alone', async () => {
+    const waiting = (organizationId: string, userId: string) =>
+      as(userId, () => repo.countRequestsByWork(organizationId, userId, { types: repo.EVERY_INBOX_TYPE }))
+    expect(await waiting(COUNT_ORG, ME)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'document.review_requested' where group_key = ${`${COUNT_ORG}/due-first`}`))
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'task_run.waiting' where group_key in (${`${COUNT_ORG}/due-next`}, ${`${COUNT_ORG}/news`})`))
+    expect(await waiting(COUNT_ORG, ME)).toEqual({ reviews: 1, taskRuns: 1, otherRequests: 0 })
+    expect(await waiting(COUNT_ORG, OTHER)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    expect(await waiting(ORG, ME)).toEqual({ reviews: 0, taskRuns: 0, otherRequests: 0 })
+    await as(ME, () => db.execute(sql`update inbox_items set type = 'annotation.assigned_to_you' where organization_id = ${COUNT_ORG}`))
+  })
+
+  it('lists what came since a day, read in the office’s time zone', async () => {
+    const came = async (day: string, timeZone: string) =>
+      (await as(ME, () => repo.listInboxItems(COUNT_ORG, ME, { filter: 'all', limit: 100, types: repo.EVERY_INBOX_TYPE, since: { day, timeZone } }))).length
+    const all = (await list('all')).length
+    expect(await came('2026-12-20', 'Europe/Vienna')).toBe(all)
+    expect(await came('2026-12-21', 'Europe/Vienna')).toBe(0)
+    expect(await came('2026-12-21', 'Pacific/Kiritimati')).toBe(all)
+  })
+
   it('pages through what waits without losing or repeating a row', async () => {
     for (const size of [1, 2, 3]) {
       const seen: (string | undefined)[] = []

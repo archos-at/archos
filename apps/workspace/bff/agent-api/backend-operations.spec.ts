@@ -335,6 +335,7 @@ describe('callBackendOperation', () => {
   it.each([
     [{ query: 'x', excerpts: 2 }, 2],
     [{ query: 'x' }, DEFAULT_EXCERPTS],
+    [{ query: 'x', limit: 3 }, DEFAULT_EXCERPTS],
     [{ query: 'x', match: 'exact' }, undefined],
   ])('asks the printer for the texts of %j beside the tool’s own arguments', async (input, excerpts) => {
     const printed = '8 passages in 8 documents, best first.\n\ndocument "Doc"\n[1] 5.1, p.1\n> `read_passage` stays as written'

@@ -9,7 +9,7 @@ from cad_connector.command_policy import Command, Policy, command_policy, schema
 from cad_connector.instances import Instance
 from cad_connector.official_server import ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
-from cad_connector.step_schema import withholding
+from cad_connector.step_schema import params_problem, withholding
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
@@ -92,6 +92,8 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     params = wanted.params if "params" in schema["properties"] else None
     if params is None and wanted.params:
         raise CallFailed("invalid", f"{wanted.name} takes no parameters.")
+    if command.withheld and (problem := params_problem(schema, wanted.params)):
+        raise CallFailed("invalid", f"{wanted.name}: {problem}.")
     found, more = await _joined(instance, command, params, wanted.page_token)
     answer = dict(found.content)
     if found.images:

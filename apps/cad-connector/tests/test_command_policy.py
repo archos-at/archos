@@ -1,13 +1,14 @@
 import asyncio
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 
 import pytest
 import pytest_asyncio
 
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.official_server import OfficialServer, start_official_server
+from cad_connector.step_schema import resolved, withholding
 from cad_connector.wire import CallFailed
 from cad_simulator.schema_check import DEFINITIONS
 
@@ -20,7 +21,29 @@ rows = {name: [one["title"], one["description"], TOOL_CALLABLE_REGISTRY[name].pa
         for name, one in TOOL_DISCOVERY_CATALOG.items()}
 json.dump(rows, sys.stdout)
 """
-FAVORITE_FOLDERS = {"favorites_delete_favorites_with_manager", "favorites_get_favorite_contents"}
+SOUNDS_LIKE_A_PLACE = re.compile(r"path|(?<!pro)file(?!s$)|folders?$|directory|location", re.IGNORECASE)
+PLACES_IN_THE_PROJECT = {
+    "attributes_create_attribute_folders attributeFolders.path",
+    "attributes_delete_attribute_folders attributeFolders.path",
+    "attributes_get_attribute_folder_structure path",
+    "attributes_move_attributes_and_folders attributeFolders.path",
+    "attributes_move_attributes_and_folders targetFolder.path",
+    "favorites_create_favorite folder",
+    "favorites_create_favorite_folder parentPath",
+    "favorites_create_favorites_from_elements favoritesFromElements.folder",
+    "favorites_delete_favorite_folder path",
+    "favorites_delete_favorites_with_manager favorites.folderPath",
+    "favorites_get_favorite_contents folderPath",
+    "favorites_import_favorites targetFolder",
+    "favorites_move_favorite_folder folder",
+    "favorites_move_favorite_folder targetFolder",
+    "favorites_move_favorites targetPath",
+    "favorites_rename_favorite_folder path",
+    "ifc_set_ifc_classification_references_of_elements elementIFCClassificationReferences.location",
+    "ifc_set_ifc_classification_references_of_elements elementIFCClassificationReferences.referencedSource.location",
+    "project_get_hotlinks sourceLocation",
+}
+REPLACES = re.compile(r"^overwrite", re.IGNORECASE)
 SINCE = (
     r"Available from Archicad (\d\d)",
     r"Needs Archicad (\d\d) or later",
@@ -104,16 +127,76 @@ def test_what_runs_at_once_for_the_screen_makes_and_deletes_nothing():
     assert [one.name for one in screen if writers.match(one.title)] == []
 
 
-@pytest.mark.asyncio(loop_scope="module")
-async def test_no_offered_command_takes_a_file_of_the_machine(server):
-    takes_a_file = re.compile(r'"\w*([fF]ilePath|[fF]ileName|[fF]olderPath|[dD]irectory)": \{')
+def fields_of(
+    schema: Mapping, definitions: Mapping, path: str = "", inside: tuple = ()
+) -> Iterator[tuple[str, Mapping]]:
+    if (named := schema.get("$ref")) in inside:
+        return
+    inside, schema = (*inside, named) if named else inside, resolved(schema, definitions)
+    if schema.get("not") == {}:
+        return
+    yield path, schema
+    items = [schema["items"]] if "items" in schema else []
+    for one in (*schema.get("anyOf", ()), *schema.get("oneOf", ()), *items):
+        yield from fields_of(one, definitions, path, inside)
+    for name, one in schema.get("properties", {}).items():
+        yield from fields_of(one, definitions, f"{path}.{name}".lstrip("."), inside)
 
-    async def found(name: str) -> str | None:
-        answer = await server.call_tool("archicad_get_command_schema", {"command_name": name})
-        return name if takes_a_file.search(json.dumps(answer.content["input_schema"])) else None
 
-    offered = [name for name, one in command_policy().commands.items() if one.access != "refused"]
-    assert {one for one in await asyncio.gather(*map(found, offered)) if one} == FAVORITE_FOLDERS
+@pytest_asyncio.fixture(loop_scope="module", scope="module")
+async def offered(server) -> dict[str, dict[str, list[Mapping]]]:
+    """The fields that every offered command takes, as an agent sees them."""
+
+    async def taken(command: Command) -> dict[str, list[Mapping]]:
+        answer = await server.call_tool("archicad_get_command_schema", {"command_name": command.name})
+        schema = withholding(answer.content["input_schema"], command.withheld)
+        found: dict[str, list[Mapping]] = {}
+        for path, kind in fields_of(schema["properties"].get("params", {}), schema.get("$defs", {})):
+            found.setdefault(path, []).append(kind)
+        return found
+
+    commands = [one for one in command_policy().commands.values() if one.access != "refused"]
+    return dict(zip((one.name for one in commands), await asyncio.gather(*map(taken, commands)), strict=True))
+
+
+def is_text(kinds: list[Mapping]) -> bool:
+    return any(one.get("type") == "string" and "enum" not in one for one in kinds)
+
+
+def test_every_file_a_command_takes_is_told_to_the_person(offered):
+    untold = {
+        f"{name} {path}"
+        for name, fields in offered.items()
+        for path, kinds in fields.items()
+        if is_text(kinds) and SOUNDS_LIKE_A_PLACE.search(path.split(".")[-1])
+        if path not in command_policy().commands[name].touches
+    }
+    assert untold == PLACES_IN_THE_PROJECT
+
+
+def test_what_reaches_a_file_waits_for_the_person_and_names_fields_there_are(offered):
+    reaching = [one for one in command_policy().commands.values() if one.touches or one.presets]
+    assert reaching
+    assert [one.name for one in reaching if one.access != "change" or one.rehearsed or one.undo] == []
+    assert [one.name for one in reaching if one.touches.keys() - offered[one.name].keys()] == []
+
+
+def test_no_command_that_reaches_a_file_offers_to_replace_what_is_there(offered):
+    reaching = [one for one in command_policy().commands.values() if one.touches]
+    said = {one.name: [path for path in offered[one.name] if REPLACES.match(path)] for one in reaching}
+    assert {name: paths for name, paths in said.items() if paths} == {}
+
+
+def test_a_script_is_run_only_after_the_person_agreed_and_only_where_it_is_searched_for_files(offered):
+    scripted = [name for name, fields in offered.items() if any(re.search("script", one, re.I) for one in fields)]
+    given = [
+        command_policy().commands[name]
+        for name in scripted
+        if any(is_text(kinds) and re.search(r"script(2D|3D)?$", path, re.I) for path, kinds in offered[name].items())
+    ]
+    assert given
+    assert [one.name for one in given if not (one.access == "change" and one.touches)] == []
+    assert [one.name for one in given if "LibraryPart" not in one.title] == []
 
 
 def test_no_readable_command_sounds_like_a_writer():
@@ -135,6 +218,13 @@ def test_every_refusal_gives_a_reason():
     policy = command_policy()
     refused = [one for one in policy.commands.values() if one.access == "refused"]
     assert {one.reason for one in refused} == policy.reasons.keys()
+
+
+def test_a_refusal_names_only_commands_that_are_offered():
+    policy = command_policy()
+    named_there = [one for reason in policy.reasons.values() for one in re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", reason)]
+    assert named_there
+    assert [one for one in named_there if policy.commands[one].access == "refused"] == []
 
 
 @pytest.mark.parametrize(

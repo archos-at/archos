@@ -6,6 +6,7 @@ from uuid import uuid4
 from cad_simulator.archicad import BAD_PARAMETERS, FLOOR_PLAN, MODEL_3D, Archicad, CommandError, Highlight
 from cad_simulator.building import STORIES, Element
 from cad_simulator.ifc_export import building_ifc
+from cad_simulator.office_files import files_of, never_replaced
 from cad_simulator.picture import facade_base64, facade_png
 from cad_simulator.reading import element_ids, given_guids
 
@@ -133,11 +134,14 @@ def change_window(archicad: Archicad, given: dict) -> dict:
     if story is not None and (window != "FloorPlan" or story not in [one.index for one in STORIES]):
         return _failure("storyIndex is out of range; see GetStories for the valid story indices.")
     archicad.window = window
-    archicad.active_story = archicad.active_story if story is None else story
+    if story not in (None, archicad.active_story):
+        archicad.active_story, archicad.selection = story, ()
     return SUCCESS
 
 
 def save_window(archicad: Archicad, given: dict) -> dict:
+    if refusal := never_replaced(given["imageFilePath"], given):
+        raise CommandError(refusal)
     Path(given["imageFilePath"]).write_bytes(facade_png(*WINDOW_SIZE))
     return {"imageFilePath": given["imageFilePath"]}
 
@@ -156,16 +160,21 @@ def translators(archicad: Archicad, given: dict) -> dict:
 
 
 def ifc_file(archicad: Archicad, given: dict) -> dict:
-    if given["method"] != "save":
-        return _failure("The simulator only saves IFC files.")
-    if given.get("translatorName", TRANSLATORS[0]) not in TRANSLATORS:
+    if given["method"] == "open":
+        return _failure("The simulator only saves and merges IFC files.")
+    if given["method"] == "merge":
+        files_of(archicad).read.append(given["ifcFilePath"])
+        return SUCCESS
+    if "translatorName" not in given:
+        raise ConnectionError("Archicad closes while it exports without a translator.")
+    if given["translatorName"] not in TRANSLATORS:
         return _failure("There is no IFC export translator with this name.")
-    if "elementsToExport" in given and "translatorName" not in given:
-        return _failure("elementsToExport is only valid together with translatorName")
-    if archicad.demo_mode and "translatorName" in given:
+    if archicad.demo_mode:
         return _failure("Failed to save the project as IFC", REFUSED_COMMAND)
     whole = given.get("elementsToExport") == "EntireProject" or not archicad.selection
     chosen = archicad.elements if whole else _with_hosts(archicad, archicad.selection)
+    if refusal := never_replaced(given["ifcFilePath"], given):
+        return _failure(refusal)
     path = Path(given["ifcFilePath"])
     path.write_text(building_ifc(re.split(r"[\\/]", given["ifcFilePath"])[-1], chosen), encoding="ascii")
     return SUCCESS

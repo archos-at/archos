@@ -139,7 +139,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
         await connector.requireDevice(from),
         {
           protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [],
-          instances: [{ instanceId, projectName: 'Haus', projectKey: KEY, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection: { count: 0, guids: [] }, waiting: null, stateHash: null }],
+          instances: [{ instanceId, projectName: 'Haus', projectKey: KEY, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection: { count: 0, guids: [] }, highlighted: false, waiting: null, stateHash: null }],
         } as CadSyncRequest,
         new AbortController().signal
       )

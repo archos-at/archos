@@ -167,11 +167,22 @@ describe('the change print', () => {
     expect(said(cadChange({ ...change, picture: null }))).not.toContain('differ from most others')
   })
 
+  it('says what moves along with its host', () => {
+    const moved = { guid: GUID, type: 'Wall', elementId: 'IW-01', story: 0, action: 'set', field: 'begCoordinate', before: 'a', after: 'b' }
+    const change = { id: GUID, title: 'Wand', cadProjectName: 'Haus', status: 'previewed', changes: [moved], outcome: null }
+    const picture = { plan: null, composites: {}, carried: [{ type: 'Door', count: 1 }] }
+    expect(said(cadChange({ ...change, picture }))).toContain('moves along with its host, without a value of its own here: 1 Door.')
+    expect(said(cadChange(change))).not.toContain('moves along')
+  })
+
   it('says what nobody has seen before the person decides, and what could not be read back after', () => {
     const open = { step: 1, command: 'elements_modify_doors', note: 'Die Tür EG wird breiter.', reason: 'Archicad cannot rehearse this command.' }
     const change = { id: GUID, title: 'Tür', cadProjectName: 'Haus', changes: [], rehearsed: false, unrehearsed: [open], outcome: null }
     const text = said(cadChange({ ...change, status: 'previewed' }))
     expect(text).toContain('step 1, elements_modify_doors, not rehearsed: Archicad cannot rehearse this command. The card tells the person: "Die Tür EG wird breiter."')
+    const touches = [{ does: 'reads', what: 'C:\\Büro\\Türen.prf' }]
+    const reaching = said(cadChange({ ...change, status: 'previewed', unrehearsed: [{ ...open, touches }] }))
+    expect(reaching).toContain('"Die Tür EG wird breiter." and names by itself: reads "C:\\Büro\\Türen.prf"')
     const outcome = { verified: 1, unverified: 1, answered: 2, missed: [{ guid: null, field: null, message: 'This was not carried out.' }] }
     const after = said(cadChange({ ...change, status: 'applied', outcome }))
     expect(after).toContain('by Archicad\'s own word, which cannot be read back: 2 step(s)')

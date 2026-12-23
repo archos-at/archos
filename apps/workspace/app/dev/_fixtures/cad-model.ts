@@ -47,6 +47,7 @@ export const model = (over: Partial<CadModelView> = {}): CadModelView => ({
   cadVersion: '28',
   warning: null,
   selection: { count: 17, guids: guids(17) },
+  highlighted: false,
   linkedProjectId: PROJECT_ID,
   linkedProjectName: 'Wohnbau Lindengasse',
   linkedModelId: MODEL_ID,

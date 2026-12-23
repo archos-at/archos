@@ -230,7 +230,7 @@ def _read_by_the_lookup(url: str, version_date: str = "") -> SourceEntry:
     token = begin_grounding_capture()
     try:
         (entry,) = extract_sources_from_tool_result(
-            "ris_lookup", format_passages([passage], None, address, law, "ris_lookup")
+            "ris_lookup", format_passages([passage], address, law, "ris_lookup")
         )
     finally:
         end_grounding_capture(token)

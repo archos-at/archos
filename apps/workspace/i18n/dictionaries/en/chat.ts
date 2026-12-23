@@ -1237,6 +1237,8 @@ export const chat = {
         not_open: 'Open the model in Archicad, then ask again.',
         not_answering: 'A dialog or command is probably open in Archicad. Finish it, then ask again.',
         openModel: 'Archicad could not do it that way.',
+        misfit: 'its result is missing from the answer',
+        misfitChange: 'nothing was changed',
       },
       noReply: 'no reply',
       notOpen: 'model not open',
@@ -2023,6 +2025,8 @@ export const chat = {
         openModelNotOpen: 'The model was not open in Archicad. Open it, then ask again.',
         openModelNotAnswering: 'Archicad did not answer, probably because a dialog or command was open there. Finish it, then ask again.',
         openFailed: 'Cannot be judged: {call} failed.',
+        openMisfit: 'Missing from the answer: what {call} would have shown.',
+        openMisfitChange: 'Not carried out: {name}. Nothing was changed.',
         openIncomplete: 'Cannot be judged: {call} could not search everything.',
         openNotFoundFolder: 'Cannot be judged: the folder “{name}” was not found.',
         openNotFoundDocument: 'Cannot be judged: the file “{name}” was not found.',
@@ -2416,7 +2420,7 @@ export const chat = {
         'Medium confidence: the source shown was attached by the assistant, not cited by the answer itself.',
     },
     cited: {
-      ariaLabel: 'Source check of the answer: {level}',
+      ariaLabel: 'Confidence: {level}, source check of the answer',
       tooltip:
         'A checking model reads each cited statement against its source and looks for statements of law without a citation. It does not check what is said about you, your office or the project. It can be wrong.',
       sourcesChecked:
@@ -2434,6 +2438,32 @@ export const chat = {
         contradicted: 'The source says something else',
         sourceSilent: 'The source says nothing about it',
         lawUncited: 'Statement of law without a citation',
+      },
+      checkedAgainst: 'Checked against {source}',
+    },
+    againstRead: {
+      ariaLabel: 'Confidence: {level}, source check of the answer',
+      tooltip:
+        'A checking model reads the answer against what was read for it: cited statements, statements of law without a citation, and statements that something is missing or complete. It can be wrong.',
+      sourcesChecked:
+        '{count, plural, one {Checked against #\u00A0source.} other {Checked against #\u00A0sources.}}',
+      noSource: 'No source to check against.',
+      notChecked: 'Not checked',
+      notCheckedTooltip:
+        'Nothing in this answer could be checked against a source or record that was read, so {productName} shows no level.',
+      levelMeanings: {
+        high: 'High: what could be checked against the sources read agrees with them.',
+        medium: 'Medium: no source says otherwise, but a point is unproven or still open.',
+        low: 'Low: a source says something other than the answer.',
+      },
+      findingsLabel: 'Please check',
+      notesLabel: 'Also note',
+      problems: {
+        contradicted: 'The source says something else',
+        sourceSilent: 'The source does not bear this out',
+        lawUncited: 'Statement of law without a citation',
+        uncovered: 'Not everything was read for this',
+        omitted: 'Condition the answer does not mention',
       },
       checkedAgainst: 'Checked against {source}',
     },

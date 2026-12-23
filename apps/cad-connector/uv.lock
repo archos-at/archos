@@ -13,8 +13,8 @@ exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for 
 exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
-multiconn-archicad = "2026-12-22T00:00:00Z"
-tapir-archicad-mcp = "2026-12-22T00:00:00Z"
+multiconn-archicad = "2026-12-23T09:00:00Z"
+tapir-archicad-mcp = "2026-12-23T09:00:00Z"
 
 [manifest]
 constraints = [{ name = "cryptography", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'", specifier = "<49" }]
@@ -106,7 +106,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.2,<3" },
     { name = "pillow", specifier = ">=12,<13" },
     { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "tapir-archicad-mcp", specifier = "==0.8.0" },
+    { name = "tapir-archicad-mcp", specifier = "==0.8.1" },
     { name = "truststore", specifier = ">=0.10.4,<1" },
 ]
 
@@ -621,7 +621,7 @@ wheels = [
 
 [[package]]
 name = "multiconn-archicad"
-version = "0.11.2"
+version = "0.11.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "archicad" },
@@ -631,9 +631,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5e/b7/1f3b0cd6a906e3be0ef304949d82a00c8ba946f49462e9e525d6d98a62fd/multiconn_archicad-0.11.2.tar.gz", hash = "sha256:a88e3809e2aa6d8d87b0eb34b13eeb725f9dca18386a7880c8dfebfa9061cbd8", size = 901608, upload-time = "2026-12-15T21:29:19.133Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0e/78/cf00f1aa81aa40b793673475bdf897ea2afe39161fc133f9d6a296de8c61/multiconn_archicad-0.11.3.tar.gz", hash = "sha256:8f9b110550bdf0fbe669321f53bd2bb9a649a46a2b195a47bffba699357638e2", size = 916417, upload-time = "2026-12-22T19:36:59.304Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/1c/392e62f2ea935596fd3f1cc9cbae98e1cd6bda8261911817a47502ae024b/multiconn_archicad-0.11.2-py3-none-any.whl", hash = "sha256:9b74f570f76df0bd5956358adee3ab9bf4ea8b907eb234292d2bcf9c797e732d", size = 975886, upload-time = "2026-12-15T21:29:17.817Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/f2/6b72a1ddb15f2d1d84b4c3e2291c4891ad2989d704d21a47c9f3c775e895/multiconn_archicad-0.11.3-py3-none-any.whl", hash = "sha256:07159a986ecbc87d3b132e6028e7cf484598957b7869b918e27aebab6adae3e2", size = 990904, upload-time = "2026-12-22T19:36:57.881Z" },
 ]
 
 [[package]]
@@ -1190,7 +1190,6 @@ name = "secretstorage"
 version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cryptography", version = "48.0.1", source = { registry = "https://pypi.org/simple" }, marker = "python_version < '0'" },
     { name = "cryptography", version = "51.0.1", source = { registry = "https://pypi.org/simple" } },
     { name = "jeepney" },
 ]
@@ -1283,16 +1282,16 @@ wheels = [
 
 [[package]]
 name = "tapir-archicad-mcp"
-version = "0.8.0"
+version = "0.8.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mcp" },
     { name = "multiconn-archicad" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/98/c9/1ca5b03c6ffff6074ecb84c2e4c174929950bc61d561f9f1cf968576ceca/tapir_archicad_mcp-0.8.0.tar.gz", hash = "sha256:6a3ec6d59e416d3c4b6d18c6eb695c2ebb48a17236aabaaca28fa0e5cc832f5d", size = 355425, upload-time = "2026-12-20T13:00:02.792Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a6/4f/c74d70fa729a1e21abf93f7b50c043762362fa657da044c6c81a9404a584/tapir_archicad_mcp-0.8.1.tar.gz", hash = "sha256:de70c867630b272dc0e8fd48b39b63ae31e678651afed65f570fbbb4d0e72a2f", size = 358261, upload-time = "2026-12-23T08:26:51.092Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/09/47/46f772c3004eae9c3aebcddac22fc32de3b30ae532c6ce87fb2fbe759311/tapir_archicad_mcp-0.8.0-py3-none-any.whl", hash = "sha256:cebf8aecf2d25d91f24669104963dd9034eb5d46275f4ad315ae15e211d90c99", size = 241115, upload-time = "2026-12-20T13:00:01.575Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/3b/e72dbf69657c4b1b9a42c5fe9cfe4c80d8ac127eeba88f93196d69635629/tapir_archicad_mcp-0.8.1-py3-none-any.whl", hash = "sha256:6ed852a89737785bb399524124294ef10a7a9974963f1385acdc961e03daaf0d", size = 242745, upload-time = "2026-12-23T08:26:49.851Z" },
 ]
 
 [[package]]

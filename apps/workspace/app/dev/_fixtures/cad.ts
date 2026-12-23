@@ -67,12 +67,38 @@ export const UNREHEARSED_STEPS = [
   { step: 0, command: 'elements_modify_doors', note: 'Vier Wohnungstüren werden 90 cm breit.', reason: 'Archicad cannot rehearse this command.' },
   { step: 1, command: 'view_create_view_map_folder', note: 'In der Ausschnitt-Mappe entsteht der Ordner „Einreichung“.', reason: 'Archicad cannot rehearse this command.' },
 ]
+export const REACHING_STEPS: ChangeOnCard['unrehearsed'] = [
+  {
+    step: 0,
+    command: 'library_set_library_part_scripts',
+    note: 'Das Geländer bekommt einen Handlauf auf 90 cm.',
+    reason: 'Archicad cannot rehearse this command.',
+    touches: [{ does: 'changes', what: '\\\\buero-server\\bibliothek\\Geländer Büro.gsm' }],
+  },
+  {
+    step: 1,
+    command: 'favorites_import_favorites',
+    note: 'Die Türfavoriten des Büros kommen dazu.',
+    reason: 'Archicad cannot rehearse this command.',
+    touches: [{ does: 'reads', what: '\\\\buero-server\\favoriten\\Türen 2026.prf' }],
+  },
+  {
+    step: 2,
+    command: 'navigator_publish_publisher_set',
+    note: 'Die Einreichpläne werden ausgegeben.',
+    reason: 'Archicad cannot rehearse this command.',
+    touches: [{ does: 'publishes', what: 'Einreichung → \\\\buero-server\\ausgang\\Lindengasse 12\\Einreichung' }],
+  },
+]
 export const UNREHEARSED_ROWS: CadChangeRow[] = [
   ...[1, 2, 3, 4].map((index) =>
     row(600 + index, { type: 'Door', elementId: `WT-0${index}`, action: 'modify', field: 'width', before: 0.8, after: 0.9 })
   ),
   row(605, { guid: null, type: null, elementId: 'Einreichung', story: null, action: 'create', field: UNREHEARSED_STEPS[1].note, before: null, after: null }),
 ]
+export const REACHING_ROWS: CadChangeRow[] = REACHING_STEPS.map(({ step, note }) =>
+  row(610 + step, { guid: null, type: null, elementId: null, story: null, action: 'modify', field: note, before: null, after: null })
+)
 
 const conflictOf = ({ guid, type, elementId, field, before }: CadChangeRow) => ({
   guid,

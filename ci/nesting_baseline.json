@@ -120,7 +120,7 @@
   "packages/knowledge-layer/src/knowledge_layer/browse/matches.py": 3,
   "packages/knowledge-layer/src/knowledge_layer/browse/patterns.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/browse/revisions.py": 1,
-  "packages/knowledge-layer/src/knowledge_layer/browse/rows.py": 3,
+  "packages/knowledge-layer/src/knowledge_layer/browse/rows.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/browse/tree.py": 3,
   "packages/knowledge-layer/src/knowledge_layer/estate/backend.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/estate/grep.py": 3,

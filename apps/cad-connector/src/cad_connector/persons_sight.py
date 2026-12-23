@@ -32,11 +32,13 @@ class PersonsSight:
     before: Sight | None = None
     ours: Sight | None = None
     selected: tuple[str, ...] = ()
+    chosen: tuple[str, ...] = ()
 
     async def leave(self, story_view: "StoryView") -> None:
         now = await _sight(story_view)
         if now is not None and not (self.before and now.is_same(self.ours)):
             self.before = now
+            self.chosen = await _whole_selection(story_view.instance)
 
     async def arrive(self, story_view: "StoryView") -> None:
         self.ours = await _sight(story_view)
@@ -47,10 +49,17 @@ class PersonsSight:
         now = await _sight(story_view) if before and ours else None
         if before is None or now is None or not now.is_same(ours) or now.is_same(before):
             return
-        if now.view != before.view and not await story_view.open(before.view):
-            return
+        if now.view != before.view:
+            if not await story_view.open(before.view):
+                return
+            await self._choose_again(story_view.instance)
         if before.zoom is not None:
             await story_view.instance.archicad.call("navigator_set_zoom", {"zoomBox": dict(before.zoom)})
+
+    async def _choose_again(self, instance: "Instance") -> None:
+        count, _ = await instance.read_selection()
+        if self.chosen and not count:
+            await _change_selection(instance, "addElementsToSelection", self.chosen)
 
     async def select(self, instance: "Instance", guids: Collection[str]) -> None:
         """A surface drawn over a room hides its colour; a selection lies above everything, in a colour of its own."""
@@ -81,6 +90,11 @@ async def _sight(story_view: "StoryView") -> Sight | None:
         return Sight(view)
     found: Any = next((one.get("zoom") for one in answer.get("transformations", ())), None)
     return Sight(view, found)
+
+
+async def _whole_selection(instance: "Instance") -> tuple[str, ...]:
+    count, guids = await instance.read_selection()
+    return guids if count == len(guids) else ()
 
 
 async def _change_selection(instance: "Instance", how: str, guids: Collection[str]) -> None:

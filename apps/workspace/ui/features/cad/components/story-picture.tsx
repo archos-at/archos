@@ -22,31 +22,35 @@ export function firstView(plan: Plan, words?: StoryPlanProps['words']): StoryVie
   return told.length > 0 && standing.length * 2 >= told.length ? 'space' : 'plan'
 }
 
+const chosenViews = new Map<string, StoryView>()
+
 /** The story as a plan or in space, with one switch between the two. */
 export function StoryPicture({
+  belongsTo,
   action,
   ...picture
 }: StoryPlanProps & {
-  /** Beside the switch. */
-  action?: ReactNode
+  belongsTo: string
+  /** Beside the switch, for the view that is open. */
+  action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
-  const [view, setView] = useState<StoryView>(() => firstView(plan, picture.words))
+  const [view, setView] = useState<StoryView>(() => chosenViews.get(belongsTo) ?? firstView(plan, picture.words))
   const rises = hasHeights(plan)
   const risen = useGlide(view === 'space' ? 1 : 0)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
   if (!rises)
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
-        {action}
+        {action?.('plan')}
         <StoryPlan {...picture} />
       </div>
     )
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 grow basis-40">{action}</div>
+      <div className="min-w-0 grow basis-40">{action?.(view)}</div>
       <ToggleGroup
         type="single"
         segmented
@@ -56,6 +60,7 @@ export function StoryPicture({
         onValueChange={(next) => {
           if (next !== 'plan' && next !== 'space') return
           setView(next)
+          chosenViews.set(belongsTo, next)
           risen.to(next === 'space' ? 1 : 0)
         }}
       >

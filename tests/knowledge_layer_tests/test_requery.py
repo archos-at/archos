@@ -1,7 +1,9 @@
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -15,7 +17,13 @@ from knowledge_layer.search import requery as requery_module
 from knowledge_layer.search import requery_notice
 from knowledge_layer.search import results as results_module
 
+from agent.common.knowledge_context import EditionUse
+from agent.common.knowledge_context import KnowledgeContext
+from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.common.passage_excerpts import printing_excerpts
 from agent.common.retrieval_settings import reset_retrieval_settings_cache
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
 
 
 class _FakeLLM:
@@ -34,8 +42,6 @@ class _RaisingLLM:
 
 
 def _chunk(text: str, chunk_id: str = "c1"):
-    from agent.knowledge.schema import Chunk
-
     return Chunk(
         chunk_id=chunk_id,
         content=text,
@@ -364,6 +370,62 @@ def _pool(prefix: str, count: int) -> list:
     return [_chunk(f"{prefix}{i}", f"{prefix}{i}") for i in range(count)]
 
 
+class TestACommentaryAndItsRule:
+    RULE, NOTES = "edition:rl2", "edition:rl2-notes"
+
+    def _hit(self, name: str, edition: str, clause: str = "5.1.1") -> Chunk:
+        return Chunk(
+            chunk_id=name,
+            content=name,
+            score=0.8,
+            file_name=f"{edition}.pdf",
+            display_citation=name,
+            content_type=ContentType.TEXT,
+            metadata={"knowledge_edition_id": edition, "clause_id": clause},
+        )
+
+    @pytest.fixture
+    def stored(self, loop_harness):
+        retriever = _FakeRetriever({"Fluchtweg GK4": [self._hit("notes", self.NOTES)]})
+        retriever.fetch = AsyncMock(return_value=[self._hit("rule", self.RULE)])
+        loop_harness(retriever, None)
+        uses = (
+            EditionUse(work_id="work:rl2", edition_id=self.RULE, role="binding", via="territory"),
+            EditionUse(
+                work_id="work:rl2-notes",
+                edition_id=self.NOTES,
+                role="interpretation",
+                via="none",
+                related_edition_id=self.RULE,
+            ),
+        )
+        set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses, retrieval_countries=frozenset({"AT"})))
+        yield retriever
+        set_turn_knowledge_context(None)
+
+    async def test_a_search_shows_the_rule_before_the_commentary_it_found(self, stored):
+        assert await _search(_config()) == "rule|notes"
+
+    async def test_a_rule_past_its_documents_share_still_stands_before_its_commentary(self, stored):
+        rule, notes = self._hit("rule", self.RULE), self._hit("notes", self.NOTES)
+        stored.answers["Fluchtweg GK4"] = [self._hit("other rule", self.RULE, "7.1"), notes, rule]
+        capped = _config().model_copy(update={"top_k": 2, "max_chunks_per_document": 1})
+        assert await _search(capped) == "other rule|rule|notes"
+
+    async def test_an_asked_limit_counts_the_rule_and_drops_the_last_passage_for_it(self, stored):
+        stored.answers["Fluchtweg GK4"] = [self._hit("notes", self.NOTES), self._hit("other rule", self.RULE, "7.1")]
+        assert await _search(_config()) == "rule|notes|other rule"
+        assert await _search(_config(), limit=2) == "rule|notes"
+
+    async def test_a_search_grouped_by_document_shows_one_hit_of_each(self, stored):
+        await _search(_config(), group_by="document")
+        stored.fetch.assert_not_awaited()
+
+    async def test_a_search_narrowed_to_a_kind_of_document_stays_inside_it(self, stored):
+        assert await _search(_config(), document_type="permit") == "notes"
+        stored.fetch.assert_not_awaited()
+
+
 class TestTheCoverageSignal:
     WIDEN = '{"sufficient": false, "queries": ["Gehweglänge Gebäudeklasse 4"]}'
 
@@ -381,6 +443,23 @@ class TestTheCoverageSignal:
         assert gap.startswith("GAP[none of the 8 shown passages") and "even after reformulating the search" in gap
         assert len(rest.split("|")) == 8
         assert decider.calls[-1] == {"count": 8, "questions": {"answers", "fits"}}
+
+    @pytest.mark.parametrize(("answered", "with_text"), [(0.2, 0), (0.8, 2)])
+    async def test_an_unanswered_pool_prints_places_and_no_text_though_some_was_asked(
+        self, loop_harness, monkeypatch, answered, with_text
+    ):
+        decider = _Decider(0.1, answered)
+        monkeypatch.setattr(decisions_module, "_client", lambda: decider)
+        real = results_module.format_results
+        said = [_chunk(f"Passage {number} says one whole sentence.", f"c{number}") for number in range(8)]
+        loop_harness(_FakeRetriever({"Fluchtweg GK4": said}), _FakeLLM(self.WIDEN))
+        monkeypatch.setattr(results_module, "format_results", real)
+
+        with printing_excerpts(2):
+            out = await _search(_config(requery_llm="judge", requery_decider="jev"))
+
+        assert len(passages(out)) == 8 and out.count("says one whole sentence.") == with_text
+        assert ("Coverage: insufficient" in out) is (with_text == 0)
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
@@ -458,7 +537,7 @@ class TestTheCoverageGate:
         rendered = format_results(result, "q", coverage_gap="kein Beleg")
         assert rendered.startswith(
             "1 passage in 1 document; none of the judged ones answers the question.\n"
-            "Coverage: insufficient — kein Beleg. No passage here states what was asked"
+            "Coverage: insufficient — kein Beleg. Open a place listed here that fits"
         )
         assert format_results(result, "q").startswith(
             f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "

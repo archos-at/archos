@@ -10,6 +10,7 @@ export interface OpenModel {
   projectId: string | null
   office: CadOffice
   inside: boolean
+  stillLooking: boolean
   /** This project's model, while it is open and answers. */
   model: CadModelView | null
   notice: Notice | null
@@ -50,6 +51,7 @@ export function OpenModelProvider({
       projectId,
       office,
       inside: host.inside,
+      stillLooking: station.kind === 'loading',
       model: here && data && troubleOf(data, here) === null ? here : null,
       notice: noticeOf(station, data, {
         projectId,

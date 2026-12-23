@@ -556,8 +556,9 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Get a document’s thumbnail link',
     description:
-      'A time-limited URL of the document’s first-page thumbnail image, `{ url }`, with `url: null` when it has none (not drawn ' +
-      'yet, or the file is held by the upload screening). The link expires; no bytes are sent here.',
+      'A time-limited URL of the document’s thumbnail image, `{ url }`: its first page, or for an IFC model its building. ' +
+      '`url: null` when it has none (the file is held by the upload screening, or cannot be drawn), with `pending: true` while ' +
+      'it is still being drawn. The link expires; no bytes are sent here.',
     method: 'GET',
     path: '/api/documents/[id]/thumbnail',
     params: documentParams,

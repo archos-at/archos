@@ -13,6 +13,7 @@ from typing import Any
 from agent.common.action_outcome import ActionOutcome
 
 from .matches import MAX_MATCH_CHUNKS
+from .matches import MAX_MATCH_PASSAGES
 from .matches import group_matches
 from .matches import label_namesakes
 from .matches import pick_passages
@@ -128,6 +129,7 @@ async def exact_search(
     regex_mode: bool = False,
     context: int | str | None = None,
     stemmed: bool = False,
+    limit: int | None = None,
     shelf: str | None = None,
     outcome: ActionOutcome | None = None,
 ) -> str:
@@ -158,8 +160,6 @@ async def exact_search(
 
     base = resolve_base_collection(search_config)
     scopes = shelf_scopes(entries, await _searched_documents(search_config, entries, narrowed, folder))
-    outcome = outcome if outcome is not None else ActionOutcome()
-    _note_searched(outcome, scopes)
     filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_keys)
     return await _search(
         retriever,
@@ -171,14 +171,16 @@ async def exact_search(
         regex_mode=regex_mode,
         context=context_lines,
         stemmed=stemmed and not regex_mode,
+        limit=limit,
         scopes=scopes,
-        outcome=outcome,
+        outcome=_with_searched(outcome or ActionOutcome(), scopes),
     )
 
 
-def _note_searched(outcome: ActionOutcome, scopes: Sequence[ShelfScope]) -> None:
+def _with_searched(outcome: ActionOutcome, scopes: Sequence[ShelfScope]) -> ActionOutcome:
     counted = [scope.documents for scope in scopes if scope.documents is not None]
     outcome.searched = sum(counted) if counted else None
+    return outcome
 
 
 def _filters_by_collection(
@@ -363,6 +365,7 @@ async def _search(
     regex_mode: bool = False,
     context: int | None = None,
     stemmed: bool = False,
+    limit: int | None = None,
     scopes: Sequence[ShelfScope] = (),
     outcome: ActionOutcome | None = None,
 ) -> str:
@@ -403,6 +406,7 @@ async def _search(
         regex_mode=regex_mode,
         context=context,
         stemmed=stemmed,
+        limit=limit,
         scopes=scopes,
         timeout=timeout,
     )
@@ -420,6 +424,7 @@ async def _matched(
     regex_mode: bool,
     context: int | None,
     stemmed: bool,
+    limit: int | None,
     scopes: Sequence[ShelfScope],
     timeout: Any,
 ) -> str:
@@ -429,7 +434,7 @@ async def _matched(
 
     note_collections_read(group.collection for group in groups)
     await asyncio.to_thread(label_namesakes, groups)
-    passages = pick_passages(groups)
+    passages = pick_passages(groups, limit or MAX_MATCH_PASSAGES)
     query = " | ".join(phrases)
     candidates = await _candidate_counts(retriever, read.capped, pattern, filters_by_collection, regex_mode=regex_mode)
     trailer = match_table(

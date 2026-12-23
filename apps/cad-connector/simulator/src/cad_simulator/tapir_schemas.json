@@ -1,6 +1,6 @@
 {
  "source": "https://github.com/ENZYME-APD/tapir-archicad-automation, MIT License, Copyright (c) 2024 Enzyme APD",
- "tapirVersion": "3.0.0",
+ "tapirVersion": "3.1.0",
  "commands": {
   "ActivateLayerCombination": {
    "since": 25,
@@ -681,6 +681,61 @@
     "additionalProperties": false,
     "required": [
      "elements"
+    ]
+   }
+  },
+  "CreateHotlinkNodes": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "hotlinkNodes": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "sourceLocation": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "storyRangeType": {
+         "type": "string",
+         "enum": [
+          "AllStories",
+          "SingleStory"
+         ]
+        },
+        "refFloorIndex": {
+         "type": "integer"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "sourceLocation"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "hotlinkNodes"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "hotlinkNodes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/HotlinkNodeCreatedOrError"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "hotlinkNodes"
     ]
    }
   },
@@ -2514,6 +2569,30 @@
     ]
    }
   },
+  "GetHotlinks": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "sourceLocation": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "hotlinks": {
+      "$ref": "#/Hotlinks"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "hotlinks"
+    ]
+   }
+  },
   "GetIFCAttributesOfElements": {
    "since": 25,
    "input": {
@@ -2751,6 +2830,53 @@
     ]
    }
   },
+  "GetLibraryPartDetails": {
+   "since": 28,
+   "input": {
+    "type": "object",
+    "properties": {
+     "libraryParts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/LibraryPartNameOrIndex"
+      }
+     },
+     "subTypeOf": {
+      "type": "string"
+     },
+     "includeScripts": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "libraryParts"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "libraryParts": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "oneOf": [
+        {
+         "$ref": "#/LibraryPartDetails"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "libraryParts"
+    ]
+   }
+  },
   "GetModelSummary": {
    "since": 25,
    "input": {
@@ -2967,6 +3093,50 @@
     "required": [
      "isUntitled",
      "isTeamwork"
+    ]
+   }
+  },
+  "GetPublisherSets": {
+   "since": 25,
+   "input": null,
+   "output": {
+    "type": "object",
+    "properties": {
+     "publisherSets": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "rootNavigatorItemId": {
+         "$ref": "#/NavigatorItemId"
+        },
+        "path": {
+         "type": "string"
+        },
+        "twFileServerPath": {
+         "type": "string"
+        },
+        "host": {
+         "type": "string"
+        },
+        "dirName": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "name",
+        "rootNavigatorItemId"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "publisherSets"
     ]
    }
   },
@@ -3275,6 +3445,63 @@
    },
    "output": {
     "$ref": "#/ExecutionResult"
+   }
+  },
+  "ImportFavorites": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "format": {
+      "$ref": "#/FavoriteImportFormat"
+     },
+     "fileNames": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "targetFolder": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "importFolders": {
+      "type": "boolean"
+     },
+     "conflictPolicy": {
+      "$ref": "#/FavoriteImportConflictPolicy"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "success": {
+      "type": "boolean"
+     },
+     "addedFavoriteNames": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "firstConflictName": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "success"
+    ],
+    "additionalProperties": false
    }
   },
   "ModifyAssociativeDimensions": {
@@ -4484,6 +4711,87 @@
     ]
    }
   },
+  "PhotoRender": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "imageFilePath": {
+      "type": "string"
+     },
+     "overwrite": {
+      "type": "boolean"
+     },
+     "format": {
+      "$ref": "#/ImageFormat"
+     },
+     "sceneName": {
+      "type": "string"
+     },
+     "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+     },
+     "resolution": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32767
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "imageFilePath"
+    ]
+   },
+   "output": {
+    "$ref": "#/ExecutionResult"
+   }
+  },
+  "PublishPublisherSet": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "publisherSetName": {
+      "type": "string",
+      "minLength": 1
+     },
+     "outputPath": {
+      "type": "string",
+      "minLength": 1
+     },
+     "selectedNavigatorItemIds": {
+      "$ref": "#/NavigatorItemIds"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "publisherSetName"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "outputFolder": {
+      "type": "string"
+     },
+     "writtenFiles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   }
+  },
   "RebuildView": {
    "since": 25,
    "input": {
@@ -4854,6 +5162,36 @@
     ]
    }
   },
+  "SetLibraryPartScripts": {
+   "since": 28,
+   "input": {
+    "type": "object",
+    "properties": {
+     "libraryParts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/LibraryPartScriptsUpdate"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "libraryParts"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "executionResults": {
+      "$ref": "#/ExecutionResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
+   }
+  },
   "SetProjectInfoField": {
    "since": 25,
    "input": {
@@ -4951,6 +5289,36 @@
    },
    "output": {
     "$ref": "#/ExecutionResult"
+   }
+  },
+  "UpdateHotlinks": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "hotlinkNodes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/HotlinkNodeReference"
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "hotlinkNodes"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "executionResults": {
+      "$ref": "#/HotlinkNodeChangeResults"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "executionResults"
+    ]
    }
   },
   "UpdateZones": {
@@ -10340,6 +10708,25 @@
     "error"
    ]
   },
+  "FavoriteImportConflictPolicy": {
+   "type": "string",
+   "enum": [
+    "Error",
+    "Skip",
+    "Overwrite",
+    "Append",
+    "OverwriteExisting",
+    "RenameNew"
+   ]
+  },
+  "FavoriteImportFormat": {
+   "type": "string",
+   "enum": [
+    "prefs",
+    "xml",
+    "legacyPRF"
+   ]
+  },
   "Favorites": {
    "type": "array",
    "items": {
@@ -10734,6 +11121,33 @@
     "$ref": "#/Hole3D"
    }
   },
+  "Hotlink": {
+   "type": "object",
+   "properties": {
+    "location": {
+     "type": "string"
+    },
+    "hotlinkNodeId": {
+     "$ref": "#/HotlinkNodeId"
+    },
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/HotlinkType"
+    },
+    "instances": {
+     "$ref": "#/Elements"
+    },
+    "children": {
+     "$ref": "#/Hotlinks"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "location"
+   ]
+  },
   "HotlinkDetails": {
    "type": "object",
    "properties": {
@@ -10783,6 +11197,69 @@
     "mirrored"
    ]
   },
+  "HotlinkNodeChangeResults": {
+   "type": "array",
+   "items": {
+    "$ref": "#/HotlinkNodeChangedOrFailed"
+   }
+  },
+  "HotlinkNodeChanged": {
+   "type": "object",
+   "properties": {
+    "success": {
+     "type": "boolean",
+     "enum": [
+      true
+     ]
+    },
+    "hotlinkNodeId": {
+     "$ref": "#/HotlinkNodeId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "success",
+    "hotlinkNodeId"
+   ]
+  },
+  "HotlinkNodeChangedOrFailed": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/HotlinkNodeChanged"
+    },
+    {
+     "$ref": "#/FailedExecutionResult"
+    }
+   ]
+  },
+  "HotlinkNodeCreated": {
+   "type": "object",
+   "properties": {
+    "hotlinkNodeId": {
+     "$ref": "#/HotlinkNodeId"
+    },
+    "existing": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "hotlinkNodeId",
+    "existing"
+   ]
+  },
+  "HotlinkNodeCreatedOrError": {
+   "type": "object",
+   "oneOf": [
+    {
+     "$ref": "#/HotlinkNodeCreated"
+    },
+    {
+     "$ref": "#/ErrorItem"
+    }
+   ]
+  },
   "HotlinkNodeId": {
    "type": "object",
    "properties": {
@@ -10795,12 +11272,30 @@
     "guid"
    ]
   },
+  "HotlinkNodeReference": {
+   "type": "object",
+   "properties": {
+    "hotlinkNodeId": {
+     "$ref": "#/HotlinkNodeId"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "hotlinkNodeId"
+   ]
+  },
   "HotlinkType": {
    "type": "string",
    "enum": [
     "Module",
     "XRef"
    ]
+  },
+  "Hotlinks": {
+   "type": "array",
+   "items": {
+    "$ref": "#/Hotlink"
+   }
   },
   "HotspotSettings": {
    "type": "object",
@@ -11587,6 +12082,272 @@
    "additionalProperties": false,
    "required": [
     "guid"
+   ]
+  },
+  "LibraryPartDetails": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "index": {
+     "type": "integer"
+    },
+    "libraryTreePath": {
+     "type": "object",
+     "properties": {
+      "parts": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "lastPart": {
+       "type": "string"
+      },
+      "isRoot": {
+       "type": "boolean"
+      },
+      "parentParts": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "teamworkId": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "parts",
+      "lastPart",
+      "isRoot"
+     ]
+    },
+    "library": {
+     "$ref": "#/LibraryPartLibraryDetails"
+    },
+    "gsmObject": {
+     "type": "object",
+     "properties": {
+      "guid": {
+       "type": "string"
+      },
+      "isSubType": {
+       "type": "boolean"
+      },
+      "subTypeGuid": {
+       "type": "string"
+      },
+      "isInSubTypeOf": {
+       "type": "boolean"
+      },
+      "isUIDefault": {
+       "type": "boolean"
+      },
+      "license": {
+       "type": "string"
+      },
+      "licenseVersion": {
+       "type": "string"
+      },
+      "contents": {
+       "type": "object",
+       "properties": {
+        "interfaceScript": {
+         "type": "boolean"
+        },
+        "forwardMigrationScript": {
+         "type": "boolean"
+        },
+        "backwardMigrationScript": {
+         "type": "boolean"
+        },
+        "2dVectorImage": {
+         "type": "boolean"
+        },
+        "previewPicture": {
+         "type": "boolean"
+        },
+        "gdlPictures": {
+         "type": "boolean"
+        },
+        "darkPreviewPicture": {
+         "type": "boolean"
+        },
+        "darkGdlPictures": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false,
+       "required": [
+        "interfaceScript",
+        "forwardMigrationScript",
+        "backwardMigrationScript",
+        "2dVectorImage",
+        "previewPicture",
+        "gdlPictures"
+       ]
+      },
+      "scripts": {
+       "$ref": "#/LibraryPartObjectScriptAvailability"
+      }
+     },
+     "additionalProperties": false,
+     "required": [
+      "contents"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "LibraryPartLibraryDetails": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "localizedName": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "isServer": {
+     "type": "boolean"
+    },
+    "twServerPath": {
+     "type": "string"
+    },
+    "twServerUrl": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "LibraryPartNameOrIndex": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "index": {
+     "type": "integer"
+    },
+    "password": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "name"
+     ]
+    },
+    {
+     "required": [
+      "index"
+     ]
+    }
+   ]
+  },
+  "LibraryPartObjectScriptAvailability": {
+   "type": "object",
+   "properties": {
+    "interface": {
+     "type": "string"
+    },
+    "forwardMigration": {
+     "type": "string"
+    },
+    "backwardMigration": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "LibraryPartScriptType": {
+   "type": "string",
+   "enum": [
+    "master",
+    "parameter",
+    "2d",
+    "3d",
+    "properties",
+    "interface",
+    "forwardMigration",
+    "backwardMigration"
+   ]
+  },
+  "LibraryPartScripts": {
+   "type": "object",
+   "properties": {
+    "master": {
+     "type": "string"
+    },
+    "parameter": {
+     "type": "string"
+    },
+    "2d": {
+     "type": "string"
+    },
+    "3d": {
+     "type": "string"
+    },
+    "properties": {
+     "type": "string"
+    },
+    "interface": {
+     "type": "string"
+    },
+    "forwardMigration": {
+     "type": "string"
+    },
+    "backwardMigration": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "minProperties": 1
+  },
+  "LibraryPartScriptsUpdate": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "scripts": {
+     "$ref": "#/LibraryPartScripts"
+    },
+    "deleteScripts": {
+     "type": "array",
+     "items": {
+      "$ref": "#/LibraryPartScriptType"
+     },
+     "minItems": 1,
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name"
+   ],
+   "anyOf": [
+    {
+     "required": [
+      "scripts"
+     ]
+    },
+    {
+     "required": [
+      "deleteScripts"
+     ]
+    }
    ]
   },
   "LineArrowhead": {

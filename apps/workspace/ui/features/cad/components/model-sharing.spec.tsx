@@ -23,6 +23,7 @@ const model: CadModelView = {
   cadVersion: '28',
   warning: null,
   selection: null,
+  highlighted: false,
   linkedProjectId: null,
   linkedProjectName: null,
   linkedModelId: null,

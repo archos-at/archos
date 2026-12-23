@@ -23,6 +23,7 @@ import { inputRefusal, notRun, routingRefusal } from './input-refusal'
 import { versionConflict } from './version-conflict'
 import { changedOnFailure, nextStepAfter } from './after-refusal'
 import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
+import { READ_REFUSALS } from './conversation-audience'
 import { backendInputRefusal } from './backend-input'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
@@ -418,6 +419,7 @@ export async function executeOperation(
     const gate = readGateFor(ctx.principal)
     const agentWrite = ctx.principal.credential === 'turn' && !annotationsOf(op).readOnlyHint
     const refused = agentWrite ? await directWriteRefusal(ctx.principal, op, input) : await gate.beforeRead(op, input)
+    if (refused === READ_REFUSALS.unknown) validateOperationInput(op, input)
     if (refused) {
       record(403, 'FORBIDDEN')
       return { refusal: problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }

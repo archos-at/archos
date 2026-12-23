@@ -48,7 +48,7 @@ def emit(search: Any, merged: Any, coverage: Any) -> None:
             retrieval_query=search.retrieval_query,
             collections=search.targets,
             candidate_k=search.candidate_k,
-            top_k=search.top_k,
+            top_k=search.answer_k,
             reranked=search.engine.reranks,
             dropped_by_floor=search.dropped_by_floor,
             requery_queries=search.requery_queries,

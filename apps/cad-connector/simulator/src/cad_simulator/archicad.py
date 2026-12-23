@@ -103,6 +103,7 @@ class Archicad:
     project_info: dict[str, str] = field(default_factory=dict)
     view_folders: dict[str, str] = field(default_factory=dict)
     layer_combination: str | None = None
+    office_files: Any = None
     undo_steps: list[UndoStep] = field(default_factory=list)
     undone: list[tuple[UndoStep, dict[str, Element]]] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
@@ -151,7 +152,8 @@ class Archicad:
     def undo(self) -> UndoStep:
         step = self.undo_steps.pop()
         self.undone.append((step, self.elements))
-        self.elements = step.before
+        given_back = [guid for guid, one in step.before.items() if self.elements.get(guid) != one]
+        self.elements, self.selection = step.before, tuple(given_back)
         return step
 
     def redo(self) -> UndoStep:

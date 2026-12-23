@@ -45,6 +45,18 @@ export interface CadSharedModelView {
   fileShowsNewest: boolean
 }
 
+export interface FiledModel {
+  name: string
+  documentId: string
+  at: string
+  by: string | null
+}
+
+export const newestFiled = (models: readonly CadSharedModelView[]): FiledModel | null =>
+  models
+    .flatMap(({ name, documentId, newest }) => (documentId && newest ? [{ name, documentId, at: newest.at, by: newest.by }] : []))
+    .sort((one, other) => other.at.localeCompare(one.at))[0] ?? null
+
 export interface CadStateView {
   id: string
   versionId: string | null

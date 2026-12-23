@@ -40,7 +40,7 @@ const draw = (scene: CadScene, children: ReactNode, client: CadClient = fakeCadC
     </AppConfigProvider>
   )
 
-const ROLLOUT = 'Für das ganze Büro: Anleitung für Ihre IT'
+const ROLLOUT = 'Für das ganze Büro einrichten'
 const onProject = vi.fn()
 const page = (name: SceneName, client?: CadClient) => {
   const scene = sceneNamed(name)
@@ -96,16 +96,12 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.queryByTestId('cad-setup-copies')).toBeNull()
   })
 
-  it('says the same to a person and to the office’s IT about Archicad being open and about the rights', async () => {
+  it('says what happens while Archicad is open, and who helps with the rights', async () => {
     page('browser-admin')
     await download()
     expect(screen.getByText('Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.')).toBeTruthy()
     fireEvent.click(await download())
     expect(screen.getByText(/Verlangt es ein Kennwort, das Sie nicht haben, hilft Ihre IT/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: ROLLOUT }))
-    const text = (await screen.findByTestId('cad-rollout-text')).textContent
-    expect(text).toContain('Wer die Datei selbst öffnet, wird gebeten, Archicad zu schließen.')
-    expect(text).toContain('Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet.')
   })
 
   it('answers the press: where the file is, what it looks like, and that the first step is now', async () => {
@@ -121,6 +117,18 @@ describe('the page that leads into the CAD program', () => {
     noDownload()
     expect(screen.getByRole('link', { name: /Noch einmal laden/ }).getAttribute('href')).toBe('/api/cad/installer/windows')
     expect(screen.getByText(/geht es hier weiter/)).toBeTruthy()
+  })
+
+  it('remembers that the file was taken when the page looks for the connection again', async () => {
+    const { connection } = SCENES['browser-new']
+    const look = vi.fn(() => Promise.resolve(structuredClone(connection)))
+    page('browser-new', { ...fakeCadClient(SCENES['browser-new']), live: true, connection: look })
+    fireEvent.click(await download())
+    const looked = look.mock.calls.length
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(look.mock.calls.length).toBeGreaterThan(looked)
+    expect(screen.getByTestId('cad-file-taken')).toBeTruthy()
+    noDownload()
   })
 
   it('lets a person choose where the browser does not say which computer it is', async () => {
@@ -251,16 +259,13 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
   })
 
-  it('gives the instructions for the office’s IT to the person who manages the office, and to nobody else', async () => {
+  it('leads the person who manages the office to the instructions for its IT, and nobody else', async () => {
     page('browser-new')
     await download()
-    expect(screen.queryByRole('button', { name: ROLLOUT })).toBeNull()
+    expect(screen.queryByRole('link', { name: ROLLOUT })).toBeNull()
     cleanup()
     page('browser-admin')
-    fireEvent.click(await screen.findByRole('button', { name: ROLLOUT }))
-    const text = await screen.findByTestId('cad-rollout-text')
-    expect(text.textContent).toContain(`workspace-panel-setup-1.0.0.exe /VERYSILENT /WORKSPACE=${window.location.origin}`)
-    expect(text.textContent).toContain('sudo installer -pkg workspace-panel-setup-1.0.0.pkg -target /')
+    expect((await screen.findByRole('link', { name: ROLLOUT })).getAttribute('href')).toBe('/app/organization#cad-rollout')
   })
 
   it('waits for the bridge when the program opened it, instead of offering the file inside the program', async () => {

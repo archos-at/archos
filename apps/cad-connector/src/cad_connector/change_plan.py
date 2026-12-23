@@ -20,11 +20,13 @@ from cad_connector.instances import Instance
 from cad_connector.new_attributes import OVERWRITES, Made, NewAttributes
 from cad_connector.property_catalogue import Property
 from cad_connector.property_states import PropertyState, read_states, with_calculated
+from cad_connector.seen_previews import TOUCHES
 from cad_connector.shown_fields import refuse_unknown_attributes
 from cad_connector.step_references import at_path, with_references
 from cad_connector.step_schema import REFERENCE, holds_reference, params_of, params_problem
+from cad_connector.step_touches import settled, touches_of
 from cad_connector.typed_thickness import refuse_typed_thickness
-from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, ValueStatus
+from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, Touched, ValueStatus
 
 SET_PROPERTIES = "SetPropertyValuesOfElements"
 DRY_RUN, DATABASE = "dryRun", "databaseId"
@@ -99,10 +101,17 @@ class PlannedStep:
     runs_dry: bool = False
     bare: bool = False
     replaces: frozenset[str] = frozenset()
+    touches: tuple[Touched, ...] = ()
+    is_one_thing: bool = False
 
     @property
     def as_dry_run(self) -> dict:
         return {**self.params, DRY_RUN: True}
+
+    @property
+    def as_compared(self) -> dict:
+        reached = {TOUCHES: [one.model_dump() for one in self.touches]} if self.touches else {}
+        return {"command": self.title, "parameters": self.params} | reached
 
     @property
     def said(self) -> str:
@@ -110,6 +119,8 @@ class PlannedStep:
 
     @cached_property
     def items(self) -> list[dict]:
+        if self.is_one_thing:
+            return []
         lists = [one for one in self.params.values() if isinstance(one, list)]
         return next((one for one in lists if one and all(isinstance(item, dict) for item in one)), [])
 
@@ -194,7 +205,7 @@ class Plan:
         return self.new.made
 
     def commands_to_compare(self) -> list[dict]:
-        text = canonical([{"command": one.title, "parameters": one.params} for one in self.run])
+        text = canonical([one.as_compared for one in self.run])
         for guid, stand_in in self.new.stand_ins.items():
             text = text.replace(guid, stand_in)
         return [*json.loads(text), *({"new": one} for one in self.new.stand_ins.values())]
@@ -255,13 +266,15 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         number,
         step.command,
         command.title,
-        with_references(step.params, _made_before(new)),
+        with_references(await settled(instance, command, step.params), _made_before(new)),
         fields=next((lists[name] for name in step.params if name in lists), {}),
         note=step.note,
         rehearsed=command.rehearsed and not alone,
-        runs_dry=DRY_RUN in allowed and not finds_rooms(command.title, step.params),
+        runs_dry=DRY_RUN in allowed and not command.touches and not finds_rooms(command.title, step.params),
         bare="params" not in schema.get("properties", {}),
         replaces=await _names_there(instance, command.makes, step),
+        touches=await touches_of(instance, command, step.params, said),
+        is_one_thing=command.touches_one_thing,
     )
     if not planned.rehearsed and not planned.runs_dry and not step.note:
         raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")

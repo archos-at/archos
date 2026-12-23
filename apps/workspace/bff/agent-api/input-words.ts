@@ -5,6 +5,7 @@ import type { Schema } from './input-fields'
 
 const MAX_DESCRIPTION = 240
 const MAX_CHOICES = 24
+const MAX_PATTERN = 100
 
 export function pathWords(path: Path): string {
   return path.map((step, index) => (typeof step === 'number' ? `[${step}]` : index === 0 ? step : `.${step}`)).join('')
@@ -14,12 +15,40 @@ export function flatWords(text: string): string {
   return text.replace(/`(?:params|query|body)\.(?=\w)/g, '`')
 }
 
+interface WrittenForm {
+  readonly words: string
+  readonly fits: string
+  readonly misfits: readonly string[]
+}
+
+const FORMAT_WORDS: Readonly<Record<string, string>> = {
+  uuid: 'an id (a UUID)',
+  date: 'a date (YYYY-MM-DD)',
+  'date-time': 'a time (ISO 8601)',
+  uri: 'a URL',
+  email: 'an e-mail address',
+}
+
+const WRITTEN_FORMS: readonly WrittenForm[] = [
+  { words: 'a date (YYYY-MM-DD)', fits: '2026-12-17', misfits: ['2026-12', '20261217', '2026-12-17T08:00:00Z', 'text'] },
+  { words: 'a month (YYYY-MM)', fits: '2026-12', misfits: ['2026', '2026-12-17', 'text'] },
+]
+
+function writtenForm(pattern: string): string | undefined {
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- a pattern of our own schemas, at most 100 characters, tried only on the short fixed texts above
+  const form = new RegExp(pattern)
+  const accepts = (text: string): boolean => form.test(text)
+  return WRITTEN_FORMS.find(({ fits, misfits }) => accepts(fits) && !misfits.some(accepts))?.words
+}
+
 function textWords(node: JsonSchemaNode): string {
-  if (node.format === 'uuid') return 'an id (a UUID)'
-  if (node.format === 'date') return 'a date (YYYY-MM-DD)'
-  if (node.format === 'date-time') return 'a time (ISO 8601)'
-  if (typeof node.maxLength === 'number') return `text up to ${node.maxLength} characters`
-  return 'text'
+  const format = typeof node.format === 'string' ? FORMAT_WORDS[node.format] : undefined
+  if (format) return format
+  const pattern = typeof node.pattern === 'string' && node.pattern.length <= MAX_PATTERN ? node.pattern : undefined
+  const written = pattern && writtenForm(pattern)
+  if (written) return written
+  const text = typeof node.maxLength === 'number' ? `text up to ${node.maxLength} characters` : 'text'
+  return pattern ? `${text} matching ${pattern}` : text
 }
 
 function numberWords(node: JsonSchemaNode, noun: string): string {

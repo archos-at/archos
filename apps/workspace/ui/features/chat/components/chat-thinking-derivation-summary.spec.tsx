@@ -5,9 +5,12 @@ import { useLayoutStore } from '@/features/layout/store'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import {
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
   foldScene,
+  givenUpCallScene,
   mockupCitations,
   mockupScene,
   retriedCallScene,
@@ -70,6 +73,23 @@ describe('ChatThinking', () => {
         />
       )
       expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+    })
+
+    test('a refused call the agent corrected leaves nothing that failed, a given-up one still warns', () => {
+      const { rerender } = render(
+        <ChatThinking steps={foldScene(correctedCallScene())} isThinking={false} defaultOpen />
+      )
+      expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
+
+      rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+    })
+
+    test('a call just refused shows no failure while the turn works', () => {
+      render(<ChatThinking steps={foldScene(correctingLiveScene())} isThinking defaultOpen />)
+      expect(screen.getAllByTestId('work-row')).toHaveLength(2)
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
     })
 
     test('no warning while the turn works', () => {

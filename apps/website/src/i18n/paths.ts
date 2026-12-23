@@ -9,6 +9,7 @@ export const ROUTES = {
   firms: { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' },
   buildingLaw: { de: '/baurecht/', en: '/en/building-law/' },
   revisions: { de: '/planstaende-vergleichen/', en: '/en/comparing-plan-revisions/' },
+  buildingModel: { de: '/ki-im-bim-modell/', en: '/en/ai-in-the-bim-model/' },
   security: { de: '/datensicherheit/', en: '/en/security/' },
   projectMail: { de: '/e-mail-eingang/', en: '/en/project-mail/' },
   blog: { de: '/blog/', en: '/en/blog/' },
@@ -22,7 +23,7 @@ export const ROUTES = {
 
 export type RouteKey = keyof typeof ROUTES
 
-export const UNLISTED_ROUTES: readonly RouteKey[] = ['firms', 'buildingLaw', 'revisions', 'blogBlocks']
+export const UNLISTED_ROUTES: readonly RouteKey[] = ['blogBlocks']
 
 function trimSlash(path: string): string {
   return path.length > 1 ? path.replace(/\/$/, '') : path

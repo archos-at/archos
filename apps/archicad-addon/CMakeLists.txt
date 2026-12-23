@@ -64,6 +64,7 @@ if (WIN32)
     add_library (platform STATIC
         platform/windows/child_process.cpp
         platform/windows/main_thread.cpp
+        platform/windows/pointer_shape.cpp
         platform/windows/system.cpp
         platform/windows/wide_text.cpp
     )
@@ -76,6 +77,7 @@ else ()
     add_library (platform STATIC
         platform/posix/child_process.cpp
         platform/posix/module_folder.cpp
+        platform/posix/pointer_shape.cpp
         platform/posix/process_group.cpp
         platform/posix/system.cpp
     )

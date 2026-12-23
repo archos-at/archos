@@ -1,11 +1,12 @@
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
+import { guidSet, isTouched } from './change-selection'
 import { standsAsRevert } from './change-repository'
 import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
-import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
+import type { CadChangeRow, CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
@@ -17,6 +18,7 @@ export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   cadVersion: instance.cadVersion,
   warning: instance.warning,
   selection: instance.selection,
+  highlighted: instance.highlighted,
   linkedProjectId: model.linkedProjectId,
   linkedProjectName: model.linkedProjectName,
   linkedModelId: model.linkedModelId,
@@ -53,7 +55,12 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 
 /** An agent reads what the build-ups are made of and what stands out, and leaves the drawings, thousands of points, to the person. */
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
-  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null } : null
+  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null, fields: undefined } : null
+
+function withoutLeftOut({ changes, leftOutRows }: CadChange): CadChangeRow[] {
+  const leftOut = guidSet(leftOutRows.flatMap((row) => row.guid ?? []))
+  return changes.filter((row) => !isTouched(row, leftOut))
+}
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({
   id: change.id,
@@ -61,7 +68,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   cadProjectName: change.cadProjectName,
   title: change.title,
   status: stateOf(change),
-  changes: change.changes,
+  changes: change.status === 'applying' ? withoutLeftOut(change) : change.changes,
   picture: actingReaderIsAgent() ? withoutDrawings(change.picture) : change.picture,
   rehearsed: change.rehearsed,
   unrehearsed: change.unrehearsed,

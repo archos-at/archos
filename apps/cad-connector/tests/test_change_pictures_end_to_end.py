@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import replace
 
 import pytest
@@ -151,6 +152,25 @@ def test_what_moves_is_drawn_where_it_goes_and_where_it_stood(open_office):
     assert (drawn["left"]["points"][0], drawn["left"]["guid"]) == ([0.0, 0.0], None)
     assert (drawn["changed"]["points"][0], drawn["changed"]["height"]) == ([0.3, 0.0], drawn["left"]["height"])
     assert [one["leftBy"] for one in found["plan"]["shapes"] if one["role"] == "left"] == [wall.guid]
+
+
+def test_the_doors_and_windows_of_a_wall_that_moves_go_along(open_office):
+    openings = [*of_kind(open_office, "Door"), *of_kind(open_office, "Window")]
+    door = next(one for one in openings if one.guid == FIRST_DOOR)
+    wall = open_office.archicad.elements[door.details["ownerElementId"]["guid"]]
+    found = open_office.workspace.result("rehearse", change(steps=(moving(wall.guid, 0.3),)))["carried"]
+    own = [one for one in openings if one.details["ownerElementId"]["guid"] == wall.guid]
+    assert {one["type"]: one["count"] for one in found} == Counter(one.kind for one in own)
+    assert "carried" not in open_office.workspace.result("rehearse", rebuilt(wall))
+
+
+def test_a_preview_calls_its_fields_as_archicad_does_and_tells_what_they_measure(open_office):
+    opens, state = "Türen/Öffnungswinkel", "Category_RenovationStatus"
+    found = open_office.workspace.result("rehearse", change(setting(45, opens), setting("Bestand", state)))
+    assert found["fields"] == {
+        opens: {"name": opens, "measure": "angle"},
+        state: {"name": "Umbaustatus", "measure": None},
+    }
 
 
 def test_a_new_wall_is_drawn_as_thick_as_its_build_and_up_to_the_story_it_is_linked_to(open_office):

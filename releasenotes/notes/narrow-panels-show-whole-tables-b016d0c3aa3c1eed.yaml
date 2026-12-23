@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    On a phone and in other narrow windows, "Als Aufgabe" in a list of measures is no longer cut off, and tables with a
+    few short columns fit without sideways scrolling.

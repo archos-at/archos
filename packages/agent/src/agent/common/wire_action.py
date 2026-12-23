@@ -7,7 +7,8 @@ from pydantic import Field
 
 from agent.common.wire_model import WireModel
 
-ActionFailure = Literal["unavailable", "unreachable", "busy", "unclear", "not_open", "not_answering"]
+ActionFailure = Literal["unavailable", "unreachable", "busy", "unclear", "misfit", "not_open", "not_answering"]
+OPERATION_MAX_CHARS = 100
 ActionVerb = Literal["search", "list", "read", "look", "lookup", "law", "web", "model", "workspace", "measure"]
 
 

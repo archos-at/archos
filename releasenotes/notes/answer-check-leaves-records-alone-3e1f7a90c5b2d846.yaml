@@ -1,7 +1,0 @@
----
-# area: answers
-# date: 2026-12-23
-fixes:
-  - >
-    The check under an answer no longer warns about what the answer tells of your workspace or your open Archicad
-    model. It keeps checking quotations and statements of law.

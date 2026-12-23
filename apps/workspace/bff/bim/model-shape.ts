@@ -222,4 +222,9 @@ export function partOf(file: Uint8Array, number: number): Uint8Array | null {
   return file.subarray(from, from + view.getUint32(4 + (number - 1) * 4, true))
 }
 
+export function partsOf(file: Uint8Array): Uint8Array[] {
+  const count = new DataView(file.buffer, file.byteOffset, file.byteLength).getUint32(0, true)
+  return Array.from({ length: count }, (_, index) => partOf(file, index + 1)!)
+}
+
 export const unpacked = (part: Uint8Array): Uint8Array => gunzipSync(part)

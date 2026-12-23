@@ -35,6 +35,10 @@ def params_of(schema: Mapping) -> Mapping:
 def withholding(schema: dict, fields: Mapping[str, Mapping[str, str]]) -> dict:
     kinds = dict(schema.get("$defs", {}))
     for kind, reasons in fields.items():
+        if choices := kinds[kind].get("enum"):
+            left = [one for one in choices if one not in reasons]
+            kinds[kind] = kinds[kind] | {"enum": left, "description": " ".join(dict.fromkeys(reasons.values()))}
+            continue
         never = {name: {"not": {}, "description": reason} for name, reason in reasons.items()}
         kinds[kind] = kinds[kind] | {"properties": kinds[kind]["properties"] | never}
     return schema | {"$defs": kinds} if fields else schema
@@ -54,10 +58,13 @@ def _problems(schema: Mapping, value: Any, path: str, definitions: Mapping) -> I
         yield f"{_at(path)}: {schema['description'].rstrip('.')}"
         return
     if is_reference(value):
+        if _has_choices(schema, definitions):
+            yield f"{_at(path)} must be written out, not taken from a step"
         return
     if choices := schema.get("anyOf") or schema.get("oneOf"):
         yield from _choice_problems(choices, value, path, definitions)
-        return
+        if "properties" not in schema:
+            return
     kind = schema.get("type")
     if kind in WORDS and not _is_a(kind, value):
         yield f"{_at(path)} must be {WORDS[kind]}"
@@ -77,6 +84,10 @@ def _problems(schema: Mapping, value: Any, path: str, definitions: Mapping) -> I
             yield f"{_at(path)} must be a GUID"
     elif isinstance(value, int | float) and not isinstance(value, bool):
         yield from _bound_problems(schema, value, path)
+
+
+def _has_choices(schema: Mapping, definitions: Mapping) -> bool:
+    return any("enum" in resolved(one, definitions) for one in (schema, *schema.get("anyOf", ())))
 
 
 def _choice_problems(choices: list, value: Any, path: str, definitions: Mapping) -> Iterator[str]:

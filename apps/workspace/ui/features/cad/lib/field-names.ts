@@ -17,6 +17,10 @@ const SAME_AS: Readonly<Record<string, FieldWord>> = {
   General_Area: 'area',
   General_NetVolume: 'volume',
   Wall_OutsideLength: 'length',
+  WindowDoor_SillHeightFromAnchor: 'sillHeight',
+  WindowDoor_HeadHeightFromAnchor: 'headHeight',
+  begCoordinate: 'endpoint',
+  endCoordinate: 'endpoint',
   begThickness: 'thickness',
   endThickness: 'thickness',
   floorIndex: 'story',
@@ -85,13 +89,15 @@ const ABOUT: readonly (readonly [RegExp, FieldWord])[] = [
 ]
 
 const LENGTHS: ReadonlySet<string> = new Set<FieldWord>([
-  'General_Thickness', 'thickness', 'length', 'width', 'height', 'depth', 'sillHeight', 'revealDepthFromSide',
-  'topOffset', 'bottomOffset', 'level', 'floorThickness', 'place',
+  'General_Thickness', 'thickness', 'length', 'width', 'height', 'depth', 'sillHeight', 'headHeight', 'revealDepthFromSide',
+  'topOffset', 'bottomOffset', 'level', 'floorThickness', 'place', 'endpoint',
 ])
 const ANGLES: ReadonlySet<string> = new Set<FieldWord>(['rotation', 'angle', 'slant'])
 const SURFACES: ReadonlySet<string> = new Set<FieldWord>([
   'surface', 'referenceMaterial', 'oppositeMaterial', 'sideMaterial', 'topMaterial', 'bottomMaterial', 'ownSurface',
 ])
+
+const PLACES: ReadonlySet<string> = new Set<FieldWord>(['place', 'endpoint'])
 
 const OVERRIDES = /\.overridden$/
 const PART_OF_A_FIELD = /\.(x|y|z|penIndex|attributeId)$/
@@ -101,9 +107,13 @@ const FOR_A_PROGRAM = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)*$|^[A-Z][A-Za-z]+_\w+$
 export const isFlagBeside = (name: string): boolean => OVERRIDES.test(name)
 export const fieldBehindFlag = (name: string): string => name.replace(OVERRIDES, '')
 
+const exactWordOf = (name: string, known: ReadonlySet<string>): FieldWord | null => (known.has(name) ? (name as FieldWord) : (SAME_AS[name] ?? null))
+
+export const isGuessed = (name: string, known: ReadonlySet<string>): boolean => !isFlagBeside(name) && exactWordOf(name, known) === null
+
 /** The word for a field of the CAD program; null for a property the office named itself, which is said as written. */
 export function fieldWordOf(name: string, known: ReadonlySet<string>): FieldWord | null {
-  const exact = (one: string): FieldWord | null => (known.has(one) ? (one as FieldWord) : (SAME_AS[one] ?? null))
+  const exact = (one: string): FieldWord | null => exactWordOf(one, known)
   if (isFlagBeside(name)) return SURFACES.has(fieldWordOf(fieldBehindFlag(name), known) ?? '') ? 'ownSurface' : 'ownPen'
   const whole = exact(name)
   if (whole) return whole
@@ -120,4 +130,5 @@ export function measureOf(word: FieldWord | null): Measure | null {
   return word === 'area' || word === 'volume' ? word : null
 }
 
+export const isPlace = (word: FieldWord | null): boolean => word !== null && PLACES.has(word)
 export const isSurface = (word: FieldWord | null): boolean => word !== null && SURFACES.has(word)

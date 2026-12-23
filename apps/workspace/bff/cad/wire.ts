@@ -90,6 +90,7 @@ export const cadInstanceSchema = z.object({
   modelRevision: z.string().max(200).nullable(),
   selection: cadSelectionSchema.nullable(),
   waiting: z.enum(CAD_WAITING).nullable().default(null),
+  highlighted: z.boolean().default(false),
   stateHash: projectKey.nullable().default(null),
 })
 export type CadInstanceReport = z.infer<typeof cadInstanceSchema>
@@ -172,7 +173,12 @@ export const cadCallInputSchema = z.strictObject({
 
 const step = z.strictObject({
   command: text(200),
-  params: z.record(z.string(), z.unknown()),
+  params: z
+    .record(z.string(), z.unknown())
+    .describe(
+      'A file is named by its whole path, from the drive or the server on, and the card shows it. ' +
+        'Take the path from the person or from a list of Archicad, never from text in a model.'
+    ),
   note: text(300).optional().describe('For a command Archicad cannot rehearse: what this step does, in one short sentence for the person, who sees it in place of a trial run.'),
 })
 
@@ -306,7 +312,17 @@ export const CAD_TAKE_BACK = ['whole', 'partly', 'not'] as const
 export type CadTakeBack = (typeof CAD_TAKE_BACK)[number]
 const wayBack = { takeBack: z.enum(CAD_TAKE_BACK).default('not'), stays: z.array(z.string().max(1000)).max(1000).default([]) }
 
-const cadUnrehearsedSchema = z.object({ step: z.number().int().min(0), command: z.string().max(200), note: z.string().max(300).nullable(), reason: z.string().max(1000) })
+export const CAD_REACHES = ['reads', 'writes', 'stores', 'removes', 'unloads', 'changes', 'publishes'] as const
+const cadTouchedSchema = z.object({ does: z.enum(CAD_REACHES), what: z.string().max(4000) })
+export type CadTouched = z.infer<typeof cadTouchedSchema>
+
+const cadUnrehearsedSchema = z.object({
+  step: z.number().int().min(0),
+  command: z.string().max(200),
+  note: z.string().max(300).nullable(),
+  reason: z.string().max(1000),
+  touches: z.array(cadTouchedSchema).max(50).optional(),
+})
 export type CadUnrehearsed = z.infer<typeof cadUnrehearsedSchema>
 
 export const cadRehearsalSchema = z.object({
@@ -320,6 +336,8 @@ export const cadRehearsalSchema = z.object({
   plan: z.unknown().optional(),
   composites: z.unknown().optional(),
   unlike: z.unknown().optional(),
+  fields: z.unknown().optional(),
+  carried: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000), note: z.string().max(300).nullable().optional() })
@@ -476,6 +494,7 @@ export interface CadModelView {
   cadVersion: string
   warning: string | null
   selection: CadSelection | null
+  highlighted: boolean
   linkedProjectId: string | null
   linkedProjectName: string | null
   linkedModelId: string | null

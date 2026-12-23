@@ -18,6 +18,7 @@ import {
   type FacetKey,
   type ReferenceTargets,
 } from './document-repository'
+import { filtersInReach } from './filter-values'
 import { narrowReach, reachCollections, reachFor, reachReader, reachShelves, resolveScope, type SearchReach } from './reach'
 import {
   SEARCH_KINDS,
@@ -25,6 +26,7 @@ import {
   SEARCH_OFFSET_MAX,
   SEARCH_SECTION_PREVIEW,
   setAsideKinds,
+  type DayRangeFilters,
   type DocumentFilters,
   type DocumentHit,
   type FacetCount,
@@ -91,11 +93,14 @@ export function withUnderstoodFilters(filters: DocumentFilters | undefined, reso
 export interface UnderstoodSearch {
   body: SearchBody
   resolved: ResolvedSearchText | null
+  days: DayRangeFilters | null
 }
 
-export async function understandSearch(reach: SearchReach, body: SearchBody): Promise<UnderstoodSearch> {
+export async function understandSearch(reach: SearchReach, asked: SearchBody): Promise<UnderstoodSearch> {
+  const { filters, days } = filtersInReach(reach, asked.filters)
+  const body = filters ? { ...asked, filters } : asked
   const written = body.text?.trim()
-  if (!written) return { body, resolved: null }
+  if (!written) return { body, resolved: null, days }
   const parsed = parseSearchText(written)
   const people = needsDirectory(parsed)
     ? [...(await loadOrganizationDirectory(reach.organizationId)).values()].map((person) => ({ userId: person.userId, name: person.name }))
@@ -107,6 +112,7 @@ export async function understandSearch(reach: SearchReach, body: SearchBody): Pr
   return {
     body: { ...body, text: resolved.intent?.plain || undefined, filters: withUnderstoodFilters(body.filters, resolved) },
     resolved,
+    days,
   }
 }
 
@@ -487,7 +493,7 @@ export async function runTimedSearch(
   const started = performance.now()
   const scope = resolveScope(scopeQuery)
   const reached = await reachFor(session, scope)
-  const { body, resolved } = await understandSearch(reached, written)
+  const { body, resolved, days } = await understandSearch(reached, written)
   const reach = narrowedTo(reached, body)
   const kinds = SEARCH_KINDS.filter((kind) => !body.kinds || body.kinds.includes(kind))
   const single = kinds.length === 1
@@ -554,6 +560,7 @@ export async function runTimedSearch(
     contentPartial,
     ...(contentFailed ? { contentFailed } : {}),
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
+    ...(days ? { days } : {}),
   }
   const totalMs = performance.now() - started
   return { response, timing: { totalMs, contentMs, sqlMs: Math.max(0, totalMs - contentMs) } }

@@ -6,7 +6,7 @@ import { groupModelRevisions } from '../lib/revisions'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
 import type { BimModelSummary } from '@/lib/bim/types'
 
-function summary(elements: number, spaces: number, score: number): BimModelSummary {
+function summary(elements: number, spaces: number, score: number, openErrors = 0): BimModelSummary {
   return {
     schema: 'IFC4',
     header: {
@@ -30,7 +30,7 @@ function summary(elements: number, spaces: number, score: number): BimModelSumma
     materialNames: [],
     totals: { entities: 0, elements, spaces, storeys: 4 },
     quantityTotals: { netFloorAreaM2: 400, grossFloorAreaM2: null, netVolumeM3: null },
-    health: { score, issues: [], totals: { error: 0, warning: 0, info: 0 } },
+    health: { score, issues: [], totals: { error: openErrors, warning: 0, info: 0 } },
     parseMs: 1,
     fileSizeBytes: 1,
     truncatedAt: null,
@@ -107,6 +107,19 @@ describe('IfcRevisionTimeline', () => {
     expect(screen.getByText('+20')).toBeInTheDocument()
     expect(screen.getByText('-2')).toBeInTheDocument()
     expect(screen.getAllByText('±0').length).toBeGreaterThan(0)
+  })
+
+  it('names the open errors of the revision whose model quality fell below the error-free range', () => {
+    const [series] = groupModelRevisions([
+      model('Haus-A.ifc', '2026-01-08T09:00:00.000Z', summary(100, 10, 95)),
+      model('Haus-A_V2.ifc', '2026-02-11T09:00:00.000Z', summary(100, 10, 66, 1)),
+      model('Haus-A_V3.ifc', '2026-03-02T09:00:00.000Z', summary(100, 10, 95)),
+    ])
+    render(
+      <IfcRevisionTimeline series={series} currentModelId={null} onOpen={noop} onCompareWithPrevious={noop} />
+    )
+    expect(screen.getAllByText(/open error/)).toHaveLength(1)
+    expect(screen.getByText('-29').closest('li')).toHaveTextContent('Model quality-29· 1 open error')
   })
 
   it('says a revision has no comparable figures instead of printing zeros', () => {

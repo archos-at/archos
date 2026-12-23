@@ -22,7 +22,7 @@ const point = (number: number, fields: object = {}) => ({
   canEdit: true,
   ...fields,
 })
-const INPUT = { params: { id: 'project-1' }, query: { status: 'open' } }
+const INPUT = { query: { projectId: 'project-1', status: 'open' } }
 
 const PICTURE = { content: [{ type: 'resource' as const, resource: { uri: 'x', mimeType: 'image/jpeg', blob: 'QUJD' } }] }
 
@@ -66,7 +66,7 @@ describe('OpenPointsView', () => {
     render(<OpenPointsView app={app} input={INPUT} result={answerOf({ marks: [point(1)], nextCursor: 'c-2' })} />)
     await userEvent.click(screen.getByRole('button', { name: 'Show more' }))
     await waitFor(() => expect(screen.getAllByTestId('open-point')).toHaveLength(2))
-    expect(calls.filter(([name]) => name !== 'open-points-page')).toEqual([['project-annotation-list', { params: { id: 'project-1' }, query: { status: 'open', cursor: 'c-2' } }]])
+    expect(calls.filter(([name]) => name !== 'open-points-page')).toEqual([['project-annotation-list', { query: { projectId: 'project-1', status: 'open', cursor: 'c-2' } }]])
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 

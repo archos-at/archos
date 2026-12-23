@@ -1,18 +1,23 @@
 import 'server-only'
 import { z } from 'zod'
 import { BadRequestError } from '@/lib/api/errors'
+import { userIdOf } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { getHiddenFolderIds, getRestrictedFolderIds } from '@/lib/authz/folder-access'
-import { requireProjectAccess } from '@/lib/authz/projects'
+import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
 import type { Document } from '@/lib/db/schema/documents'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
+import { countRequestsAcross } from '@/lib/inbox/inbox-lanes'
+import { officeSince } from '@/lib/organizations/office-since'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { addCalendarDays, calendarDayIn } from '@/lib/format'
-import { openIssuesOf } from '@/lib/project-issues/service'
-import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
+import { countProjectIssues, type ProjectIssueFilter } from '@/lib/project-issues/repository'
+import { issuesOfViewableProjects } from '@/lib/project-issues/service'
+import { PROJECT_ISSUE_STATUSES, type ProjectIssueStatus } from '@/lib/project-issues/vocabulary'
+import { reachFor, reachHiddenFolderIds, reachReader, reachShelves, type SearchReach } from '@/lib/search/reach'
 import { inPool } from '@/lib/utils/in-pool'
 import {
+  countProjectAnnotations,
   listProjectAnnotationPage,
   selectionReachesRestrictedDocuments,
   type DueRange,
@@ -20,22 +25,23 @@ import {
   type ProjectMarkCursor,
 } from './project-repository'
 import {
-  ASSIGNEE_ME,
   DUE_SOON_DAYS,
   PROJECT_MARKS_CURSOR_MAX_LENGTH,
+  type IssueListQuery,
+  type ListedIssueStatus,
+  type ListedProjectIssue,
   type ProjectMarkDue,
-  type ProjectMarkStatus,
-  type ProjectMarksQuery,
   type ProjectMarksResponse,
   type ProjectMarkView,
 } from './project-types'
 import { annotationDirectory, documentAnnotationViews } from './service'
-import { LIVE_ANNOTATION_STATUSES, type AnnotationStatus } from './types'
+import { ANNOTATION_STATUSES, LIVE_ANNOTATION_STATUSES, type AnnotationStatus } from './types'
 
-const STATUSES: Record<ProjectMarkStatus, readonly AnnotationStatus[]> = {
-  open: ['open'],
-  proposed: ['proposed'],
-  'all-live': LIVE_ANNOTATION_STATUSES,
+const STATUSES: Record<ListedIssueStatus, { onDocuments: readonly AnnotationStatus[]; handedOver: readonly ProjectIssueStatus[] }> = {
+  open: { onDocuments: ['open'], handedOver: ['open'] },
+  proposed: { onDocuments: ['proposed'], handedOver: [] },
+  'all-live': { onDocuments: LIVE_ANNOTATION_STATUSES, handedOver: ['open'] },
+  all: { onDocuments: ANNOTATION_STATUSES, handedOver: PROJECT_ISSUE_STATUSES },
 }
 
 const DOCUMENTS_AT_ONCE = 8
@@ -82,52 +88,108 @@ function byDocument(records: readonly ProjectAnnotationRecord[]): { doc: Documen
   return [...groups.values()]
 }
 
-export async function listProjectAnnotations(
+interface HandedOver {
+  issues: ListedProjectIssue[]
+  total: number
+}
+
+async function handedOverIssues(session: AuthorizedSession, reach: SearchReach, filter: ProjectIssueFilter): Promise<HandedOver> {
+  if (filter.statuses?.length === 0) return { issues: [], total: 0 }
+  const names = projectNames(reach)
+  const projectIds = [...names.keys()]
+  const [issues, total] = await Promise.all([
+    issuesOfViewableProjects(session, projectIds, filter),
+    countProjectIssues(session.organizationId, projectIds, filter),
+  ])
+  return { issues: issues.map((issue) => ({ ...issue, projectName: names.get(issue.projectId) ?? null })), total }
+}
+
+const projectNames = (reach: SearchReach): ReadonlyMap<string, string> =>
+  new Map(reach.projects.map(({ project }) => [project.id, project.name]))
+
+export async function listIssues(
   session: AuthorizedSession,
-  projectId: string,
-  query: ProjectMarksQuery,
+  query: IssueListQuery,
   now: Date = new Date()
 ): Promise<ProjectMarksResponse> {
-  await requireProjectAccess(session, projectId, 'project:view')
+  const { projectId } = query
   const cursor = query.cursor ? decodeProjectMarkCursor(query.cursor) : null
-  const [reader, hiddenFolderIds, timeZone] = await Promise.all([
-    shelfReaderFor(session, { scope: 'project', projectId }),
-    getHiddenFolderIds(session, projectId),
+  const reach = await reachFor(session, projectId ? { kind: 'project', projectId } : { kind: 'office' })
+  const [timeZone, since] = await Promise.all([
     officeTimeZone(session.organizationId),
+    officeSince(session.organizationId, query.since, now),
   ])
-  const selection = {
-    reader,
-    hiddenFolderIds,
-    statuses: STATUSES[query.status],
-    assigneeUserId: query.assignee === ASSIGNEE_ME ? session.userId : (query.assignee ?? null),
+  const { organizationId } = session
+  const shelves = reachShelves(reach)
+  const statuses = STATUSES[query.status]
+  const filter = {
+    assigneeUserId: query.assignee === undefined ? null : userIdOf(query.assignee, session),
     due: dueRangeOf(query.due, calendarDayIn(timeZone, now)),
     anchor: query.anchor,
+    since,
   }
-  const [page, issues] = await Promise.all([
-    listProjectAnnotationPage(session.organizationId, projectId, { ...selection, order: query.order, cursor, limit: query.limit }),
-    cursor || query.status === 'proposed' || query.anchor ? [] : openIssuesOf(session, projectId, selection),
+  const selection = {
+    ...filter,
+    reader: reachReader(reach),
+    hiddenFolderIds: reachHiddenFolderIds(reach),
+    statuses: statuses.onDocuments,
+  }
+  const order = query.order ?? (projectId ? 'document' : 'due')
+  const [page, firstPage] = await Promise.all([
+    listProjectAnnotationPage(organizationId, shelves, { ...selection, order, cursor, limit: query.limit }),
+    cursor
+      ? null
+      : Promise.all([
+          handedOverIssues(session, reach, { ...filter, statuses: query.anchor ? [] : statuses.handedOver }),
+          countProjectAnnotations(organizationId, shelves, selection),
+          filter.assigneeUserId === session.userId ? countRequestsAcross(session, projectId) : null,
+          projectId
+            ? getRestrictedFolderIds(organizationId, projectId).then((restrictedFolderIds) =>
+                selectionReachesRestrictedDocuments(organizationId, shelves, { ...selection, restrictedFolderIds })
+              )
+            : null,
+        ]),
   ])
-  if (page.records.length === 0) return { marks: [], issues, nextCursor: null, ...(cursor ? {} : { restricted: false }) }
-  const restricted = cursor
-    ? undefined
-    : await selectionReachesRestrictedDocuments(session.organizationId, projectId, {
-        ...selection,
-        restrictedFolderIds: await getRestrictedFolderIds(session.organizationId, projectId),
-      })
-
-  const names = await annotationDirectory(session.organizationId)
-  const projected = await inPool(byDocument(page.records), DOCUMENTS_AT_ONCE, async ({ doc, records }) =>
-    documentAnnotationViews(session, doc, records, { writable: await canWriteDocument(session, doc.id), names })
-  )
-  const views = new Map(projected.flat().map((view) => [view.id, view]))
-  const marks: ProjectMarkView[] = page.records.flatMap((record) => {
-    const view = views.get(record.id)
-    return view ? [{ ...view, documentName: documentDisplayName(record.document) }] : []
-  })
+  const marks = await markViews(session, page.records, projectNames(reach))
+  const nextCursor = page.next ? encodeProjectMarkCursor(page.next) : null
+  const dated = since ? { since: since.day } : {}
+  if (!firstPage) return { marks, issues: [], nextCursor, ...dated }
+  const [handedOver, onDocuments, alsoWaiting, restricted] = firstPage
+  const issuesNotListed = handedOver.total - handedOver.issues.length
   return {
     marks,
-    issues,
-    nextCursor: page.next ? encodeProjectMarkCursor(page.next) : null,
-    ...(restricted === undefined ? {} : { restricted }),
+    issues: handedOver.issues,
+    nextCursor,
+    total: onDocuments + handedOver.total,
+    ...(issuesNotListed > 0 ? { issuesNotListed } : {}),
+    ...(restricted === null ? {} : { restricted }),
+    ...dated,
+    ...(alsoWaiting ? { alsoWaiting } : {}),
   }
+}
+
+async function markViews(
+  session: AuthorizedSession,
+  records: readonly ProjectAnnotationRecord[],
+  names: ReadonlyMap<string, string>
+): Promise<ProjectMarkView[]> {
+  if (records.length === 0) return []
+  const people = await annotationDirectory(session.organizationId)
+  const projected = await inPool(byDocument(records), DOCUMENTS_AT_ONCE, async ({ doc, records: onDocument }) =>
+    documentAnnotationViews(session, doc, onDocument, { writable: await canWriteDocument(session, doc.id), names: people })
+  )
+  const views = new Map(projected.flat().map((view) => [view.id, view]))
+  return records.flatMap((record) => {
+    const view = views.get(record.id)
+    if (!view) return []
+    const { projectId } = record.document
+    return [
+      {
+        ...view,
+        documentName: documentDisplayName(record.document),
+        projectId,
+        projectName: projectId ? (names.get(projectId) ?? null) : null,
+      },
+    ]
+  })
 }

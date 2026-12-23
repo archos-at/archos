@@ -22,7 +22,7 @@ import { sql } from 'drizzle-orm'
 import type { Document } from '@/lib/db/schema/documents'
 import type { QuarantineCursor } from '@/lib/documents/repository'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
+import { memberReader, REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
 import type { FilesFound } from '@/lib/files-contract/types.generated'
 import { FILE_ID, filesDocument, held } from '@/lib/files/files-document.fixtures'
 
@@ -496,6 +496,21 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(byStatus(await repo.countBatchDocumentsByStatus(ORG, [batch], { hiddenFolderIds: [folderId], reader: REVIEWER_READER }))).toEqual({
       completed: 1,
     })
+
+    const named = async (read: Parameters<typeof repo.listFirstBatchFiles>[2], organizationId = ORG) =>
+      (await repo.listFirstBatchFiles(organizationId, [batch], read)).map((file) => [file.name, file.folderId])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 20 })).toEqual([
+      ['root.pdf', null],
+      ['honorar-1.pdf', folderId],
+      ['honorar-2.pdf', folderId],
+    ])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 2 })).toHaveLength(2)
+    expect(await named({ hiddenFolderIds: [folderId], reader: REVIEWER_READER, perBatch: 20 })).toEqual([['root.pdf', null]])
+    expect(await named({ reader: memberReader('user_colleague'), perBatch: 20 })).toEqual([
+      ['root.pdf', null],
+      ['honorar-1.pdf', folderId],
+    ])
+    expect(await named({ reader: REVIEWER_READER, perBatch: 20 }, OTHER_ORG)).toEqual([])
   })
 
   it("pages a project's whole history newest first, ties broken by id, each upload once", async () => {
@@ -541,5 +556,11 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       `)
     )
     expect(seen).toEqual(Array.from(ordered).map((row) => String(row.id)))
+
+    const since = async (day: string) =>
+      (await repo.listProjectUploadBatchPage(ORG, many, { since: { day, timeZone: 'Pacific/Fiji' } })).batches.length
+    expect(await since('2026-10-01')).toBe(repo.UPLOAD_HISTORY_LIMIT)
+    expect(await since('2026-10-02')).toBe(1)
+    expect(await since('2026-10-03')).toBe(0)
   })
 })

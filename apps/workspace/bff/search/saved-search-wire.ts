@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { pageQueryShape } from '@/lib/api/offset-page'
+import { hasDaysBack } from './filter-values'
 import { searchBodySchema, searchScopeQuerySchema, type SearchBody, type SearchScopeQuery } from './search-wire'
 
 export const SAVED_SEARCH_NAME_MAX = 120
@@ -10,6 +11,10 @@ const nameSchema = z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX).describe(
 
 export const savedSearchQuerySchema = searchBodySchema
   .omit({ cursor: true })
+  .refine((query) => !hasDaysBack(query.filters), {
+    message: 'A saved search keeps fixed days: send each as YYYY-MM-DD.',
+    path: ['filters'],
+  })
   .refine((query) => new TextEncoder().encode(JSON.stringify(query)).length <= SAVED_SEARCH_QUERY_MAX_BYTES, {
     message: `The question is larger than ${SAVED_SEARCH_QUERY_MAX_BYTES} bytes`,
   })

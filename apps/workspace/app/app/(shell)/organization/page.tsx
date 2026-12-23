@@ -19,6 +19,7 @@ import { OfficeRolloutCard } from '@/features/cad'
 import { workWithoutAskingOn } from '@/lib/organizations/work-without-asking'
 import { OfficeWorkModeCard } from '@/features/work-mode'
 import { listInstallers } from '@/lib/cad/installers'
+import { officeFacts } from '@/lib/cad/office-facts'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
@@ -167,7 +168,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
           </CardContent>
         </Card>
 
-        {installers.length > 0 && <OfficeRolloutCard installers={installers} />}
+        {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session.organizationId, locale)} />}
 
         {(settings || settingsError) && (
           <Card>

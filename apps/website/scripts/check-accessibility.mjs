@@ -31,6 +31,7 @@ import { layoutFaults } from './page-layout.mjs'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const WIDTHS = [1280, 390]
+const TABLET_WIDTHS = [768, 1024]
 const CONCURRENCY = Math.max(2, Math.min(8, availableParallelism() * 2))
 /** Text that sits on a photo: the duo cards on the home page, the note under the demo form. */
 const PHOTO_TEXT = '.ui-duo-title, .ui-duo-body, .ui-split-note'
@@ -128,6 +129,13 @@ async function checkView({ width, route, context }) {
   found.push(...(await audit(page, `${route} @${width}`)))
   found.push(...(await photoText(page, `${route} @${width}`)))
   found.push(...(await page.evaluate(layoutFaults, width)).map((fault) => `${route} @${width}: ${fault}`))
+  if (width >= 768) {
+    for (const tablet of TABLET_WIDTHS) {
+      await page.setViewportSize({ width: tablet, height: 900 })
+      found.push(...(await page.evaluate(layoutFaults, tablet)).map((fault) => `${route} @${tablet}: ${fault}`))
+    }
+    await page.setViewportSize({ width, height: 900 })
+  }
 
   if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
     await page.locator('.ui-mnav summary').click()

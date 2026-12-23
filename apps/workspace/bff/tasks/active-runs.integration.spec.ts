@@ -97,6 +97,16 @@ describe.skipIf(!url)('countActiveRunsInProject against Postgres', () => {
     expect(unreviewed.rows).toHaveLength(repo.RUN_LIST_LIMIT + 3)
   })
 
+  it('keeps the runs started since a day, read in the office’s time zone', async () => {
+    const [newest] = (await inOrg(ORG, () => repo.listRunPage(ids.other, ORG, { limit: 1, cursor: null }))).rows
+    await inOrg(ORG, () => db.execute(sql`update task_runs set created_at = '2026-01-10T23:30:00Z' where id = ${newest!.id}::uuid`))
+    const started = async (day: string, timeZone: string) =>
+      (await inOrg(ORG, () => repo.listRunPage(ids.other, ORG, { limit: 10, cursor: null, since: { day, timeZone } }))).rows.map((run) => run.id)
+    expect(await started('2026-01-11', 'Europe/Vienna')).toContain(newest!.id)
+    expect(await started('2026-01-11', 'UTC')).not.toContain(newest!.id)
+    expect(await started('2026-01-11', 'UTC')).toHaveLength(2)
+  })
+
   it('lists the tasks of a project without the delegations, and keeps a dated one-shot', async () => {
     const define = (title: string, trigger: string, dueAt: string | null) =>
       inOrg(ORG, () =>

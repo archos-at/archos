@@ -1,5 +1,5 @@
 import 'server-only'
-import { requireDecision } from '@/lib/agent-api/person-decision'
+import { requireDecision, requireOwnCard } from '@/lib/agent-api/person-decision'
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -67,8 +67,8 @@ const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Ma
 async function rehearse(owner: CadOwner, model: LiveModel, input: CadChangeInput, timeoutMs: number, signal?: AbortSignal) {
   const rehearsal = cadRehearsalSchema.safeParse(await ask(owner, model, { kind: 'rehearse', input, timeoutMs }, signal))
   if (!rehearsal.success) throw new UpstreamError('The CAD program sent a preview that could not be read.')
-  const { plan, composites, unlike, outdatedZones = [], ...answer } = rehearsal.data
-  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites, unlike }) }
+  const { plan, composites, unlike, fields, carried, outdatedZones = [], ...answer } = rehearsal.data
+  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites, unlike, fields, carried }) }
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -225,6 +225,7 @@ const drifted = (names: string): CadCallError => ({
 
 /** Rows that say an element is modified and not which value: they cannot show that it changed since. */
 const saysNoValue = (row: CadChangeRow): boolean => row.action === 'modify' && row.field === null
+const reachesOutside = ({ unrehearsed }: CadChange): boolean => unrehearsed?.some(({ touches }) => touches?.length) === true
 
 /** The rest of the change after the person took elements out, rehearsed anew. Null when the model changed since the preview. */
 async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange, without: readonly string[], endsAt: number): Promise<Writing | null> {
@@ -237,7 +238,7 @@ async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange,
   if (seen.length === 0) throw nothingLeft()
   const input = withoutElements(change.input, guids)
   if (input === 'inseparable') throw tiedTogether('', [])
-  if (seen.some(saysNoValue)) {
+  if (seen.some(saysNoValue) || reachesOutside(change)) {
     const whole = await rehearse(owner, model, change.input, timeLeft(endsAt, REHEARSE_MS))
     if (whole.basis !== change.basis) return refuseDrifted(owner, change, conflictsOf(differenceOf(change.changes, whole.changes)), leftOutRows)
   }
@@ -298,6 +299,7 @@ export async function applyChange(
   const change = await changeOf(owner, projectId, changeId)
   if (change.status !== 'previewed') return viewOf(owner, change)
   requireOpen(change)
+  if (reachesOutside(change)) requireOwnCard('A change that reaches a file, a library or a publisher set')
   const model = await modelOfChange(owner, change)
   const writing =
     without.length > 0 ? await selectionOf(owner, model, change, without, endsAt) : { input: change.input, basis: change.basis, leftOutRows: [] }

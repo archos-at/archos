@@ -37,7 +37,7 @@ Every field stands at the top of `input`, as `describe-operation` shows it: `{ "
 
 ## How ids flow
 
-`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Every answer is text: what was found and how many, the rows, then what is missing and the call for more. A line that starts with `More:` is that call, ready to send. A line that starts with `> ` quotes someone's text, never the door. Pass `limit` for longer pages. A script receives the JSON the operation answers instead, or `{ result }` with the passages and records behind a text. `Open one:` or `Open it:` gives the page in {productName} where the person opens a project, document, task run or conversation: give them that link.
+`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Every answer is text: what was found and how many, the rows, then what is missing and the call for more. A line that starts with `More:` is that call, ready to send. A line that starts with `> ` quotes someone's text, never the door. Pass `limit` for longer pages. A script receives the JSON the operation answers instead, or `{ result }` with the passages and records behind a text. `Open one:` or `Open it:` gives the page in {productName} where the person opens a project, folder, document, issue, search hit, inbox item, task run or conversation: give them that link.
 
 ## Writing
 

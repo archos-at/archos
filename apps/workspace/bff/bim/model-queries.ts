@@ -6,6 +6,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import { bimModels } from '@/lib/db/schema/bim'
 import { documents } from '@/lib/db/schema/documents'
+import { withCurrentHealthScore } from './health-score'
 import type { BimModelStatus, BimModelSummary, BimNewerVersion } from './types'
 
 export interface BimModelHeader {
@@ -42,6 +43,10 @@ const MODEL_COLUMNS = {
   newerVersion: bimModels.newerVersion,
 } as const
 
+function modelHeader(row: BimModelHeader): BimModelHeader {
+  return { ...row, summary: row.summary && withCurrentHealthScore(row.summary) }
+}
+
 export async function findBimModelById(
   modelId: string,
   organizationId: string,
@@ -56,7 +61,7 @@ export async function findBimModelById(
       .where(and(eq(bimModels.id, modelId), eq(bimModels.organizationId, organizationId), documentVisibleTo(reader)))
       .limit(1)
   )
-  return rows[0] ?? null
+  return rows[0] ? modelHeader(rows[0]) : null
 }
 
 export async function findBimModelByDocument(
@@ -75,7 +80,7 @@ export async function findBimModelByDocument(
       )
       .limit(1)
   )
-  return rows[0] ?? null
+  return rows[0] ? modelHeader(rows[0]) : null
 }
 
 export async function listBimModels(
@@ -105,7 +110,7 @@ export async function listBimModels(
   const outsideHiddenFolders =
     hidden.length > 0 ? or(isNull(documents.folderId), notInArray(documents.folderId, [...hidden])) : undefined
 
-  return withTenant({ organizationId }, () =>
+  const rows = await withTenant({ organizationId }, () =>
     db
       .select(MODEL_COLUMNS)
       .from(bimModels)
@@ -122,4 +127,5 @@ export async function listBimModels(
       .limit(limit)
       .offset(offset)
   )
+  return rows.map(modelHeader)
 }

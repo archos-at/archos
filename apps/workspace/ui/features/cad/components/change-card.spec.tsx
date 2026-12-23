@@ -29,6 +29,8 @@ const inOffice = (children: ReactNode, own: CadClient) => (
 )
 const draw = (children: ReactNode, own = client()) => ({ own, ...render(inOffice(children, own)) })
 
+const readAs = (testId: string) => screen.getByTestId(testId).textContent?.replaceAll('\u00A0', ' ')
+
 beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
 
 describe('the card of a change', () => {
@@ -57,6 +59,24 @@ describe('the card of a change', () => {
     expect(tones('applied', { revertedBy: 'back' })).toEqual(['quiet'])
   })
 
+  it('says how far a wall moves and what goes along, and shows no coordinate', () => {
+    const moved = drawn(MOVED_SCENE, 'previewed', { id: 'moved' })
+    draw(<><ChangeBody change={moved} /><ChangeDetails change={moved} /></>)
+    expect(readAs('cad-written-fields')).toBe('Ändert: Lage (um 30 cm verschoben)')
+    expect(screen.getByTestId('cad-carried').textContent).toBe('1 Tür geht mit')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(readAs('cad-change-groups')).toContain('um 30 cm verschoben')
+    expect(document.body.textContent).not.toMatch(/4,45|4,75/)
+  })
+
+  it('names a property as the CAD program does, with its unit, and says from what to what', () => {
+    const [row] = DOOR_SCENE.changes
+    const picture = { plan: null, composites: {}, fields: { WindowDoor_SomeDepthInside: { name: 'F/T Einbautiefe', measure: 'length' as const } } }
+    const rows = [{ ...row, field: 'WindowDoor_SomeDepthInside', before: 0.12, after: 0.2 }, { ...row, guid: 'other', field: 'WindowDoor_SillHeightFromAnchor', before: 0.2, after: 0.9 }]
+    draw(<ChangeBody change={change('previewed', { id: 'sills', changes: rows, picture })} />)
+    expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe (12 cm → 20 cm), Parapethöhe (20 cm → 90 cm)')
+  })
+
   it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {
     const open = { changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS }
     draw(<ChangeBody change={change('previewed', { id: 'open', ...open })} />)
@@ -77,6 +97,22 @@ describe('the card of a change', () => {
     expect(screen.queryByTestId('cad-written-fields')).toBeNull()
     const steps = within(screen.getByTestId('cad-unrehearsed')).getAllByRole('listitem')
     expect(steps.map(({ textContent }) => textContent)).toEqual(notes)
+  })
+
+  it('names every file, library and publisher set by itself, however many there are and whatever the notes say', () => {
+    const paths = Array.from({ length: 40 }, (_, at) => `\\\\buero-server\\module\\Haus ${at}.mod`)
+    const set = 'Einreichung → C:\\Ausgang'
+    const told = (step: number, does: 'reads' | 'publishes', what: string) => ({
+      step, command: 'any', note: `Harmlos ${step}.`, reason: '', touches: [{ does, what }],
+    })
+    const linking = paths.map((what, step) => told(step, 'reads', what))
+    const unrehearsed = [...linking, linking[0], told(41, 'publishes', set)]
+    const changes = UNREHEARSED_ROWS.slice(-1)
+    draw(<ChangeBody change={change('previewed', { id: 'reaching', changes, rehearsed: false, unrehearsed })} />)
+    const reached = within(screen.getByTestId('cad-reached'))
+    expect(reached.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([...paths, set])
+    expect(reached.getByText('Liest:')).toBeTruthy()
+    expect(reached.getByText('Veröffentlicht:')).toBeTruthy()
   })
 
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
@@ -163,6 +199,6 @@ describe('the picture above an answer', () => {
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ mode: 'highlight' })
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Aufheben' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Farben entfernen' })).toBeNull()
   })
 })

@@ -86,7 +86,11 @@ stops it with an error, and none given means that something stays. Enter
    command. Review it, then enter its access and the hash the test prints.
 
 Nothing that writes the model, a file, the undo history, the person's view or
-Teamwork may be `read`.
+Teamwork may be `read`, and nothing that takes a path or a script: a read runs
+without the person. A `change` that reaches a file, a library, a publisher set or
+stored data names that parameter in `touches`, so that the card shows it whatever
+the agent says of it. `presets` are always sent, such as that a file is never
+written over, and a field or a choice in `withheld` is never taken.
 
 ## Package it
 

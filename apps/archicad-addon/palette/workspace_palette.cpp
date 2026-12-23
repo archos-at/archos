@@ -9,6 +9,7 @@ namespace {
 
 const std::int64_t LoadingPagePatienceMs = 1500;
 const std::int64_t BrowserPauseMs = 1000;
+const std::int64_t PointerLookMs = 250;
 const short SmallestWidth = 320;
 const short SmallestHeight = 240;
 
@@ -51,6 +52,7 @@ WorkspacePalette::WorkspacePalette (const PaletteContext& context) :
             instance->leaveLoadingPage ();
         }
     });
+    keepPointerShape ();
 }
 
 WorkspacePalette::~WorkspacePalette ()
@@ -269,6 +271,19 @@ bool WorkspacePalette::openInBrowser (const std::string& path)
     browserOpenedAtMs = now;
     openInSystemBrowser (address);
     return true;
+}
+
+/* Archicad leaves the pointer of its last step standing, busy or a tool, even over this palette. */
+void WorkspacePalette::keepPointerShape ()
+{
+    if (IsVisible ()) {
+        pointer->keepOver (DGGetDialogWindow (GetId ()));
+    }
+    context.mainThread.postLater (PointerLookMs, [] {
+        if (instance != nullptr) {
+            instance->keepPointerShape ();
+        }
+    });
 }
 
 void WorkspacePalette::PanelResized (const DG::PanelResizeEvent& event)

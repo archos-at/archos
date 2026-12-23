@@ -6,8 +6,9 @@ import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentReader } from '@/lib/documents/document-reader'
 import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/documents/repository'
+import { projectShelf } from '@/lib/documents/shelf'
 import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
-import { countOpenProjectIssues } from '@/lib/project-issues/repository'
+import { countProjectIssues } from '@/lib/project-issues/repository'
 import type { ProjectStanding } from './project-standing-types'
 import { projectOverviewReader } from './overview-reader'
 
@@ -46,8 +47,8 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
           notBy: userId,
           limit: NEW_DOCUMENTS_READ,
         }),
-    countProjectAnnotations(organizationId, projectId, { ...sees, statuses: ['open'], assigneeUserId: userId }),
-    countOpenProjectIssues(organizationId, projectId, { assigneeUserId: userId }),
+    countProjectAnnotations(organizationId, [projectShelf(projectId)], { ...sees, statuses: ['open'], assigneeUserId: userId }),
+    countProjectIssues(organizationId, [projectId], { assigneeUserId: userId }),
   ])
   const current = await withoutReplaced(session, added, sees.reader)
   return {

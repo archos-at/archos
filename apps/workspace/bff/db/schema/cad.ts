@@ -73,6 +73,7 @@ export const cadInstances = pgTable(
     modelRevision: text('model_revision'),
     selection: jsonb('selection').$type<CadSelection>(),
     waiting: text('waiting').$type<CadWaiting>(),
+    highlighted: boolean('highlighted').notNull().default(false),
     stateHash: text('state_hash'),
     lastSeenAt: at('last_seen_at').notNull().defaultNow(),
   },

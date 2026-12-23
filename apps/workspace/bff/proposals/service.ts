@@ -11,6 +11,7 @@ import { findConversationInOrg } from '@/lib/conversations/repository'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
+import { reachFor } from '@/lib/search/reach'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { recordDecisionScore, type Decision } from '@/lib/langfuse/decision-score'
@@ -46,6 +47,7 @@ import {
   type ProposedChangeRow,
 } from './repository'
 import {
+  PROPOSAL_LIST_SHELVES,
   type ApplyProposalBody,
   type ListedProposal,
   type ParsedProposalListQuery,
@@ -406,12 +408,39 @@ export async function dismissProposal(session: AuthorizedSession, id: string): P
   return toView(session, dismissed)
 }
 
+async function shelvesAskedFor(
+  session: AuthorizedSession,
+  { projectId, shelf }: ParsedProposalListQuery
+): Promise<{ shelves: ProposalShelf[]; projectNames: ReadonlyMap<string, string> }> {
+  if (projectId) {
+    await requireProjectAccess(session, projectId, 'project:view')
+    return { shelves: [{ scope: 'project', projectId }], projectNames: new Map() }
+  }
+  if (shelf) return { shelves: [{ scope: shelf }], projectNames: new Map() }
+  const { projects } = await reachFor(session, { kind: 'office' })
+  return {
+    shelves: [
+      ...projects.map(({ project }) => ({ scope: 'project' as const, projectId: project.id })),
+      ...PROPOSAL_LIST_SHELVES.map((scope) => ({ scope })),
+    ],
+    projectNames: new Map(projects.map(({ project }) => [project.id, project.name])),
+  }
+}
+
+function oncePer<Asked, Answer>(key: (asked: Asked) => string | null, ask: (asked: Asked) => Promise<Answer>): (asked: Asked) => Promise<Answer> {
+  const answers = new Map<string | null, Promise<Answer>>()
+  return (asked) => {
+    const known = answers.get(key(asked))
+    if (known) return known
+    const answer = ask(asked)
+    answers.set(key(asked), answer)
+    return answer
+  }
+}
+
 export async function listOpenProposals(session: AuthorizedSession, query: ParsedProposalListQuery): Promise<ProposalListResponse> {
-  const shelf: ProposalShelf = query.projectId
-    ? { scope: 'project', projectId: query.projectId }
-    : { scope: query.shelf === 'organization' ? 'organization' : 'office_shelf' }
-  if (shelf.scope === 'project') await requireProjectAccess(session, shelf.projectId, 'project:view')
-  const rows = await listShelfProposals(session.organizationId, shelf, {
+  const { shelves, projectNames } = await shelvesAskedFor(session, query)
+  const rows = await listShelfProposals(session.organizationId, shelves, {
     statuses: ['proposed'],
     kind: query.kind,
     after: query.cursor,
@@ -419,16 +448,14 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
   })
   const hasMore = rows.length > query.limit
   const page = hasMore ? rows.slice(0, query.limit) : rows
-  const decidesByKind = new Map<ProposedChangeKind, Promise<boolean>>()
-  const decides = (row: ProposedChangeRow): Promise<boolean> => {
-    let pending = decidesByKind.get(row.kind)
-    if (!pending) {
-      pending = mayDecide(session, row)
-      decidesByKind.set(row.kind, pending)
-    }
-    return pending
-  }
-  let folderPaths: ReturnType<typeof shelfFolderPaths> | undefined
+  const decides = oncePer(
+    (row: ProposedChangeRow) => `${row.scope} ${row.projectId} ${row.kind}`,
+    (row) => mayDecide(session, row)
+  )
+  const folderPaths = oncePer(
+    (projectId: string | null) => projectId,
+    (projectId) => shelfFolderPaths(session, projectId)
+  )
   const listed = await Promise.all(
     page.map(async (row): Promise<ListedProposal | null> => {
       if (row.originConversationId && !(await readableBy(session, row))) return null
@@ -437,9 +464,14 @@ export async function listOpenProposals(session: AuthorizedSession, query: Parse
       const named = await documentsFor(session, row, typed)
       if (named === null) return null
       const target = filingSuggestionTarget(typed, row.originConversationId)
-      const open = target ? stillToFile(named, target, await (folderPaths ??= shelfFolderPaths(session, query.projectId ?? null))) : named
+      const open = target ? stillToFile(named, target, await folderPaths(row.projectId)) : named
       if (target && named.length > 0 && open.length === 0) return null
-      return { proposal: await toView(session, row, decides), documents: open.map(({ id, name }) => ({ id, name })) }
+      return {
+        proposal: await toView(session, row, decides),
+        documents: open.map(({ id, name }) => ({ id, name })),
+        summary: summaryOf(typed),
+        ...(row.projectId && projectNames.has(row.projectId) ? { projectName: projectNames.get(row.projectId) } : {}),
+      }
     })
   )
   return {
@@ -460,7 +492,7 @@ export async function listShelfFileProposals(
   organizationId: string,
   shelf: ProposalShelf
 ): Promise<ShelfProposalRecord[]> {
-  const rows = await listShelfProposals(organizationId, shelf, {
+  const rows = await listShelfProposals(organizationId, [shelf], {
     statuses: ['proposed', 'dismissed'],
     kind: 'file_operation',
     limit: 500,

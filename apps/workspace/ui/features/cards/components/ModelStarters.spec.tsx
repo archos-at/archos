@@ -1,10 +1,11 @@
-import { act, fireEvent } from '@testing-library/react'
+import { act, fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { readWorkMode } from '@/adapters/api/work-mode-client'
 import { useChatStore } from '@/features/chat/store'
 import { lookAgain } from '@/features/work-mode/hooks/use-work-mode'
 import { render, screen } from '@/test-utils'
-import { ModelStarters } from './ModelStarters'
+import { CadClientProvider, type CadClient } from '@/features/cad'
+import { ColoursInProgram, ModelStart, ModelStarters } from './ModelStarters'
 
 vi.mock('@/adapters/api/work-mode-client', () => ({ readWorkMode: vi.fn(), saveWorkMode: vi.fn() }))
 
@@ -40,4 +41,28 @@ test('says what is selected and starts with it', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: { count: 4, guids: [], types: { Wall: 4 } } }} />)
   expect(screen.getByTestId('model-starters').textContent).toMatch(/4 walls/i)
   expect(screen.getAllByRole('button')).toHaveLength(3)
+})
+
+test('names the copy in the project to somebody who has no model open, and answers from it', () => {
+  const filed = { name: 'Haus.pln', documentId: 'doc-1', at: '2026-12-23T12:20:00Z', by: 'Anna Berger' }
+  render(<ModelStart projectId="p1" filed={filed}>the project itself</ModelStart>)
+  const start = screen.getByTestId('filed-model-starters')
+  expect(start.textContent).toMatch(/Haus\.pln.*Anna Berger/)
+  expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toContain('doc-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Rooms and areas' }))
+  expect(send.mock.calls[0][0]).toContain('Haus.pln')
+  expect(screen.getByText('the project itself')).toBeTruthy()
+})
+
+test('ends the colours an earlier chat left over the drawing', async () => {
+  const show = vi.fn((..._asked: unknown[]) => Promise.resolve({ shown: 0, notFound: 0 }))
+  render(
+    <CadClientProvider value={{ show } as unknown as CadClient}>
+      <ColoursInProgram projectId="p1" projectKey="key" />
+    </CadClientProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Remove colours' }))
+  await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
+  expect(show.mock.calls[0][0]).toBe('p1')
+  expect(show.mock.calls[0][1]).toMatchObject({ mode: 'clear', projectKey: 'key' })
 })
