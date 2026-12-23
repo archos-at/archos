@@ -420,7 +420,7 @@ export const cad = {
   },
   sharing: {
     sentence:
-      'While the model is open, it goes to the project as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
+      'While the model is open, every changed state goes to the project’s files in {productName} as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
     sentenceOff: 'Nothing goes to the project. You can still ask, and only what you ask for is changed. You can switch it on later in your profile.',
     asks:
       'New: while “{model}” is open in Archicad, each new version of it can be copied to the project by itself. All members of the project can then open it.',
@@ -435,7 +435,7 @@ export const cad = {
     paused: 'Copying is switched off',
     off: 'The office has switched copying off',
     switch: 'Copy to the project',
-    whileOn: 'While the model is open, it goes to the project as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. Switch it off, and nothing more of this model goes to the project, also when someone else opens it. Versions already there stay.',
+    whileOn: 'While the model is open, every changed state goes to the project’s files in {productName} as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. Only people with access to the project can see it. Switch it off, and nothing more of this model goes to the project, also when someone else opens it. Versions already there stay.',
     whileOff: 'No new version goes to the project. Everyone with access to the project still sees every version up to the last one ({time}). Whoever manages the people of the office can delete them, under',
     whileOffWhere: '“Archicad & computers”',
     offSince: 'Switched off {time}.',

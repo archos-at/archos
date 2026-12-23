@@ -1802,10 +1802,10 @@ export const chat: typeof en.chat = {
       corpusJoin: ' und ',
       status: {
         documents: {
-          officeShelf: 'Sichtet Unterlagen aus der Bürobibliothek …',
-          project: 'Sichtet Unterlagen aus dem Projekt …',
-          session: 'Sichtet Unterlagen aus diesem Chat …',
-          several: 'Durchsucht Ihre Unterlagen …',
+          officeShelf: 'Sieht nach, was in der Bürobibliothek liegt …',
+          project: 'Sieht nach, was im Projekt liegt …',
+          session: 'Sieht nach, was in diesem Chat liegt …',
+          several: 'Sieht nach, welche Unterlagen da sind …',
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {

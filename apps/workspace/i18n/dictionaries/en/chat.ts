@@ -1804,10 +1804,10 @@ export const chat = {
       corpusJoin: ' and ',
       status: {
         documents: {
-          officeShelf: 'Reviewing documents from Office library …',
-          project: 'Reviewing documents from the project …',
-          session: 'Reviewing documents from this conversation …',
-          several: 'Searching your documents …',
+          officeShelf: 'Checking what is in the office library …',
+          project: 'Checking what is in the project …',
+          session: 'Checking what is in this conversation …',
+          several: 'Checking which documents there are …',
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
         retrieval: {

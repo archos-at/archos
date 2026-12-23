@@ -433,7 +433,7 @@ export const cad: typeof en.cad = {
   },
   sharing: {
     sentence:
-      'Solange das Modell offen ist, kommt es als neue Fassung ins Projekt: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
+      'Solange das Modell offen ist, kommt jeder geänderte Stand als neue Fassung zu den Dateien des Projekts in {productName}: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Abschalten können Sie das jederzeit in Ihrem Profil.',
     sentenceOff: 'Ins Projekt kommt nichts. Fragen können Sie trotzdem, und geändert wird nur auf Ihren Wunsch. Einschalten können Sie es später in Ihrem Profil.',
     asks:
       'Neu: Solange „{model}“ in Archicad offen ist, kann jede neue Fassung davon von selbst ins Projekt kopiert werden. Alle Mitglieder des Projekts können sie dann öffnen.',
@@ -448,7 +448,7 @@ export const cad: typeof en.cad = {
     paused: 'Kopieren ist ausgeschaltet',
     off: 'Das Büro hat das Kopieren ausgeschaltet',
     switch: 'Ins Projekt kopieren',
-    whileOn: 'Solange das Modell offen ist, kommt es als neue Fassung ins Projekt: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, kommt von diesem Modell nichts mehr ins Projekt, auch wenn es jemand anderes öffnet. Fassungen, die schon da sind, bleiben.',
+    whileOn: 'Solange das Modell offen ist, kommt jeder geänderte Stand als neue Fassung zu den Dateien des Projekts in {productName}: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, kommt von diesem Modell nichts mehr ins Projekt, auch wenn es jemand anderes öffnet. Fassungen, die schon da sind, bleiben.',
     whileOff: 'Es kommt keine neue Fassung ins Projekt. Alle Fassungen bis zur letzten ({time}) sehen dort weiterhin alle mit Zugang zum Projekt. Löschen kann sie, wer die Personen im Büro verwaltet, unter',
     whileOffWhere: '„Archicad & Rechner“',
     offSince: 'Ausgeschaltet {time}.',
