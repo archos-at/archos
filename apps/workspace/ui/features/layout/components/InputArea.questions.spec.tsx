@@ -175,6 +175,24 @@ describe('the agent’s questions on the composer', () => {
     expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
   })
 
+  test('an @ typed in an answer does not open the picker on the chat’s draft afterwards', async () => {
+    const user = userEvent.setup()
+    const inProject = (): void => {
+      useChatStore.setState({ currentConversation: { ...useChatStore.getState().currentConversation!, projectId: 'p1' } })
+    }
+    ask([COLOR])
+    inProject()
+    render(<InputArea isAuthenticated connectionMode="sse" canCollaborate />)
+    await user.type(screen.getByRole('textbox'), '@')
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    act(() => {
+      ask([COLOR], { isPromptResponded: true, promptResponse: 'x' })
+      inProject()
+    })
+    expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
   test('a file is uploaded while the question is open, and the answer waits for it', async () => {
     const user = userEvent.setup()
     ask([FILE])

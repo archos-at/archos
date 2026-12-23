@@ -88,7 +88,13 @@ describe('a question of the agent on a phone', () => {
         .map(({ name, box }) => ({ name, left: box.left, right: box.right, middle: Math.round(box.top + box.height / 2) }))
     )
 
-    expect(controls.map(({ name }) => name)).toEqual(expect.arrayContaining(['Temporär chatten: einschalten', 'Überspringen', 'Antwort senden']))
+    expect(controls.map(({ name }) => name)).toEqual([
+      'Temporär chatten: einschalten',
+      'Dateien anhängen',
+      expect.stringMatching(/^Diktieren/),
+      'Überspringen',
+      'Antwort senden',
+    ])
     expect(new Set(controls.map(({ middle }) => middle)).size).toBe(1)
     for (const [index, control] of controls.slice(1).entries()) {
       expect(control.left - controls[index].right).toBeLessThanOrEqual(GAP_IN_ROW)
