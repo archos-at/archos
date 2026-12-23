@@ -34,7 +34,7 @@ function standing(shared: CadSharedModelView | null): string | null {
 export function ModelStand({ model }: { model: ModelViewController }): JSX.Element | null {
   const { locale, model: listed, modelId, drawnReadAt, t } = model
   const [held, setHeld] = useState<Drawn | null>(null)
-  const shared = useSharedModel(model.projectId, listed?.documentId ?? null, listed?.extractedAt ?? null)
+  const { shared } = useSharedModel(model.projectId, listed?.documentId ?? null, listed?.extractedAt ?? null)
   const before = held !== null && held.modelId === modelId ? held.filed : null
   const isDrawn = drawnReadAt === null || drawnReadAt === (listed?.extractedAt ?? null)
   const listedState = listed?.filed ?? null

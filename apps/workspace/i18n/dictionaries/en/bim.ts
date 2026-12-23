@@ -333,7 +333,7 @@ export const bim = {
     notFound: 'This element is not in the model.',
   },
   link: {
-    copy: 'Copy view link',
+    copy: 'Copy link for people in the project',
     copied: 'Copied',
     failed: 'The link could not be copied',
   },

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeCadClient, SCENES } from '@/app/dev/_fixtures/cad'
 import { CadClientProvider } from '@/features/cad/hooks/client-context'
@@ -43,6 +43,19 @@ describe('the copying of a model, at the model itself', () => {
     fireEvent.click(await screen.findByRole('switch'))
     await waitFor(() => expect(screen.getByText(/sehen dort weiterhin alle/)).toBeInTheDocument())
     expect(pause).toHaveBeenCalledExactlyOnceWith('p1', 'm1', true)
+  })
+
+  it('shows on an open page that somebody else has switched it off', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      draw(true)
+      expect(await screen.findByRole('switch')).toBeChecked()
+      listed.models = [{ ...shared, sharing: 'paused' }]
+      await act(() => vi.advanceTimersByTimeAsync(31_000))
+      expect(screen.getByRole('switch')).not.toBeChecked()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('explains itself without a switch to somebody who may not change it', async () => {

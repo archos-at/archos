@@ -337,7 +337,7 @@ export const bim: typeof en.bim = {
     notFound: 'Dieses Bauteil ist im Modell nicht enthalten.',
   },
   link: {
-    copy: 'Link zur Ansicht kopieren',
+    copy: 'Link für Personen im Projekt kopieren',
     copied: 'Link kopiert',
     failed: 'Der Link konnte nicht kopiert werden',
   },
