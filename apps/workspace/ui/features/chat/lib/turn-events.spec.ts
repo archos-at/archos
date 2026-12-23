@@ -87,9 +87,24 @@ describe('liveLine', () => {
     expect(liveLine(inModel('running', 'cad-read'), tDe, '')).toBe('Liest das offene Modell …')
     expect(liveLine(inModel('ok', 'cad-read'), tDe, '')).toBe('Wertet das Modell aus …')
     expect(liveLine(inModel('ok', 'cad-read', { query: 'Zone' }), tDe, '')).toBe('Wertet aus: Räume …')
-    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Probt die Änderung …')
-    expect(liveLine(inModel('ok', 'cad-change-preview'), tDe, '')).toBe('Fasst die Probe zusammen …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Erstellt die Vorschau in Archicad …')
+    expect(liveLine(inModel('ok', 'cad-change-preview'), tDe, '')).toBe('Fasst die Vorschau zusammen …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tEn, '')).toBe('Creates the preview in Archicad …')
     expect(liveLine(inModel('error', 'cad-change-preview'), tDe, '')).toBe('Wertet die Ergebnisse aus …')
+  })
+
+  test('says a preview of a change is made, never that the change is tried out in the model', () => {
+    const wordsOf = (copy: unknown): string[] =>
+      typeof copy === 'string' ? [copy] : copy && typeof copy === 'object' ? Object.values(copy).flatMap(wordsOf) : []
+    const previewWords = (copy: unknown): string[] =>
+      copy && typeof copy === 'object'
+        ? Object.entries(copy).flatMap(([key, value]) => (key === 'openModelPreview' ? wordsOf(value) : previewWords(value)))
+        : []
+    for (const copy of Object.values(chatCopy.messages)) {
+      const said = previewWords(copy)
+      expect(said.length).toBeGreaterThan(3)
+      for (const words of said) expect(words).not.toMatch(/prob|rehears|tries|tried|trial/i)
+    }
   })
 
   test('the newest phraseable step wins; a technical record says nothing', () => {
