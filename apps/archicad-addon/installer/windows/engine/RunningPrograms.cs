@@ -18,6 +18,9 @@ namespace PanelSetup
 
         public static bool HasArchicadWindow() => All().Any(one => ArchicadSearch.IsArchicadProgram(one.Value) && one.Key.MainWindowHandle != IntPtr.Zero);
 
+        /// <summary>The start page is a program of its own.</summary>
+        public static bool IsArchicadInSight() => All().Any(one => ArchicadSearch.BelongsToArchicad(one.Value) && one.Key.MainWindowHandle != IntPtr.Zero);
+
         public static bool ShowArchicad()
         {
             foreach (Process process in All().Where(one => ArchicadSearch.IsArchicadProgram(one.Value)).Select(one => one.Key))

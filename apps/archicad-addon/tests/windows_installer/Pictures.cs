@@ -37,6 +37,7 @@ namespace PanelSetup
             yield return Moment("02-windows-asks", Screen.Asking(texts));
             yield return Moment("03-installing", Screen.Working(texts, false, 0.62));
             yield return Moment("04-done", Screen.Done(texts, 30));
+            yield return Moment("05-starting", Screen.Starting(texts, 30));
             yield return Moment("10-archicad-open", Screen.Open(texts, false, true));
             yield return Moment("11-no-archicad", Screen.None(texts));
             yield return Moment("12-archicad-too-old", Screen.TooOld(texts, 24));

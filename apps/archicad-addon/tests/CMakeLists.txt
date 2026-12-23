@@ -31,6 +31,7 @@ add_check (protocol_test)
 add_check (address_test)
 add_check (page_test)
 add_check (project_test)
+add_check (greeting_test)
 add_check (session_test)
 
 function (add_platform_check system)

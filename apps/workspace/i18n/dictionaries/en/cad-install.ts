@@ -13,7 +13,7 @@ export const cadInstall = {
   stepOpen: 'Open the file.',
   stepInstall: 'Then choose “Install”.',
   whileOpen: 'If Archicad is still open, the installation waits until you close it.',
-  stepStart: 'Start Archicad. {productName} opens inside it by itself.',
+  stepStart: 'Start Archicad and open a project. {productName} appears there by itself.',
   stepSignIn: 'Sign in there once.',
   warning: {
     ours: 'If the file comes from this page, it is ours.',

@@ -33,7 +33,7 @@ for Intel only, as its DevKit is; the others hold both processors. The core is C
 
 | Setting in the repository | Without it |
 |---|---|
-| Variables `GRAPHISOFT_DEVELOPER_ID`, `GRAPHISOFT_ADDON_ID`: registered with Graphisoft | The add-on carries the development id 1/1, says so in its description and in the name of the installer's folder, and loads only in Archicad's demo mode. Not for release |
+| Variables `GRAPHISOFT_DEVELOPER_ID`, `GRAPHISOFT_ADDON_ID`: registered with Graphisoft | The add-on carries the development id 1/1, says so in its description and in the name of the installer's folder, and loads only in Archicad's demo mode. The installer says so and opens Archicad in that mode. Not for release |
 | Secrets `WINDOWS_SIGNING_PFX_BASE64`, `WINDOWS_SIGNING_PFX_PASSWORD` | Nothing is signed, and the installer lies in a folder named `unsigned`. Keep that folder in the download's address: the workspace reads from it that Windows will warn, and stops saying so once the address has no such folder. A certificate kept in a cloud service needs another `tools/sign.ps1` |
 | Secrets `MACOS_SIGNING_P12_BASE64` (a Developer ID Application and a Developer ID Installer certificate), `MACOS_SIGNING_P12_PASSWORD`, and the App Store Connect key `MACOS_NOTARY_KEY_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | The macOS package is neither signed nor notarized and lies in a folder named `unsigned`, as on Windows. macOS then opens it only after it is allowed in the system settings |
 

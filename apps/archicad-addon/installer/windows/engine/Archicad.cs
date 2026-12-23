@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -35,6 +36,13 @@ namespace PanelSetup
             Log.Write("An earlier run was interrupted in " + Folder);
             if (Directory.Exists(Previous) && !Directory.Exists(Panel)) Disk.MoveFolder(Previous, Panel);
             Disk.DeleteFolder(Workshop);
+        }
+
+        /// <summary>Through the desktop, so that Archicad starts as the person even if this program was started as an administrator.</summary>
+        public void Start()
+        {
+            if (Facts.OnlyInDemoMode) Process.Start(Program, "-DEMO");
+            else Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + Program + "\"");
         }
 
         public bool IsOpen()

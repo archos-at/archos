@@ -15,7 +15,7 @@ export const cadInstall: typeof en = {
   stepOpen: 'Datei öffnen.',
   stepInstall: 'Danach „Installieren“ wählen.',
   whileOpen: 'Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.',
-  stepStart: 'Archicad starten. {productName} öffnet sich darin von selbst.',
+  stepStart: 'Archicad starten und ein Projekt öffnen. {productName} erscheint darin von selbst.',
   stepSignIn: 'Dort einmal anmelden.',
   warning: {
     ours: 'Kommt die Datei von dieser Seite, ist sie von uns.',
