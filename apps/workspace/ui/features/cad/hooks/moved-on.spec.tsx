@@ -21,9 +21,13 @@ describe('what an answer put in the model, moved on', () => {
   })
 
   it('counts a highlight as moved on once the program no longer shows it, and one that showed nothing never', () => {
-    expect(highlightMovedOn({ elements: 4, showing: true })).toBe(false)
-    expect(highlightMovedOn({ elements: 4, showing: false })).toBe(true)
-    expect(highlightMovedOn({ elements: 0, showing: false })).toBe(false)
+    expect(highlightMovedOn({ elements: 4, showing: true, paintedNothing: false })).toBe(false)
+    expect(highlightMovedOn({ elements: 4, showing: false, paintedNothing: false })).toBe(true)
+    expect(highlightMovedOn({ elements: 0, showing: false, paintedNothing: false })).toBe(false)
+  })
+
+  it('keeps an answer whose elements wait for the person’s own press, since nothing of it was painted', () => {
+    expect(highlightMovedOn({ elements: 2, showing: false, paintedNothing: true })).toBe(false)
   })
 
   it('forgets a highlight shown again, and keeps the same state when nothing changed', () => {

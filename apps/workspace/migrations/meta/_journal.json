@@ -2640,6 +2640,13 @@
       "when": 1797952200000,
       "tag": "0376_open_model_skill_unscripted",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797952260000,
+      "tag": "0377_cad_showings_painted_nothing",
+      "breakpoints": true
     }
   ]
 }

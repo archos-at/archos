@@ -651,7 +651,7 @@ describe('the first start in the CAD program', () => {
 describe('the elements an answer highlighted', () => {
   it('ends the highlight, and shows the same elements again', async () => {
     const show = vi.fn(() => Promise.resolve({ shown: 57, notFound: 0 }))
-    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true, plan: null }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 57, showing: true, paintedNothing: false, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown }))
     fireEvent.click(await screen.findByRole('button', { name: 'Farben entfernen' }))
     expect(show).toHaveBeenLastCalledWith('p1', { mode: 'clear', zoom: false, groups: [] })
@@ -662,7 +662,7 @@ describe('the elements an answer highlighted', () => {
 
   it('goes back to what the model shows when Archicad does not answer', async () => {
     const show = vi.fn(() => Promise.reject(new ApiRequestError('x', 503, 'timeout', {})))
-    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false, plan: null }) }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ show, shown: () => Promise.resolve({ elements: 2, showing: false, paintedNothing: false, plan: null }) }))
     fireEvent.click(await screen.findByRole('button', { name: 'Im Modell zeigen' }))
     expect(await screen.findByText(/nicht rechtzeitig geantwortet/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
@@ -672,7 +672,7 @@ describe('the elements an answer highlighted', () => {
     const box = [[0, 0], [9, 0], [9, 1], [0, 1]] as const
     const wall = { guid: 'g', type: 'Wall', points: box, closed: true }
     const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' as const }, { ...wall, guid: 'h', role: 'context' as const }] }
-    const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, plan }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, paintedNothing: false, plan }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     const drawing = await screen.findByRole('group', { name: 'Grundriss EG' })
     expect(drawing.querySelectorAll('[data-tone="changes"]')).toHaveLength(1)
@@ -680,7 +680,7 @@ describe('the elements an answer highlighted', () => {
   })
 
   it('is not there for an answer that showed nothing', async () => {
-    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false, plan: null }))
+    const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false, paintedNothing: false, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
     await waitFor(() => expect(shown).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())

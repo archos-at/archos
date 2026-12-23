@@ -18,8 +18,8 @@ export interface NewShowing {
   input: CadShowInput
   elements: number
   plan: CadPlan | null
-  /** False where nothing was painted, so the answer offers to show it rather than to end it. */
   showing: boolean
+  paintedNothing: boolean
 }
 
 /** The program draws one highlight at a time: whatever was asked for last ends the one before. */

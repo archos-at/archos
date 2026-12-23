@@ -485,24 +485,24 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     ])
     expect(byAgent.input).toEqual({ ...asked, bringsIntoView: false })
     expect(told).toEqual({ shown: 57, found: 57, notFound: [] })
-    expect(await shown()).toEqual({ elements: 57, showing: true, plan })
+    expect(await shown()).toEqual({ elements: 57, showing: true, paintedNothing: false, plan })
     expect(await runAsActingSession(ANNA, shown, 'agent')).toMatchObject({ plan: null })
-    expect(await showing.getShown(BEN, projectId, answerId)).toEqual({ elements: 0, showing: false, plan: null })
+    expect(await showing.getShown(BEN, projectId, answerId)).toEqual({ elements: 0, showing: false, paintedNothing: false, plan: null })
     expect(await execute(BEN, sql`SELECT answer_id FROM cad_showings`)).toHaveLength(0)
 
     const clear = { mode: 'clear' as const, groups: [], zoom: false }
     await Promise.all([showing.showInModel(ANNA, projectId, clear), machine.work(() => completed({ shown: 0 }))])
-    expect(await shown()).toEqual({ elements: 57, showing: false, plan })
+    expect(await shown()).toEqual({ elements: 57, showing: false, paintedNothing: false, plan })
 
     const [, call] = await Promise.all([
       showing.showInModel(ANNA, projectId, { ...clear, mode: 'highlight', again: answerId }),
       machine.work(() => completed({ shown: 12, found: 56, onOtherStories: { 1: 44 }, notFound: [DOOR] })),
     ])
     expect(call.input).toEqual({ ...asked, bringsIntoView: true })
-    expect(await shown()).toEqual({ elements: 56, showing: true, plan: null })
+    expect(await shown()).toEqual({ elements: 56, showing: true, paintedNothing: false, plan: null })
 
     await machine.sync({ instances: [] })
-    expect(await shown()).toEqual({ elements: 56, showing: false, plan: null })
+    expect(await shown()).toEqual({ elements: 56, showing: false, paintedNothing: false, plan: null })
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
 
@@ -517,7 +517,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       }),
       machine.work(() => completed({ shown: 0, found: 2, onOtherStories: { 2: 2 }, notFound: [], window: 'plan' })),
     ])
-    expect(await showing.getShown(ANNA, projectId, answerId)).toEqual({ elements: 2, showing: false, plan: null })
+    expect(await showing.getShown(ANNA, projectId, answerId)).toEqual({ elements: 2, showing: false, paintedNothing: true, plan: null })
   })
 
   it('ends the highlight of an earlier answer once the agent opens another view, and never its own', async () => {

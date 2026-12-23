@@ -38,8 +38,11 @@ export async function showInModel(
   const elements = countOf(answer.found) ?? countOf(answer.shown) ?? 0
   const painted = input.mode === 'highlight' && (countOf(answer.shown) ?? 0) > 0
   const answerId = again ?? actingTurn()?.answerMessageId
-  const kept = answerId && input.mode !== 'clear' && elements > 0
-  await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan, showing: painted } : null, new Date())
+  const kept =
+    answerId && input.mode !== 'clear' && elements > 0
+      ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan, showing: painted, paintedNothing: !painted && input.mode === 'highlight' }
+      : null
+  await replaceShowing(owner, kept, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   const unused = colorsWithoutElements(input.groups)
   const told = unused.length > 0 ? { ...answer, matchedNothing: unused } : answer
@@ -60,6 +63,7 @@ export async function getShown(session: AuthorizedSession, projectId: string, an
   return {
     elements: row?.elements ?? 0,
     showing: row?.showing === true && live.some(({ instance }) => instance.id === row.instanceId),
+    paintedNothing: row?.paintedNothing === true,
     plan: actingReaderIsAgent() ? null : (row?.plan ?? null),
   }
 }

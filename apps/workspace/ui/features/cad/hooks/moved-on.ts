@@ -28,8 +28,8 @@ export const resetMovedOn = (): void => useMovedOn.setState({ changes: {}, highl
 export const changeMovedOn = ({ status, revertedBy }: Pick<ChangeOnCard, 'status' | 'revertedBy'>): boolean =>
   status !== 'previewed' || revertedBy !== null
 
-export const highlightMovedOn = ({ elements, showing }: Pick<CadShownView, 'elements' | 'showing'>): boolean =>
-  elements > 0 && !showing
+export const highlightMovedOn = ({ elements, showing, paintedNothing }: Pick<CadShownView, 'elements' | 'showing' | 'paintedNothing'>): boolean =>
+  elements > 0 && !showing && !paintedNothing
 
 export function useMarkMovedOn(kind: 'changes' | 'highlights', id: string | null, movedOn: boolean): void {
   const mark = useMovedOn((state) => state.mark)
