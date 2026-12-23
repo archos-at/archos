@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useState, type JSX } from 'react'
+import { useEffect, useLayoutEffect, useState, type JSX } from 'react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { Ellipsis } from 'lucide-react'
@@ -64,10 +64,21 @@ function useCellSpot(editor: Editor, isInTable: boolean): Spot | null {
   return spot
 }
 
+function useWasEntered(editor: Editor): boolean {
+  const [wasEntered, setWasEntered] = useState(editor.isFocused)
+  useEffect(() => {
+    const enter = (): void => setWasEntered(true)
+    editor.on('focus', enter)
+    return () => void editor.off('focus', enter)
+  }, [editor])
+  return wasEntered
+}
+
 export function TableControls({ editor }: { editor: Editor }): JSX.Element | null {
   const t = useTranslations(pagesCopy)
   const place = useEditorState({ editor, selector: ({ editor: current }): CellPlace | null => (current.isEditable ? cellAt(current.state) : null) })
-  const spot = useCellSpot(editor, place !== null)
+  const wasEntered = useWasEntered(editor)
+  const spot = useCellSpot(editor, place !== null && wasEntered)
   if (!place || !spot) return null
   const run = (command: 'addColumnBefore' | 'addColumnAfter' | 'deleteRow' | 'deleteColumn' | 'deleteTable') => () => {
     editor.chain().focus()[command]().run()
@@ -77,7 +88,7 @@ export function TableControls({ editor }: { editor: Editor }): JSX.Element | nul
     <div className="absolute z-10 -translate-x-full" style={spot}>
       <Menu>
         <MenuTrigger
-          render={<Button type="button" variant="secondary" size="icon" data-attr="page-table-menu" className="size-6 pointer-coarse:size-11 [&_svg]:size-3.5" />}
+          render={<Button type="button" variant="secondary" size="icon" data-attr="page-table-menu" className="touch-target size-6 pointer-coarse:size-6 pointer-coarse:min-w-6 [&_svg]:size-3.5" />}
           aria-label={t('table.menu')}
           title={t('table.menu')}
           data-testid="page-table-menu"

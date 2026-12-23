@@ -54,6 +54,17 @@ describe('the menu of a block', () => {
 })
 
 describe('the menu of a table', () => {
+  it('keeps off the words of a table nobody has entered yet', async () => {
+    const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
+    const wrapper = editor.view.dom.querySelector('.tableWrapper') as HTMLElement
+    vi.spyOn(wrapper, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 500, 60))
+    vi.spyOn(editor.view.dom.querySelector('th') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 100, 30))
+    act(() => void editor.commands.setTextSelection(4))
+    expect(screen.queryByTestId('page-table-menu')).toBeNull()
+    act(() => void editor.commands.focus())
+    expect(await screen.findByTestId('page-table-menu')).toBeTruthy()
+  })
+
   it('stays at its cell while the words in it make the column wider', async () => {
     const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
     const cell = editor.view.dom.querySelector('th') as HTMLElement
@@ -61,8 +72,9 @@ describe('the menu of a table', () => {
     vi.spyOn(editor.view.dom.parentElement as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(0, 0, 600, 400))
     vi.spyOn(wrapper, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 500, 60))
     const cellBox = vi.spyOn(cell, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 100, 30))
-    act(() => void editor.commands.setTextSelection(4))
+    act(() => void editor.chain().focus().setTextSelection(4).run())
     const place = (): string | undefined => screen.getByTestId('page-table-menu').parentElement?.style.left
+    await screen.findByTestId('page-table-menu')
     expect(place()).toBe('146px')
     cellBox.mockImplementation(boxAt(50, 20, 180, 30))
     act(() => void editor.view.dispatch(editor.state.tr.insertText('e')))
