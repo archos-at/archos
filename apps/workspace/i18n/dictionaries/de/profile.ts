@@ -13,7 +13,7 @@ export const profile: typeof en.profile = {
     open: 'Öffnen',
   },
   connectors: {
-    title: 'Konnektoren',
+    title: 'Meine Konnektoren',
     description: 'Dienste, die {productName} für Sie verwenden darf, und was es dort ohne Nachfrage tun darf.',
     open: 'Öffnen',
   },

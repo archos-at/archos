@@ -9,6 +9,7 @@ export const organization = {
     overview: 'Overview',
     access: 'People & access',
     models: 'Models',
+    connectors: 'Connectors',
     budgets: 'Usage & budgets',
     storage: 'Storage',
     screening: 'Sensitive data',
@@ -33,6 +34,10 @@ export const organization = {
       title: 'Models',
       subtitle:
         'Which AI model does which work, and whose provider key pays for it.',
+    },
+    connectors: {
+      title: 'Connectors',
+      subtitle: 'Which services {productName} may use for everybody in the office, and whether members may add their own.',
     },
     budgets: {
       title: 'Usage & budgets',
