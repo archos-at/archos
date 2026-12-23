@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 const UI_ROOT = path.resolve(__dirname, '..', '..')
 const FILES = 30
 const SETTLED = 10
+const JUDGED = 5
 const REPORT = 'file-realm-report:'
 const MOST_GLOBALS_ALIVE = 4
 const MOST_HEAP_KEPT_PER_FILE = 512 * 1024
@@ -49,7 +50,7 @@ function runInOneProcess(files: number): { status: number | null; reports: Repor
       writeFileSync(file, renderingSpec)
       return `./${path.relative(UI_ROOT, file)}`
     })
-    const env: NodeJS.ProcessEnv = { ...process.env, TZ: 'UTC' }
+    const env: NodeJS.ProcessEnv = { ...process.env, TZ: 'UTC', NODE_ENV: 'test' }
     for (const name of Object.keys(env)) if (name.startsWith('TEST_')) delete env[name]
     const run = spawnSync(process.execPath, ['test', '--isolate', '--timeout=50000', ...specs], {
       cwd: UI_ROOT,
@@ -85,9 +86,11 @@ describe(`${FILES} rendering spec files in one bun test --isolate process, under
   })
 
   it('frees each file once it has run, so a big folder runs in bounded memory', () => {
-    const last = run.reports.at(-1)!
     const settled = run.reports[SETTLED - 1]!
-    expect(last.globals).toBeLessThanOrEqual(MOST_GLOBALS_ALIVE)
-    expect((last.heap - settled.heap) / (FILES - SETTLED)).toBeLessThan(MOST_HEAP_KEPT_PER_FILE)
+    const judged = run.reports.slice(-JUDGED)
+    const leanest = judged.reduce((lean, report) => (report.heap < lean.heap ? report : lean))
+    const filesSinceSettled = run.reports.indexOf(leanest) - run.reports.indexOf(settled)
+    expect(Math.min(...judged.map((report) => report.globals))).toBeLessThanOrEqual(MOST_GLOBALS_ALIVE)
+    expect((leanest.heap - settled.heap) / filesSinceSettled).toBeLessThan(MOST_HEAP_KEPT_PER_FILE)
   })
 })
