@@ -10,7 +10,7 @@ namespace PanelSetup
         public string Found = "", FoundBody = "", FoundDemoBody = "", FoundOldTapir = "", Install = "";
         public string UpdateBody = "", Update = "";
         public string Interrupted = "", InterruptedBody = "", Continue = "";
-        public string RepairTitle = "", RepairBody = "", Repair = "";
+        public string RepairTitle = "", RepairBody = "", Repair = "", InstalledDemoBody = "";
         public string NewerTitle = "", NewerBody = "";
         public string Looking = "", AskingTitle = "", AskingBody = "";
         public string Working = "", WorkingBody = "";
@@ -50,7 +50,7 @@ namespace PanelSetup
             Looking = "Einen Moment",
             Found = "{0} gefunden",
             FoundBody = "{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind, und entfernen können Sie es jederzeit.",
-            FoundDemoBody = "Diese Vorabversion läuft nur im Demo-Modus von Archicad, in dem sich nichts speichern lässt. Ihre Projekte bleiben, wie sie sind.",
+            FoundDemoBody = "Diese Vorabversion läuft nur im Demo-Modus von Archicad, in dem sich nichts speichern lässt. Starten Sie Archicad wie sonst, meldet es eine Erweiterung, die es nicht laden konnte. Ihre Projekte bleiben, wie sie sind.",
             FoundOldTapir = "Ihr älteres Tapir wird miterneuert. Entfernen Sie {productName} wieder, kommt es zurück.",
             Install = "Installieren",
             UpdateBody = "{productName} wird auf den neuesten Stand gebracht. Ihre Anmeldung bleibt.",
@@ -61,6 +61,7 @@ namespace PanelSetup
             RepairTitle = "{productName} ist installiert",
             RepairBody = "Fehlt es in Archicad, richten wir es neu ein.",
             Repair = "Reparieren",
+            InstalledDemoBody = "Diese Vorabversion läuft nur im Demo-Modus. Den finden Sie auch im Startmenü, unter „{productName} in Archicad“.",
             NewerTitle = "{productName} ist aktuell",
             NewerBody = "Hier ist schon eine neuere Version installiert.",
             AskingTitle = "Windows fragt kurz nach",
@@ -97,7 +98,7 @@ namespace PanelSetup
             NewTapirBody = "Damit es mit {productName} spricht, laden Sie das neueste {productName} herunter.",
             Done = "Fertig",
             DoneBody = "Öffnen Sie in Archicad ein Projekt. {productName} erscheint darin von selbst, dort melden Sie sich einmal an.",
-            DoneDemoBody = "Diese Vorabversion läuft nur im Demo-Modus. Öffnen Sie dort ein Projekt, {productName} erscheint darin von selbst.",
+            DoneDemoBody = "Öffnen Sie im Demo-Modus ein Projekt, {productName} erscheint darin von selbst. Später finden Sie den Demo-Modus im Startmenü, unter „{productName} in Archicad“.",
             OpenArchicad = "{0} öffnen",
             OpenArchicadDemo = "{0} im Demo-Modus öffnen",
             Starting = "{0} startet",
@@ -121,7 +122,7 @@ namespace PanelSetup
             Looking = "One moment",
             Found = "Found {0}",
             FoundBody = "{productName} will appear as its own window in Archicad. Your projects stay as they are, and you can remove it at any time.",
-            FoundDemoBody = "This preview only runs in Archicad’s demo mode, where nothing can be saved. Your projects stay as they are.",
+            FoundDemoBody = "This preview only runs in Archicad’s demo mode, where nothing can be saved. Started as usual, Archicad reports an extension it could not load. Your projects stay as they are.",
             FoundOldTapir = "Your older Tapir is renewed too. Remove {productName}, and the old one comes back.",
             Install = "Install",
             UpdateBody = "{productName} will be brought up to date. You stay signed in.",
@@ -132,6 +133,7 @@ namespace PanelSetup
             RepairTitle = "{productName} is installed",
             RepairBody = "If it is missing in Archicad, we will set it up again.",
             Repair = "Repair",
+            InstalledDemoBody = "This preview only runs in demo mode. You also find it in the start menu, under “{productName} in Archicad”.",
             NewerTitle = "{productName} is up to date",
             NewerBody = "A newer version is already installed here.",
             AskingTitle = "Windows has a question",
@@ -168,7 +170,7 @@ namespace PanelSetup
             NewTapirBody = "To make it work with {productName}, download the latest {productName}.",
             Done = "Done",
             DoneBody = "Open a project in Archicad. {productName} appears there by itself, and you sign in once.",
-            DoneDemoBody = "This preview only runs in demo mode. Open a project there, and {productName} appears by itself.",
+            DoneDemoBody = "Open a project in demo mode, and {productName} appears by itself. Later you find the demo mode in the start menu, under “{productName} in Archicad”.",
             OpenArchicad = "Open {0}",
             OpenArchicadDemo = "Open {0} in demo mode",
             Starting = "{0} is starting",

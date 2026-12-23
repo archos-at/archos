@@ -11,6 +11,7 @@ if (Test-Path $graphisoft) { throw "Run this on a computer without Archicad: $gr
 $archicad = Join-Path $graphisoft 'Archicad 30'
 $panel = Join-Path $archicad 'Add-Ons\WorkspacePanel'
 $remover = Join-Path $env:ProgramFiles "$product in Archicad\remove.exe"
+$shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$product in Archicad 30 (Demo).lnk"
 New-Item -ItemType Directory -Force $Pictures | Out-Null
 $script:step = 0
 
@@ -79,14 +80,25 @@ See 'Archicad is still open'
 Stop-Process $running -Force
 See 'Done' 60
 Assert (Test-Path (Join-Path $panel "$product.apx")) 'it went on by itself and the add-on is there'
-Assert ((Says 'Open Archicad 30') -or (Says 'Open Archicad 30 in demo mode')) 'and it offers to open Archicad'
+$demo = [bool] (Says 'Open Archicad 30 in demo mode')
+Assert ($demo -or (Says 'Open Archicad 30')) 'and it offers to open Archicad'
+Assert ((Test-Path $shortcut) -eq $demo) 'only a preview has an entry for the demo mode in the start menu'
+if ($demo) {
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    Assert ($link.TargetPath -eq (Join-Path $archicad 'Archicad.exe') -and $link.Arguments -eq '-DEMO') 'and it opens this Archicad like that'
+}
 Press 'Close'
 Start-Sleep 1
 
 Start-Process $Setup
 See "$product is installed"
-Press 'Repair'
-See 'Done' 60
+if ($demo) {
+    Assert ([bool] (Says 'Open Archicad 30 in demo mode')) 'a preview opened again leads to the demo mode'
+}
+else {
+    Press 'Repair'
+    See 'Done' 60
+}
 Press 'Close'
 Start-Sleep 1
 
@@ -97,6 +109,7 @@ See "$product is removed"
 Press 'Close'
 Assert (@(Get-ChildItem (Join-Path $archicad 'Add-Ons')).Count -eq 0) 'nothing of the installation remains'
 Assert (-not (Test-Path (Split-Path $remover))) 'and nothing of the program'
+Assert (-not (Test-Path $shortcut)) 'nor of its entry in the start menu'
 
 $personal = 'HKCU:\SOFTWARE\GRAPHISOFT'
 $apps = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'

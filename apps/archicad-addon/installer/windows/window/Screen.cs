@@ -40,6 +40,7 @@ namespace PanelSetup
 
         public static Screen Interrupted(Texts texts) => new Screen(texts.Interrupted, texts.InterruptedBody, texts.Continue);
         public static Screen Repair(Texts texts) => new Screen(texts.RepairTitle, texts.RepairBody, texts.Repair);
+        public static Screen InstalledDemo(Texts texts, int archicad) => new Screen(texts.RepairTitle, texts.InstalledDemoBody, OpenButton(texts, archicad), light: 1);
         public static Screen Newer(Texts texts, int archicad) => new Screen(texts.NewerTitle, texts.NewerBody, OpenButton(texts, archicad), light: 1);
         public static Screen Asking(Texts texts) => new Screen(texts.AskingTitle, texts.AskingBody, track: Track.Running);
         public static Screen Working(Texts texts, bool removing, double share) =>

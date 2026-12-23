@@ -48,6 +48,7 @@ namespace PanelSetup
             {
                 foreach (Archicad archicad in archicads) Disk.DeleteFolder(archicad.Workshop);
             }
+            foreach (Archicad archicad in archicads) DemoShortcut.Renew(archicad);
             Tapir.DropUnneeded();
             progress.Report(1);
             return archicads.SelectMany(Tapir.Foreign).Any(one => Tapir.IsTooOld(one) || Tapir.IsTooNew(one))
