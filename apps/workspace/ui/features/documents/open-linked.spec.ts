@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { openLinkedDocument, storedDocumentIn } from './open-linked'
+import { linkFromPlace, openLinkedDocument, storedDocumentIn } from './open-linked'
 import { useFilePreviewStore } from './stores/file-preview-store'
 
 const peek = vi.hoisted(() => ({ open: vi.fn(async (_target: unknown) => true) }))
@@ -38,5 +38,21 @@ describe('opening it beside the chat', () => {
     peek.open.mockResolvedValue(false)
     await expect(openLinkedDocument(`/app/office-shelf?doc=${DOC}&page=2`)).resolves.toBe(false)
     expect(useFilePreviewStore.getState().viewerTarget).toBeNull()
+  })
+})
+
+describe('following a link from the place one is at', () => {
+  const FILES = '/app/projects/p1/files'
+
+  it('keeps the folder that is open there, so going back lands in it', () => {
+    expect(linkFromPlace(`${FILES}?doc=${DOC}`, `https://app.example${FILES}?folder=f-1&doc=other&page=3`)).toBe(`${FILES}?doc=${DOC}&folder=f-1`)
+  })
+
+  it('leaves a link alone that names its own folder or leads elsewhere, and one followed at the top of the shelf', () => {
+    const own = `${FILES}?folder=f-2&doc=${DOC}`
+    expect(linkFromPlace(own, `https://app.example${FILES}?folder=f-1`)).toBe(own)
+    const elsewhere = `/app/office-shelf?doc=${DOC}`
+    expect(linkFromPlace(elsewhere, `https://app.example${FILES}?folder=f-1`)).toBe(elsewhere)
+    expect(linkFromPlace(`${FILES}?doc=${DOC}`, `https://app.example${FILES}`)).toBe(`${FILES}?doc=${DOC}`)
   })
 })

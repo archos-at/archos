@@ -57,6 +57,7 @@ export const pageClient = {
   arrange: (documentId: string, arrangement: ArrangePageRequest): Promise<PageView> => request(`${pagePath(documentId)}/arrangement`, sending('PATCH', arrangement), viewIn),
   decide: (documentId: string, keep: boolean, ifMatch: string): Promise<PageSaved> =>
     request(`${pagePath(documentId)}/decision`, sending('POST', { keep, ifMatch }), savedIn),
+  duplicate: (documentId: string): Promise<PageView> => request(`${pagePath(documentId)}/duplicate`, { method: 'POST' }, viewIn),
   rename: (documentId: string, displayName: string): Promise<void> =>
     request(`/api/documents/${encodeURIComponent(documentId)}`, sending('PATCH', { displayName }), () => undefined),
 }

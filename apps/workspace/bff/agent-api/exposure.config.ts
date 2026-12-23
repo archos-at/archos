@@ -161,6 +161,11 @@ export const EXPOSURE = {
     reason:
       'A new page is empty until a person keeps what the agent wrote in it, and is deleted like any document; the route holds the agent to its filing confinement',
   },
+  'document-upload#page-copy': {
+    agentWrites: 'direct',
+    reason:
+      'A copy of a page a person has kept as it is; of any other page its text is an edit a person keeps or undoes; the route holds the agent to its filing confinement',
+  },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,
   'organization-get#holds': OFFERED,

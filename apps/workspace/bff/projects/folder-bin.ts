@@ -8,6 +8,7 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import { withTenant } from '@/lib/db/tenant-context'
 import { computePurgeAfter, folderGraceDays } from '@/lib/deletion/policy'
 import { declareAll, declareOrLeaveToReconcile } from '@/lib/documents/declare-changed'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -251,7 +252,7 @@ export interface FolderBinEntry {
   folders: number
   canRestore: boolean
   restoreBlocked: RestoreBlocked | null
-  document: { id: string; name: string } | null
+  document: { id: string; name: string; isPage: boolean } | null
 }
 
 export interface FolderBinListing {
@@ -306,6 +307,7 @@ export async function listFolderBin(
     return [
       {
         ...row,
+        ...(row.document ? { name: nameWithoutMarkdownEnding(row.document.name), path: nameWithoutMarkdownEnding(row.path) } : {}),
         deletedBy: { userId: row.deletedBy, name: person?.name ?? person?.email ?? null },
         canRestore: pending && level === 'write' && mayRestore,
         restoreBlocked: !pending ? null : level !== 'write' ? 'folder_read_only' : mayRestore ? null : access.restoreBlocked,

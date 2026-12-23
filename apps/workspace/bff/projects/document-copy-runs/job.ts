@@ -6,11 +6,11 @@ import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { fileOf } from '@/lib/documents/file-of'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
 import { uploadToShelf, type StoredSource, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
+import { newestBytesOf } from '@/lib/pages/working-copy'
 import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
@@ -103,12 +103,7 @@ async function copyDocument(
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
-    const file = {
-      name: item.name,
-      type: source.contentType ?? UNKNOWN_CONTENT_TYPE,
-      size: source.fileSize ?? 0,
-      fileId: fileOf(source),
-    }
+    const file = { name: item.name, type: source.contentType ?? UNKNOWN_CONTENT_TYPE, ...(await newestBytesOf(source)) }
     const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces

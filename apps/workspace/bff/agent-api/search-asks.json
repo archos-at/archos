@@ -1090,6 +1090,15 @@
         "Seite anlegen"
       ]
     },
+    "document-upload#page-copy": {
+      "en": [
+        "duplicate a page",
+        "make a copy of a wiki page"
+      ],
+      "de": [
+        "Seite duplizieren"
+      ]
+    },
     "document-upload#revision": {
       "en": [
         "upload the next revision of a sheet"

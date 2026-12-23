@@ -12,6 +12,7 @@ import { changesOfPage, showChanges, type ShownChange } from '../lib/changed-blo
 import { pageClient } from '../lib/page-client'
 import { changesBetween, editsToTake } from '../lib/page-merge'
 import { FROM_OTHERS } from '../lib/edit-origin'
+import { pageOpened } from '../lib/open-pages'
 import { PageSaver, type SavingState } from '../lib/page-saver'
 import { PageText, pageContent, readPageSource } from '../lib/page-source'
 
@@ -167,6 +168,7 @@ export function usePageWriting(loaded: PageView): PageWriting {
 
   const changed = useCallback(() => saverRef.current?.changed(), [])
   const flush = useCallback(async () => void (await saverRef.current?.flush()), [])
+  useEffect(() => pageOpened(id, { flush, refresh }), [id, flush, refresh])
   const refused = saving === 'refused'
   return useMemo(
     () => ({ saving, standing, held, mayEdit: view.mayEdit && !refused, view, started, changed, flush, decide, refresh }),

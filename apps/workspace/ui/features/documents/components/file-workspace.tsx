@@ -39,7 +39,9 @@ import { SearchWithinSwitch } from './search-within-switch'
 import {
   DocumentActionsTrigger,
   DocumentObjectMenu,
+  type PageMenuHost,
 } from './document-actions'
+import { copyTargetOfShelf } from '../lib/copy-shelf'
 import { SelectionGroupProvider, useSelectionGroup } from './selection-group'
 import { FolderCreateContext, type FolderCreate } from './folder-picker-create'
 import { CopyHereProvider } from './copy-here'
@@ -310,6 +312,12 @@ function ShelfListing({
   const { documentScope, fileActions } = shelf
   const askable = shelf.askAbout !== undefined
   const askAbout = useStableCallback((file: FileItem) => shelf.askAbout?.(file))
+  const { source, projectId: shelfProjectId } = shelf
+  const openMade = useStableCallback(openPage)
+  const pages = useMemo((): PageMenuHost | undefined => {
+    const target = copyTargetOfShelf({ source, projectId: shelfProjectId })
+    return target ? { shelf: target, openMade, onArranged: handlers.onArranged } : undefined
+  }, [source, shelfProjectId, openMade, handlers])
   const objectMenu = useCallback(
     (file: FileItem, node: ReactNode, asChild: boolean) => (
       <DocumentObjectMenu
@@ -326,6 +334,7 @@ function ShelfListing({
         onDeleted={handlers.onDeleted}
         onMoved={moved}
         onCopy={copyItems}
+        pages={pages}
         onReingested={handlers.onReingested}
         onSelectMode={search.semantic.active ? undefined : () => startSelection(documentKey(file.id))}
         onShowInFolder={showInFolder.offeredFor(file) ? () => showInFolder.open(file) : undefined}
@@ -347,6 +356,7 @@ function ShelfListing({
       handlers,
       moved,
       copyItems,
+      pages,
       search.semantic.active,
       startSelection,
       showInFolder,

@@ -1489,6 +1489,7 @@ export const chat = {
         pageRead: { doing: 'Reads a page', done: 'Page read', name: 'Read a page' },
         pageCreate: { doing: 'Creates a page', done: 'Page created', name: 'Create a page' },
         pageEdit: { doing: 'Writes in a page', done: 'Page edited', name: 'Edit a page' },
+        pageDuplicate: { doing: 'Duplicates a page', done: 'Page duplicated', name: 'Duplicate a page' },
         pageArrange: { doing: 'Arranges a page', done: 'Page arranged', name: 'Nest a page or give it an icon' },
         uploadOpen: { doing: 'Opens an upload', done: 'Upload opened', name: 'Open an upload' },
         uploadSeal: { doing: 'Completes an upload', done: 'Upload completed', name: 'Complete an upload' },

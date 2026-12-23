@@ -59,6 +59,7 @@ export const UNDO: NextTable = {
   'document-restore': 'document-bin',
   'document-upload': uploaded,
   'wiki-add': 'document-bin',
+  'wiki-duplicate': 'document-bin',
   'document-bin-run-start': 'document-bin-run-restore',
   'document-copy-run-start': 'document-copy-run-undo',
   'document-move-run-start': 'document-move-run-undo',

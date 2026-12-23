@@ -136,12 +136,13 @@ const Blocks = ({ blocks, lead = false }: { blocks: readonly OpeningBlock[]; lea
 )
 
 /** The start of a page as a small sheet that runs off the foot of its tile: for the eye only, its name stands beside it. */
-export const PageMiniature = ({ opening, footed = false }: { opening: PageOpening; footed?: boolean }): JSX.Element => (
+export const PageMiniature = ({ opening, icon = null, footed = false }: { opening: PageOpening; icon?: string | null; footed?: boolean }): JSX.Element => (
   <div aria-hidden inert className="bg-desk absolute inset-0 overflow-hidden" data-testid="page-miniature">
     <div className="bg-sheet duration-quick absolute inset-x-4 top-4 -bottom-2 overflow-hidden rounded-t-[4px] shadow-md transition-transform ease-out group-hover/tile:-translate-y-1 motion-reduce:transition-none">
       <div className={cn('absolute inset-0', footed && '[mask-image:linear-gradient(to_bottom,black_45%,transparent_72%)]')}>
-        <div className="text-muted-foreground flex w-[200%] origin-top-left scale-50 px-6 py-5 text-[15px] leading-normal break-words hyphens-auto">
-          <Blocks blocks={opening} lead />
+        <div className="text-muted-foreground flex w-[200%] origin-top-left scale-50 flex-col px-6 py-5 text-[15px] leading-normal break-words hyphens-auto">
+          {icon && <span className="text-foreground mb-2 text-4xl leading-none">{icon}</span>}
+          <Blocks blocks={opening} lead={!icon} />
         </div>
       </div>
     </div>

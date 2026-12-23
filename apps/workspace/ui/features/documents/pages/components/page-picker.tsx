@@ -7,18 +7,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { pagesCopy } from '@/i18n/namespaces/pages'
-import { usePageChoices, type PageChoice } from '../hooks/use-page-choices'
+import { usePageChoices, type PageChoice, type PagesOffered } from '../hooks/use-page-choices'
 
-export interface PagePickerProps {
+export interface PagePickerProps extends PagesOffered {
   label: string
-  nearProjectId: string | null
   /** The pages that already hold what is being added. */
-  holding: ReadonlySet<string>
+  holding?: ReadonlySet<string>
   onPick: (page: PageChoice) => void
 }
 
 /** Focuses its search field, or on a touch screen its list, so that no keyboard covers the pages. */
-export function PagePicker({ label, nearProjectId, holding, onPick }: PagePickerProps): JSX.Element {
+export function PagePicker({ label, holding, onPick, ...offered }: PagePickerProps): JSX.Element {
   const t = useTranslations(pagesCopy)
   const tNav = useTranslations(navCopy)
   const [typed, setTyped] = useState('')
@@ -28,19 +27,19 @@ export function PagePicker({ label, nearProjectId, holding, onPick }: PagePicker
     const finePointer = window.matchMedia?.('(pointer: fine)').matches !== false
     ;(finePointer ? field : list).current?.focus()
   }, [])
-  const { recent, others, isLoading, failed } = usePageChoices(typed, nearProjectId)
+  const { recent, others, isLoading, failed } = usePageChoices(typed, offered)
   const isEmpty = recent.length + others.length === 0
   const placeOf = ({ shelf, projectName }: PageChoice): string | null =>
     projectName ?? (shelf === 'personal' ? tNav('personalShelf') : shelf === 'office_shelf' ? tNav('sections.officeShelf') : null)
 
   const row = (page: PageChoice): JSX.Element => {
-    const place = placeOf(page)
+    const place = offered.shelf ? null : placeOf(page)
     return (
       <CommandItem key={page.id} value={page.id} onSelect={() => onPick(page)} className="pointer-coarse:min-h-11" data-testid="page-picker-page" data-attr="page-picker-page">
         <NotebookText className="text-muted-foreground size-4" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{page.title}</span>
         {place && <span className="text-muted-foreground max-w-2/5 shrink-0 truncate text-xs">{place}</span>}
-        {holding.has(page.id) && <Check className="text-muted-foreground size-4" role="img" aria-label={t('picker.holdsIt')} />}
+        {holding?.has(page.id) && <Check className="text-muted-foreground size-4" role="img" aria-label={t('picker.holdsIt')} />}
       </CommandItem>
     )
   }
@@ -74,7 +73,7 @@ export function PagePicker({ label, nearProjectId, holding, onPick }: PagePicker
         )}
       </CommandList>
       <p role="status" className={isEmpty && !isLoading ? 'text-muted-foreground px-3 pt-3 pb-4 text-sm text-pretty' : 'sr-only'} data-testid="page-picker-status">
-        {isEmpty && !isLoading ? t(failed ? 'picker.failed' : typed.trim() ? 'picker.nothingFound' : 'picker.noPages') : ''}
+        {isEmpty && !isLoading ? t(failed ? 'picker.failed' : typed.trim() ? 'picker.nothingFound' : offered.shelf ? 'picker.noOtherPages' : 'picker.noPages') : ''}
       </p>
     </Command>
   )

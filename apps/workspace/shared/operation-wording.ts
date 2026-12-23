@@ -265,6 +265,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'organization-role-list': { step: 'people', phrase: 'rolesRead', card: null },
   'organization-storage-get': { step: 'office', phrase: 'storageRead', card: null },
   'wiki-add': { step: 'documents', phrase: 'pageCreate', card: null },
+  'wiki-duplicate': { step: 'documents', phrase: 'pageDuplicate', card: null },
   'wiki-edit': { step: 'documents', phrase: 'pageEdit', card: null },
   'wiki-arrange': { step: 'documents', phrase: 'pageArrange', card: 'operation_proposal' },
   'wiki-read': { step: 'documents', phrase: 'pageRead', card: null },

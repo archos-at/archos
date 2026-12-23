@@ -1,6 +1,8 @@
 import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { BadRequestError, isApiError } from '@/lib/api/api-error'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { getTranslations } from '@/i18n/server'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { followPassages, type FollowPassages } from '@/lib/annotations/passage-marks'
@@ -27,6 +29,7 @@ import { runEffects } from '@/lib/documents/version-effects'
 import { insertDocumentVersion, swapVersionContent } from '@/lib/documents/version-repository'
 import { requireTransitionPermission } from '@/lib/documents/version-transition-rules'
 import { recordDocumentAccess } from '@/lib/download-log/service'
+import { copyNameOf } from '@/lib/projects/document-copy-runs/naming'
 import { publishToDocumentRoom } from '@/lib/realtime/document-channel'
 import { describeResource } from '@/lib/sharing/registry'
 import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
@@ -195,7 +198,71 @@ export async function createPage(
   const writer = await draftWriter()
   const parent = input.parentId ? await requirePage(session, input.parentId) : null
   if (parent) requireOnShelf(parent, shelf)
-  const folderId = input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId
+  const documentId = await makePage(
+    session,
+    shelf,
+    {
+      filename: `${input.title}${PAGE_EXTENSION}`,
+      text: EMPTY_PAGE_TEXT,
+      folderId: input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId,
+      parentId: parent?.id ?? null,
+      icon: input.icon ?? iconOfFetched(input.markdown ?? ''),
+      nameReleased: input.screeningRelease === 'name',
+    },
+    writer,
+    request,
+  )
+  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
+  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
+  return { page: await readWikiPage(session, documentId), leftOut }
+}
+
+export async function duplicatePage(session: AuthorizedSession, documentId: string, request: Request): Promise<ReadPage> {
+  const writer = await draftWriter()
+  const source = await requirePage(session, documentId)
+  if (writer.by !== 'person') await refuseLicensedFileForAgent(session, documentId)
+  const shelf = documentShelf(source)
+  if (!shelf) throw new NotFoundError('This page lies on no shelf')
+  const working = await workingCopyOf(source)
+  const text = await storedText(session.organizationId, working.fileId)
+  const parentId = working.page?.parentDocumentId ?? null
+  const [t, held, parents] = await Promise.all([getTranslations(filesCopy), holdsOn(session.organizationId, text), refsFor(session, parentId ? [parentId] : [])])
+  const settled = held.length === 0 && (writer.by === 'person' || working.standing === 'settled')
+  const copyId = await makePage(
+    session,
+    shelf,
+    {
+      filename: copyNameOf(source, true, t('copyRun.copyWord')),
+      text: settled ? text : EMPTY_PAGE_TEXT,
+      folderId: source.folderId,
+      parentId: parentId && parents.has(parentId) ? parentId : null,
+      icon: working.page?.icon ?? null,
+      nameReleased: false,
+    },
+    writer,
+    request,
+  )
+  if (settled) await replacePageLinks(copyId, session.organizationId, documentsNamedIn(text))
+  else await writePage(session, copyId, request, async () => text)
+  return readWikiPage(session, copyId)
+}
+
+interface PageToMake {
+  filename: string
+  text: string
+  folderId: string | null
+  parentId: string | null
+  icon: string | null
+  nameReleased: boolean
+}
+
+async function makePage(
+  session: AuthorizedSession,
+  shelf: DocumentShelf,
+  { filename, text, folderId, parentId, icon, nameReleased }: PageToMake,
+  writer: DraftWriter,
+  request: Request,
+): Promise<string> {
   if (writer.by === 'agent') {
     draftBirthOf(writer)
     if (writer.origin) {
@@ -208,19 +275,12 @@ export async function createPage(
     }
   }
 
-  const file = new File([EMPTY_PAGE_TEXT], `${input.title}${PAGE_EXTENSION}`, { type: PAGE_CONTENT_TYPE })
-  const { documentId } = await uploadToShelf(
-    session,
-    shelf,
-    { file, folderId, onConflict: 'keep_both', screeningRelease: input.screeningRelease === 'name' },
-    request,
-  )
+  const file = new File([text], filename, { type: PAGE_CONTENT_TYPE })
+  const { documentId } = await uploadToShelf(session, shelf, { file, folderId, onConflict: 'keep_both', screeningRelease: nameReleased }, request)
   const document = await getAccessibleDocument(session, documentId, 'write')
   if (document.contentHash) await passScreening(documentId, session.organizationId, document.contentHash)
-  await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parent?.id ?? null, editedBy: session.userId, icon: input.icon ?? iconOfFetched(input.markdown ?? '') })
-  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
-  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
-  return { page: await readWikiPage(session, documentId), leftOut }
+  await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parentId, editedBy: session.userId, icon })
+  return documentId
 }
 
 export async function savePage(session: AuthorizedSession, documentId: string, { markdown, ifMatch }: SavePageRequest, request?: Request): Promise<PageSaved> {

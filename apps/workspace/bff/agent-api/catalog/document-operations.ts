@@ -163,7 +163,7 @@ export const documentUpload = mergeOperations({
   description:
     'Stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`file` (the default) onto one `shelf`, ' +
-    'optionally into `folderId` (from folder-list); `page` a new wiki page (`title`; a JSON body, no file); `conversation` onto one conversation only, outside every shelf ' +
+    'optionally into `folderId` (from folder-list); `page` a new wiki page (`title`; a JSON body, no file); `page-copy` a second page beside one (`id`), with the same text; `conversation` onto one conversation only, outside every shelf ' +
     '(`fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`id`, ' +
     'the older document); `draft` replaces the file of a draft version that is not text (`id`, `versionId` ' +
     'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
@@ -177,6 +177,7 @@ export const documentUpload = mergeOperations({
   variants: {
     file: route(UPLOAD_ROUTES.file),
     page: route(UPLOAD_ROUTES.page),
+    'page-copy': route(UPLOAD_ROUTES['page-copy']),
     conversation: route(UPLOAD_ROUTES.conversation),
     revision: route(UPLOAD_ROUTES.revision),
     draft: route(UPLOAD_ROUTES.draft),

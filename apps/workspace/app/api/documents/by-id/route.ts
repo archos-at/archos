@@ -10,7 +10,7 @@ export const POST = apiRoute(
     const { ids, ...selector } = await parseJsonBody(request, byIdRequestSchema)
     const shelf = shelfOf(selector, request, session)
     const documents = await withNewestRevision(session, shelf, await resolveShelfDocumentsById(session, shelf, ids))
-    return { documents: await toDocumentWireRows(session.organizationId, documents) }
+    return { documents: await toDocumentWireRows(session, documents) }
   },
   {
     authz: {

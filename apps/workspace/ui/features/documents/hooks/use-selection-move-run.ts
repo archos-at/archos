@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentTitle } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import {
   fetchDocumentMoveRun,
@@ -84,7 +84,7 @@ export function useSelectionMoveRun({ files, setFiles, folders, moved, askConfli
               folderName: folderLabel(current.folderId),
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
-                const name = file ? documentTitle(file) : conflict.name
+                const name = file ? documentTitle(file) : nameWithoutMarkdownEnding(conflict.name)
                 return moveConflictRow({ id: documentId, name, path: documentPathIn(folders, file?.folderId, name) }, conflict)
               }),
             })

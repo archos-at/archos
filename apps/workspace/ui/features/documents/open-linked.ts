@@ -16,6 +16,15 @@ export function storedDocumentIn(href: string): DocumentPeekTarget | null {
   return { documentId, source: pathname === PERSONAL_SHELF_PATH ? 'personal' : 'office' }
 }
 
+export function linkFromPlace(href: string, here: string): string {
+  const link = urlOf(href)
+  const place = urlOf(here)
+  const folder = place.searchParams.get('folder')
+  if (!folder || link.pathname !== place.pathname || link.searchParams.has('folder')) return href
+  link.searchParams.set('folder', folder)
+  return `${link.pathname}${link.search}${link.hash}`
+}
+
 let opened = 0
 
 /** Opens the document an in-app link names beside what is on screen, at the place the link carries. False when there is none to open. */

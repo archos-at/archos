@@ -34,6 +34,7 @@ type OptionalWireField =
   | 'baseKnowledgeEntryId'
   | 'mailThread'
   | 'pageFacts'
+  | 'editedAt'
 
 export function toFileItem(row: DocumentWireRow): FileItem {
   return {
@@ -47,6 +48,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     originPath: row.originPath ?? null,
     contentHash: row.contentHash ?? null,
     createdAt: row.createdAt,
+    editedAt: row.editedAt ?? null,
     errorMessage: row.errorMessage ?? null,
     quarantine: row.quarantine ?? null,
     summary: row.summary ?? null,
@@ -75,6 +77,8 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     retryable: row.retryable ?? true,
   }
 }
+
+export const lastEditOf = ({ editedAt, createdAt }: Pick<FileItem, 'editedAt' | 'createdAt'>): string => editedAt ?? createdAt
 
 const EMPTY_ASSIGNEES: readonly FileAssignee[] = Object.freeze([])
 

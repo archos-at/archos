@@ -6,6 +6,7 @@ import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
@@ -14,6 +15,8 @@ import { documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } fr
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { documentBinResultSchema } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
+import { documentsRestored } from '../../lib/restored-documents'
+import { isPageFile } from '../../document-kind'
 import { requestReingest } from '../../lib/reingest-request'
 import { requestCancelIngest } from '../../lib/cancel-request'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
@@ -104,6 +107,7 @@ export function useDocumentActions({
 }: UseDocumentActionsOptions): DocumentActions {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const tFiles = useTranslations(filesCopy)
+  const tPages = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const askConflicts = useContext(NameConflictAskContext)
   const [isRenaming, setIsRenaming] = useState(false)
@@ -118,6 +122,12 @@ export function useDocumentActions({
   const name = nameWithoutMarkdownEnding(storedName)
   const isRenamed = storedName !== document.filename
   const erases = document.status === HELD_STATUS
+  const isPage = isPageFile(document)
+
+  const renameFailed = isPage ? tPages('rename.failed') : t('rename.error')
+  const deleteFailed = isPage ? tPages('own.deleteFailed', { title: name }) : t('delete.error')
+  const deleteHeld = isPage ? tPages('own.deleteHeld', { title: name }) : t('delete.legalHold')
+  const moveFailed = isPage ? tPages('own.moveFailed', { title: name }) : t('actions.moveError')
 
   const rename = useCallback(
     async (displayName: string | null): Promise<RenameOutcome> => {
@@ -144,7 +154,7 @@ export function useDocumentActions({
             body: JSON.stringify({ displayName: before }),
           }).catch(() => null)
           if (!back?.ok) {
-            toast.error(t('rename.error'))
+            toast.error(renameFailed)
             return
           }
           onRenamed?.(document.id, before)
@@ -155,13 +165,13 @@ export function useDocumentActions({
         else toast.success(said, { ...undoToast(tFiles('folders.moveUndo'), undo) })
         return 'renamed'
       } catch {
-        toast.error(t('rename.error'))
+        toast.error(renameFailed)
         return 'failed'
       } finally {
         setIsRenaming(false)
       }
     },
-    [document.id, document.filename, document.displayName, onRenamed, t, tFiles]
+    [document.id, document.filename, document.displayName, onRenamed, renameFailed, t, tFiles]
   )
 
   const remove = useCallback(async (): Promise<boolean> => {
@@ -169,7 +179,7 @@ export function useDocumentActions({
     try {
       const res = await changeDocuments(...removal(erases, document.id))
       if (res.status === 409 && (await isLegalHoldRefusal(res))) {
-        toast.error(t('delete.legalHold'))
+        toast.error(deleteHeld)
         return false
       }
       if (!res.ok && res.status !== 204) throw new Error(`Delete failed (${res.status})`)
@@ -178,6 +188,7 @@ export function useDocumentActions({
         try {
           const restored = await changeDocuments(`/api/documents/${encodeURIComponent(document.id)}/restore`, { method: 'POST' })
           if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
+          documentsRestored()
           toast.success(tFiles('workspace.restoreUndone', { name }))
         } catch {
           toast.error(tFiles('workspace.restoreUndoFailed', { name }))
@@ -191,12 +202,12 @@ export function useDocumentActions({
       onDeleted?.(document.id)
       return true
     } catch {
-      toast.error(erases ? tFiles('erase.error') : t('delete.error'))
+      toast.error(erases ? tFiles('erase.error') : deleteFailed)
       return false
     } finally {
       setIsDeleting(false)
     }
-  }, [document.id, name, onDeleted, erases, t, tFiles, locale])
+  }, [document.id, name, onDeleted, erases, deleteFailed, deleteHeld, t, tFiles, locale])
 
   const download = useCallback(async (): Promise<void> => {
     setDownloadFailed(false)
@@ -298,10 +309,10 @@ export function useDocumentActions({
           }
           if (res.ok && choice === 'replace') {
             onDeleted?.(document.id)
-            toast.success(tFiles('nameConflicts.movedAsRevision', { name, existing: conflict.existingName }))
+            toast.success(tFiles('nameConflicts.movedAsRevision', { name, existing: nameWithoutMarkdownEnding(conflict.existingName) }))
             return true
           }
-          movedAs = conflict.suggestedName
+          movedAs = nameWithoutMarkdownEnding(conflict.suggestedName)
         }
         if (res.status === 409) {
           toast.error(tFiles('folders.access.ifcRefused'))
@@ -322,7 +333,7 @@ export function useDocumentActions({
             return
           }
           if (!back?.ok) {
-            toast.error(t('actions.moveError'))
+            toast.error(moveFailed)
             return
           }
           onMoved?.(document.id, from)
@@ -333,13 +344,13 @@ export function useDocumentActions({
         })
         return true
       } catch {
-        toast.error(t('actions.moveError'))
+        toast.error(moveFailed)
         return false
       } finally {
         setIsMoving(false)
       }
     },
-    [document.id, document.folderId, name, onMoved, onDeleted, askConflicts, folderPath, t, tFiles]
+    [document.id, document.folderId, name, onMoved, onDeleted, askConflicts, folderPath, moveFailed, t, tFiles]
   )
 
   return {

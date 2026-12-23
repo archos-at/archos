@@ -109,6 +109,27 @@ describe('a page in the document view', () => {
     expect(asked.filter((url) => url.endsWith('/text'))).toEqual([])
   })
 
+  it('names the page it lies in before its own name, and leads there', async () => {
+    serve()
+    const parent = { id: '00000000-0000-4000-8000-000000000020', title: 'Handbuch' }
+    render(<DocumentView placement="page" file={{ ...NOTES, pageFacts: { parent, icon: null, editedAt: '2026-12-20T08:00:00.000Z', editedBy: null } }} projectId="proj-1" />)
+    const link = screen.getByRole('link', { name: 'Handbuch' })
+    const href = `/app/projects/proj-1/files?doc=${parent.id}`
+    expect(link).toHaveAttribute('href', href)
+    expect(link.compareDocumentPosition(screen.getByTestId('document-view-name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('document-view-title')).not.toHaveTextContent('.md')
+    await userEvent.click(link)
+    expect(nav.push).toHaveBeenCalledWith(href)
+  })
+
+  it('has everything about it in its own menu', async () => {
+    serve()
+    render(<DocumentView placement="page" file={{ ...NOTES, pageFacts: { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-12-20T08:00:00.000Z', editedBy: null } }} projectId="proj-1" />)
+    await body()
+    await userEvent.click(screen.getByTestId('document-actions-trigger'))
+    for (const id of ['rename', 'move', 'move-into-page', 'take-out-of-page', 'duplicate', 'delete']) expect(await screen.findByTestId(`document-action-${id}`)).toBeInTheDocument()
+  })
+
   it('is shown as text where the server says it is no page', async () => {
     serve({ isPage: false })
     open()

@@ -6949,6 +6949,7 @@
               "type": "string",
               "enum": [
                 "added",
+                "edited",
                 "name",
                 "size"
               ]
@@ -10165,6 +10166,60 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/page/duplicate": {
+      "post": {
+        "operationId": "wiki-duplicate",
+        "summary": "Duplicate a wiki page",
+        "description": "Makes a second page beside it, with the text it has now, in the same folder and the same parent page, named after it with „(Kopie)“. Pages inside it, annotations and versions stay with the original.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Duplicate a wiki page",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }

@@ -188,6 +188,7 @@ export function FileBrowserPane({
           sortSize: t('list.columns.size'),
           sortType: t('list.columns.type'),
           sortAdded: t('list.columns.added'),
+          sortEdited: t('list.columns.edited'),
         },
         view,
         sort,

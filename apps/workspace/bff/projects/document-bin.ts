@@ -6,7 +6,7 @@ import { getDb } from '@/lib/db'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { findDocumentForSession } from '@/lib/documents/access'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { documentShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
@@ -80,7 +80,7 @@ export async function moveDocumentToBin(
 ): Promise<DocumentBinResult> {
   const { doc, shelf } = await assertMayBinDocument(session, documentId)
 
-  const holder = await makeHolder(session, shelf, doc.folderId, documentDisplayName(doc))
+  const holder = await makeHolder(session, shelf, doc.folderId, documentTitle(doc))
   let moved = false
   try {
     const into = await moveDocumentToFolder({ documentId, folderId: holder.id, expectedFolderId: doc.folderId }, session)

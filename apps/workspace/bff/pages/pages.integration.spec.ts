@@ -63,6 +63,10 @@ vi.mock('@/lib/storage/service', () => ({
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
+vi.mock('@/i18n/server', async () => {
+  const { translatorFor } = await import('@/i18n/namespace')
+  return { getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
+})
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn(async () => undefined), publishToUsers: vi.fn(async () => undefined) }))
 
@@ -430,14 +434,67 @@ describe.skipIf(!url)('a page, against Postgres', () => {
 
       const { pageFactsOf } = await import('./shelf-facts')
       const listed = [book, chapter].map(({ id, filename }) => ({ id, filename, contentType: 'text/markdown' }))
-      const facts = await as(anna, () => pageFactsOf(ORG, [...listed, { id: detail.id, filename: 'Schnitt.pdf', contentType: 'application/pdf' }]))
-      expect([...facts].map(([id, { parentId }]) => [id, parentId])).toEqual(expect.arrayContaining([[book.id, null], [chapter.id, book.id]]))
+      const facts = await as(anna, () => pageFactsOf(anna, [...listed, { id: detail.id, filename: 'Schnitt.pdf', contentType: 'application/pdf' }]))
+      expect(Object.fromEntries([...facts].map(([id, { parent }]) => [id, parent]))).toEqual({ [book.id]: null, [chapter.id]: { id: book.id, title: book.title } })
       expect(facts.size).toBe(2)
-      expect((await as(session(ANNA, OTHER_ORG), () => pageFactsOf(OTHER_ORG, listed))).size).toBe(0)
+      expect((await as(session(ANNA, OTHER_ORG), () => pageFactsOf(session(ANNA, OTHER_ORG), listed))).size).toBe(0)
 
       expect((await place(chapter.id, null)).parent).toBeNull()
       expect((await read(chapter.id)).children.map(({ title }) => title)).toEqual(['Detail'])
       expect((await place(book.id, detail.id)).parent?.id).toBe(detail.id)
+    })
+  })
+
+  describe('a copy', () => {
+    const duplicate = (id: string, who = anna) => as(who, () => service.duplicatePage(who, id, REQUEST))
+
+    it('holds what was typed last, lies in the same page, and is current at once', async () => {
+      const [book, target] = [await create('Handbuch'), await create('Brandschutz')]
+      const chapter = await create('Bemusterung', { parentId: book.id })
+      const typed = `Siehe [Brandschutz](/app/projects/${projectId}/files?doc=${target.id})`
+      await save(chapter.id, typed)
+
+      const copy = await duplicate(chapter.id, bert)
+
+      expect(copy).toMatchObject({ title: 'Bemusterung (Kopie)', markdown: typed, standing: 'settled', parent: { id: book.id }, links: [{ id: target.id }] })
+      expect(copy.id).not.toBe(chapter.id)
+      expect(await read(chapter.id)).toMatchObject({ title: 'Bemusterung', markdown: typed, standing: 'typing' })
+      expect((await duplicate(chapter.id)).title).not.toBe(copy.title)
+    })
+
+    it('is what copying among files takes too: the words typed last, and none that are held back', async () => {
+      const page = await create('Raumbuch')
+      const { getAccessibleDocument } = await import('@/lib/documents/access')
+      const { newestBytesOf } = await import('./working-copy')
+      const copied = () => as(anna, async () => new TextDecoder().decode(stored.get((await newestBytesOf(await getAccessibleDocument(anna, page.id, 'read'))).fileId)))
+      await save(page.id, 'Sichtbeton im Foyer')
+      expect(await copied()).toBe('Sichtbeton im Foyer')
+      await settleAt(later())
+      await save(page.id, 'IBAN AT61 1904 3002 3457 3201')
+      expect(await copied()).toBe('Sichtbeton im Foyer')
+    })
+
+    it('stays a draft while it holds what the office keeps back', async () => {
+      const page = await create('Zahlung')
+      const { markdown } = await save(page.id, 'IBAN AT61 1904 3002 3457 3201').then(() => read(page.id))
+      expect(await duplicate(page.id)).toMatchObject({ markdown, standing: 'typing', held: [{ kind: 'iban' }] })
+    })
+
+    it('is made by the agent too, through the same operation', async () => {
+      const page = await create('Baustellenordnung', { markdown: 'Helm auf.' })
+      const copy = await byTheAgent(() => duplicate(page.id))
+      expect((await read(copy.id)).markdown).toBe((await read(page.id)).markdown)
+    })
+
+    it('is not made under a name the office holds back, though a person once released it', async () => {
+      const page = await create('Honorar Tragwerk', { screeningRelease: 'name' })
+      await expect(duplicate(page.id)).rejects.toMatchObject({ code: 'UPLOAD_SCREENED' })
+    })
+
+    it('is refused to who may only read, and to another office', async () => {
+      const page = await create('Vergabe')
+      await expect(duplicate(page.id, session(VIEWER))).rejects.toMatchObject({ status: 404 })
+      await expect(duplicate(page.id, session(ANNA, OTHER_ORG))).rejects.toMatchObject({ status: 404 })
     })
   })
 

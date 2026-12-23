@@ -60,6 +60,7 @@ export const MERGED_ROUTES = {
   'document-upload': {
     file: 'document-upload',
     page: 'wiki-add',
+    'page-copy': 'wiki-duplicate',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
     draft: 'document-version-file-replace',

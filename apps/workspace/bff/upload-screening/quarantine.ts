@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Translator } from '@/i18n/translate'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { NameMatch } from './name-screen'
 
 const QUARANTINED_PREFIX = 'quarantined:'
@@ -90,7 +91,7 @@ export function quarantineNoticeVariant(verdict: QuarantineVerdict | null): Quar
 export function quarantineNoticePayload(
   doc: QuarantineSource & { filename: string }
 ): { subject: string; variant: QuarantineNoticeVariant | null } {
-  return { subject: doc.filename, variant: quarantineNoticeVariant(quarantineVerdictOf(doc)) }
+  return { subject: nameWithoutMarkdownEnding(doc.filename), variant: quarantineNoticeVariant(quarantineVerdictOf(doc)) }
 }
 
 export function storedQuarantineVerdictOf(source: QuarantineSource): StoredQuarantineVerdict | null {

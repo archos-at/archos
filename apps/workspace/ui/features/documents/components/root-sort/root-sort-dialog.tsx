@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import {
   applyRootSortRun,
   cancelRootSortRun,
@@ -150,7 +151,7 @@ export function RootSortDialog({
       review
         ? {
             folders: review.folders,
-            documents: review.documents,
+            documents: review.documents.map((document) => ({ ...document, name: nameWithoutMarkdownEnding(document.name) })),
             placements: review.placements,
             newFolders: review.newFolders,
           }
@@ -160,7 +161,7 @@ export function RootSortDialog({
   const kept = useMemo(() => (input ? keptMoves(input, choices) : null), [input, choices])
   const moveCount = kept?.moves.length ?? 0
   const names = useMemo(
-    () => new Map((reviewed?.documents ?? []).map((document) => [document.id, document.name])),
+    () => new Map((reviewed?.documents ?? []).map((document) => [document.id, nameWithoutMarkdownEnding(document.name)])),
     [reviewed]
   )
   const failedNames = (current?.moveFailures ?? []).flatMap((failure) => {

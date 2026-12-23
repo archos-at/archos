@@ -121,6 +121,13 @@ describe('ProjectOverview', () => {
     expect(screen.queryByTestId('overview-members')).not.toBeInTheDocument()
   })
 
+  test('a page among the newest documents goes by its title', () => {
+    const page = { ...DATA.recentDocuments[0], id: 'd2', filename: 'Bemusterung.md', displayName: 'Bemusterung Fassade.md', contentType: 'text/markdown' }
+    render(<ProjectOverview data={{ ...DATA, recentDocuments: [page] }} activity={ACTIVITY} usage={null} access={VIEWER} />)
+    expect(screen.getByText('Bemusterung Fassade')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('.md')
+  })
+
   test('an open setup is ONE way in, saying what waits, and the briefing waits until it is done', () => {
     const { rerender } = render(
       <ProjectOverview

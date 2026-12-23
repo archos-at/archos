@@ -40,6 +40,7 @@ export interface FileItem {
   originPath?: string | null
   contentHash?: string | null
   createdAt: string
+  editedAt?: string | null
   errorMessage: string | null
   quarantine?: QuarantineVerdict | null
   summary: string | null

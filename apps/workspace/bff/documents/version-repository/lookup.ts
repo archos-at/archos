@@ -165,6 +165,7 @@ export async function findOpenVersion(
 export interface DocumentVersionSummary {
   documentId: string
   versionCount: number
+  newestAt: Date
   state: DocumentVersionStanding
 }
 
@@ -208,6 +209,7 @@ export async function listDocumentVersionSummaries(
       {
         documentId: row.documentId,
         versionCount: Number(row.versionCount),
+        newestAt: version.createdAt,
         state: versionStanding(version, rounds.get(version.id) ?? null),
       },
     ]

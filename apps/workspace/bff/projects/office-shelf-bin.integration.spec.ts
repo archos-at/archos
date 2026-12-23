@@ -332,12 +332,22 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
       const binned = await documentBin.moveDocumentToBin(curator, doc.guide)
       expect(await shelfNames()).toEqual(['Brandschutz.pdf', 'Lose.pdf'])
       const { entries } = await bin.listFolderBin(curator, OFFICE_SHELF)
-      expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.guide, name: 'Leitfaden.pdf' } })])
+      expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.guide, name: 'Leitfaden.pdf', isPage: false } })])
 
       const restored = await documentBin.restoreDocumentFromBin(curator, doc.guide)
       expect(restored).toEqual({ documentId: doc.guide, folderId: folder.guides, restoredTo: 'original' })
       expect(await documentRow(doc.guide)).toMatchObject({ folder_id: folder.guides })
       expect(await folderRow(binned.binEntryId)).toBeUndefined()
+    })
+  })
+
+  describe('a page', () => {
+    it('is listed by its title, as a page', async () => {
+      const page = await insertDocument('Bemusterung Fassade Nord.md', null)
+      await documentBin.moveDocumentToBin(curator, page)
+      const { entries } = await bin.listFolderBin(curator, OFFICE_SHELF)
+      const title = 'Bemusterung Fassade Nord'
+      expect(entries).toEqual([expect.objectContaining({ name: title, path: title, document: { id: page, name: 'Bemusterung Fassade Nord.md', isPage: true } })])
     })
   })
 

@@ -103,4 +103,17 @@ describe('picking a page', () => {
     expect(field()).not.toHaveFocus()
     expect(document.activeElement).toContainElement(field())
   })
+
+  it('offers one shelf alone when it is given one: neither pages last opened elsewhere nor the page left out', async () => {
+    rememberPages([1, 'Protokoll'])
+    const { asked, handler } = searchRoute(() => [pageHit(2, 'Notizen', { shelf: 'personal', projectId: null, projectName: null }), pageHit(3, 'Diese', { shelf: 'personal', projectId: null, projectName: null })])
+    server.use(handler)
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <PagePicker label="In eine Seite verschieben" shelf={{ scope: 'personal' }} except={new Set([pageId(3)])} onPick={vi.fn()} />
+      </I18nProvider>
+    )
+    await waitFor(() => expect(rows()).toEqual(['Notizen']))
+    expect(asked.map(({ scope }) => scope)).toEqual(['personal'])
+  })
 })

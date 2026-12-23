@@ -7,6 +7,7 @@ import type { FileItem } from '../file-types'
 import { refreshedFileFields } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
 import { clearDocumentLocus } from '../lib/document-locus'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import { backLandsOn } from '@/lib/navigation/history-step'
 import { clearReviewParams, readDocumentBack } from '../lib/open-review'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
@@ -14,6 +15,8 @@ import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-pre
 export interface PreviewHandlers {
   onRenamed: (fileId: string, displayName: string | null) => void
   onDeleted: (fileId: string) => void
+  onMoved: (fileId: string, folderId: string | null) => void
+  onArranged: (fileId: string, facts: PageShelfFacts) => void
   onReingested: (fileId: string, status: string) => void
   onTagsUpdated: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument: (fileId: string) => void

@@ -36,6 +36,18 @@ export const pageOperations = [
     load: () => import('@/app/api/pages/route'),
   },
   {
+    name: 'wiki-duplicate',
+    domain: 'documents',
+    summary: 'Duplicate a wiki page',
+    description:
+      'Makes a second page beside it, with the text it has now, in the same folder and the same parent page, named after it with „(Kopie)“. ' +
+      'Pages inside it, annotations and versions stay with the original.',
+    method: 'POST',
+    path: '/api/documents/[id]/page/duplicate',
+    params: pageParams,
+    load: () => import('@/app/api/documents/[id]/page/duplicate/route'),
+  },
+  {
     name: 'wiki-arrange',
     domain: 'documents',
     summary: 'Nest a page inside another, or give it an emoji',

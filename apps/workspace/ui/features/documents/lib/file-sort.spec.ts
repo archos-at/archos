@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { sortFiles, sortFolders } from './file-sort'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -36,6 +36,16 @@ describe('sortFiles', () => {
       'Plan_2.pdf',
       'Plan_10.pdf',
     ])
+  })
+
+  test('puts what was worked on last on top, and takes the day it was added where nobody has worked on it since', () => {
+    const files = [
+      doc({ filename: 'Protokoll.pdf', createdAt: '2026-06-02T09:00:00Z' }),
+      doc({ filename: 'Bemusterung.md', createdAt: '2026-01-01T09:00:00Z', editedAt: '2026-06-03T09:00:00Z' }),
+      doc({ filename: 'Grundriss.pdf', createdAt: '2026-02-01T09:00:00Z', editedAt: '2026-06-01T09:00:00Z' }),
+    ]
+
+    expect(names(sortFiles(files, DEFAULT_FILE_SORT, 'de'))).toEqual(['Bemusterung.md', 'Protokoll.pdf', 'Grundriss.pdf'])
   })
 
   test('puts what needs acting on first when sorting by status', () => {

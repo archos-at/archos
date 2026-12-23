@@ -1,9 +1,12 @@
 import 'server-only'
 import { and, asc, eq, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { pageLinks, pages, type PageRow } from '@/lib/db/schema/pages'
 import { withTenant } from '@/lib/db/tenant-context'
+import { outsideTheBin } from '@/lib/documents/shelf'
+import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { PageHold } from './page-wire'
 
 export interface PageEdit {
@@ -78,6 +81,30 @@ export function listPagesAmong(documentIds: readonly string[], organizationId: s
       .select({ documentId: pages.documentId, parentDocumentId: pages.parentDocumentId, editedAt: pages.editedAt, editedBy: pages.editedBy, icon: pages.icon })
       .from(pages)
       .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]))),
+  )
+}
+
+export type ParentOnShelf = Pick<typeof documents.$inferSelect, 'id' | 'filename' | 'displayName' | 'projectId' | 'folderId'>
+
+export function listParentsOnShelf(documentIds: readonly string[], organizationId: string, reader: DocumentReader): Promise<ParentOnShelf[]> {
+  if (documentIds.length === 0) return Promise.resolve([])
+  const child = alias(documents, 'child')
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinct({ id: documents.id, filename: documents.filename, displayName: documents.displayName, projectId: documents.projectId, folderId: documents.folderId })
+      .from(pages)
+      .innerJoin(child, and(eq(child.id, pages.documentId), eq(child.organizationId, organizationId)))
+      .innerJoin(
+        documents,
+        and(
+          eq(documents.id, pages.parentDocumentId),
+          eq(documents.organizationId, organizationId),
+          eq(documents.scope, child.scope),
+          sql`${documents.projectId} IS NOT DISTINCT FROM ${child.projectId}`,
+          sql`${documents.ownerUserId} IS NOT DISTINCT FROM ${child.ownerUserId}`,
+        ),
+      )
+      .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]), outsideTheBin(), documentVisibleTo(reader))),
   )
 }
 

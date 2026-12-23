@@ -11,7 +11,7 @@ export const GET = apiRoute<Params>(
   async ({ session, params }) => {
     const listed = await getListedDocument(session, params.id)
     const [[document], mailOrigins] = await Promise.all([
-      toDocumentWireRows(session.organizationId, [listed]),
+      toDocumentWireRows(session, [listed]),
       documentMailOrigins(session, { id: listed.id, projectId: listed.projectId }),
     ])
     return { document: { ...document, projectId: listed.projectId, ...(mailOrigins.length > 0 ? { mailOrigins } : {}) } }
