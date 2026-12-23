@@ -54,6 +54,7 @@ from .client import call_tool_result
 from .connector_calls import asked_connector
 from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
+from .door_facts import open_model_of
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
 from .door_facts import refused_look_failure
@@ -268,6 +269,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     text = result.text
     outcome.failed = result.is_error
     outcome.failure = refusal_failure(result) if step == "call" else refused_look_failure(result)
+    outcome.open_model = open_model_of(result)
     observed: dict[str, Any] = {"chars": len(text)}
     if rate_limited(result):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})

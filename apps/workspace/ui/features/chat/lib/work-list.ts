@@ -432,7 +432,7 @@ export function recoveredFailures(steps: readonly StoredThinkingStep[]): Readonl
   const recovered = new Set<string>()
   const madeGood = new Set<string>()
   for (const { id, action } of callsOf(steps).toReversed()) {
-    const programAway = action.failure === 'not_open' || action.failure === 'not_answering'
+    const programAway = action.failure === 'not_open' || action.failure === 'other_model' || action.failure === 'not_answering'
     const anyQuery = callSubject({ ...action, query: undefined, title: undefined })
     const subject = programAway ? anyQuery : callSubject(action)
     if (action.status === 'ok' && !action.proposed) madeGood.add(subject).add(anyQuery)

@@ -6,6 +6,7 @@ from typing import Any
 
 from agent.common.tool_facts import MAX_ELEMENTS
 from agent.common.tool_facts import noted_facts
+from agent.common.wire_action import OPEN_MODEL_NAME_MAX_CHARS
 from agent.common.wire_action import ActionFailure
 
 from ..bim.measurement_evidence import EVIDENCE_PROVENANCES
@@ -29,6 +30,7 @@ _UNAVAILABLE_STATUSES = frozenset({403, 404})
 
 _PROGRAM_FAILURES: dict[str, ActionFailure] = {
     "no_model": "not_open",
+    "other_model": "other_model",
     "unavailable": "not_answering",
     "timeout": "not_answering",
 }
@@ -58,6 +60,22 @@ def refusal_failure(result: ToolResult) -> ActionFailure | None:
     if (status, problem.get("code")) in _MISFIT_REFUSALS:
         return "misfit"
     return "unavailable" if status in _UNAVAILABLE_STATUSES else None
+
+
+_ELSEWHERE_LINKS = frozenset({"other_project", "no_project"})
+
+
+def open_model_of(result: ToolResult) -> dict[str, str] | None:
+    if refusal_failure(result) != "other_model":
+        return None
+    details = (result.problem or {}).get("details")
+    listed = details.get("open") if isinstance(details, dict) else None
+    for model in listed if isinstance(listed, list) else []:
+        name = model.get("name") if isinstance(model, dict) else None
+        link = model.get("link") if isinstance(model, dict) else None
+        if isinstance(name, str) and name.strip() and link in _ELSEWHERE_LINKS:
+            return {"name": name.strip()[:OPEN_MODEL_NAME_MAX_CHARS], "link": link}
+    return None
 
 
 def refused_look_failure(result: ToolResult) -> ActionFailure | None:

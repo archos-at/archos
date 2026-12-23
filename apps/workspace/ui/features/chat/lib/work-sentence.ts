@@ -382,7 +382,7 @@ export function workParts(
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
   if (action.status === 'error')
-    return { ...parts, result: t(`thinking.work.${failedWord(action)}`), tone: 'error', note: failureNote(t, action) }
+    return { ...parts, result: failedResult(t, action), tone: 'error', note: failureNote(t, action) }
   if (action.proposed)
     return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok' }
   if (action.status === 'empty') {
@@ -404,8 +404,15 @@ const failedWord = (action: StoredAction): 'notOpen' | 'noReply' | 'failed' => {
   return action.failure === 'not_answering' || outcomeUnclear(action) ? 'noReply' : 'failed'
 }
 
+const failedResult = (t: Translator, action: StoredAction): string => {
+  if (action.failure !== 'other_model') return t(`thinking.work.${failedWord(action)}`)
+  const open = action.openModel
+  return open ? t(`thinking.work.otherModel.${open.link}`, { name: open.name }) : t('thinking.work.otherModel.unnamed')
+}
+
 const failureNote = (t: Translator, action: StoredAction): string => {
   if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
+  if (action.failure === 'other_model') return t(`thinking.work.failure.otherModel.${action.openModel?.link ?? 'other_project'}`)
   if (!action.failure) return t(isOpenModelCall(action) ? 'thinking.work.failure.openModel' : 'thinking.work.failedNote')
   if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
   return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)

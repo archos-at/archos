@@ -53,14 +53,21 @@ describe('the model a question about this project goes to', () => {
     expect(refused.details).toEqual({ reason: 'no_model' })
   })
 
-  it('names the model that is open when it belongs to another project or to none', async () => {
+  it('names the model that is open when it belongs to another project or to none, with its own reason', async () => {
     vi.mocked(listLiveModels).mockResolvedValue([open('Bestand', OTHER_PROJECT), open('Bestand', OTHER_PROJECT, 'copy'), open('Skizze', null)])
 
     const refused = await refusalOf(modelOf(OWNER, PROJECT))
 
     expect(refused.message).toContain('No model of this project is open in the CAD program; open is "Bestand" (linked to another project), "Skizze" (linked to no project).')
     expect(refused.message).toContain('Nothing was changed.')
-    expect(refused.details).toEqual({ reason: 'no_model', changed: 'none', open: ['Bestand', 'Skizze'] })
+    expect(refused.details).toEqual({
+      reason: 'other_model',
+      changed: 'none',
+      open: [
+        { name: 'Bestand', link: 'other_project' },
+        { name: 'Skizze', link: 'no_project' },
+      ],
+    })
   })
 
   it('says the asked-for model is not open when another model of this project is', async () => {
@@ -71,5 +78,6 @@ describe('the model a question about this project goes to', () => {
     expect(refused.message).toContain(
       'The model of this project that was asked for is not open in the CAD program; open is "Haus Huber Variante" (another model of this project).'
     )
+    expect(refused.details).toEqual({ reason: 'no_model', changed: 'none', open: ['Haus Huber Variante'] })
   })
 })

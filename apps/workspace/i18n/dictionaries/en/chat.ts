@@ -1268,6 +1268,10 @@ export const chat = {
         busy: 'too many calls at once, the answer does not rest on it',
         unclear: 'the change may have been made anyway, please check',
         not_open: 'Open the model in Archicad, then ask again.',
+        otherModel: {
+          other_project: 'Open this project’s model in Archicad, then ask again.',
+          no_project: 'Link it to this project if it belongs here, or open this project’s model, then ask again.',
+        },
         not_answering: 'A dialog or command is probably open in Archicad. Finish it, then ask again.',
         openModel: 'Archicad could not do it that way.',
         misfit: 'its result is missing from the answer',
@@ -1275,6 +1279,11 @@ export const chat = {
       },
       noReply: 'no reply',
       notOpen: 'model not open',
+      otherModel: {
+        other_project: '“{name}” belongs to another project',
+        no_project: '“{name}” is linked to no project',
+        unnamed: 'another model open',
+      },
       openModel: {
         reads: { doing: 'Reads in Archicad: {what}', done: 'Read in Archicad: {what}', weighing: 'Going through: {what}' },
         readsSelection: { doing: 'Reads your selection in Archicad', done: 'Selection in Archicad read', weighing: 'Going through your selection' },
@@ -2090,6 +2099,11 @@ export const chat = {
         openUnclear: 'Unclear whether the change was made: {name}. Please check.',
         openFailedOperation: 'Failed: {name}.',
         openModelNotOpen: 'The model was not open in Archicad. Open it, then ask again.',
+        openOtherModel: {
+          other_project: '“{name}” was open in Archicad, a model of another project. Open this project’s model, then ask again.',
+          no_project: '“{name}” was open in Archicad, a model linked to no project. Link it to this project if it belongs here, or open this project’s model, then ask again.',
+          unnamed: 'This project’s model was not the one open in Archicad. Open it, then ask again.',
+        },
         openModelNotAnswering: 'Archicad did not answer, probably because a dialog or command was open there. Finish it, then ask again.',
         openFailed: 'Cannot be judged: {call} failed.',
         openMisfit: 'Missing from the answer: what {call} would have shown.',

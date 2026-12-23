@@ -46,6 +46,7 @@ export type ShowRequest = CadShowRequest
 
 const OWN_PROBLEMS = [
   'no_model',
+  'other_model',
   'several_models',
   'offline',
   'denied',

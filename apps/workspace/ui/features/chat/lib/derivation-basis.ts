@@ -299,6 +299,10 @@ const openPoint = (
   const action = card ? { ...row.action, title: cardName(card) } : row.action
   if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
   if (action.failure === 'not_open') return t('thinking.node.basis.openModelNotOpen')
+  if (action.failure === 'other_model')
+    return action.openModel
+      ? t(`thinking.node.basis.openOtherModel.${action.openModel.link}`, { name: action.openModel.name })
+      : t('thinking.node.basis.openOtherModel.unnamed')
   if (action.failure === 'not_answering') return t('thinking.node.basis.openModelNotAnswering')
   if (action.failure === 'misfit')
     return isKnownChange(action)

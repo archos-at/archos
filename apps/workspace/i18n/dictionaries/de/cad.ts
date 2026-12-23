@@ -5,6 +5,8 @@ import { cadFields } from './cad-fields'
 const problems = {
   no_model:
     'Kein Modell dieses Projekts ist in Archicad geöffnet. Öffnen Sie es und versuchen Sie es erneut.',
+  other_model:
+    'Das in Archicad geöffnete Modell gehört zu einem anderen Projekt oder zu keinem. Öffnen Sie das Modell dieses Projekts, oder verknüpfen Sie das geöffnete mit diesem Projekt, wenn es dazugehört.',
   several_models:
     'Mehrere Modelle dieses Projekts sind geöffnet. Schließen Sie die anderen in Archicad.',
   offline: 'Archicad ist gerade nicht verbunden. Starten Sie es und versuchen Sie es erneut.',

@@ -177,6 +177,7 @@
                 "unclear",
                 "misfit",
                 "not_open",
+                "other_model",
                 "not_answering"
               ],
               "type": "string"
@@ -186,7 +187,7 @@
             }
           ],
           "default": null,
-          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the person's machine that holds the model.",
+          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the person's machine that holds the model, `other_model` a model of another project, or of none, open there instead.",
           "title": "Failure",
           "x-unknown-as-null": true
         },
@@ -277,6 +278,18 @@
           "default": null,
           "description": "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. With it, `target` is the folder inside that place, absent at its root.",
           "title": "Mount"
+        },
+        "open_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenModelSeen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With `other_model`: the model that was open instead, and what it is linked to."
         },
         "operation": {
           "anyOf": [
@@ -1961,6 +1974,33 @@
         "basis"
       ],
       "title": "MeasuredShape",
+      "type": "object"
+    },
+    "OpenModelSeen": {
+      "additionalProperties": false,
+      "properties": {
+        "link": {
+          "description": "It is linked to another project, or to none.",
+          "enum": [
+            "other_project",
+            "no_project"
+          ],
+          "title": "Link",
+          "type": "string"
+        },
+        "name": {
+          "description": "The model's name, as the program shows it.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "link"
+      ],
+      "title": "OpenModelSeen",
       "type": "object"
     },
     "OptionAnswer": {

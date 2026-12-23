@@ -3,6 +3,8 @@ import { cadFields } from './cad-fields'
 
 const problems = {
   no_model: 'No model of this project is open in Archicad. Open it, then try again.',
+  other_model:
+    'The model open in Archicad belongs to another project or to none. Open this project’s model, or link the open one to this project if it belongs here.',
   several_models: 'Several models of this project are open. Close the others in Archicad.',
   offline: 'Archicad is not connected right now. Start it, then try again.',
   denied: 'You do not have the rights for this in the project.',

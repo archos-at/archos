@@ -208,7 +208,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('reads the linked model through the machine, and leaves no copy behind', async () => {
     const machine = await machineOf(ANNA)
-    await expect(model.readModel(ANNA, projectId, { view: 'overview' })).rejects.toMatchObject({ status: 409, details: { reason: 'no_model' } })
+    await expect(model.readModel(ANNA, projectId, { view: 'overview' })).rejects.toMatchObject({ status: 409, details: { reason: 'other_model' } })
     await connection.linkModel(ANNA, projectId, KEY)
     const [answer, call] = await Promise.all([
       model.readModel(ANNA, projectId, { view: 'overview' }),

@@ -8,6 +8,7 @@ import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { KIND_TO_SIGNAL, asShelf } from '@/lib/source-kinds'
 import { awaitsDecision, sharedPrefixChars, stoppedAnswer } from './stopped-answer'
 import { sanitizeMeasure, type StoredMeasure } from '@/lib/conversations/message-measure'
+import { sanitizeOpenModel, type StoredOpenModel } from '@/lib/conversations/message-open-model'
 
 type Named<N extends string> = Extract<WireEvent, { type: 'CUSTOM'; name: N }>
 type StepOf<K extends string> = Extract<Extract<WireEvent, { type: 'STEP_FINISHED' }>['step'], { kind: K }>
@@ -179,6 +180,7 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...(step.missing ? { missing: true } : {}),
           ...(step.proposed ? { proposed: true } : {}),
           ...some('failure', step.failure),
+          ...openModelOf(step),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -187,6 +189,11 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     default:
       return {}
   }
+}
+
+const openModelOf = (step: StepOf<'action'>): { openModel?: StoredOpenModel } => {
+  const openModel = step.failure === 'other_model' ? sanitizeOpenModel(step.open_model) : undefined
+  return openModel ? { openModel } : {}
 }
 
 const measureOf = (shape: StepOf<'action'>['measure']): { measure?: StoredMeasure } => {

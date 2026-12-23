@@ -1278,6 +1278,10 @@ export const chat: typeof en.chat = {
         busy: 'zu viele Abrufe auf einmal, die Antwort stützt sich nicht darauf',
         unclear: 'die Änderung kann trotzdem erfolgt sein, bitte prüfen',
         not_open: 'Öffnen Sie das Modell in Archicad und fragen Sie noch einmal.',
+        otherModel: {
+          other_project: 'Öffnen Sie das Modell dieses Projekts in Archicad und fragen Sie noch einmal.',
+          no_project: 'Verknüpfen Sie es mit diesem Projekt, wenn es dazugehört, oder öffnen Sie das Modell dieses Projekts, und fragen Sie noch einmal.',
+        },
         not_answering: 'In Archicad ist wahrscheinlich ein Dialog oder Befehl offen. Beenden Sie ihn und fragen Sie noch einmal.',
         openModel: 'Archicad konnte das so nicht ausführen.',
         misfit: 'das Ergebnis fehlt in der Antwort',
@@ -1285,6 +1289,11 @@ export const chat: typeof en.chat = {
       },
       noReply: 'ohne Rückmeldung',
       notOpen: 'Modell nicht offen',
+      otherModel: {
+        other_project: '„{name}“ gehört zu einem anderen Projekt',
+        no_project: '„{name}“ ist mit keinem Projekt verknüpft',
+        unnamed: 'anderes Modell offen',
+      },
       openModel: {
         reads: { doing: 'Liest in Archicad: {what}', done: 'In Archicad gelesen: {what}', weighing: 'Wertet aus: {what}' },
         readsSelection: { doing: 'Liest Ihre Auswahl in Archicad', done: 'Auswahl in Archicad gelesen', weighing: 'Wertet Ihre Auswahl aus' },
@@ -2100,6 +2109,11 @@ export const chat: typeof en.chat = {
         openUnclear: 'Unklar, ob die Änderung erfolgt ist: {name}. Bitte prüfen.',
         openFailedOperation: 'Fehlgeschlagen: {name}.',
         openModelNotOpen: 'Das Modell war in Archicad nicht offen. Öffnen Sie es und fragen Sie noch einmal.',
+        openOtherModel: {
+          other_project: 'In Archicad war „{name}“ offen, ein Modell eines anderen Projekts. Öffnen Sie das Modell dieses Projekts und fragen Sie noch einmal.',
+          no_project: 'In Archicad war „{name}“ offen, ein Modell, das mit keinem Projekt verknüpft ist. Verknüpfen Sie es mit diesem Projekt, wenn es dazugehört, oder öffnen Sie das Modell dieses Projekts, und fragen Sie noch einmal.',
+          unnamed: 'In Archicad war nicht das Modell dieses Projekts offen. Öffnen Sie es und fragen Sie noch einmal.',
+        },
         openModelNotAnswering: 'Archicad hat nicht geantwortet, wahrscheinlich war dort ein Dialog oder Befehl offen. Beenden Sie ihn und fragen Sie noch einmal.',
         openFailed: 'Nicht beurteilbar, weil {call} fehlgeschlagen ist.',
         openMisfit: 'In der Antwort fehlt, was {call} ergeben hätte.',

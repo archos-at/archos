@@ -4,10 +4,12 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { ChatMessage } from '../types'
 import { answerShowedModel, openModelWords } from './open-model-words'
+import { openPoints } from './derivation-basis'
 import { recoveredFailures, workRounds } from './work-list'
 import { settledHead, workParts } from './work-sentence'
 
 const t = translatorFor(chatCopy, 'de')
+const en = translatorFor(chatCopy, 'en')
 const call = (over: Partial<StoredAction>): StoredAction => ({ verb: 'workspace', status: 'ok', target: 'cad-read', ...over })
 const step = (id: string, action: StoredAction): StoredThinkingStep => ({
   id,
@@ -50,6 +52,35 @@ describe('a step in the open model', () => {
       result: 'Modell nicht offen',
       note: expect.stringContaining('Öffnen Sie das Modell'),
     })
+  })
+
+  it('names the model of another project, or of none, that was open instead, never “model not open”', () => {
+    const otherProject = call({ status: 'error', failure: 'other_model', openModel: { name: 'Bestand', link: 'other_project' } })
+    const noProject = call({ status: 'error', failure: 'other_model', openModel: { name: 'Skizze', link: 'no_project' } })
+
+    expect(workParts(t, otherProject)).toMatchObject({
+      result: '„Bestand“ gehört zu einem anderen Projekt',
+      tone: 'error',
+      note: 'Öffnen Sie das Modell dieses Projekts in Archicad und fragen Sie noch einmal.',
+    })
+    expect(workParts(t, noProject)).toMatchObject({ result: '„Skizze“ ist mit keinem Projekt verknüpft', note: expect.stringContaining('Verknüpfen Sie es') })
+    expect(workParts(en, otherProject)).toMatchObject({ result: '“Bestand” belongs to another project', note: 'Open this project’s model in Archicad, then ask again.' })
+    expect(workParts(en, noProject).result).toBe('“Skizze” is linked to no project')
+    expect(workParts(t, call({ status: 'error', failure: 'other_model' })).result).toBe('anderes Modell offen')
+    for (const action of [otherProject, noProject]) expect(workParts(t, action).result).not.toBe('Modell nicht offen')
+  })
+
+  it('says in the turn’s open points which model was open and where it belongs', () => {
+    const rounds = (action: StoredAction) => workRounds([step('a', action)])
+    const otherProject = call({ status: 'error', failure: 'other_model', openModel: { name: 'Bestand', link: 'other_project' } })
+    const noProject = call({ status: 'error', failure: 'other_model', openModel: { name: 'Skizze', link: 'no_project' } })
+
+    expect(openPoints(t, rounds(otherProject))).toEqual([
+      'In Archicad war „Bestand“ offen, ein Modell eines anderen Projekts. Öffnen Sie das Modell dieses Projekts und fragen Sie noch einmal.',
+    ])
+    expect(openPoints(en, rounds(noProject))).toEqual([
+      '“Skizze” was open in Archicad, a model linked to no project. Link it to this project if it belongs here, or open this project’s model, then ask again.',
+    ])
   })
 
   it('counts a silence as made good once Archicad answers the same kind of question', () => {

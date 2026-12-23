@@ -22,14 +22,22 @@ const NOT_OPEN = 'No model of this project is open in the CAD program'
 
 const ASKED_NOT_OPEN = 'The model of this project that was asked for is not open in the CAD program'
 
-export const noModel = (open: readonly OpenModel[] = []): ApiError =>
-  open.length > 0
-    ? new ConflictError(
-        `${open.some(({ link }) => link === 'this_project') ? ASKED_NOT_OPEN : NOT_OPEN}; open is ${open.map(({ name, link }) => `"${name}" (${LINK_SAID[link]})`).join(', ')}. ` +
-          'Open this project’s model, or link the open one to this project if it is this project’s. Nothing was changed.',
-        { reason: 'no_model', changed: 'none', open: open.map(({ name }) => name) }
-      )
-    : new ConflictError(`${NOT_OPEN}. Open it, and link it to this project if it is new.`, { reason: 'no_model' })
+export type ElsewhereLink = Exclude<OpenModelLink, 'this_project'>
+
+const elsewhere = (open: readonly OpenModel[]): { name: string; link: ElsewhereLink }[] =>
+  open.flatMap(({ name, link }) => (link === 'this_project' ? [] : [{ name, link }]))
+
+const openSaid = (open: readonly OpenModel[]): string =>
+  `open is ${open.map(({ name, link }) => `"${name}" (${LINK_SAID[link]})`).join(', ')}. ` +
+  'Open this project’s model, or link the open one to this project if it is this project’s. Nothing was changed.'
+
+export const noModel = (open: readonly OpenModel[] = []): ApiError => {
+  if (open.length === 0) return new ConflictError(`${NOT_OPEN}. Open it, and link it to this project if it is new.`, { reason: 'no_model' })
+  const others = elsewhere(open)
+  return others.length === open.length
+    ? new ConflictError(`${NOT_OPEN}; ${openSaid(open)}`, { reason: 'other_model', changed: 'none', open: others })
+    : new ConflictError(`${ASKED_NOT_OPEN}; ${openSaid(open)}`, { reason: 'no_model', changed: 'none', open: open.map(({ name }) => name) })
+}
 
 export const otherModelOpen = (wanted: string, open: readonly string[]): ApiError =>
   new ConflictError(

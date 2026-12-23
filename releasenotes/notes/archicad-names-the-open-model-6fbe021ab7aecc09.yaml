@@ -3,5 +3,6 @@
 # date: 2026-12-23
 fixes:
   - >
-    When the model open in Archicad belongs to another project, the agent now
-    says which model is open instead of saying that none is.
+    When the model open in Archicad belongs to another project or to none, the
+    chat now names that model and says where it belongs, instead of saying that
+    no model is open.
