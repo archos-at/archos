@@ -138,7 +138,7 @@ const checks = [law, geometry, standard, decisions];
   .model-levels p { margin-top: var(--space-3); color: var(--ink-muted); }
   .model-levels p:last-child { color: var(--ink); }
 
-  @media screen and (prefers-reduced-motion: no-preference) {
+  @media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     .model-levels li { --turn: calc(var(--level) * 420ms); }
     .model-levels li::before { transform-origin: 0 100%; animation: model-climb 140ms linear var(--turn) backwards; }
     .model-levels li::after { transform-origin: 0 0; animation: model-walk 280ms linear calc(var(--turn) + 140ms) backwards; }

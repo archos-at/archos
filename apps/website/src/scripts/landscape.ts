@@ -83,5 +83,14 @@ export function watchLandscape(figure: HTMLElement): void {
     goal.rise = 0
     if (hill.rise > 0) go()
   })
+  alive.addEventListener('change', () => {
+    if (alive.matches) return
+    cancelAnimationFrame(frame)
+    frame = 0
+    goal.rise = 0
+    hill.rise = 0
+    canvas.hidden = true
+    still.style.visibility = ''
+  })
   new ResizeObserver(() => { if (!canvas.hidden) go() }).observe(figure)
 }

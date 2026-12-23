@@ -88,6 +88,8 @@ const ui = t(locale);
 </section>
 
 <script>
+  import { nearestCard } from '../lib/nearest-card';
+
   // Carousel: the track scrolls and snaps by itself, so a finger, a trackpad and the arrow keys
   // move it natively; the buttons and dots ask for a card, and the dots follow what is in view.
   function setupGallery(root: HTMLElement) {
@@ -95,24 +97,34 @@ const ui = t(locale);
     if (!track) return;
     const cards = [...track.querySelectorAll<HTMLElement>(':scope > *')];
     const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-dot]')];
+    const start = (card: HTMLElement) => card.offsetLeft - cards[0].offsetLeft;
     let current = 0;
+    let asked = false;
+    let resting = 0;
 
+    const mark = (index: number) => {
+      current = index;
+      dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    };
+    const markNearest = () => mark(nearestCard(cards.map(start), track.scrollLeft));
     const go = (index: number) => {
-      const card = cards[(index + cards.length) % cards.length];
-      track.scrollTo({ left: card.offsetLeft - cards[0].offsetLeft });
+      asked = true;
+      mark((index + cards.length) % cards.length);
+      track.scrollTo({ left: start(cards[current]) });
     };
 
     root.querySelector('[data-prev]')?.addEventListener('click', () => go(current - 1));
     root.querySelector('[data-next]')?.addEventListener('click', () => go(current + 1));
     dots.forEach((dot, index) => dot.addEventListener('click', () => go(index)));
 
-    const inView = new IntersectionObserver((entries) => {
-      const shown = entries.find((entry) => entry.isIntersecting);
-      if (!shown) return;
-      current = cards.indexOf(shown.target as HTMLElement);
-      dots.forEach((dot, index) => dot.setAttribute('aria-current', String(index === current)));
-    }, { root: track, threshold: 0.6 });
-    cards.forEach((card) => inView.observe(card));
+    track.addEventListener('scroll', () => {
+      if (!asked) markNearest();
+      clearTimeout(resting);
+      resting = window.setTimeout(() => {
+        asked = false;
+        markNearest();
+      }, 120);
+    }, { passive: true });
   }
 
   document.querySelectorAll<HTMLElement>('[data-gallery]').forEach(setupGallery);

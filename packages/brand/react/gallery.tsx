@@ -17,33 +17,49 @@ export interface GalleryProps {
   className?: string;
 }
 
+function slideStarts(track: HTMLElement): number[] {
+  const slides = Array.from(track.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
+  return slides.map((slide) => slide.offsetLeft - (slides[0]?.offsetLeft ?? 0));
+}
+
 export function Gallery({ items, label, id, className }: GalleryProps) {
   const n = items.length;
   const [cur, setCur] = useState(0);
   const track = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
 
   function go(index: number) {
     const el = track.current;
     if (!el) return;
-    const slides = Array.from(el.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
-    const [first] = slides;
-    const slide = slides[(index + n) % n];
-    if (first && slide) el.scrollTo({ left: slide.offsetLeft - first.offsetLeft });
+    const next = (index + n) % n;
+    const left = slideStarts(el)[next];
+    if (left === undefined) return;
+    asked.current = true;
+    setCur(next);
+    el.scrollTo({ left });
   }
 
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    const slides = Array.from(el.children);
-    const inView = new IntersectionObserver(
-      (entries) => {
-        const shown = entries.find((entry) => entry.isIntersecting);
-        if (shown) setCur(slides.indexOf(shown.target));
-      },
-      { root: el, threshold: 0.6 },
-    );
-    slides.forEach((slide) => inView.observe(slide));
-    return () => inView.disconnect();
+    let resting: ReturnType<typeof setTimeout> | undefined;
+    const markNearest = () => {
+      const away = slideStarts(el).map((start) => Math.abs(start - el.scrollLeft));
+      setCur(Math.max(0, away.indexOf(Math.min(...away))));
+    };
+    const onScroll = () => {
+      if (!asked.current) markNearest();
+      clearTimeout(resting);
+      resting = setTimeout(() => {
+        asked.current = false;
+        markNearest();
+      }, 120);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimeout(resting);
+      el.removeEventListener('scroll', onScroll);
+    };
   }, [n]);
 
   return (

@@ -287,6 +287,7 @@ a.ui-wordmark:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-faq summary::-webkit-details-marker { display: none; }
 .ui-faq summary::after { content: ""; flex: none; align-self: center; width: 11px; height: 11px; background: linear-gradient(var(--ink-muted) 0 0) center / 100% 1.5px no-repeat, linear-gradient(var(--ink-muted) 0 0) center / 1.5px 100% no-repeat; }
 .ui-faq details[open] summary::after { background-size: 100% 1.5px, 1.5px 0; }
+@media (forced-colors: active) { .ui-faq summary::after { --ink-muted: CanvasText; forced-color-adjust: none; } }
 .ui-faq summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .ui-faq details p { margin: 0; padding: 0 0 20px; color: var(--ink-muted); max-width: 560px; }
 

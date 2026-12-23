@@ -109,9 +109,9 @@ const panes = [
 
     // On arrival the divider slides in from the edge once, which shows that it moves.
     const SLIDE_MS = 1100;
+    let taken = false;
+    for (const taking of ['pointerdown', 'input']) range.addEventListener(taking, () => (taken = true), { once: true });
     const slideIn = () => {
-      let taken = false;
-      for (const taking of ['pointerdown', 'input']) range.addEventListener(taking, () => (taken = true), { once: true });
       const [from, to, began] = [100, Number(range.value), performance.now()];
       const step = (now: number) => {
         if (taken) return;
