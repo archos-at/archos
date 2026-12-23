@@ -40,6 +40,7 @@ private:
 
     const PaletteContext& context;
     DG::Browser browser;
+    DG::CenterText waiting;
     PageWatch page;
     ProjectWatch project;
     Stage stage = Stage::ShowingLoadingPage;

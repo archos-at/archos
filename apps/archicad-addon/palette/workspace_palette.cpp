@@ -12,6 +12,7 @@ const std::int64_t BrowserPauseMs = 1000;
 const std::int64_t PointerLookMs = 250;
 const short SmallestWidth = 320;
 const short SmallestHeight = 240;
+const short WaitingLineHeight = 24;
 
 std::string textFrom (const GS::Ref<JS::Base>& parameter)
 {
@@ -24,6 +25,12 @@ GS::Ref<JS::Base> answer (bool accepted)
     return GS::Ref<JS::Base> (new JS::Value (accepted));
 }
 
+DG::Rect middleLine (short width, short height)
+{
+    const short top = height / 2 - WaitingLineHeight / 2;
+    return DG::Rect (0, top, width, top + WaitingLineHeight);
+}
+
 }
 
 const GS::Guid WorkspacePalette::guid ("{8D0B6A57-3C1E-4F92-A6B4-51E7C29F0D38}");
@@ -34,11 +41,14 @@ WorkspacePalette::WorkspacePalette (const PaletteContext& context) :
     DG::Palette (ACAPI_GetOwnResModule (), PALETTE, ACAPI_GetOwnResModule (), guid),
     context (context),
     browser (GetReference (), PALETTE_BROWSER),
+    waiting (*this, middleLine (GetClientWidth (), GetClientHeight ()), DG::StaticText::NoFrame, DG::StaticText::VCenter),
     page (context.installation.origin)
 {
     Attach (*this);
     BeginEventProcessing ();
     browser.Hide ();
+    waiting.SetText (uniText (textsIn (context.language).loading));
+    waiting.Show ();
     turnOffContextMenu (browser);
     watchBrowser ();
     giveBridgeToPage ();
@@ -233,6 +243,7 @@ void WorkspacePalette::leaveLoadingPage ()
         return;
     }
     stage = Stage::ShowingWorkspace;
+    waiting.Hide ();
     browser.Show ();
     if (context.installation.hasAddress ()) {
         openWorkspace ();
@@ -296,6 +307,7 @@ void WorkspacePalette::PanelResized (const DG::PanelResizeEvent& event)
 {
     BeginMoveResizeItems ();
     browser.Resize (event.GetHorizontalChange (), event.GetVerticalChange ());
+    waiting.MoveAndResize (0, event.GetVerticalChange () / 2, event.GetHorizontalChange (), 0);
     EndMoveResizeItems ();
 }
 
