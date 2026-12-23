@@ -14,6 +14,7 @@ from agent.common.door_calls import door_call
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.source_kinds import is_office_shelf_collection
+from agent.project_context import get_project_id_from_context
 
 from .folder_words import card_words
 from .folder_words import shared_words
@@ -213,7 +214,13 @@ def render_folder_hits(hits: Sequence[FolderHit], query_hint: str = "…") -> st
         lines.append(f"folder {named(hit.folder_path, None)}{stale}")
         if abstract:
             lines.append(quote(abstract))
-    shelf = "office_shelf" if is_office_shelf_collection(hits[0].scope) else None
-    search = door_call(KNOWLEDGE_SEARCH, query=query_hint, folder=hits[0].folder_path, shelf=shelf)
+    on_shelf = is_office_shelf_collection(hits[0].scope)
+    search = door_call(
+        KNOWLEDGE_SEARCH,
+        query=query_hint,
+        folder=hits[0].folder_path,
+        shelf="office_shelf" if on_shelf else None,
+        projectId=None if on_shelf else get_project_id_from_context(),
+    )
     lines.append(f"A folder is a pointer, not a source: cite the documents in it.\nSearch in it: {search}")
     return "\n".join(lines)

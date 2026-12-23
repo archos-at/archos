@@ -5,6 +5,8 @@ from collections.abc import Sequence
 from typing import Any
 
 from agent.common.action_outcome import ActionOutcome
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 
@@ -115,9 +117,17 @@ def _unknown_document_id_message(document_id: str) -> str:
 
 
 def _no_passage_message(
-    document: str, clause: str | None, page: int | None, pages: tuple[int, int] | None = None
+    document: str,
+    clause: str | None,
+    page: int | None,
+    pages: tuple[int, int] | None = None,
+    similar: Sequence[str] = (),
 ) -> str:
     asked = _locus_label(document, clause, page, pages)
+    if similar:
+        others = f" It also has {', '.join(named(each) for each in similar[1:])}." if similar[1:] else ""
+        nearest = door_call(PASSAGE_READ, document=document, clause=similar[0])
+        return f"No passage at {asked}. The nearest clause this document has: {nearest}{others}"
     hint = (
         "The clause must be the number alone as a hit prints it ('3.5.2'), and "
         "a parent heading is not a chunk of its own — read the clause below it instead. "

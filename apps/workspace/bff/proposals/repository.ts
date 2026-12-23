@@ -219,18 +219,23 @@ export async function dismissProposedChange(
 
 export type ProposalShelf = { scope: 'project'; projectId: string } | { scope: 'office_shelf' | 'organization' }
 
-const onShelf = (organizationId: string, shelf: ProposalShelf) =>
-  and(
+const onShelves = (organizationId: string, shelves: readonly ProposalShelf[]) => {
+  const projectIds = shelves.flatMap((shelf) => (shelf.scope === 'project' ? [shelf.projectId] : []))
+  const ofTheOffice = shelves.flatMap((shelf) => (shelf.scope === 'project' ? [] : [shelf.scope]))
+  return and(
     eq(proposedChanges.organizationId, organizationId),
-    eq(proposedChanges.scope, shelf.scope),
-    shelf.scope === 'project' ? eq(proposedChanges.projectId, shelf.projectId) : isNull(proposedChanges.projectId)
+    or(
+      and(eq(proposedChanges.scope, 'project'), inArray(proposedChanges.projectId, projectIds)),
+      and(inArray(proposedChanges.scope, ofTheOffice), isNull(proposedChanges.projectId))
+    )
   )
+}
 
 export const MAX_SHELF_PROPOSALS = 500
 
 export async function listShelfProposals(
   organizationId: string,
-  shelf: ProposalShelf,
+  shelves: readonly ProposalShelf[],
   options: {
     statuses: readonly ProposedChangeStatus[]
     kind?: ProposedChangeKind
@@ -247,7 +252,7 @@ export async function listShelfProposals(
       .from(proposedChanges)
       .where(
         and(
-          onShelf(organizationId, shelf),
+          onShelves(organizationId, shelves),
           inArray(proposedChanges.status, [...options.statuses]),
           options.kind ? eq(proposedChanges.kind, options.kind) : undefined,
           options.withoutConversation ? isNull(proposedChanges.originConversationId) : undefined,

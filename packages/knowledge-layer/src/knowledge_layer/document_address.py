@@ -53,30 +53,40 @@ def addressed[Candidate](
     *,
     names: Callable[[Candidate], Iterable[str]],
     folder: Callable[[Candidate], str | None],
+    shown_path: Callable[[Candidate], str | None],
     document_id: Callable[[Candidate], str | None],
 ) -> list[Candidate]:
-    spellings = _spellings(text)
-    for spelling in spellings:
-        wanted_id = _document_id_of(spelling)
-        by_id = [candidate for candidate in candidates if wanted_id and document_id(candidate) == wanted_id]
-        if by_id:
-            return by_id
-    for spelling in spellings:
-        where, slash, leaf = spelling.rpartition("/")
-        if not slash or not leaf.strip():
-            continue
-        wanted_folder, wanted_name = _folder_key(where), _key(leaf)
-        by_path = [
+    def by_id(spelling: str) -> list[Candidate]:
+        wanted = _document_id_of(spelling)
+        return [candidate for candidate in candidates if wanted and document_id(candidate) == wanted]
+
+    def by_path(spelling: str) -> list[Candidate]:
+        if "/" not in spelling or spelling.endswith("/"):
+            return []
+        wanted = _folder_key(spelling)
+        return [
             candidate
             for candidate in candidates
-            if _folder_key(folder(candidate)) == wanted_folder
-            and any(_key(name) == wanted_name for name in names(candidate))
+            if wanted in _paths(shown_path(candidate), folder(candidate), names(candidate))
         ]
-        if by_path:
-            return by_path
-    for spelling in spellings:
+
+    def by_name(spelling: str) -> list[Candidate]:
         wanted = _key(spelling)
-        by_name = [candidate for candidate in candidates if any(_key(name) == wanted for name in names(candidate))]
-        if by_name:
-            return by_name
-    return []
+        return [candidate for candidate in candidates if any(_key(name) == wanted for name in names(candidate))]
+
+    def by_leaf(spelling: str) -> list[Candidate]:
+        wanted = _key(spelling)
+        return [candidate for candidate in candidates if wanted and _key(_leaf(shown_path(candidate))) == wanted]
+
+    spellings = _spellings(text)
+    found = (read(spelling) for read in (by_id, by_path, by_name, by_leaf) for spelling in spellings)
+    return next((candidates_found for candidates_found in found if candidates_found), [])
+
+
+def _leaf(path: str | None) -> str:
+    return (path or "").rpartition("/")[2]
+
+
+def _paths(shown_path: str | None, folder: str | None, names: Iterable[str]) -> set[str]:
+    in_folder = [citation_form(folder, name) for name in (*names, _leaf(shown_path)) if name]
+    return {_folder_key(path) for path in (*in_folder, shown_path or "") if path}
