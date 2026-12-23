@@ -35,6 +35,15 @@ def site_editions() -> list[str]:
     return sorted({use.edition_id for use in _site_uses()})
 
 
+def explained_editions() -> dict[str, str]:
+    settled = frozenset(site_editions())
+    return {
+        use.edition_id: use.related_edition_id
+        for use in _site_uses()
+        if use.role == "interpretation" and use.related_edition_id in settled
+    }
+
+
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
     name = (file_name or "").rsplit("/", 1)[-1].lower()
     return any(
@@ -43,7 +52,7 @@ def binds_here(edition_id: str | None, file_name: str | None) -> bool:
     )
 
 
-def _edition(chunk) -> str | None:
+def edition_of(chunk) -> str | None:
     from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
     return (getattr(chunk, "metadata", None) or {}).get(KNOWLEDGE_EDITION_FIELD)
@@ -53,23 +62,23 @@ def binding_editions_first(chunks: list) -> list:
     editions = frozenset(site_editions())
     if not editions:
         return list(chunks)
-    first = [chunk for chunk in chunks if _edition(chunk) in editions]
-    return _rule_before_commentary(first) + [chunk for chunk in chunks if _edition(chunk) not in editions]
+    first = [chunk for chunk in chunks if edition_of(chunk) in editions]
+    return _rule_before_commentary(first) + [chunk for chunk in chunks if edition_of(chunk) not in editions]
 
 
-def _clause(chunk) -> str | None:
+def clause_of(chunk) -> str | None:
     return (getattr(chunk, "metadata", None) or {}).get(CLAUSE_FIELD)
 
 
 def _rule_before_commentary(chunks: list) -> list:
-    explained = {use.edition_id: use.related_edition_id for use in _site_uses() if use.role == "interpretation"}
+    explained = explained_editions()
     rules: dict[tuple[str, str], object] = {}
     for chunk in chunks:
-        if _edition(chunk) not in explained and _clause(chunk):
-            rules.setdefault((_edition(chunk), _clause(chunk)), chunk)
+        if edition_of(chunk) not in explained and clause_of(chunk):
+            rules.setdefault((edition_of(chunk), clause_of(chunk)), chunk)
     ordered: dict[int, object] = {}
     for chunk in chunks:
-        rule = rules.get((explained.get(_edition(chunk)), _clause(chunk)), chunk)
+        rule = rules.get((explained.get(edition_of(chunk)), clause_of(chunk)), chunk)
         ordered.setdefault(id(rule), rule)
         ordered.setdefault(id(chunk), chunk)
     return list(ordered.values())
