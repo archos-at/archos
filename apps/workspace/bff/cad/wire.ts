@@ -346,6 +346,7 @@ export const cadRehearsalSchema = z.object({
   fields: z.unknown().optional(),
   carried: z.unknown().optional(),
   identities: z.unknown().optional(),
+  valuesRead: z.unknown().optional(),
 })
 
 const cadMissedSchema = z.object({ guid: z.string().nullable(), field: z.string().nullable(), message: z.string().max(4000), note: z.string().max(300).nullable().optional() })

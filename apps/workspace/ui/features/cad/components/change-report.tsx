@@ -124,6 +124,7 @@ export function BeforeApplying({
   const words = useElementWords()
   const asked = askedRows(rows)
   const computed = computedRows(rows)
+  const valuesRead = change.picture?.valuesRead
   const formulas = asked.filter(replacesFormula).length
   const written = writtenRows(readable(asked))
   const fields = [...new Set(written.map(({ field }) => words.field(field ?? '')))]
@@ -147,6 +148,15 @@ export function BeforeApplying({
       {computed.length > 0 && (
         <FactLine icon={Calculator} testId="cad-computed">
           {t('change.computed', { fields: words.computed(computed) })}
+        </FactLine>
+      )}
+      {valuesRead && (
+        <FactLine icon={EyeOff} tone="warning" testId="cad-values-read">
+          {t('change.valuesRead', {
+            read: formatCount(valuesRead.elements, locale),
+            count: valuesRead.of,
+            shown: formatCount(valuesRead.of, locale),
+          })}
         </FactLine>
       )}
       {carried.length > 0 && (

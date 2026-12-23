@@ -233,6 +233,8 @@ export const cad: typeof en.cad = {
     followedHead: 'Mitgegangen',
     computed: 'Archicad rechnet dazu: {fields}',
     computedHead: 'Was Archicad dazu errechnet',
+    valuesRead:
+      '{count, plural, one {Archicads eigene Werte sind für {read} von # Element gelesen} other {Archicads eigene Werte sind für {read} von {shown} Elementen gelesen}}; was Archicad für die übrigen errechnet, fehlt hier.',
     identity: '{name}: {values}',
     valueCount: '{value} ({shown})',
     ofPart: '{shown} × {name}',

@@ -1,4 +1,4 @@
-import { valuesByProperty } from '@/lib/cad/picture'
+import { valuesByProperty, valuesReadOf } from '@/lib/cad/picture'
 import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
@@ -120,6 +120,11 @@ function identityFacts(picture: unknown): string[] {
   const fields = fieldsOf(picture)
   const said = properties.map(({ key, values }) => `${namedIn(fields, key)}: ${values.map(({ value, elements }) => `${quotedWord(value)} ${elements}`).join(', ')}`)
   return [`what the elements are, by Archicad's own values, each with how many elements have it; the card shows them: ${said.join('; ')}`]
+}
+
+function valuesReadFacts(picture: unknown): string[] {
+  const read = valuesReadOf(picture)
+  return read ? [`Archicad's own values were read for ${read.elements} of ${read.of} elements; what Archicad works out for the rest is not on the card`] : []
 }
 
 const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
@@ -276,6 +281,7 @@ export function cadChange(body: Row): Layout | null {
       ...cautionFacts(body),
       ...partFacts(asked),
       ...identityFacts(body.picture),
+      ...valuesReadFacts(body.picture),
       ...(body.status === 'previewed' ? previewFacts(asked, body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),

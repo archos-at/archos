@@ -246,6 +246,18 @@ describe('what Archicad works out along with a change', () => {
     expect(document.querySelector('[data-card-state]')?.textContent).toBe('3Fenster im 1. OG bekommen 90 cm Parapethöhe')
   })
 
+  it('says in words for how many elements Archicad’s own values were read, where not for all', () => {
+    draw(<ChangeBody change={change('previewed', { ...RAISED, picture: { ...RAISED.picture, valuesRead: { elements: 80, of: 200 } } })} />)
+    expect(readAs('cad-values-read')).toBe('Archicads eigene Werte sind für 80 von 200 Elementen gelesen; was Archicad für die übrigen errechnet, fehlt hier.')
+    draw(<ChangeBody change={change('previewed', { ...RAISED, picture: { ...RAISED.picture, valuesRead: { elements: 0, of: 1 } } })} />)
+    expect(screen.getAllByTestId('cad-values-read').at(-1)?.textContent).toBe('Archicads eigene Werte sind für 0 von 1 Element gelesen; was Archicad für die übrigen errechnet, fehlt hier.')
+  })
+
+  it('says nothing of it where every element was read', () => {
+    draw(<ChangeBody change={change('previewed', RAISED)} />)
+    expect(screen.queryByTestId('cad-values-read')).toBeNull()
+  })
+
   it('stands in the details on its own, without a tick, beside what the elements are', () => {
     draw(<Choosing change={change('previewed', RAISED)} />)
     fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
