@@ -9428,6 +9428,10 @@
     "de": "Wenn am Stichtag Ihres Projekts eine andere Ausgabe einer Norm maßgeblich ist als die in der Büroablage, kann die Antwort dennoch Ihre Kopie heranziehen und nennt, welche Ausgabe maßgeblich ist und unter welchen Voraussetzungen. Ohne Stichtag gibt sie an, dass sie das heutige Datum verwendet."
   },
   {
+    "en": "When both a rule and its commentary fit your question, the rule itself now comes first and the commentary follows it.",
+    "de": "Wenn sowohl eine Regel als auch ihr Kommentar auf Ihre Frage zutreffen, wird jetzt zuerst die Regel selbst und danach der Kommentar angezeigt."
+  },
+  {
     "en": "When colleagues have added documents since you last wrote in a project, or open points are waiting for you, its empty chat offers a short button for each. With nothing new, it stays empty.",
     "de": "Wenn Kolleginnen und Kollegen seit Ihrem letzten Beitrag in einem Projekt Dokumente hinzugefügt haben oder offene Punkte auf Sie warten, zeigt der leere Chat jeweils eine kompakte Schaltfläche. Gibt es nichts Neues, bleibt er leer."
   },
@@ -9546,6 +9550,10 @@
   {
     "en": "When the assistant saves a note, creates a task, reads or sets annotations or queries the building model, the answer's derivation and the status line now say so, instead of only that it worked in the workspace.",
     "de": "Wenn der Assistent eine Notiz speichert, eine Aufgabe erstellt, Annotationen liest oder setzt oder das Gebäudemodell abfragt, weisen die Herleitung der Antwort und die Statuszeile nun darauf hin, statt nur anzugeben, dass der Vorgang im Workspace erfolgreich war."
+  },
+  {
+    "en": "When the building guidelines say nothing about what you asked, the search now tells you so more often, instead of listing rules for something similar as if they answered you.",
+    "de": "Wenn die Bauvorschriften zu Ihrer Frage nichts aussagen, weist die Suche jetzt häufiger darauf hin, statt Vorschriften zu etwas Ähnlichem aufzulisten, als würden sie Ihre Frage beantworten."
   },
   {
     "en": "When the building-regulation search finds nothing that answers your question, Piloti now tells you it found no supporting passage, instead of answering from loosely related text.",
