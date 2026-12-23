@@ -45,7 +45,7 @@ export async function listOfficeModels(session: AuthorizedSession): Promise<Offi
       id: model.id,
       name: model.name,
       project: { id: model.projectId, name: names.get(model.projectId) as string },
-      copyingSince: model.copyingSince.toISOString(),
+      firstCopyAt: document?.createdAt.toISOString() ?? null,
       sharing: on ? (model.pausedAt ? ('paused' as const) : ('on' as const)) : ('off' as const),
       document: document && { id: document.id, name: documentDisplayName(document) },
       newest: newest && document ? { at: newest.createdAt.toISOString(), by: people.get(newest.createdBy)?.name ?? null } : null,

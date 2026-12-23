@@ -1,3 +1,13 @@
+export interface OfficePerson {
+  id: string
+  name: string
+}
+
+export interface OfficeComputers {
+  computers: OfficeComputerView[]
+  notConnected: OfficePerson[]
+}
+
 export interface OfficeComputerView {
   id: string
   person: { id: string; name: string | null }
@@ -21,8 +31,8 @@ export interface OfficeModelView {
   id: string
   name: string
   project: { id: string; name: string }
-  /** When copying was last switched on for it; says nothing while it is paused or off. */
-  copyingSince: string
+  /** When the file the copies are versions of came into the project; null without one. */
+  firstCopyAt: string | null
   sharing: 'on' | 'paused' | 'off'
   document: { id: string; name: string } | null
   newest: { at: string; by: string | null } | null

@@ -19,7 +19,14 @@ const PRESSES: Readonly<Record<CadSystem, Readonly<Record<'first' | 'second', st
 }
 
 /** What the system shows before it opens a file without a signature, drawn so that nobody is startled by it. */
-export function InstallerWarning({ installer: { system, signed } }: { installer: CadInstaller }): JSX.Element | null {
+export function InstallerWarning({
+  installer: { system, signed },
+  checked = false,
+}: {
+  installer: CadInstaller
+  /** The reader has the text with the checksum beside this. */
+  checked?: boolean
+}): JSX.Element | null {
   const t = useTranslations(cadCopy)
   if (signed) return null
   const drawn = (press: 'first' | 'second'): JSX.Element => (
@@ -40,6 +47,9 @@ export function InstallerWarning({ installer: { system, signed } }: { installer:
         <ArrowRight className="text-muted-foreground size-4 shrink-0 rotate-90 self-center @sm:rotate-0" aria-hidden />
         {drawn('second')}
       </div>
+      <p className="text-muted-foreground text-pretty">
+        {[t('install.warning.ours'), checked && t('install.warning.checksum'), t('install.warning.antivirus')].filter(Boolean).join(' ')}
+      </p>
     </figure>
   )
 }

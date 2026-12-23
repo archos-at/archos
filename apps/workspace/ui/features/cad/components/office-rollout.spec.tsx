@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
+import { CONTACT_EMAIL } from '@/lib/brand'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { OfficeRolloutCard } from './office-rollout'
@@ -47,9 +48,13 @@ describe('what the office sends its IT', () => {
       'Jede Person meldet sich dort einmal',
       'Aktualisieren:',
       'in Archicad\\remove.exe" /VERYSILENT',
+      `die Verbindung dieses Rechners beenden: ${window.location.origin}/app/organization/cad#office-computers`,
+      'unter „cad-connector“ zurückbleibt',
+      `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
       expect(text()).toContain(answer)
-    expect(text()).not.toContain('Mac')
+    expect(text()).toMatch(/Für den Mac gibt es .* noch nicht\./)
+    expect(text()).not.toMatch(/uninstall|installer -pkg/)
   })
 
   it('warns only of a file that is not signed', () => {
@@ -63,6 +68,7 @@ describe('what the office sends its IT', () => {
     card(WINDOWS, MACOS)
     expect(screen.getAllByTestId('cad-installer-warning')).toHaveLength(1)
     expect(screen.getByRole('img', { name: 'Zuerst „Weitere Informationen“, dann „Trotzdem ausführen“' })).toBeTruthy()
+    expect(screen.getByTestId('cad-installer-warning').textContent).toMatch(/ist sie von uns\. Ihre IT kann das mit der Prüfsumme im Text nachprüfen\. Auch der Virenschutz kann warnen/)
     cleanup()
     card({ ...WINDOWS, signed: true })
     expect(screen.queryByTestId('cad-installer-warning')).toBeNull()
@@ -72,6 +78,7 @@ describe('what the office sends its IT', () => {
   it('names no checksum where the deployment gave none', () => {
     card({ ...WINDOWS, sha256: null })
     expect(text()).not.toMatch(/Prüfsumme|certutil/)
+    expect(all()).not.toContain('Prüfsumme')
   })
 
   it('says what happens at which of three places, by the settings of this very office', () => {
@@ -93,11 +100,26 @@ describe('what the office sends its IT', () => {
     for (const answer of ['Das machen Sie', 'Auftragsverarbeitungsvertrag', 'Das macht Ihre IT', 'Administratorrechte', 'So beenden Sie es wieder', 'Für den Mac gibt es']) expect(all()).toContain(answer)
     expect(leadsTo('Personen einladen')).toBe('/app/organization/access')
     expect(leadsTo('Einstellungen dazu')).toBe('/app/organization/models')
+    expect(leadsTo('Personen & Zugriff')).toBe('/app/organization/access')
     expect(leadsTo('Verbindung beenden')).toBe('/app/organization/cad#office-computers')
     expect(leadsTo('Abschalten oder löschen')).toBe('/app/organization/cad#office-copies')
     cleanup()
     card(WINDOWS, MACOS)
     expect(all()).not.toContain('Für den Mac gibt es')
+  })
+
+  it('makes the first step one that can be finished: a letter that asks for the contract', () => {
+    card(WINDOWS)
+    const letter = new URL(leadsTo(`E-Mail an ${CONTACT_EMAIL}`) ?? '')
+    expect([letter.protocol, letter.pathname]).toEqual(['mailto:', CONTACT_EMAIL])
+    expect(letter.searchParams.get('subject')).toBe('Auftragsverarbeitungsvertrag für unser Büro')
+    expect(letter.search).not.toMatch(/%7B|\{/)
+    expect(letter.searchParams.get('body')).toContain('Bitte schicken Sie uns dafür den Auftragsverarbeitungsvertrag')
+  })
+
+  it('names what else is installed, and by whom it is made', () => {
+    card(WINDOWS)
+    expect(all()).toMatch(/„Tapir“, eine kostenlose, quelloffene Erweiterung von Enzyme APD/)
   })
 
   it('answers both presses', async () => {

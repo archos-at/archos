@@ -1,5 +1,5 @@
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
-import type { OfficeComputerView, OfficeModelView } from '@/lib/cad/office-wire'
+import type { OfficeComputerView, OfficeModelView, OfficePerson } from '@/lib/cad/office-wire'
 import { ago, guid, PROJECT_ID } from './cad-model'
 
 const DAY = 24 * 60
@@ -55,12 +55,14 @@ export const officeComputers: OfficeComputerView[] = [
   },
 ]
 
+export const officeNotConnected: OfficePerson[] = ['Clara Huber', 'David Novak', 'Eva Steiner'].map((name, at) => ({ id: `user-${at + 10}`, name }))
+
 export const officeModels: OfficeModelView[] = [
   {
     id: guid(950),
     name: 'Lindengasse 12, Einreichung',
     project: { id: PROJECT_ID, name: 'Wohnbau Lindengasse' },
-    copyingSince: ago(26 * DAY),
+    firstCopyAt: ago(26 * DAY),
     sharing: 'on',
     document: { id: guid(951), name: 'Lindengasse 12, Einreichung.ifc' },
     newest: { at: ago(4), by: 'Jonas Weiß' },
@@ -71,7 +73,7 @@ export const officeModels: OfficeModelView[] = [
     id: guid(952),
     name: 'Schule Aspern Zubau',
     project: { id: guid(960), name: 'Schule Aspern, Zubau' },
-    copyingSince: ago(12 * DAY),
+    firstCopyAt: null,
     sharing: 'paused',
     document: null,
     newest: null,
@@ -84,14 +86,14 @@ export function fakeOfficeCadClient(empty = false): OfficeCadClient {
   let computers = empty ? [] : officeComputers
   let models = empty ? [] : officeModels
   return {
-    computers: () => Promise.resolve(computers),
+    computers: () => Promise.resolve({ computers, notConnected: officeNotConnected }),
     endComputer: async (id) => void (computers = computers.filter((one) => one.id !== id)),
     models: () => Promise.resolve({ models, hidden: empty ? 0 : 2 }),
     pause: async (_project, id, paused) =>
       void (models = models.map((one) => (one.id === id ? { ...one, sharing: paused ? 'paused' : 'on' } : one))),
     deleteCopies: async (_project, id) =>
       void (models = models.map((one) =>
-        one.id === id ? { ...one, sharing: 'paused', document: null, newest: null, copies: 0 } : one
+        one.id === id ? { ...one, sharing: 'paused', document: null, firstCopyAt: null, newest: null, copies: 0 } : one
       )),
   }
 }

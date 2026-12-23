@@ -7,11 +7,11 @@ import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { listProjectsInOrg } from '@/lib/projects/repository'
 import { projectsHolding } from '@/lib/projects/service'
-import { resolvePeople } from '@/lib/sharing/directory'
+import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
 import { versionStanding } from './installers'
-import type { OfficeComputerView } from './office-wire'
+import type { OfficeComputers } from './office-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
   id: string
@@ -41,16 +41,16 @@ function requireManager(session: AuthorizedSession): void {
   if (!canManageMembers(session)) throw new ForbiddenError('Only whoever manages the people of the office sees all of its computers.')
 }
 
-export async function listOfficeComputers(session: AuthorizedSession, now = new Date()): Promise<OfficeComputerView[]> {
+export async function listOfficeComputers(session: AuthorizedSession, now = new Date()): Promise<OfficeComputers> {
   requireManager(session)
   const devices = await officeDevices(session)
   const [people, projects] = await Promise.all([
-    resolvePeople(session.organizationId, devices.map((device) => device.user_id)),
+    loadOrganizationDirectory(session.organizationId),
     listProjectsInOrg(session.organizationId),
   ])
   const worked = projects.filter(({ id }) => devices.some((device) => device.project_ids.includes(id)))
   const open = new Map((await projectsHolding(session, worked)).map((project) => [project.id, project]))
-  return devices.map((device) => {
+  const computers = devices.map((device) => {
     const seen = device.project_ids.flatMap((id) => open.get(id) ?? [])
     const lastSeenAt = device.last_seen_at === null ? null : new Date(device.last_seen_at)
     return {
@@ -69,6 +69,12 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       hiddenProjects: worked.filter((project) => device.project_ids.includes(project.id)).length - seen.length,
     }
   })
+  const connected = new Set(devices.map((device) => device.user_id))
+  const notConnected = [...people.values()]
+    .filter(({ userId }) => !connected.has(userId))
+    .map(({ userId, name }) => ({ id: userId, name }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return { computers, notConnected }
 }
 
 export async function endOfficeComputer(session: AuthorizedSession, deviceId: string, request?: Request): Promise<void> {

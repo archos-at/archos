@@ -1,9 +1,16 @@
 import type { Translator } from '@/i18n'
-import { PRODUCT_NAME } from '@/lib/brand'
-import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
-import { OFFICE_COPIES_PATH } from './office'
+import { CONTACT_EMAIL, PRODUCT_NAME } from '@/lib/brand'
+import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from '@/lib/cad/setup-wire'
+import { OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH } from './office'
 
 export const fileAddress = (system: CadSystem): string => `/api/cad/installer/${system}`
+
+export const systemsWithoutFile = (installers: readonly CadInstaller[]): CadSystem[] =>
+  CAD_SYSTEMS.filter((system) => installers.every((installer) => installer.system !== system))
+
+/** A letter ready to send, in the reader's language: the contract is not a file to download. */
+export const contractRequestHref = (t: Translator): string =>
+  `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(t('install.office.mine.mail.subject'))}&body=${encodeURIComponent(t('install.office.mine.mail.body'))}`
 
 const MACOS_SUPPORT = '/Library/Application Support/WorkspacePanel'
 
@@ -32,8 +39,10 @@ export function rolloutText(installers: readonly CadInstaller[], origin: string,
   return [
     say('title'),
     ...installers.map((one) => `${say('file', { system: named(one.system), address: one.address })}\n${silentCommand(one, origin)}`),
+    ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
     `${say('before')}\n${listed([say('versions'), say('rights'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
     `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens'), say('copies', { address: `${origin}${OFFICE_COPIES_PATH}` })])}`,
-    `${say('later')}\n${listed([say('update'), ...installers.map(({ system }) => `${say('remove', { system: named(system) })}\n  ${removalCommand(system)}`)])}`,
+    `${say('later')}\n${listed([say('update'), ...installers.map(({ system }) => `${say('remove', { system: named(system) })}\n  ${removalCommand(system)}`), say('signIn', { address: `${origin}${OFFICE_COMPUTERS_PATH}` })])}`,
+    say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')
 }

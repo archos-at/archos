@@ -5,16 +5,20 @@ export const cadInstall = {
   taken: 'The file goes to your downloads.',
   takenElsewhere: 'The file goes to your downloads. Open it on the other computer.',
   again: 'Nothing there? Download again',
-  now: 'Now open this file and choose “Install”:',
+  now: 'Now open this file:',
   asks: {
     windows: 'If Windows asks whether the app may make changes: “Yes”. If it wants a password you do not have, your IT can help.',
     macos: 'If the Mac asks for a password, enter yours. If you may not install anything on this Mac, your IT can help.',
   },
-  stepOpen: 'Open the file and choose “Install”.',
+  stepOpen: 'Open the file.',
+  stepInstall: 'Then choose “Install”.',
   whileOpen: 'If Archicad is still open, the installation waits until you close it.',
   stepStart: 'Start Archicad. {productName} opens inside it by itself.',
   stepSignIn: 'Sign in there once.',
   warning: {
+    ours: 'If the file comes from this page, it is ours.',
+    checksum: 'Your IT can verify that with the checksum in the text.',
+    antivirus: 'The virus protection may warn too, as long as the signature is missing.',
     windows: {
       lead: 'Windows shows a blue window when you open the file. That is normal: our file has no digital signature yet. Press one after the other:',
       order: 'First “{first}”, then “{second}”',
@@ -63,7 +67,12 @@ export const cadInstall = {
     },
     mine: {
       title: 'What you do',
-      contract: 'Check the data protection. We conclude a data processing agreement with every office.',
+      contract: 'Settle the data protection. Ask us for the data processing agreement:',
+      askContract: 'E-mail to {email}',
+      mail: {
+        subject: 'Data processing agreement for our office',
+        body: 'Hello,\n\nwe would like to use {productName} in Archicad in our office. Please send us the data processing agreement for it (Art. 28 GDPR).\n\nOffice:\nContact person:\n\nKind regards\n',
+      },
       providers: 'All service providers involved',
       people: 'Invite whoever has no account yet.',
       invite: 'Invite people',
@@ -72,11 +81,13 @@ export const cadInstall = {
     its: {
       title: 'What your IT does',
       install: 'Install the file once on every computer. This takes administrator rights, and Archicad has to be closed.',
+      tapir: '“Tapir” is installed with it, a free, open-source extension by Enzyme APD. {productName} uses it to talk to Archicad.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },
     stop: {
       title: 'How to stop it again',
-      computer: { text: 'For one computer, for example when someone leaves the office:', more: 'End the connection' },
+      person: { text: 'Someone leaves the office. Remove the person’s access, and the connections of their computers end too:', more: 'People & access' },
+      computer: { text: 'A computer is gone or is replaced. {productName} asks once more before it ends:', more: 'End the connection' },
       copies: { text: 'For the copied versions:', more: 'Switch off or delete' },
       all: 'For everyone: your IT removes {productName} from the computers. The same text says how. Your Archicad files stay.',
     },
@@ -107,6 +118,8 @@ export const cadInstall = {
       later: 'Later:',
       update: 'Updating: run the new file with the same command.',
       remove: 'Removing ({system}), with Archicad closed:',
+      signIn: 'After removing, end the connection of this computer in the office settings: {address}. Only then does the sign-in stop working that stays in the computer’s credential store under “cad-connector”.',
+      questions: 'Questions to us: {email}',
     },
   },
 }

@@ -400,6 +400,20 @@ export const organization: typeof en.organization = {
     title: 'Verwendete Modelle',
     description:
       'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
+    groups: {
+      agent: {
+        label: 'Antworten im Chat',
+        description: 'Beantwortet Fragen, schlägt dafür in Unterlagen, Vorschriften und im Web nach und liest ein neues Projekt ein.',
+      },
+      small: {
+        label: 'Hilfsarbeiten',
+        description: 'Kurze Arbeiten rund um jede Antwort: Suche vorbereiten und ordnen, Antwort prüfen, Folgefragen, Zitate berichtigen, Notizen und Zusammenfassungen von Dokumenten.',
+      },
+      vision: {
+        label: 'Bilder und Pläne',
+        description: 'Liest Bilder und Zeichnungen wie Grundrisse, Schnitte und Ansichten: beschreiben, Text erkennen, genau hinsehen, Planstände vergleichen.',
+      },
+    },
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
     overrideBadge: 'Override',
@@ -466,7 +480,7 @@ export const organization: typeof en.organization = {
       workflow: 'Workflow-Konfiguration',
     },
     zdrCoverageUnknown:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; ob das Modell jeder Funktion einen ZDR-Endpunkt hat, ist daher unbekannt. Anfragen bleiben auf ZDR-Endpunkte beschränkt; Anfragen ohne passenden Endpunkt werden abgelehnt.',
+      'Gerade lässt sich nicht prüfen, ob es für jedes Modell unten einen Anbieter gibt, der nichts speichert. Ihre Daten sind trotzdem geschützt: Keine Anfrage geht an einen Anbieter, der sie speichern würde. Gibt es keinen anderen, wird die Anfrage abgelehnt.',
     zdrUnresolved:
       'Das Standardmodell dieser Funktion konnte nicht ermittelt werden; ob es einen Zero-Data-Retention-Endpunkt hat, ist unbekannt.',
     zdrListUnavailable:

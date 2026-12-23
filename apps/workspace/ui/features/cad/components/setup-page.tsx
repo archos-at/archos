@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
-import { DEVICES_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
+import { DEVICES_PATH, OFFICE_COMPUTERS_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
 import { InstallerOffer } from './installer-offer'
 import { LinkStep } from './link-step'
@@ -60,10 +60,18 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
-              {t('setup.copies')}{' '}
-              <Link href={office.managesOffice ? OFFICE_COPIES_PATH : DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-more">
-                {t('setup.copiesMore')}
-              </Link>
+              {t('setup.copies')} {t('setup.copiesOff')}{' '}
+              <Inline href={DEVICES_PATH} data-attr="cad-setup-copies-off">
+                {t('setup.copiesOffWhere')}
+              </Inline>
+            </p>
+          )}
+          {getsFile && (
+            <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-providers">
+              {t('setup.providers')}{' '}
+              <Inline href="/legal/subprocessors" data-attr="cad-setup-providers">
+                {t('setup.providersList')}
+              </Inline>
             </p>
           )}
         </div>
@@ -121,6 +129,12 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
     </SetupFrame>
   )
 }
+
+const Inline = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data-attr': string; children: ReactNode }): JSX.Element => (
+  <Link href={href} className="text-foreground underline underline-offset-4" data-attr={dataAttr}>
+    {children}
+  </Link>
+)
 
 const Onward = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data-attr': string; children: ReactNode }): JSX.Element => (
   <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>

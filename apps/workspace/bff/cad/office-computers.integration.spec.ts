@@ -17,7 +17,9 @@ vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () =>
 const projectsHolding = vi.fn(async (_session: unknown, projects: readonly { id: string }[]) => [...projects])
 vi.mock('@/lib/projects/service', async (importOriginal) => ({ ...(await importOriginal<object>()), projectsHolding }))
 vi.mock('@/lib/auth/person', () => ({ resolvePerson: vi.fn(async () => ({ name: 'Ben Huber', email: null, organizationName: 'Berger Architekten' })) }))
-vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: async (_org: string, ids: string[]) => new Map(ids.map((id) => [id, { name: `Name of ${id}` }])) }))
+vi.mock('@/lib/sharing/directory', () => ({
+  loadOrganizationDirectory: async (org: string) => new Map((org === ORG ? ['user_anna', 'user_ben', 'user_cleo', 'user_emil'] : ['user_dora']).map((userId) => [userId, { userId, name: `Name of ${userId}` }])),
+}))
 const membershipNow = vi.fn(async (_person: { userId: string }): Promise<'member' | 'left' | 'unknown'> => 'member')
 vi.mock('@/lib/auth/pinned-session', () => ({ membershipNow }))
 const recordAuditEvent = vi.fn(async (_event: { action: string }) => undefined)
@@ -104,7 +106,8 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await machineOf(ELSEWHERE)
     await connection.linkModel(BEN, projectId, KEY)
     await connection.createCode(ANNA)
-    const computers = await office.listOfficeComputers(ANNA)
+    const { computers, notConnected } = await office.listOfficeComputers(ANNA)
+    expect(notConnected).toEqual([{ id: 'user_anna', name: 'Name of user_anna' }, { id: 'user_emil', name: 'Name of user_emil' }])
     expect(computers.map(({ person }) => person.id).sort()).toEqual([BEN.userId, CLEO.userId])
     expect(computers.find(({ id }) => id === machine.id)).toMatchObject({
       person: { name: `Name of ${BEN.userId}` }, mine: false, model: 'Lenovo ThinkPad X1', platform: 'windows', name: 'WIN-7RV6V9CBM0T', live: true, version: expect.stringMatching(/^\d/), newerVersion: null,
@@ -117,7 +120,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await machineOf(BEN)
     await connection.linkModel(BEN, projectId, KEY)
     projectsHolding.mockResolvedValue([])
-    expect(await office.listOfficeComputers(ANNA)).toMatchObject([{ projects: [], hiddenProjects: 1 }])
+    expect(await office.listOfficeComputers(ANNA)).toMatchObject({ computers: [{ projects: [], hiddenProjects: 1 }] })
   })
 
   it('shows and ends nothing for a member who does not manage people, nor for another office', async () => {
@@ -199,7 +202,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const stays = await machineOf(CLEO)
     membershipNow.mockImplementation(async ({ userId }) => (userId === BEN.userId ? 'left' : 'member'))
     await expect(calling.sync()).rejects.toMatchObject({ status: 401 })
-    expect((await office.listOfficeComputers(ANNA)).map(({ id }) => id)).toEqual([stays.id])
+    expect((await office.listOfficeComputers(ANNA)).computers.map(({ id }) => id)).toEqual([stays.id])
 
     membershipNow.mockResolvedValue('member')
     await expect(off.sync()).rejects.toMatchObject({ status: 401 })
@@ -210,6 +213,26 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     await expect(again.sync()).rejects.toMatchObject({ status: 401 })
     expect((await stays.sync()).call).toBeNull()
     expect(recordAuditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ actor: { userId: 'system:cad_devices' }, metadata: expect.objectContaining({ because: 'left' }) }))
+  })
+
+  it.each([
+    ['asks for work', () => import('@/app/api/cad/connector/sync/route')],
+    ['answers a question', () => import('@/app/api/cad/connector/calls/[callId]/result/route')],
+    ['hands over an exported file', () => import('@/app/api/cad/connector/calls/[callId]/file/route')],
+    ['asks what a copy still lacks', () => import('@/app/api/cad/connector/states/missing/route')],
+    ['sends the pieces of a copy', () => import('@/app/api/cad/connector/states/pieces/route')],
+    ['sends a copy', () => import('@/app/api/cad/connector/states/route')],
+  ])('turns away the computer of somebody who left when it %s', async (_, door) => {
+    const machine = await machineOf(BEN)
+    const knock = async (): Promise<number> => {
+      const { POST } = (await door()) as { POST: (request: Request, context: object) => Promise<Response> }
+      const request = new Request('https://office.test', { method: 'POST', body: '{}', headers: { authorization: `Bearer ${machine.token}`, 'content-type': 'application/json' } })
+      return (await POST(request, { params: Promise.resolve({ callId: randomUUID() }) })).status
+    }
+    expect(await knock()).not.toBe(401)
+    membershipNow.mockImplementation(async ({ userId }) => (userId === BEN.userId ? 'left' : 'member'))
+    expect(await knock()).toBe(401)
+    expect((await office.listOfficeComputers(ANNA)).computers).toEqual([])
   })
 
   it('keeps a computer while the directory of members cannot be asked', async () => {

@@ -19,7 +19,7 @@ import { useCopySaid } from './model-sharing'
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
 
-/** One model of the office: since when it is copied, where the copies lie, and how they go. */
+/** One model of the office: when its first copy came, where the copies lie, and how they go. */
 export function CopiedModelRow({
   model,
   client,
@@ -57,11 +57,12 @@ export function CopiedModelRow({
       <div className="min-w-56 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{model.name}</p>
         <p className="text-sm [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: project.name })}</p>
-        <p className="text-meta text-muted-foreground">
-          {model.sharing === 'on'
-            ? t('office.copies.since', { date: formatCalendarDate(model.copyingSince, locale) })
-            : t(model.sharing === 'paused' ? 'sharing.paused' : 'sharing.off')}
-        </p>
+        {model.sharing !== 'on' && (
+          <p className="text-meta text-muted-foreground">{t(model.sharing === 'paused' ? 'sharing.paused' : 'sharing.off')}</p>
+        )}
+        {model.firstCopyAt && (
+          <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatCalendarDate(model.firstCopyAt, locale) })}</p>
+        )}
         <p className="text-meta text-muted-foreground">
           {model.newest && document ? (
             <>

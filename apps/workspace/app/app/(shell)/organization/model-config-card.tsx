@@ -212,7 +212,7 @@ export const ModelConfigCard: FC = () => {
         zdrCoverage?: ZdrCoverage | null
         activeVersion: VersionDto | null
       }
-      setGroups(body.agentGroups)
+      setGroups(body.agentGroups.map((group) => ({ ...group, label: t(`models.groups.${group.id}.label`), description: t(`models.groups.${group.id}.description`) })))
       setDefaults(body.defaults ?? {})
       setCatalogSource(body.catalogSource ?? null)
       setZdrOnly(body.zdrOnly !== false)

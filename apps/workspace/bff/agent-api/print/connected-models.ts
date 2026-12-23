@@ -22,13 +22,15 @@ const MODEL_COPY_COLUMNS = [
   within('project', 'project', 'name'),
   within('projectId', 'project', 'id'),
   column('copying', 'sharing'),
-  dayColumn('copied since', 'copyingSince'),
+  dayColumn('first copy', 'firstCopyAt'),
   column('newest copy', 'newest', ({ newest }) => (isRecord(newest) ? newest.at : undefined)),
   column('copies'),
   within('documentId', 'document', 'id'),
 ]
 
-export const connectedComputers = list('computers', 'connected computers', COMPUTER_COLUMNS)
+export const connectedComputers = list('computers', 'connected computers', COMPUTER_COLUMNS, ({ notConnected }) =>
+  Array.isArray(notConnected) && notConnected.length > 0 ? { facts: [`People of the office without one: ${namesOf(notConnected)}.`] } : {}
+)
 
 export const modelCopies = list('models', 'models', MODEL_COPY_COLUMNS, ({ hidden }) =>
   typeof hidden === 'number' && hidden > 0 ? { facts: [`In projects you may not open: ${hidden} more.`] } : {}

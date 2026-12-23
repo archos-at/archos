@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { OfficeComputerView } from '@/lib/cad/office-wire'
+import type { OfficeComputerView, OfficePerson } from '@/lib/cad/office-wire'
 import { cn } from '@/lib/utils'
 import { useComputerSaid } from '../hooks/use-computer-said'
 import { useLiveResource } from '../hooks/use-live-resource'
@@ -65,9 +65,9 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
   }
   return (
     <>
-      {data.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
+      {data.computers.length === 0 && <p className="text-muted-foreground text-sm">{t('office.computers.none')}</p>}
       <ul className="flex flex-col">
-        {data.map((computer) => (
+        {data.computers.map((computer) => (
           <ComputerRow
             key={computer.id}
             computer={computer}
@@ -81,6 +81,7 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
           />
         ))}
       </ul>
+      <NotYet people={data.notConnected} />
       <EndConnectionDialog
         leaving={leaving}
         onClose={() => setLeaving(null)}
@@ -90,6 +91,20 @@ function Computers({ client }: { client: OfficeCadClient }): JSX.Element {
         }}
       />
     </>
+  )
+}
+
+const NAMED_AT_MOST = 12
+
+function NotYet({ people }: { people: readonly OfficePerson[] }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  if (people.length === 0) return null
+  const named = people.slice(0, NAMED_AT_MOST).map(({ name }) => name).join(', ')
+  const count = people.length - NAMED_AT_MOST
+  return (
+    <p className="text-muted-foreground pt-3 text-sm text-pretty [overflow-wrap:anywhere]" data-testid="office-not-connected">
+      {t('office.computers.notYet', { people: count > 0 ? t('office.computers.andMore', { people: named, count }) : named })}
+    </p>
   )
 }
 
