@@ -74,6 +74,11 @@ describe('previousVisit', () => {
       ),
     ).toEqual({ path: '/app/projects/p1/chat' })
   })
+
+  test('leads from a page opened on the profile back to the profile', () => {
+    const trail = recordVisit(recordVisit(visits('/app/projects/p1/chat'), '/app/profile'), '/app/profile/connectors')
+    expect(previousVisit(trail, '/app/profile/connectors')).toEqual({ path: '/app/profile' })
+  })
 })
 
 describe('backReaches', () => {

@@ -1,16 +1,19 @@
 import 'server-only'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import type { FolderItem } from '@/features/documents/components/project-file-workspace'
 import type { DocumentWireRow } from '@/features/documents/lib/file-item'
 import type { ProjectFolderRow } from '@/lib/projects/folder-service'
 import type { ListedDocument } from './shelf-listing'
 import { summarizeDocumentVersions } from './lifecycle'
-import { entryIdsForDocuments } from '@/lib/base-knowledge/store/repository'
+import { entryIdsForDocuments } from '@/lib/base-knowledge/store/document-entries'
 import { mailThreadsOfDocuments, type DocumentMailThread } from '@/lib/mail-thread/document-threads'
+import { pageFactsOf } from '@/lib/pages/shelf-facts'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { DocumentVersionState } from './lifecycle-types'
 
 export function toDocumentWireRow(
   row: ListedDocument,
-  summary?: { versionCount: number; state: DocumentVersionState },
+  summary?: { versionCount: number; state: DocumentVersionState; newestAt?: Date },
 ): DocumentWireRow & {
   collectionName: string
   updatedAt: string
@@ -31,6 +34,7 @@ export function toDocumentWireRow(
     originPath: row.originPath,
     contentHash: row.contentHash,
     createdAt: row.createdAt.toISOString(),
+    editedAt: (summary?.newestAt ?? row.createdAt).toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     errorMessage: row.errorMessage,
     quarantine: row.quarantine ?? null,
@@ -56,22 +60,30 @@ export function toDocumentWireRow(
 }
 
 export async function toDocumentWireRows(
-  organizationId: string,
+  session: AuthorizedSession,
   rows: ListedDocument[],
   { officeShelf = false }: { officeShelf?: boolean } = {},
-): Promise<Array<ReturnType<typeof toDocumentWireRow> & { baseKnowledgeEntryId: string | null; mailThread: DocumentMailThread | null }>> {
+): Promise<Array<ReturnType<typeof toDocumentWireRow> & { baseKnowledgeEntryId: string | null; mailThread: DocumentMailThread | null; pageFacts: PageShelfFacts | null }>> {
+  const { organizationId } = session
   const ids = rows.map((row) => row.id)
   const shelfIds = officeShelf ? ids : []
-  const [versions, entries, threads] = await Promise.all([
+  const [versions, entries, threads, pages] = await Promise.all([
     summarizeDocumentVersions(organizationId, ids),
     entryIdsForDocuments(organizationId, shelfIds),
     officeShelf ? new Map() : mailThreadsOfDocuments(organizationId, ids),
+    pageFactsOf(session, rows),
   ])
-  return rows.map((row) => ({
-    ...toDocumentWireRow(row, versions.get(row.id)),
-    baseKnowledgeEntryId: entries.get(row.id) ?? null,
-    mailThread: threads.get(row.id) ?? null,
-  }))
+  return rows.map((row) => {
+    const listed = toDocumentWireRow(row, versions.get(row.id))
+    const pageFacts = pages.get(row.id) ?? null
+    return {
+      ...listed,
+      editedAt: pageFacts?.editedAt ?? listed.editedAt,
+      baseKnowledgeEntryId: entries.get(row.id) ?? null,
+      mailThread: threads.get(row.id) ?? null,
+      pageFacts,
+    }
+  })
 }
 
 export function toFolderWireRow(row: ProjectFolderRow): FolderItem {

@@ -1,10 +1,10 @@
 import type { FileItem } from '../components/project-file-workspace'
 import type { FolderItem } from '../file-types'
 import { documentTitle } from '@/lib/documents/display-name'
-import { contentSince } from './file-item'
+import { contentSince, lastEditOf } from './file-item'
 import { statusGroupOf, type FileStatusGroup } from './file-filters'
 
-export type FileSortKey = 'name' | 'status' | 'size' | 'added' | 'type' | 'relevance'
+export type FileSortKey = 'name' | 'status' | 'size' | 'added' | 'edited' | 'type' | 'relevance'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -46,7 +46,7 @@ export function defaultDirectionFor(key: FileSortKey): SortDirection {
 
 export const RELEVANCE_SORT: FileSort = { key: 'relevance', direction: 'desc' }
 
-export const DEFAULT_FILE_SORT: FileSort = { key: 'added', direction: 'desc' }
+export const DEFAULT_FILE_SORT: FileSort = { key: 'edited', direction: 'desc' }
 
 export function nextSort(current: FileSort, key: FileSortKey): FileSort {
   if (current.key !== key) return { key, direction: defaultDirectionFor(key) }
@@ -67,6 +67,8 @@ export function sortFiles<T extends RankedFile>(files: readonly T[], sort: FileS
         return (a.fileSize ?? 0) - (b.fileSize ?? 0)
       case 'added':
         return timeOf(contentSince(a)) - timeOf(contentSince(b))
+      case 'edited':
+        return timeOf(lastEditOf(a)) - timeOf(lastEditOf(b))
       case 'type':
         return collator.compare(extensionOf(a.filename), extensionOf(b.filename))
       case 'relevance':

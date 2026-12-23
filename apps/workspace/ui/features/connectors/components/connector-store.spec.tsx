@@ -22,12 +22,9 @@ const answers = (byQuery: Record<string, ConnectorDirectory>): void => {
 function open(): void {
   render(
     <AddConnectorDialog
-      open
-      onOpenChange={vi.fn()}
-      start="store"
-      mayAddOwn
-      mayAddForOffice
-      again={null}
+      adding={{ isOpen: true, start: 'store', again: null, attempt: 1, open: vi.fn(), close: vi.fn() }}
+      forOffice={false}
+      connectors={Object.values(CONNECTOR_FIXTURES)}
       onAdded={onAdded}
       onListChanged={vi.fn()}
       onOpenConnector={onOpenConnector}

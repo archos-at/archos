@@ -77,6 +77,7 @@ const base: PageView = {
   title: 'Wohnbau Nord auf einen Blick',
   filename: 'Wohnbau Nord auf einen Blick.md',
   scope: 'project',
+  icon: '🏗️',
   projectId: PROJECT,
   folderId: null,
   markdown: KICKOFF,
@@ -88,15 +89,24 @@ const base: PageView = {
   mayEdit: true,
   editedAt: '2026-12-22T09:30:00.000Z',
   editedBy: 'Anna Berger',
-  parent: { id: id('14'), title: 'Projekthandbuch', href: href('14') },
+  parent: { id: id('14'), title: 'Projekthandbuch', href: href('14'), icon: '📚' },
+  siblings: [
+    { id: id('10'), title: 'Wohnbau Nord auf einen Blick', href: href('10'), icon: null },
+    { id: id('16'), title: 'Bauteilkatalog', href: href('16'), icon: null },
+    { id: id('17'), title: 'Ablauf der Ausschreibung', href: href('17'), icon: null },
+  ],
+  children: [
+    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13'), icon: null },
+    { id: id('18'), title: 'Farbkonzept Stiegenhaus', href: href('18'), icon: null },
+  ],
   links: [
-    { id: id('11'), title: 'Jurysitzung vom 4. März', href: href('11') },
-    { id: id('12'), title: 'EG Grundriss 1:100', href: href('12') },
-    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13') },
+    { id: id('11'), title: 'Jurysitzung vom 4. März', href: href('11'), icon: null },
+    { id: id('12'), title: 'EG Grundriss 1:100', href: href('12'), icon: null },
+    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13'), icon: null },
   ],
   linkedFrom: [
-    { id: id('14'), title: 'Projekthandbuch', href: href('14') },
-    { id: id('15'), title: 'Wochenplan KW 12', href: href('15') },
+    { id: id('14'), title: 'Projekthandbuch', href: href('14'), icon: '📚' },
+    { id: id('15'), title: 'Wochenplan KW 12', href: href('15'), icon: null },
   ],
 }
 
@@ -105,7 +115,7 @@ const AGENT_AFTER = 'Der Rohbau beginnt am **4. Mai**.\n\n- Baustelleneinrichtun
 
 export const PAGE_FIXTURES = {
   full: base,
-  new: { ...base, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, links: [], linkedFrom: [], editedBy: null, editedAt: null },
+  new: { ...base, icon: null, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
   agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, baseMarkdown: AGENT_BEFORE, standing: 'agent_edit', links: [], linkedFrom: [] },
   held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linkedFrom: [] },
   read: { ...base, mayEdit: false },
@@ -130,6 +140,10 @@ const answers = (path: string, method: string, current: { page: PageView }, body
   if (/\/thumbnail$/.test(path)) return { url: null }
   if (/\/annotations/.test(path)) return { marks: [], issues: OPEN_ISSUES, nextCursor: null }
   if (/\/api\/search/.test(path)) return searchAnswer(body)
+  if (/\/page\/arrangement$/.test(path)) {
+    current.page = { ...current.page, ...(JSON.parse(body) as Pick<PageView, 'icon'>) }
+    return { page: current.page }
+  }
   if (method === 'PATCH') return { document: {} }
   if (path === '/api/pages') {
     const { title } = JSON.parse(body) as { title: string }

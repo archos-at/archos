@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
 import { NotFoundError } from '@/lib/api/errors'
-import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
+import { listEndingPrompts } from '@/lib/conversations/ending-prompts'
 import { sanitizeThinkingSteps, type StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { sanitizePromptDetail } from '@/lib/conversations/message-prompt'
 import {
@@ -43,16 +43,16 @@ const inThread = (row: Message): ThreadMessage => {
   return { id: row.id, role: row.role, ...(prompt?.promptId && { ...prompt, messageType: 'prompt' }) }
 }
 
-type TurnRow = { approvalId: string } | { questionId: string }
+type TurnRow = { endingPromptId: string } | { questionId: string }
 
 async function turnRowOf(organizationId: string, conversationId: string, turnId: string): Promise<TurnRow> {
   const asked = await findMessageInConversation(conversationId, turnId)
-  const approval = asked
+  const prompt = asked
     ? undefined
-    : (await listApprovalPrompts(organizationId, conversationId)).find(
+    : (await listEndingPrompts(organizationId, conversationId)).find(
         ({ messageId, interactionId }) => replyTurnId(conversationId, { turnId: messageId, interactionId }) === turnId
       )
-  if (approval) return { approvalId: approval.messageId }
+  if (prompt) return { endingPromptId: prompt.messageId }
   const question = asked ?? questionOfTurn((await listMessagesForConversation(conversationId)).map(inThread), conversationId, turnId)
   if (question?.role !== 'user') throw new NotFoundError()
   return { questionId: question.id }
@@ -81,10 +81,10 @@ export async function recordTurnSteps(
       ...(interrupted && { interrupted }),
     },
   })
-  const onApproval = { provenance: { ...(thinkingSteps && { thinkingSteps }), ...(interrupted && { interrupted }) } }
+  const onEndingPrompt = { provenance: { ...(thinkingSteps && { thinkingSteps }), ...(interrupted && { interrupted }) } }
   const row: Message | null =
-    'approvalId' in turnRow
-      ? await mergeMessageMetadata(conversationId, turnRow.approvalId, onApproval, ['provenance'])
+    'endingPromptId' in turnRow
+      ? await mergeMessageMetadata(conversationId, turnRow.endingPromptId, onEndingPrompt, ['provenance'])
       : await mergeMessageMetadata(conversationId, turnRow.questionId, withThisTurn(turnRow.questionId), ['provenance'])
   if (!row) throw new NotFoundError()
   return { stored: thinkingSteps?.length ?? 0 }

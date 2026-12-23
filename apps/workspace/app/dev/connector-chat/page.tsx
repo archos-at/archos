@@ -47,25 +47,26 @@ const used = (connectorId: string, title: string, fields: Partial<StoredAction> 
 
 const searchedAll: StoredAction = { verb: 'workspace', status: 'ok', target: 'connector-tool-find' }
 
-const read = (connectorId: string, title: string) => ({ name: 'connector-call', title, connectorId, shelf: 'workspace', repeat: false })
+const read = (connectorId: string, title: string, detail?: string) => ({ name: 'connector-call', title, detail, connectorId, shelf: 'workspace', repeat: false })
 
 const RUNNING_STEPS: StoredThinkingStep[] = [
   step('find', 1, searchedAll),
-  step('drive', 2, used(DRIVE, 'Google Drive')),
-  step('notion', 3, used(NOTION, 'Notion', { status: 'running' })),
+  step('drive', 2, used(DRIVE, 'Google Drive', { connectorTool: 'Search files' })),
+  step('notion', 3, used(NOTION, 'Notion', { status: 'running', connectorTool: 'Create Notion pages' })),
 ]
 
 const SETTLED_STEPS: StoredThinkingStep[] = [
   step('find', 1, searchedAll),
   step('drive-find', 2, used(DRIVE, 'Google Drive', { target: 'connector-tool-find' })),
-  step('drive-1', 3, used(DRIVE, 'Google Drive')),
-  step('drive-2', 3, used(DRIVE, 'Google Drive')),
-  step('drive-3', 3, used(DRIVE, 'Google Drive')),
-  step('notion-1', 3, used(NOTION, 'Notion')),
+  step('drive-1', 3, used(DRIVE, 'Google Drive', { connectorTool: 'Read file content' })),
+  step('drive-2', 3, used(DRIVE, 'Google Drive', { connectorTool: 'Read file content' })),
+  step('drive-3', 3, used(DRIVE, 'Google Drive', { connectorTool: 'Read file content' })),
+  step('notion-1', 3, used(NOTION, 'Notion', { connectorTool: 'Search Notion' })),
+  step('notion-pages', 3, used(NOTION, 'Notion', { connectorTool: 'Create Notion pages' })),
   step('members', 3, { verb: 'workspace', status: 'ok', target: 'project-member-list', counts: { items: 6 } }),
-  step('notion-2', 4, used(NOTION, 'Notion', { status: 'error', failure: 'unreachable' })),
+  step('notion-2', 4, used(NOTION, 'Notion', { status: 'error', failure: 'unreachable', connectorTool: 'Fetch Notion content' })),
   step('plan', 4, used(id(3), 'Projektplanung der Bauleitung im Verbund Donauraum')),
-  step('share', 5, used(DRIVE, 'Google Drive', { proposed: true })),
+  step('share', 5, used(DRIVE, 'Google Drive', { proposed: true, connectorTool: 'Share file' })),
 ]
 
 const round = (index: number, docs: RetrievalLedger[number]['docs']): RetrievalLedger[number] => ({
@@ -80,7 +81,7 @@ const round = (index: number, docs: RetrievalLedger[number]['docs']): RetrievalL
 })
 
 const LEDGER: RetrievalLedger = [
-  round(3, [read(DRIVE, 'Google Drive'), read(NOTION, 'Notion'), { name: 'project-member-list', shelf: 'workspace', repeat: false }]),
+  round(3, [read(DRIVE, 'Google Drive', 'Read file content'), read(NOTION, 'Notion', 'Search Notion'), read(NOTION, 'Notion', 'Create Notion pages'), { name: 'project-member-list', shelf: 'workspace', repeat: false }]),
   round(4, [read(id(3), 'Projektplanung der Bauleitung im Verbund Donauraum')]),
 ]
 
@@ -94,7 +95,7 @@ function Derivations() {
         <ChatThinking steps={SETTLED_STEPS} retrievalLedger={LEDGER} userQuestion="Was steht in Notion zur Lindengasse?" isThinking={false} defaultOpen />
       </Panel>
       <Panel title="Ein einziger Schritt" note="Bleibt eine Zeile.">
-        <ChatThinking steps={[step('one', 1, used(NOTION, 'Notion'))]} userQuestion="Was steht in Notion zur Lindengasse?" isThinking={false} />
+        <ChatThinking steps={[step('one', 1, used(NOTION, 'Notion', { connectorTool: 'Create Notion pages' }))]} userQuestion="Was steht in Notion zur Lindengasse?" isThinking={false} />
       </Panel>
     </div>
   )

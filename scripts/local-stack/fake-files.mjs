@@ -1,8 +1,13 @@
+import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
+import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { promisify } from 'node:util'
 
 if (process.env.NODE_ENV === 'production') {
   console.error('fake-files: refusing to run with NODE_ENV=production. This is a test double.')
@@ -307,6 +312,44 @@ async function states({ org, json }) {
   return { status: 200, body: { documents: found.map((row) => row.told) } }
 }
 
+/** The converter's image brings these fonts; here they come from where it takes them. */
+const FONTS = `<fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>${path.resolve(import.meta.dirname, '../../packages/document-design/default/fonts')}</dir></fontconfig>`
+
+/** Converts where this machine has LibreOffice; without it, it says so. */
+async function converted(to, name, bytes) {
+  const room = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-files-'))
+  try {
+    const given = path.join(room, `given${path.extname(name)}`)
+    const fonts = path.join(room, 'fonts.conf')
+    fs.writeFileSync(fonts, FONTS)
+    await pipeline(bytes, fs.createWriteStream(given))
+    const asked = ['--headless', `-env:UserInstallation=file://${room}/profile`, '--convert-to', to, '--outdir', path.join(room, 'made'), given]
+    await promisify(execFile)('soffice', asked, { env: { ...process.env, FONTCONFIG_FILE: fonts } }).catch((error) => {
+      throw error.code === 'ENOENT' ? notBuilt('conversions without LibreOffice (soffice) on this machine') : error
+    })
+    return Readable.from([fs.readFileSync(path.join(room, 'made', `given.${to}`))])
+  } finally {
+    fs.rmSync(room, { recursive: true, force: true })
+  }
+}
+
+const pdf = async ({ query, request }) => ({
+  status: 200,
+  headers: { 'content-type': 'application/pdf' },
+  stream: await converted('pdf', query.get('name') ?? '', request),
+})
+
+const ofTheWorkspace = createRequire(path.resolve(import.meta.dirname, '../../apps/workspace/package.json'))
+
+async function picture({ org, params, query }) {
+  const file = fileIn(org, params.id)
+  if (kindOf(file) !== 'image') throw notBuilt('drawing a page')
+  const longSide = Number(query.get('long_side') ?? 1600)
+  const fitted = { width: longSide, height: longSide, fit: 'inside', withoutEnlargement: true }
+  const drawn = await ofTheWorkspace('sharp')(bytesAt(file.id)).flatten({ background: '#fff' }).resize(fitted).jpeg({ quality: 85 }).toBuffer()
+  return { status: 200, headers: { 'content-type': 'image/jpeg' }, stream: Readable.from([drawn]) }
+}
+
 function documentIn(org, id) {
   const document = documents.get(uuid(id))
   if (document?.org !== org) throw new Refusal(404, 'no_such_document', 'no such document')
@@ -335,9 +378,11 @@ const BY_TOKEN = [
   ['POST', '/v1/files/{id}/link', link],
   ['GET', '/v1/files/{id}/pages', pages],
   ['GET', '/v1/files/{id}/pages/{number}', page],
+  ['GET', '/v1/files/{id}/pages/{number}/picture', picture],
   ['GET', '/v1/files/{id}/thumbnail', thumbnail],
   ['DELETE', '/v1/homes/{home}', forgetHome],
   ['GET', '/v1/usage', usage],
+  ['POST', '/v1/pdf', pdf],
 ]
 
 function routed(routes, method, pathname) {

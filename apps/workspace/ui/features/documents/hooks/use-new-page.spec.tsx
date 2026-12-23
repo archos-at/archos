@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { act, renderHook, waitFor } from '@/test-utils'
+import { act, fireEvent, renderHook, waitFor } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
 import { pageRoute } from './new-page.fixtures'
+import { newPageGivenUp, pageJustMade, takeTypedAhead } from '../pages/lib/new-page-opening'
 import { useNewPage } from './use-new-page'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -16,6 +17,23 @@ const refusing = (status: number, code: string) => server.use(http.post('/api/pa
 
 describe('useNewPage', () => {
   beforeEach(() => vi.clearAllMocks())
+  afterEach(newPageGivenUp)
+
+  it('keeps what is typed while the page is made, and hands the page over as it was answered', async () => {
+    const route = pageRoute({ held: true })
+    server.use(route.handler)
+    const { result } = inFolder()
+    let pressed: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      pressed = result.current.create()
+    })
+    fireEvent.keyDown(document.body, { key: 'D' })
+    fireEvent.keyDown(document.body, { key: 'ü' })
+    route.release()
+    await act(async () => void (await pressed))
+    expect(pageJustMade('page-1')?.contentHash).toBe('h1')
+    expect(takeTypedAhead().title).toBe('Dü')
+  })
 
   it('makes one untitled page in the open folder on two presses, busy until it is there, and opens it', async () => {
     const route = pageRoute({ held: true })
@@ -50,10 +68,10 @@ describe('useNewPage', () => {
     server.use(route.handler)
     const { result } = inFolder()
 
-    await act(async () => void (await result.current.create('f-other')))
-    await act(async () => void (await result.current.create(null)))
+    await act(async () => void (await result.current.create({ folderId: 'f-other', title: 'Dach' })))
+    await act(async () => void (await result.current.create({ folderId: null })))
 
-    expect(route.asked.map(({ folderId }) => folderId)).toEqual(['f-other', null])
+    expect(route.asked.map(({ folderId, title }) => [folderId, title])).toEqual([['f-other', 'Dach'], [null, 'Untitled page']])
   })
 
   it('says that the name was screened out, and opens nothing', async () => {
@@ -73,6 +91,7 @@ describe('useNewPage', () => {
     const { result } = inFolder()
     await act(async () => expect(await result.current.create()).toBe(false))
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not be created/i))
+    expect(fireEvent.keyDown(document.body, { key: 'a' })).toBe(true)
     expect(result.current.creating).toBe(false)
 
     server.use(pageRoute().handler)
@@ -93,5 +112,6 @@ describe('useNewPage', () => {
     route.release()
     expect(await pressed).toBe(true)
     expect(onCreated).not.toHaveBeenCalled()
+    expect(pageJustMade('page-1')).toBeNull()
   })
 })

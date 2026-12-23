@@ -124,6 +124,8 @@ def test_the_external_names_the_owner_kept_are_not_counted(checker):
 def test_the_geometry_library_grid_readers_are_not_counted(checker):
     assert checker.count_text("geometry.parseGridAxes(buffer) ?? geometry.parseGridLines(buffer)") == 0
     assert checker.count_text("const parseGridTags = 1") == 1
+    assert checker.count_text('<w:gridCol w:w="1200"/>') == 0
+    assert checker.count_text("const gridCol = 1") == 1
 
 
 def test_a_legacy_module_that_says_when_it_goes_is_not_counted(checker, repo):

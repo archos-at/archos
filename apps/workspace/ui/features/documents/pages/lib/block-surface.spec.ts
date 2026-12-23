@@ -82,7 +82,7 @@ describe('the handle beside a block', () => {
     await view.click(part('add'))
     expect(onAdd).toHaveBeenCalledWith(RUN)
     await view.click(part('grip'))
-    expect(onGrip).toHaveBeenCalledWith(RUN, part('grip'))
+    expect(onGrip).toHaveBeenCalledWith(RUN, part('grip'), expect.any(MouseEvent))
   })
 
   it('is out of the tab order, since the same is on the keyboard', () => {

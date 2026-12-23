@@ -22,8 +22,8 @@ const conversationParams = z.object({ id: z.string().describe('The conversation 
 function answerOfService(body: unknown): OutsideAnswer | null {
   const answered = connectorAnswerSchema.omit({ id: true }).safeParse(body)
   if (!answered.success) return null
-  const { connector, text, failed, cut } = answered.data
-  return { from: connector, text, failed, cut }
+  const { connector, title, text, failed, cut } = answered.data
+  return { from: connector, tool: title, text, failed, cut }
 }
 
 export const connectorOperations = [

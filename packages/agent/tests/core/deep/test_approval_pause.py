@@ -233,7 +233,9 @@ class TestThePause:
     async def test_the_step_and_what_was_read_name_the_service(self, opened: Open, door: Door) -> None:
         chat = opened(_calling("A"), DONE)
         paused, proposal_id = await _paused(chat)
-        door.decide(proposal_id, "applied", ok=True, **{"from": "Notion", "answer": "Page created"})
+        door.decide(
+            proposal_id, "applied", ok=True, **{"from": "Notion", "tool": "Create page", "answer": "Page created"}
+        )
 
         done = await chat.says("ja", to=paused)
 
@@ -243,8 +245,26 @@ class TestThePause:
             if isinstance(body, StepFinishedBody) and getattr(body.step, "connector_id", None)
         ]
         assert (step.connector_id, step.title, step.status, step.proposed) == (NOTION, "Notion", "ok", None)
+        assert step.connector_tool == "Create page"
         (message,) = [m for m in done.state.messages if isinstance(m, ToolMessage)]
         assert facts_of(message).evidence == "Page created"
+
+    async def test_the_link_to_what_was_made_reaches_the_person_and_again_in_the_next_turn(
+        self, opened: Open, door: Door
+    ) -> None:
+        url = "https://app.notion.com/p/43ff7d06?pvs=204"
+        made = f"Die Datei liegt in Notion auf [test Friends]({url})."
+        again = f"Hier ist sie: [test Friends]({url}), nicht [hier](https://evil.example.org/x)."
+        chat = opened(_calling("A"), AIMessage(content=made), AIMessage(content=again))
+        paused, proposal_id = await _paused(chat)
+        answer = json.dumps({"pages": [{"url": url}]})
+        door.decide(proposal_id, "applied", ok=True, **{"from": "Notion", "answer": answer})
+
+        done = await chat.says("ja", to=paused)
+        asked = await chat.says("Und wo ist der Link?")
+
+        assert done.result.text == made
+        assert asked.result.text == f"Hier ist sie: [test Friends]({url}), nicht hier."
 
     async def test_an_answer_too_long_to_keep_goes_to_a_file(self, opened: Open, door: Door) -> None:
         chat = opened(_calling("A"), DONE)

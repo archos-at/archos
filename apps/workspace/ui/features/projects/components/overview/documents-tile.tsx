@@ -6,6 +6,7 @@ import { BentoFigure, BentoTile, type BentoSpan } from '@/components/ui/bento'
 import { TimeAgo } from '@/components/ui/time-ago'
 import { useLocale, useTranslations } from '@/i18n'
 import { settingsCopy } from '@/i18n/namespaces/settings'
+import { documentTitle } from '@/lib/documents/display-name'
 import { formatBytes } from '@/lib/format'
 import type { OverviewDocument } from '../../types'
 
@@ -45,7 +46,7 @@ export function DocumentsTile({
         <ul className="flex flex-col gap-1.5 text-sm">
           {recent.slice(0, 5).map((doc) => (
             <li key={doc.id} className="flex min-w-0 items-baseline justify-between gap-3">
-              <span className="min-w-0 truncate">{doc.filename}</span>
+              <span className="min-w-0 truncate">{documentTitle(doc)}</span>
               <TimeAgo
                 date={new Date(doc.createdAt).toISOString()}
                 locale={locale}

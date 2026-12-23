@@ -46,6 +46,7 @@ export const ACTIVE_ROW = 'aria-selected:bg-accent/60 aria-selected:shadow-[inse
 export function ResultRow({
   href,
   icon: Icon,
+  ownIcon,
   title,
   meta,
   aside,
@@ -57,6 +58,7 @@ export function ResultRow({
 }: {
   href: string
   icon: LucideIcon
+  ownIcon?: string
   title: ReactNode
   meta?: ReactNode
   aside?: ReactNode
@@ -75,7 +77,13 @@ export function ResultRow({
   const content = (
     <>
       <ItemMedia className="size-5 pt-0.5 text-muted-foreground">
-        <Icon className="size-4" aria-hidden />
+        {ownIcon ? (
+          <span aria-hidden className="text-foreground grid size-4 place-items-center text-sm leading-none">
+            {ownIcon}
+          </span>
+        ) : (
+          <Icon className="size-4" aria-hidden />
+        )}
       </ItemMedia>
       <ItemContent className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-start gap-2">

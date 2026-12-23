@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
+import { toggleLevel } from './page-elements'
 
 export const TURN_INTO = [
   'paragraph',
@@ -62,7 +63,7 @@ export function turnBlockInto(block: JSONContent, target: TurnInto): JSONContent
       const [first, ...rest] = paragraphsOf(block)
       const summary = first?.type === 'paragraph' ? first.content : undefined
       const body = first?.type === 'paragraph' ? rest : [...(first ? [first] : []), ...rest]
-      return [{ type: 'toggle', content: [{ type: 'toggleSummary', ...(summary?.length ? { content: summary } : {}) }, ...(body.length > 0 ? body : [paragraph(undefined)])] }]
+      return [{ type: 'toggle', attrs: { level: ['heading', 'toggle'].includes(block.type ?? '') ? toggleLevel(block.attrs?.level) : null }, content: [{ type: 'toggleSummary', ...(summary?.length ? { content: summary } : {}) }, ...(body.length > 0 ? body : [paragraph(undefined)])] }]
     }
     case 'quote':
       return [{ type: 'blockquote', content: contained(block, 'blockquote') }]

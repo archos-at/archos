@@ -2,6 +2,7 @@ import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
 import { folderReadOnlyError, getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
 import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screening/service'
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
@@ -282,6 +283,8 @@ async function writeRow(
   })
 }
 
+const addsOnly = ({ onConflict, revisionOf }: ShelfUploadInput): boolean => !revisionOf && onConflict !== 'replace' && typeof onConflict !== 'object'
+
 async function prepareUpload(
   session: AuthorizedSession,
   shelf: DocumentShelf,
@@ -289,7 +292,7 @@ async function prepareUpload(
 ): Promise<PlaceUploadInput> {
   const { file, folderId } = input
 
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, async () => addsOnly(input) && (await joinOfficePages(session.organizationId, [file], folderId)))
   const shelfCollection = await shelfCollectionName(shelf, session.organizationId)
   if (!shelfCollection) throw new NotFoundError('Project not found')
   const gate = await projectFolderGate(session, shelf, folderId, file.name, shelfCollection)

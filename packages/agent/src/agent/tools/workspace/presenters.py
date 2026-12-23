@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.citations.handed_links import links_in
 from agent.common.action_rows import ActionRow
 from agent.common.door_sources import hits_from_door_sources
 from agent.common.merged_routes import input_in_slots
@@ -14,6 +15,7 @@ from agent.common.steering import hold_for_steer
 from agent.common.tool_facts import Awaited
 from agent.common.tool_facts import note_awaited
 from agent.common.tool_facts import note_citations
+from agent.common.tool_facts import note_links
 from agent.common.tool_facts import note_proposed
 from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import record_lane_hit
@@ -53,6 +55,7 @@ from .connector_calls import CONNECTOR_CALL
 from .connector_calls import CONNECTOR_TOOL_FIND
 from .connector_calls import OUTSIDE_PROVENANCE
 from .connector_calls import answering_connector
+from .connector_calls import asked_connector
 from .connector_calls import only_manages_connectors
 from .connector_calls import service_failed
 
@@ -127,13 +130,14 @@ def _record_read(
     *,
     title: str | None = None,
     connector_id: str | None = None,
+    detail: str | None = None,
 ) -> None:
     if "proposed" in outcome or result.is_error:
         return
     operation = str(arguments.get("name") or "").strip()
     route = route_of(operation, arguments.get("input")) if operation else ""
     if route and not only_manages_connectors(route):
-        record_lane_hit(route, title=title, shelf=WORKSPACE_SHELF, connector_id=connector_id)
+        record_lane_hit(route, title=title, detail=detail, shelf=WORKSPACE_SHELF, connector_id=connector_id)
 
 
 def _count_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
@@ -204,7 +208,11 @@ async def _present_outside(result: ToolResult, arguments: dict[str, Any], outcom
     if service_failed(result.structured):
         outcome["settled"] = "error"
         return text
-    _record_read(result, arguments, outcome, title=connector.name, connector_id=connector.id)
+    asked = asked_connector(str(arguments.get("name") or ""), arguments.get("input"))
+    tool = connector.tool or asked.tool
+    _record_read(result, arguments, outcome, title=connector.name, connector_id=connector.id, detail=tool)
+    if not result.is_error and isinstance(said := (result.structured or {}).get("text"), str):
+        note_links(links_in(said))
     if not result.is_error:
         door_records.replay_evidence(result.records)
     handed = await _hand_over_read(result, arguments, outcome, provenance=OUTSIDE_PROVENANCE)

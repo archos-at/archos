@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentVersionStanding as DocumentVersionState, DocumentVersionView } from '@/lib/documents/lifecycle-types'
-import { revisionStanding, resolvePerson } from './revision-standing'
+import { revisionStanding, resolvePerson, standingOfPage } from './revision-standing'
 import { buildRevisionTimeline } from '@/lib/documents/revision-timeline'
 
 const version = (
@@ -219,5 +219,18 @@ describe('resolvePerson — a name, never an id, and „ein Teammitglied" only w
     expect(resolvePerson('user_ghost', 'user_me', listed, assignees)).toEqual({ kind: 'unknown' })
     expect(resolvePerson('user_blank', 'user_me', new Map([['user_blank', '  ']]))).toEqual({ kind: 'unknown' })
     expect(resolvePerson(null, 'user_me', listed)).toEqual({ kind: 'unknown' })
+  })
+})
+
+describe('standingOfPage — a page is written in, not submitted', () => {
+  it('says nothing of a draft and asks nobody to submit it', () => {
+    const drafted = standingOf([version(1, 'draft', { createdBy: 'user_anna' })])
+    expect(drafted.state).toBe('draft')
+    expect(standingOfPage(drafted)).toMatchObject({ state: null, progress: null, stage: null, nextStep: null })
+  })
+
+  it('keeps a review somebody asked for', () => {
+    const asked = standingOf([reviewed(1, 'in_review')])
+    expect(standingOfPage(asked)).toBe(asked)
   })
 })

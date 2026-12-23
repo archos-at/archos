@@ -43,7 +43,10 @@ export const copyTargetListSchema = z.object({
   targets: z.array(
     z.discriminatedUnion('scope', [
       z.object({ scope: z.literal('project'), projectId: z.string(), name: z.string() }),
-      z.object({ scope: z.literal('office_shelf') }),
+      z.object({
+        scope: z.literal('office_shelf'),
+        takes: z.enum(['everything', 'pages']).describe('`pages`: the caller may copy pages there, and no other file or folder.'),
+      }),
       z.object({ scope: z.literal('personal') }),
     ])
   ),

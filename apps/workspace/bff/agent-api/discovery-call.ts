@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { withConversationOrigin } from './operation-origin'
+import { ownDocumentNamed } from './own-document-named'
 import { ownShelfReadable } from './own-shelf'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { ApiError } from '@/lib/api/errors'
@@ -104,6 +105,7 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
+    const document = op.ownDocumentIn && !turn ? await ownDocumentNamed(ctx, input[op.ownDocumentIn]) : null
     if (op.countsLooks) look = await takeLook(principal, Date.now())
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
@@ -111,6 +113,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
       ...(look ? { looks: look.before } : {}),
+      ...(document ? { document } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (result.ok) shown = result.body

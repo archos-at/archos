@@ -6,11 +6,12 @@ import { getDb } from '@/lib/db'
 import type { Document } from '@/lib/db/schema/documents'
 import { withTenant } from '@/lib/db/tenant-context'
 import { findDocumentForSession } from '@/lib/documents/access'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { documentShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { binPolicyOf } from './bin-shelf'
 import { deleteEmptyCreatedFolder } from './cleanup-repository'
 import { moveFolderToBin, restoreFolderFromBin } from './folder-bin'
@@ -51,10 +52,10 @@ function holderName(documentName: string, attempt: number): string {
   return checked.ok && checked.name ? checked.name : `${attempt}`
 }
 
-async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, parentId: string | null, documentName: string) {
+async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, doc: Document) {
   const policy = binPolicyOf(shelf)
   for (let attempt = 1; attempt <= 20; attempt++) {
-    const created = await policy.createHolder(session, parentId, holderName(documentName, attempt))
+    const created = await policy.createHolder(session, doc, holderName(documentTitle(doc), attempt))
     if (created.ok) return created.folder
     if (created.error !== FOLDER_NAME_TAKEN) throw new BadRequestError(created.error)
   }
@@ -80,7 +81,7 @@ export async function moveDocumentToBin(
 ): Promise<DocumentBinResult> {
   const { doc, shelf } = await assertMayBinDocument(session, documentId)
 
-  const holder = await makeHolder(session, shelf, doc.folderId, documentDisplayName(doc))
+  const holder = await makeHolder(session, shelf, doc)
   let moved = false
   try {
     const into = await moveDocumentToFolder({ documentId, folderId: holder.id, expectedFolderId: doc.folderId }, session)
@@ -88,7 +89,7 @@ export async function moveDocumentToBin(
     moved = true
     const binned = await moveFolderToBin(session, { shelf, folderId: holder.id }, request, {
       onlyDocuments: [documentId],
-      documentId,
+      document: doc,
     })
     return { documentId, binEntryId: holder.id, purgeAfter: binned.purgeAfter.toISOString() }
   } catch (error) {
@@ -140,7 +141,7 @@ export async function restoreDocumentFromBin(
     })
   }
 
-  const { restoredTo } = await restoreFolderFromBin(session, { shelf, folderId: holder.id }, request)
+  const { restoredTo } = await restoreFolderFromBin(session, { shelf, folderId: holder.id }, request, { isPage: await areOfficePages([doc]) })
   const target = restoredTo === 'root' ? null : holder.parentId
   const back = await moveDocumentToFolder(
     { documentId, folderId: target, expectedFolderId: holder.id, onConflict: 'keep_both' },

@@ -8,6 +8,7 @@ import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { PageRegion } from '@/shared/page-region'
 import type {
   DocumentLifecyclePermission,
@@ -93,6 +94,8 @@ export interface FilePreviewContext {
   detailsLead?: ReactNode
   onRenamed?: (fileId: string, displayName: string | null) => void
   onDeleted?: (fileId: string) => void
+  onMoved?: (fileId: string, folderId: string | null) => void
+  onArranged?: (fileId: string, facts: PageShelfFacts) => void
   onReingested?: (fileId: string, status: string) => void
   onTagsUpdated?: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument?: (fileId: string) => void

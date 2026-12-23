@@ -925,7 +925,7 @@ describe('a question the turn ended on (awaiting_input)', () => {
     ofReply(1, { type: 'RUN_STARTED', message_id: 'answer-2' }),
     ofReply(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }),
   ]
-  const liveSteps = () => messages()[0]!.thinkingSteps?.map((step) => step.id)
+  const liveSteps = () => messages().find(({ id }) => id === 'answer-1')?.thinkingSteps?.map((step) => step.id)
   const stored = (id: string, messageType: string, content: string, metadata = {}) => ({
     id,
     conversationId: 'conv_1',
@@ -935,10 +935,10 @@ describe('a question the turn ended on (awaiting_input)', () => {
     createdAt: '2026-09-25T09:01:00.000Z',
   })
 
-  it('streams the reply’s steps, card and text live on the question, as in a first turn', () => {
+  it('streams the reply’s steps, card and text live under the question it answers, as in a first turn', () => {
     const { result } = open(thread(storedPrompt))
     act(() => result.current.respondToInteraction('2'))
-    expect(useChatStore.getState()).toMatchObject({ currentUserMessageId: 'turn-1', isStreaming: true })
+    expect(useChatStore.getState()).toMatchObject({ currentUserMessageId: REPLY, isStreaming: true })
     expect(useChatStore.getState().currentTurnStartedAt).not.toBeNull()
 
     deliver(replying)
@@ -955,7 +955,7 @@ describe('a question the turn ended on (awaiting_input)', () => {
     act(() => useChatStore.getState().restoreSessionState(useChatStore.getState().currentConversation!))
 
     expect(sentOf('attach')).toEqual([{ type: 'attach', conversation_id: 'conv_1', turn_id: REPLY, after_seq: 0 }])
-    expect(useChatStore.getState().currentUserMessageId).toBe('turn-1')
+    expect(useChatStore.getState().currentUserMessageId).toBe(REPLY)
 
     deliver(replying)
     expect(liveSteps()).toEqual(['s1'])
@@ -1000,6 +1000,20 @@ describe('a question the turn ended on (awaiting_input)', () => {
 
     expect(answering('conv_1')).toBe(false)
     expect(messages().at(-1)).toMatchObject({ messageType: 'error' })
+  })
+
+  it('draws the steps of the reply on the question it answers, as they arrive', () => {
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-1'), storedPrompt]))
+    act(() => result.current.respondToInteraction('2'))
+    const reply = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
+
+    deliver([
+      eventOf({ ...frameOf(1, { type: 'RUN_STARTED', message_id: 'answer-2' }), turn_id: reply }),
+      eventOf({ ...frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }), turn_id: reply }),
+    ])
+
+    expect(messages().find(({ id }) => id === 'answer-1')?.thinkingSteps).toEqual([expect.objectContaining({ id: 's1' })])
+    expect(messages().find(({ id }) => id === 'turn-1')?.thinkingSteps).toBeUndefined()
   })
 
   it('a turn that waits for a decision ends on an approval, and the decision starts the turn that goes on', () => {

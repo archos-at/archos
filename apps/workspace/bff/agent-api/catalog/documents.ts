@@ -576,6 +576,7 @@ export const documentsOperations = [
     body: uploadBody,
     bodyEncoding: 'multipart',
     shelfSelector: { in: 'fields', required: true },
+    links: 'document',
     examples: [projectUploadExample, stagedUploadExample],
     load: () => import('@/app/api/documents/upload/route'),
   },

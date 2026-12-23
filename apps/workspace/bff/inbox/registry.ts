@@ -363,6 +363,14 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'high' },
   },
+  'document.mentioned': {
+    actionable: true,
+    grouping: 'per-anchor',
+    retentionDays: 180,
+    gate: 'operational',
+    email: { send: 'if-unread', afterMinutes: 60 },
+    push: { category: 'requests', urgency: 'high' },
+  },
   'root_sort.ready': {
     actionable: false,
     grouping: 'per-anchor',
@@ -396,6 +404,8 @@ export const PROPOSAL_ANCHORED_INBOX_TYPES: readonly InboxItemType[] = ['agent.p
 
 /** The rows telling of a new Fassung: they open it with its change list, and opening it reads them. */
 export const REVISION_INBOX_TYPES: readonly InboxItemType[] = ['document.new_revision', 'document.fire_rating_changed']
+
+export const PASSAGE_INBOX_TYPES: readonly InboxItemType[] = ['document.mentioned']
 
 export const PLATFORM_INBOX_PERMISSION = PLATFORM_PERMISSIONS.settingsView
 

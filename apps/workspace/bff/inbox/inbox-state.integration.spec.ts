@@ -155,6 +155,20 @@ describe.skipIf(!url)('the four places against Postgres', () => {
     expect(await remind(OTHER)).toEqual([])
   })
 
+  it('an asker stops waiting once the reader put a mention on a page away, though not a request', async () => {
+    const { listOpenAskedBy } = await import('./inbox-asked')
+    const asker = `${OTHER}_page`
+    const ask = (type: string, archived: boolean) =>
+      as('named', () =>
+        db.execute(sql`
+          insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable, asked_by, asked_at, archived_at)
+          values (${ORG}, 'named', ${type}, 'document', 'd', ${`${ORG}/${type}/${archived}`}, true, ${asker}, now(), ${archived ? at(-HOUR) : null}::timestamptz)`)
+      )
+    for (const type of ['document.mentioned', 'annotation.mentioned']) for (const archived of [false, true]) await ask(type, archived)
+    const waiting = await as(asker, () => listOpenAskedBy(ORG, asker, repo.EVERY_INBOX_TYPE))
+    expect(waiting.map((row) => `${row.type} ${row.archivedAt !== null}`).sort()).toEqual(['annotation.mentioned false', 'annotation.mentioned true', 'document.mentioned false'])
+  })
+
   it('the bell counts who waits: two questions of one person are one', async () => {
     const reader = `${ME}_bell`
     for (const [index, asker] of ['anna', 'anna', 'jakob', null, null].entries()) {

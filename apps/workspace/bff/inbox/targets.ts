@@ -8,6 +8,7 @@ import { resolveResourceAccess } from '@/lib/sharing/access'
 import { describeResource } from '@/lib/sharing/registry'
 import {
   MARK_ANCHORED_INBOX_TYPES,
+  PASSAGE_INBOX_TYPES,
   PLATFORM_INBOX_PERMISSION,
   PROPOSAL_ANCHORED_INBOX_TYPES,
   REVISION_INBOX_TYPES,
@@ -25,6 +26,7 @@ export interface InboxTargetLinkContext {
   run?: RunMessageRef | null
   folderId?: string | null
   entryId?: string | null
+  excerpt?: string | null
 }
 
 export interface RunMessageRef {
@@ -75,6 +77,7 @@ function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
             anchorId: onMark || onProposal ? undefined : anchor,
             markId: onMark ? anchor : undefined,
             changes: REVISION_INBOX_TYPES.includes(context.itemType) || undefined,
+            passage: (PASSAGE_INBOX_TYPES.includes(context.itemType) && context.excerpt) || undefined,
             projectId: access.container.projectId,
           })
         },

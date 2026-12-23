@@ -126,7 +126,7 @@ describe('OfficeShelfWorkspace — library listing', () => {
     expect(await screen.findByText('brandschutz-gutachten.pdf')).toBeInTheDocument()
     expect(requests).toHaveLength(1)
     expect(requests[0].get('folderId')).toBe('root')
-    expect(requests[0].get('sort')).toBe('added')
+    expect(requests[0].get('sort')).toBe('edited')
     expect(requests[0].get('limit')).toBe('100')
   })
 

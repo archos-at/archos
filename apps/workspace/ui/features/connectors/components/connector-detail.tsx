@@ -1,22 +1,22 @@
 'use client'
 
 import { useState, type JSX } from 'react'
+import Link from 'next/link'
 import { CirclePause, Info, MoreHorizontal, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   changeToolSetting,
   refreshConnectorTools,
-  removeConnector,
   signInToConnector,
   signOutOfConnector,
 } from '@/adapters/api/connectors-client'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
 import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
+import { OFFICE_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import type { ConnectorView } from '@/lib/connectors/wire'
 import type { Connectors } from '../hooks/use-connectors'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
@@ -24,6 +24,7 @@ import { problemOf, type SignInProblem } from '../lib/sign-in-problem'
 import { withSettings } from '../lib/tool-groups'
 import { ConnectorStatus } from './connector-status'
 import { ConnectorTools, type ChangeSetting } from './connector-tools'
+import { RemoveConnectorDialog } from './remove-connector-dialog'
 import { SignInKeyDialog } from './sign-in-key-dialog'
 
 export interface ConnectorDetailProps {
@@ -33,11 +34,12 @@ export interface ConnectorDetailProps {
   onProblem: (problem: SignInProblem | null) => void
   onNeedsApp: (connector: ConnectorView) => void
   onRemoved: () => void
+  focusAfterwards: () => void
 }
 
 type Running = 'sign-in' | 'disconnect' | 'refresh'
 
-export function ConnectorDetail({ connector, connectors, problem, onProblem, onNeedsApp, onRemoved }: ConnectorDetailProps): JSX.Element {
+export function ConnectorDetail({ connector, connectors, problem, onProblem, onNeedsApp, onRemoved, focusAfterwards }: ConnectorDetailProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [running, setRunning] = useState<Running | null>(null)
   const [askingKey, setAskingKey] = useState(false)
@@ -63,7 +65,7 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
       toast.success(t('connected', { name }))
       return
     }
-    if (connector.mayRemove) onNeedsApp(connector)
+    if (!connector.forOffice) onNeedsApp(connector)
     else onProblem('registered-app')
   }
 
@@ -95,18 +97,6 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
       }
     })
 
-  const remove = async (): Promise<void> => {
-    try {
-      await removeConnector(id)
-    } catch (error) {
-      toast.error(t('errors.remove'))
-      throw error
-    }
-    toast.success(t('removed', { name }))
-    onRemoved()
-    connectors.drop(id)
-  }
-
   const changeSetting: ChangeSetting = (names, setting) => {
     const before = new Map(tools.filter((tool) => names.includes(tool.name)).map((tool) => [tool.name, tool.setting]))
     connectors.change(id, (current) => withSettings(current, new Map(names.map((tool) => [tool, setting]))))
@@ -122,7 +112,7 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
     ...(signedIn && !paused
       ? [{ type: 'item' as const, id: 'refresh', label: t('actions.refresh'), icon: RefreshCw, onSelect: () => void refresh(), testId: 'connector-refresh' }]
       : []),
-    ...(connector.mayRemove
+    ...(!connector.forOffice
       ? [
           {
             type: 'item' as const,
@@ -165,21 +155,33 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
                 </Button>
               )
             )}
-            <ActionMenu
-              mode="dropdown"
-              entries={more}
-              trigger={
-                <Button variant="ghost" size="icon" loading={running === 'refresh'} aria-label={t('actions.more', { name })} data-testid="connector-more">
-                  <MoreHorizontal aria-hidden />
-                </Button>
-              }
-            />
+            {more.length > 0 && (
+              <ActionMenu
+                mode="dropdown"
+                entries={more}
+                trigger={
+                  <Button variant="ghost" size="icon" loading={running === 'refresh'} aria-label={t('actions.more', { name })} data-testid="connector-more">
+                    <MoreHorizontal aria-hidden />
+                  </Button>
+                }
+              />
+            )}
           </div>
         </div>
         <div className="flex max-w-prose flex-col gap-1.5">
           <ConnectorStatus connector={connector} />
           <p className="text-muted-foreground text-pretty text-sm" data-testid="connector-origin">
             {t(connector.forOffice ? 'origin.office' : 'origin.mine')}
+            {connector.forOffice && connector.mayRemove && (
+              <>
+                {' '}
+                <Button asChild variant="inline" data-testid="connector-office-manage" data-attr="connector-office-manage">
+                  <Link href={OFFICE_CONNECTORS_PAGE}>
+                    {t('origin.manage')}
+                  </Link>
+                </Button>
+              </>
+            )}
           </p>
         </div>
         {paused && (
@@ -226,15 +228,15 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
       </section>
 
       <SignInKeyDialog name={name} open={askingKey} onOpenChange={setAskingKey} onSubmit={signIn} />
-      <ConfirmDialog
+      <RemoveConnectorDialog
+        connector={connector}
         open={removing}
         onOpenChange={setRemoving}
-        title={t('removeConfirm.title', { name })}
-        description={t(connector.forOffice ? 'removeConfirm.office' : 'removeConfirm.mine')}
-        confirmLabel={t('removeConfirm.confirm')}
-        cancelLabel={t('removeConfirm.cancel')}
-        onConfirm={remove}
-        confirmTestId="connector-remove-confirm"
+        onRemoved={() => {
+          onRemoved()
+          connectors.drop(id)
+        }}
+        focusAfterwards={focusAfterwards}
       />
     </article>
   )

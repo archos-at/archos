@@ -501,24 +501,6 @@ export async function documentsWithEntries(organizationId: string, documentIds: 
   return rows.flatMap((row) => (row.documentId ? [row.documentId] : []))
 }
 
-export async function entryIdsForDocuments(organizationId: string, documentIds: readonly string[]): Promise<Map<string, string>> {
-  if (documentIds.length === 0) return new Map()
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ id: knowledgeRecords.id, documentId: knowledgeRecords.documentId })
-      .from(knowledgeRecords)
-      .where(
-        and(
-          eq(knowledgeRecords.organizationId, organizationId),
-          eq(knowledgeRecords.type, 'edition'),
-          inArray(knowledgeRecords.documentId, [...documentIds]),
-          listed
-        )
-      )
-  )
-  return new Map(rows.flatMap((row) => (row.documentId ? [[row.documentId, row.id] as const] : [])))
-}
-
 export interface DocumentCopy {
   licenceClass: LicenceClass
   editionId: string

@@ -5,17 +5,19 @@ import type { Editor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { useEditorState } from '@tiptap/react'
-import { Bold, Check, ChevronDown, Code, Italic, Link2, MessageSquarePlus, MessageSquareText, Strikethrough, Unlink } from 'lucide-react'
+import { Bold, ChevronDown, Code, Italic, Link2, MessageSquarePlus, MessageSquareText, Strikethrough } from 'lucide-react'
 import { Menu, MenuContent, MenuTrigger } from '@/components/ui/menu'
-import { Toolbar, ToolbarButton, ToolbarInput, ToolbarPopover, ToolbarSeparator, ToolbarToggle } from '@/components/ui/toolbar'
+import { Toolbar, ToolbarButton, ToolbarPopover, ToolbarSeparator, ToolbarToggle } from '@/components/ui/toolbar'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { useCoarsePointer } from '../../hooks/use-coarse-pointer'
+import type { PageView } from '@/lib/pages/page-wire'
 import type { Passage } from '@/lib/annotations/passage-wire'
 import { BlockSelection } from '../lib/block-selection'
 import { quoteAt, wordsOf } from '../lib/page-words'
 import type { TurnInto } from '../lib/turn-into'
+import { LinkField, type PageLink } from './link-field'
 import { mayTurnSelected, TurnIntoItems } from './block-actions'
 
 const MARKS = [
@@ -24,14 +26,6 @@ const MARKS = [
   { mark: 'strike', icon: Strikethrough },
   { mark: 'code', icon: Code },
 ] as const
-
-const linkOf = (raw: string): string | null => {
-  const value = raw.trim()
-  if (value === '') return null
-  if (/^\/(?![/\\])/.test(value)) return value
-  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`
-  return /^(?:https?:|mailto:|tel:)/i.test(withScheme) ? withScheme : null
-}
 
 function currentKind(editor: Editor): TurnInto {
   for (const level of [1, 2, 3] as const) if (editor.isActive('heading', { level })) return `heading${level}`
@@ -78,13 +72,13 @@ export interface PassageActs {
   readonly onAsk: ((passage: { text: string }) => void) | null
 }
 
-export function SelectionToolbar({ editor, onMark, onAsk }: { editor: Editor } & PassageActs): JSX.Element | null {
+export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Editor; page: PageView } & PassageActs): JSX.Element | null {
   const t = useTranslations(pagesCopy)
   const files = useTranslations(filesCopy)
   const isTouch = useCoarsePointer()
   const reads = useReadersSelection(editor)
   const pressed = useSelectingText(editor)
-  const [linking, setLinking] = useState<string | null>(null)
+  const [linking, setLinking] = useState(false)
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -109,8 +103,19 @@ export function SelectionToolbar({ editor, onMark, onAsk }: { editor: Editor } &
   })
   const { from, to } = state
   const offers = state.formats || onMark !== null || onAsk !== null
-  const shown = (state.text && offers && !pressed && (state.isWriting ? state.isFocused : reads)) || linking !== null
-  useEffect(() => setLinking(null), [from, to])
+  const shown = (state.text && offers && !pressed && (state.isWriting ? state.isFocused : reads)) || linking
+  useEffect(() => setLinking(false), [from, to])
+  const mayLink = state.text && state.formats
+  useEffect(() => {
+    const field = editor.view.dom
+    const link = (event: KeyboardEvent): void => {
+      if (!mayLink || event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      setLinking(true)
+    }
+    field.addEventListener('keydown', link)
+    return () => field.removeEventListener('keydown', link)
+  }, [editor, mayLink])
   const anchor = useMemo(
     () => ({
       getBoundingClientRect: () => {
@@ -124,62 +129,41 @@ export function SelectionToolbar({ editor, onMark, onAsk }: { editor: Editor } &
     [editor, from, to]
   )
   if (!shown) return null
-  const setLink = (): void => {
-    const href = linkOf(linking ?? '')
-    const chain = editor.chain().focus().extendMarkRange('link')
-    if (href) chain.setLink({ href }).run()
-    else chain.unsetLink().run()
-    setLinking(null)
+  const setLink = ({ href, title }: PageLink): void => {
+    editor.chain().focus().extendMarkRange('link').unsetLink().setMark('link', { href, title: title ?? null }).run()
+    setLinking(false)
   }
   const removeLink = (): void => {
     editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    setLinking(null)
+    setLinking(false)
   }
   const withPassage = (act: (passage: Passage) => void) => (): void => {
     const passage = quoteAt(wordsOf(editor.state.doc), { from, to })
     if (passage) act(passage)
   }
+  if (linking)
+    return (
+      <ToolbarPopover anchor={anchor} label={t('toolbar.link')} side="bottom">
+        <LinkField
+          current={state.link}
+          page={page}
+          onLink={setLink}
+          onRemove={removeLink}
+          onLeave={() => {
+            setLinking(false)
+            editor.commands.focus(null, { scrollIntoView: false })
+          }}
+        />
+      </ToolbarPopover>
+    )
   return (
     <ToolbarPopover anchor={anchor} label={t('toolbar.label')} side={isTouch ? 'bottom' : 'top'}>
       <Toolbar
         aria-label={t('toolbar.label')}
         className="max-w-[calc(100vw-1rem)] flex-wrap"
-        onMouseDown={(event) => {
-          if (!(event.target instanceof HTMLInputElement)) event.preventDefault()
-        }}
+        onMouseDown={(event) => event.preventDefault()}
         data-testid="page-selection-toolbar"
       >
-        {linking !== null ? (
-          <>
-            <ToolbarInput
-              autoFocus
-              value={linking}
-              aria-label={t('toolbar.linkField')}
-              placeholder="https://"
-              className="w-56"
-              onChange={(event) => setLinking(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  setLink()
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  setLinking(null)
-                  editor.commands.focus()
-                }
-              }}
-            />
-            <ToolbarButton aria-label={t('toolbar.linkApply')} title={t('toolbar.linkApply')} data-attr="page-link-apply" onClick={setLink}>
-              <Check aria-hidden />
-            </ToolbarButton>
-            {state.link && (
-              <ToolbarButton aria-label={t('toolbar.linkRemove')} title={t('toolbar.linkRemove')} data-attr="page-link-remove" onClick={removeLink}>
-                <Unlink aria-hidden />
-              </ToolbarButton>
-            )}
-          </>
-        ) : (
           <>
             {state.formats && (
               <>
@@ -209,7 +193,7 @@ export function SelectionToolbar({ editor, onMark, onAsk }: { editor: Editor } &
                     <Icon aria-hidden />
                   </ToolbarToggle>
                 ))}
-                <ToolbarToggle pressed={state.link !== null} aria-label={t('toolbar.link')} title={t('toolbar.link')} data-attr="page-link" onPressedChange={() => setLinking(state.link ?? '')}>
+                <ToolbarToggle pressed={state.link !== null} aria-label={t('toolbar.link')} title={t('toolbar.link')} data-attr="page-link" onPressedChange={() => setLinking(true)}>
                   <Link2 aria-hidden />
                 </ToolbarToggle>
               </>
@@ -228,7 +212,6 @@ export function SelectionToolbar({ editor, onMark, onAsk }: { editor: Editor } &
               </ToolbarButton>
             )}
           </>
-        )}
       </Toolbar>
     </ToolbarPopover>
   )

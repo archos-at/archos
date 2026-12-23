@@ -6,6 +6,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { READ_REFUSALS, proposalReachRefusal } from './conversation-audience'
 import type { AgentOperation } from './operation'
 import { type TargetInput, TooManyTargetsError, requireTargetsReadable, targetsOf } from './operation-targets'
+import { admitOwnShelfWrite } from './own-shelf-write'
 import type { AgentPrincipal } from './principal'
 
 export const SHARED_WRITES: ReadonlySet<string> = new Set([
@@ -44,6 +45,7 @@ export async function directWriteRefusal(
   }
   const { session } = principal
   return withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
+    await admitOwnShelfWrite(principal, op, input, targets)
     await requireTargetsReadable(session, targets)
     const outsideReach = await proposalReachRefusal(principal, targets)
     if (outsideReach) return outsideReach

@@ -1,4 +1,5 @@
-import type { CalloutTone } from '@/lib/text/page-directives'
+import { CALLOUT_DIRECTIVE, type CalloutTone } from '@/lib/text/page-directives'
+import { EMOJI, isPageIcon } from './page-icon'
 
 const EMOJI_TONES: Readonly<Record<CalloutTone, readonly string[]>> = {
   tip: ['💡', '✅', '✔', '👍', '🌟', '⭐', '✨'],
@@ -14,7 +15,9 @@ const ICON_TONES: Readonly<Record<CalloutTone, readonly string[]>> = {
   note: ['info', 'info-alternate', 'pin', 'bookmark', 'chat', 'question-mark', 'help'],
 }
 
-const LEADING_EMOJI = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)[ \t]*/u
+const COLOR_TONES: Readonly<Record<string, CalloutTone>> = { green: 'tip', yellow: 'warning', orange: 'warning', red: 'important' }
+
+const LEADING_EMOJI = new RegExp(`^\\s*(${EMOJI})[ \\t]*`, 'u')
 const LEADING_ICON = /^\s*!\[[^\]\n]*\]\(<?https?:\/\/(?:www\.)?notion\.so\/icons\/([a-z-]+)(?:_[a-z]+)?\.svg[^)\n]*\)[ \t]*/i
 
 const toneIn = (tones: Readonly<Record<CalloutTone, readonly string[]>>, value: string): CalloutTone | null =>
@@ -22,14 +25,19 @@ const toneIn = (tones: Readonly<Record<CalloutTone, readonly string[]>>, value: 
 
 export interface CalloutHead {
   readonly tone: CalloutTone
+  readonly icon: string | null
   readonly rest: string
 }
 
-/** An icon that says no tone of its own stays in the text, unless it is a picture on someone else's server. */
-export function calloutHead(text: string): CalloutHead {
-  const icon = LEADING_ICON.exec(text)
-  if (icon) return { tone: toneIn(ICON_TONES, (icon[1] as string).replace(/-$/, '')) ?? 'note', rest: text.slice(icon[0].length) }
-  const emoji = LEADING_EMOJI.exec(text)
-  const tone = emoji ? toneIn(EMOJI_TONES, (emoji[1] as string).replace(/\uFE0F/g, '')) : null
-  return emoji && tone ? { tone, rest: text.slice(emoji[0].length) } : { tone: 'note', rest: text }
+/** What stands first in the text is its sign: an emoji comes along, a drawn icon of the other tool only says the tone. */
+export function calloutHead(text: string, color = ''): CalloutHead {
+  const byColor = COLOR_TONES[color.replace(/_(?:bg|background)$/, '')] ?? 'note'
+  const drawn = LEADING_ICON.exec(text)
+  if (drawn) return { tone: toneIn(ICON_TONES, (drawn[1] as string).replace(/-$/, '')) ?? byColor, icon: null, rest: text.slice(drawn[0].length) }
+  const [sign = '', icon = ''] = LEADING_EMOJI.exec(text) ?? []
+  if (!isPageIcon(icon)) return { tone: byColor, icon: null, rest: text }
+  return { tone: toneIn(EMOJI_TONES, icon.replace(/\uFE0F/g, '')) ?? byColor, icon, rest: text.slice(sign.length) }
 }
+
+export const calloutOpening = ({ tone, icon }: Pick<CalloutHead, 'tone' | 'icon'>): string =>
+  `${CALLOUT_DIRECTIVE}{tone="${tone}"${icon ? ` icon="${icon}"` : ''}}`

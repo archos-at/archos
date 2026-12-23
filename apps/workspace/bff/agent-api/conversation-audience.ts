@@ -190,19 +190,22 @@ export async function judgeTurnWithoutConversation(
   principal: AgentPrincipal,
   op: Pick<AgentOperation, 'path' | 'spansProjects'>,
   input: TargetInput,
-): Promise<string | null> {
+): Promise<{ refusal: string } | { ownShelf: boolean }> {
   const own = principal.projectId ?? null
-  if (!own) return READ_REFUSALS.ownProjectOnly
+  const shelves = principal.shelvesFromOutside ?? []
+  const shut = { refusal: READ_REFUSALS.ownProjectOnly }
+  if (!own && shelves.length === 0) return shut
   const targets = namedTargets(principal, op, input)
-  if (typeof targets === 'string') return targets
-  if (namesPersonalScope(input) || servesOwnShelf(op)) return READ_REFUSALS.ownProjectOnly
+  if (typeof targets === 'string') return { refusal: targets }
+  if (namesPersonalScope(input) || servesOwnShelf(op) || (!own && targets.length === 0)) return shut
   const { organizationId, userId } = principal.session
   const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
   for (const place of places) {
-    if (!place) return READ_REFUSALS.unknown
-    if (place.conversationId !== null || place.projectId !== own) return READ_REFUSALS.ownProjectOnly
+    if (!place) return { refusal: READ_REFUSALS.unknown }
+    const onSignedShelf = place.document?.collectionName !== undefined && shelves.includes(place.document.collectionName)
+    if (place.conversationId !== null || !(onSignedShelf || (own !== null && place.projectId === own))) return shut
   }
-  return null
+  return { ownShelf: places.some((place) => place?.document?.personal === true) }
 }
 
 const recordOf = (value: unknown): Record<string, unknown> =>

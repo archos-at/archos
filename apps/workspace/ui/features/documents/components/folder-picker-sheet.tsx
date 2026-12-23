@@ -152,6 +152,7 @@ export interface FolderPickerSheetProps extends Omit<FolderPickerListProps, 'lis
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  failed?: boolean
   onCloseAutoFocus?: (event: Event) => void
 }
 
@@ -160,6 +161,7 @@ export function FolderPickerSheet({
   onOpenChange,
   title,
   description,
+  failed = false,
   onCloseAutoFocus,
   ...list
 }: FolderPickerSheetProps): JSX.Element {
@@ -180,7 +182,7 @@ export function FolderPickerSheet({
           <DialogDescription className="sr-only">{description ?? t('picker.description')}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so the search starts empty every time. */}
-        <FolderPickerList {...list} />
+        {failed ? <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t('copyRun.foldersLoadError')}</p> : <FolderPickerList {...list} />}
       </DialogContent>
     </Dialog>
   )

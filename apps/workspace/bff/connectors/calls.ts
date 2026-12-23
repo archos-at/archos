@@ -81,8 +81,12 @@ export async function findConnectorTools(session: AuthorizedSession, input: Conn
   )
   const ranked = rankedTools(tools, input.query ?? '')
   const limit = input.limit ?? DEFAULT_FOUND
+  const listed = ranked.slice(0, limit)
   return {
-    tools: ranked.slice(0, limit),
+    instructions: usable.flatMap(({ connector, account }) =>
+      account?.instructions && listed.some(({ id }) => id === connector.id) ? [{ connector: connector.name, text: account.instructions }] : [],
+    ),
+    tools: listed,
     more: Math.max(0, ranked.length - limit),
     unavailable: offered
       .filter((connection) => !usable.includes(connection))
@@ -171,7 +175,7 @@ export async function callConnectorTool(
       callTool(connector.url, accessFor(person, connection), outbound, { tool: tool.name, arguments: given }),
     )
     await called(answer.failed ? 'failed' : 'done')
-    return { id, connector: connector.name, tool: tool.name, ...answer }
+    return { id, connector: connector.name, tool: tool.name, title: toolTitleOf(tool), ...answer }
   } catch (error) {
     await called('no-answer')
     throw error

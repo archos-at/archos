@@ -256,6 +256,7 @@ function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undef
       ...(passage ? ([passage.lexical === false ? 'meaning' : 'content'] as const) : []),
     ],
     passage: passage ? { text: passage.snippet, page: passage.page_number ?? null } : null,
+    ...(row.pageIcon ? { pageIcon: row.pageIcon } : {}),
   }
 }
 

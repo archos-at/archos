@@ -1,7 +1,9 @@
 import { Extension, InputRule, type Editor } from '@tiptap/core'
-import { Fragment } from '@tiptap/pm/model'
+import { Fragment, type Node as PageNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { duplicateRun, moveRun, onSelectedRun } from './block-moves'
+import { toggleLevel } from './page-elements'
+import { stepCell } from './table-moves'
 
 const TOGGLE_TYPED = /^\s*>\s$/
 
@@ -33,9 +35,11 @@ function unwrapAtStart({ editor }: { editor: Editor }): boolean {
     if (!empty || $from.parentOffset > 0 || $from.depth < 2) return false
     const holder = $from.node(-1)
     if ($from.index(-1) !== 0 || !['callout', 'toggle'].includes(holder.type.name)) return false
-    const paragraph = tr.doc.type.schema.nodes.paragraph
-    if (!paragraph) return false
-    const blocks = holder.children.map((child) => (child.type.name === 'toggleSummary' ? paragraph.create(null, child.content) : child))
+    const { paragraph, heading } = tr.doc.type.schema.nodes
+    if (!paragraph || !heading) return false
+    const level = toggleLevel(holder.attrs.level)
+    const lineOf = (summary: PageNode): PageNode => (level ? heading.create({ level }, summary.content) : paragraph.create(null, summary.content))
+    const blocks = holder.children.map((child) => (child.type.name === 'toggleSummary' ? lineOf(child) : child))
     const at = $from.before(-1)
     if (!$from.node(-2).canReplace($from.index(-2), $from.index(-2) + 1, Fragment.from(blocks))) return false
     if (dispatch) tr.replaceWith(at, $from.after(-1), blocks).setSelection(TextSelection.create(tr.doc, at + 1))
@@ -50,6 +54,8 @@ export const PageKeys = Extension.create({
     'Mod-Shift-ArrowUp': onRun((editor, run) => moveRun(editor, run, -1)),
     'Mod-Shift-ArrowDown': onRun((editor, run) => moveRun(editor, run, 1)),
     'Mod-d': onRun(duplicateRun),
+    Tab: ({ editor }) => stepCell(editor, 1),
+    'Shift-Tab': ({ editor }) => stepCell(editor, -1),
     Enter: leaveSummary,
     Backspace: unwrapAtStart,
   }),
@@ -59,11 +65,12 @@ export const PageKeys = Extension.create({
         find: TOGGLE_TYPED,
         handler: ({ state, range }) => {
           const $from = state.doc.resolve(range.from)
-          const { toggle, toggleSummary, paragraph } = state.schema.nodes
-          if (!toggle || !toggleSummary || !paragraph || $from.parent.type !== paragraph) return null
+          const { toggle, toggleSummary, paragraph, heading } = state.schema.nodes
+          const line = $from.parent
+          if (!toggle || !toggleSummary || !paragraph || (line.type !== paragraph && line.type !== heading)) return null
           const at = $from.index(-1)
-          const text = $from.parent.content.cut(range.to - $from.start())
-          const block = toggle.create(null, [toggleSummary.create(null, text), paragraph.create()])
+          const text = line.content.cut(range.to - $from.start())
+          const block = toggle.create({ level: toggleLevel(line.attrs.level) }, [toggleSummary.create(null, text), paragraph.create()])
           if (!$from.node(-1).canReplaceWith(at, at + 1, toggle)) return null
           state.tr.replaceWith($from.before(), $from.after(), block)
           state.tr.setSelection(TextSelection.create(state.tr.doc, $from.before() + 2))

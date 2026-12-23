@@ -22,6 +22,7 @@ import {
   calloutTone,
   isCardDirective,
 } from '@/lib/text/page-directives'
+import { pageIconIn } from '@/lib/pages/page-icon'
 
 type Directive = ContainerDirective | LeafDirective | TextDirective
 
@@ -82,7 +83,7 @@ const isColumn = (node: Nodes): node is ContainerDirective => node.type === 'con
 
 function layoutElement(node: ContainerDirective): boolean {
   if (node.name === CALLOUT_DIRECTIVE) {
-    setElement(node, CALLOUT_TAG, { dataTone: calloutTone(node.attributes?.tone) })
+    setElement(node, CALLOUT_TAG, { dataTone: calloutTone(node.attributes?.tone), dataIcon: pageIconIn(node.attributes?.icon) ?? undefined })
     return true
   }
   const count = node.children.length

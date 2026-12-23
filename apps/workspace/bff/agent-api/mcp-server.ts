@@ -69,8 +69,9 @@ export const MCP_INSTRUCTIONS = [
   `${PRODUCT_NAME} is the workspace for architects: a planning office runs its projects and processes in it, and ${PRODUCT_NAME}, the agent, is a colleague in that office.`,
   'Through this server you act for the signed-in person, with exactly the rights they have.',
   `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
-  'project-list with `nameContains` finds a project, search-operations what you need, call-operation runs it (describe-operation shows an input you do not know).',
-  "Skills (the office's procedures and the platform's ways of making PowerPoint, Word, Excel and PDF files) are MCP skills at skill://<name>/SKILL.md: load the one for the work. Without skills support, use skill-get `view: search`.",
+  'project-list with `nameContains` finds a project, search-operations everything else.',
+  'People write pages here, as in Notion. A Notion page moves over as a page, never a file: fetch it, then document-upload `as: page` with the fetched text as it came.',
+  "Skills (office procedures; PowerPoint, Word, Excel, PDF) are at skill://<name>/SKILL.md, or skill-get `view: search`: load the one for the work.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`

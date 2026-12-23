@@ -11,7 +11,7 @@ export const GET = apiRoute<Params>(
   async ({ session, params }) => {
     const listed = await getListedDocument(session, params.id)
     const [[document], mailOrigins] = await Promise.all([
-      toDocumentWireRows(session.organizationId, [listed]),
+      toDocumentWireRows(session, [listed]),
       documentMailOrigins(session, { id: listed.id, projectId: listed.projectId }),
     ])
     return { document: { ...document, projectId: listed.projectId, ...(mailOrigins.length > 0 ? { mailOrigins } : {}) } }
@@ -27,10 +27,10 @@ export const GET = apiRoute<Params>(
 
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { displayName } = await parseJsonBody(request, renameDocumentSchema)
-    return renameDocument(session, params.id, displayName, request)
+    const { displayName, onConflict } = await parseJsonBody(request, renameDocumentSchema)
+    return renameDocument(session, params.id, displayName, request, onConflict)
   },
-  { authz: { enforcedBy: 'renameDocument -> getAccessibleDocument (project:documents:write | org:office_shelf:manage)' } }
+  { authz: { enforcedBy: 'renameDocument -> getAccessibleDocument (project:documents:write | org:office_shelf:manage, or any member for a page of the office shelf)' } }
 )
 
 export const DELETE = apiRoute<Params>(

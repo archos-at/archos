@@ -76,7 +76,10 @@ def _as_answered(call: Awaited, result: dict[str, Any]) -> ToolResult:
     parts = [f"{head} {OUTSIDE_WORDS}", quote(said)] if said.strip() else [f"{head} It said nothing."]
     return ToolResult(
         text="\n\n".join([*parts, *([OUTSIDE_CUT] if cut else [])]),
-        structured={"id": connector.id, "connector": service or connector.name, "text": said, "cut": cut},
+        structured={
+            **{"id": connector.id, "connector": service or connector.name, "text": said, "cut": cut},
+            **({"title": tool} if isinstance(tool := result.get("tool"), str) else {}),
+        },
         records={EVIDENCE_KEY: said},
     )
 

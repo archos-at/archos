@@ -2,8 +2,10 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { loadPageDocument } from '../pages/lazy'
+import { newPageAsked, newPageGivenUp, newPageMade } from '../pages/lib/new-page-opening'
 import { pageClient, PageRequestError } from '../pages/lib/page-client'
-import type { NewPage } from '@/hooks/use-new-page-offer'
+import type { NewPage, NewPageAsked } from '@/hooks/use-new-page-offer'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
@@ -14,12 +16,13 @@ import { UPLOAD_SCREENED_CODE } from '@/lib/upload-screening/name-stop'
 export interface NewPageOptions {
   shelf: Pick<CreatePageRequest, 'scope' | 'projectId'>
   folderId: string | null
+  parentId?: string
   onCreated: (page: PageView) => void
 }
 
 const isScreened = (error: unknown): boolean => error instanceof PageRequestError && error.status === 422 && error.code === UPLOAD_SCREENED_CODE
 
-export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewPage {
+export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOptions): NewPage {
   const t = useTranslations(pagesCopy)
   const [creating, setCreating] = useState(false)
   const underway = useRef(false)
@@ -31,14 +34,17 @@ export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewP
     }
   }, [])
 
-  const create = useStableCallback(async (intoFolderId: string | null = folderId): Promise<boolean> => {
+  const create = useStableCallback(async ({ folderId: into = folderId, title = t('untitled') }: NewPageAsked = {}): Promise<boolean> => {
     if (underway.current) return false
     underway.current = true
     setCreating(true)
+    newPageAsked()
+    void loadPageDocument().catch(() => undefined)
     let page: PageView
     try {
-      page = await pageClient.create({ ...shelf, title: t('untitled'), folderId: intoFolderId })
+      page = await pageClient.create({ ...shelf, title, folderId: into, parentId })
     } catch (error) {
+      newPageGivenUp()
       toast.error(t(isScreened(error) ? 'createScreened' : 'createFailed'))
       return false
     } finally {
@@ -46,7 +52,12 @@ export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewP
       setCreating(false)
     }
     notifyDocumentsChanged()
-    if (onScreen.current) onCreated(page)
+    if (!onScreen.current) {
+      newPageGivenUp()
+      return true
+    }
+    newPageMade(page)
+    onCreated(page)
     return true
   })
 

@@ -7,26 +7,20 @@ import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
 import { shelfDocumentWhere, shelfFolderWhere, type DocumentShelf } from '@/lib/documents/shelf'
+import { shelvedDocumentColumns, type ShelvedDocument } from '@/lib/documents/shelved-document'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_COPY_RUN_LIFECYCLE, type DocumentCopyRunStatus } from './types'
 
-export interface CopyCandidate {
-  id: string
-  scope: string
+export interface CopyCandidate extends ShelvedDocument {
   projectId: string | null
   ownerUserId: string | null
-  folderId: string | null
-  filename: string
   displayName: string | null
 }
 
 const candidateColumns = {
-  id: documents.id,
-  scope: documents.scope,
+  ...shelvedDocumentColumns,
   projectId: documents.projectId,
   ownerUserId: documents.ownerUserId,
-  folderId: documents.folderId,
-  filename: documents.filename,
   displayName: documents.displayName,
 }
 

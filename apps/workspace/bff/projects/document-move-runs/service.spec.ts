@@ -17,11 +17,13 @@ vi.mock('@/lib/projects/folder-service', () => ({ requirePersonForAccessChange: 
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedValue({ jobId: 'job' }) }))
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn() }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ areOfficePages: vi.fn(async () => true) }))
 
 import { ForbiddenError } from '@/lib/api/errors'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { requirePersonForAccessChange } from '@/lib/projects/folder-service'
 import {
   findDocumentMoveRun,
@@ -29,6 +31,7 @@ import {
   findMoveCandidates,
   insertDocumentMoveRun,
   updateDocumentMoveRun,
+  type MoveCandidate,
 } from './repository'
 import { resolveDocumentMoveRun, returnDocumentMoveRun, startDocumentMoveRun } from './service'
 
@@ -77,7 +80,17 @@ function runRow(patch: Partial<DocumentMoveRun> = {}): DocumentMoveRun {
   }
 }
 
-const projectDoc = (id: string, folderId: string | null = null) => ({ id, scope: 'project', projectId: PROJECT, ownerUserId: null, folderId })
+const projectDoc = (id: string, folderId: string | null = null): MoveCandidate => ({
+  id,
+  organizationId: 'org_1',
+  scope: 'project',
+  projectId: PROJECT,
+  ownerUserId: null,
+  folderId,
+  filename: `${id}.md`,
+  contentType: 'text/markdown',
+  authoredBy: 'user',
+})
 const projectFolder = (id: string, path: string, parentId: string | null = null) => ({
   id,
   scope: 'project',
@@ -110,7 +123,7 @@ describe('startDocumentMoveRun', () => {
     })
 
     expect(findMoveCandidates).toHaveBeenCalledWith('org_1', 'user_1', [A, B, HIDDEN])
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT }, expect.any(Function))
     expect(insertDocumentMoveRun).toHaveBeenCalledWith(
       expect.objectContaining({
         scope: 'project',
@@ -171,6 +184,20 @@ describe('startDocumentMoveRun', () => {
       status: 404,
     })
     expect(insertDocumentMoveRun).not.toHaveBeenCalled()
+  })
+
+  it('is a move of pages only where every file is one and no folder goes along', async () => {
+    const concernsPagesOnly = async (items: Parameters<typeof startDocumentMoveRun>[1]['items']) => {
+      await startDocumentMoveRun(session, { folderId: SITE, items })
+      return vi.mocked(requireShelfWrite).mock.lastCall?.[2]?.()
+    }
+    vi.mocked(findMoveCandidates).mockResolvedValue([projectDoc(A)])
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }])).toBe(true)
+    expect(areOfficePages).toHaveBeenCalledWith([projectDoc(A)])
+    vi.mocked(areOfficePages).mockResolvedValueOnce(false)
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }])).toBe(false)
+    vi.mocked(findFolderCandidates).mockResolvedValue([projectFolder(PLANS, 'Pläne')])
+    expect(await concernsPagesOnly([{ kind: 'document', id: A }, { kind: 'folder', id: PLANS }])).toBe(false)
   })
 
   it('lets the shelf write check refuse before anything is recorded', async () => {

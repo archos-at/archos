@@ -4,7 +4,7 @@ import type { OpeningBlock, OpeningRun, PageOpening } from '@/lib/pages/opening-
 import { PAGE_CARD_DIRECTIVE } from '@/lib/text/page-directives'
 import { cn } from '@/lib/utils'
 import { loadThumbnail } from '../lib/thumbnail-cache'
-import { CALLOUT_LOOK } from '@/shared/components/MarkdownRenderer/page-elements'
+import { CalloutSign } from '@/shared/components/MarkdownRenderer/page-elements'
 
 const HEADING = { 1: 'text-2xl', 2: 'text-xl', 3: 'text-base' } as const
 const RUN_LOOK = {
@@ -80,15 +80,13 @@ function Block({ block, leads }: { block: OpeningBlock; leads: boolean }): JSX.E
           <span className={cn('line-clamp-2 min-w-0', block.mark === 'done' && 'line-through opacity-70')}><Words runs={block.runs} /></span>
         </p>
       )
-    case 'callout': {
-      const { icon: Icon, ink } = CALLOUT_LOOK[block.tone]
+    case 'callout':
       return (
         <Box>
-          <Icon className={cn('mt-1 size-4 shrink-0', ink)} />
+          <CalloutSign tone={block.tone} icon={block.icon} className="mt-1" />
           <Blocks blocks={block.blocks} />
         </Box>
       )
-    }
     case 'columns':
       return (
         <div className="grid auto-cols-fr grid-flow-col gap-3">
@@ -136,12 +134,13 @@ const Blocks = ({ blocks, lead = false }: { blocks: readonly OpeningBlock[]; lea
 )
 
 /** The start of a page as a small sheet that runs off the foot of its tile: for the eye only, its name stands beside it. */
-export const PageMiniature = ({ opening, footed = false }: { opening: PageOpening; footed?: boolean }): JSX.Element => (
+export const PageMiniature = ({ opening, icon = null, footed = false }: { opening: PageOpening; icon?: string | null; footed?: boolean }): JSX.Element => (
   <div aria-hidden inert className="bg-desk absolute inset-0 overflow-hidden" data-testid="page-miniature">
     <div className="bg-sheet duration-quick absolute inset-x-4 top-4 -bottom-2 overflow-hidden rounded-t-[4px] shadow-md transition-transform ease-out group-hover/tile:-translate-y-1 motion-reduce:transition-none">
       <div className={cn('absolute inset-0', footed && '[mask-image:linear-gradient(to_bottom,black_45%,transparent_72%)]')}>
-        <div className="text-muted-foreground flex w-[200%] origin-top-left scale-50 px-6 py-5 text-[15px] leading-normal break-words hyphens-auto">
-          <Blocks blocks={opening} lead />
+        <div className="text-muted-foreground flex w-[200%] origin-top-left scale-50 flex-col px-6 py-5 text-[15px] leading-normal break-words hyphens-auto">
+          {icon && <span className="text-foreground mb-2 text-4xl leading-none">{icon}</span>}
+          <Blocks blocks={opening} lead={!icon} />
         </div>
       </div>
     </div>

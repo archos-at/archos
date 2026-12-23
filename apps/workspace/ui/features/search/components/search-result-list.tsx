@@ -2,11 +2,12 @@
 
 import type { JSX, ReactNode } from 'react'
 import { Fragment, createContext, useContext } from 'react'
-import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning } from 'lucide-react'
+import { Building2, FileText, Folder, MessageSquare, MessageSquareWarning, NotebookText } from 'lucide-react'
 
 import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { isPage } from '@/lib/pages/page-document'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { passageForReader } from '@/lib/documents/passage-in-words'
 import { formatRelativeTime } from '@/lib/format'
@@ -203,7 +204,8 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
-      icon={FileText}
+      icon={isPage(hit) ? NotebookText : FileText}
+      ownIcon={hit.pageIcon}
       title={
         <>
           <MatchedText segments={title} />

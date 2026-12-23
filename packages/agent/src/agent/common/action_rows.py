@@ -115,7 +115,7 @@ class ActionRow:
         turn_status.emit_step(step, started=started)
 
 
-_ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40}
+_ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40, "connector_tool": 200}
 
 
 _TITLED_VERBS = frozenset({"read", "look", "measure", "model"})

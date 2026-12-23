@@ -254,6 +254,8 @@ export function basisLines(t: Translator, cards: readonly CitedDocument[]): Basi
 const TARGET_VERBS: ReadonlySet<string> = new Set(['list', 'read', 'look'])
 
 const callNoun = (t: Translator, action: StoredAction): string => {
+  if (isConnectorStep(action) && action.title && action.connectorTool)
+    return t('thinking.node.basis.callConnectorTool', { connector: action.title, tool: action.connectorTool })
   if (isConnectorStep(action))
     return action.title
       ? t('thinking.node.basis.callConnector', { connector: action.title })
