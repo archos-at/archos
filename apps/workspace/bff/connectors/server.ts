@@ -28,6 +28,7 @@ const MAX_TOOLS_CHARS = 1_000_000
 const MAX_TOOL_NAME = 256
 const MAX_TITLE = 200
 const MAX_DESCRIPTION = 4_000
+const MAX_INSTRUCTIONS = 4_000
 const MAX_SCHEMA_CHARS = 40_000
 export const MAX_ANSWER_CHARS = 30_000
 
@@ -82,6 +83,7 @@ async function withServer<T>(url: string, access: Access, outbound: Outbound, ru
 
 export interface ServerReading {
   tools: ConnectorTool[]
+  instructions: string | null
   server: ServerIdentity
 }
 
@@ -97,7 +99,8 @@ export function readTools(url: string, access: Access, outbound: Outbound): Prom
       if (tool.name.length <= MAX_TOOL_NAME) tools.set(tool.name, tool)
     }
     const { icons, websiteUrl } = client.getServerVersion() ?? {}
-    return { tools: [...tools.values()], server: { icons, websiteUrl } }
+    const instructions = stripJsonNullBytes(clip(client.getInstructions()?.trim() ?? '', MAX_INSTRUCTIONS)) || null
+    return { tools: [...tools.values()], instructions, server: { icons, websiteUrl } }
   })
 }
 
