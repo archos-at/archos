@@ -202,8 +202,10 @@ describe('a page in the document view', () => {
     serve()
     useFilePreviewStore.setState({ viewerTarget: { fileId: ID, page: null, passage: 'Baubeschreibung › Dach\n\nIm **Dachgeschoss** gilt 2,20 m.', regions: null, key: 'cite-1' } })
     open()
-    await waitFor(() => expect(document.querySelector('.page-passage-cited')?.textContent).toBe('Im Dachgeschoss gilt 2,20 m'))
-    expect(screen.getByTestId('page-toggle')).toHaveAttribute('data-open', 'true')
+    await waitFor(() => {
+      expect(document.querySelector('.page-passage-cited')?.textContent).toBe('Im Dachgeschoss gilt 2,20 m')
+      expect(screen.getByTestId('page-toggle')).toHaveAttribute('data-open', 'true')
+    })
   })
 
   it('says so where the page no longer holds what a link points at', async () => {
