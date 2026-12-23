@@ -412,7 +412,7 @@ features:
     capability: Working as a team
     label: Postfach
     visits: [/app/inbox]
-    clicks: [inbox-archive-all, inbox-entry-back, inbox-news-mark-read, inbox-mail-open, inbox-mail-select]
+    clicks: [inbox-pass-on, inbox-opened-later, inbox-opened-done, inbox-opened-bring-back, inbox-remind, inbox-news-finish, inbox-shelf-later, inbox-shelf-done, inbox-shelf-back, inbox-pane-back, inbox-steps-previous, inbox-steps-next, inbox-load-more, inbox-opened-go, inbox-happened-open, inbox-later-cancel, inbox-mail-open, inbox-mail-select]
   - id: team.push
     capability: Working as a team
     label: Benachrichtigungen aufs Handy

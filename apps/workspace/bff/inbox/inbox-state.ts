@@ -1,0 +1,68 @@
+import type { InboxItemType } from './inbox-vocabulary'
+import type { InboxItemView } from './types'
+
+/** The four places an item can be. It is always in exactly one, and `placeOf` is the only thing that says which. */
+export const INBOX_PLACES = ['todo', 'news', 'later', 'done'] as const
+export type InboxPlace = (typeof INBOX_PLACES)[number]
+
+/** `inbox-item-predicates.ts` says the same to the database, and `inbox-state.integration.spec.ts` holds the two together. */
+export interface InboxPlaceFacts {
+  actionable: boolean
+  over: boolean
+  snoozedUntil: Date | string | null | undefined
+}
+
+export function placeOf({ actionable, over, snoozedUntil }: InboxPlaceFacts, now: Date = new Date()): InboxPlace {
+  if (over) return 'done'
+  if (snoozedUntil && new Date(snoozedUntil).getTime() > now.getTime()) return 'later'
+  return actionable ? 'todo' : 'news'
+}
+
+type PlacedItem = Pick<InboxItemView, 'actionable' | 'archived' | 'state' | 'snoozedUntil'>
+
+export function placeOfItem(item: PlacedItem, now?: Date): InboxPlace {
+  const over = item.archived || item.state === 'resolved' || item.state === 'inert'
+  return placeOf({ actionable: item.actionable, over, snoozedUntil: item.snoozedUntil }, now)
+}
+
+export const INBOX_MOVES = ['finish', 'postpone', 'bring-back'] as const
+export type InboxMove = (typeof INBOX_MOVES)[number]
+
+const MOVES_FROM: Readonly<Record<InboxPlace, readonly InboxMove[]>> = {
+  todo: ['finish', 'postpone'],
+  news: ['finish', 'postpone'],
+  later: ['finish', 'postpone', 'bring-back'],
+  done: ['bring-back'],
+}
+
+/** What was settled where it came from, or is gone, stays done: only what the person put away comes back. */
+export function movesFor(item: PlacedItem): readonly InboxMove[] {
+  if (item.state === 'resolved' || item.state === 'inert') return []
+  return MOVES_FROM[placeOfItem(item)]
+}
+
+export type InboxSettledBy = 'answer' | 'completion' | 'decision' | 'remedy'
+
+export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = {
+  'mention.requested': 'answer',
+  'annotation.mentioned': 'answer',
+  'agent.asks_you': 'answer',
+  'task_run.waiting': 'answer',
+  'annotation.assigned_to_you': 'completion',
+  'document.review_requested': 'decision',
+  'drawing_review.response_requested': 'answer',
+  'document.quarantined': 'decision',
+  'document.release_requested': 'decision',
+  'agent.proposal_waiting': 'decision',
+  'agent.intake_ready': 'decision',
+  'office_shelf.norm_suggested': 'decision',
+  'inbound_mail.waiting': 'decision',
+  'inbound_mail.expiring': 'decision',
+  'inbound_mail.held': 'decision',
+  'inbound_mail.filing_failed': 'remedy',
+  'inbound_mail.cap_reached': 'remedy',
+  'mail_thread.follow_expiring': 'remedy',
+  'base_knowledge.new_edition': 'remedy',
+}
+
+export const SNOOZE_MAX_DAYS = 365

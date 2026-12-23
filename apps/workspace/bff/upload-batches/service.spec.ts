@@ -5,6 +5,7 @@ vi.mock('./repository', () => ({
   addUploadBatchExclusions: vi.fn().mockResolvedValue(true),
   countBatchDocumentsByStatus: vi.fn(),
   findUploadBatch: vi.fn(),
+  listOwnOpenBatches: vi.fn(),
   insertUploadBatch: vi.fn().mockResolvedValue(undefined),
   listBatchDocuments: vi.fn(),
   listProjectUploadBatchPage: vi.fn(),
@@ -47,12 +48,14 @@ import {
   listBatchDocuments,
   listProjectUploadBatchPage,
   sealUploadBatch,
+  listOwnOpenBatches,
 } from './repository'
 import {
   acceptedUploadBatchId,
   findJobUploadBatch,
   sealJobUploadBatch,
   getUploadSummary,
+  listArrivingUploads,
   listProjectUploadHistory,
   openUploadBatch,
   readUploadBatchId,
@@ -127,6 +130,25 @@ beforeEach(() => {
   vi.mocked(loadCustomFolderTree).mockResolvedValue(null)
   asMember()
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
+})
+
+describe('listArrivingUploads', () => {
+  const status = (value: string, count: number) => ({ batchId: BATCH_ID, status: value, count }) as never
+
+  it('says how far each of the person’s own unfinished uploads is', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch({ expectedCount: 46, unchangedCount: 0, sealedAt: new Date() })])
+    vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([status('completed', 31), status('processing', 13), status('failed', 2)])
+    const { arriving } = await listArrivingUploads(session)
+    expect(listOwnOpenBatches).toHaveBeenCalledWith('org-1', 'uploader', expect.any(Date), expect.any(Number))
+    expect(arriving).toMatchObject([{ id: BATCH_ID, sending: false, expected: 46, read: 31, failed: 2, held: 0 }])
+    expect(countBatchDocumentsByStatus).toHaveBeenCalledWith('org-1', [BATCH_ID], expect.objectContaining({ reader: { kind: 'member', userId: 'uploader' } }))
+  })
+
+  it('leaves out an upload into a project the person can no longer open', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch()])
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await listArrivingUploads(session)).toEqual({ arriving: [] })
+  })
 })
 
 describe('openUploadBatch', () => {

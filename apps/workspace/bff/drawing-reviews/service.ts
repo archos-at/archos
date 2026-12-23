@@ -50,6 +50,7 @@ import {
   type UpdateReviewRequest,
 } from './wire'
 import { holderOf } from './holder'
+import { onRoundAnswered, onRoundChanged } from './review-notices'
 import type { BulkNoteView } from './changes-wire'
 
 export { isGuestId }
@@ -172,7 +173,9 @@ export async function startReview(session: AuthorizedSession, documentId: string
   })
   if (!id) throw new ConflictError('This sheet already has an open review.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundChanged(doc, null, round, session.userId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function changeReview(session: AuthorizedSession, documentId: string, input: UpdateReviewRequest): Promise<{ review: ReviewView }> {
@@ -193,7 +196,9 @@ export async function changeReview(session: AuthorizedSession, documentId: strin
   })
   if (!done) throw new ConflictError('The review was closed in the meantime.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundChanged(doc, review, round, session.userId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function respondToReview(
@@ -216,7 +221,9 @@ export async function respondToReview(
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(session, doc.id, [], 'updated', { kind: 'person' })
-  return { review: await inkedReviewView(session.organizationId, (await findReview(session.organizationId, doc.id)) as ReviewRecord) }
+  const round = (await findReview(session.organizationId, doc.id)) as ReviewRecord
+  await onRoundAnswered(doc, round, personId)
+  return { review: await inkedReviewView(session.organizationId, round) }
 }
 
 export async function visitReview(session: AuthorizedSession, documentId: string, personId: string = session.userId): Promise<{ previousVisitAt: string | null }> {

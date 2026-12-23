@@ -5,6 +5,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import type { PushSubscriptionRow } from '@/lib/db/schema/push-subscriptions'
 import {
   applyPushPreferencesPatch,
+  INBOX_RULES_KEY,
   resolvePushPreferences,
   type PushPreferences,
   type PushPreferencesPatch,
@@ -24,7 +25,7 @@ import {
 import { isSendableEndpoint } from './sender'
 import type { PushConfigResponse, PushDeviceView, RegisterDeviceBody } from './types'
 
-export const PUSH_PREFERENCES_KEY = 'pushNotifications'
+export const PUSH_PREFERENCES_KEY = INBOX_RULES_KEY
 
 function toDeviceView(row: PushSubscriptionRow): PushDeviceView {
   return {

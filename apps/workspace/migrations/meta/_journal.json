@@ -2509,6 +2509,13 @@
       "breakpoints": true
     },
     {
+      "idx": 358,
+      "version": "7",
+      "when": 1797576180000,
+      "tag": "0358_inbox_places",
+      "breakpoints": true
+    },
+    {
       "idx": 359,
       "version": "7",
       "when": 1797576240000,

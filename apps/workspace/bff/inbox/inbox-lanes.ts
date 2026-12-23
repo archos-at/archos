@@ -62,7 +62,7 @@ export async function countFiltersAcross(
     ),
   )
   return counts.reduce(
-    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread }),
-    { requests: 0, news: 0, unread: 0 },
+    (sum, value) => ({ requests: sum.requests + value.requests, news: sum.news + value.news, unread: sum.unread + value.unread, later: sum.later + value.later }),
+    { requests: 0, news: 0, unread: 0, later: 0 },
   )
 }

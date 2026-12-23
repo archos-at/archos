@@ -37,6 +37,8 @@ const row = (id: string, overrides: Partial<InboxItemView> = {}): InboxItemView 
   anchorId: `mark-${id}`,
   actorName: 'Anna Weber',
   actorUserId: 'u-anna',
+  askedBy: 'u-anna',
+  askedByName: 'Anna Weber',
   count: 1,
   href: `/app/projects/p1/files?doc=doc-eg&review=1&mark=mark-${id}`,
   subject: 'Ground floor plan',
@@ -55,7 +57,7 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
   return {
     items,
     pending: items.length,
-    counts: { requests: 0, news: 0, unread: 0 },
+    counts: { requests: 0, news: 0, unread: 0, later: 0 },
     loading: false,
     error: false,
     mutationError: false,
@@ -68,9 +70,10 @@ function hook(items: InboxItemView[], overrides: Partial<UseInboxListResult> = {
     loadMoreFailed: false,
     loadMore: vi.fn(),
     markRead: vi.fn(async () => {}),
-    markNewsRead: vi.fn(async () => {}),
     markUnread: vi.fn(async () => {}),
-    archiveAll: vi.fn(async () => null),
+    archiveMany: vi.fn(async () => null),
+    snooze: vi.fn(async () => true),
+    unsnooze: vi.fn(async () => true),
     unarchiveAll: vi.fn(async () => true),
     archive: vi.fn(async () => {}),
     unarchive: vi.fn(async () => true),
@@ -83,38 +86,38 @@ const waiting = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, index) => row(id, { upda
 beforeEach(() => {
   page.pathname = '/app/projects/p1/chat'
   vi.mocked(useInboxBadge).mockReturnValue({ pending: 6, unread: 0, connected: true, refresh: vi.fn() })
-  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 3 } }))
+  vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 3, later: 0 } }))
 })
 afterEach(() => vi.clearAllMocks())
 
 describe('InboxBell', () => {
-  test('a plain click opens a glance: the four newest waiting entries, the news count and the way to the page', async () => {
+  test('a plain click opens a glance: who waits, their four oldest requests, the news count and the way to the page', async () => {
     render(<InboxBell />)
     await userEvent.click(screen.getByTestId('inbox-bell'))
     const glance = await screen.findByTestId('inbox-glance')
     expect(useInboxList).toHaveBeenCalledWith(true, 'requests')
-    expect(screen.getByTestId('inbox-glance-count')).toHaveTextContent('6')
+    expect(screen.getByTestId('inbox-glance-head')).toHaveTextContent('Anna Weber is waiting for you')
     expect(within(glance).getAllByTestId('inbox-entry').map((entry) => entry.getAttribute('data-item-id'))).toEqual(['f', 'e', 'd', 'c'])
-    expect(screen.getByTestId('inbox-glance-news')).toHaveTextContent('3 unread news items')
+    expect(screen.getByTestId('inbox-glance-news')).toHaveTextContent('3 unread updates')
     expect(within(glance).getByRole('link', { name: 'Open inbox' })).toHaveAttribute('href', '/app/inbox')
     expect(router.push).not.toHaveBeenCalled()
   })
 
   test.each([
-    [{ pending: 0, unread: 2 }, 'Inbox, 2 unread news items', true],
-    [{ pending: 6, unread: 1 }, '6 items need your attention, 1 unread news item', true],
-    [{ pending: 6, unread: 0 }, '6 items need your attention', false],
+    [{ pending: 0, unread: 2 }, 'Inbox, 2 unread updates', true],
+    [{ pending: 6, unread: 1 }, '6 people are waiting for you, 1 unread update', true],
+    [{ pending: 6, unread: 0 }, '6 people are waiting for you', false],
     [{ pending: 0, unread: 0 }, 'Inbox', false],
   ])('shows the number for what waits and a dot for unread news (%o)', (counts, name, dot) => {
     vi.mocked(useInboxBadge).mockReturnValue({ ...counts, connected: true, refresh: vi.fn() })
     render(<InboxBell />)
     expect(screen.getByTestId('inbox-bell')).toHaveAccessibleName(name)
-    expect(screen.queryAllByLabelText(/^\d+ unread news items?$/)).toHaveLength(dot ? 1 : 0)
+    expect(screen.queryAllByLabelText(/^\d+ unread updates?$/)).toHaveLength(dot ? 1 : 0)
     if (counts.pending === 0) expect(screen.queryByTestId('inbox-badge')).toBeNull()
   })
 
   test('says nothing of news once all of it was read', async () => {
-    vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 0 } }))
+    vi.mocked(useInboxList).mockReturnValue(hook(waiting, { counts: { requests: 6, news: 9, unread: 0, later: 0 } }))
     render(<InboxBell />)
     await userEvent.click(screen.getByTestId('inbox-bell'))
     await screen.findByTestId('inbox-glance')

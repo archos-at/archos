@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PushPreferences, PushPreferencesPatch } from '@/lib/inbox/push-categories'
-import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
+import { applyPushPreferencesPatch, DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
 import {
   classifyPushSupport,
   currentSubscription,
@@ -27,6 +27,8 @@ export interface UsePushNotificationsResult {
   devices: PushDeviceView[]
   thisDeviceId: string | null
   preferences: PushPreferences
+  /** False until they were read: what `preferences` holds before that is a default and not the person's own. */
+  preferencesKnown: boolean
   busy: boolean
   error: PushActionError
   enable: () => Promise<void>
@@ -45,6 +47,7 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
   const [devices, setDevices] = useState<PushDeviceView[]>([])
   const [endpoint, setEndpoint] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<PushPreferences>(DEFAULT_PUSH_PREFERENCES)
+  const [preferencesKnown, setPreferencesKnown] = useState(false)
   const [publicKey, setPublicKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<PushActionError>(null)
@@ -59,8 +62,10 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
 
   const load = useCallback(async () => {
     try {
-      const config = await client.config()
+      const [config, prefs] = await Promise.all([client.config(), client.getPreferences()])
       if (!alive.current) return
+      setPreferences(prefs)
+      setPreferencesKnown(true)
       if (!config.enabled) {
         setPhase('off')
         return
@@ -68,14 +73,12 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
       setPublicKey(config.publicKey)
       const support = classifyPushSupport(readCapabilities())
       setPhase(phaseOf(support))
-      const [list, prefs, subscription] = await Promise.all([
+      const [list, subscription] = await Promise.all([
         client.listDevices(),
-        client.getPreferences(),
         support === 'granted' || support === 'default' ? currentSubscription() : Promise.resolve(null),
       ])
       if (!alive.current) return
       setDevices(list)
-      setPreferences(prefs)
       setEndpoint(subscription?.endpoint ?? null)
     } catch {
       if (alive.current) setPhase((current) => (current === 'loading' ? 'off' : current))
@@ -149,9 +152,15 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
   const updatePreferences = useCallback(
     (patch: PushPreferencesPatch) =>
       run('preferences', async () => {
-        setPreferences(await client.updatePreferences(patch))
+        setPreferences(applyPushPreferencesPatch(preferences, patch))
+        try {
+          setPreferences(await client.updatePreferences(patch))
+        } catch (cause) {
+          setPreferences(preferences)
+          throw cause
+        }
       }),
-    [client, run]
+    [client, preferences, run]
   )
 
   return {
@@ -160,6 +169,7 @@ export function usePushNotifications(client: PushClient = pushClient): UsePushNo
     devices,
     thisDeviceId: thisDevice?.id ?? null,
     preferences,
+    preferencesKnown,
     busy,
     error,
     enable,

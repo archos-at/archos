@@ -1,8 +1,8 @@
 import type { JSX } from 'react'
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { BackLink, ShellContent } from '@/components/shell'
 import { InboxWorkspace } from '@/features/collaboration/components'
+import { InboxRules } from '@/features/notifications/components/inbox-rules'
 import { NotificationPrompt } from '@/features/notifications/components/notification-prompt'
 import { getTranslations } from '@/i18n/server'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -18,18 +18,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InboxPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     if (!inboxIsReachable(isCollaborationEnabled(session))) notFound()
-    const t = await getTranslations(collaborationCopy)
-    return (
-      <ShellContent width="page" fill>
-        <div className="listing-container flex h-full min-h-0 flex-col">
-          <InboxWorkspace
-            viewerId={session.userId}
-            offer={<NotificationPrompt />}
-            title={t('inbox.title')}
-            back={<BackLink fallbackHref="/app" fallbackLabel={t('inbox.page.back')} className="self-start" />}
-          />
-        </div>
-      </ShellContent>
-    )
+    return <InboxWorkspace viewerId={session.userId} offer={<NotificationPrompt />} rules={<InboxRules />} />
   })
 }

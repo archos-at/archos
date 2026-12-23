@@ -294,6 +294,7 @@ describe('transitionDocumentVersion — effects', () => {
       olderId: 'doc_1',
       versionId: 'ver_1',
       previousUploaderIds: ['user_first'],
+      approvedBy: null,
     })
   })
 
