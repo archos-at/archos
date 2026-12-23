@@ -50,7 +50,7 @@ export function SentArea({ children }: { children: ReactNode }): JSX.Element {
           type="button"
           data-attr="connector-approval-more"
           onClick={showNext}
-          className="bg-background text-foreground hover:bg-accent focus-visible:ring-ring/50 touch-target absolute right-0 bottom-0 flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-sm outline-none! focus-visible:ring-2"
+          className="bg-sheet text-foreground hover:bg-sheet-hover focus-visible:ring-ring/50 touch-target absolute right-0.5 bottom-0.5 flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium shadow-sm outline-none! focus-visible:ring-2"
         >
           {t('approval.more')}
           <ChevronDown aria-hidden className="size-3.5" />
