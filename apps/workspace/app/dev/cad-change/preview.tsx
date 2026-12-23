@@ -17,11 +17,9 @@ import {
   UNREHEARSED_STEPS,
 } from '../_fixtures/cad'
 import {
-  DEMOLITION_SCENE,
   DOOR_SCENE,
   LEFT_ZONES,
   ROOM_SCENE,
-  STORIES_SCENE,
   SURFACE_SCENE,
   WALL_SCENE,
   WORDED_SCENE,
@@ -62,16 +60,6 @@ const SHOWN: (DecidedChange & { name: string })[] = [
   },
   { name: 'doors-applied', change: drawn(DOOR_SCENE, 'applied', { id: 'numbered' }), decided: 'applied' },
   { name: 'rooms', change: drawn(ROOM_SCENE, 'previewed', { id: 'rooms' }), decided: 'proposed' },
-  {
-    name: 'demolition',
-    change: drawn(DEMOLITION_SCENE, 'previewed', { id: 'demolition' }),
-    decided: 'proposed',
-  },
-  {
-    name: 'stories',
-    change: change('previewed', { id: 'stories', ...STORIES_SCENE }),
-    decided: 'proposed',
-  },
   { name: 'walls-applied', change: drawn(WALL_SCENE, 'applied', { id: 'done' }), decided: 'applied' },
   {
     name: 'doors-one-missing',

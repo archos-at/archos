@@ -134,7 +134,7 @@ describe('a change', () => {
     const own = client({ show: vi.fn(() => Promise.resolve({ shown: 0, notFound: 0 })) })
     const wall = { guid: 'guid-1', type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const }
     const plan = { story: 1, storyName: '1. OG', shapes: [wall] }
-    draw(<Opened change={change({ picture: { plan, plans: [plan], composites: {} } })} />, own)
+    draw(<Opened change={change({ picture: { plan, composites: {} } })} />, own)
     expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
     await waitFor(() => expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ window: '3d', zoom: true }))
@@ -147,11 +147,25 @@ describe('a change', () => {
       points: [[0, y], [4, y], [4, y + 0.4], [0, y + 0.4]] as [number, number][],
     })
     const plan = { story: 1, storyName: '1. OG', shapes: [wall('guid-1', 0), wall('guid-2', 5), wall('guid-3', 10)] }
-    draw(<Chosen change={change({ picture: { plan, plans: [plan], composites: {} } })} />)
+    draw(<Chosen change={change({ picture: { plan, composites: {} } })} />)
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="changes"]')).toHaveLength(3)
     fireEvent.click(screen.getAllByRole('checkbox', { name: /IW-2/ })[0])
     expect(screen.getByTestId('cad-story-space').querySelectorAll('[data-tone="stays"]')).toHaveLength(1)
     expect(screen.getAllByRole('checkbox', { name: /IW-2/ })[0].getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('draws what is new and what goes in a colour of its own, and says which it is', () => {
+    const wall = (guid: string | null) => ({ guid, type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const })
+    const drawn = (guid: string | null, action: CadChangeRow['action']) => {
+      const plan = { story: 1, storyName: '1. OG', shapes: [wall(guid)] }
+      const { container, unmount } = draw(<Chosen change={change({ changes: [{ ...rows(1)[0], guid, action }], picture: { plan, composites: {} } })} />)
+      const tones = [...container.querySelectorAll('[data-tone]')].map((one) => one.getAttribute('data-tone'))
+      const said = ['Neu', 'wird gelöscht'].filter((word) => screen.queryByText(word))
+      unmount()
+      return { tones: [...new Set(tones)], said }
+    }
+    expect(drawn(null, 'create')).toEqual({ tones: ['added'], said: ['Neu'] })
+    expect(drawn('guid-1', 'delete')).toEqual({ tones: ['removed'], said: ['wird gelöscht'] })
   })
 
   it('does not offer to show an element it has already deleted', () => {

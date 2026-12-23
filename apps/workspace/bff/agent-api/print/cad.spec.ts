@@ -51,7 +51,7 @@ describe('the open model print', () => {
       'AW 25 + 18': { thickness: 0.45, layers: layers(['EPS', 0.18], ['Hochlochziegel', 0.25], ['Kalkputz', 0.02]) },
       'AW 38 + 14': { thickness: 0.54, layers: layers(['Holzwolle', 0.14], ['Hochlochziegel', 0.38], ['Kalkputz', 0.02]), isNew: true },
     }
-    const change = { id: 'c', title: 't', cadProjectName: 'Haus', status: 'previewed', changes: rows, picture: { plan: null, plans: [], composites } }
+    const change = { id: 'c', title: 't', cadProjectName: 'Haus', status: 'previewed', changes: rows, picture: { plan: null, composites } }
     const text = said(cadChange(change))
     expect(text).toContain('"EPS" 0.18 m → none, "Hochlochziegel" 0.25 m → 0.38 m, "Holzwolle" none → 0.14 m')
     expect(text).toContain('staying there after the change is taken back: Composite "AW 38 + 14"')

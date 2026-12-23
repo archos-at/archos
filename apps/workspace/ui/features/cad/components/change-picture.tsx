@@ -3,30 +3,30 @@
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
 import { canTakeOut, decisionOf, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
-import { summarize, writtenFields } from '../lib/change-table'
+import { writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import type { PlanShape, StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
 import type { PlanElement } from './plan-presses'
-import { StoryPicture, type StoryView } from './story-picture'
+import { StoryPicture } from './story-picture'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
-type Told = 'deleted' | 'demolished' | 'added'
 
-function changeOf(shape: PlanShape, row: CadChangeRow | undefined): Change {
-  if (shape.role === 'demolished' || row?.action === 'delete') return 'removed'
-  return shape.role === 'new' || row?.action === 'create' ? 'added' : 'changes'
+/** What is new has no guid until Archicad has made it. */
+function changeOf(guid: string | null, row: CadChangeRow | undefined): Change {
+  if (row?.action === 'delete') return 'removed'
+  return guid === null ? 'added' : 'changes'
 }
 
 /** The change as a drawing: the story with its elements to press, and a wall's layers before and after. */
@@ -40,66 +40,14 @@ export function ChangePicture({
   /** Beside the plan, to see the same in the CAD program. */
   action?: ReactNode
 }): JSX.Element | null {
-  const { plans, composites, revertedBy } = decisionOf(change)
+  const { plan, composites, revertedBy } = decisionOf(change)
   const rows = selection?.kept ?? change.changes
   const layers = useMemo(() => layerChange(rows, composites), [rows, composites])
-  const [chosen, setChosen] = useState(0)
-  const [view, setView] = useState<StoryView | null>(null)
-  const plan = plans[chosen] ?? plans[0]
   if (!plan && !layers) return null
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {plans.length > 1 && (
-        <Stories plans={plans} rows={rows} chosen={plans.indexOf(plan)} onChoose={setChosen} />
-      )}
-      {plan && (
-        <ChangePlan
-          key={plan.story}
-          change={change}
-          plan={plan}
-          selection={selection}
-          view={view}
-          onView={setView}
-          action={action}
-        />
-      )}
+      {plan && <ChangePlan change={change} plan={plan} selection={selection} action={action} />}
       {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} />}
-    </div>
-  )
-}
-
-function Stories({
-  plans,
-  rows,
-  chosen,
-  onChoose,
-}: {
-  plans: readonly Plan[]
-  rows: readonly CadChangeRow[]
-  chosen: number
-  onChoose: (index: number) => void
-}): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { locale } = useLocale()
-  return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label={t('plan.stories')}>
-      {plans.map(({ story, storyName }, index) => {
-        const { elements } = summarize(rows.filter((row) => row.story === story))
-        return (
-          <Button
-            key={index}
-            type="button"
-            variant={index === chosen ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={index === chosen}
-            onClick={() => onChoose(index)}
-            data-attr="cad-plan-story"
-          >
-            {storyName ?? t('table.story', { index: story ?? 0 })}
-            <span className="tabular-nums">{formatCount(elements, locale)}</span>
-          </Button>
-        )
-      })}
     </div>
   )
 }
@@ -108,15 +56,11 @@ function ChangePlan({
   change,
   plan,
   selection,
-  view,
-  onView,
   action,
 }: {
   change: ChangeOnCard
   plan: Plan
   selection?: ChangeSelection
-  view: StoryView | null
-  onView: (view: StoryView) => void
   action?: ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
@@ -165,18 +109,14 @@ function ChangePlan({
     if (revertedBy || status === 'refused') return row ? 'quiet' : null
     const kept = guid === null || (elements?.get(guid)?.ticked ?? row !== undefined)
     if (!kept) return status === 'previewed' ? 'stays' : null
-    const kind = changeOf(shape, row)
+    const kind = changeOf(guid, row)
     if (kind === 'changes' && status === 'previewed' && guid && unlikeHere.has(guid)) return 'unlike'
     if (kind !== 'changes') return kind
     if (status !== 'applied') return painted ? 'plain' : kind
     if (confirmed && guid && !confirmed.has(guid)) return 'stays'
     return painted ? 'plain' : 'done'
   }
-  const told = ((): Told | null => {
-    const shape = plan.shapes.find((one) => ['removed', 'added'].includes(toneOf(one) ?? ''))
-    if (!shape) return null
-    return toneOf(shape) === 'added' ? 'added' : shape.role === 'demolished' ? 'demolished' : 'deleted'
-  })()
+  const told = plan.shapes.map(toneOf).find((tone) => tone === 'removed' || tone === 'added')
   const unlikeWords = useMemo(() => {
     const count = unlike.size
     const told = unlikeBy(change, [...unlike])
@@ -200,8 +140,6 @@ function ChangePlan({
 
   return (
     <StoryPicture
-        view={view}
-        onView={onView}
         action={action}
         plan={plan}
         label={words.plan(plan)}
@@ -226,7 +164,7 @@ function ChangePlan({
             <>
               {told && (
                 <Key className={told === 'added' ? 'bg-(--data-series-8)' : 'bg-(--data-series-4)'}>
-                  {t(`plan.${told}`)}
+                  {t(told === 'added' ? 'plan.added' : 'plan.deleted')}
                 </Key>
               )}
               {selection.takenOut === 0 && unlike.size > 0 && (

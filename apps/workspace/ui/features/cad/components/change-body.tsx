@@ -194,8 +194,8 @@ export function ChangeDetails({
 }: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { id, projectId, status, changes, title, outcome } = change
-  const { leftOut, revertedBy, reason, conflicts, plans } = decisionOf(change)
-  const planned = isPictured(change) && plans.length > 0
+  const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
+  const planned = isPictured(change) && plan !== null
   const rows = useMemo(() => withoutFlagsBeside(changes), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
   const { along, also } = useMemo(() => {

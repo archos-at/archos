@@ -318,7 +318,6 @@ export const cadRehearsalSchema = z.object({
   ...wayBack,
   outdatedZones: outdatedZones.optional(),
   plan: z.unknown().optional(),
-  plans: z.unknown().optional(),
   composites: z.unknown().optional(),
 })
 

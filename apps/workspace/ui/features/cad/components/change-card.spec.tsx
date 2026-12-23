@@ -114,7 +114,7 @@ describe('the card of a change', () => {
 
 describe('the picture above an answer', () => {
   it('shows a pressed element alone in the CAD program, and nothing while the pointer only rests', async () => {
-    const plan = WALL_SCENE.picture.plans[0]
+    const plan = WALL_SCENE.picture.plan
     const named = plan.shapes.map((shape, index) => (shape.role === 'changed' ? { ...shape, name: `Raum ${index}` } : shape))
     const { own } = draw(
       <ShownByAnswer projectId="p1" answerId="a1" />,

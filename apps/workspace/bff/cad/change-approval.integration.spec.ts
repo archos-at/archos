@@ -231,9 +231,9 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const composites = { 'STB 20': { thickness: 0.2, layers: [{ name: 'Beton', thickness: 0.2, core: true }] } }
       program.picture = { plan, composites, outdatedZones }
       const { view } = await ask(fire([W1]))
-      expect(view.picture).toEqual({ plan: null, plans: [], composites })
+      expect(view.picture).toEqual({ plan: null, composites })
       expect(await look(view.id)).toMatchObject({ outdatedZones, rehearsed: true })
-      expect((await look(view.id)).picture).toEqual({ plan, plans: [plan], composites })
+      expect((await look(view.id)).picture).toEqual({ plan, composites })
       expect((await connection.getProjectCad(ANNA, projectId)).changes[0]).not.toHaveProperty('picture')
       program.picture = { plan: { story: 'EG' } }
       expect((await look((await ask(fire([W2]))).view.id)).picture).toBeNull()

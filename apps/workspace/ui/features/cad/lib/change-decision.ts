@@ -17,7 +17,7 @@ export interface ChangeDecision
     CadChangeView,
     'reason' | 'leftOut' | 'leftOutByPerson' | 'revertible' | 'revertedBy' | 'rehearsed' | 'unrehearsed' | 'takeBack' | 'stays'
   > {
-  plans: readonly StoryPlan[]
+  plan: StoryPlan | null
   composites: Composites
   alsoChanged: CadChangeRow[]
   conflicts: CadConflict[]
@@ -41,7 +41,6 @@ function zonesOf({ outcome, outdatedZones }: ChangeOnCard): ChangeDecision['zone
 
 export function decisionOf(change: ChangeOnCard): ChangeDecision {
   const { outcome, picture, reason, leftOut, leftOutByPerson, revertible, revertedBy } = change
-  const plans = picture?.plans.length ? picture.plans : picture?.plan ? [picture.plan] : []
   const unconfirmed =
     outcome?.notConfirmed || outcome?.missed
       ? elementsIn([...(outcome.notConfirmed ?? []), ...(outcome.missed ?? [])])
@@ -57,7 +56,7 @@ export function decisionOf(change: ChangeOnCard): ChangeDecision {
     unrehearsed: change.unrehearsed,
     takeBack: change.takeBack,
     stays: change.stays,
-    plans: plans.filter(({ shapes }) => shapes.length > 0),
+    plan: picture?.plan?.shapes.length ? picture.plan : null,
     composites: picture?.composites ?? {},
     alsoChanged: outcome?.alsoChanged ?? [],
     conflicts: outcome?.conflicts ?? [],
@@ -103,9 +102,7 @@ export function tickedOf(rows: readonly CadChangeRow[], without: ReadonlySet<str
 /** Elements of the proposal that look unlike the others. They are part of it like any other. */
 export function unlikeOthers(change: ChangeOnCard): string[] {
   const odd = new Set(
-    decisionOf(change).plans.flatMap(({ shapes }) =>
-      shapes.flatMap(({ guid, role }) => (guid && role === 'odd' ? [sameElement(guid)] : []))
-    )
+    decisionOf(change).plan?.shapes.flatMap(({ guid, role }) => (guid && role === 'odd' ? [sameElement(guid)] : []))
   )
   const guids = new Set(change.changes.filter(canTakeOut).map((row) => row.guid))
   const unlike = [...guids].filter((guid) => odd.has(sameElement(guid)))

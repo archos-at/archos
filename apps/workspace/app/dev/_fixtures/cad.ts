@@ -87,7 +87,7 @@ export const CONFLICTS = WALL_SCENE.changes.slice(0, 2).map(conflictOf)
 /** The answer whose highlight is the rooms of a story. */
 export const ROOMS_ANSWER = 'cad-rooms-a'
 
-const [WALL_PLAN] = WALL_SCENE.picture.plans
+const WALL_PLAN = WALL_SCENE.picture.plan
 const SHOWN_PLAN = {
   ...WALL_PLAN,
   shapes: WALL_PLAN.shapes.map((shape) =>

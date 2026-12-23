@@ -50,7 +50,7 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 
 /** An agent reads what the build-ups are made of and leaves the drawings, thousands of points, to the person. */
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
-  picture && Object.keys(picture.composites).length > 0 ? { plan: null, plans: [], composites: picture.composites } : null
+  picture && Object.keys(picture.composites).length > 0 ? { plan: null, composites: picture.composites } : null
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadWaiting | null = null): CadChangeView => ({
   id: change.id,

@@ -205,7 +205,6 @@ export const cad = {
   },
   plan: {
     label: 'Floor plan {story}',
-    stories: 'Stories',
     closer: 'Zoom in',
     whole: 'Whole story',
     view: 'View',
@@ -223,7 +222,6 @@ export const cad = {
     },
     leaveOut: 'Leave these out',
     deleted: 'will be deleted',
-    demolished: 'Demolition',
     added: 'New',
     wall: {
       before: 'Build-up until now: {name}, {thickness}',
