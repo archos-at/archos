@@ -352,6 +352,10 @@
     "de": "Eine zitierte OIB-Richtlinie oder ein anderes Dokument aus dem gemeinsamen Baurechtskorpus wird im Viewer wieder auf der zitierten Seite geöffnet, statt lediglich auf die Website des Herausgebers zu verweisen."
   },
   {
+    "en": "A clause name that is slightly off, such as Wohnungstreppe for Wohnungstreppen, now leads to the clause with the nearest name.",
+    "de": "Ein leicht abweichender Klauselname, etwa Wohnungstreppe statt Wohnungstreppen, führt nun zur Klausel mit dem ähnlichsten Namen."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
@@ -2276,6 +2280,10 @@
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
   {
+    "en": "ARCHOS now opens a document by the path it shows for it. Before, a document ARCHOS had filed itself could not be opened by that path.",
+    "de": "ARCHOS öffnet Dokumente jetzt über den dafür angezeigten Pfad. Bisher konnten von ARCHOS selbst abgelegte Dokumente über diesen Pfad nicht geöffnet werden."
+  },
+  {
     "en": "ARCHOS now opens with a new chat in the area you last worked in, a project's or your own. Every project is in the „Projektübersicht“, a window over the page you are on, opened from „Übersicht“ in the project picker.",
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
   },
@@ -3224,8 +3232,16 @@
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
   {
+    "en": "Ask what is open for you and get the changes ARCHOS proposed in all your projects in one answer.",
+    "de": "Fragen Sie, was bei Ihnen noch offen ist, und erhalten Sie in einer Antwort die von ARCHOS in all Ihren Projekten vorgeschlagenen Änderungen."
+  },
+  {
     "en": "Ask what is open for you and get your issues from all projects in one answer, with the number of reviews and tasks that also wait. Ask what changed since a day and see the uploaded files by name.",
     "de": "Fragen Sie, was für Sie offen ist, und erhalten Sie Ihre Issues aus allen Projekten in einer Antwort – inklusive der Anzahl ausstehender Reviews und Tasks. Fragen Sie, was sich im letzten Tag geändert hat, und sehen Sie die hochgeladenen Dateien nach Namen."
+  },
+  {
+    "en": "Ask who is on a project and get the members together with a pointer to the firms and people named only in its files.",
+    "de": "Fragen Sie, wer an einem Projekt beteiligt ist, und erhalten Sie die Mitglieder sowie einen Verweis auf die Firmen und Personen, die nur in den Projektdateien genannt werden."
   },
   {
     "en": "Ask your assistant about a parcel in a DXF and it draws the site plan, with the distance of each building to the boundary. Change the setback in the plan and the area that is left is measured again.",
