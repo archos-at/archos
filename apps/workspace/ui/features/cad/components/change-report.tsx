@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, type JSX } from 'react'
+import type { JSX } from 'react'
 import { AlertTriangle, EyeOff, Files, Link2, PencilLine, Pin, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'

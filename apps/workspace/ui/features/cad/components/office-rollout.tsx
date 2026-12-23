@@ -77,46 +77,46 @@ const LINK = 'text-foreground underline underline-offset-4'
 
 /** What the person who has to say yes for the office wants answered first. */
 function BeforeAllowing({ installers, facts }: OfficeRolloutProps): JSX.Element {
-  const t = useTranslations(cadCopy, 'install.office.before')
+  const before = useTranslations(cadCopy, 'install.office.before')
   const say = useTranslations(cadCopy, 'install')
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
   const missing = CAD_SYSTEMS.filter((system) => installers.every((installer) => installer.system !== system))
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="cad-rollout-before">
-      <p className="font-medium">{t('title')}</p>
+      <p className="font-medium">{before('title')}</p>
       <dl className="flex flex-col gap-3 sm:gap-2">
-        <Fact label={t('changing.label')}>{t('changing.text')}</Fact>
-        <Fact label={t('copying.label')}>
-          {t('copying.text')}{' '}
+        <Fact label={before('changing.label')}>{before('changing.text')}</Fact>
+        <Fact label={before('copying.label')}>
+          {before('copying.text')}{' '}
           <Link href={OFFICE_CAD_PATH} className={LINK} data-attr="cad-rollout-copies">
-            {t('copying.more')}
+            {before('copying.more')}
           </Link>
         </Fact>
-        <Fact label={t('place.label')}>
-          {t('place.text', { place: facts.storedIn })}{' '}
+        <Fact label={before('place.label')}>
+          {before('place.text', { place: facts.storedIn })}{' '}
           {security && (
             <a href={security} target="_blank" rel="noopener" className={LINK} data-attr="cad-rollout-security">
-              {t('place.more')}
+              {before('place.more')}
             </a>
           )}
         </Fact>
-        <Fact label={t('models.label')}>
-          {t('models.text')} {t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')}{' '}
+        <Fact label={before('models.label')}>
+          {before('models.text')} {before(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')}{' '}
           <Link href={MODELS_PATH} className={LINK} data-attr="cad-rollout-models">
-            {t('models.more')}
+            {before('models.more')}
           </Link>
         </Fact>
-        <Fact label={t('contract.label')}>
-          {t('contract.text')}{' '}
+        <Fact label={before('contract.label')}>
+          {before('contract.text')}{' '}
           <Link href="/legal/subprocessors" className={LINK} data-attr="cad-rollout-providers">
-            {t('contract.more')}
+            {before('contract.more')}
           </Link>
         </Fact>
-        <Fact label={t('people.label')}>
-          {t('people.text')}{' '}
+        <Fact label={before('people.label')}>
+          {before('people.text')}{' '}
           <Link href={PEOPLE_PATH} className={LINK} data-attr="cad-rollout-people">
-            {t('people.more')}
+            {before('people.more')}
           </Link>
         </Fact>
         {missing.map((system) => (
