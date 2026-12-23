@@ -7036,6 +7036,10 @@
     "de": "Im Quellendokument lässt sich Text jetzt markieren und kopieren, und auf Wunsch wird eine Markierung zum fertigen Zitat mit Dokument und Seite, in derselben Form wie die Zitate aus der Antwort."
   },
   {
+    "en": "Text that runs past the last column of a spreadsheet, such as a note under a table, is no longer cut off at the edge of the page.",
+    "de": "Text, der über die letzte Spalte eines Tabellenblatts hinausläuft, etwa eine Anmerkung unter einer Tabelle, wird nicht mehr am Seitenrand abgeschnitten."
+  },
+  {
     "en": "Text you type while a chat is still opening is kept from the first letter, and so is the next question you write while the last one is being sent.",
     "de": "Text, den Sie eingeben, während ein Chat noch geöffnet wird, wird ab dem ersten Buchstaben gespeichert. Auch die nächste Frage, die Sie schreiben, während die vorherige gesendet wird, bleibt erhalten."
   },
