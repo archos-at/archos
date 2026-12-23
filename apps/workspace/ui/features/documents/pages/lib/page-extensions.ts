@@ -16,6 +16,7 @@ import { BlockKeys } from './block-keys'
 import { ChangedBlocks } from './changed-blocks'
 import { PageKeys } from './page-keys'
 import { Passages } from './page-passages'
+import { PageTaskBox } from './task-boxes'
 import { TitleRestInText, type TitleRestMoves } from './title-rest'
 import {
   Callout,
@@ -35,7 +36,6 @@ import {
   PageTable,
   PageTableCell,
   PageTableHeader,
-  PageTaskItem,
   PageTaskList,
   Person,
   RawInline,
@@ -69,7 +69,7 @@ export function pageExtensions({
     PageCode,
     PageCodeBlock,
     PageTaskList,
-    PageTaskItem.configure({ nested: true, a11y: { checkboxLabel: (node) => taskLabel(node.textContent) } }),
+    PageTaskBox.configure({ nested: true, a11y: { checkboxLabel: (node) => taskLabel(node.firstChild?.textContent ?? '') } }),
     PageTable,
     TableRow,
     PageTableHeader,

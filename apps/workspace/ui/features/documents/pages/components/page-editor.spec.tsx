@@ -77,6 +77,55 @@ describe('the sign of a callout', () => {
   })
 })
 
+describe('ticking a to-do', () => {
+  const LIST = 'Oben\n\n- [ ] Statik\n- [ ] Gerüst\n  - [ ] Angebot'
+  const ticked = (editor: Editor): string[] => {
+    const names: string[] = []
+    editor.state.doc.descendants((node) => void (node.type.name === 'taskItem' && node.attrs.checked && names.push(node.firstChild?.textContent ?? '')))
+    return names
+  }
+  const settled = () => act(async () => void (await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))))
+
+  it('neither takes the focus nor moves the caret, so nothing scrolls and no keyboard opens', async () => {
+    const editor = await open(LIST)
+    const focused = vi.spyOn(editor.view.dom, 'focus')
+    const { selection } = editor.state
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Gerüst' }))
+    await settled()
+    expect(ticked(editor)).toEqual(['Gerüst'])
+    expect(focused).not.toHaveBeenCalled()
+    expect(editor.state.selection.eq(selection)).toBe(true)
+  })
+
+  it('ticks a to-do inside another alone, and is undone alone', async () => {
+    const editor = await open(LIST)
+    act(() => void editor.commands.insertContentAt(1, 'Ganz '))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Angebot' }))
+    expect(ticked(editor)).toEqual(['Angebot'])
+    act(() => void editor.commands.undo())
+    expect(ticked(editor)).toEqual([])
+    expect(editor.state.doc.firstChild?.textContent).toBe('Ganz Oben')
+  })
+
+  it('leaves the box as it was where the page may only be read', async () => {
+    const editor = await open(LIST)
+    act(() => editor.setEditable(false))
+    const box = screen.getByRole('checkbox', { name: 'Statik' })
+    await userEvent.click(box)
+    expect(box).not.toBeChecked()
+    expect(ticked(editor)).toEqual([])
+  })
+})
+
+describe('focus', () => {
+  it('never scrolls the page by itself', async () => {
+    const editor = await open('Dach')
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    editor.view.dom.focus()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+})
+
 describe('the place of a file still missing', () => {
   const blocksIn = (editor: Editor) => (editor.getJSON().content ?? []).map(({ type, attrs }) => ({ type, ...attrs }))
   const PICTURE = new File(['x'], 'IMG_2041.png', { type: 'image/png' })

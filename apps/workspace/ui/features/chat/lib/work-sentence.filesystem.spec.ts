@@ -147,7 +147,7 @@ describe('a filesystem row names a place, never a path', () => {
   test('the person’s own shelf is named as they know it, with and without a folder', () => {
     expect(sentence({ verb: 'list', status: 'ok', mount: 'personal' })).toBe('Öffnet Meine Ablage')
     expect(sentence({ verb: 'list', status: 'ok', mount: 'personal', target: 'Skizzen' })).toBe(`Öffnet Meine Ablage ›${NB}Skizzen`)
-    expect(sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'Attika', mount: 'personal' })).toBe('Sucht „Attika“ wörtlich in Meine Ablage')
+    expect(sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'Attika', mount: 'personal' })).toBe('Durchsucht Meine Ablage wörtlich nach „Attika“')
   })
 
   test('no row draws a mount word, a slash or a raw .md path', () => {

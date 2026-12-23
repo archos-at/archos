@@ -26,6 +26,7 @@ import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
 import { isAtTop, writeAtStart, type CaretBeside } from '../lib/page-top'
+import { focusInPlace } from '../lib/still-focus'
 import type { TitleRestMoves } from '../lib/title-rest'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
 import { isPicture, pictureSource, uploadBesidePage } from '../lib/page-upload'
@@ -123,7 +124,10 @@ export function PageEditor({
         return !moved && takeFiles(event.dataTransfer?.files, over ? { at: over.pos, awaited: awaitedNameAt(view.state.doc, over.inside) } : {})
       },
     },
-    onCreate: ({ editor: created }) => writing.started(created),
+    onCreate: ({ editor: created }) => {
+      focusInPlace(created.view.dom)
+      writing.started(created)
+    },
     onUpdate: ({ transaction }) => {
       if (!isFromOthers(transaction)) latest.current.writing.changed()
     },
