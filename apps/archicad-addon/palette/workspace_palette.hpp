@@ -24,6 +24,8 @@ public:
     static void useContext (const PaletteContext& context);
     static void open ();
     static void toggle ();
+    static bool isOpen ();
+    static bool wasClosedByPerson ();
     static void projectChanged (ProjectWatch::Event event);
     static void release ();
 
@@ -42,13 +44,13 @@ private:
     ProjectWatch project;
     Stage stage = Stage::ShowingLoadingPage;
     bool hiddenByArchicad = false;
+    bool closedByPerson = false;
     std::int64_t browserOpenedAtMs = 0;
     const std::unique_ptr<PointerShape> pointer = PointerShape::create ();
 
     explicit WorkspacePalette (const PaletteContext& context);
 
     static GSErrCode answerArchicad (Int32 paletteId, API_PaletteMessageID message, GS::IntPtr parameter);
-    static bool isOpen ();
 
     void showPalette ();
     void hidePalette ();

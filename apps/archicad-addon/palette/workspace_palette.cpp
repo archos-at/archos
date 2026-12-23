@@ -84,6 +84,11 @@ bool WorkspacePalette::isOpen ()
     return instance != nullptr && (instance->IsVisible () || instance->hiddenByArchicad);
 }
 
+bool WorkspacePalette::wasClosedByPerson ()
+{
+    return instance != nullptr && instance->closedByPerson;
+}
+
 void WorkspacePalette::open ()
 {
     if (sharedContext == nullptr) {
@@ -99,6 +104,7 @@ void WorkspacePalette::open ()
 void WorkspacePalette::toggle ()
 {
     if (isOpen ()) {
+        instance->closedByPerson = true;
         instance->hidePalette ();
     } else {
         open ();
@@ -295,6 +301,7 @@ void WorkspacePalette::PanelResized (const DG::PanelResizeEvent& event)
 
 void WorkspacePalette::PanelCloseRequested (const DG::PanelCloseRequestEvent&, bool* accepted)
 {
+    closedByPerson = true;
     hidePalette ();
     *accepted = true;
 }

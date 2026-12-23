@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { isFolderVisibleTo } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import type { OperationTargetType, OperationTargetView } from '@/lib/proposals/types'
 import type { AgentOperation } from './operation'
@@ -223,7 +223,7 @@ async function readableName(session: AuthorizedSession, target: OperationTarget)
       await requireProjectAccess(session, target.id, 'project:view')
       return await findProjectName(session.organizationId, target.id)
     }
-    if (target.type === 'document') return documentDisplayName(await getAccessibleDocument(session, target.id, 'read'))
+    if (target.type === 'document') return documentTitle(await getAccessibleDocument(session, target.id, 'read'))
     if (target.type === 'folder') return await readableFolderName(session, target.id)
     if (target.type === 'conversation') {
       await requireResourceAccess(session, 'conversation', target.id, 'viewer')

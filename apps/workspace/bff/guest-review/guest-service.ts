@@ -27,7 +27,7 @@ import {
   type ReplyResponse,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { isPagePicture } from '@/lib/documents/preview-types'
 import { streamPagesOf } from '@/lib/documents/document-delivery'
 import { holderOf, raiserOf } from '@/lib/drawing-reviews/holder'
@@ -92,7 +92,7 @@ async function viewOf(guest: GuestContext, annotationId: string) {
 export function guestSession(guest: GuestContext): GuestSessionView {
   return {
     guest: { id: guest.guestId, name: guest.name, label: guest.label },
-    document: { id: guest.document.id, name: documentDisplayName(guest.document), picture: isPagePicture(guest.document.contentType) },
+    document: { id: guest.document.id, name: documentTitle(guest.document), picture: isPagePicture(guest.document.contentType) },
     reviewOpen: guest.review.closedAt === null,
     expiresAt: guest.link.expiresAt.toISOString(),
   }

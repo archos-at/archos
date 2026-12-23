@@ -153,6 +153,28 @@ describe('InboxOpened — an entry about a mark', () => {
     await screen.findByTestId('inbox-mark-place')
   })
 
+  test('a mark on words of a text shows those words and leads to them, where a mark on a sheet shows its place', async () => {
+    const passage = { exact: 'Die Tür im Flur ist 80 cm breit.', prefix: '', suffix: '' }
+    const onWords = annotation({ page: 1, shape: 'point', w: null, h: null, passage })
+    open(entry({ subject: 'Besprechung.md' }), { loadMark: loading(onWords) })
+
+    const place = await screen.findByTestId('inbox-mark-place')
+    expect(screen.getByTestId('inbox-mark-words')).toHaveTextContent('Die Tür im Flur ist 80 cm breit.')
+    expect(place).toHaveAttribute('href', expect.stringContaining('/app/projects/p1/files'))
+    expect(place).toHaveAccessibleName(/Die Tür im Flur ist 80 cm breit\..*Besprechung\.md/)
+    expect(place).not.toHaveTextContent('Seite 1')
+    expect(screen.queryByTestId('inbox-mark-crop')).not.toBeInTheDocument()
+  })
+
+  test('a mark on words of an earlier Fassung still shows them, and says where it stands', async () => {
+    const passage = { exact: 'Raum 12, 14 m²', prefix: '', suffix: '' }
+    const onWords = annotation({ page: 1, shape: 'point', w: null, h: null, passage, onCurrentRevision: false, revisionNumber: 2 })
+    open(entry(), { loadMark: loading(onWords) })
+
+    expect(await screen.findByTestId('inbox-mark-words')).toHaveTextContent('Raum 12, 14 m²')
+    expect(screen.getByTestId('inbox-mark-elsewhere')).toHaveTextContent('Fassung 2')
+  })
+
   test('a mark that fails to load says so, and the entry can still be finished and opened in the document', async () => {
     const item = entry()
     const { moves } = open(item, { loadMark: refusing() })

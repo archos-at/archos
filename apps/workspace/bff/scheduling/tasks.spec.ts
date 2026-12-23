@@ -31,6 +31,7 @@ describe('the scheduling tasks', () => {
       'reconcile-background-work': '* * * * *',
       'inbound-mail-sweep': '* * * * *',
       'upload-sweep': '* * * * *',
+      'page-settling': '* * * * *',
       'upload-link-sweep': '*/10 * * * *',
       'cad-call-sweep': '* * * * *',
       'cad-state-sweep': '29 * * * *',

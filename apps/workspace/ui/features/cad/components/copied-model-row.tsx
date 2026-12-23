@@ -12,14 +12,14 @@ import type { OfficeModelView } from '@/lib/cad/office-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useCopyStand } from '../hooks/use-copy-stand'
 import { problemOf } from '../lib/client'
 import { CopySwitch } from './copy-switch'
-import { useCopySaid } from './model-sharing'
 
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
 
-/** One model of the office: since when it is copied, where the copies lie, and how they go. */
+/** One model of the office: when its first copy came, where the copies lie, and how they go. */
 export function CopiedModelRow({
   model,
   client,
@@ -31,7 +31,7 @@ export function CopiedModelRow({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const said = useCopySaid()
+  const standOf = useCopyStand()
   const [deleting, setDeleting] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const { document, project } = model
@@ -57,15 +57,16 @@ export function CopiedModelRow({
       <div className="min-w-56 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{model.name}</p>
         <p className="text-sm [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: project.name })}</p>
-        <p className="text-meta text-muted-foreground">
-          {model.sharing === 'on'
-            ? t('office.copies.since', { date: formatCalendarDate(model.copyingSince, locale) })
-            : t(model.sharing === 'paused' ? 'sharing.paused' : 'sharing.off')}
-        </p>
+        {model.sharing !== 'on' && (
+          <p className="text-meta text-muted-foreground">{t(model.sharing === 'paused' ? 'sharing.paused' : 'sharing.off')}</p>
+        )}
+        {model.firstCopyAt && (
+          <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatCalendarDate(model.firstCopyAt, locale) })}</p>
+        )}
         <p className="text-meta text-muted-foreground">
           {model.newest && document ? (
             <>
-              {said(model.newest)} ·{' '}
+              {standOf({ ...model.newest, sharing: model.sharing, switchedOff: null }).version} ·{' '}
               <Link
                 href={`/app/projects/${encodeURIComponent(project.id)}/files?doc=${encodeURIComponent(document.id)}`}
                 className="underline underline-offset-4"

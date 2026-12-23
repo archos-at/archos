@@ -5,7 +5,7 @@ import type { DocumentAnnotationReplyRow, AgentWakeRow } from '@/lib/db/schema/d
 import { modernizeDocumentScope, type Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { assignInks } from '@/lib/person-inks/repository'
 import type { PersonInks } from '@/lib/person-inks/wire'
@@ -239,7 +239,7 @@ export async function linkedDocuments(session: AuthorizedSession, records: reado
   const names = await Promise.all(
     [...ids].map(async (id) => {
       const doc = await getAccessibleDocument(session, id, 'read').catch(() => null)
-      return doc ? ([id, documentDisplayName(doc)] as const) : null
+      return doc ? ([id, documentTitle(doc)] as const) : null
     })
   )
   return { names: new Map(names.filter((entry): entry is readonly [string, string] => entry !== null)), siblings }
@@ -261,9 +261,9 @@ export async function carryWayOf(
     return undefined
   })
   if (replacing === undefined) return null
-  if (!replacing) return { to: { documentId: doc.id, documentName: documentDisplayName(doc) }, across: false }
+  if (!replacing) return { to: { documentId: doc.id, documentName: documentTitle(doc) }, across: false }
   if (!(await canWriteDocument(session, replacing.id))) return null
-  return { to: { documentId: replacing.id, documentName: documentDisplayName(replacing) }, across: true }
+  return { to: { documentId: replacing.id, documentName: documentTitle(replacing) }, across: true }
 }
 
 function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | null): CarryTargetView | null {

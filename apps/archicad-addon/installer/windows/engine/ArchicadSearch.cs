@@ -56,6 +56,9 @@ namespace PanelSetup
 
         public static bool IsArchicadProgram(string path) => string.Equals(Path.GetFileName(path), "Archicad.exe", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>Archicad itself or the program that shows its start page.</summary>
+        public static bool BelongsToArchicad(string path) => IsArchicadProgram(path) || string.Equals(Path.GetFileName(path), "Archicad Starter.exe", StringComparison.OrdinalIgnoreCase);
+
         private void Add(string name, string given)
         {
             string folder = Clean(given);

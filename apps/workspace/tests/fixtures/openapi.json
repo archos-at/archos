@@ -8377,7 +8377,7 @@
       "get": {
         "operationId": "document-thumbnail-get",
         "summary": "Get a document’s thumbnail link",
-        "description": "A time-limited URL of the document’s thumbnail image, `{ url }`: its first page, or for an IFC model its building. `url: null` when it has none (the file is held by the upload screening, or cannot be drawn), with `pending: true` while it is still being drawn. The link expires; no bytes are sent here.",
+        "description": "A time-limited URL of the document’s thumbnail image, `{ url }`: its first page, or for an IFC model its building. `url: null` when it has none (the file is held by the upload screening, or cannot be drawn), with `pending: true` while it is still being drawn. A page has no image: `opening` holds its first blocks. The link expires; no bytes are sent here.",
         "tags": [
           "documents"
         ],
@@ -9966,6 +9966,309 @@
         },
         "x-mcp-annotations": {
           "title": "Seal an upload batch",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/pages": {
+      "post": {
+        "operationId": "wiki-add",
+        "summary": "Add a new wiki page",
+        "description": "Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text (`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. It answers the `href` other pages link it by, and what stayed behind.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "description": "Default `project` + `projectId`.",
+                    "type": "string",
+                    "enum": [
+                      "project",
+                      "office_shelf",
+                      "personal"
+                    ]
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 180,
+                    "description": "What the page is called, without an extension."
+                  },
+                  "folderId": {
+                    "description": "A folder id from folder-list; left out, the parent page’s folder or the shelf’s root.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parentId": {
+                    "description": "The page this one is made in; both on one shelf.",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "markdown": {
+                    "description": "Its first text, without the title; the text a Notion fetch answers goes in unchanged. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\"}\ntext\n:::\n:::details[Label]\ntext that folds away\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host.",
+                    "type": "string",
+                    "maxLength": 400000
+                  },
+                  "screeningRelease": {
+                    "description": "Send \"name\" only when a reviewer released this page’s name from the upload screening.",
+                    "type": "string",
+                    "enum": [
+                      "name"
+                    ]
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Add a new wiki page",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/page": {
+      "get": {
+        "operationId": "wiki-read",
+        "summary": "Read a wiki page with its links and backlinks",
+        "description": "A page is a Markdown document people write in the workspace. `markdown` is its exact text now, with what someone is still typing; `parent` and `children` name the page it was made in and those made in it, `links` and `linkedFrom` what it names and what names it. `editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that waits for a person to keep or undo it.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a wiki page with its links and backlinks",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "patch": {
+        "operationId": "wiki-edit",
+        "summary": "Add a paragraph to a wiki page, or change its text",
+        "description": "Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, `wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and the refusal says what to send. Notion-flavored Markdown fits here too. It shows to everyone at once as your edit; a person keeps or undoes it.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "edits": {
+                    "description": "Replacements, in order; for a change inside what is there.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "oldText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400000,
+                          "description": "Exact text from `markdown`, line breaks included, with enough around it to occur once."
+                        },
+                        "newText": {
+                          "type": "string",
+                          "maxLength": 400000,
+                          "description": "What replaces it; empty takes it out."
+                        },
+                        "replaceAll": {
+                          "description": "Change every occurrence of `oldText`.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "oldText",
+                        "newText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "insert": {
+                    "description": "New blocks, in order, after the `edits`.",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "markdown": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400000,
+                          "description": "Whole blocks. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\"}\ntext\n:::\n:::details[Label]\ntext that folds away\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host."
+                        },
+                        "position": {
+                          "description": "Exactly one of `position`, `before` and `after` says where.",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end"
+                          ]
+                        },
+                        "before": {
+                          "description": "A line of the text, or its first words if no other line starts so: the new blocks go above the block it is in.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400000
+                        },
+                        "after": {
+                          "description": "The same, for below it. List items sent beside a list item join its list; a table row goes in with `edits`.",
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400000
+                        }
+                      },
+                      "required": [
+                        "markdown"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "wholeText": {
+                    "description": "Replaces everything the page says, so send it alone and only to rewrite all of it.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Add a paragraph to a wiki page, or change its text",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -24215,7 +24518,7 @@
                     "maxLength": 2000
                   },
                   "versionId": {
-                    "description": "The document version on screen, from the draft. A newer one since is refused with version_changed.",
+                    "description": "The document version on screen, from the draft. A newer one since is refused with version_changed, except for a passage of a page.",
                     "type": "string",
                     "format": "uuid"
                   },
@@ -24283,6 +24586,34 @@
                       "y",
                       "w",
                       "h"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "passage": {
+                    "description": "On a text file (Markdown, CSV, plain text), in place of `place`: the words of it the answer is about.",
+                    "type": "object",
+                    "properties": {
+                      "exact": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "The words the mark is about, as they read in the text file."
+                      },
+                      "prefix": {
+                        "default": "",
+                        "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "suffix": {
+                        "default": "",
+                        "description": "Up to 64 characters just after them.",
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "exact"
                     ],
                     "additionalProperties": false
                   },
@@ -41712,7 +42043,7 @@
       "get": {
         "operationId": "organization-computers-get",
         "summary": "List the computers of the whole office whose Archicad is connected",
-        "description": "Every computer a member connected: whose it is, make and model, network name, when it was last seen, and the projects of the models last open on it (`hiddenProjects` counts those the caller may not open). Needs org:members:manage. End one with organization-change `act: computer-end`.",
+        "description": "Every computer a member connected: whose it is, make and model, network name, when it was last seen, and the projects of the models last open on it (`hiddenProjects` counts those the caller may not open). `notConnected` names the people of the office without one. Needs org:members:manage. End one with organization-change `act: computer-end`.",
         "tags": [
           "organization"
         ],
@@ -43188,7 +43519,7 @@
       "get": {
         "operationId": "organization-model-copies-get",
         "summary": "List which Archicad models leave a copy in which project",
-        "description": "Every Archicad model that belongs to a project: since when it is copied there, the newest copy, how many there are, the file they are versions of, and whether copying is on, paused or off for the office. `hidden` counts models in projects the caller may not open. Delete a model’s copies with cad-change `act: copies-delete`.",
+        "description": "Every Archicad model that belongs to a project: when its first copy came there, the newest copy, how many there are, the file they are versions of, and whether copying is on, paused or off for the office. `hidden` counts models in projects the caller may not open. Delete a model’s copies with cad-change `act: copies-delete`.",
         "tags": [
           "organization"
         ],

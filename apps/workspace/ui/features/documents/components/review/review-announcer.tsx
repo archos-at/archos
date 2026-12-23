@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { isNobodysDoing } from '@/lib/annotations/nobodys-doing'
 import type { AnnotationChange } from '@/lib/annotations/room-types'
 import type { DocumentReview } from '../../hooks/use-document-review'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -87,7 +88,7 @@ export function ReviewAnnouncer({ review }: { review: Pick<DocumentReview, 'room
       onAnnotationsChanged((event) => {
         if (event.actor.peerId && event.actor.peerId === peerId) return
         if (event.actor.kind === 'person' && event.actor.userId === selfUserId) return
-        if (event.annotationIds.length === 0) return
+        if (event.annotationIds.length === 0 || isNobodysDoing(event.actor)) return
         hear({
           kind: 'change',
           actor: { name: event.actor.name, kind: event.actor.kind, userId: event.actor.userId },

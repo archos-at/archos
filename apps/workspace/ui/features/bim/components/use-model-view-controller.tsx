@@ -63,6 +63,9 @@ export interface ModelViewOptions {
   openModel: (header: BimModelHeaderView, view: BimModelView) => void
 }
 
+const namesNoPlace = ({ camera, storey, element, mark, highlights, tab }: BimModelView): boolean =>
+  !(camera || storey || element || mark || highlights || tab)
+
 interface ShownView {
   for: string | null
   view: BimModelView
@@ -292,23 +295,23 @@ export function useModelViewController(options: ModelViewOptions) {
   const levels = useMemo(() => stageLevels(drawn?.summary), [drawn?.summary])
   const cutDefault = viewport.defaultCut(levelElevation(drawn?.summary, storey))
   const section = viewport.section
-  const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
     () => viewport.setSection(section ? null : viewport.cutFacing(cutDefault)),
     [viewport, section, cutDefault]
   )
 
-  const { cutAboveFloor, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
+  const { cutAboveFloor, cutAboveZero, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
 
-  const openedOnPlanRef = useRef<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
+  const opensOnPlan = own !== null && opened !== own && opening !== null && namesNoPlace(view)
   const boundsKnown = viewport.bounds !== null
   useEffect(() => {
-    if (!own || openedOnPlanRef.current === own || !ready || !boundsKnown) return
-    openedOnPlanRef.current = own
-    const current = viewRef.current
-    if (current.camera || current.storey || current.element || current.mark || current.highlights || current.tab) return
-    if (opening) showView(withModelView(current, { storey: opening.storey ?? undefined, camera: opening.camera }))
-  }, [own, ready, boundsKnown, opening, showView])
+    if (!own || opened === own || !ready || !boundsKnown) return
+    setOpened(own)
+    if (opening && namesNoPlace(viewRef.current)) showView(withModelView(viewRef.current, { storey: opening.storey ?? undefined, camera: opening.camera }))
+  }, [own, opened, ready, boundsKnown, opening, showView])
+  const mode = opensOnPlan ? 'plan' : modeOf(viewport.camera)
+  const isAwaitingPlan = opensOnPlan || (mode === 'plan' && !ready)
 
   const { copied, copyFailed, copyLink } = useCopyLink()
   const copyViewLink = useMemo(() => {
@@ -558,6 +561,8 @@ export function useModelViewController(options: ModelViewOptions) {
     showPlan,
     showStorey,
     cutAboveFloor,
+    cutAboveZero,
+    isAwaitingPlan,
     onMenuOpenChange,
     setMenuTarget,
     model,
@@ -579,7 +584,7 @@ export function useModelViewController(options: ModelViewOptions) {
     stageWarning,
     state,
     stepBack,
-    storey,
+    storey: opensOnPlan ? opening.storey : storey,
     t,
     toggleMeasure,
     toggleSection,

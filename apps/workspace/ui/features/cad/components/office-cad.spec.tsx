@@ -3,13 +3,13 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
-import { officeComputers, officeModels } from '@/app/dev/_fixtures/office-cad'
+import { officeComputers, officeModels, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
 import { OfficeComputersCard } from './office-computers'
 import { OfficeCopiesCard } from './office-copies'
 
 const client = (over: Partial<OfficeCadClient> = {}): OfficeCadClient => ({
-  computers: () => Promise.resolve(officeComputers),
+  computers: () => Promise.resolve({ computers: officeComputers, notConnected: officeNotConnected }),
   endComputer: vi.fn(() => Promise.resolve()),
   models: () => Promise.resolve({ models: officeModels, hidden: 2 }),
   pause: vi.fn(() => Promise.resolve()),
@@ -69,8 +69,22 @@ describe('the computers of the office', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('names who has not connected a computer yet, and shortens a long list', async () => {
+    const line = async (notConnected: typeof officeNotConnected) => {
+      const { unmount } = draw(<OfficeComputersCard seesAll client={client({ computers: () => Promise.resolve({ computers: officeComputers, notConnected }) })} />)
+      await screen.findAllByTestId('office-computer')
+      const words = screen.queryByTestId('office-not-connected')?.textContent ?? null
+      unmount()
+      return words
+    }
+    expect(await line(officeNotConnected)).toBe('Noch nicht verbunden: Clara Huber, David Novak, Eva Steiner')
+    expect(await line([])).toBeNull()
+    const many = Array.from({ length: 15 }, (_, at) => ({ id: `p-${at}`, name: `P${at}` }))
+    expect(await line(many)).toMatch(/^Noch nicht verbunden: P0, .*P11 und 3 weitere$/)
+  })
+
   it('asks for nothing on behalf of somebody who does not manage the people', () => {
-    const computers = vi.fn(() => Promise.resolve([]))
+    const computers = vi.fn(() => Promise.resolve({ computers: [], notConnected: [] }))
     draw(<OfficeComputersCard seesAll={false} client={client({ computers })} />)
     expect(screen.getByRole('link', { name: 'Ihre Rechner' })).toHaveAttribute('href', '/app/profile#cad-connection')
     expect(computers).not.toHaveBeenCalled()
@@ -86,9 +100,10 @@ describe('what is copied from the models', () => {
     draw(card(client()))
     const [model] = await screen.findAllByTestId('office-copied-model')
     expect(model).toHaveTextContent('Projekt Wohnbau Lindengasse')
-    expect(model).toHaveTextContent(/Wird kopiert seit \d/)
+    expect(model).toHaveTextContent(/Erste Fassung vom \d/)
     expect(within(model).getByRole('link', { name: '14 Fassungen ansehen' })).toHaveAttribute('href', expect.stringContaining('/files?doc='))
     expect(screen.getByText(/auch auf ausgeblendeten Ebenen/)).toBeInTheDocument()
+    expect(screen.getByText(/Wer keinen Zugang zum Projekt hat.*sieht das Modell nicht/)).toBeInTheDocument()
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
   })
 

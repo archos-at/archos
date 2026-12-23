@@ -10,7 +10,8 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { render, screen } from '@/test-utils'
 import { CadClientProvider, OpenModelProvider, type CadClient } from '@/features/cad'
-import { ColoursInProgram, ModelStart, ModelStarters } from './ModelStarters'
+import type { FiledModel } from '@/lib/cad/states/state-wire'
+import { ColoursInProgram, FiledModelStarters, ModelStart, ModelStarters } from './ModelStarters'
 
 vi.mock('@/adapters/api/work-mode-client', () => ({ readWorkMode: vi.fn(), saveWorkMode: vi.fn() }))
 
@@ -48,15 +49,32 @@ test('says what is selected and starts with it', () => {
   expect(screen.getAllByRole('button')).toHaveLength(3)
 })
 
+const FILED: FiledModel = { name: 'Haus.pln', documentId: 'doc-1', at: '2026-12-23T12:20:00Z', by: 'Anna Berger', sharing: 'on', switchedOff: null }
+
 test('names the copy in the project to somebody who has no model open, and answers from it', () => {
-  const filed = { name: 'Haus.pln', documentId: 'doc-1', at: '2026-12-23T12:20:00Z', by: 'Anna Berger' }
-  render(<ModelStart projectId="p1" filed={filed}>the project itself</ModelStart>)
+  render(<ModelStart projectId="p1" filed={FILED}>the project itself</ModelStart>)
   const start = screen.getByTestId('filed-model-starters')
   expect(start.textContent).toMatch(/Haus\.pln.*Anna Berger/)
   expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toContain('doc-1')
   fireEvent.click(screen.getByRole('button', { name: 'Rooms and areas' }))
   expect(send.mock.calls[0][0]).toContain('Haus.pln')
   expect(screen.getByText('the project itself')).toBeTruthy()
+})
+
+test('calls the copy the last one once copying is off, and says since when and by whom', () => {
+  const switchedOff = { at: '2026-12-23T13:51:00Z', by: 'Ben Huber' }
+  const { rerender } = render(<FiledModelStarters projectId="p1" model={{ ...FILED, sharing: 'paused', switchedOff }} />)
+  const start = screen.getByTestId('filed-model-starters')
+  expect(start.textContent).toMatch(/Last version: .+, Anna Berger.*Copying switched off .+, Ben Huber/)
+  rerender(<FiledModelStarters projectId="p1" model={{ ...FILED, sharing: 'off' }} />)
+  expect(start.textContent).not.toContain('Current version')
+})
+
+test('offers a question about the copy what the copy answers, and says that the open Archicad is not asked', () => {
+  render(<FiledModelStarters projectId="p1" model={FILED} isNamedAbove />)
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Overview', 'Rooms and areas'])
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.getByText(/not from the Archicad open right now/)).toBeTruthy()
 })
 
 test('ends the colours an earlier chat left over the drawing', async () => {

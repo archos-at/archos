@@ -32,6 +32,7 @@ bool isDarkMode ();
 
 GSErrCode catchProjectEvents (APIProjectEventHandlerProc* handler);
 std::string currentProject ();
-bool isFirstStartAfter (std::int64_t installedAt);
+bool hasGreetedAfter (std::int64_t installedAt);
+void rememberGreetingAfter (std::int64_t installedAt);
 
 }

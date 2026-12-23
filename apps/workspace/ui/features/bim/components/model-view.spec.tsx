@@ -29,6 +29,7 @@ const WALL = {
 
 vi.mock('./ifc-viewer-canvas', () => ({
   IfcViewerCanvas: (props: {
+    className?: string
     onStatus?: (status: unknown) => void
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
@@ -50,7 +51,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
+        <canvas data-testid="ifc-canvas" className={props.className} data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
         <button type="button" data-testid="draw-newer" data-url={props.newerSourceUrl ?? ''} onClick={() => props.onNewerShown?.()} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
@@ -473,22 +474,51 @@ describe('ModelView — the view menu', () => {
 })
 
 describe('ModelView — the plan', () => {
+  const onPlan = () => waitFor(() => expect([controller.mode, controller.isAwaitingPlan]).toEqual(['plan', false]))
+
   it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
     render(<Harness />)
-    await screen.findByTestId('ifc-canvas')
-
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     expect(controller.storey).toBe('Erdgeschoss')
     expect(controller.section?.atMetres).toBe(1)
     expect(screen.getByRole('radio', { name: 'Floor plan' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('model-storey-cut')).toHaveTextContent('Cut +1')
     expect(screen.getByTestId('model-tool-section')).toBeDisabled()
+  })
+
+  it('never shows the building in 3D on its way to the plan', async () => {
+    const modes = new Set<string>()
+    const seen: string[] = []
+    const watch = () => {
+      const canvas = screen.queryByTestId('ifc-canvas')
+      if (canvas) seen.push(`${controller.mode} ${controller.section ? 'cut' : 'whole'} ${canvas.closest('.opacity-0') ? 'veiled' : 'shown'}`)
+      const pressed = screen.queryAllByRole('radio').find((radio) => radio.getAttribute('aria-checked') === 'true')
+      if (pressed) modes.add(pressed.textContent ?? '')
+    }
+    const changes = new MutationObserver(watch)
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true })
+    render(<Harness />)
+    watch()
+    await onPlan()
+    watch()
+    changes.disconnect()
+    expect([...modes]).toEqual(['Floor plan'])
+    expect(seen[0]).toBe('plan whole veiled')
+    expect(seen.at(-1)).toBe('plan cut shown')
+    expect(seen).not.toContain('plan whole shown')
+  })
+
+  it('says one height for the cut, and what it counts from', async () => {
+    render(<Harness />)
+    await onPlan()
+    const slider = screen.getByRole('slider', { name: /cut/i })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^1[.\d]* m above floor$/))
+    expect(screen.getByTestId('model-storeys')).not.toHaveTextContent(/Cut/)
   })
 
   it('carries the cut to the storey the reader moves to, at the same height above its floor', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
 
     await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
     expect(controller.storey).toBe('Obergeschoss')
@@ -502,7 +532,7 @@ describe('ModelView — the plan', () => {
     shed.summary?.storeys.push({ globalId: null, expressId: 3, name: 'Technik', elevation: null, elementCount: 4 })
     state.models = [shed]
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     expect(screen.getByRole('button', { name: /Technik/ })).toBeDisabled()
 
     await user.click(screen.getByRole('radio', { name: '3D' }))
@@ -515,7 +545,7 @@ describe('ModelView — the plan', () => {
   it('shows the whole house on the first press of 3D, and the storey a reader chose in the plan as that storey', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
 
     await user.click(screen.getByRole('radio', { name: '3D' }))
     expect(controller.storey).toBeNull()
@@ -535,7 +565,7 @@ describe('ModelView — the plan', () => {
   it('keeps the cut in 3D, and goes back to the plan at that height', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     act(() => controller.viewport.setSection({ atMetres: 1.4, flipped: false }))
 
     await user.click(screen.getByRole('radio', { name: '3D' }))

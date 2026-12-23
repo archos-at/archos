@@ -70,8 +70,6 @@ export const files = {
   },
   status: {
     modelRead: 'Model read',
-    modelCopy: 'Current version from Archicad: {time}',
-    modelCopyBy: 'Current version from Archicad: {time}, {name}',
     ready: 'Citable',
     processing: 'Reading',
     uploading: 'Uploading',
@@ -104,6 +102,7 @@ export const files = {
   thumbnail: {
     image: 'Image',
     unavailable: 'Preview unavailable',
+    emptyPage: 'Empty page',
   },
   documentTag: {
     correspondence: 'Correspondence',
@@ -149,6 +148,7 @@ export const files = {
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',
     passageMissing: 'Passage no longer found:',
+    citedMissing: 'The cited passage is no longer in this text.',
     status: 'Status',
     properties: 'Properties',
     summaryMore: 'Show full summary',
@@ -371,6 +371,7 @@ export const files = {
       },
     },
     formats: {
+      page: 'Page',
       pdf: 'PDF',
       word: 'Word document',
       excel: 'Excel spreadsheet',
@@ -560,6 +561,7 @@ export const files = {
     newFolder: 'Create folder',
     uploadInto: 'Upload here …',
     newInside: 'Create folder inside',
+    newPageInside: 'Create page inside',
     open: 'Open',
     move: 'Move to folder',
     items: '{count, plural, one {# item} other {# items}}',
@@ -1251,6 +1253,7 @@ export const files = {
     uploading: 'Uploading…',
     upload: 'Upload',
     uploadFolder: 'Upload folder',
+    createOrUpload: 'Create or upload',
     uploadFiles: 'Choose files',
     mails: 'E-mails',
     importMailArchive: 'Import an Outlook archive …',
@@ -1578,6 +1581,7 @@ export const files = {
     tagLabel: 'Category',
     kindLabel: 'File type',
     kind: {
+      page: 'Page',
       floorplan: 'Floor plan',
       section: 'Section / elevation',
       siteplan: 'Site plan',

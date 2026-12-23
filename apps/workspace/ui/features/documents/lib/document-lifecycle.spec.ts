@@ -48,6 +48,21 @@ describe('showsVersionStateBadge', () => {
       documentBadgeState({ versionState: 'published', versionCount: 1, lifecycle: 'archived' }),
     ).toBe('archived')
   })
+
+  it('says of a page only that it waits for a decision, for it saves and settles by itself', () => {
+    const page = { versionCount: 9, authoredBy: 'user', isPage: true } as const
+    const said = (['draft', 'published', 'in_review', 'changes_requested'] as const).filter((versionState) => showsVersionStateBadge({ ...page, versionState }))
+    expect(said).toEqual(['in_review', 'changes_requested'])
+  })
+})
+
+describe('a version that arrived by itself', () => {
+  it('is never called published, while a decision somebody took on it is said', () => {
+    const subject = { versionCount: 3, arrivesByItself: true }
+    expect(documentBadgeState({ ...subject, versionState: 'published' })).toBeNull()
+    expect(documentBadgeState({ ...subject, versionState: 'in_review' })).toBe('in_review')
+    expect(documentBadgeState({ ...subject, versionState: 'published', lifecycle: 'archived' })).toBe('archived')
+  })
 })
 
 describe('availableReviewOps', () => {

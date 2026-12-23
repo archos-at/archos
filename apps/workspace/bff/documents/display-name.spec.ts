@@ -3,13 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import {
-  MAX_DOCUMENT_NAME_LENGTH,
-  composeDocumentName,
-  documentDisplayName,
-  splitDocumentName,
-  validateDocumentName,
-} from './display-name'
+import { MAX_DOCUMENT_NAME_LENGTH, composeDocumentName, documentDisplayName, documentTitle, readsAsFileName, splitDocumentName, validateDocumentName } from './display-name'
 
 describe('documentDisplayName', () => {
   it('shows the rename when there is one', () => {
@@ -21,6 +15,12 @@ describe('documentDisplayName', () => {
   it('falls back to the file name when there is none', () => {
     expect(documentDisplayName({ filename: 'plan.pdf', displayName: null })).toBe('plan.pdf')
     expect(documentDisplayName({ filename: 'plan.pdf' })).toBe('plan.pdf')
+  })
+
+  it('names the copy of a model after the model, and after a rename as somebody wrote it', () => {
+    const copy = { filename: 'Haus v2.9 2.ifc', modelCopy: { name: 'Haus v2.9' } }
+    expect(documentDisplayName(copy)).toBe('Haus v2.9')
+    expect(documentDisplayName({ ...copy, displayName: 'Einreichung.ifc' })).toBe('Einreichung.ifc')
   })
 
   it('treats a blank rename as no rename', () => {
@@ -91,5 +91,23 @@ describe('composeDocumentName', () => {
 
   it('keeps a model a model', () => {
     expect(composeDocumentName('Haus A – Bestand', 'Haus-A_v3.ifc')).toBe('Haus A – Bestand.ifc')
+  })
+})
+
+describe('documentTitle', () => {
+  it('calls a page what its title says, renamed or not', () => {
+    expect(documentTitle({ filename: 'Dachsanierung 2.5.md' })).toBe('Dachsanierung 2.5')
+    expect(documentTitle({ filename: 'seite.md', displayName: 'Jour fixe.markdown' })).toBe('Jour fixe')
+  })
+
+  it('leaves every other ending, and a name that is only an ending', () => {
+    expect(documentTitle({ filename: 'Grundriss EG.pdf' })).toBe('Grundriss EG.pdf')
+    expect(documentTitle({ filename: '.md' })).toBe('.md')
+  })
+})
+
+describe('readsAsFileName', () => {
+  it.each([['Grundriss EG.pdf', true], ['Haus A.ifc', true], ['Dachsanierung', false], ['Dach 2.5', false], ['Besprechung 4. März', false]])('%s → %s', (title, expected) => {
+    expect(readsAsFileName(title)).toBe(expected)
   })
 })

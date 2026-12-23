@@ -1,4 +1,5 @@
 import 'server-only'
+import { documentTitle } from '@/lib/documents/display-name'
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
@@ -21,7 +22,7 @@ export async function ensureDocumentThread(
     id,
     organizationId: session.organizationId,
     createdBy: session.userId,
-    title: (title?.trim() || doc.displayName?.trim() || doc.filename).slice(0, MAX_TITLE),
+    title: (title?.trim() || documentTitle(doc)).slice(0, MAX_TITLE),
     projectId: doc.projectId ?? null,
     subjectResourceType: 'document',
     subjectResourceId: doc.id,

@@ -16,6 +16,7 @@ import { bim } from './bim'
 import { cad } from './cad'
 import { knowledge } from './knowledge'
 import { research } from './research'
+import { pages } from './pages'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
@@ -83,6 +84,7 @@ export const de: Dictionary = {
   cad,
   knowledge,
   research,
+  pages,
   skills,
   jobs,
   tasks,

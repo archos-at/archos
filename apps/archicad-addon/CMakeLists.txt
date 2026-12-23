@@ -46,6 +46,7 @@ FetchContent_MakeAvailable (rapidjson)
 add_library (core STATIC
     core/connector_messages.cpp
     core/connector_session.cpp
+    core/greeting.cpp
     core/json_object.cpp
     core/line_reader.cpp
     core/page_watch.cpp

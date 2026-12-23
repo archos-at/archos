@@ -1,3 +1,4 @@
+use super::page_words::page_words;
 use super::{Rows, blank, table_pages};
 use crate::read::understanding::transcribe;
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
@@ -50,6 +51,7 @@ pub(crate) fn text_pages(name: &str, bytes: &[u8]) -> Vec<Page> {
     let ending = super::ending(name);
     match ending.as_str() {
         "csv" | "tsv" => table_pages(None, &table_rows(&text, ending == "tsv"), &mut 1),
+        "md" | "markdown" => prose_pages(&page_words(&text)),
         _ => prose_pages(&text),
     }
 }
@@ -70,6 +72,22 @@ mod tests {
         assert!(texts.iter().take(3).all(|text| text.chars().count() <= PAGE_CHARS));
         assert_eq!(texts.last().map(String::as_str), Some("Anhang"));
         assert_eq!(texts, text_pages("bericht.md", text.as_bytes()).iter().map(Page::text).collect::<Vec<_>>(), "the same bytes make the same pages");
+    }
+
+    #[test]
+    fn a_markdown_page_is_read_without_the_signs_of_its_directives_and_a_plain_text_file_as_written() {
+        let written = ":::callout{tone=\"tip\"}\n**Frist** am 3. Mai\n:::\n\n::page[Protokoll]{href=\"/app/files/1\"}";
+        let read = |name: &str| text_pages(name, written.as_bytes()).iter().map(Page::text).collect::<Vec<_>>();
+        assert_eq!(read("Seite.md"), ["**Frist** am 3. Mai\n\nProtokoll"]);
+        assert_eq!(read("Seite.MARKDOWN"), read("Seite.md"));
+        assert!(read("seite.txt").concat().contains(":::callout{tone=\"tip\"}"));
+    }
+
+    #[test]
+    fn markdown_without_directives_is_cut_as_it_always_was() {
+        let ordinary =
+            format!("# Titel\n\n| A | B |\n| --- | --- |\n| 1 | [x](https://example.org) |\n\n```\n::contents\n```\n\n:::\n\n{}", "Wort 1:100 ".repeat(700));
+        assert_eq!(format!("{:?}", text_pages("a.md", ordinary.as_bytes())), format!("{:?}", prose_pages(&ordinary)));
     }
 
     #[test]

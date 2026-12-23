@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   citationNumbers,
   citedLoci,
@@ -100,26 +101,27 @@ const TRACE_READING = /^([a-z][a-z_-]*)(?:\s*·\s*(.*))?$/
 const TRACE_PAGE = /^p\.\s*(\d+)$/
 const IDENTIFIER = /^[A-Za-z][A-Za-z_]*$/
 
-const readingPlace = (t: Translator, rest: string): string => {
+const readingPlace = (t: Translator, rest: string, printed: boolean): string => {
   const page = TRACE_PAGE.exec(rest)
-  if (page) return t('thinking.node.basis.page', { page: Number(page[1]) })
+  if (page) return !printed ? '' : t('thinking.node.basis.page', { page: Number(page[1]) })
   return IDENTIFIER.test(rest) ? '' : rest
 }
 
-export const locusLabel = (t: Translator, detail: string): string => {
+export const locusLabel = (t: Translator, detail: string, fileName?: string): string => {
   const text = detail.trim()
+  const printed = !isTextFileName(fileName)
   const match = TRACE_LOCUS.exec(text)
   if (match) {
     const [, clause, page] = match
     const address = clause ? addressOf(clause) : undefined
     const where = address ? addressLabel(t, address) : ''
-    return [where, t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
+    return [where, printed && t('thinking.node.basis.page', { page: Number(page) })].filter(Boolean).join(' · ')
   }
   const reading = TRACE_READING.exec(text)
   if (!reading) return text
   const [, operation, rest = ''] = reading
   const what = isReadingOperation(operation) ? t(`thinking.node.basis.reading.${operation}`) : ''
-  return [what, readingPlace(t, rest.trim())].filter(Boolean).join(' · ')
+  return [what, readingPlace(t, rest.trim(), printed)].filter(Boolean).join(' · ')
 }
 
 export const documentLocation = (t: Translator, doc: CitedDocument): string | undefined => {

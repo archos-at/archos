@@ -104,6 +104,22 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.getByText(/Verlangt es ein Kennwort, das Sie nicht haben, hilft Ihre IT/)).toBeTruthy()
   })
 
+  it('tells the first step in the order in which it happens: the blue window, “Installieren”, then the question of the system', async () => {
+    page('browser-new')
+    fireEvent.click(await download())
+    const [first] = within(screen.getByTestId('cad-installer')).getAllByRole('listitem')
+    expect(first.textContent).toMatch(/Jetzt diese Datei öffnen.*blaues Fenster.*Trotzdem ausführen.*Danach „Installieren“ wählen.*Änderungen vornehmen darf: „Ja“/)
+  })
+
+  it.each(['browser-new', 'browser-admin'] satisfies SceneName[])('leads to the switch of the own models, and says who is asked: %s', async (name) => {
+    page(name)
+    await download()
+    expect(within(screen.getByTestId('cad-setup-copies')).getByRole('link', { name: 'in Ihrem Profil' }).getAttribute('href')).toBe('/app/profile#cad-connection')
+    const providers = screen.getByTestId('cad-setup-providers')
+    expect(providers.textContent).toContain('auch außerhalb der EU')
+    expect(within(providers).getByRole('link', { name: 'Alle Dienstleister' }).getAttribute('href')).toBe('/legal/subprocessors')
+  })
+
   it('answers the press: where the file is, what it looks like, and that the first step is now', async () => {
     page('browser-new')
     const link = await download()

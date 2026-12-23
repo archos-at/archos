@@ -3,6 +3,7 @@
 import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
+import { useAskedModelStart } from '@/features/cards/hooks/use-asked-model-start'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
@@ -13,6 +14,7 @@ import { conversationMatchesProject } from '@/features/chat/lib/project-scope'
 import { linkedSession } from '@/features/chat/stores/server-sides'
 import { newChatDropsFilePreview } from '@/features/documents/lib/ask-arrival'
 import { fileItemFromStatus } from '@/features/documents/lib/document-question'
+import { documentDisplayName } from '@/lib/documents/display-name'
 import { isUuid } from '@/lib/ids'
 import { dropUrlParams } from '@/shared/utils/drop-url-params'
 import { settleAddress } from '@/shared/utils/settle-address'
@@ -218,7 +220,7 @@ const ProjectChatContent = ({
         if (subject?.resourceId === item.id && !subject.filename) {
           useChatStore.getState().setComposerSubject({
             ...subject,
-            title: subject.title || item.filename,
+            title: subject.title || documentDisplayName(item),
             filename: item.filename,
             shelf: subject.shelf ?? 'project',
           })
@@ -239,8 +241,10 @@ const ProjectChatContent = ({
     if (startsEmptyWithoutStanding) router.refresh()
   }, [startsEmptyWithoutStanding, router])
 
+  const askedModelStart = useAskedModelStart(projectId, composerSubject?.resourceId ?? null)
+
   return (
-    <ChatArrivalProvider value={arrival ?? NO_ARRIVAL}>
+    <ChatArrivalProvider value={{ ...arrival, standing: askedModelStart ?? arrival?.standing }}>
       <MainLayout
         isAuthenticated={isAuthenticated}
         onSignIn={() => void signIn()}
@@ -250,8 +254,6 @@ const ProjectChatContent = ({
     </ChatArrivalProvider>
   )
 }
-
-const NO_ARRIVAL: ChatArrival = {}
 
 export const ProjectChatClient = (props: ProjectChatClientProps): ReactNode => {
   return (

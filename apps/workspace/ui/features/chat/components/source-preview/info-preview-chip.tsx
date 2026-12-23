@@ -6,6 +6,7 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
+import { passageInWords } from '@/lib/documents/passage-in-words'
 import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
@@ -116,7 +117,7 @@ export const InfoPreviewChip: FC<{
           </div>
         )}
         {target.snippet && (
-          <CitedPassageBox snippet={target.snippet} signal={signal} reading={citation?.locus?.reading} />
+          <CitedPassageBox snippet={passageInWords(citation?.document.fileName, target.snippet)} signal={signal} reading={citation?.locus?.reading} />
         )}
         {/* Why there is no viewer, before the control that works around it. */}
         {onDownload && (

@@ -4,9 +4,9 @@ import {
   isInlinePreviewable,
   isPagePicture,
   isRenditionSource,
+  isTextFile,
   mediaTypeOf,
   storedContentType,
-  TEXT_PREVIEW_CONTENT_TYPES,
 } from './preview-types'
 
 type StoredFile = { contentType?: string | null; filename?: string | null }
@@ -14,8 +14,6 @@ type StoredFile = { contentType?: string | null; filename?: string | null }
 export type FileSurface =
   | { kind: 'pages'; converted: boolean; picture: boolean }
   | { kind: 'model' | 'text' | 'web' | 'picture' | 'none' }
-
-const TEXT_TYPES = new Set<string>(TEXT_PREVIEW_CONTENT_TYPES)
 
 const typeOf = (file: StoredFile): string =>
   mediaTypeOf(storedContentType({ name: file.filename ?? '', type: file.contentType ?? '' }))
@@ -27,7 +25,7 @@ export function surfaceOf(file: StoredFile): FileSurface {
   if (isIfcFilename(file.filename ?? '')) return { kind: 'model' }
   if (isRenditionSource(file)) return { kind: 'pages', converted: true, picture: false }
   if (isHtmlViewSource(file)) return { kind: 'web' }
-  if (TEXT_TYPES.has(typeOf(file))) return { kind: 'text' }
+  if (isTextFile(file)) return { kind: 'text' }
   if (isPdf(file)) return { kind: 'pages', converted: false, picture: false }
   if (isPagePicture(typeOf(file))) return { kind: 'pages', converted: false, picture: true }
   if (isInlinePreviewable(typeOf(file))) return { kind: 'picture' }

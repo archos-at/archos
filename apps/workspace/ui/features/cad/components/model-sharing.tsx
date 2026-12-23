@@ -1,15 +1,15 @@
 'use client'
 
 import { useEffect, useState, type JSX, type ReactNode } from 'react'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadModelView } from '@/lib/cad/wire'
-import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCadClient } from '../hooks/client-context'
+import { useCopyStand } from '../hooks/use-copy-stand'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 
 /** Said before a model is linked. Only an office known to have switched it off is spared the sentence. */
@@ -30,19 +30,10 @@ export function SharingSentence({ className }: { className?: string }): JSX.Elem
   )
 }
 
-export function useCopySaid(): (newest: { at: string; by: string | null }) => string {
-  const t = useTranslations(cadCopy)
-  const { locale } = useLocale()
-  return ({ at, by }) => {
-    const time = formatMoment(at, locale)
-    return by ? t('sharing.copiedBy', { time, name: by }) : t('sharing.copied', { time })
-  }
-}
-
 /** The project holds models already: is this one of them under another name, or one more? */
 export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const said = useCopySaid()
+  const standOf = useCopyStand()
   if (!link.question) return null
   return (
     <div className="flex w-full flex-col gap-2" role="group" aria-label={t('sharing.sameTitle')} data-testid="cad-same-model">
@@ -53,7 +44,7 @@ export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | nu
           <li key={model.id}>
             <Choice link={link} mark={model.id} onPress={() => link.answer(model.id)}>
               <span className="min-w-0 [overflow-wrap:anywhere]">{t('sharing.same', { model: model.name })}</span>
-              {model.newest && <span className="text-meta text-muted-foreground">{said(model.newest)}</span>}
+              {model.newest && <span className="text-meta text-muted-foreground">{standOf({ ...model, ...model.newest }).version}</span>}
             </Choice>
           </li>
         ))}

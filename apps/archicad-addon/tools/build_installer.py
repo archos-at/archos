@@ -10,7 +10,7 @@ IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 PROJECT = FOLDER / "installer" / "windows" / "Setup.csproj"
 
 
-def facts(pins: dict, archicads: list[str], marks: list[str]) -> str:
+def facts(pins: dict, archicads: list[str], marks: list[str], registered: bool) -> str:
     name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
     texts = {
         "ProductName": name,
@@ -24,9 +24,11 @@ def facts(pins: dict, archicads: list[str], marks: list[str]) -> str:
         "LastArchicad": int(archicads[-1]),
         "TapirMajor": int(pins["tapir"]["version"].split(".")[0]),
     }
+    switches = {"OnlyInDemoMode": not registered}
     german = ", ".join(json.dumps(one) for one in pins["germanEditions"])
     lines = [f"public const string {key} = {json.dumps(value)};" for key, value in texts.items()]
     lines += [f"public const int {key} = {value};" for key, value in numbers.items()]
+    lines += [f"public static readonly bool {key} = {str(value).lower()};" for key, value in switches.items()]
     lines.append(f"public static readonly string[] GermanEditions = {{ {german} }};")
     described = {"Title": texts["Title"], "Product": texts["Title"], "Company": name}
     attributes = [
@@ -98,7 +100,7 @@ def main() -> None:
     stage = (args.out / "stage").resolve()
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    (stage / "Facts.g.cs").write_text(facts(pins, archicads, marks), encoding="utf-8")
+    (stage / "Facts.g.cs").write_text(facts(pins, archicads, marks, args.registered), encoding="utf-8")
 
     remover = compile_program(stage, pins["version"], "remover")
     sign(signing, remover)

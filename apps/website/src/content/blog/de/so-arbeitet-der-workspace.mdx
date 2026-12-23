@@ -17,21 +17,20 @@ Eine typische ARCHOS-Frage sieht harmlos aus. „Welche Fluchtwegbreiten gelten 
 Das erreicht kein Prompt. Das erreicht eine Pipeline mit sechs Schichten, und dieser Beitrag geht alle sechs durch, samt der Teile, die beim ersten Versuch nicht funktioniert haben.
 
 <IsoStackFigure
-  kicker="ABB. 01"
-  title="DIE ANTWORT-PIPELINE"
+  title="Der Weg zur Antwort"
   alt="Explosionszeichnung mit sechs Schichten: Quellen, Aufbereitung, Index, Suche, Prüfung, Antwort"
   caption="Jede ARCHOS-Antwort fällt durch diesen Stapel. Jede Schicht verlässt sich nur auf das, was die Schicht darüber schon bereinigt hat."
   layers={[
-    { label: 'QUELLEN', sublabel: 'BAURECHT · BÜRO · PROJEKT · WEB', glyph: 'tiles' },
-    { label: 'AUFBEREITUNG', sublabel: 'TEXT, TABELLEN, ZEICHNUNGEN', glyph: 'funnel' },
-    { label: 'INDEX', sublabel: 'VEKTOREN + VOLLTEXT, EIN SPEICHER', glyph: 'disc', accent: true },
-    { label: 'SUCHE', sublabel: 'ZWEI KANÄLE, PARALLEL', glyph: 'lines' },
-    { label: 'PRÜFUNG', sublabel: 'ZITATE GEGEN DEN QUELLTEXT', glyph: 'check' },
-    { label: 'ANTWORT', sublabel: 'BELEGT BIS AUF DIE SEITE', glyph: 'doc' },
+    { label: 'Quellen', sublabel: 'Baurecht, Büro, Projekt, Web', glyph: 'tiles' },
+    { label: 'Aufbereitung', sublabel: 'Text, Tabellen, Zeichnungen', glyph: 'funnel' },
+    { label: 'Index', sublabel: 'Vektoren und Volltext in einem Speicher', glyph: 'disc', accent: true },
+    { label: 'Suche', sublabel: 'Zwei Kanäle, parallel', glyph: 'lines' },
+    { label: 'Prüfung', sublabel: 'Zitate gegen den Quelltext', glyph: 'check' },
+    { label: 'Antwort', sublabel: 'Belegt bis auf die Seite', glyph: 'doc' },
   ]}
   satellites={[
-    { layer: 5, side: 'left', label: 'PROJEKTGEDÄCHTNIS', sub: 'NOTIZEN, PRO FRAGE ABGERUFEN' },
-    { layer: 5, side: 'right', label: 'LEKTIONEN', sub: 'AUS MELDUNGEN, PLATTFORMWEIT' },
+    { layer: 5, label: 'Projektgedächtnis', sub: 'Notizen, pro Frage abgerufen' },
+    { layer: 5, label: 'Lektionen', sub: 'Aus Meldungen, plattformweit' },
   ]}
 />
 
@@ -48,17 +47,16 @@ Zwei strukturelle Tatsachen ordnen, was ARCHOS aufnimmt. Die erste ist, was eine
 Die zweite Tatsache ist die wichtigere, und sie ist eine Hierarchie: wo eine Quelle *wohnt*. Wissen liegt auf vier ineinander geschachtelten Ebenen. Ganz außen das Baurecht, das alle teilen. Darin das Archiv Ihres Büros, das kein anderes Büro sehen kann. Darin jedes Projekt mit seinen Dokumenten, sichtbar für seine Mitglieder. Ganz innen das einzelne Gespräch mit dem, was Sie ihm gerade angehängt haben.
 
 <ScopeFigure
-  kicker="ABB. 02"
-  title="VIER EBENEN, GESCHACHTELT"
+  title="Vier Ebenen, ineinander"
   alt="Vier ineinander geschachtelte Rahmen: Plattform mit geteiltem Baurecht, Büro-Archiv, Projektdokumente, Gespräch. Ein Pfeil zeigt, wie eine Frage von innen nach außen sucht."
   caption="Eine Frage sucht von dort nach außen, wo sie gestellt wird: ihr Gespräch, ihr Projekt, ihr Büro, das geteilte Baurecht. Nie von außen nach innen, und nie seitwärts in ein anderes Büro."
   levels={[
-    { label: 'PLATTFORM', holds: 'BAURECHT, GETEILTE LEKTIONEN', visible: 'ALLE' },
-    { label: 'BÜRO', holds: 'IHR ARCHIV, IHRE STANDARDS', visible: 'IHR BÜRO' },
-    { label: 'PROJEKT', holds: 'RAUMPROGRAMME, BESCHEIDE, ZEICHNUNGEN', visible: 'PROJEKTMITGLIEDER' },
-    { label: 'GESPRÄCH', holds: 'WAS SIE GERADE ANHÄNGEN', visible: 'DIESER CHAT' },
+    { label: 'Plattform', holds: 'Baurecht, geteilte Lektionen', visible: 'Alle' },
+    { label: 'Büro', holds: 'Ihr Archiv, Ihre Standards', visible: 'Ihr Büro' },
+    { label: 'Projekt', holds: 'Raumprogramme, Bescheide, Zeichnungen', visible: 'Projektmitglieder' },
+    { label: 'Gespräch', holds: 'Was Sie gerade anhängen', visible: 'Dieser Chat' },
   ]}
-  search="EINE FRAGE SUCHT NACH AUSSEN"
+  search="Eine Frage sucht nach außen"
 />
 
 Die Schachtelung macht die Antwort in beide Richtungen vertrauenswürdig. Nach außen heißt sie: Eine Frage erreicht alles, was für sie zählt, auf einmal, von der Skizze, die Sie vor einer Minute angehängt haben, bis zur OIB-Richtlinie, die alle teilen. Nach innen heißt sie: Die Grenze hält. Das Wissen Ihres Büros verbessert die Antworten Ihres Büros und niemandes sonst.
@@ -82,21 +80,20 @@ Unsere erste Suche war reine Embedding-Suche. Eine Woche lang war sie beeindruck
 Dann kamen die Fehlerfälle. Wenn eine Planerin „OIB-Richtlinie 4, Punkt 2.1.1“ eintippt, hat semantische Ähnlichkeit nicht zu entscheiden, was zurückkommt. Diese Frage hat genau ein richtiges Dokument, und der exakte Treffer auf die Fundstelle ist der stärkste Beleg, den es gibt. Die Suchschicht schickt deshalb jede Anfrage durch zwei Kanäle zugleich, einen semantischen für Umschreibungen und einen wörtlichen für Normverweise, Punktnummern und definierte Begriffe, und führt die Kandidaten zusammen.
 
 <HybridFigure
-  kicker="ABB. 03"
-  title="ZWEI KANÄLE, EINE KANDIDATENLISTE"
+  title="Zwei Kanäle, eine Kandidatenliste"
   alt="Eine Frage verzweigt in einen semantischen und einen wörtlichen Kanal, zusammengeführt in eine Kandidatenliste mit Deckel pro Dokument"
   caption="Jeder Kanal deckt den blinden Fleck des anderen: Embeddings finden Umschreibungen, exakte Suche findet Punktnummern. Der Deckel verhindert, dass eine Richtlinie mit 200 Seiten den zweiseitigen Erlass verdrängt."
   labels={{
-    query: 'FRAGE',
-    querySub: '„FLUCHTWEGBREITE, KINDERGARTEN?“',
-    semantic: 'SEMANTISCHER KANAL',
-    semanticSub: 'FINDET UMSCHREIBUNGEN',
-    lexical: 'WÖRTLICHER KANAL',
-    lexicalSub: 'FINDET „OIB-4 PUNKT 2.1.1“',
-    merge: 'KANDIDATEN VEREINT',
-    mergeSub: 'BEIDE KANÄLE ZÄHLEN',
-    cap: 'DECKEL PRO DOKUMENT',
-    capSub: 'KEIN PDF VERDRÄNGT DEN REST',
+    query: 'Frage',
+    querySub: '„Fluchtwegbreite, Kindergarten?“',
+    semantic: 'Semantischer Kanal',
+    semanticSub: 'Findet Umschreibungen',
+    lexical: 'Wörtlicher Kanal',
+    lexicalSub: 'Findet „OIB-4 Punkt 2.1.1“',
+    merge: 'Kandidaten vereint',
+    mergeSub: 'Beide Kanäle zählen',
+    cap: 'Deckel pro Dokument',
+    capSub: 'Kein PDF verdrängt den Rest',
   }}
 />
 

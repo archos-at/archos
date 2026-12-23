@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { MODEL_ROUTES } from './model-routes'
 import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
@@ -41,6 +42,7 @@ export const MERGED_ROUTES = {
   },
   'document-read': {
     text: 'document-text-get',
+    page: 'wiki-read',
     visual: 'document-visual-details-get',
     model: 'document-model-get',
     rooms: 'document-rooms-list',
@@ -59,6 +61,7 @@ export const MERGED_ROUTES = {
   },
   'document-upload': {
     file: 'document-upload',
+    page: 'wiki-add',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
     draft: 'document-version-file-replace',
@@ -101,6 +104,7 @@ export const MERGED_ROUTES = {
     fork: 'document-version-fork',
     restore: 'document-version-restore',
     edit: 'document-version-content-replace',
+    'edit-page': 'wiki-edit',
     submit: 'document-version-submit',
     withdraw: 'document-version-withdraw',
     publish: 'document-version-publish',
@@ -187,27 +191,7 @@ export const MERGED_ROUTES = {
     'meeting-record': 'review-meeting-record',
     'minutes-save': 'review-minutes-save',
   },
-  'bim-check-get': {
-    list: 'bim-check-list',
-    export: 'bim-checks-export',
-  },
-  'bim-check-change': {
-    confirm: 'bim-check-confirm',
-    withdraw: 'bim-check-withdraw',
-  },
-  'cad-change': {
-    preview: 'cad-change-preview',
-    apply: 'cad-change-apply',
-    revert: 'cad-change-revert',
-    withdraw: 'cad-change-withdraw',
-    check: 'cad-check',
-    show: 'cad-show',
-    publish: 'cad-publish',
-    link: 'cad-link',
-    unlink: 'cad-unlink',
-    sharing: 'cad-sharing',
-    'copies-delete': 'cad-copies-delete',
-  },
+  ...MODEL_ROUTES,
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',

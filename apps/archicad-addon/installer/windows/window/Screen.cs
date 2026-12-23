@@ -33,7 +33,7 @@ namespace PanelSetup
         public static Screen Looking(Texts texts) => new Screen(texts.Looking, "", track: Track.Running);
 
         public static Screen Ready(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>
-            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : texts.FoundBody, texts.Install);
+            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? texts.FoundDemoBody : texts.FoundBody, texts.Install);
 
         public static Screen Update(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>
             new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : texts.UpdateBody, texts.Update);
@@ -54,7 +54,8 @@ namespace PanelSetup
 
         public static Screen TooNew(Texts texts, int version) => new Screen(string.Format(texts.TooNew, "Archicad " + version), texts.TooNewBody, texts.OpenWorkspace);
 
-        public static Screen Done(Texts texts, int archicad) => new Screen(texts.Done, texts.DoneBody, OpenButton(texts, archicad), light: 1);
+        public static Screen Done(Texts texts, int archicad) => new Screen(texts.Done, Facts.OnlyInDemoMode ? texts.DoneDemoBody : texts.DoneBody, OpenButton(texts, archicad), light: 1);
+        public static Screen Starting(Texts texts, int archicad) => new Screen(string.Format(texts.Starting, "Archicad " + archicad), texts.StartingBody, track: Track.Running, light: 1);
         public static Screen AskRemove(Texts texts) => new Screen(texts.AskRemove, texts.AskRemoveBody, texts.Remove);
         public static Screen Removed(Texts texts) => new Screen(texts.Removed, texts.RemovedBody, texts.Close, light: 0.25);
 
@@ -80,7 +81,7 @@ namespace PanelSetup
             }
         }
 
-        private static string OpenButton(Texts texts, int archicad) => string.Format(texts.OpenArchicad, "Archicad " + archicad);
+        private static string OpenButton(Texts texts, int archicad) => string.Format(Facts.OnlyInDemoMode ? texts.OpenArchicadDemo : texts.OpenArchicad, "Archicad " + archicad);
 
         private static string Name(Texts texts, IReadOnlyList<Archicad> archicads)
         {

@@ -5,10 +5,11 @@ export type ChartLocale = 'de' | 'en';
 
 export const PLOT_HEIGHT = 240;
 export const PLOT_WIDTH = 1000;
-export const BAR_CAP = 36;
-const LINE_INSET = 24;
 const LABEL_CLEARANCE = 20;
-const MAX_MAJOR_LABELS = 6;
+const LABEL_ROOM = { wide: 480, narrow: 220 };
+const CHARACTER = 7.5;
+const LABEL_GAP = 16;
+const LONGEST_NAME_AT_THE_END = 18;
 
 export interface Tick {
   value: number;
@@ -18,46 +19,61 @@ export interface Tick {
 }
 
 export interface Bar {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+  from: number;
+  span: number;
   slot: number;
   title: string;
 }
 
-export interface Placed {
-  left: number;
-  top: number;
+export interface Track {
+  bars: Bar[];
+  value: { text: string; at: number; below: boolean };
 }
 
-export interface ValueLabel extends Placed {
+export interface Band {
+  label: string;
+  tracks: Track[];
+}
+
+export interface BarModel {
+  form: 'bar';
+  bands: Band[];
+  zero: number;
+  startChars: number;
+  endChars: number;
+}
+
+export interface LineEnd {
+  top: number;
   text: string;
-  below: boolean;
-  align: 'center' | 'after';
+  name: string;
 }
 
 export interface AxisLabel {
   left: number;
   text: string;
-  minor: boolean;
+  /** Where the label has no room: on a phone only, or anywhere. */
+  hidden?: 'narrow' | 'always';
 }
 
-export interface ChartModel {
-  form: ChartBlock['form'];
-  stacked: boolean;
+export interface LineModel {
+  form: 'line';
   ticks: Tick[];
-  bars: Bar[];
   lines: { slot: number; path: string }[];
-  dots: (Placed & { slot: number })[];
-  values: ValueLabel[];
+  dots: { left: number; top: number; slot: number }[];
+  hits: { x: number; width: number; title: string }[];
+  ends: LineEnd[];
+  named: boolean;
   xLabels: AxisLabel[];
-  legend: { name: string; slot: number }[];
-  table: { head: string[]; rows: { label: string; cells: string[] }[] };
-  dense: boolean;
   tickChars: number;
   endChars: number;
+  namedChars: number;
 }
+
+export type ChartModel = (BarModel | LineModel) & {
+  legend: { name: string; slot: number }[];
+  table: { head: string[]; rows: { label: string; cells: string[] }[] };
+};
 
 const NUMBER_LOCALE: Record<ChartLocale, string> = { de: 'de-AT', en: 'en-GB' };
 
@@ -96,100 +112,131 @@ export function valueScale(lo: number, hi: number, zero: boolean, count = 4) {
 const round = (n: number) => Math.round(n * 100) / 100;
 const percent = (units: number) => round((units / PLOT_WIDTH) * 100);
 
-export function minorLabels(n: number): boolean[] {
-  if (n <= MAX_MAJOR_LABELS + 2) return Array(n).fill(false);
-  const k = Math.ceil(n / MAX_MAJOR_LABELS);
-  return Array.from({ length: n }, (_, i) => (n - 1 - i) % k !== 0);
+export function shownLabels(labels: string[], room: number): boolean[] {
+  const last = labels.length - 1;
+  const width = longest(labels) * CHARACTER + LABEL_GAP;
+  // The label at the right edge ends there, so it needs half a label more than the others.
+  const every = Math.ceil((width * 1.5 * last) / room);
+  return labels.map((_, i) => (last - i) % every === 0);
 }
 
-function withoutCollisions<T extends Placed>(labels: T[]): T[] {
-  const kept: T[] = [];
-  for (const label of labels) {
-    if (kept.every((k) => Math.abs(k.top - label.top) >= LABEL_CLEARANCE)) kept.push(label);
+function withoutCollisions(ends: LineEnd[]): LineEnd[] {
+  const kept: LineEnd[] = [];
+  for (const end of ends) {
+    if (kept.every((k) => Math.abs(k.top - end.top) >= LABEL_CLEARANCE)) kept.push(end);
   }
   return kept;
 }
 
+const longest = (texts: string[]) => Math.max(0, ...texts.map((text) => text.length));
+
+function barModel({ labels, series, stacking }: ChartBlock, fmt: (v: number) => string): BarModel {
+  const stacked = stacking === 'stacked' && series.length > 1;
+  const totals = labels.map((_, i) => series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0));
+  const drawn = stacked ? totals : series.flatMap((s) => s.values).filter((v): v is number => v !== null);
+  const [min, max] = [Math.min(0, ...drawn), Math.max(0, ...drawn)];
+  const at = (v: number) => round(((v - min) / (max - min || 1)) * 100);
+  const bar = (label: string, slot: number, from: number, to: number): Bar => ({
+    from: at(Math.min(from, to)),
+    span: round(at(Math.max(from, to)) - at(Math.min(from, to))),
+    slot,
+    title: `${series.length > 1 ? `${label}, ${series[slot - 1].name}` : label}: ${fmt(to - from)}`,
+  });
+  const end = (v: number) => ({ text: fmt(v), at: at(v), below: v < 0 });
+
+  const bands = labels.map((label, i): Band => {
+    if (!stacked) {
+      return {
+        label,
+        tracks: series.flatMap(({ values }, s) => {
+          const v = values[i];
+          return v === null ? [] : [{ bars: v === 0 ? [] : [bar(label, s + 1, 0, v)], value: end(v) }];
+        }),
+      };
+    }
+    let floor = 0;
+    const bars = series.flatMap(({ values }, s) => {
+      const v = values[i];
+      if (!v) return [];
+      floor += v;
+      return [bar(label, s + 1, floor - v, floor)];
+    });
+    return { label, tracks: [{ bars, value: end(totals[i]) }] };
+  });
+  const ends = bands.flatMap(({ tracks }) => tracks.map(({ value }) => value));
+  return {
+    form: 'bar',
+    bands,
+    zero: at(0),
+    startChars: longest(ends.filter(({ below }) => below).map(({ text }) => text)),
+    endChars: longest(ends.filter(({ below }) => !below).map(({ text }) => text)),
+  };
+}
+
+function lineModel({ labels, series, unit, axisLabel, startAtZero }: ChartBlock, fmt: (v: number) => string, locale: ChartLocale): LineModel {
+  const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
+  const scale = valueScale(Math.min(...all), Math.max(...all), startAtZero !== false);
+  const ticks = scale.values.map((value, i): Tick => {
+    const label = formatValue(value, scale.decimals, i === scale.values.length - 1 && !axisLabel ? unit : undefined, locale);
+    return { value, top: round(scale.toTop(value)), label, zero: value === 0 };
+  });
+
+  const step = PLOT_WIDTH / (labels.length - 1);
+  const lastOf = (values: (number | null)[]) => values.findLastIndex((v) => v !== null);
+  const lines = series.map(({ values }, s) => {
+    let path = '';
+    let pen = false;
+    values.forEach((v, i) => {
+      if (v === null) return void (pen = false);
+      path += `${pen ? 'L' : 'M'}${round(i * step)} ${round(scale.toTop(v))}`;
+      pen = true;
+    });
+    return { slot: s + 1, path };
+  });
+  const everyPoint = labels.length <= 8;
+  const dots = series.flatMap(({ values }, s) =>
+    values.flatMap((v, i) => (v !== null && (everyPoint || i === lastOf(values)) ? [{ left: percent(i * step), top: round(scale.toTop(v)), slot: s + 1 }] : [])),
+  );
+  const hits = labels.map((label, i) => {
+    const values = series.flatMap(({ name, values }) => (values[i] === null ? [] : [series.length > 1 ? `${name} ${fmt(values[i] as number)}` : fmt(values[i] as number)]));
+    const x = Math.max(0, (i - 0.5) * step);
+    return { x: round(x), width: round(Math.min(PLOT_WIDTH, (i + 0.5) * step) - x), title: `${label}: ${values.join(', ') || '–'}` };
+  });
+
+  const wanted = series.map(({ name, values }): LineEnd => {
+    const last = values[lastOf(values)] as number;
+    return { top: round(scale.toTop(last)), text: fmt(last), name };
+  });
+  const reachTheEdge = series.every(({ values }) => lastOf(values) === labels.length - 1);
+  const ends = reachTheEdge ? withoutCollisions(wanted) : [];
+  const wide = shownLabels(labels, LABEL_ROOM.wide);
+  const narrow = shownLabels(labels, LABEL_ROOM.narrow);
+  return {
+    form: 'line',
+    ticks,
+    lines,
+    dots,
+    hits,
+    ends,
+    named: series.length > 1 && ends.length === series.length && longest(series.map(({ name }) => name)) <= LONGEST_NAME_AT_THE_END,
+    xLabels: labels.map((text, i) => ({ left: percent(i * step), text, hidden: wide[i] ? (narrow[i] ? undefined : 'narrow') : 'always' })),
+    tickChars: longest(ticks.map(({ label }) => label)),
+    endChars: longest(ends.map(({ text }) => text)),
+    namedChars: longest(ends.map(({ name, text }) => `${name} ${text}`)),
+  };
+}
+
 export function chartModel(chart: ChartBlock, locale: ChartLocale): ChartModel {
   const { labels, series, unit } = chart;
-  const stacked = chart.form === 'bar' && chart.stacking === 'stacked' && series.length > 1;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   const decimals = chart.decimals ?? Math.min(2, Math.max(0, ...all.map(decimalsIn)));
-  const totals = labels.map((_, i) => series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0));
-  const [lo, hi] = stacked ? [0, Math.max(...totals)] : [Math.min(...all), Math.max(...all)];
-  const scale = valueScale(lo, hi, chart.form === 'bar' || chart.startAtZero !== false);
   const fmt = (v: number) => formatValue(v, decimals, unit, locale);
-
-  const tickLabels = scale.values.map((v, i) => {
-    const text = formatNumber(v, scale.decimals, locale).replace('-', '−');
-    return i === scale.values.length - 1 && unit && !chart.axisLabel ? formatValue(v, scale.decimals, unit, locale) : text;
-  });
-  const axis: Tick[] = scale.values.map((value, i) => ({ value, top: round(scale.toTop(value)), label: tickLabels[i], zero: value === 0 }));
-  const base = { form: chart.form, stacked, ticks: axis, tickChars: Math.max(...tickLabels.map((t) => t.length)), endChars: 0 };
-  const legend = series.length > 1 ? series.map((s, i) => ({ name: s.name, slot: i + 1 })) : [];
-  const table = {
-    head: series.map((s) => s.name),
-    rows: labels.map((label, i) => ({ label, cells: series.map((s) => (s.values[i] === null ? '–' : fmt(s.values[i] as number))) })),
+  const shared = {
+    legend: series.length > 1 ? series.map(({ name }, i) => ({ name, slot: i + 1 })) : [],
+    table: {
+      head: series.map(({ name }) => name),
+      rows: labels.map((label, i) => ({ label, cells: series.map(({ values }) => (values[i] === null ? '–' : fmt(values[i] as number))) })),
+    },
   };
-  const minor = minorLabels(labels.length);
-
-  if (chart.form === 'line') {
-    const step = (PLOT_WIDTH - 2 * LINE_INSET) / (labels.length - 1);
-    const xOf = (i: number) => LINE_INSET + i * step;
-    const lines = series.map((s, si) => {
-      let path = '';
-      let pen = false;
-      s.values.forEach((v, i) => {
-        if (v === null) return void (pen = false);
-        path += `${pen ? 'L' : 'M'}${round(xOf(i))} ${round(scale.toTop(v))}`;
-        pen = true;
-      });
-      return { slot: si + 1, path };
-    });
-    const showPoints = labels.length <= 8;
-    const dots = series.flatMap((s, si) =>
-      s.values.flatMap((v, i) => {
-        const last = s.values.findLastIndex((x) => x !== null);
-        return v !== null && (showPoints || i === last) ? [{ left: percent(xOf(i)), top: round(scale.toTop(v)), slot: si + 1 }] : [];
-      }),
-    );
-    const ends = series.flatMap((s) => {
-      const i = s.values.findLastIndex((x) => x !== null);
-      const v = s.values[i] as number;
-      return i < 0 ? [] : [{ left: percent(xOf(i)), top: round(scale.toTop(v)), text: fmt(v), below: false, align: 'after' as const }];
-    });
-    const values = withoutCollisions(ends);
-    const xLabels: AxisLabel[] = labels.map((text, i) => ({ left: percent(xOf(i)), text, minor: minor[i] }));
-    const endChars = Math.max(0, ...values.map((v) => v.text.length));
-    return { ...base, endChars, bars: [], lines, dots, values, xLabels, legend, table, dense: false };
-  }
-
-  const band = PLOT_WIDTH / labels.length;
-  const grouped = !stacked && series.length > 1;
-  const groupWidth = grouped ? Math.min(band * 0.64, series.length * BAR_CAP) : Math.min(band * 0.56, BAR_CAP);
-  const bars: Bar[] = [];
-  labels.forEach((label, i) => {
-    const center = (i + 0.5) * band;
-    let floor = 0;
-    series.forEach((s, si) => {
-      const v = s.values[i];
-      if (v === null || v === 0) return;
-      const title = `${label}${series.length > 1 ? ` · ${s.name}` : ''}: ${fmt(v)}`;
-      const w = grouped ? groupWidth / series.length : groupWidth;
-      const x = grouped ? center - groupWidth / 2 + si * w : center - w / 2;
-      const [from, to] = stacked ? [floor, floor + v] : [0, v];
-      floor += stacked ? v : 0;
-      const [top, bottom] = [scale.toTop(Math.max(from, to)), scale.toTop(Math.min(from, to))];
-      bars.push({ x: round(x), y: round(top), w: round(w), h: round(bottom - top), slot: si + 1, title });
-    });
-  });
-  const values: ValueLabel[] = grouped
-    ? []
-    : labels.flatMap((_, i) => {
-        const v = stacked ? totals[i] : series[0].values[i];
-        if (v === null) return [];
-        return [{ left: percent((i + 0.5) * band), top: round(scale.toTop(v)), text: fmt(v), below: v < 0, align: 'center' as const }];
-      });
-  const xLabels: AxisLabel[] = labels.map((text, i) => ({ left: percent((i + 0.5) * band), text, minor: minor[i] }));
-  return { ...base, bars, lines: [], dots: [], values, xLabels, legend, table, dense: labels.length > 6 };
+  return { ...shared, ...(chart.form === 'line' ? lineModel(chart, fmt, locale) : barModel(chart, fmt)) };
 }

@@ -6,7 +6,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { documentDisplayName, splitDocumentName } from '@/lib/documents/display-name'
+import { documentDisplayName, nameWithoutMarkdownEnding, splitDocumentName } from '@/lib/documents/display-name'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { listDocumentVersions } from '@/lib/documents/version-repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -241,7 +241,7 @@ function headerFacts(
 ): CoverFact[] {
   const revision = header.revision
   return [
-    { label: t('review.export.document.document'), value: header.documentName },
+    { label: t('review.export.document.document'), value: nameWithoutMarkdownEnding(header.documentName) },
     ...(revision
       ? [
           {

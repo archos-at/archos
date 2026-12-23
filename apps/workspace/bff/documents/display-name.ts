@@ -3,18 +3,31 @@ export const MAX_DOCUMENT_NAME_LENGTH = 200
 export interface NamedDocument {
   filename: string
   displayName?: string | null
+  modelCopy?: { name: string } | null
 }
 
+/** What somebody renamed it to, else the name of the model it is a copy of, else that of the file. */
 export function documentDisplayName(document: NamedDocument): string {
-  const renamed = document.displayName?.trim()
-  return renamed ? renamed : document.filename
+  return document.displayName?.trim() || document.modelCopy?.name || document.filename
 }
+
+const MARKDOWN_ENDING = /\.(?:md|markdown)$/i
+
+export const nameWithoutMarkdownEnding = (name: string): string => name.replace(MARKDOWN_ENDING, '') || name
+
+/** What a person reads as the document's name: a page is called what its title says, not how it is stored. */
+export const documentTitle = (document: NamedDocument): string => nameWithoutMarkdownEnding(documentDisplayName(document))
 
 export function splitDocumentName(name: string): { stem: string; extension: string } {
   const dot = name.lastIndexOf('.')
   if (dot <= 0 || dot === name.length - 1) return { stem: name, extension: '' }
   return { stem: name.slice(0, dot), extension: name.slice(dot) }
 }
+
+const FILE_ENDING = /\.[a-z][a-z0-9]{1,4}$/i
+
+/** Pages are named without an ending, and a file keeps its own through every rename. */
+export const readsAsFileName = (title: string): boolean => FILE_ENDING.test(title)
 
 export type DocumentNameError = 'empty' | 'tooLong' | 'invalidCharacters'
 

@@ -145,13 +145,14 @@ function Steps({ first, started }: { first: CadInstaller | null; started: boolea
             <span className="min-w-0 [overflow-wrap:anywhere]">{first.fileName}</span>
           </span>
         )}
-        <Aside>{t('install.whileOpen')}</Aside>
-        {started && first && <Aside>{t(`install.asks.${first.system}`)}</Aside>}
         {first && !first.signed && (
-          <div className="mt-3">
+          <div className="mt-3 mb-4">
             <InstallerWarning installer={first} />
           </div>
         )}
+        <span className="mt-1 block">{t('install.stepInstall')}</span>
+        <Aside>{t('install.whileOpen')}</Aside>
+        {started && first && <Aside>{t(`install.asks.${first.system}`)}</Aside>}
       </Step>
       <Step number={2}>{t('install.stepStart')}</Step>
       <Step number={3}>{t('install.stepSignIn')}</Step>

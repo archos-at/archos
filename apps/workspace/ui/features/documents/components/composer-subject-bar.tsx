@@ -8,6 +8,7 @@ import { AnimatePresence, motion, motionEntrance } from '@/components/motion'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { documentTitle } from '@/lib/documents/display-name'
 import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
 import { cn } from '@/lib/utils'
 import type { ComposerSubject } from '@/features/chat/types'
@@ -19,6 +20,7 @@ const SUBJECT_SHELVES = ['project', 'office_shelf', 'personal', 'session'] as co
 interface DocumentSubjectStatus {
   filename?: string
   displayName?: string | null
+  modelCopy?: { name: string } | null
   scope?: string | null
   openVersion?: { id?: string | null; state?: string | null } | null
 }
@@ -64,7 +66,7 @@ export function ComposerSubjectBar({
       .then((body: DocumentSubjectStatus | null) => {
         if (cancelled || !body) return
         const filename = body.filename?.trim() || null
-        const title = body.displayName?.trim() || filename
+        const title = filename && documentTitle({ ...body, filename })
         const shelf = SUBJECT_SHELVES.find((value) => value === body.scope)
         const open = body.openVersion ?? null
         const versionState = DOCUMENT_VERSION_STATES.find((value) => value === open?.state) ?? null

@@ -1,10 +1,10 @@
 import type { APIRoute } from 'astro'
-import identity from '../lib/identity'
+import { APP_ADDRESS } from '../lib/app-address'
 
 export const prerender = false
 
 export const GET: APIRoute = ({ url }) => {
-  const appUrl = (process.env.PUBLIC_APP_URL ?? `https://app.${identity.domain}`).replace(/\/+$/, '')
+  const appUrl = (process.env.PUBLIC_APP_URL ?? APP_ADDRESS).replace(/\/+$/, '')
   const email = url.searchParams.get('email')?.trim() ?? ''
   const target = email.includes('@') ? `/api/auth/signin?loginHint=${encodeURIComponent(email)}` : '/?sign-in'
   return new Response(null, {

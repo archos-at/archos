@@ -2,6 +2,8 @@
 
 namespace workspace_panel {
 
+static const Int32 GreetingPreferences = 1;
+
 GS::UniString uniText (const std::string& text)
 {
     return GS::UniString (text.c_str (), CC_UTF8);
@@ -117,21 +119,21 @@ std::string currentProject ()
     return utf8Text (*project.projectPath);
 }
 
-bool isFirstStartAfter (std::int64_t installedAt)
+bool hasGreetedAfter (std::int64_t installedAt)
 {
-    const Int32 preferencesVersion = 1;
     const GSSize expected = static_cast<GSSize> (sizeof (installedAt));
     Int32 version = 0;
     GSSize size = 0;
     std::int64_t seen = 0;
-    if (ACAPI_GetPreferences (&version, &size, nullptr) == NoError && version == preferencesVersion && size == expected) {
+    if (ACAPI_GetPreferences (&version, &size, nullptr) == NoError && version == GreetingPreferences && size == expected) {
         ACAPI_GetPreferences (&version, &size, &seen);
     }
-    if (seen == installedAt) {
-        return false;
-    }
-    ACAPI_SetPreferences (preferencesVersion, expected, &installedAt);
-    return true;
+    return seen == installedAt;
+}
+
+void rememberGreetingAfter (std::int64_t installedAt)
+{
+    ACAPI_SetPreferences (GreetingPreferences, static_cast<GSSize> (sizeof (installedAt)), &installedAt);
 }
 
 bool isDarkMode ()

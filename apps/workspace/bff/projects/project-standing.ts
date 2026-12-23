@@ -3,7 +3,7 @@ import { countProjectAnnotations } from '@/lib/annotations/project-repository'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentReader } from '@/lib/documents/document-reader'
 import { listProjectDocumentsAddedSince, type DocumentListRow } from '@/lib/documents/repository'
 import { projectShelf } from '@/lib/documents/shelf'
@@ -53,7 +53,7 @@ export async function getProjectStanding(session: AuthorizedSession, projectId: 
   const current = await withoutReplaced(session, added, sees.reader)
   return {
     projectId,
-    newDocuments: current.slice(0, NEW_DOCUMENTS_NAMED).map((row) => ({ id: row.id, name: documentDisplayName(row) })),
+    newDocuments: current.slice(0, NEW_DOCUMENTS_NAMED).map((row) => ({ id: row.id, name: documentTitle(row) })),
     moreNew: current.length > NEW_DOCUMENTS_NAMED,
     yourPoints: onDocuments + handedOver,
   }

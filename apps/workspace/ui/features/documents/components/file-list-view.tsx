@@ -5,7 +5,7 @@ import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
 import { contentSince } from '../lib/file-item'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Mail } from 'lucide-react'
+import { ArrowDown, ArrowUp, Mail, NotebookText } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, isCitableStatus } from './document-status'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -18,7 +18,7 @@ import { FILE_LIST_APPROVAL_CELL, FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, F
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
-import { fileExtensionLabel } from '../document-kind'
+import { fileExtensionLabel, isPageFile } from '../document-kind'
 import { MarkedSnippet } from './semantic-match'
 import { DEFAULT_FILE_SORT, RELEVANCE_SORT, nextSort, sortFiles, type FileSort, type FileSortKey } from '../lib/file-sort'
 import { useLocale, useTranslations } from '@/i18n'
@@ -297,6 +297,7 @@ const FileListRowItem = memo(function FileListRowItem({
   const { locale } = useLocale()
   const approvalSubject = approvalSubjectOf(file)
   const threadFacts = useMailThreadFileFacts(file)
+  const page = isPageFile(file)
   const approvalState = documentBadgeState(approvalSubject)
   const older = isOlderRevisionEntry(file)
   const newest = useNewestWords()(file)
@@ -305,7 +306,7 @@ const FileListRowItem = memo(function FileListRowItem({
     place?.of(file.folderId),
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
-    threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
+    threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
     !file.modelCopy && formatRelativeTime(file.createdAt, locale),
   ]
   const lit = useFilingHighlighted(file.id)
@@ -338,7 +339,13 @@ const FileListRowItem = memo(function FileListRowItem({
         <div className="flex min-h-8 min-w-0 items-start gap-2.5 py-1.5" /* the format on the name's first line, wrapped or not */>
           {/* The format in words, as the tile's meta writes it (8.5px in a disc was illegible); 32px, a folder's glyph column. */}
           <span className="text-muted-foreground w-8 shrink-0 text-[11px] font-medium uppercase leading-5 phone:self-center" aria-hidden>
-            {file.mailThread ? <Mail className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-mail-thread" /> : fileExtensionLabel(file.filename) || '—'}
+            {file.mailThread ? (
+              <Mail className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-mail-thread" />
+            ) : page ? (
+              <NotebookText className="mt-0.5 size-4" strokeWidth={1.75} data-testid="file-list-page" />
+            ) : (
+              fileExtensionLabel(file.filename) || '—'
+            )}
           </span>
           <span className="min-w-0 flex-1">
             {/* „· 3 Fassungen" after the name, on the same line: the
@@ -434,6 +441,7 @@ const FileListRowItem = memo(function FileListRowItem({
               versionCount={approvalSubject.versionCount}
               lifecycle={approvalSubject.lifecycle}
               authoredBy={approvalSubject.authoredBy}
+              isPage={approvalSubject.isPage}
               className="max-w-full truncate"
             />
           ) : (

@@ -77,5 +77,7 @@ export function useStoreySwitch({
     [storey, viewport, opening, turnTo]
   )
 
-  return { cutAboveFloor: heightAboveFloor(viewport.section, floorOf(storey)), opening, showStorey, showPlan, showModel }
+  const cutAboveFloor = heightAboveFloor(viewport.section, floorOf(storey))
+  const cutAboveZero = heightAboveFloor(viewport.section, storeyBase)
+  return { cutAboveFloor, cutAboveZero, opening, showStorey, showPlan, showModel }
 }

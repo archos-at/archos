@@ -74,7 +74,12 @@ describe.skipIf(!url)('what a listed model file is, against Postgres', () => {
     await copyOf(copied.id, copied.publishedVersionId as string)
     await copyOf(replaced.id, randomUUID())
     const told = await withModelFacts(ORG, [copied, replaced])
-    expect(told.map(({ modelCopy }) => modelCopy)).toEqual([{ at: '2026-12-22T18:27:00.000Z', by: 'Anna' }, null])
+    const copy = { name: 'Haus', at: '2026-12-22T18:27:00.000Z', by: 'Anna' }
+    expect(told.map(({ modelCopy }) => modelCopy)).toEqual([{ ...copy, sharing: 'on', switchedOff: null }, null])
+
+    await execute(sql`UPDATE cad_models SET paused_at = '2026-12-22T19:00:00Z', paused_by = 'anna' WHERE document_id = ${copied.id}`)
+    const [ended] = await withModelFacts(ORG, [copied])
+    expect(ended.modelCopy).toEqual({ ...copy, sharing: 'paused', switchedOff: { at: '2026-12-22T19:00:00.000Z', by: 'Anna' } })
   })
 
   it('says of each version whether it came by itself and when, to its own office only', async () => {

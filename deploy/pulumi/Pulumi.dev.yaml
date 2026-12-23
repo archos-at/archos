@@ -67,6 +67,7 @@ config:
   grid-oib:err2issueEnabled: "true"
   grid-oib:err2issueGithubRepo: GRID-check/grid-oib-agent
   grid-oib:cmsEnabled: "true"
+  grid-oib:cmsWriteAt: https://cms.archos.tech
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:mcpGatewayPlatformOrgId: org_01KX06QQJN3KA25R9G2PNFBGXV

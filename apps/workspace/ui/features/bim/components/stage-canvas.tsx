@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
+import { cn } from '@/lib/utils'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
@@ -31,6 +32,7 @@ export function StageCanvas({
   viewport,
   bridge,
   canvasOverride = null,
+  isVeiled = false,
 }: {
   isLoading: boolean
   error: string | null
@@ -43,6 +45,8 @@ export function StageCanvas({
   viewport: ReturnType<typeof useModelViewport>
   bridge?: ViewerBridge
   canvasOverride?: Partial<IfcViewerCanvasProps> | null
+  /** The building is drawn, but not yet in the view the reader is to see first. */
+  isVeiled?: boolean
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
@@ -109,7 +113,7 @@ export function StageCanvas({
         {...viewport.canvasProps}
         {...canvasOverride}
         bridge={bridge}
-        className="size-full"
+        className={cn('duration-base ease-entrance size-full transition-opacity motion-reduce:transition-none', isVeiled && 'opacity-0')}
       />
       <ModelViewportProgress
         phase={viewport.status.phase}

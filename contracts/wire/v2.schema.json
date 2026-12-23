@@ -4707,7 +4707,7 @@
             }
           ],
           "default": null,
-          "description": "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone who can read the document. Ignored without an annotation_id. Sent only to a server whose hello accepts 'user_message.reply_in_thread'.",
+          "description": "Post the answer as the agent's reply in the thread of focus_region.annotation_id, else of trigger.annotation_id, readable by everyone who can read the document. Ignored without either. Sent only to a server whose hello accepts 'user_message.reply_in_thread', and without a focus_region.annotation_id only to one that accepts 'user_message.reply_in_thread.trigger'.",
           "title": "Reply In Thread"
         },
         "source_preset": {

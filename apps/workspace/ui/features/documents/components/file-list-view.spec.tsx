@@ -38,6 +38,8 @@ const renderList = (files = FILES, overrides: Partial<Parameters<typeof FileList
 const rowNames = (): string[] =>
   screen.getAllByTestId('file-list-row').map((row) => row.querySelector('[data-row-text] .sr-only, [data-row-text] .truncate')?.textContent ?? '')
 
+const COPIED = { name: 'Haus', at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
+
 describe('FileListView', () => {
   it('shows the newest first without being asked', () => {
     renderList()
@@ -270,9 +272,18 @@ describe('FileListView — the plan’s Index and who has it', () => {
   })
 
   it('names one time for a model that is copied by itself: when its current version came', () => {
-    renderList([doc('Haus.ifc', { fileSize: 300, modelCopy: { at: '2026-06-03T11:22:00Z', by: 'Anna Erste' } })])
+    renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: { ...COPIED, sharing: 'on', switchedOff: null } })])
     expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
-    expect(screen.getByText(/^Current version from Archicad: .+, Anna Erste$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Current version: .+, Anna Berger · from Archicad$/)).toBeInTheDocument()
+    expect(screen.getByText('Haus')).toBeInTheDocument()
+    expect(screen.queryByText('Haus 2.ifc')).not.toBeInTheDocument()
+  })
+
+  it('calls the copy the last one, not the current one, once copying is off, and never says somebody released it', () => {
+    const switchedOff = { at: '2026-06-03T12:51:00Z', by: 'Anna Berger' }
+    renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: { ...COPIED, sharing: 'paused', switchedOff } })])
+    expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
   })
 
   it('lets the current drawing stand out from the one it replaced', () => {
@@ -399,5 +410,29 @@ describe('FileListView — folders in the arrow-key chain', () => {
     screen.getAllByTestId('file-list-row')[2].focus()
     await user.keyboard('{Home}')
     expect(folderRow('f-plans')).toHaveFocus()
+  })
+})
+
+describe('a page in the list', () => {
+  const page = (overrides: Partial<FileItem> = {}) => doc('Baubesprechung 12.md', { contentType: 'text/markdown', authoredBy: 'user', ...overrides })
+
+  it('goes by its title, with the page glyph and the word for it in place of the format and the size', () => {
+    renderList([page()])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-page')).toBeInTheDocument()
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^Page/)
+    expect(row).not.toHaveTextContent(/\bMD\b|\.md/)
+  })
+
+  it('goes by the title it was given later', () => {
+    renderList([page({ displayName: 'Jour fixe.md' })])
+    expect(rowNames()).toEqual(['Jour fixe'])
+  })
+
+  it('gives a Markdown file of the agent its title, and leaves it a file', () => {
+    renderList([page({ authoredBy: 'agent' })])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    expect(screen.queryByTestId('file-list-page')).not.toBeInTheDocument()
   })
 })

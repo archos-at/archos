@@ -1,6 +1,7 @@
 import 'server-only'
 import type { Document } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { splitDocumentName, type NamedDocument } from '@/lib/documents/display-name'
 import { internalRead } from '@/lib/documents/document-reader'
 import { findDocumentInOrg, folderIsInBin } from '@/lib/documents/repository'
 import { uploadDocument, type UploadDocumentInput, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
@@ -13,6 +14,12 @@ export async function documentOf(model: CadModel): Promise<Document | null> {
   const document = await findDocumentInOrg(model.documentId, model.organizationId, internalRead('identity'))
   if (!document || document.projectId !== model.projectId || document.lifecycle !== 'active') return null
   return (await folderIsInBin(model.organizationId, document.folderId)) ? null : document
+}
+
+/** The name somebody gave the model's file in the project, else the one the model has in its program. */
+export function nameInProject(model: Pick<CadModel, 'name'>, file: Pick<NamedDocument, 'displayName'> | null | undefined): string {
+  const renamed = file?.displayName?.trim()
+  return renamed ? splitDocumentName(renamed).stem : model.name
 }
 
 /** Every version of a model goes to the document it already has, whatever that is called by now. */

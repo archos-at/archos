@@ -8,7 +8,7 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeFacts } from '@/lib/cad/setup-wire'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
-import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH } from '../lib/office'
+import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, PEOPLE_PATH } from '../lib/office'
 
 /** One question of the person who has to decide, with its answer below. */
 export const OfficeQuestion = ({ title, children }: { title: string; children: ReactNode }): JSX.Element => (
@@ -71,12 +71,18 @@ const Place = ({ icon: Icon, name, lines, children }: { icon: LucideIcon; name: 
   </li>
 )
 
-/** A way back for one computer, for the copies and for everything. */
+/** A way back for one person, one computer, the copies and everything. */
 export function HowToStop(): JSX.Element {
   const stop = useTranslations(cadCopy, 'install.office.stop')
   return (
     <OfficeQuestion title={stop('title')}>
       <ul className="flex flex-col gap-2 text-sm" data-testid="cad-rollout-stop">
+        <li className="text-pretty">
+          {stop('person.text')}{' '}
+          <More href={PEOPLE_PATH} data-attr="cad-rollout-leaver">
+            {stop('person.more')}
+          </More>
+        </li>
         <li className="text-pretty">
           {stop('computer.text')}{' '}
           <More href={OFFICE_COMPUTERS_PATH} data-attr="cad-rollout-computers">

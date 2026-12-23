@@ -10,6 +10,7 @@ namespace PanelSetup
     /// <summary>Which moment follows which. Every trouble ends on a way on, and nothing the person presses can do harm.</summary>
     internal sealed class Conversation
     {
+        private const int StartingTime = 60_000;
         private const string DownloadPage = "/app/profile#cad-connection";
         private readonly SetupWindow window;
         private Texts texts = Texts.For(null);
@@ -167,11 +168,13 @@ namespace PanelSetup
             return Task.CompletedTask;
         }
 
-        /// <summary>Through the desktop, so that Archicad starts as the person even if this program was started as an administrator.</summary>
-        private Task OpenArchicad()
+        /// <summary>Archicad takes its time, so the window stays until something of it can be seen.</summary>
+        private async Task OpenArchicad()
         {
-            Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + archicads[0].Program + "\"");
-            return Close();
+            window.Show(Screen.Starting(texts, archicads[0].Version));
+            archicads[0].Start();
+            for (int waited = 0; !closed && waited < StartingTime && !await Task.Run(RunningPrograms.IsArchicadInSight); waited += 500) await Task.Delay(500);
+            if (!closed) await Close();
         }
 
         private Task OpenDownloadPage()

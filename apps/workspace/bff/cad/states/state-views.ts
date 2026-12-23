@@ -12,11 +12,11 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { personOf } from '../ask'
 import { requireCadProject } from '../connection-service'
 import { listLiveModels } from '../device-repository'
-import { documentOf } from './model-document'
+import { documentOf, nameInProject } from './model-document'
 import { compareStates } from './state-compare'
 import { findModel, findModelOfDocument, findStates, forgetStates, listModels, listStates, newestState, setPaused } from './state-repository'
 import { placeOf } from './state-service'
-import type { CadSharedModelView, CadStateView } from './state-wire'
+import { sharingOf, type CadSharedModelView, type CadStateView } from './state-wire'
 
 const STATES_LISTED = 100
 
@@ -49,9 +49,9 @@ export async function listSharedModels(session: AuthorizedSession, projectId: st
     const open = live.find((one) => one.linkedModelId === model.id)?.instance
     return {
       id: model.id,
-      name: model.name,
+      name: nameInProject(model, files[at]),
       documentId: model.documentId,
-      sharing: on ? (model.pausedAt ? 'paused' : 'on') : 'off',
+      sharing: sharingOf(on, model.pausedAt),
       newest: newest && { at: newest.createdAt.toISOString(), by: people.get(newest.createdBy)?.name ?? null, message: newest.message },
       switchedOff: model.pausedAt && { at: model.pausedAt.toISOString(), by: people.get(model.pausedBy ?? '')?.name ?? null },
       current: open?.stateHash && newest ? open.stateHash === newest.contentHash : null,

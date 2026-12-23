@@ -1,5 +1,6 @@
 #include "connector_host.hpp"
 #include "devkit.hpp"
+#include "greeting.hpp"
 #include "resource_ids.hpp"
 #include "workspace_palette.hpp"
 
@@ -9,11 +10,14 @@ using namespace workspace_panel;
 
 namespace {
 
+const std::int64_t GreetingLookMs = 1500;
+
 struct AddOn {
     Installation installation;
     std::unique_ptr<MainThread> mainThread;
     std::unique_ptr<ConnectorHost> connector;
     std::unique_ptr<PaletteContext> palette;
+    std::unique_ptr<Greeting> greeting;
 };
 
 std::unique_ptr<AddOn> addOn;
@@ -41,12 +45,32 @@ GSErrCode togglePalette (const API_MenuParams*)
     return NoError;
 }
 
+void lookAfterGreeting ()
+{
+    addOn->mainThread->postLater (GreetingLookMs, [] {
+        if (addOn == nullptr) {
+            return;
+        }
+        const Greeting::Step step = addOn->greeting->look (WorkspacePalette::isOpen (), WorkspacePalette::wasClosedByPerson ());
+        if (step == Greeting::Step::Done) {
+            rememberGreetingAfter (addOn->installation.installedAt);
+            return;
+        }
+        if (step == Greeting::Step::Open) {
+            WorkspacePalette::open ();
+        }
+        lookAfterGreeting ();
+    });
+}
+
 void greetAfterInstallation ()
 {
     addOn->mainThread->post ([] {
-        if (addOn != nullptr && isFirstStartAfter (addOn->installation.installedAt)) {
-            WorkspacePalette::open ();
+        if (addOn == nullptr || addOn->greeting != nullptr || hasGreetedAfter (addOn->installation.installedAt)) {
+            return;
         }
+        addOn->greeting.reset (new Greeting ());
+        lookAfterGreeting ();
     });
 }
 

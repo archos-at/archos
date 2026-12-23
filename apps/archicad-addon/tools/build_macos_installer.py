@@ -10,6 +10,7 @@ FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 SOURCES = FOLDER / "installer" / "macos"
 PROCESSORS = ("arm64", "x86_64")
+PREVIEW_ONLY = 'class="preview"'
 INSTALLED_AT = "/Library/Application Support/WorkspacePanel"
 DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
@@ -56,14 +57,15 @@ def stage(target: Path, settings: dict[str, str], panels: Path, tapir: Path, con
         shutil.copytree(connector / processor / "cad-connector", scripts / "connector" / processor, symlinks=True)
 
 
-def write_pages(target: Path, name: str, title: str) -> None:
+def write_pages(target: Path, name: str, title: str, registered: bool) -> None:
     for folder in sorted((SOURCES / "pages").iterdir()):
         localized = target / f"{folder.name}.lproj"
         localized.mkdir(parents=True)
         for page in folder.iterdir():
+            lines = page.read_text(encoding="utf-8").splitlines(keepends=True)
+            text = "".join(line for line in lines if not (registered and PREVIEW_ONLY in line))
             (localized / page.name).write_text(
-                page.read_text(encoding="utf-8").replace("{productName}", name).replace("{title}", title),
-                encoding="utf-8",
+                text.replace("{productName}", name).replace("{title}", title), encoding="utf-8"
             )
     for picture in (SOURCES / "art").iterdir():
         shutil.copy(picture, target)
@@ -118,7 +120,7 @@ def main() -> None:
     if args.stage_only:
         return
     title = f"{identity['name']} in Archicad"
-    write_pages(folder / "resources", identity["name"], title)
+    write_pages(folder / "resources", identity["name"], title, args.registered)
     target = args.out / "-".join(marks) / f"{identity['name']}-in-Archicad-{pins['version']}.pkg"
     target.parent.mkdir(parents=True, exist_ok=True)
     build(folder, target, title, settings, pins["version"], args.signing_identity)

@@ -1,6 +1,6 @@
 import type { Element, ElementContent, Root, RootContent } from 'hast'
 
-import { ANSWER_BLOCK_LABEL_TAG, ANSWER_BLOCK_TAG, ANSWER_MARKER_TAG } from './directives'
+import { ANSWER_BLOCK_LABEL_TAG, ANSWER_BLOCK_TAG, ANSWER_MARKER_TAG, CALLOUT_TAG, COLUMNS_TAG } from './directives'
 import { isPlaceholder, meetsLimit, parseLimit, parseQuantity } from './quantities'
 import { isActiveStatus, isOpenStatus, statusTone, trailingStatus } from './status-marks'
 import {
@@ -359,7 +359,7 @@ function shapeSubsumption(block: Element): void {
   ]
 }
 
-const BLOCK_TAGS = new Set(['ul', 'ol', 'table', 'blockquote', 'pre', ANSWER_BLOCK_TAG, 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'])
+const BLOCK_TAGS = new Set(['ul', 'ol', 'table', 'blockquote', 'pre', ANSWER_BLOCK_TAG, CALLOUT_TAG, COLUMNS_TAG, 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr'])
 
 function shapeStep(item: Element): void {
   const children = item.children.filter((child) => !(child.type === 'text' && !child.value.trim()))

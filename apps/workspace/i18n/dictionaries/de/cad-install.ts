@@ -7,16 +7,20 @@ export const cadInstall: typeof en = {
   taken: 'Die Datei kommt in Ihre Downloads.',
   takenElsewhere: 'Die Datei kommt in Ihre Downloads. Öffnen Sie sie auf dem anderen Rechner.',
   again: 'Nicht angekommen? Noch einmal laden',
-  now: 'Jetzt diese Datei öffnen und „Installieren“ wählen:',
+  now: 'Jetzt diese Datei öffnen:',
   asks: {
     windows: 'Fragt Windows, ob die App Änderungen vornehmen darf: „Ja“. Verlangt es ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
     macos: 'Fragt der Mac nach einem Kennwort, geben Sie Ihres ein. Dürfen Sie auf diesem Mac nichts installieren, hilft Ihre IT.',
   },
-  stepOpen: 'Datei öffnen und „Installieren“ wählen.',
+  stepOpen: 'Datei öffnen.',
+  stepInstall: 'Danach „Installieren“ wählen.',
   whileOpen: 'Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.',
-  stepStart: 'Archicad starten. {productName} öffnet sich darin von selbst.',
+  stepStart: 'Archicad starten und ein Projekt öffnen. {productName} erscheint darin von selbst.',
   stepSignIn: 'Dort einmal anmelden.',
   warning: {
+    ours: 'Kommt die Datei von dieser Seite, ist sie von uns.',
+    checksum: 'Ihre IT kann das mit der Prüfsumme im Text nachprüfen.',
+    antivirus: 'Auch der Virenschutz kann warnen, solange die Signatur fehlt.',
     windows: {
       lead: 'Beim Öffnen zeigt Windows ein blaues Fenster. Das ist normal: Unsere Datei trägt noch keine digitale Signatur. Drücken Sie nacheinander:',
       order: 'Zuerst „{first}“, dann „{second}“',
@@ -65,7 +69,12 @@ export const cadInstall: typeof en = {
     },
     mine: {
       title: 'Das machen Sie',
-      contract: 'Den Datenschutz prüfen. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag.',
+      contract: 'Den Datenschutz klären. Fordern Sie den Auftragsverarbeitungsvertrag bei uns an:',
+      askContract: 'E-Mail an {email}',
+      mail: {
+        subject: 'Auftragsverarbeitungsvertrag für unser Büro',
+        body: 'Guten Tag,\n\nwir möchten {productName} in Archicad in unserem Büro einsetzen. Bitte schicken Sie uns dafür den Auftragsverarbeitungsvertrag (Art. 28 DSGVO).\n\nBüro:\nAnsprechperson:\n\nMit freundlichen Grüßen\n',
+      },
       providers: 'Alle beteiligten Dienstleister',
       people: 'Einladen, wer noch keinen Zugang hat.',
       invite: 'Personen einladen',
@@ -74,11 +83,13 @@ export const cadInstall: typeof en = {
     its: {
       title: 'Das macht Ihre IT',
       install: 'Die Datei auf jedem Rechner einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein.',
+      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose, quelloffene Erweiterung von Enzyme APD. Über sie spricht {productName} mit Archicad.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },
     stop: {
       title: 'So beenden Sie es wieder',
-      computer: { text: 'Für einen Rechner, etwa wenn jemand das Büro verlässt:', more: 'Verbindung beenden' },
+      person: { text: 'Jemand verlässt das Büro. Entfernen Sie den Zugang der Person, dann enden auch die Verbindungen ihrer Rechner:', more: 'Personen & Zugriff' },
+      computer: { text: 'Ein Rechner ist weg oder wird ersetzt. Vor dem Beenden fragt {productName} noch einmal nach:', more: 'Verbindung beenden' },
       copies: { text: 'Für die kopierten Fassungen:', more: 'Abschalten oder löschen' },
       all: 'Für alle: Ihre IT entfernt {productName} von den Rechnern. Wie das geht, steht im selben Text. Ihre Archicad-Dateien bleiben.',
     },
@@ -109,6 +120,8 @@ export const cadInstall: typeof en = {
       later: 'Später:',
       update: 'Aktualisieren: die neue Datei mit demselben Befehl ausführen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
+      signIn: 'Nach dem Entfernen in den Büroeinstellungen die Verbindung dieses Rechners beenden: {address}. Erst dann gilt die Anmeldung nicht mehr, die im Anmeldespeicher des Rechners unter „cad-connector“ zurückbleibt.',
+      questions: 'Fragen an uns: {email}',
     },
   },
 }

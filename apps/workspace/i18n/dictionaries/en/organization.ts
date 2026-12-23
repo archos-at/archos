@@ -391,6 +391,20 @@ export const organization = {
     title: 'Models in use',
     description:
       'A change applies to new chats at once. Every save is a version you can return to.',
+    groups: {
+      agent: {
+        label: 'Answers in the chat',
+        description: 'Answers questions, looks things up in documents, regulations and on the web for them, and reads a new project in.',
+      },
+      small: {
+        label: 'Helper tasks',
+        description: 'Short work around each answer: preparing and ordering the search, checking the answer, follow-up questions, correcting quotes, notes and summaries of documents.',
+      },
+      vision: {
+        label: 'Images and drawings',
+        description: 'Reads images and drawings such as floor plans, sections and elevations: describes them, recognizes text, looks closely, compares revisions.',
+      },
+    },
     defaultModel: 'Platform default',
     defaultBadge: 'Default',
     overrideBadge: 'Override',
@@ -457,7 +471,7 @@ export const organization = {
       workflow: 'workflow configuration',
     },
     zdrCoverageUnknown:
-      'The zero-data-retention list could not be loaded, so it is unknown whether each task’s model has a ZDR endpoint. Requests stay restricted to ZDR endpoints; any without one are refused.',
+      'Right now it cannot be checked whether every model below has a provider that keeps nothing. Your data is protected all the same: no request goes to a provider that would keep it. If there is no other, the request is refused.',
     zdrUnresolved:
       'The default model for this task could not be determined, so whether it has a zero-data-retention endpoint is unknown.',
     zdrListUnavailable:

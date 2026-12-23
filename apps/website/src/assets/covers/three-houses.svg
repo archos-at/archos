@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <!-- One order, three houses: a ground floor on which one partition was ordered and three hands placed it. Two end it in a window (dashed), the office's wall (solid) meets the pier. -->
+  <rect class="paper" x="200" y="130" width="800" height="480"/>
+  <path class="cut hatch" d="M200 130H270V154H224V230H200ZM200 610H280V586H224V310H200ZM1000 130H780V154H976V450H1000ZM1000 610H880V586H976V540H1000ZM370 130H612V154H370ZM668 130H720V154H668ZM420 586H490V610H420ZM610 586H740V610H610Z"/>
+  <path class="view" d="M280 586H420M280 595H420M280 601H420M280 610H420M490 586H610M490 595H610M490 601H610M490 610H610M740 586H880M740 595H880M740 601H880M740 610H880M270 130H370M270 139H370M270 145H370M270 154H370M720 130H780M720 139H780M720 145H780M720 154H780M200 230V310M209 230V310M215 230V310M224 230V310M976 450V540M985 450V540M991 450V540M1000 450V540M612 130H668"/>
+  <path class="cut hatch" d="M224 370H480V382H224Z M534 370H824V382H534Z M874 370H976V382H874Z"/>
+  <path class="cut hatch" d="M440 154V304H452V154Z M440 358V370H452V358Z"/>
+  <path class="cut hatch" d="M680 154V304H692V154Z M680 358V370H692V358Z"/>
+  <path class="cut hatch" d="M800 154V370H812V154Z"/>
+  <path class="view" d="M668 154L668 210A56 56 0 0 1 612 154"/>
+  <path class="view" d="M440 358L386 358A54 54 0 0 1 440 304"/>
+  <path class="view" d="M692 358L746 358A54 54 0 0 0 692 304"/>
+  <path class="view" d="M480 382L480 436A54 54 0 0 0 534 382"/>
+  <path class="view" d="M824 370L824 320A50 50 0 0 1 874 370"/>
+  <path class="view" d="M512 194V290M522 194V290M582 154V290M512 194H522M452 194H512M452 210H512M452 226H512M452 242H512M452 258H512M452 274H512M452 290H512M522 194H582M522 210H582M522 226H582M522 242H582M522 258H582M522 274H582M522 290H582"/>
+  <path class="view" d="M552 290V174H482V284M477 274L482 284L487 274"/>
+  <circle class="solid" cx="552" cy="290" r="4"/>
+  <path class="hidden" d="M582 162H598V300H468V290"/>
+  <rect class="hidden" x="548" y="382" width="12" height="20"/>
+  <rect class="hidden" x="548" y="456" width="12" height="130"/>
+  <rect class="hidden" x="580" y="382" width="12" height="20"/>
+  <rect class="hidden" x="580" y="456" width="12" height="130"/>
+  <rect class="solid" x="668" y="382" width="16" height="20"/>
+  <rect class="solid" x="668" y="456" width="16" height="130"/>
+  <path class="view" d="M684 402L738 402A54 54 0 0 1 684 456"/>
+  <line class="dim" x1="200" y1="624" x2="200" y2="666"/>
+  <line class="dim" x1="554" y1="624" x2="554" y2="666"/>
+  <line class="dim" x1="586" y1="624" x2="586" y2="666"/>
+  <line class="dim" x1="676" y1="624" x2="676" y2="666"/>
+  <line class="dim" x1="1000" y1="624" x2="1000" y2="666"/>
+  <line class="dim" x1="190" y1="656" x2="1010" y2="656"/>
+  <line class="view" x1="193" y1="663" x2="207" y2="649"/>
+  <line class="view" x1="547" y1="663" x2="561" y2="649"/>
+  <line class="view" x1="579" y1="663" x2="593" y2="649"/>
+  <line class="view" x1="669" y1="663" x2="683" y2="649"/>
+  <line class="view" x1="993" y1="663" x2="1007" y2="649"/>
+  <line class="axis" x1="110" y1="142" x2="192" y2="142"/>
+  <circle class="dim" cx="98" cy="142" r="12"/>
+  <line class="axis" x1="1008" y1="142" x2="1090" y2="142"/>
+  <line class="axis" x1="110" y1="376" x2="192" y2="376"/>
+  <circle class="dim" cx="98" cy="376" r="12"/>
+  <line class="axis" x1="1008" y1="376" x2="1090" y2="376"/>
+  <line class="axis" x1="110" y1="598" x2="192" y2="598"/>
+  <circle class="dim" cx="98" cy="598" r="12"/>
+  <line class="axis" x1="1008" y1="598" x2="1090" y2="598"/>
+</svg>

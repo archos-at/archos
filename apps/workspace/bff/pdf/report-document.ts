@@ -1,5 +1,6 @@
 import { legalBasisBlocks } from '@/lib/answer-export/excerpts'
 import { marked } from 'marked'
+import { stripDirectives } from '@/lib/text/answer-directives'
 import { z } from 'zod'
 import {
   aiNoticeText,
@@ -70,7 +71,7 @@ const liftLeadingTitle = (markdown: string): { title: string | null; body: strin
   if (!first || first.type !== 'heading' || first.depth !== 1) return { title: null, body: markdown }
 
   const heading = first as { text: string; raw: string }
-  const title = heading.text.trim()
+  const title = stripDirectives(heading.text).trim()
   if (!title) return { title: null, body: markdown }
 
   const start = markdown.indexOf(heading.raw)

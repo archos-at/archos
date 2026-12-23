@@ -47,6 +47,10 @@ const de = {
       a: 'Workspace und Projektdaten liegen in Wien. Die Anmeldung und die Anfragen an die Sprachmodelle können auch außerhalb der EU verarbeitet werden. Anfragen an Sprachmodelle laufen mit Zero Data Retention, und kein Modell wird mit Ihren Daten trainiert. Welche Dienstleister beteiligt sind, regelt der Auftragsverarbeitungsvertrag mit Ihrem Büro.',
     },
     {
+      q: 'Was gilt, wenn wir Claude oder ChatGPT mit {name} verbinden?',
+      a: 'Dann liest Ihr eigener Assistent in {name} mit, mit den Rechten der Person, die ihn verbunden hat. Was er für eine Frage abruft, geht an seinen Anbieter und wird dort nach Ihrem Vertrag mit ihm verarbeitet. Unsere Zusage zu Zero Data Retention gilt für die Anfragen, die {name} selbst stellt. Verbunden wird nichts, solange niemand es einrichtet.',
+    },
+    {
       q: 'Können andere Büros unsere Unterlagen sehen?',
       a: 'Nein. Jedes Büro hat einen eigenen, abgetrennten Bereich. {name} sucht nur in Ihren Unterlagen.',
     },
@@ -116,6 +120,10 @@ const en: typeof de = {
     {
       q: 'Is any data processed outside the EU?',
       a: 'The workspace and your project data are hosted in Vienna. Sign-in and the requests to the language models may also be processed outside the EU. Requests to language models run with Zero Data Retention, and no model is trained on your data. The data processing agreement with your office names the service providers involved.',
+    },
+    {
+      q: 'What applies when we connect Claude or ChatGPT to {name}?',
+      a: 'Your own assistant then reads in {name}, with the permissions of the person who connected it. What it fetches for a question goes to its provider and is processed there under your contract with them. Our commitment to Zero Data Retention covers the requests that {name} makes itself. Nothing is connected until someone sets it up.',
     },
     {
       q: 'Can other offices see our documents?',

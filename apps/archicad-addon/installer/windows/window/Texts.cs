@@ -7,7 +7,7 @@ namespace PanelSetup
     {
         public string And = "";
         public string Close = "", Minimize = "", Progress = "";
-        public string Found = "", FoundBody = "", FoundOldTapir = "", Install = "";
+        public string Found = "", FoundBody = "", FoundDemoBody = "", FoundOldTapir = "", Install = "";
         public string UpdateBody = "", Update = "";
         public string Interrupted = "", InterruptedBody = "", Continue = "";
         public string RepairTitle = "", RepairBody = "", Repair = "";
@@ -26,7 +26,8 @@ namespace PanelSetup
         public string BadAddress = "", BadAddressBody = "";
         public string Failed = "", FailedBody = "";
         public string NewTapir = "", NewTapirBody = "";
-        public string Done = "", DoneBody = "", OpenArchicad = "";
+        public string Done = "", DoneBody = "", DoneDemoBody = "", OpenArchicad = "", OpenArchicadDemo = "";
+        public string Starting = "", StartingBody = "";
         public string AskRemove = "", AskRemoveBody = "", Remove = "";
         public string Removing = "", RemovingBody = "", Removed = "", RemovedBody = "";
         public string RemoveOpenBody = "";
@@ -48,7 +49,8 @@ namespace PanelSetup
             Progress = "Fortschritt",
             Looking = "Einen Moment",
             Found = "{0} gefunden",
-            FoundBody = "{productName} erscheint danach als eigenes Fenster direkt in Archicad.",
+            FoundBody = "{productName} erscheint danach als eigenes Fenster in Archicad. Ihre Projekte bleiben, wie sie sind, und entfernen können Sie es jederzeit.",
+            FoundDemoBody = "Diese Vorabversion läuft nur im Demo-Modus von Archicad, in dem sich nichts speichern lässt. Ihre Projekte bleiben, wie sie sind.",
             FoundOldTapir = "Ihr älteres Tapir wird miterneuert. Entfernen Sie {productName} wieder, kommt es zurück.",
             Install = "Installieren",
             UpdateBody = "{productName} wird auf den neuesten Stand gebracht. Ihre Anmeldung bleibt.",
@@ -94,8 +96,12 @@ namespace PanelSetup
             NewTapir = "Ihr Tapir ist ganz neu",
             NewTapirBody = "Damit es mit {productName} spricht, laden Sie das neueste {productName} herunter.",
             Done = "Fertig",
-            DoneBody = "{productName} öffnet sich in Archicad von selbst. Dort melden Sie sich einmal an.",
+            DoneBody = "Öffnen Sie in Archicad ein Projekt. {productName} erscheint darin von selbst, dort melden Sie sich einmal an.",
+            DoneDemoBody = "Diese Vorabversion läuft nur im Demo-Modus. Öffnen Sie dort ein Projekt, {productName} erscheint darin von selbst.",
             OpenArchicad = "{0} öffnen",
+            OpenArchicadDemo = "{0} im Demo-Modus öffnen",
+            Starting = "{0} startet",
+            StartingBody = "Das dauert einen Moment. Öffnen Sie dann ein Projekt, {productName} erscheint darin von selbst.",
             AskRemove = "{productName} entfernen?",
             AskRemoveBody = "Archicad wird wieder, wie es vorher war. Ihre Projekte in {productName} bleiben.",
             Remove = "Entfernen",
@@ -114,7 +120,8 @@ namespace PanelSetup
             Progress = "Progress",
             Looking = "One moment",
             Found = "Found {0}",
-            FoundBody = "{productName} will appear as its own window right inside Archicad.",
+            FoundBody = "{productName} will appear as its own window in Archicad. Your projects stay as they are, and you can remove it at any time.",
+            FoundDemoBody = "This preview only runs in Archicad’s demo mode, where nothing can be saved. Your projects stay as they are.",
             FoundOldTapir = "Your older Tapir is renewed too. Remove {productName}, and the old one comes back.",
             Install = "Install",
             UpdateBody = "{productName} will be brought up to date. You stay signed in.",
@@ -160,8 +167,12 @@ namespace PanelSetup
             NewTapir = "Your Tapir is brand new",
             NewTapirBody = "To make it work with {productName}, download the latest {productName}.",
             Done = "Done",
-            DoneBody = "{productName} opens inside Archicad by itself. You sign in there once.",
+            DoneBody = "Open a project in Archicad. {productName} appears there by itself, and you sign in once.",
+            DoneDemoBody = "This preview only runs in demo mode. Open a project there, and {productName} appears by itself.",
             OpenArchicad = "Open {0}",
+            OpenArchicadDemo = "Open {0} in demo mode",
+            Starting = "{0} is starting",
+            StartingBody = "This takes a moment. Then open a project, and {productName} appears there by itself.",
             AskRemove = "Remove {productName}?",
             AskRemoveBody = "Archicad goes back to how it was. Your projects in {productName} stay.",
             Remove = "Remove",

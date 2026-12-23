@@ -73,6 +73,18 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.getByText('plan.pdf')).toBeInTheDocument()
   })
 
+  test('a text file that was read is named without a page, a PDF with it', async () => {
+    render(
+      <AgentResponse
+        content={CITED}
+        variant={variant}
+        readSources={[readSource(), readSource({ fileName: 'Baubesprechung.md', page: 3, id: 'read-page' })]}
+      />
+    )
+    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
+    expect(screen.getAllByTestId('read-source-chip').map((chip) => chip.textContent)).toEqual(['oib-rl_2.pdfp. 12', 'Baubesprechung.md'])
+  })
+
   test('the overflow count expands to name every document — and folds back', async () => {
     const many = Array.from({ length: 10 }, (_, index) =>
       readSource({ fileName: `doc-${index}.pdf`, id: `read-${index}` })

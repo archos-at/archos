@@ -1,0 +1,100 @@
+'use client'
+
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { useTranslations } from '@/i18n'
+import { pagesCopy } from '@/i18n/namespaces/pages'
+import { MAX_PAGE_TITLE } from '@/lib/pages/page-wire'
+import { cn } from '@/lib/utils'
+import { isUntitled } from '../lib/page-place'
+import { PAGE_GUTTER } from '../lib/page-surface'
+
+function growToText(element: HTMLTextAreaElement): void {
+  element.style.height = 'auto'
+  element.style.height = `${element.scrollHeight}px`
+}
+
+const typed = (title: string): string => (isUntitled(title) ? '' : title)
+
+export function PageTitle({
+  field,
+  title,
+  editable,
+  autoFocus,
+  onRename,
+  onDone,
+}: {
+  field: RefObject<HTMLTextAreaElement | null>
+  title: string
+  editable: boolean
+  autoFocus: boolean
+  onRename: (title: string) => void
+  onDone: (carried: string) => void
+}): JSX.Element {
+  const t = useTranslations(pagesCopy)
+  const [value, setValue] = useState(typed(title))
+  const latest = useRef(value)
+  const writing = useRef(false)
+  const show = (next: string): void => {
+    latest.current = next
+    setValue(next)
+  }
+  useEffect(() => {
+    if (!writing.current) show(typed(title))
+  }, [title])
+  useEffect(() => {
+    if (autoFocus) field.current?.focus()
+  }, [autoFocus, field])
+  useLayoutEffect(() => {
+    if (field.current) growToText(field.current)
+  }, [field, value])
+  useEffect(() => {
+    const element = field.current
+    if (!element) return
+    let width = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return
+      width = element.clientWidth
+      growToText(element)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [field])
+  const finish = (): void => {
+    writing.current = false
+    const next = latest.current.replace(/\s+/g, ' ').trim()
+    if (next === '') show(typed(title))
+    else if (next !== title) onRename(next)
+  }
+  const look = 'text-foreground w-full bg-transparent text-3xl leading-tight font-medium text-balance break-words'
+  if (!editable) return <h1 className={cn(PAGE_GUTTER, look)}>{title}</h1>
+  return (
+    <div className={PAGE_GUTTER} role="heading" aria-level={1}>
+      <textarea
+        ref={field}
+        rows={1}
+        value={value}
+        maxLength={MAX_PAGE_TITLE}
+        aria-label={t('title')}
+        placeholder={t('untitled')}
+        className={cn(look, 'placeholder:text-muted-foreground/60 block resize-none overflow-hidden outline-none!')}
+        data-testid="page-title"
+        onChange={(event) => {
+          writing.current = true
+          show(event.target.value.replace(/\n/g, ' '))
+        }}
+        onBlur={finish}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key !== 'Enter' && event.key !== 'ArrowDown') return
+          event.preventDefault()
+          const { selectionStart, selectionEnd } = event.currentTarget
+          const kept = latest.current.slice(0, selectionStart)
+          if (event.key === 'ArrowDown' || kept.trim() === '') return onDone('')
+          const carried = latest.current.slice(selectionEnd)
+          show(kept)
+          onDone(carried)
+        }}
+      />
+    </div>
+  )
+}

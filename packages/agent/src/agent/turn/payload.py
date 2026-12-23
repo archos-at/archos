@@ -52,9 +52,15 @@ def turn_focus(subject: SubjectVersion, region: FocusRegion | None) -> TurnFocus
     return TurnFocus(document_id=document_id, version_id=_guid(subject.version_id), region=box)
 
 
+def reply_thread_of(message: UserMessage) -> str | None:
+    if not message.reply_in_thread:
+        return None
+    region, trigger = message.focus_region, message.trigger
+    return (region.annotation_id if region else None) or (trigger.annotation_id if trigger else None)
+
+
 def thread_reply_requested(message: UserMessage) -> bool:
-    region = message.focus_region
-    return bool(message.reply_in_thread) and region is not None and bool(region.annotation_id)
+    return reply_thread_of(message) is not None
 
 
 def turn_surface(pointed: FocusRegion | FocusElement | FocusPassage | None, *, reply_in_thread: bool) -> TurnSurface:

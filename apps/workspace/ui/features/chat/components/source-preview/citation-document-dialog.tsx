@@ -1,8 +1,7 @@
 'use client'
 
 import { useState, type FC } from 'react'
-import { Copy, Download, Link2, PanelRight, TextSearch } from 'lucide-react'
-import { toast } from 'sonner'
+import { Download, TextSearch } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
@@ -18,12 +17,9 @@ import {
 } from '@/features/similar-passages/lib/use-similar-passages'
 import { SIMILAR_PASSAGE_TEXT_MIN, type SimilarSourceDocument } from '@/lib/similar-passages/types'
 import type { SourceTint } from '@/lib/source-kinds'
-import { citationViewerAction, runViewerActionNow, useViewerBesideChat } from '../../lib/viewer-actions'
 import { toQuoteList } from '../../lib/source-citation'
 import type { CitationLocus, CitationRef } from '../../lib/citations'
 import { useChatStore } from '../../store'
-import { useSourceCitationCopy } from '../CopyCitation'
-import { useCitationLinkCopy } from '../CopyCitationLink'
 import {
   asDownloadTarget,
   isImageTarget,
@@ -32,6 +28,7 @@ import {
   type DocumentTarget,
 } from './document-target'
 import { useCitationDownload } from './use-citation-download'
+import { useBesideChatEntries, useCitationCopyEntries } from './use-citation-dialog-entries'
 import { useCitationStyles } from '../../hooks/use-citation-styles'
 import { LocusList, LocusStepper } from './locus-list'
 import { CitedPassageBox } from './cited-passage-box'
@@ -52,8 +49,6 @@ export const CitationDocumentDialog: FC<{
   const t = useTranslations(chatCopy)
   const tKnowledge = useTranslations(knowledgeCopy)
   const styles = useCitationStyles()
-  const copySource = useSourceCitationCopy()
-  const copyLink = useCitationLinkCopy()
   const [lociOpen, setLociOpen] = useState(false)
   const projectId = useChatStore((s) => s.projectId)
   const headerSignal: SourceTint =
@@ -85,24 +80,8 @@ export const CitationDocumentDialog: FC<{
     if (!next) similar.close()
     onOpenChange(next)
   }
-  const besideChat = useViewerBesideChat()
-  const beside =
-    besideChat && target.document.type === 'stored' && target.document.shelf !== 'session' ? target.document : null
-  const openBeside = async (): Promise<void> => {
-    if (!beside) return
-    const result = await runViewerActionNow(
-      citationViewerAction({
-        documentId: beside.id,
-        documentName: beside.filename,
-        page: page ?? null,
-        passage,
-        regions,
-      })
-    )
-    if (result.outcome === 'shown') closeDialog(false)
-    else if (result.outcome !== 'superseded')
-      toast.error(t(result.outcome === 'refused' ? `viewerActions.refused.${result.reason}` : 'viewerActions.status.failed'))
-  }
+  const copyEntries = useCitationCopyEntries(shown)
+  const besideEntries = useBesideChatEntries(target, { page, passage, regions }, () => closeDialog(false))
   const similarRail = similar.request && (
     <SimilarPassagesPanel
       request={similar.request}
@@ -117,26 +96,7 @@ export const CitationDocumentDialog: FC<{
   const openedView = similar.opened ? openedPassageView(similar.opened, similarFixtures?.srcOf) : null
 
   const menu: ActionMenuEntry[] = [
-    ...(shown
-      ? [
-          {
-            type: 'item' as const,
-            id: 'copy-citation',
-            label: t('answerSources.copyCitation'),
-            icon: Copy,
-            onSelect: () => void copySource(shown, () => toast.success(t('answerSources.citationCopied'))),
-            attr: 'citation-copy',
-          },
-          {
-            type: 'item' as const,
-            id: 'copy-link',
-            label: t('citationPeek.copyLink'),
-            icon: Link2,
-            onSelect: () => void copyLink(shown, () => toast.success(t('citationPeek.linkCopied'))),
-            attr: 'citation-copy-link',
-          },
-        ]
-      : []),
+    ...copyEntries,
     ...(citedSearchable
       ? [
           {
@@ -153,18 +113,7 @@ export const CitationDocumentDialog: FC<{
           },
         ]
       : []),
-    ...(beside
-      ? [
-          {
-            type: 'item' as const,
-            id: 'open-beside',
-            label: t('sourcePreview.openBesideChat'),
-            icon: PanelRight,
-            onSelect: () => void openBeside(),
-            attr: 'chat-open-beside',
-          },
-        ]
-      : []),
+    ...besideEntries,
     ...(rendition
       ? [
           {

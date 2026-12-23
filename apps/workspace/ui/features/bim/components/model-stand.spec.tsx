@@ -9,7 +9,7 @@ import type { BimModelHeaderView } from '../lib/model-header'
 import { render } from '@/test-utils'
 
 const listProjectModels = vi.hoisted(() => vi.fn())
-vi.mock('@/adapters/api/model-states-client', () => ({ listProjectModels }))
+vi.mock('@/adapters/api/model-states-client', async (original) => ({ ...(await original<object>()), listProjectModels }))
 
 import { ModelStand } from './model-stand'
 import { model } from './model-view.fixtures'
@@ -45,8 +45,7 @@ describe('which version is drawn', () => {
   it('says in one word that it is the newest there is, from when and by whom, and claims no more for a file put there by hand', async () => {
     listProjectModels.mockResolvedValue([shared({ documentId: 'another-file' })])
     render(<Stand filed={ANNA} />)
-    await waitFor(() => expect(listProjectModels).toHaveBeenCalled())
-    expect(said()).toMatch(/^Current version: \d.*, Anna$/)
+    await waitFor(() => expect(said()).toMatch(/^Current version: \d.*, Anna$/))
   })
 
   it.each([
@@ -62,13 +61,22 @@ describe('which version is drawn', () => {
   it('claims nothing about the open model once somebody put a version of their own on top', async () => {
     listProjectModels.mockResolvedValue([shared({ fileShowsNewest: false })])
     render(<Stand filed={ANNA} />)
-    await waitFor(() => expect(listProjectModels).toHaveBeenCalled())
-    expect(said()).toMatch(/Anna$/)
+    await waitFor(() => expect(said()).toMatch(/Anna$/))
   })
 
-  it('names the day of one from another day, and no person who is unknown', () => {
+  it.each([
+    ['paused' as const, { at: new Date().toISOString(), by: 'Ben' }, /^Last version: .*Anna · Copying switched off .*, Ben$/],
+    ['off' as const, null, /^Last version: .*Anna · .*office/i],
+  ])('never calls a version current that no other one follows (%s)', async (sharing, switchedOff, words) => {
+    listProjectModels.mockResolvedValue([shared({ sharing, switchedOff, current: null })])
+    render(<Stand filed={ANNA} />)
+    expect(screen.queryByTestId('model-stand')).not.toBeInTheDocument()
+    await waitFor(() => expect(said()).toMatch(words))
+  })
+
+  it('names the day of one from another day, and no person who is unknown', async () => {
     render(<Stand filed={{ version: 3, at: '2025-03-04T12:00:00.000Z', by: null }} />)
-    expect(said()).toMatch(/^Current version: 4 Mar 2025, \d[^,]*$/)
+    await waitFor(() => expect(said()).toMatch(/^Current version: 4 Mar 2025, \d[^,]*$/))
   })
 
   it('says that a newer one is being read, or could not be', () => {
@@ -91,7 +99,7 @@ describe('which version is drawn', () => {
     rerender(<Stand filed={BEN} extractedAt="t2" drawn={drawn} newer="refused" />)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     rerender(<Stand filed={BEN} extractedAt="t2" />)
-    expect(said()).toMatch(/^Current version: .*Ben$/)
+    await waitFor(() => expect(said()).toMatch(/^Current version: .*Ben$/))
   })
 
   it('says nothing while there is no model to speak of', () => {

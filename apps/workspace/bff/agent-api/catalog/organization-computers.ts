@@ -12,7 +12,7 @@ export const organizationComputers = [
     summary: 'List the computers of the whole office whose Archicad is connected',
     description:
       'Every computer a member connected: whose it is, make and model, network name, when it was last seen, and the projects of the models ' +
-      'last open on it (`hiddenProjects` counts those the caller may not open). Needs org:members:manage. End one with organization-change `act: computer-end`.',
+      'last open on it (`hiddenProjects` counts those the caller may not open). `notConnected` names the people of the office without one. Needs org:members:manage. End one with organization-change `act: computer-end`.',
     method: 'GET',
     path: '/api/organization/computers',
     spansProjects: 'always',
@@ -37,7 +37,7 @@ export const organizationComputers = [
     domain: 'organization',
     summary: 'List which Archicad models leave a copy in which project',
     description:
-      'Every Archicad model that belongs to a project: since when it is copied there, the newest copy, how many there are, the file they are ' +
+      'Every Archicad model that belongs to a project: when its first copy came there, the newest copy, how many there are, the file they are ' +
       'versions of, and whether copying is on, paused or off for the office. `hidden` counts models in projects the caller may not open. ' +
       'Delete a model’s copies with cad-change `act: copies-delete`.',
     method: 'GET',

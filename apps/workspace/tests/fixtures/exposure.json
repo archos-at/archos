@@ -1852,6 +1852,20 @@
     "document-text-get"
    ]
   },
+  "document-read#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-read"
+   ]
+  },
   "document-read#visual": {
    "kind": "variant",
    "domain": "documents",
@@ -2047,6 +2061,20 @@
    "reason": null,
    "routes": [
     "document-upload"
+   ]
+  },
+  "document-upload#page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A new page is empty until a person keeps what the agent wrote in it, and is deleted like any document; the route holds the agent to its filing confinement",
+   "routes": [
+    "wiki-add"
    ]
   },
   "document-upload#conversation": {
@@ -3004,6 +3032,20 @@
    "reason": "A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review",
    "routes": [
     "document-version-content-replace"
+   ]
+  },
+  "document-version-change#edit-page": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "What an agent writes in a page is a version of its own that nothing current or indexed rests on until a person keeps it, with one click to undo it; a proposal would show the person a card instead of the page they are both writing in",
+   "routes": [
+    "wiki-edit"
    ]
   },
   "document-version-change#submit": {

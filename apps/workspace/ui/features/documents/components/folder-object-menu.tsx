@@ -9,6 +9,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { folderActionEntries } from './folder-action-entries'
 import { useZipDownloadContext } from '../hooks/use-zip-download'
+import { useNewPageInFolder } from '../hooks/use-new-page'
 import { useUploadInto } from '../hooks/use-upload-into'
 import { FolderPickerSheet } from './folder-picker-sheet'
 import { CopyPickerSheet } from './copy-picker-sheet'
@@ -72,6 +73,7 @@ export function FolderObjectMenu({
   }
   const zip = useZipDownloadContext()
   const uploadInto = useUploadInto()
+  const newPage = useNewPageInFolder()
   const pickerDestinations = useMemo(
     () =>
       moveOpen ? sortedFolderDestinations(folders).filter(({ folder: dest }) => dest.id !== folder.id) : [],
@@ -91,6 +93,7 @@ export function FolderObjectMenu({
       labels: {
         open: t('folders.open'),
         newInside: t('folders.newInside'),
+        newPageInside: t('folders.newPageInside'),
         rename: t('folders.rename'),
         move: t('folders.move'),
         delete: t('folders.delete'),
@@ -106,7 +109,9 @@ export function FolderObjectMenu({
         openNewTab: t('actions.openNewTab'),
       },
       folders,
+      isCreatingPage: newPage?.creating,
       onOpen,
+      onNewPageInside: newPage ? () => void newPage.create(folder.id) : undefined,
       onNewInside,
       onRename,
       onDescribe,
@@ -129,6 +134,7 @@ export function FolderObjectMenu({
   }, [
     zip,
     uploadInto,
+    newPage,
     readOnly,
     folder,
     folders,
