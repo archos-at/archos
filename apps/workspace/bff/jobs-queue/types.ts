@@ -17,6 +17,7 @@ export const BFF_JOB_KINDS = [
   'copy_items',
   'remove_copied_items',
   'bim_extract',
+  'model_picture',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
@@ -132,6 +133,13 @@ export const bimExtractPayloadSchema = z.object({
   priority: filesPrioritySchema.default('normal'),
 })
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
+
+export const modelPicturePayloadSchema = z.object({
+  modelId: z.guid(),
+  documentId: z.string().min(1),
+  runId: z.guid().nullable(),
+})
+export type ModelPicturePayload = z.infer<typeof modelPicturePayloadSchema>
 
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),

@@ -4,6 +4,7 @@ import { memo, useEffect, useState, type CSSProperties, type JSX, type ReactNode
 import Image from 'next/image'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
+import { isIfcFilename } from '@/lib/bim/types'
 import { isRenditionSource } from '@/lib/documents/preview-types'
 import type { FileItem } from './project-file-workspace'
 import { formatBytes } from '@/lib/format'
@@ -44,9 +45,19 @@ const SOURCE_TINT: Record<'project' | 'office', CSSProperties> = {
 
 type ThumbState = 'loading' | 'ready' | 'none' | 'error'
 
-const thumbnailCache = new Map<string, { url: Promise<string | null>; expiresAtMs?: number }>()
+interface Thumbnail {
+  url: string | null
+  /** The server is still drawing it. */
+  pending: boolean
+}
+
+const NO_THUMBNAIL: Thumbnail = { url: null, pending: false }
+
+const thumbnailCache = new Map<string, { thumbnail: Promise<Thumbnail>; expiresAtMs?: number }>()
 
 const EXPIRY_MARGIN_MS = 60_000
+
+const PENDING_RETRY_MS = [2_000, 4_000, 8_000, 15_000, 30_000, 60_000]
 
 export function signedUrlExpiresAtMs(url: string): number | undefined {
   const exp = Number(new URL(url, 'http://relative.invalid').searchParams.get('exp'))
@@ -57,12 +68,12 @@ export const resetThumbnailCache = (): void => {
   thumbnailCache.clear()
 }
 
-export function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
+export function loadThumbnail(fileId: string, provisional = false): Promise<Thumbnail> {
   const existing = thumbnailCache.get(fileId)
   if (existing && !(existing.expiresAtMs !== undefined && Date.now() >= existing.expiresAtMs - EXPIRY_MARGIN_MS)) {
-    return existing.url
+    return existing.thumbnail
   }
-  const entry: { url: Promise<string | null>; expiresAtMs?: number } = { url: Promise.resolve(null) }
+  const entry: { thumbnail: Promise<Thumbnail>; expiresAtMs?: number } = { thumbnail: Promise.resolve(NO_THUMBNAIL) }
   const promise = fetch(`/api/documents/${fileId}/thumbnail`)
     .then((r) => {
       if (!r.ok) {
@@ -71,14 +82,14 @@ export function loadThumbnail(fileId: string, provisional = false): Promise<stri
       }
       return r.json()
     })
-    .then((data) => (data && typeof data.url === 'string' ? data.url : null))
-    .then((url) => {
-      if (url === null && provisional) thumbnailCache.delete(fileId)
-      if (url) entry.expiresAtMs = signedUrlExpiresAtMs(url)
-      return url
+    .then((data): Thumbnail => ({ url: typeof data?.url === 'string' ? data.url : null, pending: data?.pending === true }))
+    .then((thumbnail) => {
+      if (thumbnail.url === null && (provisional || thumbnail.pending)) thumbnailCache.delete(fileId)
+      if (thumbnail.url) entry.expiresAtMs = signedUrlExpiresAtMs(thumbnail.url)
+      return thumbnail
     })
   promise.catch(() => thumbnailCache.delete(fileId))
-  entry.url = promise
+  entry.thumbnail = promise
   thumbnailCache.set(fileId, entry)
   return promise
 }
@@ -86,7 +97,9 @@ export function loadThumbnail(fileId: string, provisional = false): Promise<stri
 export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem; visible?: boolean }) {
   const t = useTranslations(filesCopy)
   const kind = inferDocumentKind(file)
+  const isModel = isIfcFilename(file.filename)
   const canHaveThumbnail =
+    isModel ||
     !file.mailThread &&
     file.contentType === 'application/pdf' ||
     (file.contentType ?? '').startsWith('image/') ||
@@ -102,22 +115,24 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
     }
     if (!visible) return
     let cancelled = false
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const ask = (tries: number): void => {
+      loadThumbnail(file.id, isSettlingStatus(file.status))
+        .then(({ url, pending }) => {
+          if (cancelled) return
+          if (url) setImgUrl(url)
+          setState(url ? 'ready' : 'none')
+          if (pending && tries < PENDING_RETRY_MS.length) retry = setTimeout(() => ask(tries + 1), PENDING_RETRY_MS[tries])
+        })
+        .catch(() => {
+          if (!cancelled) setState('error')
+        })
+    }
     setState('loading')
-    loadThumbnail(file.id, isSettlingStatus(file.status))
-      .then((url) => {
-        if (cancelled) return
-        if (url) {
-          setImgUrl(url)
-          setState('ready')
-        } else {
-          setState('none')
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setState('error')
-      })
+    ask(0)
     return () => {
       cancelled = true
+      clearTimeout(retry)
     }
   }, [file.id, canHaveThumbnail, file.status, visible])
 
@@ -131,7 +146,7 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
         fill
         sizes="(min-width: 1280px) 240px, (min-width: 768px) 33vw, 50vw"
         unoptimized={!isOptimizerEligible(imgUrl)}
-        className={cn('duration-quick object-cover transition-opacity ease-out motion-reduce:transition-none', drawn !== imgUrl && 'opacity-0')}
+        className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', isModel ? 'object-contain' : 'object-cover', drawn !== imgUrl && 'opacity-0')}
         onLoad={() => setDrawn(imgUrl)}
         onError={() => {
           thumbnailCache.delete(file.id)
