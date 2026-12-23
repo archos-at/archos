@@ -74,6 +74,19 @@ class TestTheCatalog:
         assert "**Office Skills**: `/skills/`" in block
         assert "/skills/alpha/SKILL.md" in block and "/skills/beta/SKILL.md" in block
 
+    def test_a_method_the_run_tool_explains_is_left_out_of_the_list_and_still_opens(self) -> None:
+        scripts = Skill(name="code-mode", description="One script.", body="one script", delivery="always")
+        runtime = _runtime(S1, scripts)
+
+        assert "code-mode" not in (runtime.catalog_block() or "")
+        assert "- **alpha**" in (runtime.catalog_block() or "")
+        assert "one script" in _read(runtime, "code-mode")
+        assert SkillRuntime((scripts,)).catalog_block() is None
+
+    def test_an_office_method_of_the_same_name_stays_listed(self) -> None:
+        own = Skill(name="code-mode", description="How we script.", body="ours", origin="org")
+        assert "How we script." in (_runtime(S1, own).catalog_block() or "")
+
 
 class TestActivation:
     def test_only_a_read_body_counts_as_activated(self) -> None:

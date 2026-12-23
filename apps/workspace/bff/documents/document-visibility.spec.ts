@@ -100,6 +100,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/bim/model-shape-store.ts#filesOfModel|bimModels':
     'The ids of the kept shape and the source of a model `getModelShapePart` read through its reader (`getAccessibleModel`, then `getAccessibleDocument`).',
+  'lib/bim/model-picture-store.ts#pictureOfDocument|bimModels':
+    'Whether the picture of a model is drawn, and its file, for a document `getDocumentThumbnail` or `streamDocumentImage` read through `getAccessibleDocument` first, or for the job that draws it. Ids and a flag, no fact.',
   'lib/bim/model-shape-store.ts#shapedElements|bimElements': 'Elements of the same model, read through its reader first.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
@@ -232,6 +234,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/bim/model-service.ts#getAccessibleModel': {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
+  },
+  'lib/bim/model-picture-store.ts#runModelPictureJob': {
+    makes: ['internal:ingest'],
+    why: 'The job that draws a model draws it beside the reading of its file, held or not; `getDocumentThumbnail` serves the picture only once the document passed screening.',
   },
   'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
     makes: ['internal:reloaded'],

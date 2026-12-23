@@ -1,4 +1,5 @@
 import 'server-only'
+import { officeDay } from '@/lib/format'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { getProjectProfile, patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -27,10 +28,6 @@ import {
 } from './wire'
 
 type Session = Pick<AuthorizedSession, 'organizationId'>
-
-export function today(now: Date): string {
-  return now.toISOString().slice(0, 10)
-}
 
 export function candidateOf(row: RegisterRow, reference: SiteReference, unit: string | null = null): Omit<SiteCandidate, 'authority'> {
   const register = reference.registers[row.release.register]
@@ -79,9 +76,9 @@ async function withAuthorities(
 ): Promise<RegisterSite[]> {
   const shown = rows.slice(0, SITE_RESOLVE_MAX_CANDIDATES)
   const territoryOf = (row: RegisterRow) => reference.registers[row.release.register].municipalityTerritory(row.municipalityCode)
-  const chains = await recordedChains(session, shown.map(territoryOf), today(now))
+  const chains = await recordedChains(session, shown.map(territoryOf), officeDay(now))
   const sites = shown.map((row) => siteOf(row, chains.get(territoryOf(row)) ?? [], reference, unitOf(row)))
-  const authorities = await competentAuthorities(session.organizationId, sites.map((site) => site.chain), today(now))
+  const authorities = await competentAuthorities(session.organizationId, sites.map((site) => site.chain), officeDay(now))
   return sites.map((site, index) => ({ ...site, authority: authorities[index] }))
 }
 
@@ -148,7 +145,7 @@ export async function resolveSite(session: Session, typed: string, now = new Dat
     candidates,
   })
   if (readings.length === 0) return unverified(null, 'incomplete')
-  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), today(now))
+  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), officeDay(now))
   let best: { parsed: ParsedAddress; lookup: Lookup } | null = null
   for (const parsed of readings) {
     const lookup = await lookUp(session, parsed, reference)
@@ -170,7 +167,7 @@ export async function resolveSite(session: Session, typed: string, now = new Dat
 
 async function siteById(session: Session, addressId: string, unit: string | null, now: Date): Promise<RegisterSite | null> {
   const separator = addressId.indexOf(':')
-  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), today(now))
+  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), officeDay(now))
   const register = reference.registers[addressId.slice(0, separator)]
   if (!register) return null
   const row = await findByAddressId(session.organizationId, register.id, addressId.slice(separator + 1))

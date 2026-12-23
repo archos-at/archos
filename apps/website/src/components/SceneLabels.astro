@@ -1,0 +1,38 @@
+---
+import { HEIGHT, WIDTH } from '../lib/line-scenes';
+
+export interface Place {
+  x: number;
+  y: number;
+  kind?: 'marked' | 'source' | 'sheet';
+}
+
+interface Props {
+  words: string[];
+  places: readonly Place[];
+}
+
+const { words, places } = Astro.props;
+---
+
+<div class="scene-labels small" data-labels>
+  {words.map((word, i) => {
+    const { x, y, kind } = places[i];
+    return <span class:list={[kind && `is-${kind}`]} style={`left: ${(x / WIDTH) * 100}%; top: ${(y / HEIGHT) * 100}%`}>{word}</span>;
+  })}
+</div>
+
+<style>
+  .scene-labels { position: absolute; inset: 0; opacity: 0; }
+  .scene-labels.is-shown { opacity: 1; }
+  .scene-labels span { position: absolute; padding: 0 var(--space-2); background: var(--surface); white-space: nowrap; transform: translateY(-50%); }
+  .scene-labels .is-marked { color: var(--markup); transform: translate(-50%, -50%); }
+  .scene-labels .is-sheet { background: none; transform: translate(-50%, -50%) skewY(9deg); }
+  .scene-labels .is-source { margin-top: var(--space-8); transform: translate(-50%, -50%); }
+  .scene-labels .is-source::before { content: ""; position: absolute; left: 50%; top: calc(-1 * var(--space-8) + 50%); width: 13px; height: 13px; border-radius: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .scene-labels { transition: opacity var(--duration-tick) var(--ease-settle); }
+    .scene-labels.is-shown { transition: opacity var(--duration-base) var(--ease-settle) 900ms; }
+  }
+</style>

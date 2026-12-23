@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sinceSchema } from '@/lib/day-bound'
 import { UPLOAD_BATCH_SCOPES } from '@/lib/db/schema/upload-batches'
 import { documentListCursorParam } from '@/lib/documents/list-cursor'
 
@@ -30,4 +31,4 @@ export const sealUploadBatchSchema = z
   })
   .strict()
 
-export const uploadHistoryQuerySchema = z.object({ cursor: documentListCursorParam })
+export const uploadHistoryQuerySchema = z.object({ cursor: documentListCursorParam, since: sinceSchema('uploads started') })

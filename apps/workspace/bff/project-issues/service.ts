@@ -2,8 +2,8 @@ import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { answerPoint } from '@/lib/annotations/answer-point'
-import type { DueRange } from '@/lib/annotations/project-repository'
 import { ApiError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { withAssigneeNamed } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import { getHiddenFolderIds } from '@/lib/authz/folder-access'
@@ -27,11 +27,12 @@ import {
   insertProjectIssue,
   listIssueReplies,
   listIssuesOfConversation,
-  listOpenProjectIssues,
+  listProjectIssues,
   TooManyOpenIssuesError,
   TooManyRepliesError,
   updateProjectIssue,
   type ProjectIssueChanges,
+  type ProjectIssueFilter,
 } from './repository'
 import { ISSUE_REFUSAL, MAX_OPEN_PROJECT_ISSUES, MAX_REPLIES_PER_ISSUE } from './vocabulary'
 import type {
@@ -144,8 +145,9 @@ function handedAnswer(message: { content: string; metadata: unknown; createdAt: 
 export async function handOverAnswer(
   session: AuthorizedSession,
   projectId: string,
-  input: CreateProjectIssueRequest
+  request: CreateProjectIssueRequest
 ): Promise<{ issue: ProjectIssueView }> {
+  const input = withAssigneeNamed(request, session)
   await requireIssueWrite(session, projectId)
   const access = await requireResourceAccess(session, 'conversation', input.conversationId, 'viewer')
   if (!roleSatisfies(access.role, 'collaborator')) {
@@ -242,8 +244,9 @@ export async function changeProjectIssue(
   session: AuthorizedSession,
   projectId: string,
   issueId: string,
-  input: UpdateProjectIssueRequest
+  request: UpdateProjectIssueRequest
 ): Promise<{ issue: ProjectIssueView }> {
+  const input = withAssigneeNamed(request, session)
   await requireIssueWrite(session, projectId)
   const existing = await findProjectIssue(session.organizationId, projectId, issueId)
   if (!existing) throw new NotFoundError()
@@ -324,13 +327,12 @@ export async function listIssuesOfChat(session: AuthorizedSession, projectId: st
   return rows.flatMap((row) => (row.answerMessageId ? [{ ...toView(row, directory), messageId: row.answerMessageId }] : []))
 }
 
-/** For a caller that has already checked `project:view`. */
-export async function openIssuesOf(
+export async function issuesOfViewableProjects(
   session: AuthorizedSession,
-  projectId: string,
-  filter: { assigneeUserId: string | null; due: DueRange | null }
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter
 ): Promise<ProjectIssueView[]> {
-  const rows = await listOpenProjectIssues(session.organizationId, projectId, filter)
+  const rows = await listProjectIssues(session.organizationId, projectIds, filter)
   if (rows.length === 0) return []
   const directory = await loadOrganizationDirectory(session.organizationId)
   return rows.map((row) => toView(row, directory))

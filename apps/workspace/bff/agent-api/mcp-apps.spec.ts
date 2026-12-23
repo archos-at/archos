@@ -230,7 +230,7 @@ describe('the tool a view draws', () => {
     'document-revision-compare': { params, body: { older: ID, page: 1 } },
     'agent-ask-get': { params },
     'passage-check': { body: { quotes: [{ documentId: ID, page: 1, quote: 'mindestens 1,20 m' }] } },
-    'project-annotation-list': { params },
+    'project-annotation-list': { query: { projectId: ID } },
     'project-folder-list': { params },
     'bim-model-query': { params: { modelId: ID }, body: { op: 'schedule' } },
     'document-measure': { params, body: { page: 1, operation: 'rooms_detected' } },

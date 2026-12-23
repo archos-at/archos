@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pytest
 from agent_testing import law_lookup_portal as xa
 from agent_testing.passages import grounding_capture  # noqa: F401
@@ -45,7 +47,7 @@ async def test_its_records_are_read_as_evidence():
 
     entries = extract_sources_from_tool_result("law_lookup", output)
 
-    assert [e.citation_key for e in entries] == ["Building Code, § 63 para 1", "Building Code, § 63"]
+    assert [e.citation_key for e in entries] == ["Building Code, § 63 para 1"]
     entry = entries[0]
     assert entry.clause == "§ 63 para 1"
     assert entry.doc_class == "law"
@@ -63,6 +65,18 @@ async def test_only_the_named_part_is_returned():
 
     assert "A permit application carries" in body
     assert _SECOND_PART not in body
+
+
+async def test_a_part_of_an_article_is_named_in_the_words_of_the_source():
+    text = "Scope\nArticle 5. (1) This Act applies.\n(2) It binds.\n(2a) It binds the state.\n(3) It ends."
+    output = await _ask(text, provisions=("Article 5 paragraph 2",))
+
+    assert _printed(output) == ["Art 5 para 2"]
+    assert '[Art. 5 of "Building Code" also has para 1, 2a, 3, not printed' in output
+
+
+def _printed(output: str) -> list[str]:
+    return re.findall(r"^\[\d+\] (.*)$", output, re.MULTILINE)
 
 
 def _lanes_filed(output: str, token) -> list:
@@ -108,17 +122,45 @@ async def test_a_named_provision_is_still_bounded():
     assert LAW_GOES_ON_NOTE in output
 
 
-async def test_a_named_part_comes_with_its_whole_provision():
+async def test_a_named_part_comes_alone_and_names_the_others_of_its_provision():
     output = await _ask()
 
-    assert _SECOND_PART not in xa.body_of(output, 1)
-    assert _SECOND_PART in xa.body_of(output, 2)
+    assert _SECOND_PART not in output
+    assert (
+        '[§ 63 of "Building Code" also has para 2, 3, not printed: ask for those you need in one call, '
+        "or for § 63 whole.]" in output
+    )
 
 
-async def test_a_provision_too_long_to_hand_over_stays_its_part():
+async def test_a_part_of_a_provision_too_long_to_hand_over_does_not_offer_it_whole():
     parts = "\n".join(f"({index}) " + "Text " * 300 for index in range(1, 12))
     assert len(parts) > SECTION_MAX_CHARS
 
     output = await _ask(f"Permit application\n§ 63. {parts}", instrument="§ 63 para 2 Building Code", provisions=())
 
-    assert output.count("\n[") == 1
+    assert _printed(output) == ["§ 63 para 2"]
+    assert "also has para 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, not printed: ask for those you need in one call.]" in output
+
+
+@pytest.mark.parametrize(
+    ("asked", "printed"),
+    [
+        (("§ 63 para 1", "§ 63 para 3"), ["§ 63 para 1", "§ 63 para 3"]),
+        (("§ 63 para 1", "§ 63 para 1"), ["§ 63 para 1"]),
+        (("§ 63 para 1 and 3",), ["§ 63"]),
+        (("§ 63 para 1 and para 3",), ["§ 63"]),
+        (("§ 63 para 2 to 3",), ["§ 63"]),
+        (("§ 63", "§ 63 para 1"), ["§ 63", "§ 63 para 1"]),
+    ],
+)
+async def test_every_asked_part_of_one_provision_is_printed(asked, printed):
+    output = await _ask(provisions=asked)
+
+    assert _printed(output) == printed
+    assert "Not printed" not in output
+
+
+async def test_a_part_printed_beside_another_is_not_named_as_left_out():
+    assert "also has para 2, not printed" in await _ask(provisions=("§ 63 para 1", "§ 63 para 3"))
+    assert "also has" not in await _ask(provisions=("§ 63 para 1", "§ 63 para 2", "§ 63 para 3"))
+    assert "also has" not in await _ask(provisions=("§ 63",))

@@ -335,6 +335,7 @@ describe('callBackendOperation', () => {
   it.each([
     [{ query: 'x', excerpts: 2 }, 2],
     [{ query: 'x' }, DEFAULT_EXCERPTS],
+    [{ query: 'x', limit: 3 }, DEFAULT_EXCERPTS],
     [{ query: 'x', match: 'exact' }, undefined],
   ])('asks the printer for the texts of %j beside the tool’s own arguments', async (input, excerpts) => {
     const printed = '8 passages in 8 documents, best first.\n\ndocument "Doc"\n[1] 5.1, p.1\n> `read_passage` stays as written'
@@ -633,7 +634,9 @@ describe('explicit jurisdiction on document and law operations', () => {
       expect(resolveJurisdiction).toHaveBeenCalledWith(RELEASED, KNOWLEDGE_CONTEXT, 'Steiermark')
       expect(knowledgeContextForJurisdiction).toHaveBeenCalledWith('org_1', PROJECT, 'AT-6')
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-      expect(JSON.parse(init.body as string).knowledge_context).toEqual(STYRIA_CONTEXT)
+      const sent = JSON.parse(init.body as string)
+      expect(sent.knowledge_context).toEqual(STYRIA_CONTEXT)
+      expect(sent.arguments.jurisdiction).toBe('AT-6')
     }
   )
 

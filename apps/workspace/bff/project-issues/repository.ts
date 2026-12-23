@@ -1,6 +1,8 @@
 import 'server-only'
-import { and, asc, count, desc, eq, gt, gte, isNotNull, isNull, lt, lte, max, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, lte, max, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import type { DayInZone } from '@/lib/day-bound'
+import { fromDayOn } from '@/lib/db/predicates'
 import { projectIssueReplies, projectIssues, type ProjectIssueReplyRow, type ProjectIssueRow } from '@/lib/db/schema/project-issues'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -60,35 +62,66 @@ function dueWhere(due: DueRange | null | undefined): SQL[] {
   return [gte(projectIssues.dueOn, due.from), lte(projectIssues.dueOn, due.through)]
 }
 
-type OpenIssueFilter = { assigneeUserId?: string | null; due?: DueRange | null }
-
-const openIssues = (organizationId: string, projectId: string, filter: OpenIssueFilter) =>
-  and(
-    eq(projectIssues.organizationId, organizationId),
-    eq(projectIssues.projectId, projectId),
-    eq(projectIssues.status, 'open'),
-    ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
-    ...dueWhere(filter.due)
+const touchedSince = (since: DayInZone) =>
+  or(
+    fromDayOn(projectIssues.updatedAt, since),
+    exists(
+      getDb()
+        .select({ id: projectIssueReplies.id })
+        .from(projectIssueReplies)
+        .where(
+          and(
+            eq(projectIssueReplies.organizationId, projectIssues.organizationId),
+            eq(projectIssueReplies.issueId, projectIssues.id),
+            fromDayOn(projectIssueReplies.createdAt, since)
+          )
+        )
+    )
   )
 
-export async function countOpenProjectIssues(organizationId: string, projectId: string, filter: OpenIssueFilter = {}): Promise<number> {
+export interface ProjectIssueFilter {
+  statuses?: readonly ProjectIssueStatus[]
+  assigneeUserId?: string | null
+  due?: DueRange | null
+  since?: DayInZone | null
+}
+
+const OPEN_ONLY: readonly ProjectIssueStatus[] = ['open']
+
+const issuesOf = (organizationId: string, projectIds: readonly string[], filter: ProjectIssueFilter) =>
+  and(
+    eq(projectIssues.organizationId, organizationId),
+    inArray(projectIssues.projectId, [...projectIds]),
+    inArray(projectIssues.status, [...(filter.statuses ?? OPEN_ONLY)]),
+    ...(filter.assigneeUserId ? [eq(projectIssues.assigneeUserId, filter.assigneeUserId)] : []),
+    ...dueWhere(filter.due),
+    ...(filter.since ? [touchedSince(filter.since)] : [])
+  )
+
+export async function countProjectIssues(
+  organizationId: string,
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter = {}
+): Promise<number> {
+  if (projectIds.length === 0) return 0
   const [row] = await withTenant({ organizationId }, () =>
-    getDb().select({ total: count() }).from(projectIssues).where(openIssues(organizationId, projectId, filter))
+    getDb().select({ total: count() }).from(projectIssues).where(issuesOf(organizationId, projectIds, filter))
   )
   return Number(row?.total ?? 0)
 }
 
-export async function listOpenProjectIssues(
+export async function listProjectIssues(
   organizationId: string,
-  projectId: string,
-  filter: OpenIssueFilter = {}
+  projectIds: readonly string[],
+  filter: ProjectIssueFilter = {}
 ): Promise<ProjectIssueRow[]> {
+  if (projectIds.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb()
       .select()
       .from(projectIssues)
-      .where(openIssues(organizationId, projectId, filter))
-      .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number))
+      .where(issuesOf(organizationId, projectIds, filter))
+      .orderBy(sql`${projectIssues.dueOn} ASC NULLS LAST`, desc(projectIssues.number), asc(projectIssues.id))
       .limit(MAX_OPEN_PROJECT_ISSUES)
   )
 }

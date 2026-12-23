@@ -14,11 +14,34 @@ const at = new Date('2026-10-27T09:30:00')
 
 const CLEAN: ConfidenceCheck = { status: 'judged', level: 'high', findings: [], sourcesChecked: 3 }
 
-const NOTHING_CITED: ConfidenceCheck = {
+const NOTHING_CHECKED: ConfidenceCheck = { status: 'judged', findings: [], sourcesChecked: 0 }
+
+const CONDITION_LEFT_OUT: ConfidenceCheck = {
+  status: 'judged',
+  level: 'high',
+  sourcesChecked: 5,
+  findings: [
+    {
+      statement: 'Für Betriebsbauten sind unter bestimmten Voraussetzungen bis zu 70 m zulässig',
+      problem: 'omitted',
+      reason: 'In jedem Geschoß muss ein weiterer, möglichst entgegengesetzt liegender Ausgang vorhanden sein.',
+      source: '[3] OIB-Richtlinie 2.1, S. 6, Punkt 3.6.2',
+    },
+  ],
+}
+
+const ABSENCE_UNPROVEN: ConfidenceCheck = {
   status: 'judged',
   level: 'medium',
-  findings: [],
-  sourcesChecked: 0,
+  sourcesChecked: 2,
+  findings: [
+    {
+      statement: 'Von Ihnen wird gerade keine Antwort oder Prüffreigabe erwartet.',
+      problem: 'uncovered',
+      reason: 'Ihre persönliche Prüfliste wurde nicht gelesen; die Abfrage dafür wurde nicht ausgeführt.',
+      source: 'inbox-get, review-get',
+    },
+  ],
 }
 
 const CONTRADICTED: ConfidenceCheck = {
@@ -124,12 +147,30 @@ function Preview() {
         </div>
       </Block>
       <Block
-        testId="chip-nothing-cited"
-        title="Nichts zitiert"
-        note="Die Antwort zitiert keine Quelle: die Stufe bleibt die Einschätzung des Assistenten."
+        testId="chip-not-checked"
+        title="Nichts zu prüfen"
+        note="Keine Quelle und kein Eintrag, gegen die sich etwas prüfen ließ: keine Stufe, und der Chip sagt es."
       >
         <div>
-          <ConfidenceChip confidence="medium" check={NOTHING_CITED} />
+          <ConfidenceChip confidence={undefined} check={NOTHING_CHECKED} />
+        </div>
+      </Block>
+      <Block
+        testId="chip-condition-left-out"
+        title="Eine Bedingung fehlt in der Antwort"
+        note="Ein Hinweis, kein Widerspruch: die Stufe bleibt hoch."
+      >
+        <div>
+          <ConfidenceChip confidence="high" check={CONDITION_LEFT_OUT} />
+        </div>
+      </Block>
+      <Block
+        testId="chip-absence-unproven"
+        title="„Es ist nichts offen“, ohne überall nachzusehen"
+        note="Nicht alles, worauf die Aussage beruht, wurde gelesen: höchstens mittel."
+      >
+        <div>
+          <ConfidenceChip confidence="medium" check={ABSENCE_UNPROVEN} />
         </div>
       </Block>
       <Block

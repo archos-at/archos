@@ -21,6 +21,7 @@ import { INTERNAL_TOKEN_HEADER, requireInternalToken } from '@/lib/internal-auth
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import {
   type DoorResource,
+  MCP_SCOPES_SUPPORTED,
   acceptedAudiences,
   authkitDomain,
   authkitIssuer,
@@ -197,7 +198,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
     })
   } catch (error) {
     if (error instanceof ServiceUnavailableError) throw error
-    return challenge(bearerAuthChallengeResponse(error, { resourceMetadataUrl }))
+    return challenge(bearerAuthChallengeResponse(error, { requiredScopes: [...MCP_SCOPES_SUPPORTED], resourceMetadataUrl }))
   }
 
   const userId = stringClaim(auth.extra?.sub)

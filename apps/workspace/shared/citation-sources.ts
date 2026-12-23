@@ -2,7 +2,7 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { splitReportSources } from '@/features/layout/lib/report-citations'
 import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { isPersonName, personDocumentName } from '@/features/chat/lib/document-names'
+import { hashNamedFile, isPersonName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { citationNumbers, citedLoci, isHttpUrl, locusNumbers, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
@@ -30,7 +30,10 @@ const outboundUrl = (document: CitedDocument): string | undefined =>
 export const sourceTitle = (document: CitedDocument, untitled: string): string => {
   const designation = document.line?.designation
   const title = [document.title, designation, personDocumentName(document.fileName)].find(isPersonName)?.trim()
-  if (!title) return untitled
+  if (!title) {
+    const file = hashNamedFile(document.fileName)
+    return file ? `${untitled} (${file})` : untitled
+  }
   const edition = document.line?.edition_label?.trim()
   return edition && !title.toLowerCase().includes(edition.toLowerCase()) ? `${title}, ${edition}` : title
 }

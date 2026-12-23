@@ -13,6 +13,9 @@ import { decodeTextBytes } from '@/lib/text/decode-text'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening, SCREENED_ONLY } from './document-reader'
 import { recordDocumentAccess } from '@/lib/download-log/service'
+import { isIfcModelsEnabled } from '@/lib/authz/feature-flags'
+import { MODEL_PICTURE_TYPE, pictureOfDocument, queueModelPicture } from '@/lib/bim/model-picture-store'
+import { isIfcFilename } from '@/lib/bim/types'
 import { answered, firstBytes, passedOn } from './file-answers'
 import { fileOf } from './file-of'
 import { INLINE_PREVIEW_CONTENT_TYPES, isPagePicture, mediaTypeOf, pagePictureType, TEXT_PREVIEW_CONTENT_TYPES as SHARED_TEXT_PREVIEW_CONTENT_TYPES } from './preview-types'
@@ -228,12 +231,31 @@ async function thumbnailOf(doc: Pick<Document, 'id' | 'organizationId'>, fileId:
   return thumbnail
 }
 
-export async function getDocumentThumbnail(
-  session: AuthorizedSession,
-  documentId: string
-): Promise<{ url: string | null }> {
+async function modelPictureOf(doc: Pick<Document, 'id' | 'organizationId'>): Promise<Response | null> {
+  const picture = await pictureOfDocument(doc.organizationId, doc.id)
+  if (picture.state !== 'drawn') return null
+  return answered(files.bytes(doc.organizationId, picture.fileId))
+}
+
+export interface DocumentThumbnail {
+  url: string | null
+  /** The thumbnail is being drawn: ask again in a few seconds. */
+  pending?: true
+}
+
+export async function getDocumentThumbnail(session: AuthorizedSession, documentId: string): Promise<DocumentThumbnail> {
   const doc = await getAccessibleDocument(session, documentId)
   if (!hasPassedScreening(doc) || doc.fileId === null) return { url: null }
+
+  if (isIfcFilename(doc.filename)) {
+    if (!isIfcModelsEnabled(session)) return { url: null }
+    const picture = await pictureOfDocument(session.organizationId, doc.id)
+    if (picture.state === 'none') return { url: null }
+    if (picture.state === 'to_draw') {
+      await queueModelPicture(session.organizationId, doc.id, picture)
+      return { url: null, pending: true }
+    }
+  }
 
   return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
@@ -261,11 +283,14 @@ export async function streamDocumentImage(
     throw new NotFoundError()
   }
 
-  const contentType = variant === 'thumb' ? 'image/jpeg' : doc.contentType || ''
+  const isModel = variant === 'thumb' && isIfcFilename(doc.filename)
+  const drawnType = isModel ? MODEL_PICTURE_TYPE : 'image/jpeg'
+  const contentType = variant === 'thumb' ? drawnType : doc.contentType || ''
   if (!contentType.startsWith('image/')) throw new NotFoundError()
 
   const fileId = fileOf(doc)
-  const image = variant === 'thumb' ? await thumbnailOf(doc, fileId) : await originalImageOf(doc.organizationId, fileId)
+  const thumbnail = () => (isModel ? modelPictureOf(doc) : thumbnailOf(doc, fileId))
+  const image = variant === 'thumb' ? await thumbnail() : await originalImageOf(doc.organizationId, fileId)
   if (!image) throw new NotFoundError('Image not available')
 
   return passedOn(image, {

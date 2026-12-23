@@ -3,7 +3,7 @@ import type { ActionMount, StoredAction } from '@/lib/conversations/message-prov
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
-import { operationWording, outcomeUnclear } from './workspace-operations'
+import { isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -395,6 +395,7 @@ export function workParts(
 const failureNote = (t: Translator, action: StoredAction): string => {
   if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
   if (!action.failure) return t('thinking.work.failedNote')
+  if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
   return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
 }
 

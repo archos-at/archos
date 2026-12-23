@@ -47,6 +47,9 @@ vi.mock('@/lib/files/client', async (original) => ({
 const declareDocuments = vi.fn(async (_organization: string, _documents: readonly string[], _declaring?: { priority?: string }) => [])
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
 
+const queueModelPicture = vi.fn(async (_organization: string, _document: string, _model: unknown): Promise<void> => undefined)
+vi.mock('./model-picture-store', () => ({ queueModelPicture }))
+
 interface Completed {
   run: unknown
   elements: unknown[]
@@ -112,9 +115,33 @@ beforeEach(() => {
   refuseType = null
   declareDocuments.mockClear()
   declareDocuments.mockResolvedValue([])
+  queueModelPicture.mockReset()
+  queueModelPicture.mockResolvedValue(undefined)
 })
 
 describe('runBimExtraction', () => {
+  it('has the picture of the model it read drawn', async () => {
+    await runBimExtraction(baseInput())
+
+    expect(queueModelPicture).toHaveBeenCalledTimes(1)
+    expect(queueModelPicture).toHaveBeenCalledWith('org_1', 'd1', expect.objectContaining({ modelId: 'model-1', runId: 'run-1' }))
+  })
+
+  it('queues no picture for a model another run has taken over', async () => {
+    rowStillHeld = false
+
+    await runBimExtraction(baseInput()).catch(() => undefined)
+
+    expect(queueModelPicture).not.toHaveBeenCalled()
+  })
+
+  it('keeps the model it read when its picture cannot be queued', async () => {
+    queueModelPicture.mockRejectedValue(new Error('the queue is away'))
+
+    expect(await runBimExtraction(baseInput())).toMatchObject({ status: 'ready' })
+    expect(forgotten).toEqual([])
+  })
+
   it('reads the upload from the file service, persists the model and declares its document at the priority its read was asked at', async () => {
     const outcome = await runBimExtraction(baseInput())
 

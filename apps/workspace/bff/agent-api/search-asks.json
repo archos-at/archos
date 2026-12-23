@@ -687,10 +687,12 @@
     },
     "document-list#documents": {
       "en": [
-        "list the documents of a project"
+        "list the documents of a project",
+        "documents added since a date"
       ],
       "de": [
-        "Dokumente eines Projekts auflisten"
+        "Dokumente eines Projekts auflisten",
+        "Dokumente seit einem Datum"
       ]
     },
     "document-list#quarantine": {
@@ -735,10 +737,12 @@
     },
     "document-list#uploads": {
       "en": [
-        "upload history of a project"
+        "upload history of a project",
+        "which files came in lately"
       ],
       "de": [
-        "hochgeladene Dateien eines Projekts auflisten"
+        "hochgeladene Dateien eines Projekts auflisten",
+        "welche Dateien sind zuletzt dazugekommen"
       ]
     },
     "document-look": {
@@ -1627,10 +1631,12 @@
     },
     "inbox-get#list": {
       "en": [
-        "inbox unread"
+        "inbox unread",
+        "what came into my inbox since yesterday"
       ],
       "de": [
-        "ungelesene Nachrichten im Eingang"
+        "ungelesene Nachrichten im Eingang",
+        "was kam seit gestern in meinen Posteingang"
       ]
     },
     "inbox-get#summary": {
@@ -1843,10 +1849,12 @@
     },
     "issue-get#project-list": {
       "en": [
-        "open points of the project"
+        "open points of the project",
+        "what is open for me"
       ],
       "de": [
-        "offene Punkte des Projekts"
+        "offene Punkte des Projekts",
+        "meine offenen Mängel überall"
       ]
     },
     "issue-get#project-chat": {
@@ -1990,7 +1998,8 @@
     },
     "law-lookup": {
       "en": [
-        "Austrian law paragraph Bauordnung"
+        "Austrian law paragraph Bauordnung",
+        "look up a paragraph of the building code"
       ],
       "de": [
         "Paragraph der Bauordnung nachschlagen"
@@ -3152,10 +3161,12 @@
     },
     "task-get#runs": {
       "en": [
-        "list the task runs of a project"
+        "list the task runs of a project",
+        "which runs started since yesterday"
       ],
       "de": [
-        "Läufe einer Aufgabe anzeigen"
+        "Läufe einer Aufgabe anzeigen",
+        "welche Läufe sind seit gestern gestartet"
       ]
     },
     "task-get#templates": {

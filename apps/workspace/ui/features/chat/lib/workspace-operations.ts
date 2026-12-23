@@ -15,6 +15,11 @@ export const workspaceReadName = (t: Translator, operation: string, title?: stri
     : t('thinking.node.workspaceRead')
 }
 
-const mayWrite = (action: StoredAction): boolean => action.verb === 'workspace' && operationWording(action)?.card !== null
+export const mayWrite = (action: StoredAction): boolean => action.verb === 'workspace' && operationWording(action)?.card !== null
+
+export const isKnownChange = (action: StoredAction): boolean => {
+  const card = operationWording(action)?.card
+  return Boolean(card) && card !== 'revision_compare'
+}
 
 export const outcomeUnclear = (action: StoredAction): boolean => action.failure === 'unclear' && mayWrite(action)

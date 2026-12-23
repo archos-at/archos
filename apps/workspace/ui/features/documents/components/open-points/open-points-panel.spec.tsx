@@ -23,6 +23,8 @@ const mark = (overrides: Partial<ProjectMarkView> = {}): ProjectMarkView => ({
   id: `${overrides.documentId ?? 'doc_a'}_${overrides.number ?? 1}`,
   documentId: 'doc_a',
   documentName: 'Grundriss EG.pdf',
+  projectId: 'proj_1',
+  projectName: 'Wohnhaus Lend',
   number: 1,
   page: 2,
   shape: 'point',
@@ -119,7 +121,7 @@ describe('OpenPointsPanel', () => {
     fetchMock.mockImplementation(async () => answer({ marks: [PAGE.marks[2]], nextCursor: null }))
     show()
     expect(screen.getAllByTestId('open-point-row')).toHaveLength(3)
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1', { method: 'GET' })
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(1))
   })
 
@@ -139,7 +141,7 @@ describe('OpenPointsPanel', () => {
     const user = userEvent.setup()
     show()
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(3))
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?assignee=me', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&assignee=me', { method: 'GET' })
 
     await user.click(screen.getByTestId('open-points-due-overdue'))
     expect(replaceState).toHaveBeenLastCalledWith(null, '', `${HERE}?assignee=me&due=overdue`)
@@ -172,7 +174,7 @@ describe('OpenPointsPanel', () => {
     expect(screen.getByTestId('open-points-assignee-me')).toHaveTextContent('For you')
     await user.click(screen.getByTestId('open-points-assignee-me'))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?assignee=me', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&assignee=me', { method: 'GET' })
     expect(await screen.findByText('Nothing in this selection')).toBeInTheDocument()
   })
 
@@ -190,7 +192,7 @@ describe('OpenPointsPanel', () => {
 
   it('lists the points handed over from chats, and opens one with its answer and no way into a closed chat', async () => {
     const issue = {
-      id: 'i1', projectId: 'proj_1', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
+      id: 'i1', projectId: 'proj_1', projectName: 'Wohnhaus Lend', number: 1, body: 'Fluchtweg zu lang', status: 'open' as const, assigneeUserId: null, assigneeName: null, dueOn: null,
       createdBy: 'anna', createdByName: 'Anna', createdAt: '2026-12-20T10:00:00.000Z', closedByName: null, closedAt: null,
     }
     const list = { marks: [], issues: [issue], nextCursor: null }
@@ -249,7 +251,7 @@ describe('OpenPointsPanel', () => {
 
     await user.click(screen.getByTestId('load-more-button'))
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/annotations?cursor=abc', { method: 'GET' })
+    expect(fetchMock).toHaveBeenCalledWith('/api/issues?projectId=proj_1&cursor=abc', { method: 'GET' })
     await vi.waitFor(() => expect(screen.getAllByTestId('open-point-row')).toHaveLength(4))
     expect(screen.getAllByTestId('open-points-document')).toHaveLength(2)
   })

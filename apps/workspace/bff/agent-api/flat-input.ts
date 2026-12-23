@@ -1,6 +1,6 @@
 import type { OperationInput } from './dispatch'
 import { type Field, type Fields, fieldsOf, isObject } from './input-fields'
-import type { AgentOperation } from './operation'
+import type { AgentOperation, FlatNames } from './operation'
 
 export const SLOTS = ['params', 'query', 'body'] as const
 
@@ -20,8 +20,18 @@ export interface FlatFields {
 
 type Given = Readonly<Record<string, unknown>>
 
-export function flatNameOf(op: Pick<AgentOperation, 'flatNames'>, slot: Slot, key: string): string {
-  return op.flatNames?.[`${slot}.${key}`] ?? key
+export const PROJECT_ID = 'projectId'
+
+const ON_A_PROJECT = /^\/api\/projects\/\[id\](?:\/|$)/
+
+type Named = Pick<AgentOperation, 'flatNames' | 'path'>
+
+export function flatNamesOf(op: Named): FlatNames {
+  return { ...(ON_A_PROJECT.test(op.path) ? { 'params.id': PROJECT_ID } : {}), ...op.flatNames }
+}
+
+export function flatNameOf(op: Named, slot: Slot, key: string): string {
+  return flatNamesOf(op)[`${slot}.${key}`] ?? key
 }
 
 export function slotFieldsOf(op: AgentOperation, slot: Slot, value?: unknown): Fields | null {
@@ -63,6 +73,10 @@ export function straySlot(op: AgentOperation): Slot {
   return op.body || op.rewriteInput ? 'body' : 'query'
 }
 
+function fieldNamed(fields: FlatFields, name: string): FlatField | undefined {
+  return fields.known.get(name) ?? [...fields.known.values()].find(({ key }) => key === name)
+}
+
 export function placeFields(op: AgentOperation, given: Given): Placed {
   const fields = flatFieldsOf(op)
   const slots: Partial<Record<Slot, unknown>> = {}
@@ -75,7 +89,7 @@ export function placeFields(op: AgentOperation, given: Given): Placed {
     else flat.push([key, value])
   }
   for (const [name, value] of flat) {
-    const { slot, key } = fields.known.get(name) ?? { slot: straySlot(op), key: name }
+    const { slot, key } = fieldNamed(fields, name) ?? { slot: straySlot(op), key: name }
     const held = slots[slot] ?? {}
     if (!isObject(held) || (held[key] !== undefined && JSON.stringify(held[key]) !== JSON.stringify(value))) return { twice: name }
     slots[slot] = { ...held, [key]: value }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { officeDay } from '@/lib/format'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { placeKeysOf } from './match'
@@ -7,7 +8,7 @@ import { rankAddresses, rankStreets } from './ranking'
 import { looseReadings, type Reading } from './readings'
 import { unitOnRow } from './unit'
 import { siteReferenceOf, type SiteReference } from './registers'
-import { candidateOf, registersFor, today } from './service'
+import { candidateOf, registersFor } from './service'
 import { activeReleases, findAddressesByPrefix, findStreetsByPrefix, type ActiveRelease, type PrefixQuery, type StreetRow } from './store'
 import { SITE_SEARCH_MAX_SUGGESTIONS, type SiteSearchResponse, type SiteSuggestion } from './wire'
 
@@ -60,7 +61,7 @@ async function suggestionsFor(session: Session, reading: Reading, releases: read
 
 export async function searchSites(session: Session, typed: string, now = new Date()): Promise<SiteSearchResponse> {
   const readings = looseReadings(typed)
-  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), today(now))
+  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), officeDay(now))
   const registers = [...new Set(readings.flatMap((reading) => registersFor(reading, reference)))]
   const releases = await activeReleases(session.organizationId, registers)
   if (releases.length === 0) return { register: false, attribution: null, suggestions: [] }

@@ -1,6 +1,7 @@
 import 'server-only'
 import { bestEffortInBackground } from '@/lib/best-effort'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { withAssigneeNamed } from '@/lib/auth/me'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DbTransaction } from '@/lib/db/executor'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
@@ -140,7 +141,7 @@ async function placeMark(
   from?: { answerMessageId: string; versionId: string | null }
 ): Promise<{ annotation: AnnotationView }> {
   const { actor } = author
-  const parsed = createAnnotationRequestSchema.parse(input)
+  const parsed = withAssigneeNamed(createAnnotationRequestSchema.parse(input), session)
   const doc = await requireWritableDocument(session, documentId)
   const held = await holdBackSetAside(session, doc, [parsed])
   if (held.notRaised.length > 0) throw setAsideEarlier(held.notRaised)
@@ -293,7 +294,7 @@ export async function updateAnnotation(
   input: UpdateAnnotationRequest,
   actor: AnnotationActor = PERSON
 ): Promise<{ annotation: AnnotationView; wake?: WakeOutcome }> {
-  const parsed = updateAnnotationRequestSchema.parse(input)
+  const parsed = withAssigneeNamed(updateAnnotationRequestSchema.parse(input), session)
   const doc = await requireWritableDocument(session, documentId)
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()

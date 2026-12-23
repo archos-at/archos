@@ -10,6 +10,7 @@ import { canWriteDocument } from '@/lib/documents/can-write'
 import { collectionFileRef, type CollectionFileRef } from '@/lib/documents/collection-file-ref'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
+import { projectShelf } from '@/lib/documents/shelf'
 import { postToBackend, refusalFor } from '@/lib/documents/revision-compare-service'
 import { listProjectAnnotationPage, type ProjectAnnotationRecord } from './project-repository'
 import { MAX_PROJECT_MARKS_PAGE } from './project-types'
@@ -77,7 +78,7 @@ async function openMarks(
   photo: Document & { projectId: string },
   seen: PlanVisibility
 ): Promise<{ asked: Candidate[]; more: boolean }> {
-  const page = await listProjectAnnotationPage(session.organizationId, photo.projectId, {
+  const page = await listProjectAnnotationPage(session.organizationId, [projectShelf(photo.projectId)], {
     ...seen,
     statuses: ['open'],
     order: 'due',

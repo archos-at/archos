@@ -46,7 +46,7 @@ export interface StoredTodo {
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
 
-export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear'] as const
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'misfit'] as const
 export type ActionFailure = (typeof ACTION_FAILURES)[number]
 
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
@@ -70,6 +70,7 @@ export interface StoredAction {
   query?: string
   mode?: ActionMode
   target?: string
+  operation?: string
   title?: string
   documentId?: string
   pages?: string
@@ -221,9 +222,7 @@ const MAX_TURN_EVENT_VALUES = 8
 const MAX_TURN_EVENT_VALUE_KEY_CHARS = 32
 const MAX_TURN_EVENT_VALUE_CHARS = 64
 const MAX_NAME_CHARS = 200
-const MAX_ACTION_QUERY_CHARS = 160
-const MAX_ACTION_TARGET_CHARS = 300
-const MAX_ACTION_PAGES_CHARS = 40
+const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['pages', 40], ['shelf', 40]] as const
 const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
 const MAX_TODOS = 30
@@ -358,20 +357,12 @@ function sanitizeAction(input: unknown): StoredAction | null {
   const verb = oneOf(input.verb, ACTION_VERBS)
   if (!verb) return null
   const action: StoredAction = { verb, status: oneOf(input.status, ACTION_STATUSES) ?? 'ok' }
-  const query = cap(input.query, MAX_ACTION_QUERY_CHARS)
-  if (query) action.query = query
+  for (const [key, limit] of ACTION_TEXTS) {
+    const text = cap(input[key], limit)
+    if (text) action[key] = text
+  }
   const mode = oneOf(input.mode, ACTION_MODES)
   if (mode) action.mode = mode
-  const target = cap(input.target, MAX_ACTION_TARGET_CHARS)
-  if (target) action.target = target
-  const title = cap(input.title, MAX_ACTION_TARGET_CHARS)
-  if (title) action.title = title
-  const documentId = cap(input.documentId, 128)
-  if (documentId) action.documentId = documentId
-  const pages = cap(input.pages, MAX_ACTION_PAGES_CHARS)
-  if (pages) action.pages = pages
-  const shelf = cap(input.shelf, MAX_ACTION_PAGES_CHARS)
-  if (shelf) action.shelf = shelf
   const mount = oneOf(input.mount, ACTION_MOUNTS)
   if (mount) action.mount = mount
   if (input.incomplete === true) action.incomplete = true

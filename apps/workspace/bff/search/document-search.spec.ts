@@ -246,6 +246,19 @@ describe('runSearch', () => {
     expect(answer.understood?.parts).toEqual([{ kind: 'uploader', token: 'von Thomas', value: 'Thomas Baumeister' }])
   })
 
+  it('counts days back on the office’s calendar, reads "me" as the caller, and answers the days', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-17T22:30:00Z'), toFake: ['Date'] })
+    try {
+      const mine = { uploaded: { from: '-7d' }, uploadedBy: ['me'] }
+      const answer = await runSearch(session, {}, { kinds: ['document'], filters: mine })
+      expect(repository.searchDocumentPage.mock.calls[0][1].filters).toMatchObject({ uploaded: { from: '2026-10-11' }, uploadedBy: [session.userId] })
+      expect(answer.days).toEqual({ uploaded: { from: '2026-10-11' } })
+      expect(await runSearch(session, {}, { kinds: ['document'], filters: { uploaded: { from: '2026-10-01' } } })).not.toHaveProperty('days')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('narrows to a project named in the text, and keeps a name no project has as words', async () => {
     vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
     repository.listCandidateDocuments.mockResolvedValue([{ id: 'd1', filename: 'bsk.pdf' }])

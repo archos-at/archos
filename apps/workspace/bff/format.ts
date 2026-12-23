@@ -253,6 +253,8 @@ export const OFFICE_TIME_ZONE = 'Europe/Vienna'
 export const calendarDayIn = (timeZone: string, date: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(date)
 
+export const officeDay = (date: Date = new Date()): string => calendarDayIn(OFFICE_TIME_ZONE, date)
+
 export const addCalendarDays = (day: string, days: number): string => {
   const at = new Date(`${day}T00:00:00Z`)
   at.setUTCDate(at.getUTCDate() + days)

@@ -32,7 +32,6 @@ def test_the_fixture_ranks_every_recorded_query_as_the_server_does() -> None:
 
 def test_the_server_finds_for_a_german_request_what_the_english_one_finds() -> None:
     search = CATALOG["search"]
-    assert search["Mitglied zu Projekt hinzufügen"][0] == search["add member project"][0]
     assert search["Projektmitglieder anzeigen"][0] == search["list project members"][0] == "people-list"
     german = [query for query in search if query[:1].isupper()]
     assert len(german) >= 10

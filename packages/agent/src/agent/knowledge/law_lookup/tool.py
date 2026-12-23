@@ -16,7 +16,9 @@ from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import reads_today
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
+from agent.knowledge.law_lookup.asked import also_matched_line
 from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import other_subsections_lines
 from agent.knowledge.law_lookup.asked import reads_for
 from agent.knowledge.law_lookup.asked import swap_lines
 from agent.knowledge.law_lookup.asked import unfound_lines
@@ -32,6 +34,7 @@ from agent.knowledge.law_lookup.edition_in_force import edition_answer
 from agent.knowledge.law_lookup.extract import select_passages
 from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
+from agent.knowledge.law_lookup.miss import contents_message
 from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
 from agent.knowledge.law_lookup.passages import picked_sections
@@ -229,7 +232,7 @@ class _Lookup:
         law, tool = bound.law, self.config.tool_name
         if view == "editions":
             address = parse_address(instrument, [], jurisdiction, law)
-            answer = edition_answer(address.law or instrument, address.territory, as_of)
+            answer = edition_answer(address.law or instrument, address.territory, as_of, national=address.national)
             if isinstance(answer, str):
                 return answer
             outcome.hits = len(answer.laws)
@@ -256,14 +259,16 @@ class _Lookup:
         notes = [line for line in (note, today_note(as_of, now) if current else "") if line]
         if not passages and trace.listings:
             return format_listing(trace.listings, address, law, tool, notes)
+        if not passages and trace.headings and not address.has_section and not query:
+            return "\n".join([*notes, contents_message(address, trace, law)])
         if not passages:
             matched = [candidate.title for candidate in trace.candidates]
             example = territory_example(bound.search, address.territory, matched)
-            searched = query or instrument
-            return "\n".join([*notes, miss_message(searched, address, trace, law, example)])
+            return "\n".join([*notes, miss_message(query or instrument, address, trace, law, example, query)])
         capture_passages(passages)
         day = parse_day(trace.as_of) or now
         facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
         facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
+        facts += other_subsections_lines(selections, law) + also_matched_line(address, trace, law)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
         return format_passages(passages, ingested, address, law, tool, notes, facts)

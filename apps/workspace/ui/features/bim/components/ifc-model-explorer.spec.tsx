@@ -9,7 +9,9 @@ import {
   IfcSpatialTree,
 } from './ifc-model-explorer'
 import { IfcModelCompare } from './ifc-model-compare'
+import { ERROR_FREE_MINIMUM_SCORE, healthScore } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
+import type { BimHealth, BimIssue } from '@/lib/bim/validate'
 import type { BimViewerElement } from '../lib/model-index'
 
 const SUMMARY: BimModelSummary = {
@@ -204,38 +206,39 @@ describe('IfcPropertyPanel', () => {
 })
 
 describe('IfcModelHealthPanel', () => {
-  const HEALTH = {
-    score: 74,
+  const ISSUES: BimIssue[] = [
+    {
+      rule: 'complete-no-classifications',
+      stage: 'complete',
+      severity: 'info',
+      count: 175,
+      total: 175,
+      sampleGlobalIds: [],
+      detail: null,
+    },
+    {
+      rule: 'properties-missing-common-pset',
+      stage: 'properties',
+      severity: 'warning',
+      count: 11,
+      total: 64,
+      sampleGlobalIds: ['g-w3'],
+      detail: 'IfcWall · Pset_WallCommon',
+    },
+    {
+      rule: 'spatial-orphan-elements',
+      stage: 'spatial',
+      severity: 'error',
+      count: 6,
+      total: 175,
+      sampleGlobalIds: ['g-w4'],
+      detail: null,
+    },
+  ]
+  const HEALTH: BimHealth = {
+    score: healthScore(ISSUES),
     totals: { error: 1, warning: 1, info: 1 },
-    issues: [
-      {
-        rule: 'complete-no-classifications' as const,
-        stage: 'complete' as const,
-        severity: 'info' as const,
-        count: 175,
-        total: 175,
-        sampleGlobalIds: [],
-        detail: null,
-      },
-      {
-        rule: 'properties-missing-common-pset' as const,
-        stage: 'properties' as const,
-        severity: 'warning' as const,
-        count: 11,
-        total: 64,
-        sampleGlobalIds: ['g-w3'],
-        detail: 'IfcWall · Pset_WallCommon',
-      },
-      {
-        rule: 'spatial-orphan-elements' as const,
-        stage: 'spatial' as const,
-        severity: 'error' as const,
-        count: 6,
-        total: 175,
-        sampleGlobalIds: ['g-w4'],
-        detail: null,
-      },
-    ],
+    issues: ISSUES,
   }
 
   it('leads with the error, whatever order the rules ran in', () => {
@@ -248,6 +251,21 @@ describe('IfcModelHealthPanel', () => {
     render(<IfcModelHealthPanel health={HEALTH} compact />)
     expect(screen.getByText('Elements in no storey — missing from every per-storey figure')).toBeInTheDocument()
     expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
+  })
+
+  it('explains beside the score what falling below the error-free minimum means', () => {
+    render(<IfcModelHealthPanel health={HEALTH} />)
+    expect(HEALTH.score).toBeLessThan(ERROR_FREE_MINIMUM_SCORE)
+    expect(screen.getByText(`Model quality ${HEALTH.score}/100`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`Below ${ERROR_FREE_MINIMUM_SCORE} points at least one error is open.`, { exact: false })
+    ).toBeInTheDocument()
+  })
+
+  it('explains no deduction for a model without findings', () => {
+    render(<IfcModelHealthPanel health={{ score: 100, totals: { error: 0, warning: 0, info: 0 }, issues: [] }} />)
+    expect(screen.getByText('Model quality 100/100')).toBeInTheDocument()
+    expect(screen.queryByText('at least one error is open', { exact: false })).not.toBeInTheDocument()
   })
 })
 

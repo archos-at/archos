@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date
 
 import pytest
 from agent_testing.deep_prompt import TOOL_NAMES
@@ -34,17 +34,17 @@ PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"
 STANDING = 'PROJECT_MEMORY v1\n- ["Tiefgarage" | decision | high | unverified] "Tiefgarage geplant"'
 
 
-class _Day(datetime):
+class _Day:
     day = 1
 
     @classmethod
-    def now(cls, tz=None):
-        return datetime(2026, 10, cls.day, 9, 30)
+    def today(cls) -> date:
+        return date(2026, 10, cls.day)
 
 
 @pytest.fixture(autouse=True)
 def _clock(monkeypatch):
-    monkeypatch.setattr(deep_prompt, "datetime", _Day)
+    monkeypatch.setattr(deep_prompt, "office_today", _Day.today)
     monkeypatch.setattr(deep_head, "turn_personal_memory", lambda: "PERSONAL_MEMORY v1\n- mag kurze Antworten")
 
 

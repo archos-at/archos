@@ -6,8 +6,12 @@ import type { CitationSource } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import {
   MOCKUP_QUESTION,
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
+  givenUpCallScene,
+  repeatedScriptScene,
   workspaceCallsScene,
   filesystemCitations,
   filesystemEdgesScene,
@@ -336,6 +340,24 @@ const failedCommon = {
   citations: failedCallCitations(),
   userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach dem Wiener Garagengesetz?',
 }
+const refusedCommon = {
+  ...workCommon,
+  citations: [],
+  userQuestion: 'Wie viele Stellplätze braucht die Tiefgarage nach der Bauordnung für Wien?',
+}
+const REFUSED_CALLS = {
+  corrected: { ...refusedCommon, steps: foldScene(correctedCallScene()) },
+  'corrected-live': {
+    ...refusedCommon,
+    steps: foldScene(correctingLiveScene()),
+    answerConfidence: undefined,
+    isThinking: true as const,
+  },
+  'given-up': { ...refusedCommon, steps: foldScene(givenUpCallScene()) },
+  'script-repeated': { ...refusedCommon, steps: foldScene(repeatedScriptScene()) },
+}
+const isRefusedCall = (variant: string | null): variant is keyof typeof REFUSED_CALLS =>
+  variant !== null && Object.hasOwn(REFUSED_CALLS, variant)
 const workspaceCallsCommon = {
   ...workCommon,
   steps: foldScene(workspaceCallsScene()),
@@ -394,8 +416,9 @@ export default function DerivationPreviewPage() {
   const variant = useSearchParams().get('variant')
 
   const narrow = variant === 'phone' || variant === 'fs' || variant === 'fs-edges'
-  const common =
-    variant === 'todos-live'
+  const common = isRefusedCall(variant)
+    ? REFUSED_CALLS[variant]
+    : variant === 'todos-live'
       ? todosLiveCommon
       : variant === 'todos-open'
         ? todosOpenCommon
@@ -438,8 +461,9 @@ export default function DerivationPreviewPage() {
                                 : variant === 'spine-folded'
                                   ? spineCommon(3)
                                   : defaultCommon
-  const label =
-    variant === 'todos-live'
+  const label = isRefusedCall(variant)
+    ? `/dev/derivation?variant=${variant} — calls refused because their input did not fit`
+    : variant === 'todos-live'
       ? '/dev/derivation?variant=todos-live — the to-do list while the agent works'
       : variant === 'todos-open'
         ? '/dev/derivation?variant=todos-open — an answer that left an item open'

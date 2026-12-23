@@ -150,7 +150,7 @@ describe('a page', () => {
 
   it('pages a search one kind at a time', () => {
     const text = printed(op('workspace-search'), { sections: { document: { hits: [row(1)], total: 9, nextCursor: 'c-2' } } }, { body: { text: 'door' } })
-    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"text":"door","kinds":["document"],"cursor":"c-2"}}')
+    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"query":"door","kinds":["document"],"cursor":"c-2"}}')
     expect(text).toMatch(/^1 of 9 hits/)
   })
 })
@@ -164,6 +164,18 @@ describe('the receipt of every write', () => {
       expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |This cannot be undone\.$|The old value is not known here)/m)
       expect(text, route.name).not.toMatch(/\bnull\b|\bundefined\b/)
     }
+  })
+
+  it('calls a dry run one, with nothing to take back', () => {
+    const answer = fromOperationResult(
+      op('platform-knowledge-records-propose'),
+      { status: 200, ok: true, body: { dryRun: true, valid: true, records: [] } },
+      { body: { changeRequestId: 'cr-1', records: [], dryRun: true } },
+      null,
+    )
+    const text = answer.content[0]?.type === 'text' ? answer.content[0].text : ''
+    expect(text).toMatch(/^Dry run, nothing was written: /)
+    expect(text).not.toMatch(/undo|undone|Done/i)
   })
 
   const renamed = (from: string, to: string): string => {

@@ -27,12 +27,31 @@ def rate_limited(result: ToolResult) -> bool:
 
 _UNAVAILABLE_STATUSES = frozenset({403, 404})
 
+_MISFIT_REFUSALS = frozenset(
+    {
+        (400, "VALIDATION_ERROR"),
+        (400, "CODE_MODE_ONLY"),
+        (404, "UNKNOWN_OPERATION"),
+        (422, "invalid_input"),
+        (422, "IDEMPOTENCY_KEY_REUSED"),
+    }
+)
+
 
 def refusal_failure(result: ToolResult) -> ActionFailure | None:
+    if not result.is_error:
+        return None
     if rate_limited(result):
         return "busy"
-    status = (result.problem or {}).get("status")
-    return "unavailable" if result.is_error and status in _UNAVAILABLE_STATUSES else None
+    problem = result.problem or {}
+    status = problem.get("status")
+    if (status, problem.get("code")) in _MISFIT_REFUSALS:
+        return "misfit"
+    return "unavailable" if status in _UNAVAILABLE_STATUSES else None
+
+
+def refused_look_failure(result: ToolResult) -> ActionFailure | None:
+    return "misfit" if result.is_error and result.problem is None else refusal_failure(result)
 
 
 def _strings(value: Any) -> Iterator[str]:

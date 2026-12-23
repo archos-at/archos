@@ -19,6 +19,7 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
+from agent.common.merged_routes import merged_call
 from agent.common.merged_routes import route_of
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
@@ -30,6 +31,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.common.tool_facts import noted_facts
+from agent.common.wire_action import OPERATION_MAX_CHARS
 from agent.common.wire_action import ActionFailure
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
@@ -53,6 +55,7 @@ from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
+from .door_facts import refused_look_failure
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -76,7 +79,7 @@ CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
 
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
 
-_DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("description", "category")}
+_DOOR_STEP_FIELDS = {"describe": ("name", "field", "variant"), "report_missing": ("description", "category")}
 
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
@@ -241,6 +244,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             arguments = await presenter.prepare(arguments)
         except PresenterRefusal as refused:
             outcome.failed = True
+            outcome.failure = refused.failure
             _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"refused": "prepare"})
             return refused.message
     try:
@@ -258,7 +262,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         return _unreached(exc, step)
     text = result.text
     outcome.failed = result.is_error
-    outcome.failure = refusal_failure(result)
+    outcome.failure = refusal_failure(result) if step == "call" else refused_look_failure(result)
     observed: dict[str, Any] = {"chars": len(text)}
     if rate_limited(result):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
@@ -316,11 +320,19 @@ async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult 
     return await asyncio.to_thread(read_operation_blocking, name, input)
 
 
+async def _run_beside_the_call(step: str, arguments: dict[str, Any], subject: str) -> ModelContent:
+    outcome = ActionOutcome()
+    answer = await run_workspace(step, arguments, outcome)
+    if outcome.failed:
+        outcome.settle(ActionRow("workspace", target=subject), operation=subject)
+    return answer
+
+
 async def run_search(query: str, domain: str = "", limit: int = 10) -> ModelContent:
     arguments: dict[str, Any] = {"query": query, "limit": limit}
     if (domain or "").strip():
         arguments["domain"] = domain.strip()
-    return await run_workspace("search", arguments)
+    return await _run_beside_the_call("search", arguments, SERVER_TOOLS["search"])
 
 
 def door_step_arguments(step: str, given: dict[str, Any]) -> dict[str, Any]:
@@ -344,23 +356,30 @@ def idempotency_key() -> str | None:
     return key if _IDEMPOTENCY_KEY_PATTERN.match(key) else None
 
 
+def operation_named(name: str) -> str:
+    return merged_call(name.strip(), {})[0][:OPERATION_MAX_CHARS]
+
+
 async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
-        return await run_workspace(step, door_step_arguments(step, input or {}))
-    refused = withheld_notice(name) or refused_door_call(name, input)
-    if refused is not None:
-        _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "source_off"})
-        return refused
+        arguments = door_step_arguments(step, input or {})
+        return await _run_beside_the_call(step, arguments, operation_named(str(arguments.get("name") or name)))
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
     row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))
+    operation = operation_named(name)
+    refused = withheld_notice(name) or refused_door_call(name, input)
+    if refused is not None:
+        _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "source_off"})
+        row.finish("error", operation=operation)
+        return refused
     try:
         result = await run_workspace("call", {"name": name, "input": input or {}}, outcome)
     except BaseException:
-        row.finish("error")
+        row.finish("error", operation=operation)
         raise
-    outcome.settle(row)
+    outcome.settle(row, operation=operation)
     return result
 
 

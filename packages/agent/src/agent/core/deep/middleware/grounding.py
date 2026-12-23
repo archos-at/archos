@@ -38,6 +38,7 @@ from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import facts_of
 from agent.common.tool_facts import with_facts
 from agent.common.tool_facts import without_citations
+from agent.common.workspace_records import CALL_ARGUMENTS
 from agent.core.deep.stack import BuildContext
 from agent.knowledge.restricted_use import admit_tool_results
 
@@ -149,7 +150,8 @@ class _Nested:
 
     async def ground(self, name: str, text: str, artifact: Any, args: Any = None) -> Grounded:
         call_id = f"{self.parent_id}:{len(self.results) + 1}"
-        message = ToolMessage(content=text, name=name, tool_call_id=call_id, artifact=artifact)
+        asked = {CALL_ARGUMENTS: args} if isinstance(args, dict) else {}
+        message = ToolMessage(content=text, name=name, tool_call_id=call_id, artifact=artifact, additional_kwargs=asked)
         names = self.names if self.names is not None else frozenset({name})
         handle = handle_of(name, args)
         grounded = await self.middleware.ground_nested(message, names, {name: handle} if handle != name else None)

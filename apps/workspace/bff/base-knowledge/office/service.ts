@@ -1,4 +1,5 @@
 import 'server-only'
+import { officeDay } from '@/lib/format'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -74,7 +75,6 @@ const NO_NAMES: Names = new Map()
 
 type Works = ReadonlyMap<string, StoredEntry[]>
 const NO_WORKS: Works = new Map()
-const dayOf = (now: Date) => now.toISOString().slice(0, 10)
 
 async function officeBindings(organizationId: string, entries: readonly StoredEntry[]): Promise<BindingNorms> {
   if (!entries.some((entry) => entry.confirmed && entry.values.designation)) return NO_BINDING_NORMS
@@ -113,7 +113,7 @@ function toEntry(
     freshness: freshnessOf(stored.values.kind, stored.confirmed ? stored.lastCheck : null, now),
     binding: standingIn(stored, works, bindings),
     folderId: document.folderId,
-    editions: editionsOf(stored, works, dayOf(now)),
+    editions: editionsOf(stored, works, officeDay(now)),
     createdAt: stored.createdAt.toISOString(),
   }
 }
@@ -447,9 +447,9 @@ export async function baseKnowledgeForTurn(
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
   ])
   const facts = profile?.profile?.facts ?? {}
-  const officeDay = dayOf(new Date())
-  const today = conversationDay ?? officeDay
-  const reference = referenceDayOfProfile(facts, officeDay)
+  const todayInOffice = officeDay()
+  const today = conversationDay ?? todayInOffice
+  const reference = referenceDayOfProfile(facts, todayInOffice)
   const day: TurnDay = { day: reference ?? today, basis: reference ? 'reference_day' : projectId ? 'no_reference_day' : 'no_project' }
   const documents = await visibleOfficeDocuments(organizationId, all.map((entry) => entry.documentId), SCREENED_ONLY)
   const readable = all.filter((entry) => documents.has(entry.documentId))

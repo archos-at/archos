@@ -166,14 +166,16 @@ export const documentRevisionChange = mergeOperations({
 export const issueGet = mergeOperations({
   name: 'issue-get',
   domain: 'review',
-  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer',
+  summary: 'Read issues (annotations, defects, open points) of a document, a project or every project: what is open for me, one with its thread, recheck, site photo checks, or draft one from an answer',
   description:
     'Issues are the annotations (marks, findings, open points) on the pages of a document or on a ' +
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
-    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
-    'open points across its documents (`id`, a project id; filter by status, assignee, due; paged by ' +
-    '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
-    '(`id`, a project id; `issueId`), `project-chat` those one chat’s answers became (`conversationId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
+    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` the issues of one project ' +
+    '(`projectId`) or, without it, of every project the person may open, each with its project and a `total`: `assignee: me` is what is ' +
+    'open for the person, `since` (a day, or days back such as -7d) with `status: all` what changed; it lists issues only, and with `assignee: me` ' +
+    '`alsoWaiting` counts the reviews, task runs and other requests that inbox-get `filter: requests` lists. Those handed over from an ' +
+    'answer stand under `issues`; `project-one` one of these with the answer it came from ' +
+    '(`projectId`; `issueId`), `project-chat` those one chat’s answers became (`conversationId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
     'to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
@@ -202,7 +204,7 @@ export const issueFileGet = mergeOperations({
     viewpoint: '`viewpoint` the camera a mark on a building model was set in, or the one `viewpointId` names.',
     'viewpoint-snapshot': '`viewpoint-snapshot` the picture of that camera (`viewpointId`).',
     export: '`export` a document’s issues (`id`, a document id) as a PDF, Word or Markdown file.',
-    'project-export': '`project-export` a project’s open points (`id`, a project id) the same way.',
+    'project-export': '`project-export` a project’s open points (`projectId`) the same way.',
     bcf: '`bcf` downloads a building model’s marks as a BCF file for Revit, ArchiCAD or Solibri.',
   },
   discriminator: 'view',
@@ -227,7 +229,7 @@ export const issueChange = mergeOperations({
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
     'items you marked done to `to` to check; `site-photo-check` asks which open marks a site photo shows, ' +
     '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word; `project-update` ' +
-    'reassigns, dates, rewords, resolves or reopens an issue that came from an answer (`id`, a project id; `issueId`). Place one issue ' +
+    'reassigns, dates, rewords, resolves or reopens an issue that came from an answer (`projectId`; `issueId`). Place one issue ' +
     'with annotation-create, many or from a BCF file with issue-import; replies and photos: ' +
     'issue-comment-change.',
   discriminator: 'act',
@@ -255,7 +257,7 @@ export const issueImport = mergeOperations({
       'annotation-create.',
     bcf: '`bcf` brings the topics of a BCF file onto a building model.',
     'answer-to-project':
-      '`answer-to-project` hands an answer, or a finding in it, over as an open point of the project (`id`, a project id) with an ' +
+      '`answer-to-project` hands an answer, or a finding in it, over as an open point of the project (`projectId`) with an ' +
       'assignee and a due date, on no document.',
   },
   discriminator: 'from',
@@ -276,7 +278,7 @@ export const issueCommentChange = mergeOperations({
     'replies (a flag or mention that addresses the agent asks it to answer); `reword` and `take-back` change or ' +
     'delete your own reply (`replyId` from issue-get `view: one`) while the issue is live and nobody took it ' +
     'up; `photo-remove` removes one of your own photos for good; `project-add` replies on an issue that came from an answer ' +
-    '(`id`, a project id; `issueId`).',
+    '(`projectId`; `issueId`).',
   discriminator: 'act',
   variants: {
     add: route(ISSUE_COMMENT_CHANGE.add),
@@ -294,7 +296,9 @@ export const reviewGet = mergeOperations({
   summary: 'Read review work: what waits for your review, a drawing’s review round, its meeting and minutes',
   description: 'Reads review work, by `view`. Act with review-change; the BIM check register is bim-check-get.',
   valueText: {
-    queue: '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`).',
+    queue:
+      '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`). Everything that waits for the ' +
+      'person, reviews, tasks and questions alike, is inbox-get `filter: requests`; their issues are issue-get `view: project-list`, `assignee: me`.',
     round:
       '`round` the newest review round on a drawing (`id`, a document id): who reviews, drafts, responds or ' +
       'follows, their responses, the due day.',
@@ -349,7 +353,7 @@ export const bimCheckGet = mergeOperations({
   domain: 'bim',
   summary: 'Read the BIM check register: the verdicts people recorded on a project’s building rules, or its BCF export',
   description:
-    'The check register of a project’s building models (`id`, a project id). `view`: `list` (the default) ' +
+    'The check register of a project’s building models (`projectId`). `view`: `list` (the default) ' +
     'the verdicts people recorded on the project’s building rules, which rule, which model revision, who; `export` ' +
     'the whole check register of one model as a BCF archive, a topic per finding. Confirm or withdraw a verdict with ' +
     'bim-check-change.',
@@ -366,7 +370,7 @@ export const bimCheckChange = mergeOperations({
   domain: 'bim',
   summary: 'Confirm a building rule as met for a model revision, or withdraw that confirmation',
   description:
-    'A person’s verdict on a building rule of a project (`id`, a project id). `act`: `confirm` records that ' +
+    'A person’s verdict on a building rule of a project (`projectId`). `act`: `confirm` records that ' +
     'the person judged the rule satisfied for a model revision; `withdraw` takes that back. Read the register with ' +
     'bim-check-get.',
   discriminator: 'act',

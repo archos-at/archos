@@ -438,7 +438,7 @@ class TestBrowseThroughWorkspaceSearch:
             {"scope": "office_shelf"},
         ]
         body = calls[0][1]
-        assert (body["text"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
+        assert (body["query"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
         assert retriever.calls == []
 
         card = registry.add.call_args.args[0]

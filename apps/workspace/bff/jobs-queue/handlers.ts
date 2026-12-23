@@ -2,6 +2,7 @@ import 'server-only'
 import type { ZodType } from 'zod'
 import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { runModelPictureJob } from '@/lib/bim/model-picture-store'
 import { runBimExtractJob } from '@/lib/documents/model-extraction-job'
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
@@ -43,6 +44,7 @@ import {
   inboxPushPayloadSchema,
   inboxReturnPayloadSchema,
   mailImportPayloadSchema,
+  modelPicturePayloadSchema,
   agentWakePayloadSchema,
   agentWakeStopPayloadSchema,
   projectIntakeReadPayloadSchema,
@@ -148,6 +150,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
   remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
+  model_picture: systemHandler(modelPicturePayloadSchema, runModelPictureJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),

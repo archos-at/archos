@@ -20,9 +20,14 @@ class LocusUnit(_Strict):
     word: bool = True
 
 
+NUMBER = "{number}"
+
+
 class Locus(_Strict):
     units: tuple[LocusUnit, ...] = Field(min_length=1)
+    inserted_suffixes: tuple[str, ...] = ()
     subsection: tuple[str, ...] = Field(min_length=1)
+    subsection_mark: str = Field(default="({number})", max_length=24, pattern=r"^[^{}]*\{number\}[^{}]+$")
     item: tuple[str, ...] = ()
     letter: tuple[str, ...] = ()
     sentence: str = ""
