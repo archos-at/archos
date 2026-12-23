@@ -73,6 +73,14 @@ const cadIdentitiesSchema = z
   .refine((elements) => Object.keys(elements).length <= MAX_IDENTIFIED, `At most ${MAX_IDENTIFIED} elements`)
 export type CadIdentities = z.infer<typeof cadIdentitiesSchema>
 
+const cadValuesReadSchema = z
+  .object({ elements: z.number().int().nonnegative(), of: z.number().int().positive() })
+  .refine(({ elements, of }) => elements < of, 'Told only where fewer elements were read than the change reaches')
+export type CadValuesRead = z.infer<typeof cadValuesReadSchema>
+
+export const valuesReadOf = (picture: unknown): CadValuesRead | undefined =>
+  cadValuesReadSchema.safeParse(typeof picture === 'object' && picture !== null ? (picture as { valuesRead?: unknown }).valuesRead : undefined).data
+
 export interface CadPicture {
   plan: CadPlan | null
   /** The wall, slab and roof builds the rows name, by that name. */
@@ -82,6 +90,7 @@ export interface CadPicture {
   fields?: CadFields
   carried?: CadCarried
   identities?: CadIdentities
+  valuesRead?: CadValuesRead
 }
 
 const unlikeSchema = z.array(z.string().max(36)).max(MAX_UNLIKE)
@@ -105,11 +114,11 @@ export function valuesByProperty(identities: unknown): ValuesOfProperty[] {
   }))
 }
 
-export const saysMoreThanItsPlan = ({ composites, unlike, carried, identities }: CadPicture): boolean =>
-  Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length) || Object.keys(identities ?? {}).length > 0
+export const saysMoreThanItsPlan = ({ composites, unlike, carried, identities, valuesRead }: CadPicture): boolean =>
+  Object.keys(composites).length > 0 || Boolean(unlike?.length) || Boolean(carried?.length) || Object.keys(identities ?? {}).length > 0 || valuesRead !== undefined
 
 /** A drawing that cannot be read costs the drawing, never the answer it came with. */
-export function pictureOf({ plan, composites, unlike, fields, carried, identities }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
+export function pictureOf({ plan, composites, unlike, fields, carried, identities, valuesRead }: Partial<Record<keyof CadPicture, unknown>>): CadPicture | null {
   const picture = {
     plan: cadPlanSchema.safeParse(plan).data ?? null,
     composites: cadCompositesSchema.safeParse(composites).data ?? {},
@@ -117,6 +126,7 @@ export function pictureOf({ plan, composites, unlike, fields, carried, identitie
     fields: cadFieldsSchema.safeParse(fields).data,
     carried: cadCarriedSchema.safeParse(carried).data,
     identities: cadIdentitiesSchema.safeParse(identities).data,
+    valuesRead: cadValuesReadSchema.safeParse(valuesRead).data,
   }
   return picture.plan || picture.fields || saysMoreThanItsPlan(picture) ? picture : null
 }

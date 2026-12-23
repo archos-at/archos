@@ -1,6 +1,6 @@
-"""Assumed from read-inside-dry-run.md (Archicad 30, Tapir 3): a property dry run last in a batch shows in `oldValue`
-the value after the steps before it, as display text. Not measured yet: whether a value derived from another, such as
-the head height from the sill, is answered the same way."""
+"""Measured on Archicad 30 AUT with Tapir 3 (2026-12-23): a property dry run last in a batch shows in `oldValue` the
+value after the steps before it, derived values too; a read-only item fails alone but fails a whole batch; 3,672 items
+took 0.50 s. The simulator answers so (read-inside-dry-run.md)."""
 
 import pytest
 
@@ -10,6 +10,7 @@ from change_requests import FIRE, change, setting
 
 pytestmark = pytest.mark.e2e
 SILL, HEAD, BEARING = "WindowDoor_SillHeightFromAnchor", "Öffnungen/Sturzhöhe", "Category_StructuralFunction"
+ELEVATIONS = {"General_ElevationToProjectZero", "Positioning_ElevationToProjectZero"}
 
 
 @pytest.fixture
@@ -44,8 +45,15 @@ def test_a_raised_sill_shows_the_head_height_archicad_computed(open_office):
     assert {one["part"] for one in preview["changes"]} == {"Fenster 29"}
     assert preview["elements"] == 1
     assert preview["fields"][HEAD] == {"name": HEAD, "measure": None}
+    assert "valuesRead" not in preview
     assert found["unverified"] == 0
     assert open_office.archicad.elements[window.guid].details["sillHeight"] == 1.2
+
+
+def test_a_value_archicad_shows_twice_under_one_name_is_one_row(open_office):
+    preview = open_office.workspace.result("rehearse", raised(open_office, first(open_office, "Window", 1)))
+    shown = [(one["before"], one["after"]) for one in preview["changes"] if one["field"] in ELEVATIONS]
+    assert shown == [("3.900", "4.200")]
 
 
 def test_the_rehearsal_changes_nothing_and_leaves_no_undo_step(open_office):
@@ -83,6 +91,7 @@ def test_a_read_back_archicad_refuses_in_the_rehearsal_leaves_the_card_as_asked(
     window = first(open_office, "Window")
     preview, found = applied(open_office, raised(open_office, window))
     assert rows(preview) == [(SILL, 0.9, 1.2, None)]
+    assert preview["valuesRead"] == {"elements": 0, "of": 1}
     assert (preview["changes"][0]["part"], preview["identities"][window.guid]["Category_Position"]) == (
         "Fenster 29",
         "Nicht definiert",

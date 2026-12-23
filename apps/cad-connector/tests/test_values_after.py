@@ -1,7 +1,19 @@
 import pytest
 
+from cad_connector.change_stages import Tried
 from cad_connector.property_catalogue import Property
-from cad_connector.values_after import Computed, Read, Shown, ValuesAfter, change_between, says_the_same, shown_in
+from cad_connector.values_after import (
+    MEASURED_SECONDS_PER_VALUE,
+    SECONDS_FOR_VALUES,
+    Computed,
+    Read,
+    Shown,
+    ValuesAfter,
+    change_between,
+    elements_that_fit,
+    says_the_same,
+    shown_in,
+)
 
 WALL, WINDOW = "AAAAAAAA-0000-4000-8000-000000000001", "AAAAAAAA-0000-4000-8000-000000000002"
 HEAD = Property("Öffnungen/Sturzhöhe", "11111111-0000-4000-8000-000000000001", "length", True, "Sturzhöhe", custom=True)
@@ -25,7 +37,7 @@ def read(prop: Property = HEAD, guid: str = WINDOW, before: Shown = HEAD_BEFORE)
     ("before", "after", "change"),
     [
         (Shown("2,300", "2,300"), Shown("3,000", "2,300"), ("2,300", "3,000")),
-        # Assumed: where nothing would change, Tapir may answer success alone, without wouldChange.
+        # Measured 2026-12-23 (Archicad 30, Tapir 3): wouldChange comes also unchanged; older ones may answer plainly.
         (Shown(), Shown("3,000", "2,300"), ("2,300", "3,000")),
         (Shown("2,300", "2,300"), Shown(), None),
         (Shown("2,300", "2,300"), Shown("2,300", "2,300"), None),
@@ -84,3 +96,29 @@ def test_a_computed_value_came_true_when_the_model_shows_it_after_the_apply():
 )
 def test_an_asked_row_that_tells_the_same_value_is_not_shown_twice(before, after, shown, same):
     assert says_the_same(before, after, Computed(read(), *shown)) is same
+
+
+def elevation(key: str) -> Property:
+    name = "Höhenangabe zum Projekt-Nullpunkt"
+    return Property(key, key.ljust(36, "0")[:36], "length", True, name, name=name)
+
+
+def test_a_value_archicad_shows_twice_under_one_name_is_one_row():
+    twice = (elevation("General_ElevationToProjectZero"), elevation("Positioning_ElevationToProjectZero"))
+    values = ValuesAfter(tuple(read(one, before=Shown("3,900", "3,900")) for one in twice))
+    assert len(values.computed({"executionResults": [would("4,200", "3,900")] * 2})) == 1
+    assert len(values.computed({"executionResults": [would("4,200", "3,900"), would("4,100", "3,900")]})) == 2
+
+
+def test_elements_past_what_archicad_reads_in_time_are_told():
+    fit = elements_that_fit([76] * 200)
+    assert 0 < fit < 200
+    assert fit * 76 * MEASURED_SECONDS_PER_VALUE <= SECONDS_FOR_VALUES
+    answered = {"executionResults": [would("3,000", "2,300")]}
+    assert Tried(values=ValuesAfter((read(),), reached=200, read=fit), values_answer=answered).values_read == {
+        "elements": fit,
+        "of": 200,
+    }
+    assert Tried(values=ValuesAfter((read(),), reached=1, read=1), values_answer=answered).values_read is None
+    assert Tried(values=ValuesAfter((read(),), reached=1, read=1)).values_read == {"elements": 0, "of": 1}
+    assert Tried(values=ValuesAfter(reached=2, read=2)).values_read is None

@@ -95,9 +95,9 @@ def _named_fields(plan: Plan, shown: Sequence[Property]) -> dict[str, dict]:
     written = {one.prop.key: one.prop for one in plan.changing}
     as_shown = {one.key: one for one in shown if one.key not in written}
     return {
-        key: {"name": key if one.custom else one.name, "measure": one.base_type if one.base_type in UNITS else None}
+        key: {"name": one.shown_name, "measure": one.base_type if one.base_type in UNITS else None}
         for key, one in written.items()
-    } | {key: {"name": key if one.custom else one.name, "measure": None} for key, one in as_shown.items()}
+    } | {key: {"name": one.shown_name, "measure": None} for key, one in as_shown.items()}
 
 
 def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
@@ -111,6 +111,7 @@ async def pictures_of(
     rows: Sequence[AnnouncedRow],
     zones: Mapping[str, dict] | None,
     values: ValuesAfter = NOTHING_READ,
+    values_read: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
     identities = values.identities(marked)
@@ -129,6 +130,7 @@ async def pictures_of(
         "composites": composites or None,
         "fields": _named_fields(plan, shown) or None,
         "identities": identities or None,
+        "valuesRead": values_read,
         "carried": carried or None,
         "outdatedZones": None if zones is None else named_zones(zones),
     }

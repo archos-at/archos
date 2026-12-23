@@ -33,6 +33,10 @@ class Property:
     custom: bool = False
 
     @property
+    def shown_name(self) -> str:
+        return self.key if self.custom else self.name
+
+    @property
     def base_type(self) -> str:
         return self.type.removesuffix("List")
 
