@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from collections.abc import Container
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from typing import Any
 
 from agent import project_context
@@ -43,7 +43,10 @@ from .runner_client import WORKSPACE
 from .runner_client import RunnerUnavailable
 from .runner_client import RunResult
 from .runner_client import run_code
+from .shown import shown_log
+from .shown import shown_value
 from .tool_data import is_erased
+from .tool_data import keep_cut_text
 from .trace import KeptFile
 from .trace import RunFacts
 from .trace import record_run
@@ -71,8 +74,6 @@ MAX_INPUT_BYTES = 50 * 1024 * 1024
 MAX_DOCUMENTS = 10
 
 UNNAMED_INPUT = "document"
-
-MAX_TEXT_BACK = 8_000
 
 DEFAULT_TIMEOUT_S = 60
 
@@ -306,15 +307,41 @@ def _size(count: int) -> str:
     return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
 
 
-def _clip(text: str) -> str:
-    return text if len(text) <= MAX_TEXT_BACK else text[:MAX_TEXT_BACK] + "\n… (cut)"
+async def _value_lines(result: RunResult, tools: CodeTools) -> list[str]:
+    if result.value is None:
+        return []
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [f"value: {await shown_value(result.value, tools.readable(), keep)}"]
+
+
+async def _answers_before_it_broke_off(tools: CodeTools) -> list[str]:
+    if not tools.answers:
+        return []
+    answered = [{"call": answer.call, "text": answer.text} for answer in tools.answers]
+    keep = partial(keep_cut_text, tools.conversation_id)
+    return [
+        "answers the other calls gave before the run broke off; use them and call again only for what is missing: "
+        + await shown_value(answered, tools.answers, keep)
+    ]
+
+
+async def _shown_back(result: RunResult, tools: CodeTools) -> list[str]:
+    lines = await _value_lines(result, tools)
+    if result.status in FAILED_RUNS and tools.failures:
+        lines.extend(await _answers_before_it_broke_off(tools))
+    return lines
 
 
 def _report(
-    result: RunResult, sent: _Sent, kept: list[KeptFile], refused: dict[str, str], tools: CodeTools | None = None
+    result: RunResult,
+    sent: _Sent,
+    kept: list[KeptFile],
+    refused: dict[str, str],
+    tools: CodeTools,
+    shown_back: list[str],
 ) -> str:
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
-    if tools is not None and tools.calls:
+    if tools.calls:
         lines.append(tools.summary())
         lines.extend(tools.failed())
         lines.extend(tools.proposed())
@@ -328,14 +355,12 @@ def _report(
         lines.append("skills in the run: " + ", ".join(f"{name} at {SKILLS_DIR}{name}/" for name in sent.skills))
     lines.extend(f"skill not in the run: {name} ({reason})" for name, reason in sent.skills_left_out.items())
     lines.extend(design_lines(sent))
-    if result.value is not None:
-        lines.append("value: " + _clip(json.dumps(result.value, ensure_ascii=False, default=str)))
+    lines.extend(shown_back)
     if result.stdout:
-        lines.append("stdout:\n" + _clip(result.stdout))
+        lines.append("stdout:\n" + shown_log(result.stdout))
     if result.stderr:
-        lines.append("stderr:\n" + _clip(result.stderr))
-    if tools is not None:
-        lines.extend(tools.cited())
+        lines.append("stderr:\n" + shown_log(result.stderr))
+    lines.extend(tools.cited())
     written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
@@ -476,7 +501,7 @@ def design_lines(sent: _Sent) -> list[str]:
     return []
 
 
-def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
+async def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
     if not tools.calls:
         return f"Nothing was run: {exc}. Try once more; if it fails again, answer without running code."
     return "\n".join(
@@ -486,6 +511,7 @@ def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
             tools.summary(),
             *tools.failed(),
             *tools.proposed(),
+            *await _answers_before_it_broke_off(tools),
             *tools.cited(),
         ]
     )
@@ -541,7 +567,7 @@ async def _execute(
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
-            return _unavailable(exc, callable_here)
+            return await _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
         facts.called(callable_here)
         if await is_erased(conversation_id):
@@ -554,9 +580,10 @@ async def _execute(
             facts.stop("refused", "erased")
             return NO_CONVERSATION
         facts.kept, facts.files_refused = kept, len(refused)
-        shown = await callable_here.after_the_run()
+        deferred = await callable_here.after_the_run()
+        shown_back = await _shown_back(result, callable_here)
         progress.finish(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
-    later = [*shown, *(f"removed from the working directory: {path}" for path in removed), *stale]
-    return "\n".join([_report(result, sent, kept, refused, callable_here), *later])
+    later = [*deferred, *(f"removed from the working directory: {path}" for path in removed), *stale]
+    return "\n".join([_report(result, sent, kept, refused, callable_here, shown_back), *later])

@@ -1,0 +1,16 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    Connected assistants such as Claude find the right function in ARCHOS far more often from plain
+    words, in English and in German. Asking who works on a project now leads straight to its people.
+  - >
+    An assistant can tell you in one step what a project is about and who is on it, with their roles.
+  - >
+    Answers about a project, a document or its people show only what matters, and issues, inbox items
+    and search results come with a link that opens them.
+fixes:
+  - >
+    A misspelled project name now brings up the names closest to it, and a wrong date is refused with
+    the form it should have.

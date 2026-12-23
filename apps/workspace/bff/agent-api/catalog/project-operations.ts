@@ -34,7 +34,7 @@ export const projectList = mergeOperations({
   description:
     'Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the ' +
     'default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, ' +
-    '`siteAddress`, dates); `nameContains` finds one by either name, `view: "full"` adds the profile (large). ' +
+    '`siteAddress`, dates); `nameContains` finds one by either name (when none holds it, `similar` lists the nearest names), `view: "full"` adds the profile (large). ' +
     '`same-address` answers up to three projects at the address `label` (`lat`, `lon` sharpen it): call it before ' +
     'project-create to avoid a duplicate.',
   discriminator: 'list',
@@ -53,9 +53,9 @@ export const projectGet = mergeOperations({
   description:
     'One project by id (`projectId`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
     'is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest ' +
-    'activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) ' +
-    'with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period ' +
-    'and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the ' +
+    'activity), a good first read, with `include: ["members"]` also who is on the project and their roles; `profile` ' +
+    'the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before ' +
+    'project-update `set: profile-patch` or project-profile-replace; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the ' +
     'setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress ' +
     'and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys ' +
     'decisions and profile patches use; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, ' +

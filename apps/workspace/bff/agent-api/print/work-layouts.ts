@@ -1,0 +1,119 @@
+import { isRecord } from '../json-record'
+import { callOfRoute, callText, type DoorCall } from './call'
+import { isEmpty } from './cell'
+import { at, type Chosen, column, countOf, dayColumn, namesOf, onlyFrom, totalOf } from './layout'
+import { moreFollow, words } from './shape'
+import { recordsIn } from './table'
+
+export const WAITING_ON_COLUMNS = [
+  column('id'),
+  column('asked', ['excerpt', 'subject', 'type']),
+  column('of', 'people', (row) => namesOf(row.people)),
+  column('project', 'projectName'),
+  dayColumn('since', 'since'),
+  column('due', 'dueOn'),
+  column('can remind', 'canRemind'),
+]
+
+export const INBOX_COLUMNS = [
+  column('id'),
+  column('what', 'type'),
+  column('about', ['subject', 'excerpt']),
+  column('project', 'projectName'),
+  column('thing', ['resourceType', 'resourceId'], (row) => [row.resourceType, row.resourceId].filter((part) => !isEmpty(part)).join(':')),
+  column('state'),
+  dayColumn('when', 'updatedAt'),
+]
+
+export const RUN_COLUMNS = [
+  column('id'),
+  column('title'),
+  column('status'),
+  column('review'),
+  column('because', 'reviewReason'),
+  column('asked by', 'requesterName'),
+  dayColumn('started', 'createdAt'),
+  column('filed document', 'filedDocumentId'),
+  column('taskId'),
+  column('conversationId'),
+]
+
+export const TEMPLATE_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('from', 'source'),
+  column('category'),
+  column('skill', 'skillName'),
+  column('cadence'),
+  column('used by', 'usedBy'),
+  column('may edit', 'canEdit'),
+]
+
+export const MARK_COLUMNS = [
+  column('id'),
+  column('words', 'body'),
+  column('kind'),
+  column('document', 'documentName'),
+  column('documentId'),
+  column('project', ['projectName', 'shelf'], (row) => row.projectName ?? (isEmpty(row.projectId) && !isEmpty(row.shelf) ? words(String(row.shelf)) : null)),
+  column('projectId'),
+  column('page'),
+  column('assigned', 'assigneeName'),
+  column('due', 'dueOn'),
+  column('by', 'createdByName'),
+  column('status'),
+  column('replies', 'replies', (row) => recordsIn(row.replies).length || null),
+]
+
+function alsoWaitingLine(waiting: unknown, call: DoorCall): string[] {
+  if (!isRecord(waiting)) return []
+  const kinds = [
+    ...countOf(waiting.reviews, 'review', 'reviews'),
+    ...countOf(waiting.taskRuns, 'task run', 'task runs'),
+    ...countOf(waiting.otherRequests, 'other request', 'other requests'),
+  ]
+  if (kinds.length === 0) return ['Nothing else waits for the person: no review, task run or other request.']
+  const projectId = at(call.input, 'projectId')
+  const query = { filter: 'requests', ...(typeof projectId === 'string' ? { projectId } : {}) }
+  return [`Also waiting for the person and not listed here: ${kinds.join(', ')}. They are in: ${callText(callOfRoute('inbox-list', { query }))}`]
+}
+
+export const projectIssues: Chosen = (body, call) =>
+  Array.isArray(body.marks)
+    ? {
+        noun: 'issues',
+        total: totalOf(body),
+        rows: [...recordsIn(body.issues).map((issue) => ({ ...issue, documentName: 'none, from an answer: issue-get view project-one' })), ...recordsIn(body.marks)],
+        columns: MARK_COLUMNS,
+        more: moreFollow(body),
+        facts: [
+          ...onlyFrom(body, 'issues that changed'),
+          ...alsoWaitingLine(body.alsoWaiting, call),
+          ...(typeof body.issuesNotListed === 'number' && body.issuesNotListed > 0
+            ? [`${body.issuesNotListed} more issues from an answer are not listed: narrow by assignee, due or since.`]
+            : []),
+          ...(body.restricted === true ? ['Some of these documents are in a folder that not everyone in the project may open.'] : []),
+        ],
+      }
+    : null
+
+export const projectIssue: Chosen = (body) => {
+  if (!isRecord(body.issue)) return null
+  const answer = at(body.answer, 'content')
+  const replies = recordsIn(body.replies).map((reply) => `${reply.byAgent === true ? 'The agent for ' : ''}${String(reply.createdByName ?? 'someone')}, ${String(reply.createdAt)}: ${String(reply.body)}`)
+  const conversationId = at(body.chat, 'conversationId')
+  return {
+    noun: 'issue',
+    rows: [body.issue],
+    columns: MARK_COLUMNS,
+    facts: [
+      body.canChange === true ? 'The person may change it.' : 'The person may only read it.',
+      typeof conversationId === 'string' ? `The answer stands in conversation ${conversationId}.` : 'The person may not open the conversation the answer stands in.',
+    ],
+    notes: body.answerWithheld === true ? ['The answer cites a file the person may not open, so it is withheld.'] : [],
+    sections: [
+      ...(typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : []),
+      ...(replies.length > 0 ? [{ lead: 'Its replies, oldest first:', blocks: replies }] : []),
+    ],
+  }
+}

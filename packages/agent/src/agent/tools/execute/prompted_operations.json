@@ -1,0 +1,432 @@
+{
+  "comment": "Written by apps/workspace/bff/agent-api/prompted-operations.spec.ts from BACKEND_OPERATIONS. The operations are the ones the in-product agent called most in its traces of 2026-12-09 to 2026-12-23 (454 of the 546 calls read that were no description). Read by tools/execute/prompted_operations.py. Regenerate with `task generate`.",
+  "operations": [
+    {
+      "name": "law-lookup",
+      "summary": "Look up a law at its official source and read the provision",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "application": {
+            "description": "Which law collection to search; default statutes.",
+            "enum": [
+              "",
+              "BrKons",
+              "LrKons",
+              "BgblAuth",
+              "LgblAuth",
+              "Begut",
+              "RegV",
+              "Vwgh",
+              "Vfgh",
+              "Justiz",
+              "Bvwg",
+              "Lvwg",
+              "Dsk",
+              "Erlaesse"
+            ],
+            "type": "string"
+          },
+          "as_of": {
+            "description": "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions.",
+            "type": "string"
+          },
+          "instrument": {
+            "description": "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation (e.g. a guideline family). Put sections in `provisions`, not here.",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "description": "The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
+            "type": "string"
+          },
+          "provisions": {
+            "description": "Explicit citations in the law’s language, up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 ABGB\"; each is cut out by its number and subsection.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "query": {
+            "description": "Search words in the law’s language; the answer is the text of the provisions that hold every one of them. Never parsed for a section, date or jurisdiction.",
+            "type": "string"
+          },
+          "view": {
+            "default": "passages",
+            "description": "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s binding data for a work in a jurisdiction.",
+            "enum": [
+              "passages",
+              "editions"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "name": "knowledge-search",
+      "summary": "Search the project’s, the office’s and the building-law documents for quotable passages",
+      "inputSchema": {
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+          },
+          "context": {
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer",
+            "description": "Exact and regex only: show this many lines around every hit (0 to 3)."
+          },
+          "doc_class": {
+            "type": "string",
+            "description": "A document type key from the inventory."
+          },
+          "document_type": {
+            "type": "string",
+            "description": "A document kind recognised at upload, e.g. `fire_safety_concept`."
+          },
+          "file_name": {
+            "type": "string",
+            "description": "Exact file name as the inventory or a listing shows it."
+          },
+          "filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "description": "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, `$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. An unindexed field is refused with the names that work."
+          },
+          "folder": {
+            "type": "string",
+            "description": "A folder path; covers everything beneath it."
+          },
+          "group_by": {
+            "const": "document",
+            "type": "string",
+            "description": "Ranked search only: `document` returns one entry per document instead of passages."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names."
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer",
+            "description": "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents; with `exact` and `regex` the passages shown, never the counts or the list of files."
+          },
+          "match": {
+            "default": "meaning",
+            "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
+            "enum": [
+              "meaning",
+              "exact",
+              "regex"
+            ],
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
+          },
+          "query": {
+            "description": "Search terms in the documents' language: topic and year, not the raw question.",
+            "type": "string"
+          },
+          "refers_to": {
+            "type": "string",
+            "description": "A norm, law, plan number or document kind the document cites."
+          },
+          "shelf": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which shelf to read: \"office_shelf\" for the office shelf, \"personal\" for the caller’s own shelf, or a project id from project-list, or \"base\" for the shared building-law corpus (no projectId needed), or \"session\" for the conversation’s own files. Omitted, every shelf is read."
+          },
+          "stemmed": {
+            "default": false,
+            "description": "Exact mode only: also match inflected forms of each word.",
+            "type": "boolean"
+          },
+          "title_contains": {
+            "type": "string",
+            "description": "Words in the document's title."
+          },
+          "excerpts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "description": "Ranked search only: how many of the ranked hits carry their passage text, from the top (default 6). The others are listed by document, clause and page. Raise it to read more passages in one answer."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "passage-read",
+      "summary": "Read the exact text of one passage, page or outline of a named document, such as a building-law clause",
+      "inputSchema": {
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+          },
+          "against": {
+            "type": "string",
+            "description": "Another document's id, file name or display title to compare with `document`. Returns the same clause or page from both documents verbatim, with each document's citation; the model compares the wording. Requires `clause` or `page`."
+          },
+          "changes": {
+            "default": false,
+            "type": "boolean"
+          },
+          "citation": {
+            "type": "string"
+          },
+          "clause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "document": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string",
+            "description": "The edition to read when `document` names a work with more than one: its edition label as a listing or hit prints it (for example `Ausgabe Mai 2023`), or its year. Omitted, the one binding at the site is read."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "description": "The Land whose binding editions this read is for: a full name, alias or territory id the binding data names. Omitted, the read uses the project's site or the office's default. An unknown or ambiguous jurisdiction is refused with the names it accepts."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shelf": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which shelf to read: \"office_shelf\" for the office shelf, \"personal\" for the caller’s own shelf, or a project id from project-list, or \"base\" for the shared building-law corpus (no projectId needed), or \"session\" for the conversation’s own files. Omitted, every shelf is read."
+          }
+        },
+        "type": "object",
+        "required": []
+      }
+    },
+    {
+      "name": "files-browse",
+      "summary": "Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents",
+      "inputSchema": {
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+          },
+          "added_since": {
+            "type": "string",
+            "description": "list, tree: uploaded on or after YYYY-MM-DD."
+          },
+          "clause": {
+            "type": "string",
+            "description": "read: one clause of a structured document (\"3.5.2\", or a table’s caption)."
+          },
+          "compare_to": {
+            "type": "string",
+            "description": "revisions: another revision's or file's name, or `previous`; returns what changed page by page, tables row by row."
+          },
+          "context": {
+            "default": 0,
+            "description": "grep with `content`: lines around each match.",
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "depth": {
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer",
+            "description": "list: 2 to 4 returns the tree below the folder. tree: 1 to 4, default 2."
+          },
+          "doc_class": {
+            "type": "string",
+            "description": "list, tree: one document type."
+          },
+          "glob": {
+            "type": "string",
+            "description": "grep: filters the file names searched."
+          },
+          "how": {
+            "description": "list a folder, tree its folders as cards, list a document's revisions, glob file names, grep wording, or read one document.",
+            "enum": [
+              "list",
+              "tree",
+              "revisions",
+              "glob",
+              "grep",
+              "read"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 1,
+            "type": "integer",
+            "description": "read: how many lines of a text file. list: how many files a page holds."
+          },
+          "max_count": {
+            "exclusiveMinimum": 0,
+            "type": "integer",
+            "description": "grep: caps the matches returned."
+          },
+          "mode": {
+            "default": "exact",
+            "description": "grep: `regex` takes a regular expression in Python syntax, case-insensitive.",
+            "enum": [
+              "exact",
+              "regex"
+            ],
+            "type": "string"
+          },
+          "name_contains": {
+            "type": "string",
+            "description": "list, tree: words that must all appear in the file name or title."
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer",
+            "description": "read: the first line of a text file. list: how many files to skip."
+          },
+          "output_mode": {
+            "default": "files_with_matches",
+            "description": "grep: `files_with_matches` each file with its count and pages, `content` the matching pages as citable passages, `count` occurrences per file.",
+            "enum": [
+              "files_with_matches",
+              "content",
+              "count"
+            ],
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "read: the pages to read (\"3\", \"3-5\", \"3,7,11\"; at most 30)."
+          },
+          "path": {
+            "type": "string",
+            "description": "An absolute path: the folder to list or tree, the folder or document a glob or grep is limited to, the document to read or whose revisions to list (its file name plus `.md`, or the bare name). A read's path may end in `@v3` or `@<version id>`."
+          },
+          "pattern": {
+            "type": "string",
+            "description": "glob: a name pattern with `*`, `**`, `?`, `[abc]` and `{a,b}`. grep: the wording, literal unless `mode=\"regex\"`."
+          },
+          "shelf": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which shelf to read: \"office_shelf\" for the office shelf, \"personal\" for the caller’s own shelf, or a project id from project-list, or \"base\" for the shared building-law corpus (no projectId needed), or \"session\" for the conversation’s own files. Omitted, every shelf is read."
+          },
+          "sort": {
+            "enum": [
+              "folder",
+              "name",
+              "newest"
+            ],
+            "type": "string",
+            "description": "list: the order of the files."
+          },
+          "stemmed": {
+            "default": false,
+            "description": "grep: also matches inflected forms.",
+            "type": "boolean"
+          },
+          "topic": {
+            "type": "string",
+            "description": "list, tree: files tagged with this topic."
+          }
+        },
+        "required": [
+          "how"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "name": "document-look",
+      "summary": "Look at a page, a region of a page or an embedded image of a stored document",
+      "inputSchema": {
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+          },
+          "contact_sheet": {
+            "default": false,
+            "type": "boolean"
+          },
+          "document": {
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "region": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "run_file": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": []
+      }
+    }
+  ]
+}

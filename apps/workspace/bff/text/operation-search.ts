@@ -191,6 +191,14 @@ export function nameCoverageOf(query: string): (name: string) => number {
   }
 }
 
+export function saysNothingButANameOf(query: string): (name: string) => boolean {
+  const asked = new Set(wordsOf(query).filter((word) => !STOPWORDS.has(word)).map(stemSearchWord))
+  return (name) => {
+    const named = new Set(wordsOf(name).map(stemSearchWord))
+    return asked.size > 1 && asked.size === named.size && [...asked].every((word) => named.has(word))
+  }
+}
+
 export function objectsNoOperationKnows(query: string, corpus: readonly SearchableOperation[]): string[] {
   const operations = corpus.map(indexOperation)
   const actions = new Set(operations.flatMap(({ lead }) => (lead === undefined ? [] : [stemSearchWord(lead)])))

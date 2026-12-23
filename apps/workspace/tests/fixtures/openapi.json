@@ -1261,7 +1261,7 @@
       "get": {
         "operationId": "project-list",
         "summary": "List the projects the person can see",
-        "description": "The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name; `view: \"full\"` adds the profile (large). Start here: most other operations take a project id from this list.",
+        "description": "The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), `siteAddress` and dates. `nameContains` finds one by either name (when none holds it, `similar` lists the nearest names); `view: \"full\"` adds the profile (large). Start here: most other operations take a project id from this list.",
         "tags": [
           "projects"
         ],
@@ -2769,7 +2769,7 @@
       "get": {
         "operationId": "project-member-list",
         "summary": "List a project’s members",
-        "description": "The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \"organization\"` lists everyone, `role` null for those without one. Needs project:members:manage.",
+        "description": "The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: \"organization\"` lists everyone, `role` null for those without one; the text prints `email` and the two ids only there. Needs project:members:manage.",
         "tags": [
           "projects"
         ],
@@ -2857,7 +2857,7 @@
       "delete": {
         "operationId": "project-member-remove",
         "summary": "Remove a member’s project role",
-        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. Needs project:members:manage. Re-adding is access-change `act: member-add`.",
+        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members` with `scope: \"organization\"`. Needs project:members:manage. Re-adding is access-change `act: member-add`.",
         "tags": [
           "projects"
         ],
@@ -3316,7 +3316,7 @@
       "get": {
         "operationId": "project-overview-get",
         "summary": "Read a project’s overview",
-        "description": "The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.",
+        "description": "The project’s overview as its home page shows it: profile summary, counts and the latest activity; `include: [\"members\"]` adds who is on the project, each with their role, as `members` (`people`, `total`), or `membersWithheld`, why the person may not see them. A good first read.",
         "tags": [
           "projects"
         ],
@@ -3331,6 +3331,22 @@
               "description": "The project id (a UUID), from project-list."
             },
             "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "What to add, nothing by default. `members`: who is on the project, each with their role, the first 20 by name.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "members"
+                ]
+              }
+            },
+            "description": "What to add, nothing by default. `members`: who is on the project, each with their role, the first 20 by name."
           }
         ],
         "responses": {

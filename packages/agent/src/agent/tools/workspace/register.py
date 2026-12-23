@@ -19,6 +19,7 @@ from agent.common.bff_http import SignedEnvelope
 from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
+from agent.common.merged_routes import merged_call
 from agent.common.merged_routes import route_of
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
@@ -30,6 +31,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.common.tool_facts import noted_facts
+from agent.common.wire_action import OPERATION_MAX_CHARS
 from agent.common.wire_action import ActionFailure
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
@@ -245,6 +247,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             arguments = await presenter.prepare(arguments)
         except PresenterRefusal as refused:
             outcome.failed = True
+            outcome.failure = refused.failure
             _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"refused": "prepare"})
             return refused.message
     try:
@@ -348,6 +351,10 @@ def idempotency_key() -> str | None:
     return key if _IDEMPOTENCY_KEY_PATTERN.match(key) else None
 
 
+def operation_named(name: str) -> str:
+    return merged_call(name.strip(), {})[0][:OPERATION_MAX_CHARS]
+
+
 async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
@@ -360,12 +367,13 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     own_row = presenter_for(name).row
     route = route_of(name, input)
     row = own_row(input or {}) if own_row else ActionRow("workspace", target=route, **row_words(route, input or {}))
+    operation = operation_named(name)
     try:
         result = await run_workspace("call", {"name": name, "input": input or {}}, outcome)
     except BaseException:
-        row.finish("error")
+        row.finish("error", operation=operation)
         raise
-    outcome.settle(row)
+    outcome.settle(row, operation=operation)
     return result
 
 

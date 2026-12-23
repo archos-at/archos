@@ -56,7 +56,7 @@ describe('showing what the viewer shows in the open model', () => {
     fireEvent.click(await press())
     await waitFor(() => expect(show).toHaveBeenCalled())
     expect(show.mock.calls[0][1]).toMatchObject({ mode: 'highlight', window: '3d', groups: [{ ifcGlobalIds: [WALL, DOOR] }] })
-    const end = await screen.findByRole('button', { name: 'Clear' })
+    const end = await screen.findByRole('button', { name: 'Remove colours' })
     await waitFor(() => expect(useShownStore.getState().state).toBe('shown'))
     fireEvent.click(end)
     await waitFor(() => expect(show.mock.lastCall?.[1].mode).toBe('clear'))

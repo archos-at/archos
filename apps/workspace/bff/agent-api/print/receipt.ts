@@ -127,6 +127,9 @@ export function receiptAnswer(receipt: Receipt): Answer {
   if (known.length > 0 && changed.length === 0 && known.length === Object.keys(receipt.input.body as Row).length) {
     return { head: [`Nothing changed: ${known.map(({ key, to }) => `${label(key)} was ${isLong(to) ? 'the same text' : said(to)}`).join(', ')} already.`], sections: [] }
   }
+  if (isRecord(receipt.input.body) && receipt.input.body.dryRun === true) {
+    return { head: [`Dry run, nothing was written: ${summary}`], sections: isEmpty(body) ? [] : [...shapeOf(body, nounOfRoute(op.name)).sections] }
+  }
   if (isRecord(body) && body.created === false) return { head: ['Nothing new: it was already there.'], sections: [...shapeOf(body, nounOfRoute(op.name)).sections] }
   const follow = nextCall(FOLLOW, receipt)?.call
   const { sections, links } = known.length > 0 ? { sections: updateSections(changed, known.filter((change) => !changed.includes(change)), body), links: [] } : isEmpty(body) ? { sections: [], links: [] } : shapeOf(body, nounOfRoute(op.name))

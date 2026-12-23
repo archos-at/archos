@@ -1,7 +1,7 @@
 import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
-import type { Layout } from './columns'
+import type { Layout } from './layout'
 import type { Section } from './page'
 import { type Column, recordsIn, table } from './table'
 

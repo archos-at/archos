@@ -481,6 +481,15 @@ describe('the old form and `shelf` reach the same route with the same input', ()
     )
   })
 
+  it.each([
+    ['document-list', documentList, { view: 'documents' }],
+    ['document-find', documentFind, { mode: 'name', names: ['a.pdf'] }],
+    ['document-upload', documentUpload, { as: 'file', files: [file] }],
+    ['folder-list', folderList, { view: 'folders' }],
+  ])('%s takes shelf project beside projectId as that project', (_name, op, input) => {
+    expect(routed(op, { ...input, shelf: 'project', projectId: PROJECT })).toEqual(routed(op, { ...input, shelf: PROJECT }))
+  })
+
   it('keeps the old form answering and refuses two different shelves in one call', () => {
     const call = routeCall(documentList, asInput({ shelf: OFFICE_SHELF, query: { projectId: PROJECT } }))
     expect(call).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
@@ -502,7 +511,7 @@ describe('a missing or wrong shelf gets one refusal text everywhere', () => {
   })
 
   it.each(cases.map(([op, variant]) => [`${op.name} ${variant}`, op, variant] as const))('%s', (_name, op, variant) => {
-    for (const given of [undefined, '', 'office']) {
+    for (const given of [undefined, '', 'office', 'project', 'base_knowledge']) {
       const call = routeCall(op, asInput({ [op.discriminator]: variant, ...(given === undefined ? {} : { shelf: given }) }))
       expect(call).toMatchObject({ refusal: expect.stringContaining('project-list') })
       const text = (call as { refusal: string }).refusal
@@ -521,6 +530,11 @@ describe('knowledge-search takes the same shelf word', () => {
 
   it.each([OFFICE_SHELF, PERSONAL_SHELF, 'base', 'office', 'project'])('leaves %s as it is', (shelf) => {
     expect(shelfWordOfSearch('knowledge-search', { query: 'q', shelf })).toEqual({ args: { query: 'q', shelf } })
+  })
+
+  it.each(['base_knowledge', 'proj_1'])('refuses %j, which is neither a shelf nor an id, and names what it takes', (shelf) => {
+    const { refusal } = shelfWordOfSearch('knowledge-search', { query: 'q', shelf }) as { refusal: string }
+    for (const word of [JSON.stringify(shelf), OFFICE_SHELF, PERSONAL_SHELF, '"base"', '"session"', 'project-list']) expect(refusal).toContain(word)
   })
 
   it('refuses a project id and a different projectId in one call', () => {

@@ -48,7 +48,6 @@ import { OperationInputError, callOperation, validateOperationInput } from './di
 import {
   RECORDS_META_KEY,
   MAX_SEARCH_QUERY_LENGTH,
-  SENSITIVE_MATCH_NOTE,
   callOperationTool,
   describeOperation,
   inputSchemaOf,
@@ -152,7 +151,7 @@ describe('search-operations', () => {
   it('says a hidden operation would have answered, without naming it, when it outranks every hit', () => {
     const result = searchOperations(ctx(inProduct), { query: 'widen folder access' })
     expect(names(result)).not.toContain('project-folder-access-set')
-    expect(structured(result).next).toMatch(/^An operation that changes who may do what/)
+    expect(structured(result).next).toMatch(/^What fits best is “.*”, and that is not offered to you/)
     expect(JSON.stringify(result)).not.toContain('project-folder-access-set')
     expect(structured(searchOperations(ctx(inProduct), { query: 'list projects' })).next).not.toMatch(/who may do what/)
   })
@@ -189,13 +188,13 @@ describe('search-operations', () => {
   it('never finds a withheld operation, nor hints at one', () => {
     const found = text(searchOperations(ctx(person), { query: 'web search', limit: 50 }))
     expect(found).not.toContain('organization-web-search-set')
-    expect(found).not.toContain(SENSITIVE_MATCH_NOTE)
+    expect(found).not.toContain('not offered to you')
   })
 
   it('answers a table of names, what each does to the workspace, and one line on it', () => {
     const said = text(searchOperations(ctx(person), { query: 'add a person to a project', limit: 2 }))
-    expect(said).toMatch(/^2 of \d+ operations match, best first\.\nAll rows: area projects\.\n\nname \| effect \| what it does\n/)
-    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project$/m)
+    expect(said).toMatch(/^2 of \d+ operations match, best first\.\n(All rows: area projects\.\n)?\nname \| effect \| what it does \| input/)
+    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project \| projectId, userId, role/m)
   })
 })
 
@@ -562,6 +561,7 @@ describe('call-operation', () => {
   })
 
   it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
     const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
     expect(law.answer).toMatch(/^Text to read\./)
     expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
