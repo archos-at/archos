@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createPageRequestSchema, editPageRequestSchema, placePageRequestSchema } from '@/lib/pages/page-wire'
+import { arrangePageRequestSchema, createPageRequestSchema, editPageRequestSchema } from '@/lib/pages/page-wire'
 import type { AgentOperation } from '../operation'
 
 const pageParams = z.object({
@@ -36,18 +36,18 @@ export const pageOperations = [
     load: () => import('@/app/api/pages/route'),
   },
   {
-    name: 'wiki-move',
+    name: 'wiki-arrange',
     domain: 'documents',
-    summary: 'Nest a page inside another',
+    summary: 'Nest a page inside another, or give it an emoji',
     description:
-      'Nests it under `parentId` on the same shelf; `parentId: null` takes it out again. ' +
-      'Folder, text and links stay as they are. It cannot go into itself or into one below it.',
-    method: 'PUT',
-    path: '/api/documents/[id]/page/parent',
+      '`parentId` nests it under a page on the same shelf, null takes it out again; not into itself or into one below it. ' +
+      '`icon` is one emoji that stands before its title wherever it is shown, null takes it off. Folder, text and links stay as they are.',
+    method: 'PATCH',
+    path: '/api/documents/[id]/page/arrangement',
     params: pageParams,
-    body: placePageRequestSchema,
+    body: arrangePageRequestSchema,
     idempotent: true,
-    load: () => import('@/app/api/documents/[id]/page/parent/route'),
+    load: () => import('@/app/api/documents/[id]/page/arrangement/route'),
   },
   {
     name: 'wiki-edit',

@@ -1,4 +1,5 @@
 import { stretchesOf } from '@/lib/text/code-fence'
+import { isPageIcon } from './page-icon'
 import type { EditPageRequest, LeftOut } from './page-wire'
 import { withoutBlankEdges } from './page-text'
 import { writeParts } from './tagged-blocks'
@@ -10,6 +11,7 @@ export interface TakenOver<Content> {
 }
 
 const ENVELOPE = /^[^\n]*\n?<page url="[^"]*"[^>\n]*>\s*(?:<ancestor-path>[\s\S]*?<\/ancestor-path>\s*)?<properties>\s*(\{[\s\S]*?\})\s*<\/properties>([\s\S]*)$/
+const ICON = /^[^\n]*\n?<page url="[^"]*"[^>\n]*? icon="([^"]+)"/
 const BODY = /<content>\n?([\s\S]*)<\/content>/
 
 const DATE_PART = /^date:(.+):(start|end|is_datetime)$/
@@ -81,6 +83,11 @@ const listingsOf = (text: string): string =>
 export function takeOverPage(markdown: string, title = ''): TakenOver<string> {
   const leftOut: LeftOut[] = []
   return { content: taken(unwrapped(markdown.replaceAll('\r\n', '\n'), title, leftOut), leftOut, (text) => withoutBlankEdges(listingsOf(text))), leftOut }
+}
+
+export function iconOfFetched(markdown: string): string | null {
+  const icon = ENVELOPE.test(markdown) ? ICON.exec(markdown)?.[1] : undefined
+  return icon && isPageIcon(icon) ? icon : null
 }
 
 export function takeOverChange({ edits, insert, wholeText }: EditPageRequest): TakenOver<EditPageRequest> {

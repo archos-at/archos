@@ -1459,7 +1459,7 @@ export const chat = {
         pageRead: { doing: 'Reads a page', done: 'Page read', name: 'Read a page' },
         pageCreate: { doing: 'Creates a page', done: 'Page created', name: 'Create a page' },
         pageEdit: { doing: 'Writes in a page', done: 'Page edited', name: 'Edit a page' },
-        pageMove: { doing: 'Moves a page', done: 'Page moved', name: 'Move a page into another' },
+        pageArrange: { doing: 'Arranges a page', done: 'Page arranged', name: 'Nest a page or give it an icon' },
         uploadOpen: { doing: 'Opens an upload', done: 'Upload opened', name: 'Open an upload' },
         uploadSeal: { doing: 'Completes an upload', done: 'Upload completed', name: 'Complete an upload' },
         documentReingest: { doing: 'Re-reads a document', done: 'Document re-read', name: 'Re-read a document' },

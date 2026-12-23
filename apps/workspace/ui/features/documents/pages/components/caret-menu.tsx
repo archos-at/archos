@@ -25,7 +25,7 @@ import type { PageRef, PageView } from '@/lib/pages/page-wire'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 import { useLinkSearch } from '../hooks/use-link-search'
 import { blocksOffered, matchesBlock, placeBlocks, runBlock, type BlockHost } from '../lib/page-blocks'
-import { isPageHit, titleOfHit } from '../lib/page-links'
+import { isPageHit, titleOfHit } from '../lib/link-address'
 import { pageTextAdapter } from '../lib/text-adapter'
 import { BLOCK_ICONS } from './block-icons'
 

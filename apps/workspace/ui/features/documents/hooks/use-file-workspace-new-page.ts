@@ -22,7 +22,7 @@ const listedAs = (page: PageView): FileItem =>
     folderId: page.folderId,
     createdAt: page.editedAt ?? new Date().toISOString(),
     authoredBy: 'user',
-    pageFacts: { parentId: page.parent?.id ?? null, editedAt: page.editedAt ?? new Date().toISOString(), editedBy: page.editedBy },
+    pageFacts: { parentId: page.parent?.id ?? null, icon: page.icon, editedAt: page.editedAt ?? new Date().toISOString(), editedBy: page.editedBy },
   })
 
 /** Makes a page on the shelf on screen, and opens one before the listing has heard of it. */

@@ -10029,6 +10029,10 @@
                     "type": "string",
                     "maxLength": 400000
                   },
+                  "icon": {
+                    "description": "One emoji it is known by, shown wherever the page is; left out, the one the taken-over page has.",
+                    "type": "string"
+                  },
                   "screeningRelease": {
                     "description": "Send \"name\" only when a reviewer released this page’s name from the upload screening.",
                     "type": "string",
@@ -10079,11 +10083,11 @@
         }
       }
     },
-    "/api/documents/{id}/page/parent": {
-      "put": {
-        "operationId": "wiki-move",
-        "summary": "Nest a page inside another",
-        "description": "Nests it under `parentId` on the same shelf; `parentId: null` takes it out again. Folder, text and links stay as they are. It cannot go into itself or into one below it.",
+    "/api/documents/{id}/page/arrangement": {
+      "patch": {
+        "operationId": "wiki-arrange",
+        "summary": "Nest a page inside another, or give it an emoji",
+        "description": "`parentId` nests it under a page on the same shelf, null takes it out again; not into itself or into one below it. `icon` is one emoji that stands before its title wherever it is shown, null takes it off. Folder, text and links stay as they are.",
         "tags": [
           "documents"
         ],
@@ -10107,6 +10111,7 @@
                 "type": "object",
                 "properties": {
                   "parentId": {
+                    "description": "The page it goes into, on the same shelf; null takes it out of the page it is in.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -10115,13 +10120,16 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "description": "The page it goes into, on the same shelf; null takes it out of the page it is in."
+                    ]
+                  },
+                  "icon": {
+                    "description": "One emoji, shown wherever the page is; null takes it off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
-                "required": [
-                  "parentId"
-                ],
                 "additionalProperties": false
               }
             }
@@ -10153,7 +10161,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Nest a page inside another",
+          "title": "Nest a page inside another, or give it an emoji",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,

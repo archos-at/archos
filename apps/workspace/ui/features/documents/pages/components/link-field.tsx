@@ -10,7 +10,7 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
 import { useLinkSearch } from '../hooks/use-link-search'
-import { addressIn, isPageHit, targetOf, titleOfHit } from '../lib/page-links'
+import { addressIn, isPageHit, leadsOutside, titleOfHit } from '../lib/link-address'
 
 const MANY = 6
 const ROW = cn(POPUP_ITEM, 'min-h-9 cursor-pointer')
@@ -35,7 +35,7 @@ export function LinkField({
   onLeave: () => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
-  const [typed, setTyped] = useState(() => (current && targetOf(current)?.kind === 'outside' ? current : ''))
+  const [typed, setTyped] = useState(() => (current && leadsOutside(current) ? current : ''))
   const query = typed.trim()
   const address = addressIn(query)
   const { documents, isLoading } = useLinkSearch(address ? '' : query, page.projectId, MANY)

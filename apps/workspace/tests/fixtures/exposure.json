@@ -2221,7 +2221,7 @@
     "document-move"
    ]
   },
-  "document-update#into-page": {
+  "document-update#arrange-page": {
    "kind": "variant",
    "domain": "documents",
    "sensitivity": null,
@@ -2232,7 +2232,7 @@
    "withheld": null,
    "reason": null,
    "routes": [
-    "wiki-move"
+    "wiki-arrange"
    ]
   },
   "document-update#tags": {

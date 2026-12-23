@@ -2,15 +2,16 @@
 
 import { useState, type JSX } from 'react'
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
-import { FileText, NotebookText } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
 import { isPlainClick } from '@/shared/utils/plain-click'
+import { PageIcon } from '../components/page-icon'
 import { useLoaded } from '../hooks/use-loaded'
 import { documentIdIn } from '../lib/page-elements'
 import { BLOCK_ROW, BLOCK_SHEET, SELECTED_BLOCK } from './block-frame'
-import { useDocumentTitle, usePageSurroundings } from './page-context'
+import { useDocumentIcon, useDocumentTitle, usePageSurroundings } from './page-context'
 
 function useOpen(href: string) {
   const { openDocument } = usePageSurroundings()
@@ -26,12 +27,13 @@ export function PageCardBlock({ node, selected, editor }: ReactNodeViewProps): J
   const { titles, known } = usePageSurroundings()
   const href = String(node.attrs.href)
   const title = useDocumentTitle(href, String(node.attrs.label)) || t('untitled')
+  const icon = useDocumentIcon(href)
   const gone = known && !titles.has(documentIdIn(href) ?? '')
   const open = useOpen(href)
   return (
     <NodeViewWrapper className={cn('rounded-control my-0.5', SELECTED_BLOCK)} data-selected={selected && editor.isEditable} data-testid="page-card" contentEditable={false}>
       <a href={href} onClick={open} draggable={false} className={BLOCK_ROW} data-attr="page-card-open">
-        <NotebookText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        <PageIcon icon={icon} />
         <span className="decoration-border min-w-0 flex-1 truncate font-medium underline underline-offset-4">{title}</span>
         {gone && <span className="text-muted-foreground text-xs">{t('card.gone')}</span>}
       </a>

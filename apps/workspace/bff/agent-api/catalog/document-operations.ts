@@ -213,7 +213,7 @@ export const documentUpdate = mergeOperations({
   description:
     `One change to one document per call (${DOCUMENT_ID}); \`act\` says which, so each is judged on its own. ` +
     '`rename` sets the name shown (`displayName`, null shows the file name again); `move` files it in a folder ' +
-    '(`folderId` from folder-list, null for the shelf’s root); `into-page` nests a wiki page in another (`parentId`, null takes it out); `tags` replaces its tags from the fixed vocabulary; ' +
+    '(`folderId` from folder-list, null for the shelf’s root); `arrange-page` nests a wiki page in another (`parentId`, null takes it out) or gives it an emoji (`icon`); `tags` replaces its tags from the fixed vocabulary; ' +
     '`archive` takes it out of the working set, file and versions kept, and `unarchive` brings it back; `bin` deletes ' +
     'it restorably into its shelf’s bin and `restore` brings it back; `delete-permanently` erases it with its versions ' +
     'and cannot be undone; `request-allow` asks the reviewers to let a held upload through. On a project ' +
@@ -225,7 +225,7 @@ export const documentUpdate = mergeOperations({
   variants: {
     rename: route(UPDATE_ROUTES.rename),
     move: route(UPDATE_ROUTES.move),
-    'into-page': route(UPDATE_ROUTES['into-page']),
+    'arrange-page': route(UPDATE_ROUTES['arrange-page']),
     tags: route(UPDATE_ROUTES.tags),
     archive: route(UPDATE_ROUTES.archive),
     unarchive: route(UPDATE_ROUTES.unarchive),

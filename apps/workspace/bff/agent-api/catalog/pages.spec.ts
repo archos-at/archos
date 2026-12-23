@@ -42,7 +42,7 @@ const printed = (name: OperationName, status: number, body: unknown, input: Oper
   return content?.type === 'text' ? content.text : ''
 }
 
-const ref = (id: string, title: string) => ({ id, title, href: `/app/office-shelf?doc=${id}` })
+const ref = (id: string, title: string) => ({ id, title, href: `/app/office-shelf?doc=${id}`, icon: null })
 const PAGE: ReadPage = {
   ...ref(ID, 'Dach'),
   filename: 'Dach.md',

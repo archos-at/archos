@@ -204,6 +204,35 @@ export const pages = {
   },
   image: { alt: 'Describe the picture', uploading: 'Uploading {name}', failed: '{name} could not be uploaded.', remove: 'Remove image' },
   filePicker: { title: 'Add a file or plan', search: 'Search by name or content', empty: 'Type to find a file.' },
+  icon: {
+    add: 'Add icon',
+    change: 'Change icon',
+    remove: 'Remove',
+    search: 'Search icons',
+    empty: 'No icon found',
+    failed: 'The icon could not be saved.',
+    offered:
+      '🏠 house home | 🏡 house garden | 🏘️ housing estate terraced houses | 🏢 office building | 🏬 store retail | 🏫 school education | ' +
+      '🏥 hospital health | 🏨 hotel | 🏭 factory industry | 🏛️ authority museum | ⛪ church | 🏚️ old building existing | ' +
+      '🏗️ construction site crane | 🚧 roadworks barrier | 👷 builder site manager | 🧱 brick masonry wall | 🪵 wood timber | 🪨 stone concrete | ' +
+      '🪟 window | 🚪 door | 🪜 ladder scaffold | 🛗 lift elevator | 🛁 bath sanitary | 🚿 shower water | ' +
+      '💡 idea light | 🔌 power electrical | 🔥 fire heating | ❄️ cold cooling winter | 🌡️ temperature building physics | 💨 ventilation wind | ' +
+      '☀️ sun solar | 🌧️ rain drainage | 🔨 tool hammer | 🔧 tool repair maintenance | 🪛 screwdriver assembly | 🧰 toolbox | ' +
+      '📐 set square design detail | 📏 ruler scale dimensions | ✏️ pencil sketch draw | 🖍️ crayon colour | 🎨 colour design material | 🖼️ picture rendering | ' +
+      '📷 photo | 🗺️ site plan map | 📍 place location | 🧭 compass orientation | 🌳 tree landscape | 🌿 plant green | ' +
+      '♻️ recycling sustainability | 🚗 car parking | 🚲 bicycle | ♿ accessible | 📌 important pin | ⭐ star favourite | ' +
+      '❗ attention important | ⚠️ warning risk | ❓ question open | ✅ done approval | ☑️ task list | ❌ rejected no | ' +
+      '🎯 goal target | 🚀 launch start | 🏁 finish handover | 🏆 competition prize | 🗓️ date calendar | 📅 date day | ' +
+      '⏰ deadline clock | ⏳ waiting duration | 📝 note minutes | 📋 list checklist | 📄 document page | 📑 documents tabs | ' +
+      '📁 folder | 🗂️ filing index | 📚 knowledge books handbook | 📖 book guide | 📓 notebook site diary | 📎 attachment | ' +
+      '🔗 link connection | 🔍 search check | 🔒 confidential lock | 🔑 key access | ⚖️ law standard | 📜 permit contract | ' +
+      '✍️ signature | 🖨️ print plot | 💻 computer software | 🧊 model volume | 📊 report bars | 📈 trend growth | ' +
+      '💶 cost budget euro | 🧾 invoice fee | 📦 delivery material | 🛒 purchase order | 🤝 partner agreement | 👥 team people | ' +
+      '👤 person contact | 👋 welcome new in the office | 💬 talk meeting | 📣 announcement | 📞 phone call | ✉️ letter mail | ' +
+      '☕ break coffee | 🎉 party celebration | 🏖️ holiday beach | 🎓 learning training | 🧪 experiment test | ⚙️ settings technical | ' +
+      '🧩 module puzzle | 🌍 world environment | ❤️ heart | 🔴 red | 🟡 yellow | 🟢 green | ' +
+      '🔵 blue',
+  },
   starters: {
     label: 'Start with',
     meeting: {

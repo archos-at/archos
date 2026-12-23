@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { useRouter } from 'next/navigation'
 import type { JSONContent, Range } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { toast } from 'sonner'
@@ -14,7 +13,6 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
-import { isPlainClick } from '@/shared/utils/plain-click'
 import type { PageWriting } from '../hooks/use-page-writing'
 import { selectedRun } from '../lib/block-selection'
 import { isFromOthers } from '../lib/edit-origin'
@@ -24,7 +22,6 @@ import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
 import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
-import { targetOf, type LinkTarget } from '../lib/page-links'
 import { isAtTop, writeAtStart, type CaretBeside } from '../lib/page-top'
 import type { TitleRestMoves } from '../lib/title-rest'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
@@ -75,14 +72,13 @@ export function PageEditor({
   titleRest: TitleRestMoves
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
-  const router = useRouter()
   const [caretMenu] = useState(createTriggerMenuController)
   const [insertAs, setInsertAs] = useState<InsertAs>('link')
   const [blockMenu] = useState<MenuController>(() => createMenuController())
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const pictures = useRef<HTMLInputElement>(null)
   const pictureRange = useRef<Range | null>(null)
-  const latest = useRef({ t, writing, onLeaveTop, titleRest, follow: (_target: LinkTarget): void => undefined, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
+  const latest = useRef({ t, writing, onLeaveTop, titleRest, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
 
   const [setup] = useState(() => ({
     content: pageContent(readPageSource(page.markdown)),
@@ -112,16 +108,6 @@ export function PageEditor({
       transformPastedHTML: pastedHtml,
       clipboardTextParser: (text, $context, plain, view) => pastedText(text, $context, plain, view.state.schema) as never,
       handlePaste: (_view, event) => takeFiles(event.clipboardData?.files),
-      handleDOMEvents: {
-        click: (view, event) => {
-          const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-          const target = link && !link.closest('[data-node-view-wrapper]') && isPlainClick(event) && view.state.selection.empty ? targetOf(link.getAttribute('href') ?? '') : null
-          if (!target) return false
-          event.preventDefault()
-          latest.current.follow(target)
-          return true
-        },
-      },
       handleDrop: (view, event, _slice, moved) => !moved && takeFiles(event.dataTransfer?.files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
     },
     onCreate: ({ editor: created }) => writing.started(created),
@@ -164,11 +150,6 @@ export function PageEditor({
       writing,
       onLeaveTop,
       titleRest,
-      follow: ({ kind, href }) => {
-        if (kind === 'document') openDocument(href)
-        else if (kind === 'inside') router.push(href)
-        else window.open(href, '_blank', 'noopener,noreferrer')
-      },
       addFiles,
       openBlockMenu: () => {
         const run = editor && selectedRun(editor.state)

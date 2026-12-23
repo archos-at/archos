@@ -9,9 +9,9 @@ export async function pageFactsOf(organizationId: string, documents: readonly (P
   const rows = await listPagesAmong(documents.filter(isPage).map(({ id }) => id), organizationId)
   const people = await resolvePeople(organizationId, [...new Set(rows.map(({ editedBy }) => editedBy))])
   return new Map(
-    rows.map(({ documentId, parentDocumentId, editedAt, editedBy }) => [
+    rows.map(({ documentId, parentDocumentId, editedAt, editedBy, icon }) => [
       documentId,
-      { parentId: parentDocumentId, editedAt: editedAt.toISOString(), editedBy: people.get(editedBy)?.name ?? null },
+      { parentId: parentDocumentId, icon, editedAt: editedAt.toISOString(), editedBy: people.get(editedBy)?.name ?? null },
     ]),
   )
 }

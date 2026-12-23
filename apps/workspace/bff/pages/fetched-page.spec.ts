@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
 import { FETCHED_PAGE } from './fetched-page.fixtures'
-import { takeOverChange, takeOverPage } from './fetched-page'
+import { iconOfFetched, takeOverChange, takeOverPage } from './fetched-page'
 import { peopleNamedIn } from './named-people'
 
 const blocksOf = (markdown: string): JSONContent[] => readPageSource(markdown).blocks.map(({ content }) => content)
@@ -123,5 +123,13 @@ describe('a change written the same way', () => {
       insert: [{ markdown: ':::callout{tone="tip"}\nTipp\n:::\n\nPlan', position: 'end' }],
     })
     expect(leftOut).toEqual([{ kind: 'file', name: 'Plan', source: 'notion-file-block://a/b?name=p.pdf' }])
+  })
+})
+
+describe('the icon of a taken-over page', () => {
+  it('comes along when it is an emoji', () => {
+    expect(iconOfFetched(FETCHED_PAGE.replace('icon="x"', 'icon="🏗️"'))).toBe('🏗️')
+    expect(iconOfFetched(FETCHED_PAGE.replace('icon="x"', 'icon="https://example.com/i.png"'))).toBeNull()
+    expect(iconOfFetched('<page url="u" icon="🏗️">')).toBeNull()
   })
 })

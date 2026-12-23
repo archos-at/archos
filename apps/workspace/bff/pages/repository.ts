@@ -24,20 +24,23 @@ export async function recordPageEdit({ documentId, organizationId, editedBy, set
   )
 }
 
-export async function insertPage(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy'>): Promise<void> {
+export async function insertPage(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy' | 'icon'>): Promise<void> {
   await withTenant({ organizationId: row.organizationId }, () => getDb().insert(pages).values(row).onConflictDoNothing())
 }
 
 /** Answers false when the page would come to lie in itself. */
-export function placePageIn(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy'>): Promise<boolean> {
-  const { documentId, organizationId, parentDocumentId } = row
+export function arrangePageIn(
+  page: Pick<PageRow, 'documentId' | 'organizationId' | 'editedBy'>,
+  asked: Partial<Pick<PageRow, 'parentDocumentId' | 'icon'>>,
+): Promise<boolean> {
+  const { documentId, organizationId } = page
   return withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`page_places:${organizationId}`}, 0))`)
-      if (parentDocumentId) {
+      if (asked.parentDocumentId) {
         const [inItself] = await tx.execute(sql`
           WITH RECURSIVE above AS (
-            SELECT ${parentDocumentId}::uuid AS id
+            SELECT ${asked.parentDocumentId}::uuid AS id
             UNION
             SELECT p.parent_document_id FROM ${pages} p JOIN above ON p.document_id = above.id
             WHERE p.organization_id = ${organizationId} AND p.parent_document_id IS NOT NULL
@@ -48,8 +51,8 @@ export function placePageIn(row: Pick<PageRow, 'documentId' | 'organizationId' |
       }
       await tx
         .insert(pages)
-        .values(row)
-        .onConflictDoUpdate({ target: pages.documentId, set: { parentDocumentId }, setWhere: eq(pages.organizationId, organizationId) })
+        .values({ ...page, ...asked })
+        .onConflictDoUpdate({ target: pages.documentId, set: asked, setWhere: eq(pages.organizationId, organizationId) })
       return true
     }),
   )
@@ -66,13 +69,13 @@ export async function findPage(documentId: string, organizationId: string): Prom
   return row ?? null
 }
 
-export type PageOnShelf = Pick<PageRow, 'documentId' | 'parentDocumentId' | 'editedAt' | 'editedBy'>
+export type PageOnShelf = Pick<PageRow, 'documentId' | 'parentDocumentId' | 'editedAt' | 'editedBy' | 'icon'>
 
 export function listPagesAmong(documentIds: readonly string[], organizationId: string): Promise<PageOnShelf[]> {
   if (documentIds.length === 0) return Promise.resolve([])
   return withTenant({ organizationId }, () =>
     getDb()
-      .select({ documentId: pages.documentId, parentDocumentId: pages.parentDocumentId, editedAt: pages.editedAt, editedBy: pages.editedBy })
+      .select({ documentId: pages.documentId, parentDocumentId: pages.parentDocumentId, editedAt: pages.editedAt, editedBy: pages.editedBy, icon: pages.icon })
       .from(pages)
       .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]))),
   )

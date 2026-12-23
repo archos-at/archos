@@ -26,6 +26,7 @@ const TEXT = `${HEIGHT}\n\n:::details[Dach]\nIm Dachgeschoss gilt 2,20 m.\n:::\n
 const page: PageView = {
   id: ID,
   title: 'Baubeschreibung',
+  icon: null,
   filename: 'Baubeschreibung.md',
   scope: 'project',
   projectId: 'proj-1',

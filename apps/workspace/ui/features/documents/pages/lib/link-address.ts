@@ -1,5 +1,4 @@
 import type { DocumentHit } from '@/lib/search/search-wire'
-import { documentIdIn } from './page-elements'
 
 const PAGE_FILE = /\.(?:md|markdown)$/i
 const INSIDE = /^\/(?![/\\])/
@@ -19,10 +18,4 @@ export function addressIn(typed: string): string | null {
   return LOOKS_LIKE_ADDRESS.test(value) ? `https://${value}` : null
 }
 
-export type LinkTarget = { readonly kind: 'document' | 'inside' | 'outside'; readonly href: string }
-
-export function targetOf(href: string): LinkTarget | null {
-  if (documentIdIn(href)) return { kind: 'document', href }
-  if (INSIDE.test(href)) return { kind: 'inside', href }
-  return OPENABLE.test(href) ? { kind: 'outside', href } : null
-}
+export const leadsOutside = (href: string): boolean => OPENABLE.test(href)

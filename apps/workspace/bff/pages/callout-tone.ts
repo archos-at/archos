@@ -1,4 +1,5 @@
 import type { CalloutTone } from '@/lib/text/page-directives'
+import { EMOJI } from './page-icon'
 
 const EMOJI_TONES: Readonly<Record<CalloutTone, readonly string[]>> = {
   tip: ['💡', '✅', '✔', '👍', '🌟', '⭐', '✨'],
@@ -14,7 +15,7 @@ const ICON_TONES: Readonly<Record<CalloutTone, readonly string[]>> = {
   note: ['info', 'info-alternate', 'pin', 'bookmark', 'chat', 'question-mark', 'help'],
 }
 
-const LEADING_EMOJI = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)[ \t]*/u
+const LEADING_EMOJI = new RegExp(`^\\s*(${EMOJI})[ \\t]*`, 'u')
 const LEADING_ICON = /^\s*!\[[^\]\n]*\]\(<?https?:\/\/(?:www\.)?notion\.so\/icons\/([a-z-]+)(?:_[a-z]+)?\.svg[^)\n]*\)[ \t]*/i
 
 const toneIn = (tones: Readonly<Record<CalloutTone, readonly string[]>>, value: string): CalloutTone | null =>

@@ -923,6 +923,17 @@
         "Dokument archivieren"
       ]
     },
+    "document-update#arrange-page": {
+      "en": [
+        "move a page into another page",
+        "nest a wiki page under another",
+        "set the emoji of a page"
+      ],
+      "de": [
+        "Seite in eine andere Seite verschieben",
+        "Emoji für eine Seite setzen"
+      ]
+    },
     "document-update#bin": {
       "en": [
         "move a document to the bin"
@@ -945,15 +956,6 @@
       ],
       "de": [
         "Dokument endgültig löschen"
-      ]
-    },
-    "document-update#into-page": {
-      "en": [
-        "move a page into another page",
-        "nest a wiki page under another"
-      ],
-      "de": [
-        "Seite in eine andere Seite verschieben"
       ]
     },
     "document-update#move": {

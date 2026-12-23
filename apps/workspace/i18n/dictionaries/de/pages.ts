@@ -206,6 +206,35 @@ export const pages: typeof en.pages = {
   },
   image: { alt: 'Bild beschreiben', uploading: '{name} wird hochgeladen', failed: '{name} konnte nicht hochgeladen werden.', remove: 'Bild entfernen' },
   filePicker: { title: 'Datei oder Plan einfügen', search: 'Nach Name oder Inhalt suchen', empty: 'Tippen Sie, um eine Datei zu finden.' },
+  icon: {
+    add: 'Symbol hinzufügen',
+    change: 'Symbol ändern',
+    remove: 'Entfernen',
+    search: 'Symbol suchen',
+    empty: 'Kein Symbol gefunden',
+    failed: 'Das Symbol konnte nicht gespeichert werden.',
+    offered:
+      '🏠 Haus Einfamilienhaus Wohnen | 🏡 Haus Garten Siedlung | 🏘️ Siedlung Reihenhaus Quartier | 🏢 Büro Gebäude | 🏬 Kaufhaus Geschäft | 🏫 Schule Bildung | ' +
+      '🏥 Krankenhaus Gesundheit | 🏨 Hotel | 🏭 Fabrik Industrie Gewerbe | 🏛️ Amt Behörde Museum | ⛪ Kirche | 🏚️ Altbau Bestand | ' +
+      '🏗️ Baustelle Kran Rohbau | 🚧 Baustelle Absperrung | 👷 Bauleitung Polier | 🧱 Ziegel Mauerwerk Wand | 🪵 Holz Holzbau | 🪨 Stein Beton | ' +
+      '🪟 Fenster | 🚪 Tür | 🪜 Leiter Gerüst | 🛗 Aufzug Lift | 🛁 Bad Sanitär | 🚿 Dusche Wasser | ' +
+      '💡 Idee Licht | 🔌 Strom Elektro | 🔥 Brandschutz Feuer Heizung | ❄️ Kälte Kühlung Winter | 🌡️ Temperatur Bauphysik | 💨 Lüftung Wind | ' +
+      '☀️ Sonne Solar | 🌧️ Regen Entwässerung | 🔨 Werkzeug Hammer | 🔧 Werkzeug Reparatur Wartung | 🪛 Schraube Montage | 🧰 Werkzeugkasten | ' +
+      '📐 Geodreieck Entwurf Detail | 📏 Maßstab Lineal Maße | ✏️ Bleistift Skizze Zeichnen | 🖍️ Farbe Stift | 🎨 Farbe Gestaltung Material | 🖼️ Bild Rendering | ' +
+      '📷 Foto | 🗺️ Lageplan Karte | 📍 Ort Standort | 🧭 Orientierung Leitbild | 🌳 Baum Freiraum Landschaft | 🌿 Pflanze Grün | ' +
+      '♻️ Kreislauf Nachhaltigkeit | 🚗 Auto Stellplatz | 🚲 Fahrrad | ♿ Barrierefrei | 📌 Wichtig Pin | ⭐ Stern Favorit | ' +
+      '❗ Achtung Wichtig | ⚠️ Warnung Risiko | ❓ Frage Offen | ✅ Erledigt Freigabe | ☑️ Aufgabe Liste | ❌ Abgelehnt Nein | ' +
+      '🎯 Ziel | 🚀 Start Projektstart | 🏁 Abschluss Übergabe | 🏆 Wettbewerb Preis | 🗓️ Termin Kalender | 📅 Termin Tag | ' +
+      '⏰ Frist Uhr | ⏳ Warten Dauer | 📝 Notiz Protokoll | 📋 Liste Checkliste | 📄 Dokument Seite | 📑 Unterlagen Register | ' +
+      '📁 Ordner | 🗂️ Ablage Register | 📚 Wissen Bücher Handbuch | 📖 Buch Anleitung | 📓 Heft Bautagebuch | 📎 Anhang | ' +
+      '🔗 Link Verbindung | 🔍 Suche Prüfung | 🔒 Vertraulich Schloss | 🔑 Schlüssel Zugang | ⚖️ Recht Norm Gesetz | 📜 Bescheid Vertrag | ' +
+      '✍️ Unterschrift | 🖨️ Druck Plot | 💻 Computer Software | 🧊 Modell Volumen | 📊 Auswertung Balken | 📈 Entwicklung Wachstum | ' +
+      '💶 Kosten Budget Euro | 🧾 Rechnung Honorar | 📦 Lieferung Material | 🛒 Einkauf Bestellung | 🤝 Partner Vereinbarung | 👥 Team Beteiligte | ' +
+      '👤 Person Kontakt | 👋 Willkommen Neu im Büro | 💬 Gespräch Besprechung | 📣 Ankündigung | 📞 Telefon Anruf | ✉️ Brief Mail | ' +
+      '☕ Pause Kaffee | 🎉 Feier Fest | 🏖️ Urlaub Strand | 🎓 Lernen Fortbildung | 🧪 Versuch Test | ⚙️ Einstellung Technik | ' +
+      '🧩 Baustein Puzzle | 🌍 Welt Umwelt | ❤️ Herz | 🔴 Rot | 🟡 Gelb | 🟢 Grün | ' +
+      '🔵 Blau',
+  },
   starters: {
     label: 'Beginnen mit',
     meeting: {

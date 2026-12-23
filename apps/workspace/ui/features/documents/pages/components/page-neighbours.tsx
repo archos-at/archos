@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { ChevronDown, NotebookText, Plus } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +18,7 @@ import { isPlainClick } from '@/shared/utils/plain-click'
 import { useNewPage } from '../../hooks/use-new-page'
 import { BLOCK_ROW } from '../blocks/block-frame'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
+import { PageIcon } from './page-icon'
 
 type Open = (href: string) => void
 
@@ -66,8 +67,9 @@ export function PagesBeside({ page, parent, openDocument }: { page: PageView; pa
           <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
             <DropdownMenuLabel>{label}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={page.id}>
-              {page.siblings.map(({ id, title, href }) => (
+              {page.siblings.map(({ id, title, href, icon }) => (
                 <DropdownMenuRadioItem key={id} value={id} data-attr="page-sibling-open" onSelect={() => id !== page.id && openDocument(href)}>
+                  <PageIcon icon={icon} />
                   <span className="min-w-0 truncate">{title}</span>
                 </DropdownMenuRadioItem>
               ))}
@@ -81,10 +83,10 @@ export function PagesBeside({ page, parent, openDocument }: { page: PageView; pa
 
 const PageRows = ({ pages, attr, openDocument }: { pages: readonly PageRef[]; attr: string; openDocument: Open }): JSX.Element => (
   <ul className="list-none">
-    {pages.map(({ id, title, href }) => (
+    {pages.map(({ id, title, href, icon }) => (
       <li key={id}>
         <PageLink href={href} openDocument={openDocument} className={cn(BLOCK_ROW, 'text-foreground')} data-attr={attr}>
-          <NotebookText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          <PageIcon icon={icon} />
           <span className="min-w-0 truncate">{title}</span>
         </PageLink>
       </li>

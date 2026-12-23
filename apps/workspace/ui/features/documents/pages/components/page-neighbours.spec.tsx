@@ -6,7 +6,7 @@ import { I18nProvider } from '@/i18n'
 import { createdPage, pageRoute } from '../../hooks/new-page.fixtures'
 import { PagesBeside, PagesInside } from './page-neighbours'
 
-const ref = (id: string, title: string) => ({ id, title, href: `/app/projects/proj-1/files?doc=${id}` })
+const ref = (id: string, title: string) => ({ id, title, href: `/app/projects/proj-1/files?doc=${id}`, icon: null })
 const HANDBOOK = ref('handbook', 'Projekthandbuch')
 const DETAILS = ref('details', 'Details')
 const COLOURS = ref('colours', 'Farbkonzept')

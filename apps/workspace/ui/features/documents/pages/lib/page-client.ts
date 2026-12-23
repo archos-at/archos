@@ -2,6 +2,7 @@ import {
   pageConflictSchema,
   pageSavedSchema,
   pageViewSchema,
+  type ArrangePageRequest,
   type CreatePageRequest,
   type PageSaved,
   type PageView,
@@ -53,6 +54,7 @@ export const pageClient = {
   read: (documentId: string, signal?: AbortSignal): Promise<PageView> => request(pagePath(documentId), { signal }, viewIn),
   save: (documentId: string, markdown: string, ifMatch: string, { leaving = false } = {}): Promise<PageSaved> =>
     request(pagePath(documentId), sending('PUT', { markdown, ifMatch }, { keepalive: leaving && markdown.length < KEEPALIVE_BYTES }), savedIn),
+  arrange: (documentId: string, arrangement: ArrangePageRequest): Promise<PageView> => request(`${pagePath(documentId)}/arrangement`, sending('PATCH', arrangement), viewIn),
   decide: (documentId: string, keep: boolean, ifMatch: string): Promise<PageSaved> =>
     request(`${pagePath(documentId)}/decision`, sending('POST', { keep, ifMatch }), savedIn),
   rename: (documentId: string, displayName: string): Promise<void> =>

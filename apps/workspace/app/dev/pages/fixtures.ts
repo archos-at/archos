@@ -77,6 +77,7 @@ const base: PageView = {
   title: 'Wohnbau Nord auf einen Blick',
   filename: 'Wohnbau Nord auf einen Blick.md',
   scope: 'project',
+  icon: '🏗️',
   projectId: PROJECT,
   folderId: null,
   markdown: KICKOFF,
@@ -88,24 +89,24 @@ const base: PageView = {
   mayEdit: true,
   editedAt: '2026-12-22T09:30:00.000Z',
   editedBy: 'Anna Berger',
-  parent: { id: id('14'), title: 'Projekthandbuch', href: href('14') },
+  parent: { id: id('14'), title: 'Projekthandbuch', href: href('14'), icon: '📚' },
   siblings: [
-    { id: id('10'), title: 'Wohnbau Nord auf einen Blick', href: href('10') },
-    { id: id('16'), title: 'Bauteilkatalog', href: href('16') },
-    { id: id('17'), title: 'Ablauf der Ausschreibung', href: href('17') },
+    { id: id('10'), title: 'Wohnbau Nord auf einen Blick', href: href('10'), icon: null },
+    { id: id('16'), title: 'Bauteilkatalog', href: href('16'), icon: null },
+    { id: id('17'), title: 'Ablauf der Ausschreibung', href: href('17'), icon: null },
   ],
   children: [
-    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13') },
-    { id: id('18'), title: 'Farbkonzept Stiegenhaus', href: href('18') },
+    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13'), icon: null },
+    { id: id('18'), title: 'Farbkonzept Stiegenhaus', href: href('18'), icon: null },
   ],
   links: [
-    { id: id('11'), title: 'Jurysitzung vom 4. März', href: href('11') },
-    { id: id('12'), title: 'EG Grundriss 1:100', href: href('12') },
-    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13') },
+    { id: id('11'), title: 'Jurysitzung vom 4. März', href: href('11'), icon: null },
+    { id: id('12'), title: 'EG Grundriss 1:100', href: href('12'), icon: null },
+    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13'), icon: null },
   ],
   linkedFrom: [
-    { id: id('14'), title: 'Projekthandbuch', href: href('14') },
-    { id: id('15'), title: 'Wochenplan KW 12', href: href('15') },
+    { id: id('14'), title: 'Projekthandbuch', href: href('14'), icon: '📚' },
+    { id: id('15'), title: 'Wochenplan KW 12', href: href('15'), icon: null },
   ],
 }
 

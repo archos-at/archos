@@ -20,6 +20,7 @@ import { NO_DISCUSSION, PageEditor, type PageDiscussion, type PageEditorHandle }
 import { AgentEditBar, HeldNotice } from './page-notices'
 import { PagesBeside, PagesInside, PagesLinkingHere } from './page-neighbours'
 import { PageOutline, PageSheet } from './page-sheet'
+import { PageIconField } from './page-icon'
 import { PageTitle, type PageTitleHandle } from './page-title'
 
 export function PageDocument({
@@ -87,6 +88,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     onTakenAgain: (rest: string) => titleHandle.current?.giveAgain(rest),
   }))
   const [title, setTitle] = useState(page.title)
+  const [icon, setIcon] = useState(page.icon)
   const [fresh] = useState(() => page.mayEdit && isUntitled(page.title) && page.markdown.trim() === '')
   const backToTitle = (): void => {
     const field = titleField.current
@@ -109,6 +111,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
       documentId: view.id,
       projectId: view.projectId,
       titles: new Map([...view.links, ...view.linkedFrom, ...(view.parent ? [view.parent] : [])].map(({ id, title: name }) => [id, name])),
+      icons: new Map([...view.links, ...view.linkedFrom, ...(view.parent ? [view.parent] : [])].flatMap(({ id, icon: sign }) => (sign ? [[id, sign] as const] : []))),
       known: saving === 'saved' && view.contentHash === page.contentHash,
       openDocument,
     }),
@@ -129,6 +132,15 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     }),
     [discussion, flush, onAsk]
   )
+
+  const mark = (next: string | null): void => {
+    const before = icon
+    setIcon(next)
+    pageClient.arrange(page.id, { icon: next }).then(notifyDocumentsChanged, () => {
+      setIcon(before)
+      toast.error(t('icon.failed'))
+    })
+  }
 
   const rename = (next: string): void => {
     pageClient.rename(page.id, `${next}.md`).then(
@@ -152,7 +164,12 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
           {mayEdit || saving !== 'saved' ? t(`saving.${saving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
         </span>
       </div>
-      <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
+      <div className="group/head">
+        <div className={PAGE_GUTTER}>
+          <PageIconField icon={icon} editable={mayEdit} onChange={mark} />
+        </div>
+        <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
+      </div>
       {(held.length > 0 || standing === 'agent_edit') && (
         <div className={cn(PAGE_GUTTER, 'contents')}>
           <div className={cn(PAGE_GUTTER, 'mt-4 space-y-3', standing === 'agent_edit' && 'sticky top-3 z-20')}>

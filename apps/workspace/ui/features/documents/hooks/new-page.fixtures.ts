@@ -5,6 +5,7 @@ export function createdPage(over: Partial<PageView> = {}): PageView {
   return {
     id: 'page-1',
     title: 'Untitled page',
+    icon: null,
     filename: 'Untitled page.md',
     scope: 'project',
     projectId: 'proj-1',

@@ -389,8 +389,8 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       const href = `/app/projects/${projectId}/files?doc=${target.id}`
       await save(source.id, `Siehe [Brandschutz](${href}) und [weg](/app/office-shelf?doc=${randomUUID()})`)
 
-      expect((await read(target.id)).linkedFrom).toEqual([{ id: source.id, title: 'Schulbau', href: `/app/projects/${projectId}/files?doc=${source.id}` }])
-      expect((await read(source.id)).links).toEqual([{ id: target.id, title: 'Brandschutz', href }])
+      expect((await read(target.id)).linkedFrom).toEqual([{ id: source.id, title: 'Schulbau', href: `/app/projects/${projectId}/files?doc=${source.id}`, icon: null }])
+      expect((await read(source.id)).links).toEqual([{ id: target.id, title: 'Brandschutz', href, icon: null }])
 
       await save(source.id, 'Ohne Verweis')
       expect((await read(target.id)).linkedFrom).toEqual([])
@@ -400,16 +400,28 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       const parent = await create('Handbuch')
       const child = await create('Kapitel 1', { parentId: parent.id })
       const second = await create('Kapitel 2', { parentId: parent.id })
-      expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href })
-      expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href }) => ({ id, title, href })))
+      expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href, icon: null })
+      expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href, icon }) => ({ id, title, href, icon })))
       expect((await read(child.id)).siblings.map(({ id }) => id)).toEqual([child.id, second.id])
       expect(parent.siblings).toEqual([])
       expect(child).toMatchObject({ href: `/app/projects/${projectId}/files?doc=${child.id}`, children: [] })
     })
 
-    it('puts a page into another and takes it out again, and never into itself', async () => {
+    it('gives a page an icon that shows wherever it is named, and only who may write it may change it', async () => {
+      const [book, chapter] = [await create('Leitbild'), await create('Baustelle')]
+      await as(anna, () => service.arrangePage(anna, chapter.id, { parentId: book.id }))
+      const marked = await as(anna, () => service.arrangePage(anna, chapter.id, { icon: '🏗️' }))
+      expect(marked.icon).toBe('🏗️')
+      expect((await read(book.id)).children.map(({ title, icon }) => [title, icon])).toEqual([['Baustelle', '🏗️']])
+      expect((await read(chapter.id)).parent?.icon).toBeNull()
+      const stranger = session(ANNA, OTHER_ORG)
+      await expect(as(stranger, () => service.arrangePage(stranger, chapter.id, { icon: '🚀' }))).rejects.toMatchObject({ status: 404 })
+      expect((await as(anna, () => service.arrangePage(anna, chapter.id, { icon: null }))).icon).toBeNull()
+  })
+
+  it('puts a page into another and takes it out again, and never into itself', async () => {
       const [book, chapter, detail] = [await create('Handbuch'), await create('Kapitel'), await create('Detail')]
-      const place = (id: string, parentId: string | null, who = anna) => as(who, () => service.placePage(who, id, { parentId }))
+      const place = (id: string, parentId: string | null, who = anna) => as(who, () => service.arrangePage(who, id, { parentId }))
 
       expect((await place(chapter.id, book.id)).parent?.id).toBe(book.id)
       await place(detail.id, chapter.id)

@@ -266,7 +266,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'organization-storage-get': { step: 'office', phrase: 'storageRead', card: null },
   'wiki-add': { step: 'documents', phrase: 'pageCreate', card: null },
   'wiki-edit': { step: 'documents', phrase: 'pageEdit', card: null },
-  'wiki-move': { step: 'documents', phrase: 'pageMove', card: 'operation_proposal' },
+  'wiki-arrange': { step: 'documents', phrase: 'pageArrange', card: 'operation_proposal' },
   'wiki-read': { step: 'documents', phrase: 'pageRead', card: null },
   'passage-check': { step: 'documents', phrase: 'similarPassages', card: null },
   'passage-similar-search': { step: 'documents', phrase: 'similarPassages', card: null },

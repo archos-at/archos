@@ -278,7 +278,7 @@
       "routes": {
         "rename": "document-rename",
         "move": "document-move",
-        "into-page": "wiki-move",
+        "arrange-page": "wiki-arrange",
         "tags": "document-tags-update",
         "archive": "document-archive",
         "unarchive": "document-unarchive",
@@ -1548,7 +1548,7 @@
     "wiki-add": {
       "body": true
     },
-    "wiki-move": {
+    "wiki-arrange": {
       "params": [
         "id"
       ],
