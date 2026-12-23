@@ -5,7 +5,7 @@ import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import type { CadSharedModelView, ModelCopyStanding, ModelCopying } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
 import { CadClientProvider } from '../hooks/client-context'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
@@ -29,15 +29,21 @@ const model: CadModelView = {
   linkedModelId: null,
     shares: null,
 }
-const shared = (over: Partial<CadSharedModelView> = {}): CadSharedModelView => ({
+const ON: ModelCopying = { kind: 'on', since: '2026-12-01T08:00:00.000Z' }
+const paused = (by: string | null = null): ModelCopying => ({ kind: 'paused', since: new Date().toISOString(), by })
+const OFFICE_OFF: ModelCopying = { kind: 'office-off' }
+const standing = (over: Partial<ModelCopyStanding> = {}): ModelCopyStanding => ({
+  newest: { at: new Date().toISOString(), by: 'Anna' },
+  copying: ON,
+  answers: { kind: 'newest' },
+  ...over,
+})
+const shared = ({ standing: own, ...over }: Partial<Omit<CadSharedModelView, 'standing'>> & { standing?: Partial<ModelCopyStanding> } = {}): CadSharedModelView => ({
   id: 'm1',
   name: 'Haus B',
   documentId: 'doc',
-  sharing: 'on',
-  newest: { at: new Date().toISOString(), by: 'Anna', message: null },
-  switchedOff: null,
+  standing: standing(own),
   current: true,
-  fileShowsNewest: true,
   ...over,
 })
 const SENTENCE = /Sehen kann sie nur, wer Zugang zum Projekt hat/
@@ -129,8 +135,8 @@ describe('a linked model', () => {
   const row = <LinkedModelRow model={linked} sharesModels onChanged={() => undefined} onUnlink={unlink} />
 
   it('says how far the copy is and whose it is, and is halted and resumed in place', async () => {
-    const pause = vi.fn<CadClient['pause']>((_project, _model, paused) =>
-      Promise.resolve([shared({ sharing: paused ? 'paused' : 'on' })])
+    const pause = vi.fn<CadClient['pause']>((_project, _model, halted) =>
+      Promise.resolve([shared({ standing: { copying: halted ? paused() : ON } })])
     )
     draw(row, { models: () => Promise.resolve([shared()]), pause })
     expect(await screen.findByText(/Aktuelle Fassung: heute, \d\d:\d\d, Anna · so wie jetzt offen/)).toBeInTheDocument()
@@ -144,7 +150,7 @@ describe('a linked model', () => {
   })
 
   it('says when copies come and who sees them, and what stays to be seen without', async () => {
-    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ sharing: 'paused' })]))
+    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ standing: { copying: paused() } })]))
     draw(row, { models: () => Promise.resolve([shared()]), pause })
     expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung.+Sehen kann sie nur, wer Zugang zum Projekt hat.+auch wenn es jemand anderes öffnet/)
     fireEvent.click(screen.getByRole('switch'))
@@ -155,13 +161,12 @@ describe('a linked model', () => {
   })
 
   it('says who switched it off, so that nobody wonders about a colleague', async () => {
-    const switchedOff = { at: new Date().toISOString(), by: 'Bert Zweiter' }
-    draw(row, { models: () => Promise.resolve([shared({ sharing: 'paused', switchedOff })]) })
+    draw(row, { models: () => Promise.resolve([shared({ standing: { copying: paused('Bert Zweiter') } })]) })
     expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Fassung/)
   })
 
   it('says that the office sees nothing where no copy was made before it was switched off', async () => {
-    draw(row, { models: () => Promise.resolve([shared({ sharing: 'paused', newest: null })]) })
+    draw(row, { models: () => Promise.resolve([shared({ standing: { copying: paused(), newest: null } })]) })
     expect(await screen.findByText(/Das Büro sieht von diesem Modell nichts/)).toBeInTheDocument()
   })
 
@@ -180,7 +185,7 @@ describe('a linked model', () => {
   })
 
   it('offers no switch in an office that switched it off', async () => {
-    draw(row, { models: () => Promise.resolve([shared({ sharing: 'off' })]) })
+    draw(row, { models: () => Promise.resolve([shared({ standing: { copying: OFFICE_OFF } })]) })
     expect(await screen.findByText(/Das Büro hat das Kopieren ausgeschaltet/)).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
   })

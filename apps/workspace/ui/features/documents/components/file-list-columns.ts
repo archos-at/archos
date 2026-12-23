@@ -1,7 +1,7 @@
 import type { FileItem } from './project-file-workspace'
 import { hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { isPageFile } from '../document-kind'
-import { documentBadgeState } from '../lib/document-lifecycle'
+import { decidedOf, documentBadgeState, type DocumentVersionBadgeSubject } from '../lib/document-lifecycle'
 import { printedRevisionCode } from '@/lib/documents/revision-facts'
 
 export interface FileListColumns {
@@ -12,13 +12,16 @@ export interface FileListColumns {
   size: boolean
 }
 
-export function approvalSubjectOf(file: FileItem) {
+/** The one way from a file to what its badge says: a model's copy names no approval, only what somebody decided on it. */
+export function approvalSubjectOf(file: FileItem): DocumentVersionBadgeSubject {
+  const lifecycle = file.lifecycle ?? undefined
+  if (file.modelCopy) return { modelCopy: file.modelCopy, decided: decidedOf(file.versionState), lifecycle }
   return {
+    modelCopy: null,
     versionState: file.versionState ?? null,
     versionCount: file.versionCount ?? null,
-    lifecycle: file.lifecycle ?? undefined,
+    lifecycle,
     authoredBy: file.authoredBy ?? null,
-    arrivesByItself: Boolean(file.modelCopy),
     isPage: isPageFile(file),
   }
 }

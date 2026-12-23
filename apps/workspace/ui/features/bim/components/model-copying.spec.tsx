@@ -11,12 +11,14 @@ const shared: CadSharedModelView = {
   id: 'm1',
   name: 'Haus B',
   documentId: 'doc-1',
-  sharing: 'on',
-  newest: { at: '2026-12-01T10:00:00.000Z', by: 'Anna', message: null },
-  switchedOff: null,
+  standing: {
+    newest: { at: '2026-12-01T10:00:00.000Z', by: 'Anna' },
+    copying: { kind: 'on', since: '2026-11-01T08:00:00.000Z' },
+    answers: { kind: 'newest' },
+  },
   current: true,
-  fileShowsNewest: true,
 }
+const paused: CadSharedModelView = { ...shared, standing: { ...shared.standing, copying: { kind: 'paused', since: '2026-12-02T09:00:00.000Z', by: 'Anna' } } }
 const listed = vi.hoisted(() => ({ models: [] as unknown[] }))
 vi.mock('@/adapters/api/model-states-client', () => ({
   listProjectModels: () => Promise.resolve(listed.models),
@@ -38,7 +40,7 @@ beforeEach(() => {
 
 describe('the copying of a model, at the model itself', () => {
   it('is switched off in place, and then says what the office still sees', async () => {
-    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([{ ...shared, sharing: 'paused' }]))
+    const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([paused]))
     draw(true, pause)
     fireEvent.click(await screen.findByRole('switch'))
     await waitFor(() => expect(screen.getByText(/sehen dort weiterhin alle/)).toBeInTheDocument())
@@ -46,7 +48,7 @@ describe('the copying of a model, at the model itself', () => {
   })
 
   it('says at once wherever the page shows the model that it was switched off', async () => {
-    draw(true, () => Promise.resolve([{ ...shared, sharing: 'paused' }]))
+    draw(true, () => Promise.resolve([paused]))
     draw(false)
     await waitFor(() => expect(screen.getAllByText(/wer Zugang zum Projekt hat/)).toHaveLength(2))
     fireEvent.click(screen.getByRole('switch'))
@@ -58,7 +60,7 @@ describe('the copying of a model, at the model itself', () => {
     try {
       draw(true)
       expect(await screen.findByRole('switch')).toBeChecked()
-      listed.models = [{ ...shared, sharing: 'paused' }]
+      listed.models = [paused]
       await act(() => vi.advanceTimersByTimeAsync(31_000))
       expect(screen.getByRole('switch')).not.toBeChecked()
     } finally {

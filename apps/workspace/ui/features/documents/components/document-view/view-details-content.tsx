@@ -12,7 +12,6 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/co
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { isPageFile } from '../../document-kind'
 import { QuarantineFindings } from '../quarantine-findings'
 import { failedWithPreviousVersion, isCitable } from '../document-status'
 import { AgentReading } from '../agent-reading'
@@ -22,6 +21,8 @@ import { AssignmentFaces } from '../assignment-faces'
 import { AuthorshipLine } from '../authorship-line'
 import { DocumentRevisions } from '../document-revisions'
 import { DocumentVersionStateBadge } from '../document-version-badge'
+import { approvalSubjectOf } from '../file-list-columns'
+import { ModelCopyNote } from '../model-copy-note'
 import { SitePhotoFindings } from '../site-photo-findings'
 import { AssignPopover } from '../assign-popover'
 import { AnnotationsSummary } from '../review/annotations-summary'
@@ -68,18 +69,9 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     {fileFacts}
                   </span>
                 )}
-                {file.modelCopy && (
-                  <span className="text-muted-foreground min-w-0 text-xs" data-testid="file-preview-copied">
-                    {t('preview.revision.rail.copied.bySomeone')}
-                  </span>
-                )}
+                {file.modelCopy && <ModelCopyNote copy={file.modelCopy} className="min-w-0 text-xs" />}
                 <DocumentVersionStateBadge
-                  versionState={mailThread ? null : file.versionState}
-                  versionCount={file.versionCount}
-                  lifecycle={file.lifecycle ?? undefined}
-                  authoredBy={file.authoredBy}
-                  arrivesByItself={Boolean(file.modelCopy)}
-                  isPage={isPageFile(file)}
+                  subject={mailThread ? { modelCopy: null, lifecycle: file.lifecycle ?? undefined } : approvalSubjectOf(file)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />

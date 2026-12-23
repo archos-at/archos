@@ -16,6 +16,7 @@ export interface WorkParts {
   tone: WorkTone
   note?: string
   detail?: string
+  times?: number
 }
 
 export interface WorkFold {
@@ -370,13 +371,16 @@ export function workParts(
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const object = folded && !isConnectorStep(action) ? foldedObject(t, action, folded.count) : named.object
+  const countedInWords = folded !== undefined && !isConnectorStep(action) && !action.proposed
+  const object = countedInWords ? foldedObject(t, action, folded.count) : named.object
+  const times = folded && !countedInWords ? { times: folded.count } : {}
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
   const asked = folded ? undefined : searchedFor(t, action)
   const detail = asked && sameWords(asked, object) ? undefined : asked
   const parts = {
     ...(object ? { verb, object } : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }),
     ...(detail ? { detail } : {}),
+    ...times,
   }
   if (running) return { ...parts, result: t('thinking.work.running'), tone: 'running' }
   if (action.status === 'running')
@@ -384,7 +388,7 @@ export function workParts(
   if (action.status === 'error')
     return { ...parts, result: t(`thinking.work.${failedWord(action)}`), tone: 'error', note: failureNote(t, action) }
   if (action.proposed)
-    return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok' }
+    return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok', ...times }
   if (action.status === 'empty') {
     const result = emptyResult(t, action)
     if (action.incomplete) return { ...parts, ...incomplete(t, result, false) }

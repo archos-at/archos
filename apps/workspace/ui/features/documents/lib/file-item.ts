@@ -1,3 +1,4 @@
+import { heldSince } from '@/lib/cad/states/state-wire'
 import { documentStatusFacts } from '@/lib/documents/document-status'
 import { sameValue } from '@/lib/utils/same-value'
 import type { FileAssignee, FileItem } from '../components/project-file-workspace'
@@ -81,7 +82,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
 }
 
 /** Since when a file holds what it holds: a model that is copied by itself is as old as its last copy. */
-export const contentSince = (file: Pick<FileItem, 'createdAt' | 'modelCopy'>): string => file.modelCopy?.at ?? file.createdAt
+export const contentSince = (file: Pick<FileItem, 'createdAt' | 'modelCopy'>): string => (file.modelCopy && heldSince(file.modelCopy.standing)) ?? file.createdAt
 
 export const lastEditOf = ({ editedAt, createdAt }: Pick<FileItem, 'editedAt' | 'createdAt'>): string => editedAt ?? createdAt
 

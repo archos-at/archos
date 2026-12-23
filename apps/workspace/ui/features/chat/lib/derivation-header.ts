@@ -65,6 +65,13 @@ export interface HeaderWarning {
   count: number
 }
 
+export const SHORT_WARNING: Record<HeaderWarning['kind'], string> = {
+  failed: 'thinking.work.gistFailed',
+  open: 'thinking.work.gistMisses',
+  files: 'thinking.derivationWarning.files',
+  contradicted: 'thinking.derivationWarning.contradicted',
+}
+
 export function headerWarning(
   status: HeaderStatus,
   worst: WorstFinding | null,

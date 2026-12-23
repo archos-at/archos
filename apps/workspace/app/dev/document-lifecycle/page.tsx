@@ -306,9 +306,9 @@ function DocumentLifecycleFixtures(): JSX.Element {
         <h2 className="text-muted-foreground text-sm font-medium">Zustände</h2>
         <div className="flex flex-wrap items-center gap-2 rounded-xl border p-4">
           {DOCUMENT_VERSION_STATES.map((state) => (
-            <DocumentVersionStateBadge key={state} versionState={state} always />
+            <DocumentVersionStateBadge key={state} subject={{ modelCopy: null, versionState: state }} always />
           ))}
-          <DocumentVersionStateBadge lifecycle="archived" versionState="published" always />
+          <DocumentVersionStateBadge subject={{ modelCopy: null, lifecycle: 'archived', versionState: 'published' }} always />
         </div>
       </section>
 

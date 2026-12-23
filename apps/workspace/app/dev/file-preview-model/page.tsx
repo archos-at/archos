@@ -95,32 +95,27 @@ const TALLER_WINDOWS_IFC = SAMPLE_IFC.replaceAll(',1200.0);', ',2000.0);')
 const FOLLOWED: BimModelHeaderView = {
   ...MODEL,
   extractedAt: FIRST_AT,
-  filed: { version: 1, at: FIRST_AT, by: 'Anna Berger' },
+  filed: { version: 1, at: FIRST_AT, by: 'Anna Berger', copied: true },
   newerVersion: 'reading',
 }
 const NEWER: BimModelHeaderView = {
   ...FOLLOWED,
   extractedAt: NEWER_AT,
-  filed: { version: 2, at: NEWER_AT, by: 'Anna Berger' },
+  filed: { version: 2, at: NEWER_AT, by: 'Anna Berger', copied: true },
   newerVersion: null,
 }
 const SHARED: CadSharedModelView = {
   id: 'dev-shared-1',
   name: 'Wohnhaus Grungasse 14',
   documentId: FIXTURE.id,
-  sharing: 'on',
-  newest: { at: NEWER_AT, by: 'Anna Berger', message: null },
-  switchedOff: null,
+  standing: { newest: { at: NEWER_AT, by: 'Anna Berger' }, copying: { kind: 'on', since: FIRST_AT }, answers: { kind: 'newest' } },
   current: null,
-  fileShowsNewest: true,
 }
 
 /** `?scene=paused`: copying the model was switched off after this version. */
 const PAUSED: CadSharedModelView = {
   ...SHARED,
-  sharing: 'paused',
-  newest: { at: FIRST_AT, by: 'Anna Berger', message: null },
-  switchedOff: { at: NEWER_AT, by: 'Anna Berger' },
+  standing: { newest: { at: FIRST_AT, by: 'Anna Berger' }, copying: { kind: 'paused', since: NEWER_AT, by: 'Anna Berger' }, answers: { kind: 'newest' } },
 }
 const IN_CAPITALS: BimModelHeaderView = {
   ...FOLLOWED,
@@ -137,7 +132,7 @@ const COPIED_FILE: FileItem = {
   filename: 'Wohnhaus-Grungasse-14_V3 2.ifc',
   versionState: 'published',
   versionCount: 3,
-  modelCopy: { name: SHARED.name, at: FIRST_AT, by: 'Anna Berger', sharing: 'paused', switchedOff: PAUSED.switchedOff },
+  modelCopy: { name: SHARED.name, standing: PAUSED.standing },
 }
 
 const scene = (): string | null => new URLSearchParams(window.location.search).get('scene')

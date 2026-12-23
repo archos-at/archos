@@ -21,7 +21,7 @@ import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
 import { looksAtNothing } from '@/shared/cards/look'
-import { leadsAnswer } from '@/shared/cards/leading-cards'
+import { leadingIndices, leadsAnswer } from '@/shared/cards/leading-cards'
 import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
@@ -57,7 +57,7 @@ import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
-import { hidesText, LeadingCards, StandaloneCards, useTextBeforeDecision } from './standalone-cards'
+import { hidesText, LeadingCards, StandaloneCards, TextBeforeDecisionToggle, useTextBeforeDecision } from './standalone-cards'
 import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
@@ -461,7 +461,7 @@ export function useAgentResponseController({
 
   const mastheadExitToken = useMotionToken(motionQuickExit)
   const mastheadEnter = useMotionToken(motionQuick)
-  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '')
+  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '', messageId)
   const textHidden = hidesText(textBeforeDecision)
   const showMasthead =
     !textHidden &&
@@ -507,6 +507,8 @@ export function useAgentResponseController({
 
   const standalone = { cards, arrivalPrefix, arriving: mountedLive, projectId, messageId: cardMessageId, decisionsMustPersist: readOnly }
   const leadingCards = <LeadingCards {...standalone} text={textBeforeDecision} />
+  const textToggleBelowModel =
+    textBeforeDecision.folds && leadingIndices(cards).length === 0 ? <TextBeforeDecisionToggle text={textBeforeDecision} /> : null
 
   const lateBlocks = (
     <AnimatePresence initial={false}>
@@ -636,6 +638,7 @@ export function useAgentResponseController({
     footerReserved,
     masthead,
     leadingCards,
+    textToggleBelowModel,
     textHidden,
     textId: textBeforeDecision.id,
     lateBlocks,

@@ -41,17 +41,17 @@ describe('ChatThinking', () => {
       )
       const trigger = screen.getByRole('button')
       expect(within(trigger).getByText(/^Reasoning ·/)).toHaveTextContent(
-        'Reasoning · 2 steps · 3 sources cited'
+        'Reasoning · 5 steps · 3 sources cited'
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent(
         plain(tEn('thinking.derivationWarning.open', { count: 1 }))
       )
       expect(trigger).toHaveAccessibleName(
         new RegExp(
-          `^Done · Reasoning\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
+          `^Done · Reasoning\u00A0· 5\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
         )
       )
-      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 2\ssteps\u00A0· /)
+      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 5\ssteps\u00A0· /)
     })
 
     test('a failed call outranks an open point', () => {

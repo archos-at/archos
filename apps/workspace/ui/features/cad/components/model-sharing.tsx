@@ -9,7 +9,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCadClient } from '../hooks/client-context'
-import { useCopyStand } from '../hooks/use-copy-stand'
+import { useCopyStanding } from '../hooks/use-copy-standing'
 import { CopySwitch } from './copy-switch'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 
@@ -48,7 +48,7 @@ export function SharingChoice({ choice, model, className }: { choice: SharingCho
 /** The project holds models already: is this one of them under another name, or one more? */
 export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const standOf = useCopyStand()
+  const wordsOf = useCopyStanding()
   if (!link.question) return null
   return (
     <div className="flex w-full flex-col gap-2" role="group" aria-label={t('sharing.sameTitle')} data-testid="cad-same-model">
@@ -59,7 +59,7 @@ export function SameModelChoice({ link }: { link: ModelLink }): JSX.Element | nu
           <li key={model.id}>
             <Choice link={link} mark={model.id} onPress={() => link.answer(model.id)}>
               <span className="min-w-0 [overflow-wrap:anywhere]">{t('sharing.same', { model: model.name })}</span>
-              {model.newest && <span className="text-meta text-muted-foreground">{standOf({ ...model, ...model.newest }).version}</span>}
+              {model.standing.newest && <span className="text-meta text-muted-foreground">{wordsOf(model.standing).version}</span>}
             </Choice>
           </li>
         ))}

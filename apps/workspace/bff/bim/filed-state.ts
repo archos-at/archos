@@ -15,15 +15,16 @@ import type { FiledState } from './types'
 const copiedOrFiledAt = sql`coalesce(${cadStates.createdAt}, ${documentVersions.publishedAt}, ${documentVersions.createdAt}, ${documents.createdAt})`.mapWith(documents.createdAt)
 const ofItsState = and(eq(cadStates.versionId, documentVersions.id), eq(cadStates.organizationId, documentVersions.organizationId))
 const filedBy = sql<string>`coalesce(${documentVersions.createdBy}, ${documents.createdBy})`
+const cameByItself = sql<boolean>`${cadStates.id} IS NOT NULL`.mapWith(Boolean)
 
 type Read = Pick<BimModelHeader, 'documentId' | 'extractedAt' | 'newerVersion'>
-type Filed = { version: number | null; at: Date; by: string }
+type Filed = { version: number | null; at: Date; by: string; copied: boolean }
 
 /** Of the versions of a file the one a model was read from, while a newer one is not read yet. */
 async function versionsRead(organizationId: string, reader: DocumentReader, models: readonly Read[]): Promise<Map<string, Filed>> {
   if (models.length === 0) return new Map()
   const rows = await getDb()
-    .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy })
+    .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy, copied: cameByItself })
     .from(documentVersions)
     .innerJoin(documents, and(eq(documents.id, documentVersions.documentId), eq(documents.organizationId, organizationId)))
     .leftJoin(cadStates, ofItsState)
@@ -50,7 +51,7 @@ export async function filedStates(organizationId: string, reader: DocumentReader
   if (models.length === 0) return new Map()
   const states = await withTenant({ organizationId }, async () => {
     const published = await getDb()
-      .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy })
+      .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy, copied: cameByItself })
       .from(documents)
       .leftJoin(
         documentVersions,
@@ -67,9 +68,9 @@ export async function filedStates(organizationId: string, reader: DocumentReader
   })
   const people = await resolvePeople(organizationId, [...new Set([...states.values()].map(({ by }) => by))])
   return new Map(
-    [...states].map(([documentId, { version, at, by }]) => [
+    [...states].map(([documentId, { version, at, by, copied }]) => [
       documentId,
-      { version: version ?? 1, at: at.toISOString(), by: people.get(by)?.name ?? null },
+      { version: version ?? 1, at: at.toISOString(), by: people.get(by)?.name ?? null, copied },
     ])
   )
 }

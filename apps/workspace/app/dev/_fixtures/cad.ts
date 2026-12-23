@@ -1,5 +1,5 @@
 import type { CadClient, ChangeOnCard } from '@/features/cad'
-import { ago, device, guid, model, PROJECT_ID, sharedModel } from './cad-model'
+import { ago, device, guid, model, pausedBy, PROJECT_ID, sharedModel, standing } from './cad-model'
 import { ROOMS_PLAN, WALL_SCENE } from './cad-plan'
 import { connection, unlinked, type CadScene } from './cad-scenes'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -8,7 +8,7 @@ import type {
   CadChangeState,
 } from '@/lib/cad/wire'
 
-export { device, model, PROJECT_ID, sharedModel }
+export { device, model, pausedBy, PROJECT_ID, sharedModel, standing }
 export { connection, INSTALLERS, isSceneName, SCENES, sceneNamed, type CadScene, type SceneName } from './cad-scenes'
 
 const row = (index: number, over: Partial<CadChangeRow>): CadChangeRow => ({
@@ -207,7 +207,9 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
     sharingOn: () => soon(true),
     models: () => soon(shared),
     pause: (_project, id, paused) => {
-      shared = shared.map((one) => (one.id === id ? { ...one, sharing: paused ? 'paused' : 'on' } : one))
+      shared = shared.map((one) =>
+        one.id === id ? { ...one, standing: { ...one.standing, copying: paused ? pausedBy(null) : { kind: 'on' as const, since: ago(0) } } } : one
+      )
       return soon(shared, 300)
     },
     shown: (_project, answerId) =>

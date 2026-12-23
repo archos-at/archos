@@ -32,7 +32,14 @@ const sameModelTwice = [
     contentType: 'application/octet-stream',
     status: 'processing',
     inFlight: { stage: 'model-read' },
-    modelCopy: { name: 'Lindengasse 12 v29', at: '2026-12-22T14:29:00Z', by: 'Anna Berger', sharing: 'on', switchedOff: null },
+    modelCopy: {
+      name: 'Lindengasse 12 v29',
+      standing: {
+        newest: { at: '2026-12-22T14:29:00Z', by: 'Anna Berger' },
+        copying: { kind: 'on', since: '2026-12-01T08:00:00Z' },
+        answers: { kind: 'earlier', at: '2026-12-22T14:02:00Z', by: 'Anna Berger', newer: 'reading' },
+      },
+    },
   }),
   makeFile('model-copy-ended', 'Lindengasse 12 Hofhaus.ifc', 'IFC4-Modell, zwei Geschoße.', {
     contentType: 'application/octet-stream',
@@ -40,10 +47,11 @@ const sameModelTwice = [
     versionCount: 3,
     modelCopy: {
       name: 'Lindengasse 12 Hofhaus',
-      at: '2026-12-22T12:39:00Z',
-      by: 'Anna Berger',
-      sharing: 'paused',
-      switchedOff: { at: '2026-12-22T13:51:00Z', by: 'Anna Berger' },
+      standing: {
+        newest: { at: '2026-12-22T12:39:00Z', by: 'Anna Berger' },
+        copying: { kind: 'paused', since: '2026-12-22T13:51:00Z', by: 'Anna Berger' },
+        answers: { kind: 'newest' },
+      },
     },
   }),
   makeFile('model-by-hand', 'Lindengasse 12 v29.ifc', 'IFC4-Modell, vier Geschoße.', { contentType: 'application/octet-stream' }),
