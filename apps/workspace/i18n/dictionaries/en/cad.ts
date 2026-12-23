@@ -140,8 +140,8 @@ export const cad = {
       drawing: 'You are drawing in Archicad right now. This continues as soon as you have finished.',
       away: 'Archicad no longer answers. Please open the project there again, then this continues.',
     },
-    notRehearsed: 'Archicad could not rehearse this change.',
-    notRehearsedSteps: 'Archicad cannot rehearse this beforehand. This is what happens:',
+    notRehearsed: 'Archicad could not create a preview of this change.',
+    notRehearsedSteps: 'Archicad cannot create a preview of this beforehand. This is what happens:',
     moreSteps: '{count, plural, one {and # more step} other {and # more steps}}',
     touches: {
       reads: 'Reads:',

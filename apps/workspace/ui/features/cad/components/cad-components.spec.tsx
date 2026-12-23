@@ -413,7 +413,7 @@ describe('the decision about a change', () => {
     draw(<ChangeBody change={change({ changes: calculated, rehearsed: false, outdatedZones: [{ guid: 'z' }] })} />)
     expect(screen.getByTestId('cad-replaces-formula').textContent).toMatch(/^2 Werte werden bisher berechnet/)
     expect(screen.getByTestId('cad-zones-planned').textContent).toBe('1 Raum wird mit aktualisiert')
-    expect(screen.getByText('Archicad konnte diese Änderung nicht vorab proben.')).toBeTruthy()
+    expect(screen.getByText('Für diese Änderung konnte Archicad keine Vorschau erstellen.')).toBeTruthy()
   })
 
   it('names the rooms that change along, and counts those beyond the third', () => {

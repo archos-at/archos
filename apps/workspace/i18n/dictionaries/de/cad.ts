@@ -149,8 +149,8 @@ export const cad: typeof en.cad = {
       drawing: 'Sie zeichnen gerade in Archicad. Sobald Sie fertig sind, geht es weiter.',
       away: 'Archicad meldet sich nicht mehr. Bitte öffnen Sie das Projekt dort wieder, dann geht es hier weiter.',
     },
-    notRehearsed: 'Archicad konnte diese Änderung nicht vorab proben.',
-    notRehearsedSteps: 'Archicad kann das nicht vorab proben. Es passiert Folgendes:',
+    notRehearsed: 'Für diese Änderung konnte Archicad keine Vorschau erstellen.',
+    notRehearsedSteps: 'Dafür kann Archicad vorab keine Vorschau erstellen. Es passiert Folgendes:',
     moreSteps: '{count, plural, one {und # weiterer Schritt} other {und # weitere Schritte}}',
     touches: {
       reads: 'Liest:',
