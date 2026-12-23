@@ -272,14 +272,25 @@ async function pageOrUnreachable(event) {
   }
 }
 
+var WRITING_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
+
+async function sendWritesPastTheWorker(event) {
+  if (!event.addRoutes) return
+  var routes = WRITING_METHODS.map(function (method) {
+    return { condition: { requestMethod: method }, source: 'network' }
+  })
+  await event.addRoutes(routes).catch(function () {})
+}
+
 async function preloadPagesAndClaim(scope) {
   if (scope.registration.navigationPreload) await scope.registration.navigationPreload.enable()
   await scope.clients.claim()
 }
 
 function register(scope) {
-  scope.addEventListener('install', function () {
+  scope.addEventListener('install', function (event) {
     scope.skipWaiting()
+    event.waitUntil(sendWritesPastTheWorker(event))
   })
   scope.addEventListener('activate', function (event) {
     event.waitUntil(preloadPagesAndClaim(scope))
