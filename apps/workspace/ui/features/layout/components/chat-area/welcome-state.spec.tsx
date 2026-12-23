@@ -24,6 +24,16 @@ describe('WelcomeState', () => {
     expect(screen.queryByTestId('inbound-mail-waiting-line')).not.toBeInTheDocument()
   })
 
+  test('seven minutes past midnight on a computer in Vienna it is still evening, by that computer’s clock', () => {
+    vi.stubEnv('TZ', 'Europe/Vienna')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-23T23:07:00Z'))
+
+    render(<WelcomeState isAuthenticated />)
+
+    expect(screen.getByRole('heading')).toHaveTextContent('Good evening, Anna.')
+  })
+
   test('an open setup is offered in the browser and stays out of the way beside a drawing', () => {
     act(() => useChatStore.setState({ projectId: 'p-1' }))
     const start = <OpenSetupsProvider value={{ 'p-1': 'questions' }}><WelcomeState isAuthenticated /></OpenSetupsProvider>
@@ -88,4 +98,6 @@ afterEach(() => {
     useChatStore.setState({ currentConversation: null, conversations: [], projectId: null })
   })
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
 })
