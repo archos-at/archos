@@ -9,6 +9,7 @@ from cad_connector.command_policy import Command, Policy, command_policy, schema
 from cad_connector.instances import Instance
 from cad_connector.official_server import ToolAnswer, ToolRefused
 from cad_connector.sent_pictures import fitted
+from cad_connector.step_schema import withholding
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
@@ -64,9 +65,10 @@ async def reviewed_schema(instance: Instance, name: str) -> dict:
         except ToolRefused as error:
             raise CallFailed("refused", str(error)) from error
         schemas[name] = answer.content["input_schema"]
-    if schema_hash(schemas[name]) != command_policy().commands[name].reviewed:
+    command = command_policy().commands[name]
+    if schema_hash(schemas[name]) != command.reviewed:
         raise CallFailed("refused", f"{name} is refused: its parameters changed since it was reviewed.")
-    return schemas[name]
+    return withholding(schemas[name], command.withheld)
 
 
 async def describe_command(instance: Instance, wanted: CommandInput) -> dict:

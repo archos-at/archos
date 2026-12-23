@@ -176,7 +176,7 @@ export const cad: typeof en.cad = {
     maybeTouched:
       'Teile der Änderung können im Modell sein. Sehen Sie in Archicad in der Rückgängig-Liste nach.',
     unknownBody:
-      'Archicad hat während der Arbeit nicht mehr geantwortet. Öffnen Sie dort Bearbeiten: Steht „{title}“ als Schritt zum Rückgängigmachen, ist die Änderung im Modell.',
+      'Von Archicad kam keine Bestätigung. Öffnen Sie dort Bearbeiten: Steht „{title}“ als Schritt zum Rückgängigmachen, ist die Änderung im Modell.',
     proposeAgain: 'Neu ausrechnen',
     proposeAgainAsk:
       'Bitte schlage die Änderung „{title}“ noch einmal vor, nach dem jetzigen Stand des Modells.',

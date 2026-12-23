@@ -1,6 +1,6 @@
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from hashlib import sha256
 from importlib.resources import files  # nosemgrep: python.lang.compatibility.python37.python37-compatibility-importlib2
@@ -31,6 +31,7 @@ class Command:
     rehearsed: bool = True
     makes: str | None = None
     undo: Undo | None = None
+    withheld: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
     def runs_in(self, version: int) -> bool:
         return self.since <= version <= self.until

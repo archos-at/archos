@@ -32,6 +32,14 @@ def params_of(schema: Mapping) -> Mapping:
     return resolved(schema.get("properties", {}).get("params", {}), schema.get("$defs", {})).get("properties", {})
 
 
+def withholding(schema: dict, fields: Mapping[str, Mapping[str, str]]) -> dict:
+    kinds = dict(schema.get("$defs", {}))
+    for kind, reasons in fields.items():
+        never = {name: {"not": {}, "description": reason} for name, reason in reasons.items()}
+        kinds[kind] = kinds[kind] | {"properties": kinds[kind]["properties"] | never}
+    return schema | {"$defs": kinds} if fields else schema
+
+
 def params_problem(schema: Mapping, params: dict) -> str | None:
     """The first way in which a step's params do not fit the whole schema of its command."""
     wanted = schema.get("properties", {}).get("params")
@@ -42,6 +50,9 @@ def params_problem(schema: Mapping, params: dict) -> str | None:
 
 def _problems(schema: Mapping, value: Any, path: str, definitions: Mapping) -> Iterator[str]:
     schema = resolved(schema, definitions)
+    if schema.get("not") == {}:
+        yield f"{_at(path)}: {schema['description'].rstrip('.')}"
+        return
     if is_reference(value):
         return
     if choices := schema.get("anyOf") or schema.get("oneOf"):

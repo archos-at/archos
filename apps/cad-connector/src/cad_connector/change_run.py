@@ -3,7 +3,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Any
 
-from cad_connector.change_check import Baseline, Measured, changes_since, forget, measure, take_baseline
+from cad_connector.change_check import Baseline, Measured, forget, left_something, measure, take_baseline
 from cad_connector.change_pictures import pictures_of, with_sections, zones_left_behind
 from cad_connector.change_plan import Plan, element_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
@@ -223,7 +223,6 @@ async def _zones_beside(instance: Instance, now: Rehearsal, previewed: SeenPrevi
 async def _changed_anyway(instance: Instance, baseline: Baseline) -> Changed:
     """Whether a step Archicad refused left something behind all the same."""
     try:
-        found = await changes_since(instance, baseline)
+        return "unknown" if baseline.state_id is None or await left_something(instance, baseline) else "none"
     except CallFailed:
         return "unknown"
-    return "unknown" if baseline.state_id is None or found.new or found.modified or found.deleted else "none"

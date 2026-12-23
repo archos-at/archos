@@ -82,6 +82,16 @@ def test_without_a_note_for_the_person_it_is_not_prepared(open_office):
     assert "Add `note`" in error["message"]
 
 
+def test_what_archicad_is_known_to_refuse_is_said_before_anybody_approves_it(open_office):
+    line = {"startCoordinate": {"x": 1, "y": 1}, "endCoordinate": {"x": 9, "y": 1}, "name": "Stiegenhaus"}
+    step = {"command": "navigator_create_sections", "params": {"sectionsData": [line]}, "note": "Cuts the stairs."}
+    error = open_office.workspace.error("rehearse", change(steps=(step,)))
+    assert error["code"] == "invalid"
+    assert "sectionsData[0].name: Archicad 30 refuses" in error["message"]
+    del line["name"]
+    assert open_office.workspace.result("rehearse", change(steps=(step,)))["rehearsed"] is False
+
+
 def test_it_runs_and_is_read_back(open_office):
     result = applied(open_office, widening())
     assert (result["verified"], result["unverified"], result["rehearsed"]) == (1, 0, False)

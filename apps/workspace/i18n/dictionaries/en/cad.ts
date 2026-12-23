@@ -165,7 +165,7 @@ export const cad = {
     untouched: 'Nothing in the model was changed.',
     maybeTouched: 'Parts of the change may be in the model. Look at the undo list in Archicad.',
     unknownBody:
-      'Archicad stopped answering while it was working. In Archicad, open Edit: if “{title}” is the step to undo, the change is in.',
+      'Archicad did not confirm it. In Archicad, open Edit: if “{title}” is the step to undo, the change is in.',
     proposeAgain: 'Work it out again',
     proposeAgainAsk: 'Please propose the change “{title}” again, based on the model as it is now.',
     lookUp: 'Have it checked',
