@@ -223,9 +223,10 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
 
   it('keeps focus on the pressed button while it works and ignores a second press', async () => {
     serve(proposal())
+    const looked = Promise.withResolvers<void>()
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, async () => {
-        await new Promise((resolve) => setTimeout(resolve, 60))
+        await looked.promise
         return HttpResponse.json({
           proposal: proposal(decidedByAnna('applied', [{ label: 'a', ok: true }, { label: 'b', ok: true }])),
         })
@@ -242,6 +243,7 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     expect(busy).toHaveAttribute('aria-disabled', 'true')
     expect(busy).toHaveFocus()
     await user.keyboard('{Enter}')
+    looked.resolve()
     await screen.findByText('2 files moved.')
     expect(requests.filter((line) => line.startsWith('POST'))).toHaveLength(1)
   })
