@@ -263,6 +263,23 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     expect(await found('notion')).toEqual(['app.notion/clips', 'com.many/notion', 'com.busy/mcp'])
   })
 
+  it('leaves out a listing the database refuses and stores every other, on that page and after it', async () => {
+    sources.servers = [
+      { name: 'com.a/first' },
+      { name: 'com.b/long', description: '㌖'.repeat(300) },
+      { name: 'com.c/nul', icons: [{ src: 'https://c.com/\u0000.png' }] },
+      { name: 'com.d/fourth' },
+      { name: 'com.e/after' },
+    ]
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    sources.ranking = ['a.com']
+    expect(await asPlatform(() => reading.readDirectorySources())).toMatchObject({ pages: 2, listed: 3, refused: 2, passFinished: true })
+    expect(warned.mock.calls.flat().join()).toMatch(/com\.b\/long, com\.c\/nul/)
+    warned.mockRestore()
+    const stored = await as(here, () => db.execute(sql`select id from connector_directory_entries order by id`))
+    expect(stored.map(({ id }) => id)).toEqual(['com.a/first', 'com.d/fourth', 'com.e/after'])
+  })
+
   it('ranks a new service like the others of its domain, and forgets the rank of a domain the ranking dropped', async () => {
     await read()
     sources.servers = [{ name: 'com.drive/a-new-one', title: 'Newest' }]

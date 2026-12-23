@@ -19,6 +19,7 @@ export interface DirectoryReading {
   pages: number
   listed: number
   dropped: number
+  refused: number
   passFinished: boolean
   /** How many domains of the directory the ranking holds; null where it was not due. */
   ranked: number | null
@@ -35,7 +36,8 @@ async function readRegistry(stopAt: number, counts: DirectoryReading): Promise<v
   try {
     do {
       const page = await readRegistryPage({ cursor, changedSince }, outbound)
-      await storeChanges(page.changes)
+      const refused = await storeChanges(page.changes)
+      if (refused.length > 0) console.warn(`[connectors] the directory could not store ${refused.join(', ')}`)
       cursor = page.nextCursor
       await saveReading(
         cursor
@@ -44,8 +46,9 @@ async function readRegistry(stopAt: number, counts: DirectoryReading): Promise<v
       )
       const listed = page.changes.filter(({ listing }) => listing !== null).length
       counts.pages += 1
-      counts.listed += listed
+      counts.listed += listed - refused.length
       counts.dropped += page.changes.length - listed
+      counts.refused += refused.length
       counts.passFinished = cursor === null
     } while (cursor && Date.now() < stopAt)
   } catch (error) {
@@ -77,7 +80,7 @@ async function rankDirectory(counts: DirectoryReading): Promise<void> {
 /** Reads for as long as one run may take, and the next run goes on from there. A source that fails leaves our copy as it is. */
 export async function readDirectorySources({ readFor = READS_FOR_MS }: { readFor?: number } = {}): Promise<DirectoryReading> {
   const stopAt = Date.now() + readFor
-  const counts: DirectoryReading = { pages: 0, listed: 0, dropped: 0, passFinished: false, ranked: null }
+  const counts: DirectoryReading = { pages: 0, listed: 0, dropped: 0, refused: 0, passFinished: false, ranked: null }
   const [registry] = await Promise.allSettled([readRegistry(stopAt, counts)])
   if (Date.now() + RANKING_WITHIN_MS <= stopAt) await rankDirectory(counts)
   if (registry.status === 'rejected') throw registry.reason

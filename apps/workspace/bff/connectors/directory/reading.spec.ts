@@ -27,6 +27,7 @@ vi.mock('./repository', () => ({
       if (listing) kept.set(id, listing.domain)
       else kept.delete(id)
     }
+    return []
   },
   selectDomains: async () => new Set(kept.values()),
   storeRanking: async (ranks: ReadonlyMap<string, number>) => {

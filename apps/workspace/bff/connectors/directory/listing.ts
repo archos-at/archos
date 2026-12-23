@@ -75,11 +75,11 @@ interface Address {
 }
 
 function addressesOf(remote: Remote): Address[] {
-  if (remote.type !== REMOTE_TYPE || remote.url.includes('{') || remote.url.length > MAX_CONNECTOR_URL) return []
+  if (remote.type !== REMOTE_TYPE || remote.url.includes('{')) return []
   try {
     const url = connectorAddress(remote.url)
     const domain = getDomain(url, PUBLIC_SUFFIXES)
-    return domain ? [{ url, domain, signIn: signInOf(remote) }] : []
+    return domain && url.length <= MAX_CONNECTOR_URL ? [{ url, domain, signIn: signInOf(remote) }] : []
   } catch (error) {
     if (error instanceof BaseUrlRefused) return []
     throw error

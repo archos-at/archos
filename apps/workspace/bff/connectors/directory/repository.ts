@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, asc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { refusesTheValues } from '@/lib/db/errors'
 import {
   connectorDirectoryEntries as entries,
   connectorDirectoryIcons as icons,
@@ -126,20 +127,34 @@ const valuesOf = ({ id, publisherProven, title, description, domain, label, url,
 
 const given = (column: { name: string }): SQL => sql`excluded.${sql.identifier(column.name)}`
 
-export async function storeChanges(changes: readonly RegistryChange[]): Promise<void> {
+type RefusedIds = string[]
+
+async function storeListings(listings: readonly Listing[]): Promise<RefusedIds> {
+  if (listings.length === 0) return []
+  const { id: _id, ...told } = getTableColumns(entries)
+  try {
+    await getDb()
+      .insert(entries)
+      .values(listings.map(valuesOf))
+      .onConflictDoUpdate({
+        target: entries.id,
+        set: Object.fromEntries(Object.entries(told).map(([key, column]) => [key, given(column)])),
+      })
+    return []
+  } catch (error) {
+    if (!refusesTheValues(error)) throw error
+    if (listings.length === 1) return listings.map(({ id }) => id)
+  }
+  const refused: RefusedIds = []
+  for (const listing of listings) refused.push(...(await storeListings([listing])))
+  return refused
+}
+
+export async function storeChanges(changes: readonly RegistryChange[]): Promise<RefusedIds> {
   const latest = [...new Map(changes.map((change) => [change.id, change.listing])).entries()]
   const gone = latest.filter(([, listing]) => listing === null).map(([id]) => id)
-  const listed = latest.flatMap(([, listing]) => (listing ? [valuesOf(listing)] : []))
   if (gone.length > 0) await getDb().delete(entries).where(inArray(entries.id, gone))
-  if (listed.length === 0) return
-  const { id: _id, ...told } = getTableColumns(entries)
-  await getDb()
-    .insert(entries)
-    .values(listed)
-    .onConflictDoUpdate({
-      target: entries.id,
-      set: Object.fromEntries(Object.entries(told).map(([key, column]) => [key, given(column)])),
-    })
+  return storeListings(latest.flatMap(([, listing]) => listing ?? []))
 }
 
 export async function selectDomains(): Promise<Set<string>> {

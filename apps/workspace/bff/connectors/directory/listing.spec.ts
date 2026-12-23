@@ -32,6 +32,7 @@ describe('which servers of the registry the directory keeps', () => {
     ['an address without encryption', { remotes: [http('http://mcp.example.com/mcp')] }],
     ['an address with a password', { remotes: [http('https://me:pw@mcp.example.com/mcp')] }],
     ['the older way to connect', { remotes: [{ type: 'sse', url: HOME }] }],
+    ['an address that is too long once it is written out', { remotes: [http(`https://example.com/${'ü'.repeat(700)}`)] }],
     ['nothing to connect to', { remotes: [] }],
     ['a program to install', { remotes: undefined }],
     ['a withdrawn server', { status: 'deleted' as const }],
