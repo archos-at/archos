@@ -114,7 +114,7 @@ describe('the page that leads into the CAD program', () => {
   it.each(['browser-new', 'browser-admin'] satisfies SceneName[])('says when versions come and where a model is switched off, and who is asked: %s', async (name) => {
     page(name)
     await download()
-    expect(screen.getByTestId('cad-setup-copies').textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung.*bei seiner Datei im Projekt unter „Details“/)
+    expect(screen.getByTestId('cad-setup-copies').textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\. .*bei seiner Datei im Projekt unter „Details“/)
     const providers = screen.getByTestId('cad-setup-providers')
     expect(providers.textContent).toContain('auch außerhalb der EU')
     expect(within(providers).getByRole('link', { name: 'Alle Dienstleister' }).getAttribute('href')).toBe('/legal/subprocessors')

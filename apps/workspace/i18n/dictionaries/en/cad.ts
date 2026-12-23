@@ -577,7 +577,7 @@ export const cad = {
     title: '{productName} in Archicad',
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
-    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and nothing is copied before that. From then on a new version goes there by itself in 3D, when it is opened, when it is saved and two minutes after the last change. Everyone in the project can open it.',
+    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and nothing is copied before that. From then on a new version goes there by itself in 3D, when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
     copiesOff: 'You can switch that off at any time for each model, at its file in the project under “Details”.',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',
     providersList: 'All service providers',
