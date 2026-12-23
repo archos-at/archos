@@ -28,7 +28,7 @@ import { EarlierMarks } from '../review/earlier-marks'
 import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
-import { ModelDetailsRows } from '@/features/bim/model-view'
+import { ModelCopying, ModelDetailsRows } from '@/features/bim/model-view'
 import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { isFindable } from '../../lib/in-flight-wording'
@@ -67,11 +67,17 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     {fileFacts}
                   </span>
                 )}
+                {file.modelCopy && (
+                  <span className="text-muted-foreground min-w-0 text-xs" data-testid="file-preview-copied">
+                    {t('preview.revision.rail.copied.bySomeone')}
+                  </span>
+                )}
                 <DocumentVersionStateBadge
                   versionState={mailThread ? null : file.versionState}
                   versionCount={file.versionCount}
                   lifecycle={file.lifecycle ?? undefined}
                   authoredBy={file.authoredBy}
+                  arrivesByItself={Boolean(file.modelCopy)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />
@@ -115,7 +121,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {surface.kind === 'model' && (
                 <>
                   <IfcFileFacts documentId={file.id} projectId={projectId} className="mb-3" />
-                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-5" />
+                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-3" />
+                  <ModelCopying projectId={projectId ?? null} documentId={file.id} mayChange={canManage === true} className="mb-5" />
                 </>
               )}
               {showIndexedHeading && (

@@ -1,6 +1,7 @@
 export const profile = {
   title: 'Profile',
   subtitle: 'Manage your account, appearance, and language preferences.',
+  subtitleWithCad: 'Your account, Archicad, appearance and language.',
   loading: 'Loading profile…',
   backToApp: 'Back to chat',
   savedToast: 'Preferences saved',

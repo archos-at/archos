@@ -32,6 +32,16 @@ const withoutMarkers = (text: string): string =>
 export const holdsNoMoreThan = (stored: string, shown: string): boolean =>
   withoutMarkers(shown).startsWith(withoutMarkers(stored))
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+export const proposalIdOf = (card: unknown): string | undefined => {
+  if (!isRecord(card)) return undefined
+  const id = isRecord(card.card) ? card.card.proposal_id : card.proposal_id
+  return typeof id === 'string' && id ? id : undefined
+}
+
+export const awaitsDecision = (card: unknown): boolean => proposalIdOf(card) !== undefined
+
 const placedCards = <Card>(cards: readonly (Card | null | undefined)[], text: string): Card[] => {
   const placed = new Set(Array.from(text.matchAll(NUMBERED_CARD_MARKER), (match) => Number(match[1])))
   const kept: Card[] = []
@@ -52,7 +62,8 @@ export const stoppedAnswer = <Card, Source>(
   const resolved = typeof stretch.settled === 'string' && stretch.settled.startsWith(text)
   if (!resolved) text = text.replace(PENDING_MARKER, '')
   const sources = resolved && trimStopped(text) ? stretch.sources : []
-  const cards = placedCards(stretch.cards, text)
-  text = text.replace(NUMBERED_CARD_MARKER, (marker, number: string) => (Number(number) <= cards.length ? marker : ''))
-  return { text: trimStopped(text), sources, cards }
+  const placed = placedCards(stretch.cards, text)
+  const proposals = stretch.cards.slice(placed.length).filter((card): card is Card => awaitsDecision(card))
+  text = text.replace(NUMBERED_CARD_MARKER, (marker, number: string) => (Number(number) <= placed.length ? marker : ''))
+  return { text: trimStopped(text), sources, cards: [...placed, ...proposals] }
 }

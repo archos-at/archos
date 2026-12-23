@@ -43,6 +43,8 @@ const model = (over: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 'file
   summary: null,
   searchKeysIndexed: true,
   updatedAt: new Date('2026-05-04T09:30:15.400Z'),
+  extractedAt: null,
+  newerVersion: null,
   ...over,
 })
 

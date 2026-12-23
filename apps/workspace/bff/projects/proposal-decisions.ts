@@ -202,7 +202,7 @@ function decisionOfRow(row: DecidedProposalRow): DecidedProposal | null {
   return {
     decidedAt,
     item: { tags: [verdict, described.kind, decidedAt.slice(0, 10)], content: described.content },
-    suffix: row.status === 'partially_applied' ? ' (partially applied)' : undefined,
+    suffix: row.takenBack ? ' (taken back since)' : row.status === 'partially_applied' ? ' (partially applied)' : undefined,
     maxChars: ROW_LINE_MAX_CHARS,
   }
 }

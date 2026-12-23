@@ -7,7 +7,7 @@ import { isZdrPolicyRefusal, runErrorCard } from './run-error'
 
 const OPENROUTER_REFUSAL = 'No endpoints found matching your data policy (Zero data retention). Visit https://openrouter.ai/settings/privacy'
 const CANNED_REFUSAL =
-  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Modelle ein Modell mit Zero-Data-Retention-Anbieter wählen.'
+  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Künstliche Intelligenz ein Modell mit Zero-Data-Retention-Anbieter wählen.'
 
 describe('isZdrPolicyRefusal', () => {
   it.each([

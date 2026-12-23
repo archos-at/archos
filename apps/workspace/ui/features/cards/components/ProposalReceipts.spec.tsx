@@ -212,7 +212,7 @@ describe('memory proposal with a proposal_id', () => {
     expect(follows(apply, project)).toBe(true)
     expect(follows(project, discard)).toBe(true)
     for (const button of [apply, project, discard]) {
-      expect(button).toHaveClass('max-sm:w-full', 'max-sm:h-11')
+      expect(button).toHaveClass('max-sm:pointer-coarse:w-full', 'max-sm:pointer-coarse:h-11')
     }
   })
 

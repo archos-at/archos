@@ -1,0 +1,6 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    A message sent from a computer whose clock runs ahead no longer appears in the future or out of order.

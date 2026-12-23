@@ -1,0 +1,102 @@
+'use client'
+
+import { useCallback, useMemo } from 'react'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import { countByType } from '../lib/change-table'
+import type { StoryPlan } from '../lib/plan-shapes'
+import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
+import { formatPair, type ValueWords } from '../lib/values'
+import { useToldFields } from './told-fields'
+
+const KNOWN_FIELDS = new Set(Object.keys(cadCopy.messages.en.fields))
+const KNOWN_TYPES = new Set(Object.keys(cadCopy.messages.en.types))
+
+export interface ElementWords {
+  /** A place is told by how far it went, with nothing before. */
+  pair: (before: unknown, after: unknown, field?: string | null) => { before: string; after: string }
+  place: (type: string | null, story: number | null) => string
+  count: (type: string | null, count: number) => string
+  kinds: (rows: readonly CadChangeRow[]) => string
+  part: (type: string | null, part: number, count: number) => string
+  field: (name: string) => string
+  /** The fields by name, and how far a size went where it is the same everywhere. */
+  adjusted: (rows: readonly CadChangeRow[]) => string
+  /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
+  surfaces: (fields: readonly string[]) => boolean
+  plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
+}
+
+function whereItWent(pairs: readonly { before: string; after: string }[]): string {
+  const [{ before, after }] = pairs
+  if (!after || pairs.some((one) => one.after !== after)) return ''
+  if (pairs.some((one) => one.before !== before)) return `(→ ${after})`
+  return before ? `(${before} → ${after})` : `(${after})`
+}
+
+export function useElementWords(): ElementWords {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { fields: told, largest } = useToldFields()
+  const field = useCallback(
+    (name: string): string => {
+      const word = fieldWordOf(name, KNOWN_FIELDS)
+      const theirs = isGuessed(name, KNOWN_FIELDS) ? told[name]?.name : undefined
+      return theirs || (word ? t(`fields.${word}`) : name)
+    },
+    [t, told]
+  )
+  const measure = useCallback((name: string): Measure | null => told[name]?.measure ?? measureOf(fieldWordOf(name, KNOWN_FIELDS)), [told])
+  const words = useMemo<ValueWords>(
+    () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure }),
+    [t, field, measure]
+  )
+  const pair: ElementWords['pair'] = (before, after, field) =>
+    typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
+      ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
+      : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
+  const adjusted = (rows: readonly CadChangeRow[]): string => {
+    const pairs = new Map<string, { before: string; after: string }[]>()
+    for (const { field: name, before, after } of rows) {
+      const sized = typeof before === 'number' && typeof after === 'number' && measure(name ?? '') !== null
+      const said = field(name ?? '')
+      pairs.set(said, [...(pairs.get(said) ?? []), sized ? pair(before, after, name) : { before: '', after: '' }])
+    }
+    return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
+  }
+  const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
+  const count: ElementWords['count'] = (type, count) =>
+    t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
+      count,
+      shown: formatCount(count, locale),
+    })
+  return {
+    pair,
+    adjusted,
+    surfaces: (fields) => fields.length > 0 && fields.every((name) => isSurface(fieldWordOf(name, KNOWN_FIELDS))),
+    place: (type, story) =>
+      [type ? typeName(type) : null, story === null ? null : t('table.story', { index: story })]
+        .filter(Boolean)
+        .join(CLAUSE_JOIN),
+    count,
+    kinds: (rows) =>
+      new Intl.ListFormat(locale).format(
+        countByType(rows, (type) => (KNOWN_TYPES.has(type) ? type : null)).map((kind) =>
+          count(kind.type, kind.elements)
+        )
+      ),
+    part: (type, part, count) =>
+      t(type !== null && KNOWN_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
+        part: formatCount(part, locale),
+        count,
+        shown: formatCount(count, locale),
+      }),
+    field,
+    plan: ({ story, storyName }) =>
+      t('plan.label', {
+        story: storyName ?? (story === null ? '' : t('table.story', { index: story })),
+      }).trim(),
+  }
+}

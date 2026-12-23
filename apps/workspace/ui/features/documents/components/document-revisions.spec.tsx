@@ -6,12 +6,14 @@ import {
   clientOf,
   facts,
   fileFixture,
+  listing,
   makeVersion,
   ref,
   renderOpen,
   renderSection,
   reviewed,
   reviewer,
+  section,
   toggle,
   viewOnly,
 } from './document-revisions.fixtures'
@@ -28,7 +30,7 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.queryByTestId('document-lifecycle-track')).toBeNull()
     expect(screen.getByTestId('revision-answer')).toHaveTextContent(`${PRODUCT_NAME} antwortet aus dieser Fassung.`)
     const act = screen.getByTestId('revision-header-act')
-    expect(act).toHaveTextContent('Hochgeladen von Anna Berger · 01.09.2026')
+    expect(act).toHaveTextContent('Hochgeladen von Anna Berger · 01.09.2026, 08:00')
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
   })
 
@@ -247,5 +249,38 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
     await screen.findByTestId('document-lifecycle-state')
     expect(screen.queryByTestId('document-review-controls')).toBeNull()
     expect(screen.queryByTestId('revision-approve-explain')).toBeNull()
+  })
+})
+
+describe('DocumentRevisions — versions of a model that came by themselves', () => {
+  const copied = (number: number, time: string, createdBy = 'user_author') =>
+    makeVersion(number, number === 3 ? 'published' : 'superseded', { createdBy, createdAt: `2026-09-01T${time}:09.000Z`, copiedAt: `2026-09-01T${time}:00.000Z` })
+  const versions = [copied(1, '13:16'), copied(2, '13:20', 'user_sabine'), copied(3, '13:22', 'user_nobody')]
+  const model = fileFixture({ filename: 'Haus_v29.ifc', contentType: 'application/x-step', contentHash: 'sha256:c' })
+
+  it('names no uploader but whose Archicad each came from and when, and no number out of the file name', async () => {
+    await renderOpen({ file: model, viewer: viewOnly, client: clientOf(versions) })
+    expect(screen.getAllByTestId('revision-row-act').map((act) => act.textContent?.replaceAll('\u00a0', ' '))).toEqual([
+      'Automatisch kopiert aus Archicad · 01.09.2026, 13:22',
+      'Automatisch kopiert aus dem Archicad von Sabine Gruber · 01.09.2026, 13:20',
+      'Automatisch kopiert aus dem Archicad von Anna Berger · 01.09.2026, 13:16',
+    ])
+    expect(screen.queryByTestId('revision-row-tag')).toBeNull()
+  })
+
+  it('calls the newest one current as soon as the building is read, whatever its text still waits for', async () => {
+    await renderOpen({ file: { ...model, status: 'processing', inFlight: { stage: 'model-read' } }, viewer: viewOnly, client: clientOf(versions) })
+    const [newest] = screen.getAllByTestId('revision-timeline-row')
+    expect(within(newest).getByTestId('revision-row-current')).toHaveTextContent('aktuell')
+    expect(screen.getByTestId('revision-answer')).toHaveTextContent(`${PRODUCT_NAME} antwortet aus dieser Fassung.`)
+  })
+
+  it('lists a version that comes while the section is open', async () => {
+    let listed = versions.slice(0, 2)
+    const client = clientOf([], { listVersions: () => Promise.resolve(listing(listed)) })
+    const { rerender } = await renderOpen({ file: model, viewer: viewOnly, client })
+    listed = versions
+    rerender(section({ file: { ...model, contentHash: 'sha256:d' }, viewer: viewOnly, client }))
+    await waitFor(() => expect(screen.getByTestId('revision-header-label')).toHaveTextContent('3'))
   })
 })

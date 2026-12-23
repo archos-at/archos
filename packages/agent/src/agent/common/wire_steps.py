@@ -175,7 +175,8 @@ class ActionStep(_StepBase):
         description=(
             "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may "
             "not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call "
-            "refused before it ran because its input did not fit."
+            "refused before it ran because its input did not fit, `not_open` and `not_answering` the program on the "
+            "person's machine that holds the model."
         ),
         json_schema_extra=_UNKNOWN_AS_NULL,
     )

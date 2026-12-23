@@ -29,6 +29,19 @@ describe('DocumentActionsMenu — a surface’s own actions', () => {
   })
 })
 
+describe('DocumentActionsMenu — a link', () => {
+  it.each([
+    ['files', 'For everyone who may see this file in the project'],
+    ['officeShelf', 'For everyone in the office who may see this file'],
+    ['personal', 'Opens only for you'],
+  ] as const)('says where it is copied who can open it (%s)', async (scope, who) => {
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope={scope} actions={['copyLink']} linkable />)
+    await openMenu(user)
+    expect(await screen.findByRole('menuitem', { name: /copy link/i })).toHaveTextContent(who)
+  })
+})
+
 describe('DocumentActionsMenu — deleting', () => {
   it('asks first, names the document and the bin, and reports it upward on confirm', async () => {
     server.use(http.post('/api/documents/:id/bin', () => HttpResponse.json({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-04T10:00:00.000Z' })))

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MeshData } from '@ifc-lite/geometry'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { cutPercent } from '../lib/viewer-camera'
 import { capPolygons, meshesAcross, recededColours, type CutVisibility } from '../lib/plan-cut'
 import { observeViewerTheme, readViewerTheme, type ViewerTheme } from '../lib/viewer-scene'
 import type { Rgba } from '../lib/model-index'
-import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
+import { allMeshes, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import { axisOf, extentOf, rendererAxis, type CutAxis } from '../lib/section-axis'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
@@ -21,15 +20,9 @@ interface CutRequest {
   visibility: CutVisibility
 }
 
-function allMeshes(renderer: RendererLike): MeshData[] {
-  const meshes: MeshData[] = []
-  renderer.getScene().forEachMeshData((mesh) => meshes.push(mesh))
-  return meshes
-}
-
 /** The renderer only clips: the cut faces it fills are the polygons drawing-2d's cutter traces through the meshes. */
 export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
-  const { hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section } = viewer
+  const { drawnVersion, hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section } = viewer
   const [theme, setTheme] = useState<ViewerTheme>(readViewerTheme)
   useEffect(() => observeViewerTheme(setTheme), [])
 
@@ -98,7 +91,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       visibility: { hidden: hiddenExpressIds, isolated: isolatedExpressIds },
     }
     void cutNewestHeight()
-  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, ready, requestFrame, theme])
+  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, drawnVersion, ready, requestFrame, theme])
 
   const cutting = atMetres !== null
   const receded = useMemo((): Map<number, Rgba> | null => {
@@ -110,7 +103,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       capturePosthogException(error, { source: 'ifc-viewer-recede' })
       return null
     }
-  }, [cutting, ready, theme])
+  }, [cutting, drawnVersion, ready, theme])
 
   return { receded }
 }

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { translatorFor } from '@/i18n/namespace'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import type { ChatMessage } from '../types'
+import { answerShowedModel, openModelWords } from './open-model-words'
+import { recoveredFailures, workRounds } from './work-list'
+import { settledHead, workParts } from './work-sentence'
+
+const t = translatorFor(chatCopy, 'de')
+const call = (over: Partial<StoredAction>): StoredAction => ({ verb: 'workspace', status: 'ok', target: 'cad-read', ...over })
+const step = (id: string, action: StoredAction): StoredThinkingStep => ({
+  id,
+  userMessageId: 'q',
+  timestamp: '2026-12-22T09:12:04+01:00',
+  kind: 'action',
+  isComplete: true,
+  action,
+})
+
+describe('a step in the open model', () => {
+  it('names what it reads', () => {
+    expect(openModelWords(t, call({ query: 'Wall, Door' }), 'doing')).toBe('Liest in Archicad: Wände, Türen')
+    expect(openModelWords(t, call({ query: 'selected' }), 'doing')).toBe('Liest Ihre Auswahl in Archicad')
+    expect(openModelWords(t, call({ title: 'Brandschutz' }), 'doing')).toBe('Sucht im Modell die Eigenschaft „Brandschutz“')
+    expect(openModelWords(t, call({ query: 'commands' }), 'doing')).toBe('Sucht den Befehl in Archicad')
+    expect(openModelWords(t, call({ query: 'SomethingNew' }), 'doing')).toBeNull()
+    expect(openModelWords(t, call({ target: 'project-list', query: 'Wall' }), 'doing')).toBeNull()
+  })
+
+  it('says how many elements it painted', () => {
+    const shown = workParts(t, call({ target: 'cad-show', counts: { items: 57 } }))
+    expect(shown.result.replace('\u00A0', ' ')).toBe('57 Elemente')
+    expect(settledHead(t, call({ target: 'cad-show', query: 'clear' }))).toBe('Hervorhebung in Archicad aufgehoben')
+  })
+
+  it('does not call it a success when it painted nothing', () => {
+    const nothing = call({ target: 'cad-show', counts: { items: 0 } })
+    expect(workParts(t, nothing)).toMatchObject({ tone: 'empty', object: 'Nichts in Archicad hervorgehoben', result: 'kein passendes Element' })
+    expect(settledHead(t, nothing)).toBe('Nichts in Archicad hervorgehoben')
+    expect(workRounds([step('a', nothing)]).flatMap(({ rows }) => rows).map(({ action }) => action.status)).toEqual(['empty'])
+  })
+
+  it('says why Archicad did not answer, and what to do', () => {
+    expect(workParts(t, call({ status: 'error', failure: 'not_answering' }))).toMatchObject({
+      result: 'ohne Rückmeldung',
+      note: expect.stringContaining('Dialog'),
+    })
+    expect(workParts(t, call({ status: 'error', failure: 'not_open' }))).toMatchObject({
+      result: 'Modell nicht offen',
+      note: expect.stringContaining('Öffnen Sie das Modell'),
+    })
+  })
+
+  it('counts a silence as made good once Archicad answers the same kind of question', () => {
+    const away = step('a', call({ status: 'error', failure: 'not_answering', query: 'Wall' }))
+    const wrong = step('b', call({ status: 'error', query: 'Slab' }))
+    const later = step('c', call({ query: 'Door' }))
+    expect([...recoveredFailures([away, wrong, later])]).toEqual(['a'])
+  })
+})
+
+describe('an answer that painted the model', () => {
+  const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: 'q', role: 'user', content: '', timestamp: new Date(0), messageType: 'user', ...over })
+  const turn = (action: StoredAction) => [message({ thinkingSteps: [step('s', action)] }), message({ id: 'a', role: 'assistant', messageType: 'agent_response' })]
+
+  it('is found through its question, and only when the call worked', () => {
+    expect(answerShowedModel(turn(call({ target: 'cad-show' })), 'a')).toBe(true)
+    expect(answerShowedModel(turn(call({ target: 'cad-show', query: 'clear' })), 'a')).toBe(false)
+    expect(answerShowedModel(turn(call({ target: 'cad-show', counts: { items: 0 } })), 'a')).toBe(false)
+    expect(answerShowedModel(turn(call({ target: 'cad-show', status: 'error' })), 'a')).toBe(false)
+    expect(answerShowedModel([...turn(call({ target: 'cad-show' })), message({ id: 'q2' }), message({ id: 'a2', role: 'assistant', messageType: 'agent_response' })], 'a2')).toBe(false)
+  })
+})

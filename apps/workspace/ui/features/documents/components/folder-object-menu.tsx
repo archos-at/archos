@@ -105,6 +105,7 @@ export function FolderObjectMenu({
         duplicate: t('actions.duplicate'),
         copyTo: t('actions.copyTo'),
         copyLink: t('actions.copyLink'),
+        linkOpensFor: t('actions.linkOpensFor.folder'),
         openNewTab: t('actions.openNewTab'),
       },
       folders,

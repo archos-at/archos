@@ -56,6 +56,7 @@ from .door_facts import note_door_answer
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
 from .door_facts import refused_look_failure
+from .open_model_rows import row_words
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -78,9 +79,6 @@ SEARCH_TOOL = SERVER_TOOLS["search"].replace("-", "_")
 CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
 
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
-
-_DOOR_STEP_FIELDS = {"describe": ("name", "field", "variant"), "report_missing": ("description", "category")}
-
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
 
@@ -113,9 +111,15 @@ def _local_schema(schema: Any) -> Any:
     return schema
 
 
+_SERVER_TOOL_TEXTS = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
+
+_DOOR_STEP_FIELDS = {
+    step: tuple(_SERVER_TOOL_TEXTS[tool]["inputSchema"]["properties"]) for tool, step in DOOR_STEPS.items()
+}
+
+
 def _meta_tools() -> dict[str, dict[str, Any]]:
-    tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: tools[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
+    return {step: _SERVER_TOOL_TEXTS[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
 
 
 DESCRIPTIONS = {step: _local_names(tool["description"]) for step, tool in _meta_tools().items()}
@@ -367,7 +371,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
         return await _run_beside_the_call(step, arguments, operation_named(str(arguments.get("name") or name)))
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
-    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))
+    route = route_of(name, input)
+    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route, **row_words(route, input or {}))
     operation = operation_named(name)
     refused = withheld_notice(name) or refused_door_call(name, input)
     if refused is not None:
@@ -385,6 +390,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
 
 async def call_operation(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     given = dict(input or {})
+    if name.strip().replace("_", "-") == CALL_OPERATION and isinstance(given.get("name"), str):
+        return await call_operation(given["name"], given.get("input"))
     key = given.get(IDEMPOTENCY_KEY) or idempotency_key()
     return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
 

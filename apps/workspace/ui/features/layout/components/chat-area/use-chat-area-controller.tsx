@@ -28,6 +28,7 @@ import {
 } from '../../lib/thread-phase'
 import { ROW_GAP_PX } from './chat-area-helpers'
 import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-scroll'
+import { useAnsweredQuestion } from '../../hooks/use-answered-question'
 import { useThreadAnchor } from '../../hooks/use-thread-anchor'
 import { useHandback } from '../../hooks/use-handback'
 import { useTurnStatus } from '../../hooks/use-turn-status'
@@ -337,12 +338,19 @@ export function useChatAreaController({
     stepsPhaseRef,
     reducedMotionRef,
   })
+  const answerId = useAnsweredQuestion(scroll, {
+    conversationId: currentConversation?.id,
+    messages: displayableMessages,
+    ownTurnRunning: isStreaming && !isForeignTurn,
+    scrollToLatest: handleScrollToLatest,
+  })
   const { anchorId } = useThreadAnchor(scroll, {
     conversationId: currentConversation?.id,
     listReady,
     isEmpty,
     currentUserMessageId,
     lastQuestionId: threadLayout.lastQuestionId,
+    answerId,
     unreadDividerBeforeId,
     isForeignTurn,
     spectatingLive,

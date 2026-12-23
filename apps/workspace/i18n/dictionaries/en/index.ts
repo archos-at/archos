@@ -13,6 +13,7 @@ import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
+import { cad } from './cad'
 import { knowledge } from './knowledge'
 import { research } from './research'
 import { pages } from './pages'
@@ -78,6 +79,7 @@ export const en = {
   baseKnowledge,
   lawMap,
   bim,
+  cad,
   knowledge,
   research,
   pages,

@@ -108,8 +108,10 @@ export function fromOperationResult(
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
   const body = withLinks(op, input, result.body, origin)
   const asked = { call: callOfRoute(op.name, input), page }
-  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
+  const { pictures, rest } = op.picturesIn?.(body) ?? { pictures: [], rest: body }
+  const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, rest) : printReceipt(asked, { op, input, body: rest, ...receipt })
   const answer = said(text, body)
+  if ((page ?? 1) === 1) answer.content.push(...pictures.map(({ mimeType, base64 }) => ({ type: 'image' as const, mimeType, data: base64 })))
   const evidence = evidenceOf(result.body)
   return withAiGeneratedMeta(op, result.body, evidence === undefined ? answer : withRecords(answer, { [EVIDENCE_KEY]: evidence }))
 }
@@ -124,6 +126,11 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
 
 export function withRecords(answer: CallToolResult, records: Records): CallToolResult {
   return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
+}
+
+export function recordsIn(answer: CallToolResult): Records {
+  const records = answer._meta?.[RECORDS_META_KEY]
+  return isRecord(records) ? records : {}
 }
 
 export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const

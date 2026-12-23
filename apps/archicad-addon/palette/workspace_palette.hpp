@@ -1,0 +1,73 @@
+#pragma once
+
+#include "connector_session.hpp"
+#include "devkit.hpp"
+#include "installation.hpp"
+#include "page_watch.hpp"
+#include "pages.hpp"
+#include "platform.hpp"
+#include "project_watch.hpp"
+
+namespace workspace_panel {
+
+struct PaletteContext {
+    const Installation& installation;
+    MainThread& mainThread;
+    ConnectorSession& session;
+    Language language;
+    short menu;
+};
+
+class WorkspacePalette final : public DG::Palette, public DG::PanelObserver {
+public:
+    static GSErrCode registerWithArchicad ();
+    static void useContext (const PaletteContext& context);
+    static void open ();
+    static void toggle ();
+    static bool isOpen ();
+    static bool wasClosedByPerson ();
+    static void projectChanged (ProjectWatch::Event event);
+    static void release ();
+
+    ~WorkspacePalette () override;
+
+private:
+    enum class Stage { ShowingLoadingPage, ShowingWorkspace };
+
+    static const GS::Guid guid;
+    static GS::Ref<WorkspacePalette> instance;
+    static const PaletteContext* sharedContext;
+
+    const PaletteContext& context;
+    DG::Browser browser;
+    PageWatch page;
+    ProjectWatch project;
+    Stage stage = Stage::ShowingLoadingPage;
+    bool hiddenByArchicad = false;
+    bool closedByPerson = false;
+    std::int64_t browserOpenedAtMs = 0;
+    const std::unique_ptr<PointerShape> pointer = PointerShape::create ();
+
+    explicit WorkspacePalette (const PaletteContext& context);
+
+    static GSErrCode answerArchicad (Int32 paletteId, API_PaletteMessageID message, GS::IntPtr parameter);
+
+    void showPalette ();
+    void hidePalette ();
+    void prepareForPerson ();
+    Theme theme () const;
+
+    void watchBrowser ();
+    void giveBridgeToPage ();
+    void leaveLoadingPage ();
+    void openWorkspace ();
+    void followProject (ProjectWatch::Event event);
+    void showUnreachable ();
+    void keepPointerShape ();
+    bool openInBrowser (const std::string& path);
+
+    void PanelResized (const DG::PanelResizeEvent& event) override;
+    void PanelCloseRequested (const DG::PanelCloseRequestEvent& event, bool* accepted) override;
+};
+
+}

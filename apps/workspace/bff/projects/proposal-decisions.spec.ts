@@ -160,6 +160,7 @@ const row = (over: Partial<DecidedProposalRow> & Pick<DecidedProposalRow, 'kind'
   id: '11111111-1111-4111-8111-111111111111',
   status: 'applied',
   decidedAt: new Date('2026-09-02T09:00:00Z'),
+  takenBack: false,
   ...over,
 })
 
@@ -238,6 +239,14 @@ describe('buildProposalDecisionsBlock with server proposals', () => {
     ])
     const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
     expect(block).toContain('[accepted | files | 2026-09-02] "Rename (a.pdf → b.pdf) (partially applied)"')
+  })
+
+  it('says so when an accepted change was taken back since', async () => {
+    vi.mocked(listRecentDecidedProposals).mockResolvedValue([
+      row({ kind: 'operation', payload: { summary: 'Neuer Aufbau' }, takenBack: true }),
+    ])
+    const block = await buildProposalDecisionsBlock('proj-1', 'org-1')
+    expect(block).toContain('[accepted | action | 2026-09-02] "Neuer Aufbau (taken back since)"')
   })
 
   it('describes a profile change from the patch that was applied, not from a preview the payload also carries', async () => {

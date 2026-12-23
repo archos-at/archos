@@ -27,7 +27,7 @@ export const bimOperations = [
     summary: 'List the BIM models in scope for a project',
     description:
       'The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or ' +
-      '`office` (the office shelf’s, never the project’s building), and a short summary: storeys, totals and floor areas. ' +
+      '`office` (the office shelf’s, never the project’s building), `filed` (which version of the file this is, from when and by whom) and a short summary: storeys, totals and floor areas. ' +
       '`detail: "full"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and ' +
       '`cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and ' +
       'bim-check-change `act: confirm`.',

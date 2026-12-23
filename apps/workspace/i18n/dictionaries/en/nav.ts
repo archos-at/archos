@@ -78,6 +78,7 @@ export const nav = {
   filesPlaces: 'Document places',
   projectTeam: 'Project team',
   backTo: 'Back to {label}',
+  backToPlace: 'Back to {place}',
   returnTargets: {
     project: 'the project',
     members: 'the project team',

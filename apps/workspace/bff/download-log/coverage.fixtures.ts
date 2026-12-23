@@ -70,6 +70,9 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/bim/service.ts::uploadedModel': {
     exempt: 'server-side IFC extraction reads the upload to build the model; nothing is handed to a person.',
   },
+  'lib/cad/export-service.ts::consumeExport': {
+    exempt: 'the check reads the export its own person asked for and keeps only the findings; the file is deleted afterwards.',
+  },
   'lib/bim/service.ts::readModelSource': {
     exempt: 'reads the model’s IFC as its extraction read it, to measure the model on the server; nothing is handed to a person.',
   },

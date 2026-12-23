@@ -20,6 +20,7 @@ const SUBJECT_SHELVES = ['project', 'office_shelf', 'personal', 'session'] as co
 interface DocumentSubjectStatus {
   filename?: string
   displayName?: string | null
+  modelCopy?: { name: string } | null
   scope?: string | null
   openVersion?: { id?: string | null; state?: string | null } | null
 }
@@ -65,7 +66,7 @@ export function ComposerSubjectBar({
       .then((body: DocumentSubjectStatus | null) => {
         if (cancelled || !body) return
         const filename = body.filename?.trim() || null
-        const title = filename && documentTitle({ filename, displayName: body.displayName })
+        const title = filename && documentTitle({ ...body, filename })
         const shelf = SUBJECT_SHELVES.find((value) => value === body.scope)
         const open = body.openVersion ?? null
         const versionState = DOCUMENT_VERSION_STATES.find((value) => value === open?.state) ?? null

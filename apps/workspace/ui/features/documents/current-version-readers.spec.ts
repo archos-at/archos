@@ -8,7 +8,7 @@ import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source
 
 const CURRENT_BYTES = new Set(['documentFileUrl', 'documentViewUrl'])
 
-const IN_THE_VERSIONED_VIEW = 'inside DocumentView, which remounts on a new version of the same document (useShownVersion)'
+const IN_THE_VERSIONED_VIEW = 'inside DocumentView, which remounts on a new version of the same document (useShownVersion; a model view offers it instead)'
 
 const READERS: Record<string, string> = {
   'ui/features/documents/components/document-view/document-view.tsx': IN_THE_VERSIONED_VIEW,

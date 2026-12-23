@@ -26,6 +26,8 @@ FAILURE_SAID: dict[ActionFailure, str] = {
     "busy": "too many calls at once, so it did not run",
     "unreachable": "the workspace could not be reached",
     "unclear": "it is not known whether it ran",
+    "not_open": "the model is open nowhere, so it did not run",
+    "not_answering": "the program the model is open in did not answer",
 }
 
 
@@ -65,7 +67,9 @@ def _record(message: Any, arguments: dict[str, Any]) -> WorkspaceRecord | None:
     if at_the_door and facts.proposed is not None:
         given = arguments.get("input")
         asked = given if isinstance(given, dict) else {}
-        return WorkspaceRecord(named, "proposed", json.dumps(asked, ensure_ascii=False))
+        request = json.dumps(asked, ensure_ascii=False)
+        text = f"{facts.evidence}\nIt was asked for: {request}" if facts.evidence else request
+        return WorkspaceRecord(named, "proposed", text)
     if not facts.evidence:
         return None
     return WorkspaceRecord(_operation(message, arguments), "read", facts.evidence, _asked(message, arguments))

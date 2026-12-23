@@ -79,6 +79,19 @@ describe('liveLine', () => {
     expect(liveLine([...steps, next], tDe, '')).toBe('Liest OIB-Richtlinie 4 …')
   })
 
+  test('says what is done in the open model while the call runs, and what follows from it once the call ended', () => {
+    const inModel = (state: string, target: string, over: Record<string, unknown> = {}) => [{
+      ...storedStep({ id: 'action:1', kind: 'action', call_id: '1', round: 1, verb: 'workspace', status: state, target, ...over }),
+      isComplete: state !== 'running',
+    }]
+    expect(liveLine(inModel('running', 'cad-read'), tDe, '')).toBe('Liest das offene Modell …')
+    expect(liveLine(inModel('ok', 'cad-read'), tDe, '')).toBe('Wertet das Modell aus …')
+    expect(liveLine(inModel('ok', 'cad-read', { query: 'Zone' }), tDe, '')).toBe('Wertet aus: Räume …')
+    expect(liveLine(inModel('running', 'cad-change-preview'), tDe, '')).toBe('Probt die Änderung …')
+    expect(liveLine(inModel('ok', 'cad-change-preview'), tDe, '')).toBe('Fasst die Probe zusammen …')
+    expect(liveLine(inModel('error', 'cad-change-preview'), tDe, '')).toBe('Wertet die Ergebnisse aus …')
+  })
+
   test('the newest phraseable step wins; a technical record says nothing', () => {
     const steps = [
       status('synthesis', { key: 'status.synthesis' }),

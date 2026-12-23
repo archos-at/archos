@@ -31,6 +31,7 @@ type OptionalWireField =
   | 'lifecycle'
   | 'sourceDeletedAt'
   | 'marks'
+  | 'modelCopy'
   | 'baseKnowledgeEntryId'
   | 'mailThread'
 
@@ -68,11 +69,15 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     lifecycle: row.lifecycle ?? 'active',
     sourceDeletedAt: row.sourceDeletedAt ?? null,
     marks: row.marks ?? null,
+    modelCopy: row.modelCopy ?? null,
     baseKnowledgeEntryId: row.baseKnowledgeEntryId ?? null,
     mailThread: row.mailThread ?? null,
     retryable: row.retryable ?? true,
   }
 }
+
+/** Since when a file holds what it holds: a model that is copied by itself is as old as its last copy. */
+export const contentSince = (file: Pick<FileItem, 'createdAt' | 'modelCopy'>): string => file.modelCopy?.at ?? file.createdAt
 
 const EMPTY_ASSIGNEES: readonly FileAssignee[] = Object.freeze([])
 

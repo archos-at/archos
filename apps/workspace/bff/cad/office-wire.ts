@@ -1,0 +1,41 @@
+export interface OfficePerson {
+  id: string
+  name: string
+}
+
+export interface OfficeComputers {
+  computers: OfficeComputerView[]
+  notConnected: OfficePerson[]
+}
+
+export interface OfficeComputerView {
+  id: string
+  person: { id: string; name: string | null }
+  /** Whether it is the reader's own. */
+  mine: boolean
+  model: string | null
+  platform: string | null
+  name: string | null
+  connectedAt: string
+  lastSeenAt: string | null
+  live: boolean
+  version: string | null
+  newerVersion: string | null
+  knownNewest: boolean
+  /** The projects of the models last open on it, as far as the reader may open them. */
+  projects: { id: string; name: string }[]
+  hiddenProjects: number
+}
+
+export interface OfficeModelView {
+  id: string
+  name: string
+  project: { id: string; name: string }
+  /** When the file the copies are versions of came into the project; null without one. */
+  firstCopyAt: string | null
+  sharing: 'on' | 'paused' | 'off'
+  document: { id: string; name: string } | null
+  newest: { at: string; by: string | null } | null
+  copies: number
+  mayDelete: boolean
+}

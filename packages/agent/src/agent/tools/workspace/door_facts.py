@@ -27,6 +27,12 @@ def rate_limited(result: ToolResult) -> bool:
 
 _UNAVAILABLE_STATUSES = frozenset({403, 404})
 
+_PROGRAM_FAILURES: dict[str, ActionFailure] = {
+    "no_model": "not_open",
+    "unavailable": "not_answering",
+    "timeout": "not_answering",
+}
+
 _MISFIT_REFUSALS = frozenset(
     {
         (400, "VALIDATION_ERROR"),
@@ -44,6 +50,10 @@ def refusal_failure(result: ToolResult) -> ActionFailure | None:
     if rate_limited(result):
         return "busy"
     problem = result.problem or {}
+    details = problem.get("details")
+    reason = details.get("reason") if isinstance(details, dict) else None
+    if reason in _PROGRAM_FAILURES:
+        return _PROGRAM_FAILURES[reason]
     status = problem.get("status")
     if (status, problem.get("code")) in _MISFIT_REFUSALS:
         return "misfit"

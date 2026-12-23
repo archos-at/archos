@@ -4,6 +4,7 @@ export type InFlight =
   | { stage: 'queued' }
   | { stage: 'reading'; findable: boolean }
   | { stage: 'waiting'; waitingFor: FilesWaiting; retryAt: string }
+  | { stage: 'model-read' }
 
 export function inFlightOf(told: FilesDocument): InFlight | null {
   if (told.wanted === 'kept') return null

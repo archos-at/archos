@@ -8,6 +8,7 @@ import {
   FileWarning,
   Gauge,
   HardDrive,
+  Laptop,
   Palette,
   ScanSearch,
   ScrollText,
@@ -22,6 +23,7 @@ import { SectionNav } from '@/components/shell/section-nav'
 export const ORGANIZATION_SECTIONS = [
   { key: 'overview', href: '/app/organization', icon: Building2 },
   { key: 'access', href: '/app/organization/access', icon: Users },
+  { key: 'cad', href: '/app/organization/cad', icon: Laptop },
   { key: 'models', href: '/app/organization/models', icon: Cpu },
   { key: 'budgets', href: '/app/organization/budgets', icon: Gauge },
   { key: 'storage', href: '/app/organization/storage', icon: HardDrive },

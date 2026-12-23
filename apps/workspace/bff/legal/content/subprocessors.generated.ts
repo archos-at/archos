@@ -35,7 +35,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen",
-          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor",
+          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor; aus einem in Archicad geöffneten Modell eine Übersicht und die Angaben, die eine Frage braucht (Bauteile, Räume, Eigenschaften, Maße, bei Bedarf Bilder der Ansicht)",
           "USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -43,7 +43,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Vorgelagerte KI-Modellanbieter (via OpenRouter, z. B. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Betrieb des von Ihrer Organisation gewählten KI-Modells",
-          "Gleiche Inhalte wie OpenRouter",
+          "Gleiche Inhalte wie OpenRouter, auch die Angaben aus einem in Archicad geöffneten Modell",
           "Abhängig vom gewählten Modell (auch außerhalb EU/EWR möglich)",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Jeweils eines, je Organisation gewählt"
@@ -236,7 +236,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "AI gateway for all language-model, embedding, vision-model and transcription requests",
-          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it",
+          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it; from a model open in Archicad an overview and the details a question needs (building elements, rooms, properties, dimensions, and pictures of the view where needed)",
           "USA (gateway); upstream model provider varies — see notice below",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -244,7 +244,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "Upstream AI model providers (via OpenRouter, e.g. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral)",
           "Operating the AI model selected by your organization",
-          "Same content as OpenRouter receives",
+          "Same content as OpenRouter receives, including the details from a model open in Archicad",
           "Depends on selected model (may be outside EU/EEA)",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "One at a time, selected per organization"
@@ -416,3 +416,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ]
   }
 }
+
+/** Where the application, its databases, its files and their backups run. */
+export const HOSTED_IN: Record<'de' | 'en', string> = {"de": "Österreich (Wien)", "en": "Austria (Vienna)"}

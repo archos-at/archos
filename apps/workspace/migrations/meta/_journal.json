@@ -2542,6 +2542,69 @@
       "when": 1797576420000,
       "tag": "0362_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797576480000,
+      "tag": "0363_cad_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797576540000,
+      "tag": "0364_cad_showings",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797576600000,
+      "tag": "0365_cad_change_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797576660000,
+      "tag": "0366_cad_instance_waiting",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1797576720000,
+      "tag": "0367_open_model_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797576780000,
+      "tag": "0368_bim_newer_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797576840000,
+      "tag": "0369_cad_model_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797576900000,
+      "tag": "0370_cad_link_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797576960000,
+      "tag": "0371_cad_office_computers",
+      "breakpoints": true
     }
   ]
 }

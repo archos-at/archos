@@ -1801,7 +1801,7 @@ body {
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
   table:not([data-stack]) {
-    --hold-columns-from: first-row;
+    --column-widths: by-content;
   }
   :has(> * > table:not([data-stack])) {
     --scroll-fade-start: 0px;
@@ -1871,6 +1871,7 @@ body {
   }
 
   table[data-stack] {
+    --label: 6rem;
     display: block;
   }
   table[data-stack] > thead {
@@ -1886,19 +1887,26 @@ body {
     display: block;
   }
   table[data-stack] > tbody > tr {
-    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 0.5rem;
     padding: 0.75rem 0.875rem;
   }
   table[data-stack] > tbody > tr > td {
     display: flow-root;
-    padding: 0.125rem 0 0.125rem 6.5rem;
+    flex: 0 0 100%;
+    min-width: 0;
+    padding: 0.125rem 0 0.125rem calc(var(--label) + 0.5rem);
     text-align: left;
+    overflow-wrap: anywhere;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
     float: left;
-    width: 6rem;
-    margin-left: -6.5rem;
+    width: var(--label);
+    margin-left: calc(-1 * var(--label) - 0.5rem);
     color: var(--muted-foreground);
     font-size: 0.75rem;
     line-height: 1.25rem;
@@ -1913,21 +1921,43 @@ body {
     width: auto;
   }
   table[data-stack] > tbody > tr > :first-child {
+    flex: 0 1 auto;
+    order: -2;
     font-weight: 500;
   }
   table[data-stack] > tbody > tr > :is(:first-child, [data-cell])::before {
     display: none;
   }
   table[data-stack] > tbody > tr > [data-cell] {
-    position: absolute;
-    top: 0.25rem;
-    right: 0.25rem;
+    flex: none;
+    order: -1;
     width: auto;
     padding: 0;
   }
-  table[data-stack] > tbody > tr:has(> [data-cell] > *) > :first-child {
-    min-height: 2.25rem;
-    padding-right: 8rem;
+}
+
+/* The palette beside a drawing: a hand's width, where every column counts. One
+   that still does not fit becomes a list, so none is cut off (`useIsCut`). */
+@container answer-table (max-width: 18rem) {
+  table {
+    --when-cut: list;
+  }
+  table:not([data-stack]) > * > tr > * {
+    padding: 0.4375rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.0625rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="text"] {
+    min-width: 3.75rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="status"] {
+    min-width: 5rem;
+  }
+  table:not([data-stack]) > tbody > tr > [data-width="sentence"] {
+    min-width: 9rem;
+  }
+  table:not([data-stack]) > tbody > tr > :first-child:not([data-width="value"]) {
+    min-width: 5rem;
   }
 }
 

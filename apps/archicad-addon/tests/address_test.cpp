@@ -1,0 +1,90 @@
+#include "check.hpp"
+#include "workspace_address.hpp"
+
+using namespace workspace_panel;
+
+namespace {
+
+const std::string Origin = "https://app.example.com";
+
+void readsOrigins ()
+{
+    const char* const accepted[][2] = {
+        { "https://app.example.com", "https://app.example.com" }, { "https://app.example.com/", "https://app.example.com" },
+        { "HTTPS://App.Example.com:8443", "https://app.example.com:8443" }, { "http://localhost:3000", "http://localhost:3000" },
+        { "http://127.0.0.1:3000/", "http://127.0.0.1:3000" },
+    };
+    for (const auto& address : accepted) {
+        std::string origin;
+        CHECK (readWorkspaceOrigin (address[0], origin));
+        CHECK_EQUAL (origin, address[1]);
+    }
+    const char* const refused[] = {
+        "", "app.example.com", "//app.example.com", "http://app.example.com", "https://", "https:///x", "https://user@app.example.com",
+        "https://user:pw@app.example.com", "https://app.example.com/path", "https://app.example.com?x", "https://app.example.com#x",
+        "https://app.example.com:0", "https://app.example.com:99999", "https://app.example.com:", "https://app example.com",
+        "https://app.example.com\\x", "https://app.example.com\"--x", "https://.example.com", "https://a..b", "https://-a.com",
+        "https://app.example.com//", "file:///c:/x", "javascript:alert(1)", "https://localhost.evil@x", "http://localhost.example.com",
+    };
+    for (const char* const address : refused) {
+        std::string origin = "untouched";
+        CHECK (!readWorkspaceOrigin (address, origin));
+        CHECK_EQUAL (origin, "untouched");
+    }
+}
+
+void readsTheInstalledAddress ()
+{
+    std::string origin;
+    CHECK (readInstalledOrigin ("{\"workspaceUrl\": \"https://office.example.com\"}\r\n", origin));
+    CHECK_EQUAL (origin, "https://office.example.com");
+    CHECK (!readInstalledOrigin ("{}", origin));
+    CHECK (!readInstalledOrigin ("{\"workspaceUrl\": 3}", origin));
+    CHECK (!readInstalledOrigin ("not json", origin));
+}
+
+void opensOnlyPathsOfTheWorkspace ()
+{
+    const char* const accepted[] = {
+        "/", "/projects/7?tab=files&q=a%20b#page=3", "/a//b", "/%C3%B6sterreich", "/@office/x", "/a:b", "/projects/../login", "/x?next=https://b.example/",
+    };
+    for (const char* const path : accepted) {
+        std::string address;
+        CHECK (browserAddress (Origin, path, address));
+        CHECK_EQUAL (address, Origin + path);
+        CHECK (isUnderOrigin (Origin, address));
+    }
+    const std::string refused[] = {
+        "", "projects", "//evil.example", "///evil.example", "/\\evil.example", "\\\\evil.example", "/%5Cevil.example", "/%5cevil.example",
+        "/%2Fevil.example", "/%2f/evil.example", "%2F%2Fevil.example", "https://evil.example", "https:/evil.example", "javascript:alert(1)",
+        "file:///c:/windows", "@evil.example", ".evil.example", ":443@evil.example", ":pw@evil.example/", " /x", "/x y", "/x\ty", "/x\r\nHost: y",
+        "/%0d%0aSet-Cookie:x", "/%00", "/%1F", "/%7f", "/%", "/%4", "/%zz", "/x\"", "/x|calc", "/<x>", "/x^y", "/x`y", "/{x}",
+        std::string ("/x\0y", 4), "/\xC3\xB6", "/%FF", "/%C0%AF", "/\x7f", "/" + std::string (3000, 'a'),
+    };
+    for (const std::string& path : refused) {
+        std::string address = "untouched";
+        CHECK (!browserAddress (Origin, path, address));
+        CHECK_EQUAL (address, "untouched");
+    }
+}
+
+void comparesWholeOrigins ()
+{
+    CHECK (isUnderOrigin (Origin, Origin));
+    CHECK (isUnderOrigin (Origin, Origin + "/x"));
+    CHECK (!isUnderOrigin (Origin, Origin + ".evil.example/"));
+    CHECK (!isUnderOrigin (Origin, Origin + ":8443/"));
+    CHECK (!isUnderOrigin (Origin, Origin + "@evil.example/"));
+    CHECK (!isUnderOrigin (Origin, "https://evil.example/?" + Origin));
+}
+
+}
+
+int main ()
+{
+    readsOrigins ();
+    readsTheInstalledAddress ();
+    opensOnlyPathsOfTheWorkspace ();
+    comparesWholeOrigins ();
+    return checks::report ("address");
+}

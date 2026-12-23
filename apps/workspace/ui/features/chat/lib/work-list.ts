@@ -1,6 +1,7 @@
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { draftLinkPath } from './draft-links'
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
+import { asItTurnedOut } from './open-model-words'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
 import { mayWrite, operationWording, outcomeUnclear } from './workspace-operations'
@@ -160,7 +161,7 @@ export function workRounds(steps: readonly StoredThinkingStep[], live = false): 
       start: startOf(step),
       row: {
         id: step.id,
-        action: correcting ? { ...step.action, status: 'running', failure: undefined } : step.action,
+        action: correcting ? { ...step.action, status: 'running', failure: undefined } : asItTurnedOut(step.action),
         running: correcting || isRunning(step, step.action),
         ...(recovered.has(step.id) ? { recovered: true } : {}),
         callIds: step.callId ? [step.callId] : [],
@@ -428,8 +429,10 @@ export function recoveredFailures(steps: readonly StoredThinkingStep[]): Readonl
   const recovered = new Set<string>()
   const madeGood = new Set<string>()
   for (const { id, action } of callsOf(steps).toReversed()) {
-    const subject = callSubject(action)
-    if (action.status === 'ok' && !action.proposed) madeGood.add(subject)
+    const programAway = action.failure === 'not_open' || action.failure === 'not_answering'
+    const anyQuery = callSubject({ ...action, query: undefined, title: undefined })
+    const subject = programAway ? anyQuery : callSubject(action)
+    if (action.status === 'ok' && !action.proposed) madeGood.add(subject).add(anyQuery)
     else if (action.status === 'error' && !isMisfit(action) && !outcomeUnclear(action) && madeGood.has(subject))
       recovered.add(id)
   }

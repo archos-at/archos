@@ -73,6 +73,8 @@ function model(
     errorMessage: null,
     summary: modelSummary,
     updatedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 

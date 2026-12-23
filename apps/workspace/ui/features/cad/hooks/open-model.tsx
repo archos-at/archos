@@ -1,0 +1,66 @@
+'use client'
+
+import { createContext, useContext, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import type { CadModelView } from '@/lib/cad/wire'
+import { NO_OFFICE, type CadOffice } from '../lib/office'
+import { noticeOf, troubleOf, type Notice } from '../lib/station'
+import { useCadStation } from './use-cad-station'
+
+export interface OpenModel {
+  projectId: string | null
+  office: CadOffice
+  inside: boolean
+  stillLooking: boolean
+  /** This project's model, while it is open and answers. */
+  model: CadModelView | null
+  notice: Notice | null
+  reload: () => Promise<void>
+}
+
+const OpenModelContext = createContext<OpenModel | null>(null)
+
+/** Null where the office has no CAD connection. */
+export const useOpenModel = (): OpenModel | null => useContext(OpenModelContext)
+
+/** One look at the connection for everything on the page that speaks of the open model. */
+export function OpenModelProvider({
+  projectId,
+  office = NO_OFFICE,
+  children,
+}: {
+  projectId: string | null
+  office?: CadOffice
+  children: ReactNode
+}): JSX.Element {
+  const { station, connection, host } = useCadStation(office.name)
+  const { data, reload } = connection
+  const here =
+    station.kind === 'linked' && station.projectId === projectId
+      ? station.model
+      : host.inside && station.kind !== 'several'
+        ? null
+        : (data?.models.find((one) => projectId !== null && one.linkedProjectId === projectId) ?? null)
+  const [seen, setSeen] = useState<string | null>(null)
+  const isOpen = here !== null
+  useEffect(() => {
+    if (isOpen) setSeen(projectId)
+  }, [isOpen, projectId])
+
+  const value = useMemo<OpenModel>(
+    () => ({
+      projectId,
+      office,
+      inside: host.inside,
+      stillLooking: station.kind === 'loading' || station.kind === 'connecting',
+      model: here && data && troubleOf(data, here) === null ? here : null,
+      notice: noticeOf(station, data, {
+        projectId,
+        inside: host.inside,
+        wasOpen: seen !== null && seen === projectId,
+      }),
+      reload,
+    }),
+    [projectId, office, host.inside, here, data, station, seen, reload]
+  )
+  return <OpenModelContext.Provider value={value}>{children}</OpenModelContext.Provider>
+}

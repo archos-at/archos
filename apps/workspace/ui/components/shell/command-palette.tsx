@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, FolderKanban, Laptop, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -40,12 +40,14 @@ import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
+import { cadPagePath, useCadWayIn } from './cad-way-in'
 import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
@@ -123,6 +125,8 @@ const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
 export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
   const tNav = useTranslations(navCopy)
+  const cadWayIn = useCadWayIn()
+  const tCad = useTranslations(cadCopy)
   const tCollab = useTranslations(collaborationCopy)
   const theme = useLayoutStore((s) => s.theme)
   const setTheme = useLayoutStore((s) => s.setTheme)
@@ -192,6 +196,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
+    ...(cadWayIn ? [{ key: 'cad', label: tCad('setup.title'), icon: Laptop, run: () => router.push(cadPagePath()) }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),

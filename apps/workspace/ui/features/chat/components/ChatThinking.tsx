@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, memo, useId, useMemo, useRef, useState, useTransition } from 'react'
+import { type FC, type ReactNode, memo, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
@@ -88,6 +88,7 @@ export interface ChatThinkingProps {
   answerId?: string
   escalationReason?: string
   retrievalLedger?: RetrievalLedger
+  besideModelChange?: boolean
   answering?: boolean
   since?: ElapsedSince
   answerDurationMs?: number
@@ -99,6 +100,7 @@ const JOIN = '\u00A0· '
 const PHASE_NOTE_MIN_GAP_MS = 3000
 const ACTIVITY_MIN_HOLD_MS = 1200
 const CLOCK_FROM_SECONDS = 15
+const NARROW_PANEL_PX = 480
 
 type SettleVariant = 'panel' | 'single' | 'no-research'
 
@@ -140,6 +142,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   answerId,
   escalationReason,
   retrievalLedger,
+  besideModelChange = false,
   answering = false,
   since,
   answerDurationMs,
@@ -155,6 +158,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const [open, setOpen] = useState(defaultOpen)
   useMorph(panelRef, open, '[data-derivation-trigger]')
+  const wasThinking = useRef(isThinking)
+  useEffect(() => {
+    const settled = wasThinking.current && !isThinking
+    wasThinking.current = isThinking
+    const width = panelRef.current?.clientWidth ?? 0
+    if (settled && width > 0 && width < NARROW_PANEL_PX) setOpen(false)
+  }, [isThinking])
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
     if (next && !isThinking) startOpening(() => setOpen(next))
@@ -268,10 +278,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
-  const pill = headerWarning(status, worst, {
-    ...overview,
-    files: works.filter((work) => work.file && work.outcome === 'failed').length,
-  })
+  const filesFailed = works.filter((work) => work.file && work.outcome === 'failed').length
+  const pill = headerWarning(status, worst, { ...overview, files: filesFailed }, besideModelChange)
   const warning = pill && {
     ...pill,
     text: t(`thinking.derivationWarning.${pill.kind}`, { count: pill.count }),
@@ -340,6 +348,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !showTechnicalSteps
   ) {
     const call = overview.single
+    if (call.action.proposed) return null
     const parts = workParts(t, call.action)
     const card = sourceCards[0]
     const cited = card && isCited(card) ? citationNumbers(card) : []
@@ -398,7 +407,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             type="button"
             data-derivation-trigger
             className={cn(
-              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left transition-colors duration-snap ease-out motion-reduce:transition-none',
+              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left @max-xs:px-3 transition-colors duration-snap ease-out motion-reduce:transition-none',
               FOCUS_RING_INSET
             )}
           >
@@ -412,7 +421,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the reader's eye. The label gives way (ellipsis) instead; the
                 trigger's `sr-only` name above carries it whole. */}
             <span
-              className="relative flex min-w-0 flex-nowrap items-center gap-x-2"
+              className="relative flex min-w-0 flex-nowrap items-center gap-x-2 @max-xs:gap-x-1.5"
               aria-hidden="true"
             >
               {/* Fixed icon slot, shared by every state: without it the text
@@ -426,13 +435,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   phrases at one origin read as one word („Fertigtung"). Its box
                   opens to the new width. Keyed by the WORDS: a new count rolls
                   only the digits (`RollingCount`). */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip @max-xs:max-w-[calc(100%-1.625rem)]">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
                     data-derivation-label
                     className={cn(
-                      'block truncate text-sm font-medium',
+                      'block truncate text-sm font-medium @max-xs:text-[13px]/5',
                       shimmer
                         ? undefined
                         : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'

@@ -43,3 +43,26 @@ export function planCamera(atMetres: number): BimViewerCameraState {
 export function modelCamera(camera: BimViewerCameraState): BimViewerCameraState {
   return { view: 'iso', orthographic: false, section: camera.section }
 }
+
+export interface StoreyView {
+  storey: string | null
+  camera: BimViewerCameraState
+}
+
+export function openingPlan(levels: readonly StageLevel[], floorOf: (storey: string | null) => number | null): StoreyView | null {
+  const storey = groundLevel(levels)
+  const floor = floorOf(storey)
+  return storey === null || floor === null ? null : { storey, camera: planCamera(cutOverFloor(floor)) }
+}
+
+/** Every storey is seen whole: a cut through a height would leave out what the reader just asked for. */
+export function everyStorey(camera: BimViewerCameraState): BimViewerCameraState {
+  if (modeOf(camera) === 'plan') return { ...modelCamera(camera), section: null }
+  return camera.section && !camera.section.axis ? { ...camera, section: null } : camera
+}
+
+/** 3D from the plan a model opens on is the whole house; from a storey or a cut the reader chose it is that one. */
+export function modelBehind(plan: StoreyView, opening: StoreyView | null): StoreyView {
+  const asOpened = plan.storey === opening?.storey && plan.camera.section?.atMetres === opening?.camera.section?.atMetres
+  return asOpened ? { storey: null, camera: everyStorey(plan.camera) } : { ...plan, camera: modelCamera(plan.camera) }
+}

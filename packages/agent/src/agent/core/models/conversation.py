@@ -50,6 +50,7 @@ class ConversationState(BaseModel):
     org_instructions: str | None = None
     reference_projects: str | None = None
     workspace_block: str | None = None
+    open_model_help: str | None = None
     run_id: str | None = None
     run_message_id: str | None = None
     verified_sources: list[dict[str, Any]] | None = None

@@ -1,0 +1,228 @@
+'use client'
+
+import { useState, type JSX } from 'react'
+import Link from 'next/link'
+import { AlertTriangle, Laptop, MonitorOff } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { LoadError } from '@/components/ui/load-error'
+import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { SectionLabel } from '@/components/ui/section-label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { TimeAgo } from '@/components/ui/time-ago'
+import { useArrival } from '@/hooks/use-arrival'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadDeviceView, CadModelView } from '@/lib/cad/wire'
+import { formatCalendarDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { useCadClient } from '../hooks/client-context'
+import { useComputerSaid } from '../hooks/use-computer-said'
+import { useCadHost } from '../hooks/use-cad-host'
+import { useCadConnection } from '../hooks/use-cad-station'
+import { problemOf, type CadProblem } from '../lib/client'
+import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_COMPUTERS_PATH } from '../lib/office'
+import { EndConnectionDialog, type Leaving } from './end-connection'
+import { LinkedModelRow } from './linked-model-row'
+import { HostPairing } from './pairing'
+
+/** The machines whose CAD program may answer for this person: connect one, cut one off. */
+export function CadConnectionCard({ managesOffice = false }: { managesOffice?: boolean }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const client = useCadClient()
+  const host = useCadHost()
+  const { data, problem, reload } = useCadConnection()
+  const said = useComputerSaid()
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
+  const [refusal, setRefusal] = useState<CadProblem | null>(null)
+  const devices = data?.devices ?? []
+  const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
+  const offersHost = host.inside && host.status?.state === 'not-connected'
+
+  const disconnect = async (deviceId: string): Promise<void> => {
+    await client.removeDevice(deviceId)
+    await reload()
+  }
+
+  const unlink = async (model: CadModelView): Promise<void> => {
+    if (!model.linkedProjectId) return
+    setRefusal(null)
+    try {
+      await client.unlink(model.linkedProjectId, model.projectKey)
+      await reload()
+    } catch (error) {
+      setRefusal(problemOf(error))
+    }
+  }
+
+  return (
+    <Card ref={useArrival('cad-connection')} id="cad-connection" data-testid="cad-connection" className="scroll-mt-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Laptop className="text-muted-foreground size-4" aria-hidden />
+          {t('setup.title')}
+        </CardTitle>
+        <CardDescription>
+          {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}
+          {managesOffice && (
+            <>
+              {' '}
+              <Link href={OFFICE_COMPUTERS_PATH} className="text-foreground underline underline-offset-4">
+                {t('connect.allOfOffice')}
+              </Link>
+            </>
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        {(devices.length > 0 || data === null || refusal !== null) && (
+        <section className="flex flex-col gap-2">
+          <SectionLabel as="h3">{t('connect.devices')}</SectionLabel>
+          {refusal && (
+            <p role="alert" className="text-destructive text-sm">
+              {t(`problems.${refusal}`)}
+            </p>
+          )}
+          {data === null && problem ? (
+            <LoadError
+              title={t('station.failedTitle')}
+              description={t(`problems.${problem}`)}
+              onRetry={reload}
+            />
+          ) : data === null ? (
+            <Skeleton className="h-14 w-full" />
+          ) : (
+            <ul className="flex flex-col">
+              {devices.map((device) => (
+                <DeviceRow
+                  key={device.id}
+                  device={device}
+                  onDisconnect={() => setLeaving({ id: device.id, computer: said(device).title, person: null })}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+        )}
+        {linked.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <SectionLabel as="h3">{t('connect.models')}</SectionLabel>
+            <ul className="flex flex-col">
+              {linked.map((model) => (
+                <LinkedModelRow
+                  key={model.projectKey}
+                  model={model}
+                  sharesModels={data?.sharesModels ?? false}
+                  onChanged={reload}
+                  onUnlink={() => unlink(model)}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        {devices.length > 0 && <OnThisComputer systems={new Set(devices.map((device) => device.platform))} />}
+        {(offersHost || (data !== null && !(host.inside && devices.length > 0))) && (
+        <section className="flex flex-col gap-3">
+          {offersHost ? (
+            <HostPairing />
+          ) : (
+            <Button
+              asChild
+              variant={devices.length === 0 ? 'default' : 'secondary'}
+              className="self-start"
+              data-attr="cad-setup-open"
+            >
+              <Link href={devices.length === 0 ? DOORWAY_PATH : INSTALLATION_PATH}>
+                {t(devices.length === 0 ? 'setup.setUp' : 'connect.another')}
+              </Link>
+            </Button>
+          )}
+        </section>
+        )}
+      </CardContent>
+      <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
+    </Card>
+  )
+}
+
+/** What a person asks once it runs: what happens to the model, what was installed, and how it goes away again. */
+function OnThisComputer({ systems }: { systems: ReadonlySet<string | null> }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const facts = [
+    { key: 'model', text: t('connect.about.model.text') },
+    { key: 'installed', text: t('connect.about.installed.text') },
+    { key: 'removal', text: [systems.has('windows') && t('connect.about.removal.windows'), systems.has('macos') && t('connect.about.removal.macos'), t('connect.about.removal.text')].filter(Boolean).join(' ') },
+  ] as const
+  return (
+    <section className="flex flex-col gap-2" data-testid="cad-about">
+      <SectionLabel as="h3">{t('connect.about.title')}</SectionLabel>
+      <dl className="flex flex-col gap-3 text-sm">
+        {facts.map(({ key, text }) => (
+          <div key={key} className="flex flex-col gap-0.5 sm:flex-row sm:gap-6">
+            <dt className="font-medium sm:w-24 sm:shrink-0">{t(`connect.about.${key}.label`)}</dt>
+            <dd className="text-muted-foreground text-pretty">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function DeviceRow({
+  device,
+  onDisconnect,
+}: {
+  device: CadDeviceView
+  onDisconnect: () => void
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { title, beside } = useComputerSaid()(device)
+  const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
+  return (
+    <li className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')} data-state={state}>
+      <div className="min-w-48 flex-1">
+        <p className="text-name [overflow-wrap:anywhere]">{title}</p>
+        {beside && <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{beside}</p>}
+        <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5">
+          {state === 'live' && (
+            <span className="text-success flex items-center gap-1.5 font-medium">
+              <span className="size-1.5 rounded-full bg-current" aria-hidden />
+              {t('connect.stateLive')}
+            </span>
+          )}
+          {state === 'trouble' && (
+            <span className="text-foreground flex items-center gap-1 font-medium">
+              <AlertTriangle className="text-warning size-3.5" aria-hidden />
+              {t('connect.stateTrouble')}
+            </span>
+          )}
+          {state === 'away' && (
+            <span className="flex items-center gap-1.5">
+              <MonitorOff className="size-3.5" aria-hidden />
+              {t('connect.stateAway')}
+            </span>
+          )}
+        </p>
+        <p className="text-meta text-muted-foreground">
+          {state === 'away' && device.lastSeenAt ? (
+            <>
+              {t('station.lastSeen')} <TimeAgo date={device.lastSeenAt} locale={locale} />
+            </>
+          ) : (
+            t('connect.connectedSince', { date: formatCalendarDate(device.connectedAt, locale) })
+          )}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onDisconnect}
+        data-attr="cad-machine-disconnect"
+      >
+        {t('ending.action')}
+      </Button>
+    </li>
+  )
+}

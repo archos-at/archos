@@ -302,7 +302,7 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
-    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link, model-cube-turn]
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link, model-cube-turn, model-version-open]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen
@@ -330,6 +330,11 @@ features:
     uses:
       - event: bim_query_executed
     agent_tools: [bim_model_query, ifc_measure, ops__bim_model_query, ifc_query]
+  - id: model.cad
+    capability: The building model
+    label: Modell in Archicad
+    visits: ['/app/cad']
+    clicks: [cad-change-details, cad-change-look-up, cad-change-propose-again, cad-change-row-show, cad-change-rows-toggle, cad-code-connect, cad-code-create, cad-code-toggle, cad-devices-open, cad-highlight-clear, cad-installation-open, cad-installer-again, cad-installer-download, cad-installer-download-other, cad-last-chat, cad-machine-connect, cad-machine-disconnect, cad-model-copying, cad-model-link, cad-model-pick, cad-model-share, cad-model-share-decline, cad-model-starter-ask, cad-model-unlink, cad-notice-go, cad-notice-link, cad-offer-dismiss, cad-offer-open, cad-office-switch, cad-other-project, cad-project-create, cad-projects-open, cad-rollout-copy, cad-rollout-file, cad-rollout-open, cad-same-model-back, cad-same-model-choice, cad-setup-again, cad-setup-leave, cad-setup-open, cad-setup-project, cad-sign-in, cad-without-model, user-menu-cad]
 
   - id: knowledge.office_norms
     capability: Knowledge and law
@@ -435,6 +440,7 @@ features:
       - /app/organization
       - /app/organization/access
       - /app/organization/budgets
+      - /app/organization/cad
       - /app/organization/compliance
       - /app/organization/download-log
       - /app/organization/enterprise
@@ -442,7 +448,7 @@ features:
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
-    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
+    clicks: [access-to-computers, office-computer-end, office-computers-own, office-copies-delete, office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
 
   - id: office.appearance
     capability: The office

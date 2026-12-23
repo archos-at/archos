@@ -3,6 +3,8 @@
 import type { ComponentType, JSX } from 'react'
 import { CALIBRATION_SET_OPERATION } from '@/lib/drawing-calibrations/operation'
 import { isDrawnDesign } from '@/features/design-systems'
+import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/shared/cards/model-change'
+import { CadChangeReceipt, CadPublishReceipt } from './CadProposalReceipts'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
 import { OperationReceipt } from './ProposalReceipts'
@@ -16,6 +18,8 @@ export interface OperationReceiptProps {
 
 /** Proposals drawn as what they do; each is decided on its own press, never in „Alle übernehmen“. */
 const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>>> = {
+  [CAD_CHANGE_APPLY]: CadChangeReceipt,
+  [CAD_PUBLISH]: CadPublishReceipt,
   [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
 }
 

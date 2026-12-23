@@ -104,7 +104,7 @@ export const ERROR_REGISTRY: Record<ErrorCode, ErrorMeta> = {
     title: 'Model not available under zero data retention',
     titleKey: 'errorRegistry.zdrRefused.title',
     defaultMessage:
-      "Your organization's zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Models.",
+      "Your organization's zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Artificial intelligence.",
     messageKey: 'errorRegistry.zdrRefused.message',
     retryable: false,
   },

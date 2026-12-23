@@ -38,6 +38,7 @@ from ..measuring_rows import dxf_row
 from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
 from ..measuring_rows import search_row
+from . import open_model_rows
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
@@ -54,6 +55,12 @@ hold_for_steer(memory_notes.MEMORY_NOTE, TASK_DELEGATE_OPERATION)
 TASK_GOAL_MAX_CHARS = 500
 
 _PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
+
+_PROPOSED_ON_CARD = (
+    " The person already sees this proposal as a card and decides there. Do not prepare or check it again: "
+    "if nothing else was asked, finish now with one sentence that says what was left out and why, or what there is to "
+    "decide; with neither, only that it is ready. No count in it: the numbers stand on the card."
+)
 
 
 class PresenterRefusal(Exception):
@@ -89,7 +96,7 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     outcome.update({"proposed": proposal.operation, "card": shown})
     if proposal.proposal_id not in text:
         text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
-    return text if shown else text + _PROPOSED_WITHOUT_CARD
+    return text + (_PROPOSED_ON_CARD if shown else _PROPOSED_WITHOUT_CARD)
 
 
 def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
@@ -100,9 +107,13 @@ def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[st
         record_lane_hit(route_of(operation, arguments.get("input")), shelf=WORKSPACE_SHELF)
 
 
-def _count_read(result: ToolResult, outcome: dict[str, Any]) -> None:
+def _count_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
     structured = result.structured
     if "proposed" in outcome or result.is_error or not isinstance(structured, dict) or structured.get("nextCursor"):
+        return
+    items = open_model_rows.counted(route_of(str(arguments.get("name") or ""), arguments.get("input")), structured)
+    if items is not None:
+        outcome[door_records.COUNTS_KEY] = {"items": items}
         return
     lists = [value for value in structured.values() if isinstance(value, list)]
     if len(lists) == 1 and all(may_name(collection) for collection in noted_facts().collections):
@@ -144,7 +155,7 @@ def _presenting(show_card: ShowCard) -> Present:
         _record_read(result, arguments, outcome)
         if not result.is_error:
             door_records.replay_evidence(result.records)
-        _count_read(result, outcome)
+        _count_read(result, arguments, outcome)
         handed = await _hand_over_read(result, arguments, outcome)
         return f"{text}\n\n{handed}" if handed else text
 

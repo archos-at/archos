@@ -22,7 +22,8 @@ export interface BimElementDetail {
 
 export function useBimElementDetail(
   modelId: string | null,
-  globalId: string | null
+  globalId: string | null,
+  readAt: string | null = null
 ): AsyncState<BimElementDetail> {
   const [state, setState] = useState<AsyncState<BimElementDetail>>(IDLE)
 
@@ -32,7 +33,9 @@ export function useBimElementDetail(
       return
     }
     let cancelled = false
-    setState({ data: null, isLoading: true, error: null })
+    setState((before) =>
+      before.data?.globalId === globalId ? before : { data: null, isLoading: true, error: null }
+    )
     getJson<{ element: BimElementDetail | null }>(`/api/bim/models/${modelId}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -47,7 +50,7 @@ export function useBimElementDetail(
     return () => {
       cancelled = true
     }
-  }, [modelId, globalId])
+  }, [modelId, globalId, readAt])
 
   return state
 }

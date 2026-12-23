@@ -1,0 +1,377 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeCadClient, PROJECT_ID, SCENES, sceneNamed, type CadScene, type SceneName } from '@/app/dev/_fixtures/cad'
+import { useSceneHost } from '@/app/dev/_fixtures/cad-host'
+import { device } from '@/app/dev/_fixtures/cad-model'
+import { I18nProvider } from '@/i18n'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
+import { CadOfferProvider, useOfferStore } from '../hooks/cad-offer'
+import { CadClientProvider } from '../hooks/client-context'
+import type { CadClient } from '../lib/client'
+import { CadOffer } from './cad-offer'
+import { CadConnectionCard } from './connection-card'
+import { BRIDGE_PATIENCE_MS, CadDoorway, CadSwitchedOff } from './doorway'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('@workos-inc/authkit-nextjs/components', () => ({
+  useAuth: () => ({ switchToOrganization: vi.fn(), user: null, loading: false }),
+  useAccessToken: () => ({}),
+}))
+
+const at = (platform: string, touchPoints = 0): void => {
+  Object.defineProperty(window.navigator, 'platform', { value: platform, configurable: true })
+  Object.defineProperty(window.navigator, 'maxTouchPoints', { value: touchPoints, configurable: true })
+}
+
+function Placed({ scene, children }: { scene: CadScene; children: ReactNode }) {
+  return useSceneHost(scene) ? <>{children}</> : null
+}
+
+const draw = (scene: CadScene, children: ReactNode, client: CadClient = fakeCadClient(scene)) =>
+  render(
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CadClientProvider value={client}>
+          <Placed scene={scene}>{children}</Placed>
+        </CadClientProvider>
+      </I18nProvider>
+    </AppConfigProvider>
+  )
+
+const ROLLOUT = 'Für das ganze Büro einrichten'
+const onProject = vi.fn()
+const page = (name: SceneName, client?: CadClient) => {
+  const scene = sceneNamed(name)
+  return draw(
+    scene,
+    scene.switchedOff ? (
+      <CadSwitchedOff />
+    ) : (
+      <CadDoorway onProject={onProject} office={scene.office} relink={scene.relink} install={scene.install} />
+    ),
+    client
+  )
+}
+const state = (name: string) => waitFor(() => expect(screen.getByTestId('cad-setup').dataset.state).toBe(name))
+const download = () => screen.findByRole('link', { name: /^Für (Windows|Mac) laden$/ })
+const noDownload = () => expect(screen.queryByRole('link', { name: /^Für (Windows|Mac) laden$/ })).toBeNull()
+
+beforeEach(() => {
+  at('Win32')
+  onProject.mockClear()
+  useOfferStore.setState({ ended: false })
+})
+afterEach(() => {
+  cleanup()
+  delete window.CadHost
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('the page that leads into the CAD program', () => {
+  it.each([
+    ['Win32', '/api/cad/installer/windows', 'Zuerst „Weitere Informationen“, dann „Trotzdem ausführen“'],
+    ['MacIntel', '/api/cad/installer/macos', 'Zuerst „Fertig“, dann „Dennoch öffnen“'],
+  ])('shows the picture, the file for %s, three steps and what the system will ask', async (platform, address, warning) => {
+    at(platform)
+    page('browser-new')
+    expect((await download()).getAttribute('href')).toBe(address)
+    expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
+    expect(within(screen.getByTestId('cad-installer')).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(screen.getByTestId('cad-installer-warning')).getByRole('img', { name: warning })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.')
+    expect(screen.queryByText(/6 Wände ändern/)).toBeNull()
+  })
+
+  it('says before the installation that a linked model is copied into its project, where the office does that', async () => {
+    page('browser-new')
+    await download()
+    expect(screen.getByTestId('cad-setup-copies')).toBeTruthy()
+    cleanup()
+    const { connection } = SCENES['browser-new']
+    draw({ connection: { ...connection, sharesModels: false } }, <CadDoorway onProject={onProject} />)
+    await download()
+    expect(screen.queryByTestId('cad-setup-copies')).toBeNull()
+  })
+
+  it('says what happens while Archicad is open, and who helps with the rights', async () => {
+    page('browser-admin')
+    await download()
+    expect(screen.getByText('Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.')).toBeTruthy()
+    fireEvent.click(await download())
+    expect(screen.getByText(/Verlangt es ein Kennwort, das Sie nicht haben, hilft Ihre IT/)).toBeTruthy()
+  })
+
+  it('tells the first step in the order in which it happens: the blue window, “Installieren”, then the question of the system', async () => {
+    page('browser-new')
+    fireEvent.click(await download())
+    const [first] = within(screen.getByTestId('cad-installer')).getAllByRole('listitem')
+    expect(first.textContent).toMatch(/Jetzt diese Datei öffnen.*blaues Fenster.*Trotzdem ausführen.*Danach „Installieren“ wählen.*Änderungen vornehmen darf: „Ja“/)
+  })
+
+  it.each(['browser-new', 'browser-admin'] satisfies SceneName[])('leads to the switch of the own models, and says who is asked: %s', async (name) => {
+    page(name)
+    await download()
+    expect(within(screen.getByTestId('cad-setup-copies')).getByRole('link', { name: 'in Ihrem Profil' }).getAttribute('href')).toBe('/app/profile#cad-connection')
+    const providers = screen.getByTestId('cad-setup-providers')
+    expect(providers.textContent).toContain('auch außerhalb der EU')
+    expect(within(providers).getByRole('link', { name: 'Alle Dienstleister' }).getAttribute('href')).toBe('/legal/subprocessors')
+  })
+
+  it('answers the press: where the file is, what it looks like, and that the first step is now', async () => {
+    page('browser-new')
+    const link = await download()
+    expect(screen.queryByTestId('cad-file-taken')).toBeNull()
+    fireEvent.click(link)
+    expect(screen.getByText('Die Datei kommt in Ihre Downloads.')).toBeTruthy()
+    expect(screen.getByTestId('cad-file-taken').textContent).toBe('workspace-panel-setup-1.0.0.exe')
+    const [first] = within(screen.getByTestId('cad-installer')).getAllByRole('listitem')
+    expect(first.getAttribute('aria-current')).toBe('step')
+    expect(first.textContent).toContain('Jetzt diese Datei öffnen')
+    noDownload()
+    expect(screen.getByRole('link', { name: /Noch einmal laden/ }).getAttribute('href')).toBe('/api/cad/installer/windows')
+    expect(screen.getByText(/geht es hier weiter/)).toBeTruthy()
+  })
+
+  it('remembers that the file was taken when the page looks for the connection again', async () => {
+    const { connection } = SCENES['browser-new']
+    const look = vi.fn(() => Promise.resolve(structuredClone(connection)))
+    page('browser-new', { ...fakeCadClient(SCENES['browser-new']), live: true, connection: look })
+    fireEvent.click(await download())
+    const looked = look.mock.calls.length
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+    expect(look.mock.calls.length).toBeGreaterThan(looked)
+    expect(screen.getByTestId('cad-file-taken')).toBeTruthy()
+    noDownload()
+  })
+
+  it('lets a person choose where the browser does not say which computer it is', async () => {
+    at('Linux x86_64')
+    page('browser-new')
+    expect(await screen.findByText('Auf welchem Rechner läuft Ihr Archicad?')).toBeTruthy()
+    expect(within(screen.getByTestId('cad-installer')).getAllByRole('listitem')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('link', { name: 'Für Mac laden' }))
+    expect(screen.getByTestId('cad-file-taken').textContent).toMatch(/\.pkg$/)
+    expect(screen.getByText(/Dennoch öffnen/)).toBeTruthy()
+  })
+
+  it('says when a code is needed and what to do with it, before it makes one', async () => {
+    page('browser-new')
+    fireEvent.click(await screen.findByRole('button', { name: 'Archicad fragt nach einem Code' }))
+    expect(await screen.findByText(/^Nur nötig, wenn .* dort einfügen\.$/)).toBeTruthy()
+  })
+
+  it('keeps quiet about a warning a signed file does not raise', async () => {
+    const signed = SCENES['browser-new'].connection
+    draw(
+      { connection: { ...signed, installers: signed.installers.map((one) => ({ ...one, signed: true })) } },
+      <CadDoorway onProject={onProject} />
+    )
+    await download()
+    expect(screen.queryByTestId('cad-installer-warning')).toBeNull()
+  })
+
+  it('goes from waiting to connected by itself, and leaves going on to the person', async () => {
+    let connected = false
+    const now = () => sceneNamed(connected ? 'browser-linked' : 'browser-new').connection
+    const client = fakeCadClient(SCENES['browser-new'])
+    page('browser-new', { ...client, live: true, connection: () => Promise.resolve(now() as Exclude<CadScene['connection'], string>) })
+    await state('file')
+    connected = true
+    act(() => void window.dispatchEvent(new Event('online')))
+    await state('linked')
+    expect(screen.getByRole('status').textContent).toContain('Archicad ist verbunden')
+    noDownload()
+    expect(onProject).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter zum Projekt' }))
+    expect(onProject).toHaveBeenCalledWith(PROJECT_ID)
+  })
+
+  it('puts the file in front for a connected person who came for it', async () => {
+    page('browser-install')
+    expect(await download()).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Weiter zum Projekt' })).toBeTruthy()
+  })
+
+  it('asks for the project of a model without one, and goes there', async () => {
+    page('browser-unlinked')
+    fireEvent.click(await screen.findByRole('button', { name: /Volksschule Hietzing/ }))
+    await waitFor(() => expect(onProject).toHaveBeenCalledWith('project-1'))
+  })
+
+  it('goes to the project of the model the person points at', async () => {
+    page('browser-several')
+    fireEvent.click(await screen.findByRole('button', { name: /Volksschule Hietzing/ }))
+    await waitFor(() => expect(onProject).toHaveBeenCalledWith('project-1'))
+  })
+
+  it.each([
+    ['browser-no-model', 'no-model', 'Öffnen Sie in Archicad ein Projekt.'],
+    ['away', 'away', /^Archicad ist eingerichtetStarten Sie Archicad auf/],
+  ] satisfies [SceneName, string, string | RegExp][])('tells a person who is set up the one thing missing: %s', async (name, kind, words) => {
+    page(name)
+    await state(kind)
+    expect(screen.getByRole('status').textContent).toMatch(words)
+    noDownload()
+    expect(screen.getByRole('link', { name: 'Verbundene Rechner' }).getAttribute('href')).toBe('/app/profile#cad-connection')
+  })
+
+  it('sends a person at a tablet to the right computer, with the address to take along', async () => {
+    at('MacIntel', 5)
+    page('browser-new')
+    expect(await screen.findByText(/an dem Sie mit Archicad arbeiten/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /\/app\/cad/ })).toBeTruthy()
+    noDownload()
+  })
+
+  it('lets a person at a phone send themselves the link, and does not ask them to wait there', async () => {
+    at('iPhone', 5)
+    page('browser-new')
+    const send = await screen.findByRole('link', { name: 'Link an mich schicken' })
+    expect(decodeURIComponent(send.getAttribute('href') ?? '')).toContain(`${window.location.origin}/app/cad`)
+    expect(screen.queryByText(/geht es hier weiter/)).toBeNull()
+    cleanup()
+    const share = vi.fn(() => Promise.resolve())
+    Object.defineProperty(window.navigator, 'share', { value: share, configurable: true })
+    page('browser-new')
+    fireEvent.click(await screen.findByRole('button', { name: 'Link an mich schicken' }))
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: `${window.location.origin}/app/cad` }))
+    Reflect.deleteProperty(window.navigator, 'share')
+  })
+
+  it('says so where there is no file for this system, and still hands out the other', async () => {
+    at('MacIntel')
+    page('browser-windows-only')
+    expect(await screen.findByText(/^Für den Mac gibt es .* noch nicht\.$/)).toBeTruthy()
+    expect(screen.queryByText(/geht es hier weiter/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Windows' }).getAttribute('href')).toBe('/api/cad/installer/windows')
+    fireEvent.click(screen.getByRole('link', { name: 'Windows' }))
+    expect(screen.getByText(/Öffnen Sie sie auf dem anderen Rechner/)).toBeTruthy()
+  })
+
+  it('has no dead button where the operator gave no file, and keeps the code within reach', async () => {
+    page('browser-no-file')
+    expect(await screen.findByText(/noch keine Installationsdatei/)).toBeTruthy()
+    noDownload()
+    fireEvent.click(screen.getByRole('button', { name: 'Archicad fragt nach einem Code' }))
+    expect(await screen.findByRole('button', { name: 'Code erstellen' })).toBeTruthy()
+  })
+
+  it('is a page with a way back where the office does not have the program', async () => {
+    page('browser-switched-off')
+    await state('switched-off')
+    expect(screen.getAllByRole('link', { name: /^Zurück zu/ }).length).toBeGreaterThan(0)
+    noDownload()
+  })
+
+  it('keeps its picture while it loads and when the line is down', async () => {
+    page('browser-loading')
+    expect(await screen.findByTestId('cad-setup-loading')).toBeTruthy()
+    cleanup()
+    page('browser-unreachable')
+    await state('unreachable')
+    expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
+  })
+
+  it('leads the person who manages the office to the instructions for its IT, and nobody else', async () => {
+    page('browser-new')
+    await download()
+    expect(screen.queryByRole('link', { name: ROLLOUT })).toBeNull()
+    cleanup()
+    page('browser-admin')
+    expect((await screen.findByRole('link', { name: ROLLOUT })).getAttribute('href')).toBe('/app/organization/cad#cad-rollout')
+  })
+
+  it('waits for the bridge when the program opened it, instead of offering the file inside the program', async () => {
+    vi.useFakeTimers()
+    draw(SCENES['browser-new'], <CadDoorway onProject={onProject} fromProgram />)
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.queryByTestId('cad-setup-page')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(BRIDGE_PATIENCE_MS))
+    expect(screen.getByTestId('cad-setup-page')).toBeTruthy()
+  })
+})
+
+describe('the offer to set the program up', () => {
+  const offer = (offered = true, scene: CadScene = SCENES['browser-new']) =>
+    draw(
+      scene,
+      <CadOfferProvider offered={offered}>
+        <CadOffer place="files" />
+        <CadOffer place="viewer" />
+      </CadOfferProvider>
+    )
+  const shown = () => screen.queryAllByTestId('cad-offer')
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+
+  it('leads to the page', async () => {
+    offer()
+    const links = await screen.findAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/app/cad', '/app/cad'])
+  })
+
+  it('is gone everywhere after one no, says there where to find it later, and the server keeps it', async () => {
+    offer()
+    const [dismiss] = await screen.findAllByRole('button', { name: 'Nicht mehr anzeigen' })
+    const sent = vi.fn((..._: Parameters<typeof fetch>) => Promise.resolve(Response.json({ prefs: {} })))
+    window.fetch = sent as unknown as typeof fetch
+    fireEvent.click(dismiss)
+    expect(shown()).toHaveLength(0)
+    expect(screen.getByTestId('cad-offer-later').textContent).toMatch(/im Menü bei Ihrem Namen/)
+    expect(sent.mock.calls[0][0]).toBe('/api/user/preferences')
+    expect(JSON.parse(String(sent.mock.calls[0][1]?.body))).toEqual({ prefs: { cadOfferEndedAt: expect.any(String) } })
+  })
+
+  it('is gone once a computer is connected', async () => {
+    draw(
+      SCENES['browser-linked'],
+      <CadOfferProvider offered>
+        <CadOffer place="chat" />
+        <CadConnectionCard />
+      </CadOfferProvider>
+    )
+    await screen.findByText('Jetzt verbunden')
+    expect(shown()).toHaveLength(0)
+  })
+
+  it.each([
+    ['nobody is to be asked', () => offer(false)],
+    ['the page is inside the program', () => offer(true, SCENES.linked)],
+    ['the person holds a phone', () => (at('iPhone', 5), offer())],
+  ])('is not there when %s', async (_, show) => {
+    show()
+    await settle()
+    expect(shown()).toHaveLength(0)
+  })
+})
+
+describe('the connection in the profile', () => {
+  const card = (devices: ReturnType<typeof device>[]) =>
+    draw({ connection: { sharesModels: true, installers: [], devices, models: [] } }, <CadConnectionCard />)
+
+  it('leads a person without a computer to the page', async () => {
+    card([])
+    expect((await screen.findByRole('link', { name: 'Archicad einrichten' })).getAttribute('href')).toBe('/app/cad')
+  })
+
+  it('keeps the computers, and leads to the file for a further one', async () => {
+    card([device()])
+    expect(await screen.findByRole('button', { name: 'Verbindung beenden' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Weiteren Rechner verbinden' }).getAttribute('href')).toBe('/app/cad?install=1')
+  })
+
+  it('ends the connection of a computer on the second press, and shows it gone', async () => {
+    const devices = [device()]
+    const scene = { connection: { sharesModels: true, installers: [], devices, models: [] } }
+    const connection = () => Promise.resolve({ ...scene.connection, devices: [...devices] })
+    const removeDevice = vi.fn(async () => void devices.pop())
+    draw(scene, <CadConnectionCard />, { ...fakeCadClient(scene), connection, removeDevice })
+    fireEvent.click(await screen.findByRole('button', { name: 'Verbindung beenden' }))
+    expect(removeDevice).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByTestId('cad-machine-disconnect-confirm'))
+    await waitFor(() => expect(removeDevice).toHaveBeenCalledExactlyOnceWith(device().id))
+    expect(await screen.findByRole('link', { name: 'Archicad einrichten' })).toBeTruthy()
+  })
+})

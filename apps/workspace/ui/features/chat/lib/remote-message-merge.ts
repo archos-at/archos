@@ -1,3 +1,4 @@
+import { promptAnsweredBy } from '@/lib/turns/reply-turn'
 import type { ChatMessage } from '../types'
 import { isUnsavedMessage } from './unsaved-chats'
 
@@ -56,11 +57,15 @@ const withServerFacts = (local: ChatMessage, remote: ChatMessage): ChatMessage =
   return Object.keys(patch).length === 0 ? local : { ...local, ...patch }
 }
 
-export const askedBeforeTurn = (remote: ChatMessage[], local: ChatMessage[], turnId: string): ChatMessage[] => {
-  const question = local.find((message) => message.id === turnId)
+export const askedBeforeTurn = (
+  remote: ChatMessage[],
+  local: ChatMessage[],
+  { conversationId, turnId }: { conversationId: string; turnId: string }
+): ChatMessage[] => {
+  const question = local.find((message) => message.id === turnId) ?? promptAnsweredBy(local, conversationId, turnId)
   if (!question) return remote
   const asked = messageTime(question)
-  return remote.filter((message) => message.id !== turnId && messageTime(message) < asked)
+  return remote.filter((message) => message.id !== question.id && messageTime(message) < asked)
 }
 
 export const mergeRemoteMessages = (

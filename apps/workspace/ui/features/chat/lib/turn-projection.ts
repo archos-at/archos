@@ -1,6 +1,7 @@
 import { sanitizeQuestions } from '@/lib/conversations/message-prompt'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
+import { questionOfTurn, withTurnSteps } from '@/lib/turns/reply-turn'
 import type { StageId, TurnView } from '@/lib/turns/turn-fold'
 import type { ChatMessage } from '../types'
 import { citationsFromWireList } from './wire-citation'
@@ -205,13 +206,15 @@ export const projectTurn = (
   const edit = (): ChatMessage[] => (next === messages ? (next = [...messages]) : next)
   const projection: TurnProjection = { messages, stageWrites: [] }
 
-  const question = messages.findIndex((message) => message.id === view.turnId)
+  const asked = questionOfTurn(messages, view.conversationId, view.turnId)
+  const question = asked ? messages.indexOf(asked) : -1
   const stepsMoved = view.steps !== previous?.steps || view.stepOrder !== previous?.stepOrder
-  if (question >= 0 && view.stepOrder.length > 0 && stepsMoved) {
-    const steps = view.stepOrder.map((id) => view.steps[id]!)
-    const held = messages[question]!.thinkingSteps
+  if (asked && view.stepOrder.length > 0 && stepsMoved) {
+    const held = asked.thinkingSteps
+    const own = view.stepOrder.map((id) => view.steps[id]!)
+    const steps = withTurnSteps(held, own, { turnId: view.turnId, questionId: asked.id })
     const same = held?.length === steps.length && steps.every((step, index) => held[index] === step)
-    if (!same) edit()[question] = { ...messages[question]!, thinkingSteps: steps }
+    if (!same) edit()[question] = { ...asked, thinkingSteps: steps }
   }
 
   const answerAt = view.messageId ? next.findIndex((message) => message.id === view.messageId) : -1
@@ -220,8 +223,7 @@ export const projectTurn = (
   if (run) {
     const runAt = next.findIndex((message) => message.id === run.run_message_id)
     if (runAt < 0) {
-      const asked = question >= 0 ? next[question]!.content : undefined
-      const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked)
+      const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked?.content)
       if (answerAt >= 0) edit()[answerAt] = provisional
       else edit().push(provisional)
     } else if (answerAt >= 0) edit().splice(answerAt, 1)
@@ -243,8 +245,8 @@ export const projectTurn = (
   }
 
   if (!openQuestion && view.interaction && view.interaction !== previous?.interaction) {
-    const asked = next.some((message) => message.messageType === 'prompt' && message.promptId === view.interaction?.interaction_id)
-    const prompt = asked ? undefined : promptOf(view)
+    const onScreen = next.some((message) => message.messageType === 'prompt' && message.promptId === view.interaction?.interaction_id)
+    const prompt = onScreen ? undefined : promptOf(view)
     if (prompt) {
       edit().push(prompt)
       projection.prompt = prompt

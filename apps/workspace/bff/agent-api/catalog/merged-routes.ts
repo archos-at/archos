@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { MODEL_ROUTES } from './model-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
 
@@ -189,14 +190,7 @@ export const MERGED_ROUTES = {
     'meeting-record': 'review-meeting-record',
     'minutes-save': 'review-minutes-save',
   },
-  'bim-check-get': {
-    list: 'bim-check-list',
-    export: 'bim-checks-export',
-  },
-  'bim-check-change': {
-    confirm: 'bim-check-confirm',
-    withdraw: 'bim-check-withdraw',
-  },
+  ...MODEL_ROUTES,
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',
@@ -476,6 +470,8 @@ export const MERGED_ROUTES = {
     'download-log': 'organization-download-log-list',
     conventions: 'office-conventions-list',
     holds: 'hold-list',
+    computers: 'organization-computers-get',
+    'model-copies': 'organization-model-copies-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -490,6 +486,7 @@ export const MERGED_ROUTES = {
     'project-upload-screening': 'project-upload-screening-get',
     'confidential-release': 'organization-confidential-release-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
+    'model-sharing': 'organization-model-sharing-get',
     'widget-token': 'widget-token-get',
   },
   'organization-change': {
@@ -501,6 +498,7 @@ export const MERGED_ROUTES = {
     instructions: 'organization-instructions-set',
     'model-config': 'organization-model-config-set',
     'model-config-activate': 'organization-model-config-version-activate',
+    'computer-end': 'organization-computer-end',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',

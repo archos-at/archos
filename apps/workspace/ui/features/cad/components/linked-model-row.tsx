@@ -1,0 +1,106 @@
+'use client'
+
+import { useEffect, useState, type JSX } from 'react'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import type { CadModelView } from '@/lib/cad/wire'
+import { cn } from '@/lib/utils'
+import { useCadClient } from '../hooks/client-context'
+import { useCopyStand } from '../hooks/use-copy-stand'
+import { useLiveResource } from '../hooks/use-live-resource'
+import { problemOf, type CadProblem } from '../lib/client'
+import { CopySwitch } from './copy-switch'
+import { CopyingSentence } from './copying-sentence'
+import { ShareOpenModel } from './model-sharing'
+
+/** One open model: its project, how far the copy there is, and the switch that stops the copying. */
+export function LinkedModelRow({
+  model,
+  sharesModels,
+  onChanged,
+  onUnlink,
+}: {
+  model: CadModelView
+  sharesModels: boolean
+  onChanged: () => unknown
+  onUnlink: () => Promise<void>
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const client = useCadClient()
+  const projectId = model.linkedProjectId
+  const { data, reload, replace } = useLiveResource(projectId, (signal) => client.models(projectId as string, signal))
+  const [wrong, setWrong] = useState(false)
+  const [problem, setProblem] = useState<CadProblem | null>(null)
+  useEffect(() => void reload(), [model, reload])
+  const shared = (model.shares && data?.find((one) => one.id === model.linkedModelId)) || null
+  const name = model.projectName || t('connect.untitled')
+
+  const copy = async (on: boolean): Promise<void> => {
+    if (!projectId || !shared) return
+    setProblem(null)
+    try {
+      replace(await client.pause(projectId, shared.id, !on))
+    } catch (error) {
+      setProblem(problemOf(error))
+    }
+  }
+
+  return (
+    <li
+      className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
+      data-testid="cad-linked-model"
+      data-sharing={shared?.sharing}
+    >
+      <div className="min-w-48 flex-1">
+        <p className="text-name [overflow-wrap:anywhere]">{name}</p>
+        <div className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-2">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: model.linkedProjectName ?? '' })}</span>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="text-muted-foreground h-auto p-0 text-xs"
+            onClick={() => setWrong(true)}
+            data-attr="cad-model-unlink"
+          >
+            {t('connect.wrongProject')}
+          </Button>
+        </div>
+        {shared && <CopyState shared={shared} />}
+        {!model.shares && <p className="text-meta text-muted-foreground">{t(sharesModels ? 'sharing.notShared' : 'sharing.off')}</p>}
+        {problem && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`problems.${problem}`)}
+          </p>
+        )}
+      </div>
+      {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
+      {shared && shared.sharing !== 'off' && <CopySwitch model={name} on={shared.sharing === 'on'} onChange={copy} />}
+      {shared && <CopyingSentence shared={shared} />}
+      <ConfirmDialog
+        open={wrong}
+        onOpenChange={setWrong}
+        tone="default"
+        title={t('connect.wrongTitle', { model: name, project: model.linkedProjectName ?? '' })}
+        description={t('connect.wrongBody')}
+        confirmLabel={t('connect.wrongAction')}
+        cancelLabel={t('connect.cancel')}
+        onConfirm={onUnlink}
+        confirmTestId="cad-model-unlink-confirm"
+      />
+    </li>
+  )
+}
+
+function CopyState({ shared }: { shared: CadSharedModelView }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const standOf = useCopyStand()
+  const state = shared.newest ? standOf({ ...shared, ...shared.newest }).version : t('sharing.none')
+  const beside =
+    shared.sharing === 'off' ? t('sharing.off') : shared.sharing === 'on' && shared.current ? t('sharing.current') : null
+  return <p className="text-meta text-muted-foreground">{[state, beside].filter(Boolean).join(' · ')}</p>
+}

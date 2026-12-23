@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShelfLive } from '@/features/realtime/use-shelf-live'
 import type { LiveShelf } from '@/lib/documents/shelf-live-events'
 import { getJson, IDLE, isRefusal, type AsyncState } from '../lib/async-request'
-import type { BimModelHeaderView } from '../lib/model-header'
+import { isBeingRead, type BimModelHeaderView } from '../lib/model-header'
 
 export const EXTRACTION_FALLBACK_POLL_MS = 60_000
 
@@ -22,7 +22,8 @@ function fetchProjectModels(projectId: string): Promise<{ models: BimModelHeader
   return request
 }
 
-export function useProjectBimModels(projectId: string | null): AsyncState<BimModelHeaderView[]> & {
+/** `follow`: also hears of a new version of a model that is on screen, not only of one still being read. */
+export function useProjectBimModels(projectId: string | null, { follow = false }: { follow?: boolean } = {}): AsyncState<BimModelHeaderView[]> & {
   reload: () => void
 } {
   const [state, setState] = useState<AsyncState<BimModelHeaderView[]>>(IDLE)
@@ -50,9 +51,7 @@ export function useProjectBimModels(projectId: string | null): AsyncState<BimMod
       .then((body) => {
         if (cancelled) return
         setState({ data: body.models, isLoading: false, error: null })
-        setExtracting(
-          body.models.some((model) => model.status === 'pending' || model.status === 'extracting')
-        )
+        setExtracting(body.models.some(isBeingRead))
       })
       .catch((error: unknown) => {
         if (cancelled) return
@@ -71,7 +70,7 @@ export function useProjectBimModels(projectId: string | null): AsyncState<BimMod
 
   const reload = useCallback(() => setTick((value) => value + 1), [])
   const shelf = useMemo<LiveShelf | null>(() => (projectId ? { kind: 'project', projectId } : null), [projectId])
-  useShelfLive(shelf, reload, { enabled: extracting })
+  useShelfLive(shelf, reload, { enabled: follow || extracting })
   useEffect(() => {
     if (!extracting) return
     const timer = setInterval(reload, EXTRACTION_FALLBACK_POLL_MS)

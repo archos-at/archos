@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
-import { ShieldAlert } from 'lucide-react'
+import Link from 'next/link'
+import { Laptop, ShieldAlert } from 'lucide-react'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
@@ -10,6 +11,7 @@ import { PeopleDirectory } from '@/features/organization/components/people-direc
 import { PermissionReference } from '@/features/organization/components/permission-reference'
 import { RoleCatalog } from '@/features/organization/components/role-catalog'
 import { withPageSession } from '@/lib/auth/require-auth'
+import { isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { canManageMembers } from '@/lib/authz/organizations'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import {
@@ -55,6 +57,16 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
     return (
       <div className="flex flex-col gap-6">
         {header}
+        {isCadConnectorEnabled(session) && (
+          <Link
+            href="/app/organization/cad#office-computers"
+            className="text-muted-foreground hover:text-foreground flex items-center gap-2 self-start text-sm underline underline-offset-4"
+            data-attr="access-to-computers"
+          >
+            <Laptop className="size-4" aria-hidden />
+            {t('access.computers')}
+          </Link>
+        )}
 
         {/* The tab labels are the views' own titles rather than a second set of
             strings: "People" heading the People card under a tab called anything

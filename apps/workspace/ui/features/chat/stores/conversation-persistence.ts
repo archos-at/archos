@@ -1,3 +1,4 @@
+import { questionOfTurn } from '@/lib/turns/reply-turn'
 import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
@@ -177,7 +178,7 @@ export const createConversationPersistenceSlice: StateCreator<
 
     const messages = currentConversation.messages
     const userMessage = currentUserMessageId
-      ? messages.find((message) => message.id === currentUserMessageId)
+      ? questionOfTurn(messages, currentConversation.id, currentUserMessageId)
       : undefined
     const assistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
 

@@ -15,9 +15,11 @@ import { getOrgSettings, getOrganizationOverview } from '@/lib/organizations/ser
 import { ProfileControls } from './profile-controls'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
+import { CadConnectionCard } from '@/features/cad'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
-import { isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { canManageMembers } from '@/lib/authz/organizations'
+import { isCadConnectorEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
@@ -54,6 +56,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(profileCopy)
 
+    const hasCad = Boolean(session.organizationId) && isCadConnectorEnabled(session)
     const posthog = postHogConfigFromEnv(process.env)
     const analyticsAvailable = Boolean(posthog.host && posthog.projectToken)
 
@@ -78,7 +81,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
           fallbackLabel={t('backToApp')}
         />
 
-        <PageHeader className="mb-6" title={t('title')} subtitle={t('subtitle')} />
+        <PageHeader className="mb-6" title={t('title')} subtitle={t(hasCad ? 'subtitleWithCad' : 'subtitle')} />
 
         <div className="flex flex-col gap-6">
           {/* Account */}
@@ -143,6 +146,8 @@ export default async function ProfilePage(): Promise<JSX.Element> {
               </dl>
             </CardContent>
           </Card>
+
+          {hasCad && <CadConnectionCard managesOffice={canManageMembers(session)} />}
 
           <Card data-testid="profile-memory">
             <CardHeader className="flex flex-row items-start justify-between gap-4">

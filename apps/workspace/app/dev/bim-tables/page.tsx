@@ -181,6 +181,8 @@ function model(
     errorMessage: modelSummary ? null : 'Die Datei konnte nicht gelesen werden.',
     summary: modelSummary,
     updatedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 

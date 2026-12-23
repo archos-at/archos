@@ -197,6 +197,7 @@ def _turn_state(
         org_instructions=context.org_instructions,
         reference_projects=context.reference_projects,
         workspace_block=context.workspace,
+        open_model_help=context.open_model_help,
         tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
         confined=context.confined,

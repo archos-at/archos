@@ -18,6 +18,7 @@ import { AgentAuthoredMarkdown } from '@/shared/components/MarkdownRenderer/agen
 import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { LookupFoundNothingNote } from './agent-response/answer-notes'
+import { AnswerInModel } from './agent-response/answer-in-model'
 import { AnswerFooter } from './agent-response/answer-footer'
 import { StreamingCaret } from './agent-response/answer-role'
 import { proseClass } from './agent-response/answer-prose'
@@ -52,6 +53,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 data-testid={controller.failed ? 'answer-failed' : undefined}
                 lang="de"
               >
+                {controller.leadingCards}
                 {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                 {controller.masthead}
                 {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
@@ -202,8 +204,10 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                     controller.dimmed
                   )}
                 >
+                  {controller.leadingCards}
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
+                  {!props.readOnly && <AnswerInModel answerId={controller.messageId} />}
                   {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
                   {controller.findings && (
                     <FindingsMatrix

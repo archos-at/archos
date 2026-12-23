@@ -12,6 +12,8 @@ export interface ViewerSliderProps {
   step?: number
   value: number
   display: string
+  /** What the value counts from, on a line of its own under it. */
+  countedFrom?: string
   onChange: (value: number) => void
   onCommit?: (value: number) => void
   action?: React.ReactNode
@@ -27,6 +29,7 @@ export function ViewerSlider({
   step = 0.05,
   value,
   display,
+  countedFrom,
   onChange,
   onCommit,
   action,
@@ -77,7 +80,7 @@ export function ViewerSlider({
         max={max}
         step={step}
         value={value}
-        aria-valuetext={display}
+        aria-valuetext={countedFrom ? `${display} ${countedFrom}` : display}
         disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         onPointerUp={commit}
@@ -92,9 +95,10 @@ export function ViewerSlider({
       <output
         aria-live="off"
         htmlFor={id}
-        className={cn('font-mono text-xs tabular-nums', upright ? 'order-first text-center' : 'w-16 text-right')}
+        className={cn('font-mono text-xs tabular-nums', upright ? 'order-first text-center' : 'min-w-16 text-right')}
       >
         {display}
+        {countedFrom && <span className="text-muted-foreground block font-sans whitespace-nowrap">{countedFrom}</span>}
       </output>
       {action}
     </ViewerSurface>

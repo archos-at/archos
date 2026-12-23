@@ -35,7 +35,7 @@ export interface DocumentViewHostProps extends DocumentViewProps {
 
 export function DocumentView(props: DocumentViewHostProps): JSX.Element {
   const { file } = props
-  const version = useShownVersion(isPage(file) ? { id: file.id, contentHash: null } : file)
+  const version = useShownVersion(isPage(file) ? { ...file, contentHash: null } : file)
   return <VersionView key={version} {...props} />
 }
 

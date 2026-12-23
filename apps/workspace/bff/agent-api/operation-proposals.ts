@@ -72,6 +72,7 @@ export async function proposeOperation({
   principal,
   op,
   input,
+  summary: given,
 }: {
   principal: {
     session: AuthorizedSession
@@ -82,6 +83,7 @@ export async function proposeOperation({
   }
   op: AgentOperation
   input: OperationInput
+  summary?: string
 }): Promise<{ proposalId: string; summary: string }> {
   input = withConversationOrigin(op, input, principal.conversationId)
   if (op.sensitivity) throw new ForbiddenError(sensitiveProposalRefusal(op))
@@ -107,7 +109,7 @@ export async function proposeOperation({
     }
     throw error
   }
-  const summary = summaryOfOperation(op, input)
+  const summary = given ? clip(given, MAX_OPERATION_SUMMARY_LENGTH) : summaryOfOperation(op, input)
   const payload: OperationPayload = { operation: op.name, input: stored, summary }
   const { session } = principal
   const row = await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {

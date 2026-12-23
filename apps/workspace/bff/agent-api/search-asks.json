@@ -250,6 +250,102 @@
         "Geschoße und Räume im IFC-Modell abfragen"
       ]
     },
+    "cad-read": {
+      "en": [
+        "elements selected in Archicad now"
+      ],
+      "de": [
+        "Was ist in Archicad ausgewählt"
+      ]
+    },
+    "cad-change#preview": {
+      "en": [
+        "preview a change to the Archicad model"
+      ],
+      "de": [
+        "Änderung am Archicad-Modell vorbereiten"
+      ]
+    },
+    "cad-change#apply": {
+      "en": [
+        "apply the change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad anwenden"
+      ]
+    },
+    "cad-change#revert": {
+      "en": [
+        "take back the applied change in Archicad"
+      ],
+      "de": [
+        "Änderung in Archicad zurücknehmen"
+      ]
+    },
+    "cad-change#withdraw": {
+      "en": [
+        "withdraw a preview in Archicad nobody applied"
+      ],
+      "de": [
+        "Vorschlag für Archicad zurückziehen"
+      ]
+    },
+    "cad-change#check": {
+      "en": [
+        "check the open Archicad model"
+      ],
+      "de": [
+        "offenes Archicad-Modell prüfen"
+      ]
+    },
+    "cad-change#show": {
+      "en": [
+        "highlight elements in Archicad"
+      ],
+      "de": [
+        "Bauteile in Archicad hervorheben"
+      ]
+    },
+    "cad-change#publish": {
+      "en": [
+        "file the open Archicad model as IFC"
+      ],
+      "de": [
+        "Archicad-Modell als IFC ablegen"
+      ]
+    },
+    "cad-change#link": {
+      "en": [
+        "link the Archicad model to this project"
+      ],
+      "de": [
+        "Archicad-Modell mit dem Projekt verknüpfen"
+      ]
+    },
+    "cad-change#copies-delete": {
+      "en": [
+        "delete the copies of this Archicad model from the project"
+      ],
+      "de": [
+        "die Kopien dieses Archicad-Modells aus dem Projekt löschen"
+      ]
+    },
+    "cad-change#unlink": {
+      "en": [
+        "unlink the Archicad model from this project"
+      ],
+      "de": [
+        "Archicad-Modell vom Projekt lösen"
+      ]
+    },
+    "cad-change#sharing": {
+      "en": [
+        "pause sharing the open Archicad model with the project"
+      ],
+      "de": [
+        "Teilen des Archicad-Modells mit dem Projekt anhalten"
+      ]
+    },
     "conversation-change#create": {
       "en": [
         "start a new conversation"
@@ -2255,6 +2351,14 @@
         "erkannte Normen bestätigen oder verwerfen"
       ]
     },
+    "organization-change#computer-end": {
+      "en": [
+        "end the connection of a stolen office computer"
+      ],
+      "de": [
+        "die Verbindung eines gestohlenen Rechners des Büros beenden"
+      ]
+    },
     "organization-change#conventions-decide": {
       "en": [
         "confirm an office convention"
@@ -2269,6 +2373,22 @@
       ],
       "de": [
         "Aufbewahrungssperre setzen"
+      ]
+    },
+    "organization-get#computers": {
+      "en": [
+        "which computers of the office are connected"
+      ],
+      "de": [
+        "welche Rechner des Büros verbunden sind"
+      ]
+    },
+    "organization-get#model-copies": {
+      "en": [
+        "which Archicad models of the office leave copies"
+      ],
+      "de": [
+        "von welchen Archicad-Modellen des Büros Kopien liegen"
       ]
     },
     "organization-get#conventions": {

@@ -17,6 +17,7 @@ export function useThreadAnchor(
     isEmpty,
     currentUserMessageId,
     lastQuestionId,
+    answerId,
     unreadDividerBeforeId,
     isForeignTurn,
     spectatingLive,
@@ -30,6 +31,7 @@ export function useThreadAnchor(
     isEmpty: boolean
     currentUserMessageId: string | null | undefined
     lastQuestionId: string | null
+    answerId: string | null
     unreadDividerBeforeId: string | null
     isForeignTurn: boolean
     spectatingLive: boolean
@@ -73,10 +75,13 @@ export function useThreadAnchor(
       previous?.id === questionId ? previous : { id: questionId, sentId: currentUserMessageId }
     )
   }, [spectatorLive, lastQuestionId, currentUserMessageId, sawQuestionArrive])
-  const anchorId =
-    spectatorAnchor && spectatorAnchor.sentId === currentUserMessageId
-      ? spectatorAnchor.id
-      : currentUserMessageId
+  const [answerAnchor, setAnswerAnchor] = useState<typeof spectatorAnchor>(null)
+  useEffect(() => {
+    setAnswerAnchor(answerId ? { id: answerId, sentId: currentUserMessageId } : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answerId])
+  const standing = [spectatorAnchor, answerAnchor].find((anchor) => anchor?.sentId === currentUserMessageId)
+  const anchorId = standing?.id ?? currentUserMessageId
   const prevAnchorIdRef = useRef<string | null | undefined>(anchorId)
 
   useLayoutEffect(() => {

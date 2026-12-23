@@ -2,13 +2,23 @@
 
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { InputArea } from '@/features/layout/components'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
-import { useChatStore } from '@/features/chat/store'
+import { serverSideKey, useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
+import { CadClientProvider, CadOffer, OpenModelNotice, OpenModelProvider } from '@/features/cad'
+import { ModelStart } from '@/features/cards/components/ModelStarters'
+import { newestFiled } from '@/lib/cad/states/state-wire'
+import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
+import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
+import { fakeCadClient, isSceneName, PROJECT_ID, SCENES, sceneNamed } from '../../_fixtures/cad'
+import { sharedModel } from '../../_fixtures/cad-model'
+import { useSceneHost } from '../../_fixtures/cad-host'
+import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
+import { transportFor } from '../../_fixtures/cad-proposals'
 import { FloatingThread } from '../../_fixtures/floating-thread'
 
 const MESSAGES: ChatMessage[] = [
@@ -39,8 +49,58 @@ Soll ich das als Aufgabe anlegen, damit der Abgleich bei jeder neuen Fassung wie
   },
 ]
 
+const EARLIER = {
+  id: 'ws-earlier',
+  userId: NO_SIGN_IN_USER_ID,
+  projectId: PROJECT_ID,
+  title: 'Außenwände im 2. OG',
+  messages: MESSAGES,
+  createdAt: new Date('2026-12-07T15:00:00+01:00'),
+  updatedAt: new Date('2026-12-07T15:20:00+01:00'),
+}
+
+const SIDES = { [serverSideKey('project', PROJECT_ID)]: { ids: [EARLIER.id], since: +EARLIER.updatedAt } }
+
+const SETTLES_AFTER_MS = 6_000
+
+const CHANGES = [CHAT_CHANGE.change]
+const PROPOSALS = transportFor([CHAT_CHANGE], CHANGES)
+
+const PIECE_MS = 60
+const THINKS_MS = 1_500
+
+function answersInPieces(put: (messages: ChatMessage[], isStreaming: boolean) => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const respond = (response: string): void => {
+    const say = (length: number): void => {
+      const done = length >= ANSWER_TO_CHOICE.length
+      put(answeredWith(response, ANSWER_TO_CHOICE.slice(0, length)), !done)
+      if (!done) timer = setTimeout(() => say(length + 12), length === 0 ? THINKS_MS : PIECE_MS)
+    }
+    say(0)
+  }
+  const takeOver = (): void => {
+    if (useChatStore.getState().respondToInteractionFn !== respond) useChatStore.setState({ respondToInteractionFn: respond })
+  }
+  takeOver()
+  const release = useChatStore.subscribe(takeOver)
+  return () => {
+    release()
+    clearTimeout(timer)
+    useChatStore.setState({ respondToInteractionFn: null })
+  }
+}
+
 export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element {
-  const fresh = useSearchParams()?.get('new') === '1'
+  const params = useSearchParams()
+  const fresh = params?.get('new') === '1'
+  const turn = params?.get('turn') ?? null
+  const name = params?.get('cad') ?? null
+  const scene = isSceneName(name) ? sceneNamed(name) : null
+  const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
+  const placed = useSceneHost(scene)
+  const arrival = useMemo(() => ({ standing: scene ? <ModelStart projectId={projectId} filed={newestFiled([sharedModel()])}><CadOffer place="chat" /></ModelStart> : undefined }), [scene, projectId])
+  const live = turn !== null && CAD_TURNS[turn]?.at(-1)?.isStreaming === true
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
@@ -48,21 +108,51 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       userId: NO_SIGN_IN_USER_ID,
       projectId,
       title: 'Raumlisten abgleichen',
-      messages: fresh ? [] : MESSAGES,
+      messages: fresh ? [] : ((turn && CAD_TURNS[turn]) || MESSAGES),
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ conversations: [conversation], currentConversation: conversation, hasHydrated: true })
+    useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], serverSides: SIDES, currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
-  }, [projectId, fresh])
+    if (turn === 'question') return answersInPieces((messages, isStreaming) =>
+      useChatStore.setState({ currentConversation: { ...conversation, messages }, isStreaming, currentUserMessageId: 'cad-q' })
+    )
+    if (turn !== 'settle') return
+    const timer = setTimeout(
+      () => useChatStore.setState({ currentConversation: { ...conversation, messages: CAD_TURNS.shown }, isStreaming: false, currentUserMessageId: null }),
+      SETTLES_AFTER_MS
+    )
+    return () => clearTimeout(timer)
+  }, [projectId, fresh, turn, live])
 
   const isThreadEmpty = useChatStore((s) => selectThreadPhase(s) === 'empty')
 
+  if (!placed) return <></>
+  const thread = (
+    <ChatArrivalProvider value={arrival}>
+        <ProposalTransportProvider value={PROPOSALS}>
+          <FloatingThread
+            ready={ready}
+            toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : turn ? 'Modell Lindengasse prüfen' : 'Raumlisten abgleichen'} />}
+            composer={
+              <>
+                <OpenModelNotice />
+                <InputArea isAuthenticated connectionMode="sse" canCollaborate={turn !== null || scene !== null} />
+              </>
+            }
+          />
+        </ProposalTransportProvider>
+    </ChatArrivalProvider>
+  )
   return (
-    <FloatingThread
-      ready={ready}
-      toolbar={<ChatToolbar onDeleteSession={() => undefined} isChatStarted={!isThreadEmpty} sessionTitle={isThreadEmpty ? '' : 'Raumlisten abgleichen'} />}
-      composer={<InputArea isAuthenticated connectionMode="sse" />}
-    />
+    <CadClientProvider value={client}>
+      {scene ? (
+        <OpenModelProvider projectId={PROJECT_ID} office={scene.office}>
+          {thread}
+        </OpenModelProvider>
+      ) : (
+        thread
+      )}
+    </CadClientProvider>
   )
 }

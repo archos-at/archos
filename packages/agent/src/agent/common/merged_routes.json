@@ -96,6 +96,23 @@
         "shape": "bim-model-shape-get"
       }
     },
+    "cad-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "preview": "cad-change-preview",
+        "apply": "cad-change-apply",
+        "revert": "cad-change-revert",
+        "withdraw": "cad-change-withdraw",
+        "check": "cad-check",
+        "show": "cad-show",
+        "publish": "cad-publish",
+        "link": "cad-link",
+        "unlink": "cad-unlink",
+        "sharing": "cad-sharing",
+        "copies-delete": "cad-copies-delete"
+      }
+    },
     "control-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -109,6 +126,7 @@
         "project-upload-screening": "project-upload-screening-set",
         "confidential-release": "organization-confidential-release-set",
         "deleted-folder-content": "organization-deleted-folder-content-set",
+        "model-sharing": "organization-model-sharing-set",
         "download-log-retention": "organization-download-log-retention-set",
         "web-search": "organization-web-search-set"
       }
@@ -666,7 +684,8 @@
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
         "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate"
+        "model-config-activate": "organization-model-config-version-activate",
+        "computer-end": "organization-computer-end"
       }
     },
     "organization-get": {
@@ -678,6 +697,8 @@
         "download-log": "organization-download-log-list",
         "conventions": "office-conventions-list",
         "holds": "hold-list",
+        "computers": "organization-computers-get",
+        "model-copies": "organization-model-copies-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -708,6 +729,7 @@
         "project-upload-screening": "project-upload-screening-get",
         "confidential-release": "organization-confidential-release-get",
         "deleted-folder-content": "organization-deleted-folder-content-get",
+        "model-sharing": "organization-model-sharing-get",
         "widget-token": "widget-token-get"
       }
     },
@@ -2409,6 +2431,7 @@
         "assignee",
         "due",
         "order",
+        "anchor",
         "projectId",
         "since",
         "limit",
@@ -3504,6 +3527,85 @@
         "modelId"
       ]
     },
+    "cad-change-apply": {
+      "params": [
+        "changeId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-preview": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-revert": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-withdraw": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-check": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-copies-delete": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-link": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-publish": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-read": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-sharing": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-show": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-unlink": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
     "diagram-file": {
       "body": true,
       "renamed": {
@@ -3602,6 +3704,12 @@
     "organization-colleague-invite": {
       "body": true
     },
+    "organization-computer-end": {
+      "params": [
+        "deviceId"
+      ]
+    },
+    "organization-computers-get": {},
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3679,11 +3787,16 @@
       ]
     },
     "organization-model-config-version-list": {},
+    "organization-model-copies-get": {},
     "organization-model-search": {
       "query": [
         "group",
         "q"
       ]
+    },
+    "organization-model-sharing-get": {},
+    "organization-model-sharing-set": {
+      "body": true
     },
     "organization-role-create": {
       "body": true

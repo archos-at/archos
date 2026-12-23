@@ -70,6 +70,8 @@ export interface ShelfUploadInput {
   onConflict: UploadConflictPolicy
   /** `warn` refuses a file that becomes the next revision while its title block reads older than the current one. */
   olderRevision?: OlderRevisionChoice
+  /** A version nobody filed by hand: it says what changed and tells nobody. */
+  automatic?: { changeNote: string | null }
 }
 
 export type UploadConflictPolicy = NameConflictResolution | 'refuse' | { replaces: string }
@@ -78,6 +80,7 @@ export interface UploadDocumentResult {
   documentId: string
   status: DocumentStatus
   filename: string
+  versionId?: string
   unchanged?: true
   skipped?: true
   existingDocumentId?: string
@@ -383,12 +386,13 @@ export async function uploadToShelf(
   }
   const { documentId, filename, stored } = placed
 
-  await recordUploadedVersionOrForget(session, documentId, request, {
+  const version = await recordUploadedVersionOrForget(session, documentId, request, {
     fileId: stored.fileId,
     contentType: storedContentType(upload.file),
     fileSize: stored.fileSize,
     contentHash: stored.contentHash,
     originConversationId: input.originConversationId ?? null,
+    automatic: input.automatic,
   })
 
   await input.beforeDispatch?.(documentId)
@@ -428,7 +432,7 @@ export async function uploadToShelf(
   )
 
   const staleDraft = placed.replaced ? await openDraftLeftBehind(session, documentId) : null
-  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored, ...(staleDraft ? { staleDraft } : {}) }
+  return { documentId, status: await answeredStatusOf(session, documentId), filename, versionId: version.id, ...ignored, ...(staleDraft ? { staleDraft } : {}) }
 }
 
 async function openDraftLeftBehind(

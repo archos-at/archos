@@ -1,4 +1,4 @@
-import { type FC, type ReactNode, useSyncExternalStore } from 'react'
+import { type CSSProperties, type FC, type ReactNode, useSyncExternalStore } from 'react'
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import { useChatArrival } from '../../hooks/use-thread-phase'
 import { ShimmerText } from '@/components/ui/shimmer-text'
@@ -15,9 +15,9 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { presenceCopy } from '@/i18n/namespaces/presence'
-import { SIGN_IN_BESIDE_THE_PAGE } from '@/shared/session/sign-in-beside'
+import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
+import { WELCOME_FLOOR, WELCOME_REST } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
 import { SetupResumeCard } from '@/components/shell/setup-entries'
 import { LIST_END } from './chat-area-helpers'
@@ -152,12 +152,13 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const temporary = useTemporarySwitch(conversationId).pressed
   const { greetingName, standing } = useChatArrival()
   const hour = useGreetingHour()
+  const { inside, ...signInLink } = useSignInLink()
 
   if (!isAuthenticated && !isLoading) {
     return (
       <div
         className="flex flex-1 items-end justify-center px-4 pt-20 sm:pt-16"
-        style={{ paddingBottom: `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})` }}
+        style={{ paddingBottom: WELCOME_REST }}
       >
         <div className="flex w-full max-w-md flex-col items-center gap-4 text-center">
           <div className="bg-muted text-brand flex size-12 items-center justify-center rounded-surface border">
@@ -174,9 +175,9 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
           ) : (
             <>
               <h1 className="text-xl font-medium">{tPresence('signedOut.title')}</h1>
-              <p className="text-muted-foreground text-sm">{tPresence('signedOut.description')}</p>
+              <p className="text-muted-foreground text-sm">{tPresence(inside ? 'signedOut.descriptionInside' : 'signedOut.description')}</p>
               <Button asChild data-attr="signed-out-sign-in-open">
-                <a href={SIGN_IN_BESIDE_THE_PAGE} target="_blank" rel="opener">
+                <a {...signInLink}>
                   {tPresence('signedOut.signIn')}
                 </a>
               </Button>
@@ -194,15 +195,15 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
 
   return (
     <div
-      className="flex flex-1 flex-col items-center justify-end px-6 pt-20 sm:pt-16"
-      style={{ paddingBottom: `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})` }}
+      className="flex flex-1 flex-col items-center justify-end px-6 pt-16 pb-(--welcome-floor) md:pb-(--welcome-rest)"
+      style={{ '--welcome-floor': WELCOME_FLOOR, '--welcome-rest': WELCOME_REST } as CSSProperties}
     >
       {/* Hero greeting — the one larger moment in the app, and the only place
           the ramp's 23px step is used (design language, "Type ramp"). The
           project-grounded starters live in their own plan (categorized,
           backend-driven) — until they land, the canvas stays quiet rather
           than showing static examples. */}
-      <div className="grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
+      <div className="relative grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
         <WelcomeFace shown={!temporary} testId="new-chat-greeting">
           <h1 className={cn('text-foreground text-center text-[23px] font-medium', !nameKnown && 'invisible')}>{heading}</h1>
           <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-center text-sm" data-testid="new-chat-only-you">
@@ -217,8 +218,13 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </WelcomeFace>
       </div>
 
-      <SetupResumeCard projectId={projectId} />
+      {!inside && <SetupResumeCard projectId={projectId} />}
       {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
+      <div
+        aria-hidden
+        className="min-h-0 w-full flex-1 md:hidden"
+        style={{ maxHeight: `calc(${WELCOME_REST} - ${WELCOME_FLOOR})` }}
+      />
     </div>
   )
 }
@@ -230,7 +236,7 @@ const WelcomeFace: FC<{ shown: boolean; testId: string; children: ReactNode }> =
     inert={!shown}
     className={cn(
       'col-start-1 row-start-1 flex w-full flex-col items-center transition-opacity duration-quick ease-out motion-reduce:transition-none',
-      shown ? 'opacity-100' : 'pointer-events-none opacity-0'
+      shown ? 'opacity-100' : 'pointer-events-none absolute bottom-0 opacity-0'
     )}
   >
     {children}

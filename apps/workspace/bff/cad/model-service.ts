@@ -1,0 +1,26 @@
+import 'server-only'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { ask, modelOf, personOf } from './ask'
+import { requireCadProject } from './connection-service'
+import { endEarlierHighlight } from './show-service'
+import type { CadModelRead } from './wire'
+
+const READ_MS = 45_000
+const LOOK = 'The person sees another view now. Look at it with `project_get_current_view_image` before you describe it.'
+
+export async function readModel(
+  session: AuthorizedSession,
+  projectId: string,
+  input: CadModelRead,
+  signal?: AbortSignal
+): Promise<Record<string, unknown>> {
+  await requireCadProject(session, projectId, 'project:view')
+  const { view, projectKey, ...asked } = input
+  const question = 'arguments' in asked ? { name: asked.name, params: asked.arguments, pageToken: asked.pageToken } : asked
+  const owner = personOf(session)
+  const model = await modelOf(owner, projectId, projectKey)
+  const { screen, ...found } = await ask(owner, model, { kind: view, input: question, timeoutMs: READ_MS }, signal)
+  if (screen !== true) return found
+  await endEarlierHighlight(owner, model, signal)
+  return { ...found, next: LOOK }
+}

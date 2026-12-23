@@ -35,7 +35,7 @@ export const bim: typeof en.bim = {
     project: 'Projekt',
     site: 'Grundstück',
     building: 'Gebäude',
-    schema: 'IFC-Schema',
+    schema: 'Dateiformat',
     author: 'Verfasser',
     exportedWith: 'Exportiert mit',
     exportedAt: 'Exportiert am',
@@ -132,6 +132,9 @@ export const bim: typeof en.bim = {
     description:
       'Abgeglichen über die IFC-GlobalId: Ein Re-Export, bei dem sich nur die internen Nummern der Datei ändern, meldet daher keine Änderung.',
     against: 'Vergleichen mit',
+    state: 'Fassung: {time}',
+    stateBy: 'Fassung: {time}, {name}',
+    shape: 'Form oder Lage',
     ranAgainst: 'Verglichen mit {model}',
     sameRevision: 'Beide Namen bezeichnen dieselbe Fassung — es gibt nichts zu vergleichen.',
     none: 'Laden Sie eine zweite Fassung hoch, um zu vergleichen.',
@@ -337,7 +340,7 @@ export const bim: typeof en.bim = {
     notFound: 'Dieses Bauteil ist im Modell nicht enthalten.',
   },
   link: {
-    copy: 'Link zur Ansicht kopieren',
+    copy: 'Link für Personen im Projekt kopieren',
     copied: 'Link kopiert',
     failed: 'Der Link konnte nicht kopiert werden',
   },
@@ -441,8 +444,8 @@ export const bim: typeof en.bim = {
       height: 'Schnitthöhe',
       depth: 'Schnitttiefe',
       metres: '{value} m',
-      aboveFloor: 'Schnitt {value}',
-      aboveFloorLong: 'Schnitt {value} m über Geschoß',
+      overFloor: 'über Boden',
+      overZero: 'ab ±0,00',
       down: 'Blick nach unten',
       up: 'Blick nach oben',
     },
@@ -472,15 +475,21 @@ export const bim: typeof en.bim = {
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
       description:
-        'Es fehlt nur das Bild. Das Modell und alles daraus Gelesene sind in Ordnung, die Zahlen daneben gelten weiter.',
+        'Räume und Bauteile, die {productName} aus dem Modell gelesen hat, sehen Sie trotzdem.',
       cause: {
         expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
-        download: 'Die Modelldatei konnte nicht heruntergeladen werden.',
+        download: 'Die Modelldatei ist gerade nicht erreichbar. Versuchen Sie es in ein paar Minuten noch einmal.',
         gpu: 'Die Grafikkarte dieses Geräts konnte nicht gestartet werden.',
         'device-lost':
           'Die Grafikkarte hat die Darstellung abgebrochen, etwa weil der Tab im Hintergrund lag.',
         unknown: 'Beim Aufbau des Modells ist ein Fehler aufgetreten.',
       },
+    },
+    noGraphics: {
+      title: 'Hier lässt sich kein 3D-Bild zeichnen',
+      description:
+        'Dieser Browser kommt nicht an die Grafik des Computers, oft bei Fernzugriff oder in einem virtuellen Rechner. Das Modell ist in Ordnung: An einem anderen Computer sehen Sie es in 3D, Räume und Bauteile auch hier.',
+      action: 'Räume und Bauteile ansehen',
     },
     unsupported: {
       title: '3D-Ansicht in diesem Browser nicht verfügbar',
@@ -490,8 +499,9 @@ export const bim: typeof en.bim = {
   },
   facts: {
     title: 'Aus dem Modell',
+    file: 'Datei',
     caption:
-      'Beim Hochladen aus der Modelldatei übernommen. Eine Zahl, die die Datei nicht enthält, fehlt hier und wird nie als Null gezeigt.',
+      'Aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
   },
   preview: {
     loading: 'Modell wird geladen…',
@@ -560,6 +570,18 @@ export const bim: typeof en.bim = {
     removeBox: 'Box entfernen',
     stopMeasuring: 'Messen beenden',
   },
+  stand: {
+    older: 'Ältere Fassung: {time}',
+    sameAsOpen: 'so wie jetzt in Archicad offen',
+    changedSince: 'in Archicad seither geändert',
+    reading: 'neue Fassung wird gelesen',
+    failed: 'neue Fassung nicht lesbar',
+    offered: 'neue Fassung da',
+    opening: 'neue Fassung wird geladen',
+    refused: 'neue Fassung nicht geladen',
+    show: 'Zeigen',
+    showAgain: 'Erneut versuchen',
+  },
   view: {
     tools: 'Messen, schneiden, begehen und anmerken',
     place: 'Blick auf das Modell',
@@ -583,7 +605,7 @@ export const bim: typeof en.bim = {
     structure: 'Struktur',
     tables: 'Tabellen',
     check: 'Modell prüfen',
-    bcf: 'BCF',
+    bcf: 'Anmerkungen mit anderen Programmen austauschen',
   },
   marks: {
     title: 'Anmerkungen',
@@ -605,7 +627,7 @@ export const bim: typeof en.bim = {
     dismiss: 'Ausblenden',
     pin: 'Anmerkung {number}',
     bcf: {
-      menu: 'BCF',
+      menu: 'Austauschen',
       menuLabel: 'Anmerkungen als BCF austauschen',
       download: 'Herunterladen',
       scopeOpen: 'Offene Anmerkungen ({count})',

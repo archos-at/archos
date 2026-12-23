@@ -28,11 +28,12 @@ import { backendInputRefusal } from './backend-input'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
-import { fromBackendResult, fromOperationResult, said, withRecords } from './discovery-results'
+import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
+import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
 import { type AgentOperation, annotationsOf } from './operation'
-import { doorNameOf, findMergedOperation, renamedTo } from './catalog'
+import { doorNameOf, findMergedOperation, findOperation, renamedTo } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
@@ -271,10 +272,32 @@ export async function runRoute(
   }
   const task = ctx.answersRunsAsTasks ? startedRunTask(op.name, input.params?.id, outcome.result.body) : null
   if (task) return task
-  return withRenamedNotice(
-    fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) }),
-    requested
+  const answer = fromOperationResult(op, outcome.result, input, undefined, { page, before, mayCall: (next) => canSee(ctx.principal, next) })
+  return withRenamedNotice(await withPreparedWrite(ctx, op, input, outcome.result.body, answer), requested)
+}
+
+async function withPreparedWrite(
+  ctx: McpCallContext,
+  op: AgentOperation,
+  input: OperationInput,
+  body: unknown,
+  answer: CallToolResult,
+): Promise<CallToolResult> {
+  const next = op.preparesWrite?.(body, input)
+  const write = next && findOperation(next.operation)
+  if (!write || callDecision(ctx.principal, write) !== 'propose') return answer
+  const startedAt = Date.now()
+  const asked = await proposeCall(
+    ctx,
+    write,
+    next.input,
+    (status) => recordOperationCalled(ctx, { operation: write.name, domain: write.domain, decision: 'propose', status, startedAt }),
+    doorNameOf(write.name),
+    next.summary,
   )
+  const read = answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n').slice(0, MAX_EVIDENCE_CHARS)
+  const both = { ...answer, content: [...answer.content, ...asked.content], _meta: { ...asked._meta, ...answer._meta } }
+  return withRecords(both, { ...recordsIn(answer), ...recordsIn(asked), [EVIDENCE_KEY]: read })
 }
 
 function withRenamedNotice(result: CallToolResult, requested: string): CallToolResult {
@@ -324,12 +347,14 @@ async function proposeCall(
   input: OperationInput,
   record: (status: number) => void,
   called: string,
+  sentence?: string,
 ): Promise<CallToolResult> {
   const { principal } = ctx
   const budget = ctx.proposals ?? principal.runProposals
   try {
-    const parsed = validateOperationInput(op, input)
-    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed }))
+    const validated = validateOperationInput(op, input)
+    const parsed = { ...validated, idempotencyKey: op.proposedOnceAs?.(validated) ?? validated.idempotencyKey }
+    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed, ...(sentence ? { summary: sentence } : {}) }))
     const filed = await oncePerKey(op, parsed, principal.session, false, file, principal.conversationId ?? '')
     record(filed.status)
     if (!filed.ok) {
@@ -337,11 +362,13 @@ async function proposeCall(
       return problemFailure(error, filed.status, code)
     }
     const { proposalId, summary } = filed.body as Awaited<ReturnType<typeof proposeOperation>>
-    const waits = filed.replayed
+    const waits = filed.replayed && op.proposedOnceAs
+      ? `Still waits for the person, and is shown to them again with this answer: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
+      : filed.replayed
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
-    return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
+    return withRecords(answer, { proposal: { id: proposalId, operation: op.name, summary, input: { params: parsed.params, query: parsed.query, body: parsed.body } } })
   } catch (error) {
     return operationFailure(op, error, record)
   }

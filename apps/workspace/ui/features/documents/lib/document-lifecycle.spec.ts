@@ -56,6 +56,15 @@ describe('showsVersionStateBadge', () => {
   })
 })
 
+describe('a version that arrived by itself', () => {
+  it('is never called published, while a decision somebody took on it is said', () => {
+    const subject = { versionCount: 3, arrivesByItself: true }
+    expect(documentBadgeState({ ...subject, versionState: 'published' })).toBeNull()
+    expect(documentBadgeState({ ...subject, versionState: 'in_review' })).toBe('in_review')
+    expect(documentBadgeState({ ...subject, versionState: 'published', lifecycle: 'archived' })).toBe('archived')
+  })
+})
+
 describe('availableReviewOps', () => {
   it('offers nothing to a reader who may only look', () => {
     expect(availableReviewOps(version('in_review'), viewer)).toEqual([])

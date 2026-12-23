@@ -10,15 +10,16 @@ export const organization: typeof en.organization = {
     label: 'Organisationsbereiche',
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
-    models: 'Modelle',
+    cad: 'Archicad & Rechner',
+    models: 'Künstliche Intelligenz',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
     design: 'Erscheinungsbild',
     quarantine: 'Quarantäne',
     downloads: 'Download-Protokoll',
-    compliance: 'Compliance',
-    enterprise: 'Enterprise',
+    compliance: 'Änderungsprotokoll',
+    enterprise: 'Anmeldung & Anbindung',
   },
   sections: {
     overview: {
@@ -31,8 +32,12 @@ export const organization: typeof en.organization = {
       subtitle:
         'Wer in der Organisation ist, welche Rolle die Einzelnen haben und was diese Rolle erlaubt.',
     },
+    cad: {
+      title: 'Archicad & Rechner',
+      subtitle: 'Wie {productName} in Archicad ins Büro kommt, welche Rechner verbunden sind und was kopiert wird.',
+    },
     models: {
-      title: 'Modelle',
+      title: 'Künstliche Intelligenz',
       subtitle:
         'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
     },
@@ -61,14 +66,14 @@ export const organization: typeof en.organization = {
         'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
-      title: 'Compliance',
+      title: 'Änderungsprotokoll',
       subtitle:
         'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
-      title: 'Enterprise',
+      title: 'Anmeldung & Anbindung',
       subtitle:
-        'Single Sign-on, Verzeichnisabgleich, Domains und Audit-Log-Streaming. Nur Administratoren können das ändern.',
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Nur Administratoren können das ändern.',
     },
   },
   downloadLog: {
@@ -132,6 +137,7 @@ export const organization: typeof en.organization = {
     },
   },
   access: {
+    computers: 'Verbundene Rechner des Büros',
     tabsScrollable: 'Bereiche, seitlich scrollbar',
     people: {
       title: 'Personen',
@@ -394,6 +400,20 @@ export const organization: typeof en.organization = {
     title: 'Verwendete Modelle',
     description:
       'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
+    groups: {
+      agent: {
+        label: 'Antworten im Chat',
+        description: 'Beantwortet Fragen, schlägt dafür in Unterlagen, Vorschriften und im Web nach und liest ein neues Projekt ein.',
+      },
+      small: {
+        label: 'Hilfsarbeiten',
+        description: 'Kurze Arbeiten rund um jede Antwort: Suche vorbereiten und ordnen, Antwort prüfen, Folgefragen, Zitate berichtigen, Notizen und Zusammenfassungen von Dokumenten.',
+      },
+      vision: {
+        label: 'Bilder und Pläne',
+        description: 'Liest Bilder und Zeichnungen wie Grundrisse, Schnitte und Ansichten: beschreiben, Text erkennen, genau hinsehen, Planstände vergleichen.',
+      },
+    },
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
     overrideBadge: 'Override',
@@ -429,7 +449,7 @@ export const organization: typeof en.organization = {
     pickerLoadError: 'Die Modellliste konnte nicht geladen werden.',
     saveErrorZdrUnavailable:
       'Die Zero-Data-Retention-Liste konnte nicht geladen werden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert – bitte versuchen Sie es gleich noch einmal.',
-    zdrTitle: 'Zero Data Retention',
+    zdrTitle: 'KI-Anbieter speichern nichts (Zero Data Retention)',
     zdrHintMore: 'Mehr anzeigen',
     zdrHintLess: 'Weniger anzeigen',
     zdrHint:
@@ -460,7 +480,7 @@ export const organization: typeof en.organization = {
       workflow: 'Workflow-Konfiguration',
     },
     zdrCoverageUnknown:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; ob das Modell jeder Funktion einen ZDR-Endpunkt hat, ist daher unbekannt. Anfragen bleiben auf ZDR-Endpunkte beschränkt; Anfragen ohne passenden Endpunkt werden abgelehnt.',
+      'Gerade lässt sich nicht prüfen, ob es für jedes Modell unten einen Anbieter gibt, der nichts speichert. Ihre Daten sind trotzdem geschützt: Keine Anfrage geht an einen Anbieter, der sie speichern würde. Gibt es keinen anderen, wird die Anfrage abgelehnt.',
     zdrUnresolved:
       'Das Standardmodell dieser Funktion konnte nicht ermittelt werden; ob es einen Zero-Data-Retention-Endpunkt hat, ist unbekannt.',
     zdrListUnavailable:
@@ -624,11 +644,11 @@ export const organization: typeof en.organization = {
     loadError: 'Die Verbrauchsdaten konnten nicht geladen werden.',
   },
   audit: {
-    title: 'Audit-Logs',
+    title: 'Protokoll der Änderungen',
     description:
       'Änderungen an Budgets, Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
-    open: 'Audit-Logs ansehen',
-    error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
+    open: 'Protokoll ansehen',
+    error: 'Das Protokoll konnte nicht geöffnet werden.',
   },
   confidentialRelease: {
     title: 'Freigabe vertraulicher Inhalte',

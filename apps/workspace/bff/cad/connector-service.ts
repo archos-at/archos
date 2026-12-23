@@ -1,0 +1,149 @@
+import 'server-only'
+import { bestEffort } from '@/lib/best-effort'
+import { ApiError, ConflictError, NotFoundError, UnauthorizedError } from '@/lib/api/errors'
+import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
+import { resolvePerson } from '@/lib/auth/person'
+import { MAX_IFC_BYTES } from '@/lib/bim/service'
+import type { CadCall, CadDevice } from '@/lib/db/schema/cad'
+import { forgetBlobs } from '@/lib/files/blobs'
+import { uploadLinkHome } from '@/lib/files/home'
+import { selectorOf } from '@/lib/selector-token/token'
+import { modelSharingOn } from '@/lib/organizations/model-sharing'
+import { stageFile } from '@/lib/storage/admission'
+import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
+import { cadTokens } from './credential'
+import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
+import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
+import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
+import { untilAnswered } from './wake'
+import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
+import type { output } from 'zod'
+
+export const IFC_CONTENT_TYPE = 'application/x-step'
+const DELIVERY_GRACE_MS = 5_000
+
+const ownerOf = (device: CadDevice): CadOwner => ({ organizationId: device.organizationId, userId: device.userId })
+
+async function deviceWith(token: string, credential: CadDevice['credential']): Promise<CadDevice | null> {
+  const selector = selectorOf(token)
+  const owner = selector ? await ownerOfSelector(selector) : null
+  const device = owner && selector ? await findDeviceBySelector(owner, selector) : null
+  const matches = cadTokens.matches(token, device?.credentialHash ?? null)
+  return matches && device?.credential === credential ? device : null
+}
+
+const notConnected = () => new UnauthorizedError('This machine is not connected. Connect it again.')
+
+export async function requireDevice(request: Request): Promise<CadDevice> {
+  const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
+  const device = token ? await deviceWith(token, 'token') : null
+  if (!device || (await endedWithMembership(ownerOf(device)))) throw notConnected()
+  return device
+}
+
+export async function enroll(input: output<typeof cadEnrollSchema>, now = new Date()) {
+  const code = await deviceWith(input.code, 'code')
+  const minted = cadTokens.mint()
+  const device =
+    code &&
+    (await exchangeCode(
+      ownerOf(code),
+      code,
+      minted,
+      { name: input.deviceName, platform: input.platform, model: input.deviceModel, connectorVersion: input.connectorVersion },
+      now
+    ))
+  if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
+  await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
+  const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
+  await tellPerson(ownerOf(device), { kind: 'cad.connection' })
+  return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
+}
+
+export const leave = (device: CadDevice, request: Request): Promise<void> =>
+  endDevice(ownerOf(device), device.id, { because: 'machine', actor: { userId: device.userId }, request })
+
+async function announce(device: CadDevice, call: CadCall): Promise<void> {
+  await wakeCaller(call.id)
+  if (call.purpose?.use !== 'change' && call.purpose?.use !== 'zones') return
+  for (const change of changesOfPurpose(call.purpose)) await tellPerson(ownerOf(device), { kind: 'cad.change', ...change })
+}
+
+/** `share`: the machine may send this model's state. Everything else about sending is asked again as it sends. */
+export interface CadBinding {
+  projectKey: string
+  projectId: string
+  projectName: string
+  share: boolean
+}
+
+async function linkedModels(owner: CadOwner, projectKeys: readonly string[]): Promise<CadBinding[]> {
+  const linked = await bindingsFor(owner, projectKeys)
+  const on = linked.some(({ shared, paused }) => shared && !paused) && (await modelSharingOn(owner.organizationId))
+  return linked.map(({ shared, paused, ...binding }) => ({ ...binding, share: on && shared && !paused }))
+}
+
+export interface SyncAnswer {
+  call: { id: string; instanceId: string; kind: string; input: unknown; deadlineAt: string } | null
+  bindings: CadBinding[]
+}
+
+export async function sync(device: CadDevice, report: CadSyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncAnswer> {
+  const owner = ownerOf(device)
+  const changes = await recordSync(device, report, now)
+  if (changes.connection) await tellPerson(owner, { kind: 'cad.connection' })
+  if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
+  if (changes.model) await tellPerson(owner, { kind: 'cad.model' })
+  const bindings = await linkedModels(owner, report.instances.map((instance) => instance.projectKey))
+  if (report.busy) return { call: null, bindings }
+
+  const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
+  for (const call of lost) await announce(device, call)
+
+  const nextCall = async () => (await claimNextCall(device, new Date())) ?? ((await stillConnected(device)) ? null : 'ended')
+  const claimed = await untilAnswered(deviceTopic(device.id), nextCall, { waitMs: report.waitSeconds * 1000, signal })
+  if (claimed === 'ended') throw notConnected()
+  if (!claimed) return { call: null, bindings }
+  if (signal.aborted) {
+    await returnUndelivered(device, claimed.id)
+    return { call: null, bindings }
+  }
+  const { id, instanceId, kind, input, deadlineAt } = claimed
+  return { call: { id, instanceId, kind, input, deadlineAt: deadlineAt.toISOString() }, bindings }
+}
+
+export async function acceptResult(device: CadDevice, callId: string, result: CadResult): Promise<void> {
+  const missingFile = async () => {
+    const call = result.outcome === 'completed' ? await findCall(ownerOf(device), callId) : null
+    return call?.kind === 'publish' && call.fileId === null
+  }
+  const settled: CadResult = (await missingFile())
+    ? { outcome: 'failed', error: { code: 'internal', message: 'The exported model did not arrive.', changed: 'none' } }
+    : result
+  const call = await finishCall(device, callId, settled, new Date())
+  if (!call) throw new NotFoundError('Nobody waits for this call any more.')
+  if (call.purpose?.use === 'change') await wakeDevice(device.id)
+  await announce(device, call)
+}
+
+export async function acceptFile(device: CadDevice, callId: string, request: Request): Promise<void> {
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== IFC_CONTENT_TYPE) {
+    throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', `Send the model as ${IFC_CONTENT_TYPE}.`)
+  }
+  const call = await findCall(ownerOf(device), callId)
+  if (!call || call.deviceId !== device.id || call.kind !== 'publish' || call.status !== 'running') {
+    throw new NotFoundError('Nobody waits for this file any more.')
+  }
+  if (call.fileId) throw new ConflictError('This call has its file already.')
+  const length = declaredContentLength(request)
+  const fileId = crypto.randomUUID()
+  const stored = await streamBodyTo(request, { expectedLength: length, maxBytes: MAX_IFC_BYTES }, (body) =>
+    stageFile(device.organizationId, fileId, uploadLinkHome(device.userId), { body, length, contentType: IFC_CONTENT_TYPE })
+  ).catch(async (error: unknown) => {
+    await forgetBlobs(device.organizationId, [fileId])
+    throw error
+  })
+  if (await attachFile(device, callId, { fileId, fileBytes: stored.fileSize })) return
+  await forgetBlobs(device.organizationId, [fileId])
+  throw new NotFoundError('Nobody waits for this file any more.')
+}

@@ -1,0 +1,374 @@
+'use client'
+
+import { useMemo, type JSX } from 'react'
+import {
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  CircleSlash,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Spinner } from '@/components/ui/spinner'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadChangeState } from '@/lib/cad/wire'
+import { formatCount } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { ChangeSelection } from '../hooks/use-change-selection'
+import { toldBy, ToldFieldsProvider } from '../hooks/told-fields'
+import { useElementWords } from '../hooks/use-element-words'
+import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
+import {
+  commonType,
+  EACH_AT_MOST,
+  groupChanges,
+  guidsOf,
+  summarize,
+  toldOneByOne,
+  readable,
+} from '../lib/change-table'
+import { ChangeGroups } from './change-groups'
+import { ChangePicture, TakeAllIn } from './change-picture'
+import { LeftOutList } from './change-reasons'
+import { AppliedReport, BeforeApplying, Cautions, ConflictList, ConflictNames, Measured } from './change-report'
+import { ChangeRows } from './change-table'
+import { ShowInModel } from './show-in-model'
+import type { StoryView } from './story-picture'
+
+export type AskAgent = (text: string) => void
+
+type SettledState = Exclude<CadChangeState, 'applying' | 'previewed'>
+
+const STATE_GLYPH: Record<
+  SettledState,
+  { icon: LucideIcon; ink: string }
+> = {
+  applied: { icon: CircleCheck, ink: 'text-success' },
+  refused: { icon: CircleSlash, ink: 'text-muted-foreground' },
+  unknown: { icon: CircleHelp, ink: 'text-warning' },
+  superseded: { icon: CircleSlash, ink: 'text-muted-foreground' },
+  dismissed: { icon: CircleSlash, ink: 'text-muted-foreground' },
+  withdrawn: { icon: CircleSlash, ink: 'text-muted-foreground' },
+}
+
+function ChangeStateGlyph({
+  state,
+  className,
+}: {
+  state: SettledState | 'applying'
+  className?: string
+}): JSX.Element {
+  if (state === 'applying')
+    return (
+      <Spinner size="sm" aria-hidden className={cn('text-muted-foreground shrink-0', className)} />
+    )
+  const { icon: Icon, ink } = STATE_GLYPH[state]
+  return <Icon className={cn('size-4 shrink-0', ink, className)} aria-hidden />
+}
+
+export interface ChangeBodyProps {
+  change: ChangeOnCard
+  selection?: ChangeSelection
+  onAsk?: AskAgent
+  onChanged?: () => void | Promise<void>
+}
+
+/** The change at a glance: one sentence, its drawing, and how it went. */
+export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyProps): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { status, changes } = change
+  const pictured = isPictured(change)
+  const told = useMemo(() => toldBy(change), [change])
+  return (
+    <ToldFieldsProvider value={told}>
+      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
+        <ChangeHeadline change={change} selection={selection} />
+        {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
+        <WaitingForPerson change={change} />
+        {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
+        {pictured && (
+          <ChangePicture
+            change={change}
+            selection={selection}
+            action={(view) => <ShowChange change={change} selection={selection} view={view} />}
+          />
+        )}
+        {status === 'previewed' && (
+          <BeforeApplying change={change} rows={selection?.kept ?? changes} />
+        )}
+        <Outcome change={change} onChanged={onChanged} />
+        <NextStep change={change} onAsk={onAsk} />
+      </div>
+    </ToldFieldsProvider>
+  )
+}
+
+const titleTellsMore = ({ status, changes, outcome }: ChangeOnCard): boolean =>
+  status === 'applied' && ((outcome?.answered ?? 0) > 0 || summarize(changes).elements === 0)
+
+function WaitingForPerson({ change }: Pick<ChangeBodyProps, 'change'>): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  if (change.status !== 'applying' && !change.waiting) return null
+  return (
+    <div role="status" className="empty:hidden" data-testid="cad-waiting">
+      {change.waiting && <p className="text-sm text-pretty">{t(`change.waiting.${change.waiting}`)}</p>}
+    </div>
+  )
+}
+
+const isPictured = (change: ChangeOnCard): boolean =>
+  change.status === 'refused' ? decisionOf(change).conflicts.length > 0 : change.status !== 'unknown'
+
+function ShowChange({
+  change: { projectId, id, status, changes },
+  selection,
+  view,
+}: Pick<ChangeBodyProps, 'change' | 'selection'> & { view?: StoryView }): JSX.Element {
+  const kept = selection?.kept ?? changes
+  const guids = useMemo(
+    () => guidsOf(kept.filter((row) => status !== 'applied' || row.action !== 'delete')),
+    [kept, status]
+  )
+  return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} />
+}
+
+export const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'
+
+function ChangeHeadline({
+  change,
+  selection,
+}: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const { locale } = useLocale()
+  const { status, title, changes, outcome } = change
+  const { revertedBy, missing } = decisionOf(change)
+  const total = summarize(changes).elements
+  const count = selection?.elements ?? total
+  const sentence = withoutCount(title, total)
+  const counted = sentence !== title
+  if (status === 'previewed')
+    return (
+      <div role="status" data-card-state="" className={cn(STATE_LINE, 'text-section [overflow-wrap:anywhere] text-pretty hyphens-auto')}>
+        {counted && (
+          <span className="mr-1.5 text-3xl leading-none font-semibold tabular-nums">
+            {formatCount(count, locale)}
+          </span>
+        )}
+        {sentence}
+      </div>
+    )
+  const type = commonType(changes.filter(({ kept }) => !kept))
+  const said = revertedBy
+    ? t('change.takenBack')
+    : status === 'applied'
+      ? outcome?.missed?.length
+        ? t('change.donePartly')
+        : total === 0
+          ? t('change.doneAll')
+          : missing > 0
+            ? t('change.done', { elements: words.part(type, total - missing, total) })
+            : t('change.done', { elements: words.count(type, total) })
+      : t(`change.states.${status}`)
+  return (
+    <div className={cn(STATE_LINE, 'flex min-w-0 items-center gap-2')} role="status" data-card-state="">
+      {revertedBy ? (
+        <Undo2 className="text-muted-foreground size-5 shrink-0" aria-hidden />
+      ) : (
+        <ChangeStateGlyph
+          state={status === 'applied' && (outcome?.unverified ?? 0) > 0 ? 'unknown' : status}
+          className="size-5"
+        />
+      )}
+      <p className="text-section min-w-0 text-balance tabular-nums [overflow-wrap:anywhere]">{said}</p>
+    </div>
+  )
+}
+
+/** The number stands large before the sentence, so the sentence does not repeat it. */
+function withoutCount(title: string, count: number): string {
+  const [first, ...rest] = title.split(' ')
+  return String(count) === first ? rest.join(' ') : title
+}
+
+/** Everything about the change in words, for whoever wants to read it. */
+export function ChangeDetails({
+  change,
+  selection,
+}: Pick<ChangeBodyProps, 'change' | 'selection'>): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { id, projectId, status, changes, title, outcome } = change
+  const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
+  const planned = isPictured(change) && plan !== null
+  const told = useMemo(() => toldBy(change), [change])
+  const rows = useMemo(() => readable(changes), [changes])
+  const groups = useMemo(() => groupChanges(rows), [rows])
+  const { along, also } = useMemo(() => {
+    const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
+    return {
+      along: groupChanges(readable(followed)),
+      also: groupChanges(readable([...own, ...unexpected])),
+    }
+  }, [change])
+  if (changes.length === 0) return null
+  return (
+    <ToldFieldsProvider value={told}>
+      <Collapsible className="group/details flex min-w-0 flex-col">
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-foreground -ml-2 self-start px-2"
+            data-attr="cad-change-details"
+          >
+            <ChevronRight
+              className="duration-quick transition-transform ease-out group-data-[state=open]/details:rotate-90 motion-reduce:transition-none"
+              aria-hidden
+            />
+            {t('change.details')}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="flex min-w-0 flex-col gap-3 pt-2">
+            {status !== 'previewed' && !titleTellsMore(change) && (
+              <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
+            )}
+            {reason && (
+              <p className="text-muted-foreground text-sm [overflow-wrap:anywhere] text-pretty">
+                {reason}
+              </p>
+            )}
+            {status !== 'previewed' && change.cautions.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <p className="text-meta text-muted-foreground" aria-hidden>
+                  {t('change.cautions')}
+                </p>
+                <Cautions cautions={change.cautions} />
+              </div>
+            )}
+            <ConflictList conflicts={conflicts} />
+            {status === 'applied' && !revertedBy && <Measured change={change} />}
+            <ChangeGroups
+              projectId={projectId}
+              changeId={id}
+              groups={groups}
+              status={status}
+              selection={selection}
+            />
+            <LeftOutList leftOut={leftOut} />
+            {!planned && <ShowChange change={change} selection={selection} />}
+            {!groups.every((group) => toldOneByOne(group) && group.rows.length <= EACH_AT_MOST) && (
+              <ChangeRows
+                projectId={projectId}
+                changeId={id}
+                groups={groups}
+                count={rows.length}
+                selection={selection}
+              />
+            )}
+            {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
+            {[
+              { head: t('change.followedHead'), key: 'along', groups: along },
+              { head: t('change.alsoChangedHead'), key: 'also', groups: also },
+            ].map(
+              (part) =>
+                part.groups.length > 0 && (
+                  <div key={part.key} className="flex flex-col gap-2">
+                    <p className="text-name">{part.head}</p>
+                    <ChangeGroups
+                      projectId={projectId}
+                      changeId={`${id}:${part.key}`}
+                      groups={part.groups}
+                      status={status}
+                    />
+                  </div>
+                )
+            )}
+            {outcome?.undoName && !revertedBy && (
+              <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">
+                {t('change.undoName', { name: outcome.undoName })}
+              </p>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </ToldFieldsProvider>
+  )
+}
+
+function TakenOut({ selection }: { selection: ChangeSelection }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-sm">
+      <p role="status" className="text-muted-foreground tabular-nums">
+        {t('change.takenOut', { count: selection.takenOut })}
+      </p>
+      <TakeAllIn selection={selection}>{t('change.takeAllIn')}</TakeAllIn>
+    </div>
+  )
+}
+
+function Outcome({
+  change,
+  onChanged,
+}: Pick<ChangeBodyProps, 'change' | 'onChanged'>): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { status, outcome } = change
+  if (status === 'applied') return <AppliedReport change={change} onChanged={onChanged} />
+  if (status === 'refused') {
+    const { conflicts } = decisionOf(change)
+    const untouched = outcome?.error?.changed === 'none'
+    const drift = outcome?.error?.code === 'drift'
+    return (
+      <div className="flex flex-col gap-1 text-sm">
+        {drift && conflicts.length > 0 ? (
+          <ConflictNames conflicts={conflicts} />
+        ) : (
+          <p>{t(drift ? 'change.drift' : 'change.refusedOther')}</p>
+        )}
+        <p className="text-muted-foreground">
+          {t(untouched ? 'change.untouched' : 'change.maybeTouched')}
+        </p>
+      </div>
+    )
+  }
+  if (status === 'unknown')
+    return <p className="text-sm">{t('change.unknownBody')}</p>
+  return null
+}
+
+const NEXT_STEPS = {
+  partly: { attr: 'cad-change-finish', label: 'change.finish', ask: 'change.finishAsk' },
+  refused: { attr: 'cad-change-propose-again', label: 'change.proposeAgain', ask: 'change.proposeAgainAsk' },
+  unknown: { attr: 'cad-change-look-up', label: 'change.lookUp', ask: 'change.lookUpAsk' },
+} as const
+
+function NextStep({
+  change,
+  onAsk,
+}: {
+  change: ChangeOnCard
+  onAsk?: AskAgent
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { status, title, outcome, revertedBy } = change
+  const next = status === 'applied' && outcome?.missed?.length && !revertedBy ? 'partly' : status
+  if (!onAsk || !(next === 'partly' || next === 'refused' || next === 'unknown')) return null
+  const { attr, label, ask } = NEXT_STEPS[next]
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      className="self-start"
+      data-attr={attr}
+      onClick={() => onAsk(t(ask, { title }))}
+    >
+      {t(label)}
+    </Button>
+  )
+}

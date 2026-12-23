@@ -1,0 +1,133 @@
+import asyncio
+import json
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from cad_connector.command_answers import answer_paths
+from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
+from cad_connector.instances import Instance
+from cad_connector.official_server import ToolAnswer, ToolRefused
+from cad_connector.sent_pictures import fitted
+from cad_connector.step_schema import params_problem, withholding
+from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
+
+SEARCH_PAGES = 4
+ENOUGH_COMMANDS = 12
+DESCRIPTION_CHARACTERS = 240
+JOINED_BYTES = RESULT_BYTES * 3 // 4
+schemas: dict[str, dict] = {}
+
+
+async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
+    policy, server = command_policy(), await instance.archicad.server()
+    found: dict[str, dict] = {}
+    query_id = ""
+    for _ in range(SEARCH_PAGES):
+        asked = {"keywords": wanted.keywords, "query_id": query_id}
+        page = (await server.call_tool("archicad_list_commands", asked)).content["result"]
+        query_id = page["query_id"]
+        for one in page["matches"]:
+            if one["name"] in policy.commands:
+                found[one["name"]] = _listed(policy, one, instance.version)
+        if sum(one["access"] != "refused" for one in found.values()) >= ENOUGH_COMMANDS or not page["remaining"]:
+            break
+    return {"commands": list(found.values())}
+
+
+def _listed(policy: Policy, match: dict, version: int) -> dict:
+    name = match["name"]
+    reason = policy.why_not_offered(name, version)
+    if reason is not None:
+        return {"name": name, "access": "refused", "description": reason}
+    command, description = policy.commands[name], in_short(match["description"])
+    return {"name": name, "access": command.access, "description": description, **_unrehearsed(command)}
+
+
+def _unrehearsed(command: Command) -> dict:
+    return {"rehearsed": False} if command.access == "change" and not command.rehearsed else {}
+
+
+def in_short(description: str) -> str:
+    kept = ""
+    for sentence in re.split(r"(?<=[.;]) +", description):
+        if kept and len(kept) + len(sentence) >= DESCRIPTION_CHARACTERS:
+            break
+        kept = f"{kept} {sentence}".strip()
+    return kept
+
+
+async def reviewed_schema(instance: Instance, name: str) -> dict:
+    if name not in schemas:
+        server = await instance.archicad.server()
+        try:
+            answer = await server.call_tool("archicad_get_command_schema", {"command_name": name})
+        except ToolRefused as error:
+            raise CallFailed("refused", str(error)) from error
+        schemas[name] = answer.content["input_schema"]
+    command = command_policy().commands[name]
+    if schema_hash(schemas[name]) != command.reviewed:
+        raise CallFailed("refused", f"{name} is refused: its parameters changed since it was reviewed.")
+    return withholding(schemas[name], command.withheld)
+
+
+async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
+    command = command_policy().allowed(wanted.name, ("read", "screen", "change"), instance.version)
+    whole = await reviewed_schema(instance, wanted.name)
+    params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
+    schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
+    answers = answer_paths(command.title, command.official) if command.access == "change" else None
+    told = {"answers": answers} if answers else {}
+    return {"name": command.name, "access": command.access, **_unrehearsed(command), "schema": schema, **told}
+
+
+def _resolved(params: dict, whole: dict) -> dict:
+    reference = params.get("$ref", "")
+    return whole["$defs"][reference.removeprefix("#/$defs/")] if reference else params
+
+
+async def call_command(instance: Instance, wanted: CallInput) -> dict:
+    command = command_policy().allowed(wanted.name, ("read", "screen"), instance.version)
+    schema = await reviewed_schema(instance, wanted.name)
+    params = wanted.params if "params" in schema["properties"] else None
+    if params is None and wanted.params:
+        raise CallFailed("invalid", f"{wanted.name} takes no parameters.")
+    if command.withheld and (problem := params_problem(schema, wanted.params)):
+        raise CallFailed("invalid", f"{wanted.name}: {problem}.")
+    found, more = await _joined(instance, command, params, wanted.page_token)
+    answer = dict(found.content)
+    if found.images:
+        answer["images"] = await asyncio.to_thread(fitted, found.images)
+    return {"answer": answer, "nextPageToken": more, **({"screen": True} if command.access == "screen" else {})}
+
+
+async def _joined(
+    instance: Instance, command: Command, params: dict | None, token: str | None
+) -> tuple[ToolAnswer, str | None]:
+    """The official server answers a list in short pages: here they are one list, as long as it can be sent."""
+    first = await instance.archicad.answer(command.name, params, token)
+    whole, token = dict(first.content), first.content.get("next_page_token")
+    size = _bytes(whole)
+    while token and not first.images:
+        page = (await instance.archicad.answer(command.name, params, token)).content
+        size += _bytes(page)
+        if size > JOINED_BYTES:
+            break
+        whole[command.pages] = [*whole[command.pages], *page[command.pages]]
+        token = page.get("next_page_token")
+    whole.pop("next_page_token", None)
+    if "pagination" in whole:
+        returned = len(whole[command.pages])
+        whole["pagination"] = {**whole["pagination"], "returned": returned, "truncated": token is not None}
+    return ToolAnswer(whole, first.images), token
+
+
+def _bytes(content: Mapping[str, Any]) -> int:
+    return len(json.dumps(content, ensure_ascii=False).encode())
+
+
+def too_large(size: int) -> CallFailed:
+    megabytes = size / 1_000_000
+    return CallFailed(
+        "invalid", f"The answer has {megabytes:.1f} MB, more than {RESULT_BYTES // 1_000_000} MB. Ask for less."
+    )

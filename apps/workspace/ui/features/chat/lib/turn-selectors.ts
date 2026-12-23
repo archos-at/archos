@@ -1,5 +1,6 @@
-import { v5 as uuidv5 } from 'uuid'
 import type { ChatMessage, PendingInteraction } from '../types'
+import type { ClientMessage } from '@/adapters/api/wire-v2'
+import { questionOfTurn } from '@/lib/turns/reply-turn'
 import type { TurnView } from '@/lib/turns/turn-fold'
 
 export const runningTurnIn = (
@@ -56,5 +57,17 @@ export const openQuestionIn = (messages: readonly ChatMessage[] | undefined): Pe
   return { turnId: last.promptParentId ?? last.id, interactionId: last.promptId, input: last.promptInputType ?? 'text' }
 }
 
-export const replyTurnId = (conversationId: string, question: PendingInteraction): string =>
-  uuidv5(`grid:reply:${conversationId}:${question.turnId}:${question.interactionId}`, uuidv5.URL)
+export const questionIdOfTurn = (
+  conversation: { id: string; messages: readonly ChatMessage[] } | null | undefined,
+  turnId: string
+): string => (conversation && questionOfTurn(conversation.messages, conversation.id, turnId)?.id) || turnId
+
+export type InteractionResponse = Extract<ClientMessage, { interaction_id: string }>
+
+export const answerTo = (question: PendingInteraction, conversationId: string, response: string): InteractionResponse => ({
+  type: 'interaction_response',
+  conversation_id: conversationId,
+  turn_id: question.turnId,
+  interaction_id: question.interactionId,
+  answer: question.input === 'choice' ? { option_id: response } : { text: response },
+})

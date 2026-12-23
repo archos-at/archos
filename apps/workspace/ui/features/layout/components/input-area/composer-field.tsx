@@ -21,7 +21,7 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
     <>
       <Textarea
         ref={controller.textareaRef}
-        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base phone:group-data-resting/composer:w-0 phone:group-data-resting/composer:flex-1 phone:group-data-resting/composer:overflow-hidden phone:group-data-resting/composer:py-2.5 phone:group-data-resting/composer:whitespace-nowrap"
+        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base phone:group-data-resting/composer:w-0 phone:group-data-resting/composer:flex-1 phone:group-data-resting/composer:overflow-hidden phone:group-data-resting/composer:py-2.5 phone:group-data-resting/composer:whitespace-nowrap placeholder:truncate"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
         onKeyDown={(e) => {
@@ -36,7 +36,7 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}
         onBlur={controller.rememberDictationCaret}
-        placeholder={resting && phone ? controller.restingPlaceholder : controller.getPlaceholder()}
+        placeholder={resting && phone ? controller.placeholders.resting : controller.placeholders.open}
         disabled={controller.fieldLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}

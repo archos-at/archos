@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { Construction } from 'lucide-react'
 import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
@@ -101,11 +101,12 @@ function Unrouted(): JSX.Element {
 
 export default function WorkspacePreviewPage(): JSX.Element {
   const pathname = usePathname() ?? ''
+  const locale = useSearchParams()?.get('locale') === 'en' ? 'en' : 'de'
   if (!pathname.startsWith('/app')) return <Unrouted />
   const [, , scope, projectId, section, place] = pathname.split('/')
   const inProject = scope === 'projects' && projectId === AUTOMATION_PROJECT_ID
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
       <AppConfigProvider config={config}>
         <AppShellChrome
           projects={PROJECTS}

@@ -16,6 +16,7 @@ export const presence = {
     title: 'You are signed out',
     description:
       'Your sign-in has expired. Sign in again in a new tab. This page stays open with everything you typed, and carries on from here afterwards.',
+    descriptionInside: 'Sign in again, and this continues here.',
     signIn: 'Sign in',
     later: 'Later',
   },

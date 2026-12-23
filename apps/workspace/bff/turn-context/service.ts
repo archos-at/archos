@@ -32,7 +32,11 @@ import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/o
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import { goldenTurnFor } from '@/lib/base-knowledge/golden/turn'
+import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
+import { cadStandingForTurn } from '@/lib/cad/turn-standing'
+import { filedModelsForTurn } from '@/lib/cad/filed-models'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
+import { openModelHelp } from './open-model-help'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
 import { TurnContextTiming } from './timing'
@@ -42,6 +46,7 @@ import { calendarDayIn } from '@/lib/format'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
+  appliedModelChangeOf,
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
@@ -68,15 +73,21 @@ function advisoryPart(missed: Set<TurnContextPart>) {
   }
 }
 
+async function modelsForTurn(session: AuthorizedSession, projectId: string): Promise<Pick<WorkspaceFacts, 'openModels' | 'filedModels'>> {
+  const openModels = await openModelsForTurn(session, projectId)
+  if (openModels.some(({ linked }) => linked)) return { openModels }
+  return { openModels, filedModels: await advisory('list the filed models', () => filedModelsForTurn(session, projectId)) }
+}
+
 async function loadWorkspaceBlock(
   session: AuthorizedSession,
   context: VerifiedRequestContext,
   projectAccess: ProjectAccess | null,
   query: string | undefined,
   decided: PromptFacts,
-): Promise<string> {
+): Promise<{ workspace: string; openModelHelp: string | null }> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions] = await Promise.all([
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -88,7 +99,16 @@ async function loadWorkspaceBlock(
         )
       : Promise.resolve(null),
     advisory('load the office conventions', () => officeConventionsForTurn(organizationId, query)),
+    projectId && decided.workspaceRead === 'all'
+      ? advisory('list the open CAD models', () => modelsForTurn(session, projectId))
+      : Promise.resolve(null),
+    projectId && conversationId
+      ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
+      : Promise.resolve(null),
+    advisory('see how the asker stands with the CAD program', () => cadStandingForTurn(session, decided.workspaceRead === 'all')),
   ])
+  const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
+  const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
     projectRole: projectAccess?.role ?? null,
@@ -96,7 +116,10 @@ async function loadWorkspaceBlock(
     conversation: conversationId ? { id: conversationId, workspaceRead: decided.workspaceRead } : null,
     inboxWaiting,
     activeRuns,
-    proposals: (proposals ?? []).slice(0, MAX_WORKSPACE_PROPOSALS).map((row) => ({
+    proposals: (proposals ?? [])
+      .slice(0, MAX_WORKSPACE_PROPOSALS)
+      .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))
+      .map((row) => ({
       id: row.id,
       kind: row.kind,
       status: row.status,
@@ -105,8 +128,14 @@ async function loadWorkspaceBlock(
     })),
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,
+    ...models,
+    modelChanges: modelChanges?.map(({ fact }) => fact),
+    cadStanding,
   }
-  return renderWorkspaceBlock(facts)
+  return {
+    workspace: renderWorkspaceBlock(facts),
+    openModelHelp: hasOwnModelOpen ? await advisory('load how to work in the open model', () => openModelHelp(organizationId)) : null,
+  }
 }
 
 async function loadPersonalMemory(
@@ -186,7 +215,7 @@ export async function loadTurnContext(
       knowledgeContextForTurn(organizationId, projectId ?? null, timed, conversationId ?? null, 'turn', today),
   )
 
-  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, workspace, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
+  const [projectContext, orgInstructions, memory, personalMemory, temporary, decisions, reviewDecisions, drewOnOthers, referenceProjects, folders, now, baseKnowledge, knowledgeContext, projectModels] = await Promise.all([
     projectId ? timed('profile', () => loadProjectPromptView(projectId, organizationId)) : Promise.resolve(null),
     timed('instructions', () => resolveOrgInstructions(organizationId)),
     timed('memory', () => buildMemoryDigests(projectId ?? undefined, organizationId, { query, timing: digestTiming })),
@@ -226,7 +255,8 @@ export async function loadTurnContext(
     temporary,
     drewOnOtherProjects: drewOnOthers,
     referenceProjects,
-    workspace,
+    workspace: now?.workspace ?? null,
+    openModelHelp: now?.openModelHelp ?? null,
     baseKnowledge: baseKnowledge?.block ?? null,
     baseKnowledgeLabels: (baseKnowledge?.labels ?? []).map((label) => ({ ...label })),
     knowledgeContext,

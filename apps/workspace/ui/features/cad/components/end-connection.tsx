@@ -1,0 +1,102 @@
+'use client'
+
+import { useState, type JSX, type ReactNode } from 'react'
+import Link from 'next/link'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import { problemOf, type CadProblem } from '../lib/client'
+import { PEOPLE_PATH, SESSIONS_PATH } from '../lib/office'
+
+export interface Leaving {
+  id: string
+  computer: string
+  /** Whose it is; null when it is the reader's own. */
+  person: string | null
+}
+
+const LINK = 'text-foreground underline underline-offset-4'
+
+/** Says what ending a connection stops, and what it leaves open, before it is ended. */
+export function EndConnectionDialog({
+  leaving,
+  onClose,
+  onEnd,
+}: {
+  leaving: Leaving | null
+  onClose: () => void
+  onEnd: (deviceId: string) => Promise<void>
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const [problem, setProblem] = useState<CadProblem | null>(null)
+  const person = leaving?.person ?? null
+
+  const end = async (): Promise<void> => {
+    if (!leaving) return
+    setProblem(null)
+    try {
+      await onEnd(leaving.id)
+    } catch (error) {
+      setProblem(problemOf(error))
+      throw error
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      open={leaving !== null}
+      onOpenChange={(open) => {
+        if (open) return
+        setProblem(null)
+        onClose()
+      }}
+      title={t('ending.title')}
+      description={[leaving?.computer, person].filter(Boolean).join(', ')}
+      confirmLabel={t('ending.action')}
+      cancelLabel={t('connect.cancel')}
+      onConfirm={end}
+      confirmTestId="cad-machine-disconnect-confirm"
+    >
+      <div className="flex flex-col gap-4 pt-2">
+        <Points title={t('ending.stops')}>
+          <li>{t('ending.stopsAccess')}</li>
+          <li>{t('ending.stopsCopies')}</li>
+          <li>{person === null ? t('ending.returnsMine') : t('ending.returns')}</li>
+        </Points>
+        <Points title={t('ending.stays')}>
+          <li>{t('ending.staysWriting')}</li>
+          <li>{t('ending.staysFiles')}</li>
+          <li>
+            {t('ending.staysBrowser')}{' '}
+            {person === null ? (
+              <Link href={SESSIONS_PATH} className={LINK}>
+                {t('ending.sessionsMine')}
+              </Link>
+            ) : (
+              <>
+                {t('ending.sessionsTheirs')}{' '}
+                <Link href={PEOPLE_PATH} className={LINK}>
+                  {t('ending.removePerson')}
+                </Link>
+              </>
+            )}
+          </li>
+        </Points>
+        {problem && (
+          <p role="alert" className="text-destructive">
+            {t(`problems.${problem}`)}
+          </p>
+        )}
+      </div>
+    </ConfirmDialog>
+  )
+}
+
+function Points({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-foreground font-medium">{title}</p>
+      <ul className="flex list-disc flex-col gap-1 pl-4">{children}</ul>
+    </div>
+  )
+}

@@ -137,7 +137,7 @@ export const FlowInner: FC<{ built: BuiltGraph; layout: FanLayout; live: boolean
       style={{
         ['--banner-w' as string]: `${layout.contentW}px`,
         ['--source-w' as string]: `${layout.colW}px`,
-        minHeight: MIN_HEIGHT,
+        minHeight: live ? MIN_HEIGHT : undefined,
       }}
       className="w-full"
       data-testid="reasoning-flow"

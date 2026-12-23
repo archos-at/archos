@@ -5,6 +5,7 @@ import { AppShellChrome } from '@/components/shell/app-shell-chrome'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recorder'
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
+import { CadOfferProvider } from '@/features/cad'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
 import { PageArrivals } from '@/components/shell/page-arrivals'
@@ -14,6 +15,7 @@ import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
+import { CadWayIn } from '@/components/shell/cad-way-in'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
@@ -34,6 +36,8 @@ export default async function AppShellLayout({
     <RailChatsProvider projectIds={projectIds}>
     <OfficeLookProvider officeName={chrome.organizationName} rights={chrome.officeLook}>
     <ShellNormDialog>
+    <CadOfferProvider offered={chrome.cadSetupOffered}>
+    <CadWayIn open={chrome.cadAvailable}>
     <AppShellChrome
       projects={chrome.projects}
       projectActivity={chrome.projectActivity}
@@ -80,6 +84,8 @@ export default async function AppShellLayout({
       <WaitingTextField />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
+    </CadWayIn>
+    </CadOfferProvider>
     </ShellNormDialog>
     </OfficeLookProvider>
     </RailChatsProvider>

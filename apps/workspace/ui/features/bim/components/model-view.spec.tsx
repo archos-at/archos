@@ -29,6 +29,7 @@ const WALL = {
 
 vi.mock('./ifc-viewer-canvas', () => ({
   IfcViewerCanvas: (props: {
+    className?: string
     onStatus?: (status: unknown) => void
     onBounds?: (bounds: { minMetres: number; maxMetres: number } | null) => void
     onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
@@ -37,6 +38,8 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
     boxedExpressId?: number | null
     fitNonce?: number
+    newerSourceUrl?: string | null
+    onNewerShown?: () => void
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -48,7 +51,8 @@ vi.mock('./ifc-viewer-canvas', () => ({
     }, [onStatus])
     return (
       <>
-        <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
+        <canvas data-testid="ifc-canvas" className={props.className} data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
+        <button type="button" data-testid="draw-newer" data-url={props.newerSourceUrl ?? ''} onClick={() => props.onNewerShown?.()} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
@@ -106,15 +110,17 @@ vi.mock('../hooks/use-bim-model', () => ({
     error: null,
     reload: () => {},
   }),
-  useBimElements: (modelId: string | null) => ({
+  useBimElements: (modelId: string | null, readAt: string | null) => ({
     data: modelId ? state.elements : null,
+    readAt,
     isLoading: false,
     error: null,
     reload: () => {},
   }),
   useBimElementDetail: () => ({ data: state.detail, isLoading: false, error: null }),
-  useBimModelSource: (modelId: string | null) => ({
+  useBimModelSource: (modelId: string | null, _webGpu: boolean, readAt: string | null) => ({
     data: modelId ? state.sourceUrl : null,
+    readAt,
     isLoading: false,
     error: state.sourceError,
     reload: sourceReload,
@@ -246,6 +252,36 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('ModelView — without a picture', () => {
+  const nothingToSteer = (): void => {
+    expect(screen.queryByTestId('model-tools')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '3D' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Storeys' })).not.toBeInTheDocument()
+  }
+
+  it('leads a browser without graphics to the rooms and elements', async () => {
+    setWebGpu(false)
+    render(<Harness />)
+    const onward = await screen.findByRole('button', { name: 'See rooms and elements' })
+    nothingToSteer()
+    await userEvent.click(onward)
+    expect(screen.getByTestId('model-tool-panel')).toHaveAttribute('data-tab', 'structure')
+  })
+
+  it('says that the file cannot be reached, and asks for it again on a press', async () => {
+    state.sourceError = 'unavailable'
+    render(<Harness />)
+    expect(await screen.findByText(/The model file cannot be reached right now/)).toBeInTheDocument()
+    nothingToSteer()
+    sourceReload.mockClear()
+    const again = screen.getByRole('button', { name: /try again/i })
+    await userEvent.click(again)
+    expect(again).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(sourceReload).toHaveBeenCalledOnce())
+    expect(screen.getByRole('button', { name: 'See rooms and elements' })).toBeInTheDocument()
+  })
+})
+
 describe('ModelView — the bar', () => {
   it('carries Measure and Section as square glyphs named for a screen reader, and no rail of storeys', async () => {
     render(<Harness />)
@@ -288,15 +324,15 @@ describe('ModelView — the bar', () => {
     await waitFor(() => expect(controller.mode).toBe('plan'))
     await user.click(screen.getByRole('radio', { name: '3D' }))
     const section = screen.getByTestId('model-tool-section')
-    expect(section).toHaveAttribute('aria-pressed', 'true')
-
-    await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 
     await user.click(section)
     expect(section).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByRole('slider')).toBeInTheDocument()
+
+    await user.click(section)
+    expect(section).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 })
 
@@ -441,22 +477,51 @@ describe('ModelView — the view menu', () => {
 })
 
 describe('ModelView — the plan', () => {
+  const onPlan = () => waitFor(() => expect([controller.mode, controller.isAwaitingPlan]).toEqual(['plan', false]))
+
   it('opens on the ground storey, cut a metre above its floor, and keeps Section on', async () => {
     render(<Harness />)
-    await screen.findByTestId('ifc-canvas')
-
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     expect(controller.storey).toBe('Erdgeschoss')
     expect(controller.section?.atMetres).toBe(1)
     expect(screen.getByRole('radio', { name: 'Floor plan' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('model-storey-cut')).toHaveTextContent('Cut +1')
     expect(screen.getByTestId('model-tool-section')).toBeDisabled()
+  })
+
+  it('never shows the building in 3D on its way to the plan', async () => {
+    const modes = new Set<string>()
+    const seen: string[] = []
+    const watch = () => {
+      const canvas = screen.queryByTestId('ifc-canvas')
+      if (canvas) seen.push(`${controller.mode} ${controller.section ? 'cut' : 'whole'} ${canvas.closest('.opacity-0') ? 'veiled' : 'shown'}`)
+      const pressed = screen.queryAllByRole('radio').find((radio) => radio.getAttribute('aria-checked') === 'true')
+      if (pressed) modes.add(pressed.textContent ?? '')
+    }
+    const changes = new MutationObserver(watch)
+    changes.observe(document.body, { subtree: true, childList: true, attributes: true })
+    render(<Harness />)
+    watch()
+    await onPlan()
+    watch()
+    changes.disconnect()
+    expect([...modes]).toEqual(['Floor plan'])
+    expect(seen[0]).toBe('plan whole veiled')
+    expect(seen.at(-1)).toBe('plan cut shown')
+    expect(seen).not.toContain('plan whole shown')
+  })
+
+  it('says one height for the cut, and what it counts from', async () => {
+    render(<Harness />)
+    await onPlan()
+    const slider = screen.getByRole('slider', { name: /cut/i })
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^1[.\d]* m above floor$/))
+    expect(screen.getByTestId('model-storeys')).not.toHaveTextContent(/Cut/)
   })
 
   it('carries the cut to the storey the reader moves to, at the same height above its floor', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
 
     await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
     expect(controller.storey).toBe('Obergeschoss')
@@ -470,7 +535,7 @@ describe('ModelView — the plan', () => {
     shed.summary?.storeys.push({ globalId: null, expressId: 3, name: 'Technik', elevation: null, elementCount: 4 })
     state.models = [shed]
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     expect(screen.getByRole('button', { name: /Technik/ })).toBeDisabled()
 
     await user.click(screen.getByRole('radio', { name: '3D' }))
@@ -480,10 +545,30 @@ describe('ModelView — the plan', () => {
     expect(controller.section?.atMetres).toBe(1)
   })
 
+  it('shows the whole house on the first press of 3D, and the storey a reader chose in the plan as that storey', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await onPlan()
+
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.storey).toBeNull()
+    expect(controller.section).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: 'Floor plan' }))
+    await user.click(screen.getByRole('button', { name: /Obergeschoss/ }))
+    await user.click(screen.getByRole('radio', { name: '3D' }))
+    expect(controller.storey).toBe('Obergeschoss')
+    expect(controller.section?.atMetres).toBe(4.2)
+
+    await user.click(screen.getByRole('button', { name: /All storeys/ }))
+    expect(controller.storey).toBeNull()
+    expect(controller.section).toBeNull()
+  })
+
   it('keeps the cut in 3D, and goes back to the plan at that height', async () => {
     const user = userEvent.setup()
     render(<Harness />)
-    await waitFor(() => expect(controller.mode).toBe('plan'))
+    await onPlan()
     act(() => controller.viewport.setSection({ atMetres: 1.4, flipped: false }))
 
     await user.click(screen.getByRole('radio', { name: '3D' }))
@@ -847,5 +932,50 @@ describe('ModelView — nothing to show', () => {
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('The model is on screen')
+  })
+})
+
+describe('a newer version of the model while somebody looks at it', () => {
+  const ROOF = { ...WALL, globalId: 'g-r1', expressId: 90, name: 'Dach' }
+  const summaryWith = (storey: string) => {
+    const summary = model().summary!
+    return { ...summary, storeys: [...summary.storeys, { globalId: null, expressId: 3, name: storey, elevation: 6.4, elementCount: 1 }] }
+  }
+  const filed = (by: string) => ({ version: 1, at: new Date().toISOString(), by })
+  const waiting = () => screen.getByTestId('draw-newer').dataset.url
+  const tuesdayComes = () => {
+    state.models = [model({ extractedAt: 'tuesday', filed: filed('Ben'), summary: summaryWith('Dachgeschoss') })]
+    state.elements = [WALL, ROOF]
+    state.sourceUrl = 'https://example.test/haus-a-2.ifc'
+  }
+
+  beforeEach(() => {
+    state.models = [model({ extractedAt: 'monday', filed: filed('Anna') })]
+  })
+
+  it('keeps drawing, storeys and words of the one on the stage, and goes to the newer at a press', async () => {
+    const { rerender } = render(<Harness />)
+    const canvas = await screen.findByTestId('ifc-canvas')
+    tuesdayComes()
+    rerender(<Harness />)
+    expect(screen.getByTestId('model-stand')).toHaveTextContent(/^Older version: .*Anna · new version ready/)
+    expect(screen.queryByRole('button', { name: /Dachgeschoss/ })).toBeNull()
+    expect(waiting()).toBe('')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(waiting()).toBe(state.sourceUrl)
+    await userEvent.click(screen.getByTestId('draw-newer'))
+    expect(screen.getByTestId('model-stand')).toHaveTextContent(/^Current version: .*Ben$/)
+    expect(screen.getByRole('button', { name: /Dachgeschoss/ })).toBeInTheDocument()
+    expect(screen.getByTestId('ifc-canvas')).toBe(canvas)
+  })
+
+  it('goes there without a press when it is asked to show an element only the newer one has', async () => {
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    tuesdayComes()
+    rerender(<Harness />)
+    act(() => handModelView('doc-1', { highlights: [{ globalIds: ['g-r1'], status: 'info' }] }))
+    await waitFor(() => expect(waiting()).toBe(state.sourceUrl))
   })
 })

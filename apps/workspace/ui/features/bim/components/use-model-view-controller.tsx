@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
-import { supportsWebGpu, type BimViewerElement } from '../lib/model-index'
+import type { BimViewerElement } from '../lib/model-index'
 import {
   buildModelHref,
   buildModelQuery,
@@ -13,16 +13,7 @@ import {
   type BimModelView,
 } from '../lib/model-link'
 import { levelElevation, pickStageModel, stageLevels, stageModelMatched } from '../lib/stage-model'
-import {
-  cutOverFloor,
-  groundLevel,
-  heightAboveFloor,
-  levelNamed,
-  modeOf,
-  modelCamera,
-  planCamera,
-} from '../lib/plan-mode'
-import type { BimViewerCameraState } from '../lib/viewer-camera'
+import { modeOf } from '../lib/plan-mode'
 import { dropModelView, onModelViewHanded, readModelView } from '../lib/model-view-handoff'
 import { createHoverStore } from '../lib/hover-store'
 import type { BimModelHeaderView } from '../lib/model-header'
@@ -31,18 +22,18 @@ import { back } from '@/features/documents'
 import { elementName, modelMenuEntries } from '../lib/model-menu'
 import { classmates, classTitle, isolationOf, namedClass } from '../lib/model-classes'
 import { modelViewOf, type ModelLayer } from '../lib/model-view-state'
+import { useStoreySwitch } from '../hooks/use-storey-switch'
 import { useModelSearch } from './use-model-search'
 import type { ViewerContextTarget } from './ifc-viewer-canvas-contract'
 
 import {
   useBimElementDetail,
-  useBimElements,
-  useBimModelSource,
   useDocumentBimModel,
   useProjectBimModels,
 } from '../hooks/use-bim-model'
 import { useCopyLink } from '../hooks/use-copy-link'
 import { useModelViewport } from '../hooks/use-model-viewport'
+import { useCanvasFailure, useStageVersion } from '../hooks/use-stage-version'
 import { useStageCapture } from '../hooks/use-stage-capture'
 import { useStageHistory } from '../hooks/use-stage-history'
 import { useModelMarks } from '../hooks/use-model-marks'
@@ -71,6 +62,9 @@ export interface ModelViewOptions {
   measures: boolean
   openModel: (header: BimModelHeaderView, view: BimModelView) => void
 }
+
+const namesNoPlace = ({ camera, storey, element, mark, highlights, tab }: BimModelView): boolean =>
+  !(camera || storey || element || mark || highlights || tab)
 
 interface ShownView {
   for: string | null
@@ -128,7 +122,7 @@ export function useModelViewController(options: ModelViewOptions) {
     [pushStep, showView]
   )
 
-  const projectModels = useProjectBimModels(enabled ? projectId : null)
+  const projectModels = useProjectBimModels(enabled ? projectId : null, { follow: true })
   const shelfModel = useDocumentBimModel(enabled && !projectId ? documentId : null)
   const lookup = projectId ? projectModels : shelfModel
   const models = useMemo(() => {
@@ -155,16 +149,10 @@ export function useModelViewController(options: ModelViewOptions) {
   const storey = view.storey ?? null
   const selectedGlobalId = view.element ?? null
 
-  const {
-    data: elements,
-    isLoading: elementsLoading,
-    error: elementsError,
-    reload: reloadElements,
-  } = useBimElements(modelId)
-  const elementList = elements ?? NO_ELEMENTS
-  const detail = useBimElementDetail(modelId, selectedGlobalId)
-  const webGpu = useMemo(() => supportsWebGpu(), [])
-  const source = useBimModelSource(modelId, webGpu)
+  const version = useStageVersion(modelId, model)
+  const { elementsLoading, elementsError, reloadElements, source, header: drawn, newer, showNewer } = version
+  const elementList = version.elements ?? NO_ELEMENTS
+  const detail = useBimElementDetail(modelId, selectedGlobalId, version.readAt)
 
   const { captureFailed, handleCapture } = useStageCapture(model?.filename ?? null)
 
@@ -209,7 +197,10 @@ export function useModelViewController(options: ModelViewOptions) {
   )
 
   const viewport = useModelViewport({
-    sourceUrl: source.data,
+    sourceUrl: version.sourceUrl,
+    newerSourceUrl: version.newerSourceUrl,
+    onNewerShown: version.onNewerShown,
+    onNewerFailed: version.onNewerFailed,
     onReload: source.reload,
     elements: elementList,
     highlights,
@@ -223,6 +214,8 @@ export function useModelViewController(options: ModelViewOptions) {
     onCapture: handleCapture,
     onVisibilityEdit: (previous) => pushStep({ view: null, visibility: previous }),
   })
+
+  useCanvasFailure(version, viewport.status.phase)
 
   const shownName = model?.filename ?? filename
   const hrefOf = useMemo(() => {
@@ -299,68 +292,26 @@ export function useModelViewController(options: ModelViewOptions) {
     [measures, ready, viewport.measure]
   )
 
-  const levels = useMemo(() => stageLevels(model?.summary), [model?.summary])
-  const cutDefault = viewport.defaultCut(levelElevation(model?.summary, storey))
+  const levels = useMemo(() => stageLevels(drawn?.summary), [drawn?.summary])
+  const cutDefault = viewport.defaultCut(levelElevation(drawn?.summary, storey))
   const section = viewport.section
-  const mode = modeOf(viewport.camera)
   const toggleSection = useCallback(
     () => viewport.setSection(section ? null : viewport.cutFacing(cutDefault)),
     [viewport, section, cutDefault]
   )
 
-  const storeyBase = viewport.bounds?.storeyBaseMetres ?? 0
-  const floorOf = useCallback(
-    (name: string | null): number | null => {
-      const elevation = levelNamed(levels, name)?.elevation ?? null
-      return elevation === null ? null : elevation + storeyBase
-    },
-    [levels, storeyBase]
-  )
-  const cutAboveFloor = heightAboveFloor(section, floorOf(storey))
+  const { cutAboveFloor, cutAboveZero, opening, showStorey, showPlan, showModel } = useStoreySwitch({ levels, storey, viewport, setView, asOneStep })
 
-  const cutFollowing = useCallback(
-    (camera: BimViewerCameraState, from: string | null, to: string | null): BimViewerCameraState => {
-      const floor = floorOf(to)
-      if (!camera.section || camera.section.axis || floor === null) return camera
-      const above = heightAboveFloor(camera.section, floorOf(from)) ?? undefined
-      return { ...camera, section: { ...camera.section, atMetres: cutOverFloor(floor, above) } }
-    },
-    [floorOf]
-  )
-
-  const showStorey = useCallback(
-    (name: string | null) => {
-      const camera = viewport.camera
-      const next = name === null && modeOf(camera) === 'plan' ? modelCamera(camera) : cutFollowing(camera, storey, name)
-      setView({ storey: name ?? undefined, element: undefined, ...(next === camera ? {} : { camera: next }) })
-    },
-    [viewport.camera, cutFollowing, storey, setView]
-  )
-
-  const showPlan = useCallback(() => {
-    const name = floorOf(storey) === null ? groundLevel(levels) : storey
-    const floor = floorOf(name)
-    const above = heightAboveFloor(viewport.camera.section, floorOf(storey)) ?? undefined
-    const atMetres = floor === null ? viewport.defaultCut(null) : cutOverFloor(floor, above)
-    asOneStep(() => {
-      if (name !== storey) setView({ storey: name ?? undefined })
-      viewport.applyCamera(planCamera(atMetres))
-    })
-  }, [storey, levels, floorOf, viewport, asOneStep, setView])
-  const showModel = useCallback(() => viewport.applyCamera(modelCamera(viewport.camera)), [viewport])
-
-  const openedOnPlanRef = useRef<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
+  const opensOnPlan = own !== null && opened !== own && opening !== null && namesNoPlace(view)
   const boundsKnown = viewport.bounds !== null
   useEffect(() => {
-    if (!own || openedOnPlanRef.current === own || !ready || !boundsKnown) return
-    openedOnPlanRef.current = own
-    const current = viewRef.current
-    if (current.camera || current.storey || current.element || current.mark || current.highlights || current.tab) return
-    const name = groundLevel(levels)
-    const floor = floorOf(name)
-    if (name === null || floor === null) return
-    showView(withModelView(current, { storey: name, camera: planCamera(cutOverFloor(floor)) }))
-  }, [own, ready, boundsKnown, levels, floorOf, showView])
+    if (!own || opened === own || !ready || !boundsKnown) return
+    setOpened(own)
+    if (opening && namesNoPlace(viewRef.current)) showView(withModelView(viewRef.current, { storey: opening.storey ?? undefined, camera: opening.camera }))
+  }, [own, opened, ready, boundsKnown, opening, showView])
+  const mode = opensOnPlan ? 'plan' : modeOf(viewport.camera)
+  const isAwaitingPlan = opensOnPlan || (mode === 'plan' && !ready)
 
   const { copied, copyFailed, copyLink } = useCopyLink()
   const copyViewLink = useMemo(() => {
@@ -387,6 +338,9 @@ export function useModelViewController(options: ModelViewOptions) {
     elementsLoading || elementsError !== null
       ? 0
       : viewport.highlights.reduce((sum, group) => sum + group.unresolved.length, 0)
+  useEffect(() => {
+    if (unresolvedHighlights > 0 && newer === 'offered') showNewer()
+  }, [unresolvedHighlights, newer, showNewer])
   const cappedHighlights = (view.highlights ?? []).reduce(
     (sum, group) => sum + Math.max(0, (group.total ?? 0) - group.globalIds.length),
     0
@@ -577,6 +531,9 @@ export function useModelViewController(options: ModelViewOptions) {
     copyFailed,
     copyViewLink,
     detail,
+    drawn,
+    newer,
+    showNewer,
     elementList,
     elementsError,
     elementsLoading,
@@ -594,6 +551,7 @@ export function useModelViewController(options: ModelViewOptions) {
     measureLabels,
     measures,
     menuEntries,
+    menuTarget,
     isolation,
     boxed,
     className,
@@ -603,6 +561,8 @@ export function useModelViewController(options: ModelViewOptions) {
     showPlan,
     showStorey,
     cutAboveFloor,
+    cutAboveZero,
+    isAwaitingPlan,
     onMenuOpenChange,
     setMenuTarget,
     model,
@@ -624,7 +584,7 @@ export function useModelViewController(options: ModelViewOptions) {
     stageWarning,
     state,
     stepBack,
-    storey,
+    storey: opensOnPlan ? opening.storey : storey,
     t,
     toggleMeasure,
     toggleSection,

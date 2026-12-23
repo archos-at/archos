@@ -1,0 +1,266 @@
+'use client'
+
+import { useMemo, useState, type JSX, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { WRAPPING_LABEL } from '@/components/ui/control-height'
+import { useLocale, useTranslations } from '@/i18n'
+import { cadCopy } from '@/i18n/namespaces/cad'
+import type { CadChangeRow } from '@/lib/cad/wire'
+import { CLAUSE_JOIN } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { ChangeSelection } from '../hooks/use-change-selection'
+import { useElementWords, type ElementWords } from '../hooks/use-element-words'
+import { usePointAt, usePointed } from '../hooks/pointed-elements'
+import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
+import { readable, writtenFields } from '../lib/change-table'
+import { layerChange } from '../lib/composites'
+import { sameElement, wordsAtElements } from '../lib/plan-labels'
+import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
+import type { PlanTone } from '../lib/plan-tones'
+import type { PlanElement } from './plan-presses'
+import { StoryPicture, type StoryView } from './story-picture'
+import { WallLayers } from './wall-layers'
+
+type Change = 'changes' | 'removed' | 'added'
+type StoryPictureAction = (view: StoryView) => ReactNode
+
+const MARKS = [
+  { mark: 'left', ink: 'bg-(--data-series-4)', says: 'plan.left' },
+  { mark: 'arrives', ink: 'bg-info', says: 'plan.arrives' },
+  { mark: 'removed', ink: 'bg-(--data-series-4)', says: 'plan.deleted' },
+  { mark: 'added', ink: 'bg-(--data-series-8)', says: 'plan.added' },
+] as const
+
+/** What is new has no guid until Archicad has made it. */
+function changeOf(guid: string | null, row: CadChangeRow | undefined): Change {
+  if (row?.action === 'delete') return 'removed'
+  return guid === null ? 'added' : 'changes'
+}
+
+/** The change as a drawing: the story with its elements to press, and a wall's layers before and after. */
+export function ChangePicture({
+  change,
+  selection,
+  action,
+}: {
+  change: ChangeOnCard
+  selection?: ChangeSelection
+  /** Beside the plan, to see the same in the CAD program. */
+  action?: StoryPictureAction
+}): JSX.Element | null {
+  const { plan, composites, revertedBy } = decisionOf(change)
+  const rows = selection?.kept ?? change.changes
+  const layers = useMemo(() => layerChange(rows, composites), [rows, composites])
+  if (!plan && !layers) return null
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      {plan && <ChangePlan change={change} plan={plan} selection={selection} action={action} />}
+      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} proposed={change.status === 'previewed'} />}
+    </div>
+  )
+}
+
+function ChangePlan({
+  change,
+  plan,
+  selection,
+  action,
+}: {
+  change: ChangeOnCard
+  plan: Plan
+  selection?: ChangeSelection
+  action?: StoryPictureAction
+}): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const { locale } = useLocale()
+  const { status, changes, id, outcome } = change
+  const { revertedBy, unconfirmed, conflicts } = decisionOf(change)
+  const unlike = useMemo(() => new Set(unlikeOthers(change)), [change])
+  const unlikeHere = useMemo(() => new Set([...unlike].map(sameElement)), [unlike])
+  const [resting, setResting] = useState<string | null>(null)
+  const pointed = usePointed(id)
+  const pointAt = usePointAt(id)
+  const painted = useMemo(() => words.surfaces(writtenFields(changes)), [changes, words])
+
+  const rowOf = useMemo(
+    () => new Map(changes.flatMap((row) => (row.guid ? [[sameElement(row.guid), row] as const] : []))),
+    [changes]
+  )
+  const atElements = useMemo(
+    () =>
+      wordsAtElements(
+        readable(changes),
+        (row) => words.pair(row.before, row.after, row.field).after
+      ),
+    [changes, words]
+  )
+  const elements = useMemo(
+    () =>
+      selection
+        ? tickable(changes, selection.without, words, atElements, t('table.noId'))
+        : undefined,
+    [atElements, changes, selection, t, words]
+  )
+  const confirmed = useMemo(() => {
+    if (status !== 'applied' || revertedBy) return undefined
+    if (!unconfirmed && (outcome?.unverified ?? 0) > 0) return undefined
+    const missing = new Set(unconfirmed?.map(sameElement))
+    return new Set([...rowOf.keys()].filter((guid) => !missing.has(guid)))
+  }, [outcome, revertedBy, rowOf, status, unconfirmed])
+
+  const conflicting = new Set(conflicts.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
+  const toneOf = (shape: PlanShape): PlanTone | null => {
+    if (shape.role === 'context') return null
+    if (shape.role === 'left') return 'removed'
+    const guid = shape.guid ? sameElement(shape.guid) : null
+    const row = guid ? rowOf.get(guid) : undefined
+    if (status === 'refused' && guid && conflicting.has(guid)) return 'conflict'
+    if (revertedBy || status === 'refused') return row ? 'quiet' : null
+    const kept = guid === null || (elements?.get(guid)?.ticked ?? row !== undefined)
+    if (!kept) return status === 'previewed' ? 'stays' : null
+    const kind = changeOf(guid, row)
+    if (kind === 'changes' && status === 'previewed' && guid && unlikeHere.has(guid)) return 'unlike'
+    if (kind !== 'changes') return kind
+    if (status !== 'applied') return painted ? 'plain' : kind
+    if (confirmed && guid && !confirmed.has(guid)) return 'stays'
+    return painted ? 'plain' : 'done'
+  }
+  const drawn = useMemo(() => {
+    const goesNowhere = Boolean(revertedBy) || status === 'refused'
+    const stays = (guid: string): boolean => goesNowhere || elements?.get(sameElement(guid))?.ticked === false
+    return { ...plan, shapes: onlyWhereItStays(plan.shapes, stays) }
+  }, [elements, plan, revertedBy, status])
+  const marks = new Set<PlanTone | 'left' | 'arrives' | null>(drawn.shapes.map((shape) => (shape.role === 'left' ? 'left' : toneOf(shape))))
+  if (marks.has('left') && marks.has('changes')) marks.add('arrives')
+  const unlikeWords = useMemo(() => {
+    const count = unlike.size
+    const told = unlikeBy(change, [...unlike])
+    switch (told.by) {
+      case 'values':
+        return t('plan.unlikeBy.values', {
+          count,
+          field: words.field(told.field),
+          values: new Intl.ListFormat(locale).format(told.values.map((value) => words.pair(value, null, told.field).before)),
+        })
+      case 'field':
+        return t('plan.unlikeBy.field', { count, field: words.field(told.field) })
+      case 'name':
+        return t('plan.unlikeBy.name', { count, example: told.example })
+      default:
+        return t(`plan.unlikeBy.${told.by}`, { count })
+    }
+  }, [change, locale, t, unlike, words])
+  const element = resting ? elements?.get(sameElement(resting)) : undefined
+  const rest = (guid: string | null): void => {
+    if (guid === resting) return
+    setResting(guid)
+    pointAt(guid ? [guid] : [])
+  }
+
+  return (
+    <StoryPicture
+        belongsTo={id}
+        action={action}
+        plan={drawn}
+        label={words.plan(plan)}
+        toneOf={toneOf}
+        words={revertedBy || status === 'refused' ? undefined : atElements}
+        confirmed={confirmed}
+        pointed={pointed}
+        elements={elements}
+        onToggle={(guid) =>
+          selection?.set(
+            changes.filter((row) => row.guid === guid),
+            !elements?.get(sameElement(guid))?.ticked
+          )
+        }
+        onRest={rest}
+      >
+        {status === 'previewed' && selection && (
+          <>
+          {element ? (
+            <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{element.name}</span>
+          ) : (
+            <>
+              {MARKS.filter(({ mark }) => marks.has(mark)).map(({ mark, ink, says }) => (
+                <Key key={mark} className={ink}>
+                  {t(mark === 'added' && onlyNotesAreNew(changes) ? 'plan.annotated' : says)}
+                </Key>
+              ))}
+              {selection.takenOut === 0 && unlike.size > 0 && (
+                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
+                  <Key className="border-info border-[1.5px]">
+                    {unlikeWords}
+                  </Key>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={cn(WRAPPING_LABEL.sm, 'px-2')}
+                    onClick={() =>
+                      selection.set(changes.filter(({ guid }) => guid && unlike.has(guid)), false)
+                    }
+                    data-attr="cad-change-leave-out"
+                  >
+                    {t('plan.leaveOut')}
+                  </Button>
+                </span>
+              )}
+              {selection.takenOut > 0 && (
+                <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
+                  <Key className="border-muted-foreground border border-dashed">
+                    {t('plan.stays', { count: selection.takenOut })}
+                  </Key>
+                  <TakeAllIn selection={selection}>{t('plan.takeIn')}</TakeAllIn>
+                </span>
+              )}
+            </>
+          )}
+          </>
+        )}
+      </StoryPicture>
+  )
+}
+
+export function TakeAllIn({ selection, children }: { selection: ChangeSelection; children: string }): JSX.Element {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={cn(WRAPPING_LABEL.sm, 'px-2')}
+      onClick={selection.restore}
+      data-attr="cad-change-take-all-in"
+    >
+      {children}
+    </Button>
+  )
+}
+
+function Key({ className, children }: { className: string; children: string }): JSX.Element {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] tabular-nums">
+      <span className={cn('h-2 w-3.5 shrink-0', className)} aria-hidden />
+      {children}
+    </span>
+  )
+}
+
+function tickable(
+  rows: readonly CadChangeRow[],
+  without: ReadonlySet<string>,
+  words: ElementWords,
+  atElements: ReadonlyMap<string, readonly string[]>,
+  unnamed: string
+): Map<string, PlanElement> {
+  return new Map(
+    rows.filter(canTakeOut).map((row) => {
+      const key = sameElement(row.guid)
+      const { before } = words.pair(row.before, row.after, row.field)
+      const value = atElements.get(key)?.join(' ') ?? (row.before === null ? null : before)
+      const name = [row.elementId ?? unnamed, value].filter(Boolean).join(CLAUSE_JOIN)
+      return [key, { guid: row.guid, name, ticked: !without.has(row.guid) }]
+    })
+  )
+}

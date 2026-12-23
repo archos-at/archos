@@ -4,6 +4,7 @@ import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
+import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
 import { isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
@@ -308,6 +309,8 @@ const verbAndObject = (
     case 'web':
       return { verb: t(`thinking.work.verb.${verb}`), object: '' }
     case 'workspace': {
+      const named = openModelWords(t, action, 'doing')
+      if (named) return { verb: '', object: named }
       const wording = operationWording(action)
       return wording
         ? { verb: '', object: t(`thinking.work.operation.${wording.phrase}.doing`) }
@@ -327,7 +330,8 @@ const verbAndObject = (
 
 const foundOf = (t: Translator, action: StoredAction, counts: StoredAction['counts']): string => {
   const { hits, documents, files, folders, items } = counts ?? {}
-  if (action.verb === 'workspace' && items !== undefined) return t('thinking.work.found.items', { count: items })
+  if (action.verb === 'workspace' && items !== undefined)
+    return t(isOpenModelCall(action) ? 'thinking.work.found.elements' : 'thinking.work.found.items', { count: items })
   if (action.verb === 'list') {
     if (!action.query && files === 0 && !folders) return t('thinking.work.found.emptyFolder')
     if (action.mount === 'estate' && !action.query && files !== undefined && folders !== undefined)
@@ -359,9 +363,10 @@ const sameWords = (a: string, b: string): boolean => {
 
 export function workParts(
   t: Translator,
-  action: StoredAction,
+  called: StoredAction,
   options: { running?: boolean; fold?: WorkFold; where?: string; reading?: string; measured?: string } = {}
 ): WorkParts {
+  const action = asItTurnedOut(called)
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
@@ -377,7 +382,7 @@ export function workParts(
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
   if (action.status === 'error')
-    return { ...parts, result: t(outcomeUnclear(action) ? 'thinking.work.noReply' : 'thinking.work.failed'), tone: 'error', note: failureNote(t, action) }
+    return { ...parts, result: t(`thinking.work.${failedWord(action)}`), tone: 'error', note: failureNote(t, action) }
   if (action.proposed)
     return { verb: '', object: operationName(t, action), result: t('thinking.work.proposed'), tone: 'ok' }
   if (action.status === 'empty') {
@@ -394,9 +399,14 @@ export function workParts(
 }
 
 
+const failedWord = (action: StoredAction): 'notOpen' | 'noReply' | 'failed' => {
+  if (action.failure === 'not_open') return 'notOpen'
+  return action.failure === 'not_answering' || outcomeUnclear(action) ? 'noReply' : 'failed'
+}
+
 const failureNote = (t: Translator, action: StoredAction): string => {
   if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
-  if (!action.failure) return t('thinking.work.failedNote')
+  if (!action.failure) return t(isOpenModelCall(action) ? 'thinking.work.failure.openModel' : 'thinking.work.failedNote')
   if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
   return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
 }
@@ -409,6 +419,7 @@ export const operationName = (t: Translator, action: StoredAction): string => {
 const emptyResult = (t: Translator, action: StoredAction): string => {
   if (action.missing) return t('thinking.work.notFound')
   if (action.verb === 'measure') return t('thinking.work.noNumber')
+  if (isOpenModelCall(action)) return t('thinking.work.noElement')
   if (sentenceKind(action) === 'glob') return t('thinking.work.noFile')
   if (!SEARCHING.has(action.verb)) return t('thinking.work.nothingFound')
   const searched = action.counts?.searched
@@ -427,9 +438,8 @@ const incomplete = (
 })
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
-  if (action.proposed) return t('thinking.work.proposedHead', { name: operationName(t, action) })
   const wording = operationWording(action)
-  if (wording && !name) return t(`thinking.work.operation.${wording.phrase}.done`)
+  if (wording && !name) return openModelWords(t, action, 'done') ?? t(`thinking.work.operation.${wording.phrase}.done`)
   const parts = workParts(t, action)
   const searched = SEARCHED_FOR.has(action.verb) && !action.mount
   const object = name || (parts.verb && !searched ? parts.object : '')

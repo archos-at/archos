@@ -20,8 +20,11 @@ type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
 export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
   const {
     canvasRef,
+    drawnUrlRef,
     elementsRef,
     fittedOnLoadRef,
+    newerSourceUrlRef,
+    onNewerShownRef,
     onStatusRef,
     rendererRef,
     requestFrame,
@@ -61,6 +64,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
       phaseStartedAt = performance.now()
     }
     let downloadedBytes = 0
+    const newestUrl = newerSourceUrlRef.current ?? sourceUrl
 
     const dropRenderer = (renderer: RendererLike) => {
       renderer.destroy()
@@ -70,7 +74,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
     const run = async () => {
       report({ phase: 'downloading', percent: 0, meshCount: 0 })
       try {
-        const response = await fetch(sourceUrl, { signal: controller.signal })
+        const response = await fetch(newestUrl, { signal: controller.signal })
         if (!response.ok) throw new ModelDownloadError(response.status)
         const downloaded = await downloadWithProgress(response, (percent, bytes) => {
           if (!cancelled) report({ phase: 'downloading', percent, meshCount: 0, bytes })
@@ -178,7 +182,9 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
         fittedOnLoadRef.current = true
         timings.finalizing = Math.round(performance.now() - phaseStartedAt)
         finished = true
+        drawnUrlRef.current = newestUrl
         setReady(true)
+        if (newestUrl !== sourceUrl) onNewerShownRef.current?.()
         report({ phase: 'ready', percent: 100, meshCount })
         capturePosthog('ifc_model_opened', {
           element_count: elementsRef.current.length,
