@@ -8,13 +8,13 @@ const MANAGED =
 
 export const GET = apiRoute<{ id: string }>(
   async ({ session, request, params }) => {
-    const { path } = parseQuery(request, designSystemGetQuerySchema)
-    return path === undefined ? getDesignSystem(session, params.id) : designSystemFile(session, params.id, path)
+    const { path, documentId } = parseQuery(request, designSystemGetQuerySchema)
+    return path === undefined ? getDesignSystem(session, params.id) : designSystemFile(session, params.id, path, documentId)
   },
   {
     authz: {
       enforcedBy:
-        'findDesignSystem (org member; the brand default is every office’s, any other system only its own organization’s, a project’s own only with project:view on it; a face is served only where the manifest marks it embed)',
+        'findDesignSystem (org member; the brand default is every office’s, any other system only its own organization’s, a project’s own only with project:view on it; a face is served only where the manifest marks it embed; with a documentId also storedDocument -> getAccessibleDocument)',
     },
   },
 )

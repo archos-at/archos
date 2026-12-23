@@ -68,6 +68,7 @@ interface Detail {
   locale: string
   design: { color: Record<string, { value: string; usage: string }>; type: Record<string, unknown> }
   readme: string
+  rules: string
   manifest: { locale: string; fonts: { file: string; embed: boolean }[]; lifted: unknown[] }
   files: { path: string; bytes: number; sha256: string; mediaType: string; text?: string }[]
 }
@@ -103,7 +104,8 @@ describe('design-system-resolve', () => {
         locale: 'de-DE',
         projectId: null,
         design: JSON.parse(await readFile(join(DEFAULT_DIR, 'design.json'), 'utf8')) as unknown,
-        readme: await readFile(join(DEFAULT_DIR, 'README.md'), 'utf8'),
+        readme: '',
+        rules: await readFile(join(DEFAULT_DIR, 'README.md'), 'utf8'),
       },
     })
     expect(authorize).not.toHaveBeenCalled()
@@ -118,7 +120,7 @@ describe('design-system-resolve', () => {
     }
 
     expect(resolved.design.color.accent).toEqual({ value: '#c42b1c', usage: expect.stringMatching(/finding/) })
-    expect({ design: resolved.design, readme: resolved.readme }).toEqual({ design: one.design, readme: one.readme })
+    expect({ design: resolved.design, readme: resolved.readme, rules: resolved.rules }).toEqual({ design: one.design, readme: one.readme, rules: one.rules })
     expect(resolved).not.toHaveProperty('files')
     const onTheDoor = fromOperationResult(op, result)
     const { text } = onTheDoor.content[0] as { text: string }
@@ -149,7 +151,7 @@ describe('design-system-get', () => {
     expect(result.status).toBe(200)
     expect(designSystem).toMatchObject({ id: 'platform-default', scope: 'platform', locale: 'de-DE' })
     expect(designSystem.design.color.accent).toEqual({ value: '#c42b1c', usage: expect.stringMatching(/finding/) })
-    expect(designSystem.readme).toBe(await readFile(join(DEFAULT_DIR, 'README.md'), 'utf8'))
+    expect(designSystem.rules).toBe(await readFile(join(DEFAULT_DIR, 'README.md'), 'utf8'))
     expect(designSystem.manifest.locale).toBe('de-DE')
     expect(designSystem.manifest.fonts.every((font) => font.embed)).toBe(true)
 

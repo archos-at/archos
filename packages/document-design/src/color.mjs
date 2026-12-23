@@ -33,5 +33,16 @@ export function lift(color, { ink, paper, minimum = GRAPHIC_CONTRAST }) {
   return ink
 }
 
+/** The colour as it is where it reads as text on every ground, else moved toward black, or white where black cannot, keeping its hue. */
+export function readable(color, grounds) {
+  const least = (candidate) => Math.min(...grounds.map((ground) => contrast(candidate, ground)))
+  const toward = least('#000000') >= least('#ffffff') ? '#000000' : '#ffffff'
+  for (let step = 0; step < 100; step += 1) {
+    const candidate = mix(color, toward, step / 100)
+    if (least(candidate) >= TEXT_CONTRAST) return candidate
+  }
+  return toward
+}
+
 export const lower = (hex) => hex.toLowerCase()
 export const bare = (hex) => hex.slice(1).toUpperCase()

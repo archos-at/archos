@@ -2,12 +2,14 @@ import 'server-only'
 
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
   isCadConnectorEnabled,
   isIfcModelsEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
+  isSkillsEnabled,
 } from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
@@ -50,7 +52,16 @@ export interface ShellChrome {
   personInks: PersonInks
   cadSetupOffered: boolean
   cadAvailable: boolean
+  officeLook: OfficeLookRights
 }
+
+export interface OfficeLookRights {
+  canManage: boolean
+  designsInChat: boolean
+  holder: string | null
+}
+
+const NO_OFFICE_LOOK: OfficeLookRights = { canManage: false, designsInChat: false, holder: null }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
   canManageOrganization: false,
@@ -82,6 +93,7 @@ function emptyChrome(): ShellChrome {
     personInks: {},
     cadSetupOffered: false,
     cadAvailable: false,
+    officeLook: NO_OFFICE_LOOK,
   }
 }
 
@@ -181,5 +193,12 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     personInks: (await personInks) ?? {},
     cadSetupOffered: (await cadSetupOffered) ?? false,
     cadAvailable: Boolean(organizationId) && isCadConnectorEnabled(session),
+    officeLook: organizationId
+      ? {
+          canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),
+          designsInChat: isSkillsEnabled(session),
+          holder: `${organizationId}:${userId}`,
+        }
+      : NO_OFFICE_LOOK,
   }
 }

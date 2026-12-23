@@ -1,11 +1,13 @@
 use super::{Rows, table_pages};
-use calamine::{Data, DataRef, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
+use calamine::{Data, DataRef, DataType, Dimensions, Reader, SheetType, SheetVisible, Sheets, open_workbook_auto_from_rs};
 use reader::Page;
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 use zip::result::ZipResult;
 use zip::{ZipArchive, ZipWriter};
 
+const MOST_TEXT_COPIED: usize = 4 << 20;
 const UNPACKED_AT_MOST: u64 = 128 << 20;
 
 fn cell(data: &Data) -> Option<String> {
@@ -57,14 +59,11 @@ pub(crate) fn sheet_pages(bytes: &[u8]) -> Option<Vec<Page>> {
     Some(pages)
 }
 
-fn filled_cells(book: &mut Sheets<Cursor<&[u8]>>, sheet: &str) -> Option<usize> {
-    let Sheets::Xlsx(book) = book else { return Some(book.worksheet_range(sheet).ok()?.used_cells().count()) };
-    let mut cells = book.worksheet_cells_reader(sheet).ok()?;
-    let mut filled = 0;
-    while let Some(cell) = cells.next_cell().ok()? {
-        filled += usize::from(*cell.get_value() != DataRef::Empty);
-    }
-    Some(filled)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RowEnd {
+    pub(crate) column: u32,
+    pub(crate) merged_to: Option<u32>,
+    pub(crate) text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +72,55 @@ pub(crate) struct ListedSheet {
     pub(crate) shown: bool,
     pub(crate) grid: bool,
     pub(crate) filled: usize,
+    pub(crate) row_ends: Vec<RowEnd>,
+}
+
+#[derive(Default)]
+struct Cells {
+    filled: usize,
+    copied: usize,
+    last: BTreeMap<u32, (u32, Option<String>)>,
+}
+
+impl Cells {
+    fn hold(&mut self, (row, column): (u32, u32), text: Option<&str>) {
+        self.filled += 1;
+        if self.last.get(&row).is_none_or(|(last, _)| *last <= column) {
+            self.copied += text.map_or(0, str::len);
+            let affordable = text.filter(|_| self.copied <= MOST_TEXT_COPIED);
+            self.last.insert(row, (column, affordable.map(str::to_owned)));
+        }
+    }
+
+    fn row_ends(self, merged: &[Dimensions]) -> Vec<RowEnd> {
+        let merged_to = |at| merged.iter().find(|area| area.start == at).map(|area| area.end.1);
+        let texts = self.last.into_iter().filter_map(|(row, (column, text))| Some((row, column, text?)));
+        texts.map(|(row, column, text)| RowEnd { column, merged_to: merged_to((row, column)), text }).collect()
+    }
+}
+
+fn cells_of(book: &mut Sheets<Cursor<&[u8]>>, sheet: &str) -> Option<(usize, Vec<RowEnd>)> {
+    let mut held = Cells::default();
+    let Sheets::Xlsx(book) = book else {
+        let range = book.worksheet_range(sheet).ok()?;
+        let (top, left) = range.start().unwrap_or_default();
+        for (row, column, value) in range.used_cells() {
+            held.hold((top + u32::try_from(row).ok()?, left + u32::try_from(column).ok()?), value.get_string());
+        }
+        return Some((held.filled, held.row_ends(&[])));
+    };
+    let mut cells = book.worksheet_cells_reader(sheet).ok()?;
+    while let Some(cell) = cells.next_cell().ok()? {
+        match cell.get_value() {
+            DataRef::Empty => {}
+            DataRef::String(text) => held.hold(cell.get_position(), Some(text)),
+            DataRef::SharedString(text) => held.hold(cell.get_position(), Some(text)),
+            _ => held.hold(cell.get_position(), None),
+        }
+    }
+    drop(cells);
+    let merged = book.merge_cells_by_sheet_name(sheet).ok()?;
+    Some((held.filled, held.row_ends(&merged)))
 }
 
 pub(crate) fn listed_sheets(bytes: &[u8]) -> Option<Vec<ListedSheet>> {
@@ -81,8 +129,8 @@ pub(crate) fn listed_sheets(bytes: &[u8]) -> Option<Vec<ListedSheet>> {
     let sheets = book.sheets_metadata().to_vec();
     let listed = sheets.into_iter().map(|sheet| {
         let grid = sheet.typ == SheetType::WorkSheet;
-        let filled = if grid { filled_cells(&mut book, &sheet.name)? } else { 0 };
-        Some(ListedSheet { shown: sheet.visible == SheetVisible::Visible, grid, filled, name: sheet.name })
+        let (filled, row_ends) = if grid { cells_of(&mut book, &sheet.name)? } else { (0, Vec::new()) };
+        Some(ListedSheet { shown: sheet.visible == SheetVisible::Visible, grid, filled, row_ends, name: sheet.name })
     });
     listed.collect()
 }
@@ -174,9 +222,21 @@ pub(crate) mod tests {
     #[test]
     fn a_workbook_lists_its_sheets_with_their_filled_cells_and_whether_they_are_shown() {
         let bytes = workbook(&[("Kosten", &[&["Gewerk"], &["Rohbau"]]), ("Leer", &[]), (r#"Notizen" state="veryHidden"#, &[&["intern"]])]);
-        let sheet = |name: &str, shown, filled| ListedSheet { name: name.to_owned(), shown, grid: true, filled };
-        assert_eq!(listed_sheets(&bytes), Some(vec![sheet("Kosten", true, 2), sheet("Leer", true, 0), sheet("Notizen", false, 1)]));
+        let ends = |texts: &[&str]| texts.iter().map(|text| RowEnd { column: 0, merged_to: None, text: (*text).to_owned() }).collect::<Vec<_>>();
+        let sheet = |name: &str, shown, texts: &[&str]| ListedSheet { name: name.to_owned(), shown, grid: true, filled: texts.len(), row_ends: ends(texts) };
+        assert_eq!(
+            listed_sheets(&bytes),
+            Some(vec![sheet("Kosten", true, &["Gewerk", "Rohbau"]), sheet("Leer", true, &[]), sheet("Notizen", false, &["intern"])])
+        );
         assert_eq!(listed_sheets(b"PK\x03\x04 broken"), None);
+    }
+
+    #[test]
+    fn a_sheet_copies_only_so_much_text() {
+        let mut held = Cells::default();
+        let text = "x".repeat(MOST_TEXT_COPIED / 2);
+        (0..5).for_each(|row| held.hold((row, 0), Some(&text)));
+        assert_eq!((held.filled, held.row_ends(&[]).len()), (5, 2));
     }
 
     #[test]

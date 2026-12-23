@@ -3,8 +3,9 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, nameCoverageOf, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
-import { AGENT_OPERATIONS } from './catalog'
+import { LEGACY_AGENT_KIND } from '@/lib/legacy-agent-kind'
+import { type SearchableOperation, nameCoverageOf, objectsNoOperationKnows, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
 import { failure, said } from './discovery-results'
@@ -100,6 +101,14 @@ function mergedText(op: MergedOperation, values: readonly string[]): SearchableO
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
     description: [descriptionOf(op, values), ...variants.map(routeDescription)].join(' '),
   }
+}
+
+const WHOLE_TEXTS = new WeakMap<MergedOperation, SearchableOperation>()
+
+function wholeTextOf(op: MergedOperation): SearchableOperation {
+  const text = WHOLE_TEXTS.get(op) ?? mergedText(op, Object.keys(op.variants))
+  WHOLE_TEXTS.set(op, text)
+  return text
 }
 
 const VARIANT_TEXTS = new WeakMap<VariantRoutes, SearchableOperation>()
@@ -217,14 +226,25 @@ function sensitiveMatchOutranks(ctx: McpCallContext, query: string, domain: stri
   )
 }
 
-export function nothingMatched(ctx: McpCallContext): string {
+const OWN_NAME = new RegExp(`\\b(?:${PRODUCT_NAME}|${LEGACY_AGENT_KIND})\\b`, 'gi')
+
+function objectsUnknown(ctx: McpCallContext, query: string): string[] {
+  const door = doorOfPrincipal(ctx.principal)
+  const offered = [...DOOR_OPERATIONS.filter((op) => namesOf(op).some((name) => isOnDoor(name, door))), ...visibleBackendOperations(ctx.principal)]
+  const asked = query.replaceAll(OWN_NAME, '')
+  return objectsNoOperationKnows(asked, offered.map((op) => ('variants' in op ? wholeTextOf(op) : op)))
+}
+
+export function nothingMatched(ctx: McpCallContext, unknown: readonly string[] = []): string {
   const visible = new Set(visibleBackendOperations(ctx.principal).map((op) => op.name))
   for (const op of visibleOperations(ctx.principal)) visible.add(op.name)
   const readers = CONTENT_READERS.filter(({ name }) => visible.has(name)).map(({ name, what }) => `${name} (${what})`)
   const retry = 'try other words (the catalog is English), drop the domain filter, or call report-missing-operation.'
-  if (readers.length === 0) return `Nothing matched. Try ${retry.slice(4)}`
+  const nothing = unknown.length > 0 ? `No operation here knows ${unknown.map((word) => `“${word}”`).join(' or ')}.` : 'Nothing matched.'
+  if (readers.length === 0) return `${nothing} Try ${retry.slice(4)}`
   return (
-    "Nothing matched. The catalog lists actions, not what documents say: for a question about a document's or " +
+    `${nothing} ` +
+    "The catalog lists actions, not what documents say: for a question about a document's or " +
     `the law's content, call ${readers.join(', or ')}. Otherwise ${retry}`
   )
 }
@@ -336,20 +356,21 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
   const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
   if (asksToEditADrawing(query)) return drawingEditMiss(ctx, startedAt, domain)
-  const hits = rank(ctx, query, domain, code)
+  const unknown = objectsUnknown(ctx, query)
+  const hits = unknown.length > 0 ? [] : rank(ctx, query, domain, code)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
-  const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
+  const hidden = query.trim() !== '' && unknown.length === 0 && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
   const clear = hidden ? null : clearMatch(hits.slice(0, limit), query)
   const match = clear ? describedForSearch(ctx, clear.name) : null
   const alone =
     shown.length === 0
-      ? nothingMatched(ctx)
+      ? nothingMatched(ctx, unknown)
       : match
         ? 'Call call-operation with the clear match, or describe-operation for another.'
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
   const next = shown.length > 0 && offersScriptRun(ctx.principal) ? `${alone} ${SCRIPT_TOGETHER}` : alone
-  const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
+  const codeNote = code || unknown.length > 0 ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
   const notes = [
     ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
     ...(codeNote ? [codeNote] : []),

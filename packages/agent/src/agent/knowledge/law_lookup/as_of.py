@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from datetime import datetime
+
+from agent.common.office_day import office_today
 
 _ISO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
 _ISO_TIMESTAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
@@ -32,7 +33,7 @@ def as_of_error(as_of: str) -> str:
 
 
 def today() -> date:
-    return datetime.now().astimezone().date()
+    return office_today()
 
 
 def reads_today(as_of: str, now: date) -> bool:

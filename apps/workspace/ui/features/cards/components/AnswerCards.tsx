@@ -404,7 +404,7 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
 }
 
 function isGroupedProposal(card: AnswerCard | undefined): boolean {
-  return card?.type === 'operation_proposal' && !hasOwnReceipt(card.operation)
+  return card?.type === 'operation_proposal' && !hasOwnReceipt(card.operation, card.input ?? {})
 }
 
 export function groupProposals(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): number[][] {

@@ -1,12 +1,11 @@
-use crate::read::form::{Kind, pdf_key};
-use crate::read::picture::thumbnail_key;
 use crate::storage::db::Db;
 use crate::storage::outbox::Outbox;
 use crate::storage::store::Store;
 use tokio::sync::watch;
 
 const ERASED_AT_ONCE: i64 = 100;
-const EITHER_LAYOUT: [Kind; 2] = [Kind::Pdf, Kind::Office("xlsx")];
+const EVERY_LAYOUT_EVER_KEPT: [&str; 3] = ["", ".sheets", ".whole-sheets"];
+const EVERY_FORM: [&str; 2] = [".pdf", ".thumb.jpg"];
 
 pub(crate) async fn forgotten(db: Db, store: Store, stop: watch::Receiver<bool>) {
     let outbox = Outbox { name: "forgotten files", at_once: ERASED_AT_ONCE as usize, news: None, patience: db.patience() };
@@ -17,11 +16,30 @@ async fn erased(db: &Db, store: &Store, most: i64) -> Result<usize, Box<dyn std:
     let forgotten = db.forgotten_files(most).await?;
     for (file, key) in &forgotten {
         store.discard(key).await?;
-        for kind in EITHER_LAYOUT {
-            store.discard(&pdf_key(key, kind)).await?;
-            store.discard(&thumbnail_key(key, kind)).await?;
+        for made in made_from(key) {
+            store.discard(&made).await?;
         }
         db.erase(*file).await?;
     }
     Ok(forgotten.len())
+}
+
+fn made_from(original: &str) -> impl Iterator<Item = String> {
+    EVERY_LAYOUT_EVER_KEPT.into_iter().flat_map(move |layout| EVERY_FORM.map(|form| format!("{original}{layout}{form}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read::form::{Kind, pdf_key};
+    use crate::read::picture::thumbnail_key;
+
+    #[test]
+    fn a_file_is_erased_with_every_form_made_from_it_now_or_before() {
+        let made: Vec<String> = made_from("org/a").collect();
+        for kind in [Kind::Pdf, Kind::Office("xlsx"), Kind::Office("docx"), Kind::Drawing] {
+            assert!(made.contains(&pdf_key("org/a", kind)) && made.contains(&thumbnail_key("org/a", kind)), "{kind:?}");
+        }
+        assert!(["org/a.sheets.pdf", "org/a.sheets.thumb.jpg"].iter().all(|before| made.iter().any(|key| key == before)));
+    }
 }

@@ -557,7 +557,7 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     let list = Uuid::new_v4();
     world.upload(ORG, list, XLSX, b"PK\x03\x04 a list".to_vec()).await?;
     world.ask(Method::GET, &format!("/v1/files/{list}/thumbnail")).send().await?.error_for_status()?;
-    let by_sheets = world.objects().await?.into_iter().filter(|key| key.contains(".sheets.")).count();
+    let by_sheets = world.objects().await?.into_iter().filter(|key| key.contains(".whole-sheets.")).count();
     assert_eq!(by_sheets, 2, "a spreadsheet keeps its form and its thumbnail apart from those printed on pages before");
 
     let slow = Uuid::new_v4();

@@ -32,6 +32,7 @@ export interface FoundFile {
   readonly italic?: boolean
   readonly embedding?: Embedding
   readonly subset?: boolean
+  readonly documentId?: string
 }
 
 export interface Reading {

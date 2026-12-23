@@ -6,6 +6,7 @@ import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { composerSubjectFor } from '@/features/chat/lib/composer-subject-side'
+import { useCarriedToChat } from '@/features/chat/hooks/use-carried-to-chat'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { conversationMatchesProject } from '@/features/chat/lib/project-scope'
@@ -62,6 +63,7 @@ const ProjectChatContent = ({
     dropUrlParams('new', 'session')
   }, [searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(sessionUserId), startNewChat)
+  useCarriedToChat(Boolean(newParam))
 
   const sessionParam = searchParams?.get('session') ?? null
   const enterThisSide = useEffectEvent(() => enterSide(projectId, sessionParam))

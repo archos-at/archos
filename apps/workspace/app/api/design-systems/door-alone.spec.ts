@@ -177,6 +177,11 @@ describe('an outside agent gives the office its look through the door alone', ()
     expect(updated.status).toBe(200)
     expect((updated.body as { designSystem: Saved }).designSystem.revision).not.toBe(office.revision)
 
+    const late = await call('design-system-update', { params: { id: office.id }, body: { design, revision: office.revision } })
+    expect(late.status).toBe(409)
+    const { revision } = (updated.body as { designSystem: Saved }).designSystem
+    expect((await call('design-system-update', { params: { id: office.id }, body: { design: darker, revision } })).status).toBe(200)
+
     const face = await readFile(join(DEFAULT_DIR, 'fonts', 'SourceCodePro-Regular.ttf'))
     const put = await call('design-system-file-put', {
       params: { id: office.id, path: OFFICE_FACE },
@@ -254,6 +259,20 @@ describe('an outside agent gives the office its look through the door alone', ()
     const project = await call('design-system-create', { body: { projectId: PROJECT, design: blue } })
     expect(project.status).toBe(201)
     expect(await groundOf((project.body as { designSystem: Saved }).designSystem.id)).toBe('#e8edfb')
+  })
+
+  it('takes one choice of the design language and keeps the others, each colour saying what it is now for', async () => {
+    const created = (await call('design-system-create', { body: { name: 'Büro Weiss' } })).body as { designSystem: Saved }
+    const { id } = created.designSystem
+    const read = async () => (await call('design-system-get', { params: { id } }, member)).body as { designSystem: { design: Design & { language: Record<string, string> } } }
+    const { design } = (await read()).designSystem
+    const change = (language: unknown) => call('design-system-update', { params: { id }, body: { design: { ...design, language } } })
+    expect((await change({ accent: 'titles', align: 'center' })).status).toBe(200)
+    expect((await change({ tables: 'grid' })).status).toBe(200)
+    const after = (await read()).designSystem.design
+    expect(after.language).toMatchObject({ accent: 'titles', align: 'center', tables: 'grid', titles: 'quiet' })
+    expect(after.color.accent.usage).toContain('Titles and headings')
+    expect((await change(null)).status).toBe(422)
   })
 
   it('refuses a file outside the folders, removes a file no slot names, and refuses one a slot still names', async () => {

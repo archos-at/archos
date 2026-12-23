@@ -52,6 +52,7 @@ import { usePersonalTurnNotes } from '../../stores/turn-notes-store'
 import { anatomyBesideCards, answerMetaToAnatomy, summaryDuplicatesBody } from '../../lib/answer-meta-cards'
 import { proposesModelChange } from '@/shared/cards/model-change'
 import { awaitsDecision } from '@/lib/turns/stopped-answer'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
@@ -277,9 +278,10 @@ export function useAgentResponseController({
     ? fallbackCardIndices
     : fallbackCardIndices.filter((index) => awaitsDecision(cards?.[index]))
   const decidedProposals = useDecidedProposals((state) => state.byId)
+  const drawnDesign = holdsDrawnDesign(cards)
   const anatomyBelow = useMemo(
-    () => anatomyBesideCards(anatomy, { cards, decidedProposals, calloutPlaced: hasPlacedCalloutMarker(body) }),
-    [anatomy, body, cards, decidedProposals]
+    () => drawnDesign ? [] : anatomyBesideCards(anatomy, { cards, decidedProposals, calloutPlaced: hasPlacedCalloutMarker(body) }),
+    [anatomy, body, cards, decidedProposals, drawnDesign]
   )
   const arrivalPrefix = messageId ?? fallbackId
   const renderCardSlot = useCallback(

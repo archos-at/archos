@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -16,6 +16,7 @@ vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknow
 vi.mock('./personal-chat-client', () => ({ PersonalChatClient: () => null }))
 
 import { CadOfferProvider } from '@/features/cad'
+import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import PersonalChatPage from './page'
 
 beforeEach(() => {
@@ -51,9 +52,11 @@ describe('the server tells the personal chat whether it resumes one, so its firs
 
   beforeEach(() => cookieNames.clear())
 
-  test('no personal chat to resume: the greeting, with the name the server knows', async () => {
+  test('no personal chat to resume: the greeting, with the name the server knows and the office’s look on offer once the first steps are done', async () => {
     cookieNames.add('chat_resume.p1')
-    expect(await arrivalOf({})).toMatchObject({ resumes: false, greetingName: 'Anna Berger' })
+    const arrival = await arrivalOf({})
+    expect(arrival).toMatchObject({ resumes: false, greetingName: 'Anna Berger' })
+    expect((arrival.standing as ReactElement<{ children: ReactNode[] }>).props.children).toContainEqual(<LookOfferOnArrival />)
   })
 
   test('a first chat holds the offer for the CAD program, where a newcomer starts', async () => {

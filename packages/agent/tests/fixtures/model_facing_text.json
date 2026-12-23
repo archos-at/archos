@@ -1104,7 +1104,7 @@
     }
   },
   "backend_tool:law_lookup": {
-    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search terms in German only when the law is not named or not addressable; never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id); omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
+    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search words in German, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id), or AT for national law; omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
     "schema": {
       "additionalProperties": false,
       "properties": {
@@ -1150,7 +1150,7 @@
         },
         "jurisdiction": {
           "default": "",
-          "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
+          "description": "The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
           "title": "Jurisdiction",
           "type": "string"
         },
@@ -1165,7 +1165,7 @@
         },
         "query": {
           "default": "",
-          "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
+          "description": "Search words in the law’s language; the answer is the text of the provisions that hold every one of them. Never parsed for a section, date or jurisdiction.",
           "title": "Query",
           "type": "string"
         },
@@ -11849,29 +11849,106 @@
     }
   },
   "tool:chat:ask_user": {
-    "description": "Ask the person one multiple-choice question in the middle of your answer, wait for their pick, and continue this same turn with what they chose. They see the question with the options as buttons.\n\nUse it when no assumption is safe or the person must decide, and you can name 2 to 6 concrete options that lead to different work: the two IFC models in the project, the three Bundesländer the question could mean, two document versions that both match, or readings of an ambiguous question that need different lookups. If you cannot list the options, this is not the tool.\n\nOptions that would change only the wording of the answer are no reason to interrupt: answer under the likelier one and name the assumption where you use it (\"Ich gehe von Bauklasse 4 aus; für eine andere Klasse gilt …\"), because the person can correct a named assumption in one message. Nor is it for what a search or another tool can establish, or the project context already states: look that up. An open question (\"welcher Zeitraum?\") goes in your answer as prose. One ask_user per turn; a second call returns an instruction to answer with a stated assumption. In a turn an event woke, nobody is watching and it is refused: answer with a stated assumption instead.\n\n`question`: the whole question in the person's language, with its framing sentence; it stands above the options. `options`: 2 to 6 short labels, one per choice, a label and not a sentence (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\"). The person may also type an answer or decline; you get back what they said and continue from there.",
+    "description": "Ask the person one to four questions as a card, wait, and continue this same turn with their answers. They answer with one press or in their own words, can upload a file, or leave a question to you. It is how you ask anything: a question written into your reply ends the turn and leaves them to type. Use it readily, as a colleague does before starting work:\n\n- The work is theirs to shape: a presentation, a letter, a concept, a room programme, a schedule, a tender, a checklist, a look. Ask what only they know, such as who it is for, what it has to achieve, what is fixed, how long.\n- Something only they have is missing: a file, a name, a number, a date, what the mail should say.\n- The request fits two things: two models, two versions, two buildings, two readings that lead to different work.\n- Long work reaches a fork, both ways are reasonable and the wrong one would be done again.\n- What you found needs their decision before you can go on.\n\nFirst read what the project, the files and this conversation already say, so that you ask nothing they told you and your options come from their own material. Ask only what changes what you do next, together in one call, the most important first. A later call is for what the answers opened.\n\nDo not ask where there is one right answer, where the request already says everything, for leave to do what they asked, or once they told you to decide. A small choice that is easy to change you make yourself and name it (\"Ich gehe von Bauklasse 4 aus\").\n\nEach of `questions`: `question`, one short sentence in the person's language, without what you found so far, which belongs in your text before the call; `header`, a word or two naming its subject; `options`, two to six different things you would really do, each a `label` of a few words (\"Ifc2x3_SampleCastle.ifc\", not \"Das Schloss-Modell, das letzte Woche hochgeladen wurde\") and a `description` of what it leads to where the label does not say it. The option you would choose comes first with `recommended`, and its `description` says why. No options at all when only their own words can answer (\"Was soll in der Mail stehen?\"). `multi_select` when several may hold. `takes_file` when a file answers it best: they upload it right there. `colors`, hex values, on every option that stands for a colour; an option that stands for a whole look gives paper, ink and accent in that order and its typeface in `face`, and is drawn as a page. Never offer \"other\" or \"you decide\": both are always there. In a turn an event woke nobody is watching and the call is refused: answer with a stated assumption instead.",
     "schema": {
       "properties": {
-        "options": {
-          "anyOf": [
-            {
-              "items": {
+        "questions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "header": {
+                "anyOf": [
+                  {
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "multi_select": {
+                "default": false,
+                "type": "boolean"
+              },
+              "options": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "colors": {
+                      "items": {
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "type": "string"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "maxLength": 300,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "face": {
+                      "anyOf": [
+                        {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The typeface family a look is set in."
+                    },
+                    "label": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "recommended": {
+                      "default": false,
+                      "description": "The one the agent would choose.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "question": {
+                "minLength": 1,
                 "type": "string"
               },
-              "type": "array"
+              "takes_file": {
+                "default": false,
+                "type": "boolean"
+              }
             },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "question": {
-          "type": "string"
+            "required": [
+              "question"
+            ],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
         }
       },
       "required": [
-        "question",
-        "options"
+        "questions"
       ],
       "type": "object"
     }
@@ -14051,7 +14128,7 @@
     }
   },
   "tool:unbound:law_lookup": {
-    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search terms in German only when the law is not named or not addressable; never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id); omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
+    "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search words in German, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id), or AT for national law; omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
     "schema": {
       "properties": {
         "application": {
@@ -14092,7 +14169,7 @@
         },
         "jurisdiction": {
           "default": "",
-          "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
+          "description": "The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
           "type": "string"
         },
         "provisions": {
@@ -14105,7 +14182,7 @@
         },
         "query": {
           "default": "",
-          "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
+          "description": "Search words in the law’s language; the answer is the text of the provisions that hold every one of them. Never parsed for a section, date or jurisdiction.",
           "type": "string"
         },
         "view": {

@@ -3,6 +3,13 @@ export const mcpApps = {
   unreadable: 'This could not be shown. The answer in the chat still holds.',
   sheet: { whole: 'Whole sheet', zoomIn: 'Zoom in', zoomOut: 'Zoom out', larger: 'Fill the window', smaller: 'Back to the chat' },
   ask: { about: 'Ask about this', sent: 'Asked' },
+  questionCard: {
+    sent: 'Answered. The conversation goes on from here.',
+    told: 'Your assistant takes no answers from here. Write to it in the chat; it knows what you picked.',
+    nowhere: 'Your assistant takes no answers from here. Copy them into the chat.',
+    field: 'Your own answer',
+    send: 'Send answer',
+  },
   planCompare: {
     keep: 'Keep as an open point',
     kept: 'Kept as an open point',
