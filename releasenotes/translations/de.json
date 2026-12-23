@@ -7120,6 +7120,10 @@
     "de": "Tippen Sie auf eine Zeile in der Herleitung, um zu sehen, welche Quellen sie gefunden hat, oder auf eine Quelle, um zu sehen, woher sie stammt; im eingeklappten Zustand nennt die Herleitung die Schritte, die zitierten Quellen und ihren einen wichtigsten Warnhinweis."
   },
   {
+    "en": "Tap a source number in an answer, or point at it on the computer, and the preview now shows that number behind the document's name. You see at once whether you caught the right one.",
+    "de": "Tippen Sie in einer Antwort auf eine Quellenzahl oder fahren Sie am Computer mit dem Mauszeiger darüber. In der Vorschau wird die Zahl nun hinter dem Dokumentnamen angezeigt. So sehen Sie sofort, ob es das richtige Dokument ist."
+  },
+  {
     "en": "Tapping a source number in an answer opens the passage in a sheet with a button to open it at that place, long answers offer a list of their sections, and charts and tables fit the width of the phone.",
     "de": "Wenn Sie in einer Antwort auf eine Quellennummer tippen, öffnet sich die Passage in einem Sheet mit einer Schaltfläche, über die Sie sie an der entsprechenden Stelle öffnen können. Lange Antworten bieten eine Liste ihrer Abschnitte, und Diagramme und Tabellen passen sich an die Breite des Smartphones an."
   },
@@ -9466,6 +9470,10 @@
   {
     "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
     "de": "Wenn ein von Ihnen verbundener Agent einem E-Mail-Thread nicht mehr folgt, die Normen eines Büroordners festlegt, den Maßstab einer Zeichnung festlegt oder entfernt, eine Änderung eines Agenten rückgängig macht oder auf eine Zeichnungsprüfung antwortet, fragt ARCHOS Sie jetzt zuerst."
+  },
+  {
+    "en": "When an answer cited one document many times, the reasoning showed a tall empty area on a phone instead of the document's name. The numbers now wrap onto the next line and the name stands below them.",
+    "de": "Wenn eine Antwort dasselbe Dokument oft zitiert, wird in der Begründung auf dem Handy statt des Dokumentnamens ein großer leerer Bereich angezeigt. Die Nummern werden jetzt in die nächste Zeile umgebrochen, und der Name steht darunter."
   },
   {
     "en": "When an answer cites one passage twice, as [2] and [3], both numbers now open that passage and both stand in the copied list of sources.",
