@@ -463,7 +463,8 @@ describe('ProjectFileWorkspace — a folder larger than one page', () => {
     expect(requests).toBe(0)
 
     await userEvent.click(screen.getByTestId('file-filter-menu-trigger'))
-    await userEvent.click(await screen.findByRole('radio', { name: /^status$/i }))
+    await userEvent.click(await screen.findByTestId('file-filter-sort'))
+    await userEvent.click(await screen.findByRole('option', { name: /^status$/i }))
 
     expect(await screen.findByText(/showing the newest 20 documents/i)).toBeInTheDocument()
     expect(requests).toBe(20)

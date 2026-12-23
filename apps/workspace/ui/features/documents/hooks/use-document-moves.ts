@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentTitle } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { FileItem, FolderItem } from '../file-types'
 import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
@@ -147,8 +147,8 @@ export function useDocumentMoves(
           settleResolved(file, folderId, choice, filename)
           toast.success(
             choice === 'replace'
-              ? t('nameConflicts.movedAsRevision', { name, existing: conflict.existingName })
-              : t('actions.moved', { name: filename, folder: folderLabel(folderId) })
+              ? t('nameConflicts.movedAsRevision', { name, existing: nameWithoutMarkdownEnding(conflict.existingName) })
+              : t('actions.moved', { name: nameWithoutMarkdownEnding(filename), folder: folderLabel(folderId) })
           )
           return
         }

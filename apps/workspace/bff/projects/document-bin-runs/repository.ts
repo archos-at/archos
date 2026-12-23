@@ -6,12 +6,11 @@ import { documentBinRuns, type DocumentBinRun } from '@/lib/db/schema/document-b
 import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
+import { shelvedDocumentColumns, type ShelvedDocument } from '@/lib/documents/shelved-document'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_BIN_RUN_LIFECYCLE, type DocumentBinRunStatus } from './types'
 
-export interface BinCandidate {
-  id: string
-  scope: string
+export interface BinCandidate extends ShelvedDocument {
   projectId: string | null
   ownerUserId: string | null
 }
@@ -24,7 +23,7 @@ export async function findBinCandidates(
   if (ids.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb()
-      .select({ id: documents.id, scope: documents.scope, projectId: documents.projectId, ownerUserId: documents.ownerUserId })
+      .select({ ...shelvedDocumentColumns, projectId: documents.projectId, ownerUserId: documents.ownerUserId })
       .from(documents)
       .where(
         and(

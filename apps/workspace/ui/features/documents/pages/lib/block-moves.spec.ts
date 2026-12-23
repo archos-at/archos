@@ -236,6 +236,24 @@ describe('the keys inside a block', () => {
     expect(written(page)).toBe(':::details[Titel]\ninnen\n:::')
   })
 
+  it('makes a heading fold away and back without losing its size', () => {
+    const page = open('## Dach')
+    page.commands.setContent({ type: 'doc', content: turnBlockInto(page.state.doc.child(0).toJSON() as JSONContent, 'toggle') })
+    expect(written(page)).toBe(':::details[Dach]{level="2"}\n:::')
+    caretIn(page, 'Dach')
+    expect(press(page, 'Backspace')).toBe(true)
+    expect(written(page)).toBe('## Dach')
+  })
+
+  it('makes it fold away when an angle bracket is typed before it', () => {
+    const page = open('### Dach')
+    caretIn(page, 'Dach')
+    page.view.dispatch(page.state.tr.insertText('>'))
+    const { from } = page.state.selection
+    expect(page.view.someProp('handleTextInput', (handle) => handle(page.view, from, from, ' ', () => page.state.tr))).toBe(true)
+    expect(written(page)).toBe(':::details[Dach]{level="3"}\n:::')
+  })
+
   it('takes the text out of a callout when the caret stands at its start', () => {
     const page = open('oben\n\n:::callout{tone="tip"}\nText\n:::')
     caretIn(page, 'Text')
@@ -245,7 +263,7 @@ describe('the keys inside a block', () => {
 })
 
 describe('the block menu', () => {
-  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickDocument: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
+  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickFromList: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
   const choose = (markdown: string, id: Parameters<typeof runBlock>[0]): string => {
     const page = open(markdown)
     const end = page.state.doc.content.size - 1

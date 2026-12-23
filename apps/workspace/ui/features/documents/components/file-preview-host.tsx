@@ -178,7 +178,8 @@ export function FilePreviewHost({
     const shown = lastShown.current
     lastShown.current = null
     const opener = (shown && findRovingItem(rovingKey('file', shown))) || openerRef.current
-    if (opener?.isConnected) opener.focus()
+    const walkedHere = shown !== null && useFilePreviewStore.getState().steppedTo === shown
+    if (opener?.isConnected) opener.focus({ preventScroll: !walkedHere })
   }, [chromeVisible])
 
   useEffect(() => {
@@ -300,6 +301,14 @@ export function FilePreviewHost({
         onDeleted={(fileId) => {
           drop(fileId)
           context.onDeleted?.(fileId)
+        }}
+        onMoved={(fileId, folderId) => {
+          if (fileId === file.id) patchFile({ folderId })
+          context.onMoved?.(fileId, folderId)
+        }}
+        onArranged={(fileId, pageFacts) => {
+          if (fileId === file.id) patchFile({ pageFacts })
+          context.onArranged?.(fileId, pageFacts)
         }}
         onReingested={(fileId, status) => {
           if (fileId === file.id) patchFile({ status })

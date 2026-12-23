@@ -75,6 +75,7 @@ export interface StoredAction {
   title?: string
   documentId?: string
   connectorId?: string
+  connectorTool?: string
   pages?: string
   shelf?: string
   mount?: ActionMount
@@ -224,7 +225,7 @@ const MAX_TURN_EVENT_VALUES = 8
 const MAX_TURN_EVENT_VALUE_KEY_CHARS = 32
 const MAX_TURN_EVENT_VALUE_CHARS = 64
 const MAX_NAME_CHARS = 200
-const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['pages', 40], ['shelf', 40]] as const
+const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['connectorTool', 200], ['pages', 40], ['shelf', 40]] as const
 const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
 const MAX_TODOS = 30

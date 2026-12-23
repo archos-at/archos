@@ -12,6 +12,7 @@ export const organization: typeof en.organization = {
     access: 'Personen & Zugriff',
     cad: 'Archicad & Rechner',
     models: 'Künstliche Intelligenz',
+    connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
@@ -40,6 +41,10 @@ export const organization: typeof en.organization = {
       title: 'Künstliche Intelligenz',
       subtitle:
         'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+    },
+    connectors: {
+      title: 'Konnektoren',
+      subtitle: 'Mit welchen Diensten {productName} für alle im Büro arbeiten darf, und ob Mitglieder eigene hinzufügen dürfen.',
     },
     budgets: {
       title: 'Nutzung & Budgets',
@@ -256,7 +261,7 @@ export const organization: typeof en.organization = {
       },
       office_shelf_manage: {
         name: 'Bürobibliothek verwalten',
-        hint: 'Dokumente in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen dürfen alle.',
+        hint: 'Dateien und Ordner in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen und Seiten schreiben dürfen alle.',
       },
       skills_manage: {
         name: 'Skills verwalten',

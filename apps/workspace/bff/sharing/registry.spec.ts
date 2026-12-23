@@ -50,6 +50,13 @@ describe('a document deep link to a mark', () => {
     )
   })
 
+  it('opens a document where it says a passage', () => {
+    expect(link('doc-1', { projectId: 'p1', passage: 'Türen & Tore: @Anna' })).toBe(
+      '/app/projects/p1/files?doc=doc-1&highlight=T%C3%BCren%20%26%20Tore%3A%20%40Anna',
+    )
+    expect(link('doc-1', { passage: 'Lift' })).toBe('/app/office-shelf?doc=doc-1&highlight=Lift')
+  })
+
   it('opens a Meine Ablage document on Meine Ablage', () => {
     expect(link('doc-1', { collectionName: 'personal_org_1__user_1', markId: 'ann-1' })).toBe(
       '/app/personal-shelf?doc=doc-1&review=1&mark=ann-1',

@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useShelfLive, type ShelfChange } from '@/features/realtime/use-shelf-live'
 import { liveShelfOf, type FileShelf } from '../lib/file-shelf'
+import { onDocumentsRestored } from '../lib/restored-documents'
 import { useDocumentMoves } from './use-document-moves'
 import { useDocumentBinRun } from './use-document-bin-run'
 import { useSelectionMoveRun } from './use-selection-move-run'
@@ -30,6 +31,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     void loadTree()
     void reloadSummary()
   }, [reloadQuietly, loadTree, reloadSummary])
+  useEffect(() => onDocumentsRestored(runSettled), [runSettled])
 
   const pageImport = usePageImport({ shelf, folders, refusalOf: upload.refusalOf, onImported: runSettled })
   const shelfUpload = useShelfUpload({
@@ -59,7 +61,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     askConflicts: conflictPrompt.ask,
     onSettled: runSettled,
   })
-  const { copyItems, isWorking: isCopying } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
+  const { copyItems } = useCopyRun({ files, folders, askConflicts: conflictPrompt.ask, onSettled: runSettled })
 
   const { source, projectId, currentUserId } = shelf
   const liveShelf = useMemo(() => liveShelfOf({ source, projectId, currentUserId }), [source, projectId, currentUserId])
@@ -74,8 +76,8 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   const fileDraggingRef = useRef(false)
   const folderMoving = tree.isMoving
   const holdLive = useCallback(
-    () => isMoving() || isMovingMany() || isCopying() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
-    [isMoving, isMovingMany, isCopying, isBinning, folderMoving]
+    () => isMoving() || isMovingMany() || isBinning() || folderMoving() || isInternalDragActive() || fileDraggingRef.current,
+    [isMoving, isMovingMany, isBinning, folderMoving]
   )
   useShelfLive(liveShelf, onShelfChanged, { holdWhile: holdLive })
   const moved = useCallback(

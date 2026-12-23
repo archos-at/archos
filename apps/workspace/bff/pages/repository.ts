@@ -1,9 +1,12 @@
 import 'server-only'
 import { and, asc, eq, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { pageLinks, pages, type PageRow } from '@/lib/db/schema/pages'
 import { withTenant } from '@/lib/db/tenant-context'
+import { outsideTheBin } from '@/lib/documents/shelf'
+import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { PageHold } from './page-wire'
 
 export interface PageEdit {
@@ -24,8 +27,38 @@ export async function recordPageEdit({ documentId, organizationId, editedBy, set
   )
 }
 
-export async function insertPage(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy'>): Promise<void> {
+export async function insertPage(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy' | 'icon'>): Promise<void> {
   await withTenant({ organizationId: row.organizationId }, () => getDb().insert(pages).values(row).onConflictDoNothing())
+}
+
+/** Answers false when the page would come to lie in itself. */
+export function arrangePageIn(
+  page: Pick<PageRow, 'documentId' | 'organizationId' | 'editedBy'>,
+  asked: Partial<Pick<PageRow, 'parentDocumentId' | 'icon'>>,
+): Promise<boolean> {
+  const { documentId, organizationId } = page
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`page_places:${organizationId}`}, 0))`)
+      if (asked.parentDocumentId) {
+        const [inItself] = await tx.execute(sql`
+          WITH RECURSIVE above AS (
+            SELECT ${asked.parentDocumentId}::uuid AS id
+            UNION
+            SELECT p.parent_document_id FROM ${pages} p JOIN above ON p.document_id = above.id
+            WHERE p.organization_id = ${organizationId} AND p.parent_document_id IS NOT NULL
+          )
+          SELECT id FROM above WHERE id = ${documentId}::uuid
+        `)
+        if (inItself) return false
+      }
+      await tx
+        .insert(pages)
+        .values({ ...page, ...asked })
+        .onConflictDoUpdate({ target: pages.documentId, set: asked, setWhere: eq(pages.organizationId, organizationId) })
+      return true
+    }),
+  )
 }
 
 export async function findPage(documentId: string, organizationId: string): Promise<PageRow | null> {
@@ -37,6 +70,42 @@ export async function findPage(documentId: string, organizationId: string): Prom
       .limit(1),
   )
   return row ?? null
+}
+
+export type PageOnShelf = Pick<PageRow, 'documentId' | 'parentDocumentId' | 'editedAt' | 'editedBy' | 'icon'>
+
+export function listPagesAmong(documentIds: readonly string[], organizationId: string): Promise<PageOnShelf[]> {
+  if (documentIds.length === 0) return Promise.resolve([])
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ documentId: pages.documentId, parentDocumentId: pages.parentDocumentId, editedAt: pages.editedAt, editedBy: pages.editedBy, icon: pages.icon })
+      .from(pages)
+      .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]))),
+  )
+}
+
+export type ParentOnShelf = Pick<typeof documents.$inferSelect, 'id' | 'filename' | 'displayName' | 'projectId' | 'folderId'>
+
+export function listParentsOnShelf(documentIds: readonly string[], organizationId: string, reader: DocumentReader): Promise<ParentOnShelf[]> {
+  if (documentIds.length === 0) return Promise.resolve([])
+  const child = alias(documents, 'child')
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .selectDistinct({ id: documents.id, filename: documents.filename, displayName: documents.displayName, projectId: documents.projectId, folderId: documents.folderId })
+      .from(pages)
+      .innerJoin(child, and(eq(child.id, pages.documentId), eq(child.organizationId, organizationId)))
+      .innerJoin(
+        documents,
+        and(
+          eq(documents.id, pages.parentDocumentId),
+          eq(documents.organizationId, organizationId),
+          eq(documents.scope, child.scope),
+          sql`${documents.projectId} IS NOT DISTINCT FROM ${child.projectId}`,
+          sql`${documents.ownerUserId} IS NOT DISTINCT FROM ${child.ownerUserId}`,
+        ),
+      )
+      .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]), outsideTheBin(), documentVisibleTo(reader))),
+  )
 }
 
 export async function stopSettling(documentId: string, organizationId: string, dueBy: Date, held: PageHold[] | null = null): Promise<void> {

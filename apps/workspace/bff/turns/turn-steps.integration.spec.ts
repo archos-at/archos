@@ -22,9 +22,8 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { replyTurnId } from '@/lib/turns/reply-turn'
 import { wireFixtureLines } from '@/test-utils/wire-v2-fixtures'
-import { askAnswerMessageId } from './answer-ids'
-import { replyTurnId } from './reply-turn'
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -35,6 +34,9 @@ const ANNA = `user_steps_anna_${STAMP}`
 const THREAD = `s_${randomUUID().replace(/-/g, '_')}`
 const QUESTION = randomUUID()
 const ANSWER = randomUUID()
+const ASKED = randomUUID()
+const APPROVAL = randomUUID()
+const MIDWAY = randomUUID()
 
 const FRAMES = wireFixtureLines<Record<string, unknown>>('turn-subagents.jsonl').map((frame) => ({
   ...frame,
@@ -52,9 +54,9 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
   let steps: typeof import('./turn-steps')
   let view: typeof import('@/lib/conversations/message-view')
 
-  const reloadedQuestion = async (): Promise<StoredThinkingStep[] | undefined> => {
+  const reloadedQuestion = async (id = QUESTION): Promise<StoredThinkingStep[] | undefined> => {
     const page = await asAnna(() => repo.listMessagePage(THREAD, { limit: 50 }))
-    const row = page.rows.find((message) => message.id === QUESTION)!
+    const row = page.rows.find((message) => message.id === id)!
     const shown = view.toMessageView(row, new Map(), view.parseMessageIncludes('steps'))
     const provenance = shown.metadata?.provenance as { thinkingSteps?: StoredThinkingStep[] } | undefined
     return provenance?.thinkingSteps
@@ -83,6 +85,17 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
           metadata: { messageType: 'user', agentConsult: { askId: QUESTION } },
         },
         { id: ANSWER, conversationId: THREAD, role: 'assistant', content: 'Mindestens 1,00 m.', metadata: {} },
+        ...[
+          { id: ASKED, prompt: { promptId: 'int-asked', promptQuestions: [{ question: 'Welches Bundesland?', options: [{ label: 'Wien' }] }] } },
+          { id: APPROVAL, prompt: { promptId: 'int-approval', promptProposalId: 'prop-1' } },
+          { id: MIDWAY, prompt: { promptId: 'int-midway', promptParentId: QUESTION } },
+        ].map(({ id, prompt }) => ({
+          id,
+          conversationId: THREAD,
+          role: 'assistant' as const,
+          content: 'Welches Bundesland?',
+          metadata: { messageType: 'prompt', prompt },
+        })),
       ])
     })
   })
@@ -117,15 +130,20 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
     expect(await reloadedQuestion()).toEqual(browser)
   })
 
-  it('keeps the question’s steps and adds those of the reply to a prompt, once, for this organization only', async () => {
+  it('keeps the question’s steps and adds those of the reply to a prompt asked midway, once, for this organization only', async () => {
     const asked = steps.foldedTurnSteps(THREAD, QUESTION, FRAMES)
-    const prompt = askAnswerMessageId(THREAD, QUESTION)
-    const reply = replyTurnId(THREAD, { turnId: prompt, interactionId: 'int-1' })
+    const reply = replyTurnId(THREAD, { turnId: QUESTION, interactionId: 'int-1' })
     const replied = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
     await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, QUESTION, FRAMES))
     await as(ORG, () =>
       repo.insertMessages([
-        { id: prompt, conversationId: THREAD, role: 'assistant', content: 'Welche?', metadata: { prompt: { promptId: 'int-1' } } },
+        {
+          id: randomUUID(),
+          conversationId: THREAD,
+          role: 'assistant',
+          content: 'Welche?',
+          metadata: { messageType: 'prompt', prompt: { promptId: 'int-1', promptParentId: QUESTION } },
+        },
       ])
     )
 
@@ -137,6 +155,25 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
     expect(shown.slice(0, asked.length)).toEqual(asked)
     expect(shown.slice(asked.length).map((step) => step.userMessageId)).toEqual(asked.map(() => reply))
     expect(new Set(shown.map((step) => step.id)).size).toBe(shown.length)
+  })
+
+  it.each([
+    ['question', ASKED, 'int-asked'],
+    ['approval', APPROVAL, 'int-approval'],
+  ])('reloads the %s a turn ended on with the steps its reply took', async (_kind, messageId, interactionId) => {
+    const reply = replyTurnId(THREAD, { turnId: messageId, interactionId })
+    const frames = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
+
+    const written = await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, frames))
+
+    expect(written.stored).toBeGreaterThan(0)
+    expect(await reloadedQuestion(messageId)).toEqual(steps.foldedTurnSteps(THREAD, reply, frames))
+  })
+
+  it('starts no turn on a prompt asked while its turn went on', async () => {
+    const reply = replyTurnId(THREAD, { turnId: MIDWAY, interactionId: 'int-midway' })
+    const frames = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
+    await expect(as(ORG, () => steps.recordTurnSteps(ORG, THREAD, reply, frames))).rejects.toThrow()
   })
 
   it('writes nothing for a context with no person that names no system reader: Anna’s chat is hidden from it (0269)', async () => {

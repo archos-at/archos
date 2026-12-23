@@ -5,10 +5,10 @@ import { type AgentOperation, servesOwnShelf } from './operation'
 import { type OperationTarget, type TargetInput, placesOf } from './operation-targets'
 import { admitPersonalShelfRead, type ShelfAdmittingParty } from './personal-shelf-read'
 
-export type ProposingParty = ShelfAdmittingParty & { readonly projectId?: string | null }
+export type WritingParty = ShelfAdmittingParty & { readonly projectId?: string | null }
 
 async function namesOwnShelf(
-  party: ProposingParty,
+  party: WritingParty,
   op: Pick<AgentOperation, 'path'>,
   input: TargetInput,
   targets: readonly OperationTarget[],
@@ -20,8 +20,8 @@ async function namesOwnShelf(
   return places.some((place) => place?.document?.personal === true)
 }
 
-export async function ownShelfOfProposal(
-  party: ProposingParty,
+export async function admitOwnShelfWrite(
+  party: WritingParty,
   op: Pick<AgentOperation, 'path'>,
   input: TargetInput,
   targets: readonly OperationTarget[],

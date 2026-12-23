@@ -126,6 +126,7 @@ export const EXPOSURE = {
   'document-reingest#cancel': OFFERED,
   'document-read#model': OFFERED,
   'document-update#move': OFFERED,
+  'document-update#arrange-page': OFFERED,
   'document-find#name-match': OFFERED,
   'document-get#preview': OFFERED,
   'document-reingest#reingest': OFFERED,
@@ -144,6 +145,7 @@ export const EXPOSURE = {
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
   'document-read#page': OFFERED,
+  'document-get#page-rendition': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
     reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
@@ -160,6 +162,11 @@ export const EXPOSURE = {
     agentWrites: 'direct',
     reason:
       'A new page is empty until a person keeps what the agent wrote in it, and is deleted like any document; the route holds the agent to its filing confinement',
+  },
+  'document-upload#page-copy': {
+    agentWrites: 'direct',
+    reason:
+      'A copy of a page a person has kept as it is; of any other page its text is an edit a person keeps or undoes; the route holds the agent to its filing confinement',
   },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,

@@ -15,13 +15,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
 import { connectorChatCopy } from '@/i18n/namespaces/connector-chat'
+import { OWN_CONNECTORS_PAGE, ownConnectorHref } from '@/lib/connectors/pages'
 import type { ConnectorView } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
 import { useThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useChatConnectors } from '../../hooks/use-chat-connectors'
 import { chooseConnector, isConnectorOn, useConnectorChoices } from '../../lib/connector-choices'
-
-const CONNECTORS_PAGE = '/app/connectors'
 
 type ConversationId = string | null | undefined
 
@@ -75,7 +74,7 @@ function UnusableConnector({ connector }: { connector: ConnectorView }): JSX.Ele
   const t = useTranslations(connectorChatCopy)
   return (
     <DropdownMenuItem asChild data-testid="connector-unusable">
-      <Link href={CONNECTORS_PAGE}>
+      <Link href={ownConnectorHref(connector.id)}>
         <ConnectorIcon name={connector.name} src={connector.icon} size={20} />
         <DropdownMenuItemText
           title={connector.name}
@@ -114,8 +113,8 @@ function ConnectorEntries({ conversationId, read, load }: { conversationId: Conv
       </>
     )
   }
-  const { connectors, mayAddOwn, mayAddForOffice } = read
-  const none = connectors.length === 0 && (mayAddOwn || mayAddForOffice)
+  const { connectors, mayAddOwn } = read
+  const none = connectors.length === 0 && mayAddOwn
   const PageIcon = none ? Plus : Settings2
   return (
     <>
@@ -128,7 +127,7 @@ function ConnectorEntries({ conversationId, read, load }: { conversationId: Conv
       )}
       {connectors.length > 0 && <DropdownMenuSeparator />}
       <DropdownMenuItem asChild>
-        <Link href={CONNECTORS_PAGE}>
+        <Link href={OWN_CONNECTORS_PAGE}>
           <PageIcon aria-hidden className={connectors.length > 0 ? 'mx-0.5' : undefined} />
           {t(none ? 'menu.add' : 'menu.manage')}
         </Link>

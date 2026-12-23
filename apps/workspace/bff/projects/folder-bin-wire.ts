@@ -36,7 +36,7 @@ export const binEntrySchema = z.object({
   folders: z.number(),
   canRestore: z.boolean(),
   restoreBlocked: z.enum(RESTORE_BLOCKED).nullable().optional(),
-  document: z.object({ id: z.string(), name: z.string() }).nullable(),
+  document: z.object({ id: z.string(), name: z.string(), isPage: z.boolean() }).nullable(),
 })
 export type BinEntryWire = z.infer<typeof binEntrySchema>
 

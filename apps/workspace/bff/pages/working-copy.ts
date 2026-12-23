@@ -6,6 +6,7 @@ import { answered } from '@/lib/documents/file-answers'
 import { fileOf } from '@/lib/documents/file-of'
 import { findOpenVersion, findPublishedVersion, latestRoundOf } from '@/lib/documents/version-repository'
 import { files } from '@/lib/files/client'
+import { isPage } from './page-document'
 import type { PageStanding } from './page-wire'
 import { findPage } from './repository'
 
@@ -44,6 +45,12 @@ export async function workingCopyOf(document: Document): Promise<WorkingCopy> {
     fileId: fileOf(current),
     contentHash: current.contentHash ?? '',
   }
+}
+
+export async function newestBytesOf(document: Document): Promise<{ fileId: string; size: number }> {
+  const working = isPage(document) ? await workingCopyOf(document) : null
+  const newest = (working?.standing === 'typing' && !working.page?.held && working.draft) || document
+  return { fileId: fileOf(newest), size: newest.fileSize ?? 0 }
 }
 
 export async function storedText(organizationId: string, fileId: string): Promise<string> {

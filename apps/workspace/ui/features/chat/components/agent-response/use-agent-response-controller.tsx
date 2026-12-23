@@ -56,7 +56,6 @@ import { awaitsDecision } from '@/lib/turns/stopped-answer'
 import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
-import { AnswerActions } from '../AnswerActions'
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
 import { hidesText, LeadingCards, StandaloneCards, useTextBeforeDecision } from './standalone-cards'
 import { checkedNothing } from '@/lib/conversations/confidence-check'
@@ -70,7 +69,8 @@ import { useAnswerPlaceLinks } from '../../hooks/use-answer-place-links'
 import { wireCitationNumbers, readSourceLabel } from './read-sources'
 
 import { answerRole, StreamingCaret } from './answer-role'
-import { LEDE_CLASS, SUMMARY_GAP, NO_DOCUMENTS, opensWithProse } from './answer-prose'
+import { LEDE_CLASS, SUMMARY_GAP, opensWithProse } from './answer-prose'
+import { useAnswerActions } from './use-answer-actions'
 
 export function useAgentResponseController({
   content,
@@ -367,35 +367,18 @@ export function useAgentResponseController({
 
   const inert = live || failed
   const excerptSourceId = readOnly || inert || retracted ? undefined : messageId
-  const actionsContent = inert ? '' : content
-  const actionsBody = inert ? '' : body
-  const actionsDocuments = inert ? NO_DOCUMENTS : documents
-  const answerActions = useMemo(
-    () =>
-      hasAnswerActions ? (
-        <AnswerActions
-          content={actionsContent}
-          body={actionsBody}
-          documents={actionsDocuments}
-          cards={cards}
-          conversationId={conversationId}
-          messageId={messageId}
-          projectId={projectId}
-          pending={inert}
-        />
-      ) : null,
-    [
-      hasAnswerActions,
-      actionsContent,
-      actionsBody,
-      actionsDocuments,
-      cards,
-      conversationId,
-      messageId,
-      projectId,
-      inert,
-    ]
-  )
+  const answerActions = useAnswerActions({
+    offered: hasAnswerActions,
+    inert,
+    content,
+    body,
+    lead: effectiveSummary,
+    documents,
+    cards,
+    conversationId,
+    messageId,
+    projectId,
+  })
   const memoryChip = useMemo(() => <MemoryNotedChip items={memoryItems} />, [memoryItems])
   const proseRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)

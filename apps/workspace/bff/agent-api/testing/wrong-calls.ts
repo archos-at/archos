@@ -116,6 +116,12 @@ const WRONG_OPERATIONS: readonly WrongCall[] = [
   { label: 'a misspelt operation', send: { name: 'document-updat', input: RENAMED }, right: { name: 'document-update', input: RENAMED }, names: ['document-updat'] },
   { label: 'underscores in an operation', send: { name: 'document_update', input: RENAMED }, right: { name: 'document-update', input: RENAMED } },
   { label: 'an operation that became an act', send: { name: 'document-rename', input: { params: { id: DOC }, body: { displayName: 'Site notes' } } }, right: { name: 'document-update', input: RENAMED } },
+  {
+    label: 'a call inside a call',
+    send: { name: 'call-operation', input: { name: 'project-list', input: { answerPage: 2 } } },
+    right: { name: 'project-list', input: { answerPage: 2 } },
+    names: ['inside itself'],
+  },
   { label: 'an operation that does not exist', send: { name: 'spaceship-launch', input: {} }, names: ['search-operations'] },
 ]
 

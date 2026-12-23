@@ -1,1 +1,2 @@
-export { ConnectorsWindow, type ConnectorsWindowProps } from './components/connectors-window'
+export { ConnectorsWindow } from './components/connectors-window'
+export { OfficeConnectors } from './components/office-connectors'

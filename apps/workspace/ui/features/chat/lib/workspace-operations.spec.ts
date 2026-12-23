@@ -244,9 +244,29 @@ describe('a step that used a connector', () => {
     const drive = used(DRIVE, 'Google Drive')
     expect(workPartsText(workParts(tDe, drive))).toBe('Verwendet Google Drive')
     expect(settledHead(tDe, drive)).toBe('Google Drive verwendet')
-    expect(settledHead(tEn, { ...drive, target: 'connector-tool-find' })).toBe('Looked in Google Drive')
+    expect(settledHead(tEn, { ...drive, target: 'connector-tool-find' })).toBe('Looked for a tool of Google Drive')
     expect(settledHead(tDe, { ...drive, proposed: true })).toBe('Vorgeschlagen: Google Drive verwenden')
-    expect(workPartsText(workParts(tDe, call('connector-tool-find')))).toBe('Sieht in den Konnektoren nach')
+    expect(workPartsText(workParts(tDe, call('connector-tool-find')))).toBe('Sucht ein Werkzeug in den Konnektoren')
+  })
+
+  test('names the tool it used there, running, done, proposed and failed', () => {
+    const made = used(NOTION, 'Notion', { connectorTool: 'Create Notion pages' })
+    expect(workPartsText(workParts(tDe, made))).toBe('Verwendet „Create Notion pages“ in Notion')
+    expect(settledHead(tDe, made)).toBe('„Create Notion pages“ in Notion verwendet')
+    expect(settledHead(tEn, { ...made, proposed: true })).toBe('Proposed: Use “Create Notion pages” in Notion')
+    expect(openPoints(tDe, [round({ ...made, status: 'error', failure: 'unreachable' })])).toEqual([
+      'Nicht beurteilbar, weil die Anfrage „Create Notion pages“ an Notion fehlgeschlagen ist.',
+    ])
+  })
+
+  test('three tools of one connector stay three lines, and one is not made good by another', () => {
+    const tools = ['Search Notion', 'Fetch Notion content', 'Create Notion pages'].map((connectorTool) => used(NOTION, 'Notion', { connectorTool }))
+    expect(foldRows(tools.map((action, index) => ({ ...row(action), id: `r${index}` })))).toHaveLength(3)
+    const steps = [
+      { id: 'bad', isComplete: true, action: { ...tools[0], status: 'error', failure: 'busy' } },
+      { id: 'good', isComplete: true, action: tools[1] },
+    ] as StoredThinkingStep[]
+    expect(recoveredFailures(steps).has('bad')).toBe(false)
   })
 
   test('folds with calls to the same connector only, and keeps its name', () => {

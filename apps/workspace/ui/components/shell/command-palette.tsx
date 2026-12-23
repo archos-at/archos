@@ -39,6 +39,7 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
+import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { cn } from '@/lib/utils'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
@@ -174,8 +175,8 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   React.useEffect(() => {
     if (open) setLeavesForPage(false)
   }, [open])
-  const openNewPage = async (): Promise<void> => {
-    if (!(await newPage?.create())) return
+  const openNewPage = async (title?: string): Promise<void> => {
+    if (!(await newPage?.create({ title }))) return
     setLeavesForPage(true)
     onOpenChange(false)
   }
@@ -199,10 +200,26 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
     ...(cadWayIn ? [{ key: 'cad', label: tCad('setup.title'), icon: Laptop, run: () => router.push(cadPagePath()) }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
-    ...(showConnectors ? [{ key: 'connectors', label: tNav('userMenu.connectors'), icon: Cable, run: () => router.push('/app/connectors') }] : []),
+    ...(showConnectors ? [{ key: 'connectors', label: tNav('sections.connectors'), icon: Cable, run: () => router.push(OWN_CONNECTORS_PAGE) }] : []),
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
   ]
+
+  const named: PaletteEntry[] =
+    newPage && words !== ''
+      ? [
+          {
+            key: 'new-page-named',
+            label: tPages('menu.createNamed', { title: words }),
+            icon: NotebookText,
+            run: () => void openNewPage(words),
+            changesSomething: true,
+            staysOpen: true,
+            busyLabel: newPage.creating ? tPages('creating') : undefined,
+            attr: 'palette-new-page-named',
+          },
+        ]
+      : []
 
   const pathname = usePathname()
   const reachable = destinations.flatMap((target): (PaletteEntry & { href: string })[] => {
@@ -471,7 +488,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
         )}
         {group(t('goTo'), places, 'palette-places')}
         {words === '' && (recent.entries.length > 0 || places.length > 0) && <div className="bg-border -mx-1 h-px" aria-hidden />}
-        {group(t('general'), offered)}
+        {group(t('general'), [...offered, ...named])}
       </CommandList>
     </CommandDialog>
   )

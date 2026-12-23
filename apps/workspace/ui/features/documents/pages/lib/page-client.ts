@@ -1,7 +1,10 @@
+import { z } from 'zod'
+import { documentTitle } from '@/lib/documents/display-name'
 import {
   pageConflictSchema,
   pageSavedSchema,
   pageViewSchema,
+  type ArrangePageRequest,
   type CreatePageRequest,
   type PageSaved,
   type PageView,
@@ -44,6 +47,7 @@ const sending = (method: string, body: unknown, init: RequestInit = {}): Request
 
 const viewIn = (body: unknown): PageView => pageViewSchema.parse((body as { page?: unknown }).page)
 const savedIn = (body: unknown): PageSaved => pageSavedSchema.parse((body as { saved?: unknown }).saved)
+const titleIn = (body: unknown): string => documentTitle(z.object({ filename: z.string(), displayName: z.string().nullable() }).parse(body))
 const pagePath = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}/page`
 
 const KEEPALIVE_BYTES = 60_000
@@ -53,10 +57,12 @@ export const pageClient = {
   read: (documentId: string, signal?: AbortSignal): Promise<PageView> => request(pagePath(documentId), { signal }, viewIn),
   save: (documentId: string, markdown: string, ifMatch: string, { leaving = false } = {}): Promise<PageSaved> =>
     request(pagePath(documentId), sending('PUT', { markdown, ifMatch }, { keepalive: leaving && markdown.length < KEEPALIVE_BYTES }), savedIn),
+  arrange: (documentId: string, arrangement: ArrangePageRequest): Promise<PageView> => request(`${pagePath(documentId)}/arrangement`, sending('PATCH', arrangement), viewIn),
   decide: (documentId: string, keep: boolean, ifMatch: string): Promise<PageSaved> =>
     request(`${pagePath(documentId)}/decision`, sending('POST', { keep, ifMatch }), savedIn),
-  rename: (documentId: string, displayName: string): Promise<void> =>
-    request(`/api/documents/${encodeURIComponent(documentId)}`, sending('PATCH', { displayName }), () => undefined),
+  duplicate: (documentId: string): Promise<PageView> => request(`${pagePath(documentId)}/duplicate`, { method: 'POST' }, viewIn),
+  rename: (documentId: string, title: string): Promise<string> =>
+    request(`/api/documents/${encodeURIComponent(documentId)}`, sending('PATCH', { displayName: `${title}.md`, onConflict: 'keep_both' }, { keepalive: true }), titleIn),
 }
 
 export function changedPageIn(error: unknown): { markdown: string; contentHash: string } | null {

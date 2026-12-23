@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_FILE_SORT, type FileSort, type FileSortKey } from '../lib/file-sort'
 
 const SORT_STORAGE_KEY = 'files.sort'
-const REMEMBERED_KEYS: readonly FileSortKey[] = ['name', 'status', 'size', 'added', 'type']
+const REMEMBERED_KEYS: readonly FileSortKey[] = ['name', 'status', 'size', 'added', 'edited', 'type']
 
 export function storedSortOf(raw: string | null): FileSort | null {
   if (!raw) return null

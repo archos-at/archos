@@ -6,6 +6,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { DocumentShelf } from '@/lib/documents/shelf'
+import { documentsRestored } from '../lib/restored-documents'
 import { followBinEntryRun, startBinEntryRun } from '@/lib/projects/bin-entry-runs/client'
 import type { BinEntryRunKind, BinEntryRunView, StartBinEntryRun } from '@/lib/projects/bin-entry-runs/types'
 
@@ -51,6 +52,7 @@ export function useBinEntryRuns(shelf: DocumentShelf, onSettled: () => Promise<v
       } finally {
         setWorking(null)
         notifyDocumentsChanged()
+        if (kind === 'restore') documentsRestored()
         await onSettled()
       }
     },

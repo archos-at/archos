@@ -10,7 +10,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   listMessagesForConversation: vi.fn(async () => []),
   mergeMessageMetadata: vi.fn(),
 }))
-vi.mock('@/lib/conversations/approval-prompts', () => ({ listApprovalPrompts: vi.fn(async () => []) }))
+vi.mock('@/lib/conversations/ending-prompts', () => ({ listEndingPrompts: vi.fn(async () => []) }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import {
@@ -20,8 +20,7 @@ import {
   mergeMessageMetadata,
   type MetadataPatch,
 } from '@/lib/conversations/repository'
-import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
-import { askAnswerMessageId } from './answer-ids'
+import { listEndingPrompts } from '@/lib/conversations/ending-prompts'
 import { replyTurnId } from './reply-turn'
 import { foldTurnEvents } from './turn-fold'
 import { MAX_THINKING_STEPS_READ } from '@/lib/conversations/message-provenance'
@@ -153,13 +152,12 @@ describe('recordTurnSteps', () => {
     expect(deep).toEqual(['provenance'])
   })
 
-  it('adds the steps of a reply to the question the exchange began with, behind those already there', async () => {
-    const prompt = askAnswerMessageId('conv_1', QUESTION)
-    const reply = replyTurnId('conv_1', { turnId: prompt, interactionId: 'int-1' })
+  it('adds the steps of a reply to a prompt asked while its turn went on to the question the exchange began with, behind those already there', async () => {
+    const reply = replyTurnId('conv_1', { turnId: QUESTION, interactionId: 'int-1' })
     vi.mocked(findMessageInConversation).mockResolvedValue(null)
     vi.mocked(listMessagesForConversation).mockResolvedValue([
       { id: QUESTION, role: 'user', metadata: {} },
-      { id: prompt, role: 'assistant', metadata: { prompt: { promptId: 'int-1' }, promptState: { response: 'Nord' } } },
+      { id: 'asked-midway', role: 'assistant', metadata: { prompt: { promptId: 'int-1', promptParentId: QUESTION }, promptState: { response: 'Nord' } } },
     ] as never)
     const replied = [frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }, reply)]
 
@@ -178,10 +176,10 @@ describe('recordTurnSteps', () => {
     })
   })
 
-  it('keeps the steps of a turn a decision started on the approval, which has no question of its own', async () => {
+  it('keeps the steps of a turn a reply started on the prompt it answers, which has no question of its own', async () => {
     const goesOn = replyTurnId('conv_1', { turnId: 'answer-1', interactionId: 'int-1' })
     vi.mocked(findMessageInConversation).mockResolvedValue(null)
-    vi.mocked(listApprovalPrompts).mockResolvedValue([
+    vi.mocked(listEndingPrompts).mockResolvedValue([
       { messageId: 'answer-2', interactionId: 'int-2' },
       { messageId: 'answer-1', interactionId: 'int-1' },
     ])
@@ -189,7 +187,7 @@ describe('recordTurnSteps', () => {
     const own = frames.map((frame) => ({ ...frame, turn_id: goesOn }))
     await expect(recordTurnSteps('org_1', 'conv_1', goesOn, own)).resolves.toEqual({ stored: 1 })
 
-    expect(listApprovalPrompts).toHaveBeenCalledWith('org_1', 'conv_1')
+    expect(listEndingPrompts).toHaveBeenCalledWith('org_1', 'conv_1')
     expect(mergeMessageMetadata).toHaveBeenCalledWith('conv_1', 'answer-1', expect.anything(), ['provenance'])
     await expect(recordTurnSteps('org_1', 'conv_1', 'another-turn', own)).rejects.toBeInstanceOf(NotFoundError)
   })

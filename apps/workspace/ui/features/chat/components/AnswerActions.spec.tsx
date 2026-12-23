@@ -87,7 +87,7 @@ describe('AnswerActions', () => {
 
   test('offers neither a Word file nor a hand-over, not even for a stored answer of a project', () => {
     render(<AnswerActions content={ANSWER} body={ANSWER} documents={[]} conversationId="c1" messageId="m1" projectId="p1" />)
-    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Copy answer'])
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Copy answer', 'Add to a page …'])
   })
 
   test('says so when the clipboard refuses instead of failing silently', async () => {

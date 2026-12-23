@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { replyTurnId } from '@/lib/turns/reply-turn'
 import type { ChatMessage } from '../types'
 import { openApprovalIn } from './turn-selectors'
-import { endsOnApproval, startsTurn, turnRowIndex, turnStartedBy } from './turn-row'
+import { endsOnApproval, endsOnPrompt, startsTurn, turnRowIndex, turnStartedBy } from './turn-row'
 
 const CHAT = 'conv-1'
 const at = new Date('2026-10-13T08:00:00.000Z')
@@ -18,19 +18,26 @@ const approval: ChatMessage = {
 }
 const asked: ChatMessage = { ...approval, id: 'a2', promptProposalId: undefined }
 const REPLY = replyTurnId(CHAT, { turnId: 'a1', interactionId: 'int-1' })
+const AFTER_ANSWER = replyTurnId(CHAT, { turnId: 'a2', interactionId: 'int-1' })
 
 describe('the row a turn’s steps stand on', () => {
-  it('is the question, or the approval whose decision started the turn', () => {
-    expect([question, approval, asked].map(startsTurn)).toEqual([true, true, false])
+  it('is the question, or the prompt whose reply started the turn', () => {
+    expect([question, approval, asked].map(startsTurn)).toEqual([true, true, true])
+    expect([question, approval, asked].map(endsOnApproval)).toEqual([false, true, false])
     expect(turnStartedBy(CHAT, question)).toBe('q1')
     expect(turnStartedBy(CHAT, approval)).toBe(REPLY)
+    expect(turnStartedBy(CHAT, asked)).toBe(AFTER_ANSWER)
+    expect(turnRowIndex([question, asked], { conversationId: CHAT, turnId: AFTER_ANSWER })).toBe(1)
     expect(turnRowIndex([question, approval], { conversationId: CHAT, turnId: 'q1' })).toBe(0)
     expect(turnRowIndex([question, approval], { conversationId: CHAT, turnId: REPLY })).toBe(1)
     expect(turnRowIndex([question, approval], { conversationId: CHAT, turnId: 'elsewhere' })).toBe(-1)
   })
 
-  it('is no approval asked in the middle of a running turn', () => {
-    expect(endsOnApproval({ ...approval, promptParentId: 'q1' })).toBe(false)
+  it('is no prompt asked in the middle of a running turn', () => {
+    const midway = { promptParentId: 'q1' }
+    expect([approval, asked].map((prompt) => endsOnPrompt({ ...prompt, ...midway }))).toEqual([false, false])
+    expect(endsOnApproval({ ...approval, ...midway })).toBe(false)
+    expect(turnStartedBy(CHAT, { ...asked, ...midway })).toBeUndefined()
   })
 })
 

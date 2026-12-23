@@ -204,7 +204,15 @@ describe('a new page in Files', () => {
     expect(route.asked).toEqual([{ scope: 'office_shelf', title: 'Untitled page', folderId: null }])
   })
 
+  it('is what a colleague adds to the office library, whose files and folders are kept by who manages it', async () => {
+    render(<OfficeShelfWorkspace canManage={false} />)
+    expect(await screen.findByTestId('files-new-page')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upload documents' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New folder' })).not.toBeInTheDocument()
+  })
+
   it('is offered nowhere to a person who may only read', async () => {
+    server.use(http.get('/api/projects/:projectId/folders', () => HttpResponse.json({ folders: [], rootAccess: 'read' })))
     const seen: unknown[] = []
     function Outside(): null {
       seen.push(useNewPageOffer())
@@ -212,7 +220,7 @@ describe('a new page in Files', () => {
     }
     render(
       <>
-        <OfficeShelfWorkspace canManage={false} />
+        {project({ initialFolders: [], initialRootAccess: 'read' })}
         <Outside />
       </>,
     )

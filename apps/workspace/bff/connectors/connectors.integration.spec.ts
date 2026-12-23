@@ -247,6 +247,7 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
       id,
       connector: 'Files',
       tool: 'search_files',
+      title: 'Search files',
       text: 'Einreichplan.pdf',
       failed: false,
       cut: false,

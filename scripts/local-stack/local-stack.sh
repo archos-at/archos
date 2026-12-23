@@ -5,7 +5,7 @@
 #   local-stack.sh up               start everything, migrate the database, wait until healthy
 #   local-stack.sh down             stop everything this stack started
 #   local-stack.sh status           what runs, on which port
-#   local-stack.sh session <user>   print a `wos-session` cookie value for anna or bert
+#   local-stack.sh session <user>   print a `wos-session` cookie value for anna, bert (admins) or clara (a plain member)
 #   local-stack.sh zdr on|off       switch the office's zero data retention (through the API)
 #   local-stack.sh model <id>       pick one model for every agent group of the office (through the API)
 #   local-stack.sh psql [args]      psql on the app database, as the superuser

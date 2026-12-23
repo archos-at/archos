@@ -7,6 +7,8 @@ import {
   FolderInput,
   FolderOpen,
   FolderTree,
+  FileInput,
+  FileOutput,
   MessageSquareText,
   Pencil,
   RotateCcw,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
+import { isPageFile, type ListedDocument } from '../../document-kind'
 import { isCitableStatus, isFailedStatus, isSettlingStatus } from '../document-status'
 import { sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import type { ActionableDocument } from './use-document-actions'
@@ -33,6 +36,8 @@ export type DocumentActionKind =
   | 'downloadPdf'
   | 'rename'
   | 'move'
+  | 'moveIntoPage'
+  | 'takeOutOfPage'
   | 'duplicate'
   | 'copyTo'
   | 'copyOriginPath'
@@ -54,6 +59,8 @@ export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'downloadPdf',
   'rename',
   'move',
+  'moveIntoPage',
+  'takeOutOfPage',
   'duplicate',
   'copyTo',
   'tags',
@@ -86,6 +93,8 @@ export interface DocumentActionLabels {
   downloadPdf: string
   rename: string
   move: string
+  moveIntoPage?: string
+  takeOutOfPage?: string
   duplicate?: string
   copyTo?: string
   copyOriginPath: string
@@ -108,6 +117,7 @@ export interface DocumentActionEntriesInput {
   canManage?: boolean
   folders?: readonly PathFolder[]
   destinations?: readonly FolderDestination[]
+  readsFoldersWhenAsked?: boolean
   isDownloading?: boolean
   isReingesting?: boolean
   isCancelling?: boolean
@@ -116,6 +126,8 @@ export interface DocumentActionEntriesInput {
   onAsk?: () => void
   onSelect?: () => void
   onPickMoveTarget?: () => void
+  onPickParentPage?: () => void
+  onTakeOutOfPage?: () => void
   onDuplicate?: () => void
   onPickCopyTarget?: () => void
   onDownload: () => void
@@ -142,13 +154,13 @@ export function offersKeyedAction(
 }
 
 export function reingestOffer(
-  document: Pick<ActionableDocument, 'status' | 'authoredBy' | 'retryable'>
+  document: Pick<ActionableDocument, 'status' | 'authoredBy' | 'retryable'> & ListedDocument
 ): ReingestOffer | null {
   const status = document.status
   if (isFailedStatus(status)) return document.retryable === false ? null : 'retry'
   if (status === 'uploaded') return 'retry'
   if (isSettlingStatus(status)) return status === 'uploading' ? null : 'retry'
-  if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user') return 'reread'
+  if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user' && !isPageFile(document)) return 'reread'
   return null
 }
 
@@ -163,6 +175,7 @@ export function documentActionEntries({
   canManage = true,
   folders,
   destinations: sortedDestinations,
+  readsFoldersWhenAsked = false,
   isDownloading = false,
   isReingesting = false,
   isCancelling = false,
@@ -171,6 +184,8 @@ export function documentActionEntries({
   onAsk,
   onSelect,
   onPickMoveTarget,
+  onPickParentPage,
+  onTakeOutOfPage,
   onDuplicate,
   onPickCopyTarget,
   onDownload,
@@ -203,7 +218,9 @@ export function documentActionEntries({
     }
     if (kind === 'reingest') return canManage && reingestOffer(document) !== null
     if (kind === 'cancel') return canManage && cancelOffer(document)
-    if (kind === 'move') return canManage && Boolean(onPickMoveTarget && destinations && destinations.length > 0)
+    if (kind === 'move') return canManage && Boolean(onPickMoveTarget && (readsFoldersWhenAsked || (destinations && destinations.length > 0)))
+    if (kind === 'moveIntoPage') return canManage && Boolean(onPickParentPage && labels.moveIntoPage)
+    if (kind === 'takeOutOfPage') return canManage && Boolean(onTakeOutOfPage && labels.takeOutOfPage)
     if (kind === 'duplicate') return canManage && Boolean(onDuplicate && labels.duplicate)
     if (kind === 'copyTo') return Boolean(onPickCopyTarget && labels.copyTo && destinations)
     return canManage
@@ -310,7 +327,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('moveIntoPage') || offers('takeOutOfPage') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -357,6 +374,28 @@ export function documentActionEntries({
       disabled: isMoving,
       onSelect: onPickMoveTarget,
       testId: 'document-action-move',
+    })
+  }
+  if (offers('moveIntoPage') && onPickParentPage && labels.moveIntoPage) {
+    entries.push({
+      type: 'item',
+      id: 'moveIntoPage',
+      label: labels.moveIntoPage,
+      icon: FileInput,
+      onSelect: onPickParentPage,
+      testId: 'document-action-move-into-page',
+      attr: 'page-move-into',
+    })
+  }
+  if (offers('takeOutOfPage') && onTakeOutOfPage && labels.takeOutOfPage) {
+    entries.push({
+      type: 'item',
+      id: 'takeOutOfPage',
+      label: labels.takeOutOfPage,
+      icon: FileOutput,
+      onSelect: onTakeOutOfPage,
+      testId: 'document-action-take-out-of-page',
+      attr: 'page-take-out',
     })
   }
   if (offers('duplicate') && onDuplicate && labels.duplicate) {

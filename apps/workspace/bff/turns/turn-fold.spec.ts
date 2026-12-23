@@ -236,8 +236,8 @@ describe('cards and snapshots', () => {
     const call = { kind: 'action', id: 'action:c1', call_id: 'c1', verb: 'workspace', target: 'connector-call', connector_id }
     const started = fold([body(1, { type: 'STEP_STARTED', step: { ...call, status: 'running' } })])
     expect(started.steps['action:c1'].action).toMatchObject({ status: 'running', connectorId: connector_id })
-    const settled = foldTurnEvents(started, [body(2, { type: 'STEP_FINISHED', step: { ...call, status: 'ok', title: 'Google Drive' } })])
-    expect(settled?.steps['action:c1'].action).toMatchObject({ status: 'ok', connectorId: connector_id, title: 'Google Drive' })
+    const settled = foldTurnEvents(started, [body(2, { type: 'STEP_FINISHED', step: { ...call, status: 'ok', title: 'Google Drive', connector_tool: 'Search files' } })])
+    expect(settled?.steps['action:c1'].action).toMatchObject({ status: 'ok', connectorId: connector_id, title: 'Google Drive', connectorTool: 'Search files' })
   })
 
   it('replaces a step by id, newest wins, and keeps its place', () => {

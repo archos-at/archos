@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import type { Editor, JSONContent, Range } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
-import { Building2, CalendarDays, FilePlus2, FileText, NotebookText } from 'lucide-react'
+import { Building2, CalendarDays, FilePlus2, FileText } from 'lucide-react'
+import { useAuth } from '@/adapters/auth'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
+import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import {
   TriggerMenu,
   TriggerMenuContent,
@@ -21,15 +23,19 @@ import {
 import { documentHitHref } from '@/features/search'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
+import { readsAsFileName } from '@/lib/documents/display-name'
+import { localCalendarDay } from '@/lib/format'
 import type { PageRef, PageView } from '@/lib/pages/page-wire'
-import type { DocumentHit } from '@/lib/search/search-wire'
+import type { DirectoryPerson } from '@/lib/sharing/types'
+import { cn } from '@/lib/utils'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 import { useLinkSearch } from '../hooks/use-link-search'
-import { blocksOffered, matchesBlock, placeBlocks, runBlock, type BlockHost } from '../lib/page-blocks'
+import { isPageHit, titleOfHit } from '../lib/link-address'
+import { blocksOffered, matchesBlock, placeBlocks, runBlock, type BlockHost, type InsertAs } from '../lib/page-blocks'
+import { datesFor } from '../lib/page-dates'
 import { pageTextAdapter } from '../lib/text-adapter'
 import { BLOCK_ICONS } from './block-icons'
-
-export type InsertAs = 'link' | 'card'
+import { PageIcon } from './page-icon'
 
 interface Choice {
   readonly id: string
@@ -46,7 +52,7 @@ interface ChoiceGroup {
 }
 
 const MANY = 6
-const PAGE_FILE = /\.(?:md|markdown)$/i
+const FEW = 4
 const ANY_CHARACTER = /[^\n\uFFFC]/u
 const LONGEST = { spaces: 6, maxLength: 60, pattern: ANY_CHARACTER, filter: false } as const
 const BLOCKS: TriggerDefinition = { char: '/', ...LONGEST }
@@ -65,7 +71,7 @@ function triggersAt({ state, isEditable }: Editor): 'none' | 'links' | 'all' {
 
 const TRIGGERS = { none: [], links: LINKS, all: [BLOCKS, ...LINKS] } satisfies Record<string, TriggerDefinition[]>
 
-function Choices({ groups }: { groups: readonly ChoiceGroup[] }): JSX.Element {
+function Choices({ groups, areNamesShort = false }: { groups: readonly ChoiceGroup[]; areNamesShort?: boolean }): JSX.Element {
   return (
     <>
       {groups
@@ -86,8 +92,8 @@ function Choices({ groups }: { groups: readonly ChoiceGroup[] }): JSX.Element {
                 data-testid={`page-menu-${id}`}
               >
                 <TriggerMenuItemIcon>{icon}</TriggerMenuItemIcon>
-                <span className="min-w-0 truncate">{name}</span>
-                {hint && <span className="text-muted-foreground ml-auto max-w-[50%] shrink-0 truncate pl-3 text-xs">{hint}</span>}
+                {areNamesShort ? <span className="shrink-0 whitespace-nowrap">{name}</span> : <MiddleTruncate text={name} />}
+                {hint && <span className={cn('text-muted-foreground ml-auto truncate pl-3 text-xs', areNamesShort ? 'min-w-0' : 'max-w-[40%] shrink-0')}>{hint}</span>}
               </TriggerMenuItem>
             ))}
           </TriggerMenuGroup>
@@ -110,20 +116,14 @@ function BlockChoices({ editor, host, query }: { editor: Editor; host: BlockHost
         }),
     })
   )
-  return <Choices groups={groups} />
+  return <Choices groups={groups} areNamesShort />
 }
 
-const titleOf = (hit: DocumentHit): string => (PAGE_FILE.test(hit.filename) ? hit.name.replace(PAGE_FILE, '') : (hit.title ?? hit.name))
-
-const DAYS = [
-  { id: 'today', ahead: 0 },
-  { id: 'tomorrow', ahead: 1 },
-] as const
-
-const dayFromNow = (ahead: number): Date => {
-  const day = new Date()
-  day.setDate(day.getDate() + ahead)
-  return day
+function useNameable(others: readonly DirectoryPerson[]): { readonly others: readonly DirectoryPerson[]; readonly self: DirectoryPerson | null } {
+  const { user } = useAuth()
+  const { id, name, email = null, image = null } = user ?? {}
+  const label = name ?? email
+  return useMemo(() => ({ others: others.filter(({ userId }) => userId !== id), self: id && label ? { userId: id, name: label, email, profilePictureUrl: image } : null }), [others, id, label, email, image])
 }
 
 function LinkChoices({
@@ -148,7 +148,8 @@ function LinkChoices({
   const query = typed.trim()
   const asCard = insertAs === 'card'
   const { documents, projects, isLoading } = useLinkSearch(query, page.projectId, MANY)
-  const busy = isLoading || people.loading
+  const { others, self } = useNameable(people.people)
+  const busy = insertAs !== 'date' && (isLoading || people.loading)
   useEffect(() => {
     onBusy(busy)
     return () => onBusy(false)
@@ -162,9 +163,9 @@ function LinkChoices({
         .insertContentAt(range, [node, { type: 'text', text: ' ' }])
         .run()
     }
-    const documentChoice = (id: string, title: string, href: string, isPage: boolean, hint?: string): Choice => ({
+    const documentChoice = ({ id, title, href, icon }: PageRef, isPage: boolean, hint?: string): Choice => ({
       id: `document-${id}`,
-      icon: isPage ? <NotebookText aria-hidden /> : <FileText aria-hidden />,
+      icon: isPage ? <PageIcon icon={icon} /> : <FileText aria-hidden />,
       name: title,
       ...(hint ? { hint } : {}),
       choose: asCard
@@ -178,38 +179,46 @@ function LinkChoices({
       id: 'pages',
       title: t('menu.pages'),
       choices: [
-        ...nearby.map(({ id, title, href }) => documentChoice(id, title, href, true)),
+        ...nearby.map((one) => documentChoice(one, !readsAsFileName(one.title))),
         ...documents
           .filter(({ id }) => id !== page.id)
-          .map((hit) => documentChoice(hit.id, titleOf(hit), documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), PAGE_FILE.test(hit.filename), hit.projectName ?? undefined)),
+          .map((hit) => {
+            const href = documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId })
+            return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: hit.pageIcon ?? null }, isPageHit(hit), hit.projectName ?? undefined)
+          }),
         ...(query === '' || isLoading
           ? []
           : [{ id: 'create', icon: <FilePlus2 aria-hidden />, name: t('menu.createNamed', { title: query }), choose: (range: Range) => onCreate(query, range, insertAs) }]),
       ],
     }
     if (asCard) return [documentGroup]
-    const spelled = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+    const dateGroup: ChoiceGroup = {
+      id: 'dates',
+      title: t('menu.dates'),
+      choices: datesFor(query, locale, localCalendarDay()).map(({ day, name, hint, text }) => ({
+        id: `date-${day}`,
+        icon: <CalendarDays aria-hidden />,
+        name,
+        ...(hint ? { hint } : {}),
+        choose: inline({ type: 'text', text }),
+      })),
+    }
+    if (insertAs === 'date') return [dateGroup]
+    const isNamed = ({ name }: DirectoryPerson): boolean => matchesBlock(query, [name])
+    const itself = self && isNamed(self) ? [self] : []
     return [
       {
         id: 'people',
         title: t('menu.people'),
-        choices: people.people
-          .filter(({ name }) => matchesBlock(query, [name]))
-          .slice(0, query === '' ? 4 : MANY)
-          .map(({ userId, name, profilePictureUrl }) => ({
-            id: `person-${userId}`,
-            icon: <PersonAvatar person={{ userId, name, profilePictureUrl }} size="xs" />,
-            name,
-            choose: inline({ type: 'person', attrs: { user: userId, label: name } }),
-          })),
+        choices: [...others.filter(isNamed).slice(0, (query === '' ? FEW : MANY) - itself.length), ...itself].map(({ userId, name, profilePictureUrl }) => ({
+          id: `person-${userId}`,
+          icon: <PersonAvatar person={{ userId, name, profilePictureUrl }} size="xs" />,
+          name,
+          ...(userId === self?.userId ? { hint: t('menu.you') } : {}),
+          choose: inline({ type: 'person', attrs: { user: userId, label: name } }),
+        })),
       },
-      {
-        id: 'dates',
-        title: t('menu.dates'),
-        choices: DAYS.map(({ id, ahead }) => ({ id, name: t(`dates.${id}`), date: spelled.format(dayFromNow(ahead)) }))
-          .filter(({ name, date }) => matchesBlock(query, [name, date]))
-          .map(({ id, name, date }) => ({ id, icon: <CalendarDays aria-hidden />, name, hint: date, choose: inline({ type: 'text', text: date }) })),
-      },
+      dateGroup,
       documentGroup,
       {
         id: 'projects',
@@ -222,7 +231,7 @@ function LinkChoices({
         })),
       },
     ]
-  }, [asCard, editor, insertAs, locale, onCreate, page, people.people, documents, isLoading, projects, query, t])
+  }, [asCard, editor, insertAs, locale, onCreate, others, page, self, documents, isLoading, projects, query, t])
 
   return <Choices groups={groups} />
 }
@@ -261,7 +270,7 @@ export function CaretMenu({
         else if (trigger !== BLOCKS.char) setMentions((count) => count + 1)
       }}
     >
-      <TriggerMenuContent data-testid="page-caret-menu">
+      <TriggerMenuContent className="w-96 max-w-(--available-width)" data-testid="page-caret-menu">
         {({ trigger, query }) => (
           <>
             <TriggerMenuList className="peer" aria-label={t(trigger === BLOCKS.char ? 'menu.blocks' : 'menu.links')}>
@@ -272,7 +281,7 @@ export function CaretMenu({
               )}
             </TriggerMenuList>
             {busy && <p className="text-muted-foreground hidden px-2.5 py-2 text-sm peer-empty:block">{t('menu.searching')}</p>}
-            {trigger !== BLOCKS.char && <TriggerMenuEmpty>{query.trim() === '' ? t('filePicker.empty') : t('menu.empty')}</TriggerMenuEmpty>}
+            {trigger !== BLOCKS.char && <TriggerMenuEmpty>{t(insertAs === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
           </>
         )}
       </TriggerMenuContent>

@@ -5,6 +5,7 @@ export {
   type DocumentActionMenu,
   type DocumentActionKind,
   type DocumentActionsMenuProps,
+  type PageMenuHost,
 } from './document-actions-menu'
 export {
   DocumentObjectMenu,

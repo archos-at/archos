@@ -27,7 +27,7 @@ import { DocumentVersionStateBadge } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
-import { DocumentStatusBadge, isCitableStatus, isSettlingStatus } from './document-status'
+import { DocumentStatusBadge, isSettlingStatus, showsStatusBadge } from './document-status'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { SemanticMatch } from './semantic-match'
 import { useIngestFailureText } from './ingest-failure-notice'
@@ -35,6 +35,7 @@ import { FileTileBody, FileTileFooter, FileTileMedia, TileShell } from './file-t
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE } from '@/components/ui/highlight'
 import { SelectionMark } from './selection-mark'
+import { lastEditOf } from '../lib/file-item'
 import { documentKey } from '../lib/selection-key'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
@@ -193,7 +194,7 @@ export const FileCard = memo(function FileCard({
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
   const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
-  const showStatus = !!file.status && !isCitableStatus(file.status) && !isModelRead(file.inFlight)
+  const showStatus = showsStatusBadge(file) && !isModelRead(file.inFlight)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status) && !isModelRead(file.inFlight)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
@@ -201,6 +202,7 @@ export const FileCard = memo(function FileCard({
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
   const roving = useRovingItem(rovingKey('file', file.id), name)
   const innerTab = roving ? -1 : undefined
+  const parentPage = isPageFile(file) ? (file.pageFacts?.parent ?? null) : null
 
   return (
     <TileShell
@@ -392,6 +394,11 @@ export const FileCard = memo(function FileCard({
           </span>
           {/* Where it lies, a line of its own over the facts: on one line with them „Berichte“ was cut to „Beric…“. */}
           {where && <FolderPlace place={where} onOpen={onWhere} tabIndex={innerTab} className="order-first basis-full" testId="file-card-where" />}
+          {parentPage && (
+            <span className="order-first block min-w-0 basis-full truncate" title={parentPage.title} data-testid="file-card-in-page">
+              {t('list.inPage', { title: parentPage.title })}
+            </span>
+          )}
           {/* On a 156px card the size and the age are about 125px, so the
               phone's card keeps 10px of padding (the title's too) and a tighter
               gap: the age used to run into the edge the title keeps clear. */}
@@ -407,7 +414,13 @@ export const FileCard = memo(function FileCard({
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
               {!file.modelCopy && (ext !== '' || hasSize || kindLabel) && <FactDot />}
-              {!file.modelCopy && <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />}
+              {!file.modelCopy && <TimeAgo date={lastEditOf(file)} locale={locale} className="min-w-0 shrink-0 truncate tabular-nums" />}
+              {file.pageFacts?.editedBy && (
+                <>
+                  <FactDot />
+                  <span className="min-w-0 truncate" data-testid="file-card-edited-by">{file.pageFacts.editedBy}</span>
+                </>
+              )}
             </span>
           </span>
         </FileTileFooter>

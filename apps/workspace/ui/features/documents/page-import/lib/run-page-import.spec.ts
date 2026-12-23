@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { EXPORT_FILES, FIRE, HANDBOOK, HOUSE, PROJECTS, SCHOOL, entriesOf } from './page-export.fixtures'
+import { peopleNamedIn } from '@/lib/pages/named-people'
 import { pageExportOf } from './page-export'
 import { planPageImport } from './page-import-plan'
 import { runPageImport, type NewPage, type PageImportProgress, type PageImportRequests } from './run-page-import'
@@ -73,7 +74,7 @@ describe('runPageImport', () => {
     expect(pages.get('Bürohandbuch')).toMatchObject({ folderId: 'target', parentId: undefined })
     expect(pages.get('Bürohandbuch')?.markdown).toBe(
       [
-        ':::callout{tone="tip"}\nBitte zuerst lesen.\n:::',
+        ':::callout{tone="tip" icon="💡"}\nBitte zuerst lesen.\n:::',
         '::page[Brandschutz (Übersicht]{href="/app/files?doc=page-Brandschutz (Übersicht"}',
         '::page[Projekte]{href="/app/files?doc=page-Projekte"}',
         '![Fassade Nord](/api/documents/file-Untitled.png/file)',
@@ -125,6 +126,13 @@ describe('runPageImport', () => {
     expect(result).toMatchObject({ stopped: true, pages: 1, files: 2 })
     expect(pages.get('Bürohandbuch')?.markdown).toContain('Bitte zuerst lesen.')
     expect(result.leftOut.map(({ reason }) => reason)).toEqual(['stopped', 'stopped', 'stopped', 'stopped'])
+  })
+
+  it('keeps a person somebody mentioned as the words the export wrote', async () => {
+    const { pages } = await importing({ [`A ${FIRE}.md`]: '# A\n\nDas prüft @Anna Muster bis Freitag.\n' })
+    const markdown = pages.get('A')?.markdown ?? ''
+    expect(markdown).toContain('@Anna Muster')
+    expect(peopleNamedIn(markdown)).toEqual([])
   })
 
   it('names a file the export links to but does not hold, and one the office does not take', async () => {

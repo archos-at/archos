@@ -36,8 +36,7 @@ vi.mock('@/lib/inbox/best-effort', () => ({
   },
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(async () => undefined), resolveInboxItemsAnchoredOn: vi.fn(async () => 0) }))
-vi.mock('@/lib/base-knowledge/store/repository', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/base-knowledge/store/repository')>()),
+vi.mock('@/lib/base-knowledge/store/document-entries', () => ({
   entryIdsForDocuments: vi.fn(
     async (_org: string, ids: string[]) => new Map(ids.filter((id) => id !== 'office-doc-unlisted').map((id) => [id, `entry-of-${id}`]))
   ),

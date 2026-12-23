@@ -2,16 +2,19 @@
 
 import { Suspense, type JSX } from 'react'
 import { notFound } from 'next/navigation'
+import { UserRoundPlus } from 'lucide-react'
 import { ShellContent } from '@/components/shell'
 import { AppSidebar } from '@/components/shell/app-sidebar'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
-import { ConnectAgentCard } from '@/features/agent-connect/components'
-import { CONNECT_AGENT_FIXTURES } from '@/features/agent-connect/components/fixtures'
-import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
-import { ConnectorsWindow } from '@/features/connectors'
+import { PageHeader } from '@/components/ui/page-header'
+import { ConnectorsWindow, OfficeConnectors } from '@/features/connectors'
 import { CONNECTOR_FIXTURES, connectorListFixture, DIRECTORY_ENTRIES, directoryFixture } from '@/features/connectors/fixtures'
 import { MemberConnectorsCard } from '@/features/organization/components/member-connectors-card'
-import { I18nProvider } from '@/i18n'
+import { ORGANIZATION_SECTIONS, OrganizationNav } from '@/features/organization/components/organization-nav'
+import { I18nProvider, useTranslations } from '@/i18n'
+import { organizationCopy } from '@/i18n/namespaces/organization'
+import { OFFICE_CONNECTORS_PAGE, OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import type { ToolSetting } from '@/lib/connectors/vocabulary'
 import type { ConnectorList, ConnectorView } from '@/lib/connectors/wire'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
@@ -35,7 +38,9 @@ const STATES = [
   'store-unread',
   'store-error',
   'tools-unread',
-  'office-switch',
+  'office',
+  'office-empty',
+  'office-member',
   'icons',
 ] as const
 type PreviewState = (typeof STATES)[number]
@@ -43,12 +48,17 @@ type PreviewState = (typeof STATES)[number]
 const pausedOwn = (): ConnectorView[] =>
   connectorListFixture().connectors.map((connector) => ({ ...connector, paused: !connector.forOffice }))
 
+const managed = (): ConnectorView[] => connectorListFixture().connectors.map((connector) => ({ ...connector, mayRemove: true }))
+
 const LISTS: Partial<Record<PreviewState, () => ConnectorList>> = {
   empty: () => connectorListFixture({ connectors: [] }),
   member: () => connectorListFixture({ mayAddForOffice: false }),
   'tools-unread': () =>
     connectorListFixture({ connectors: [{ ...CONNECTOR_FIXTURES.notes, status: 'signed_in', toolsReadAt: null, tools: [] }] }),
   'not-allowed': () => connectorListFixture({ connectors: pausedOwn(), mayAddOwn: false, mayAddForOffice: false }),
+  office: () => connectorListFixture({ connectors: managed() }),
+  'office-empty': () => connectorListFixture({ connectors: [] }),
+  'office-member': () => connectorListFixture({ mayAddForOffice: false }),
 }
 
 const server: { state: PreviewState | null; list: ConnectorList } = { state: null, list: connectorListFixture() }
@@ -159,24 +169,52 @@ function IconSizes(): JSX.Element {
   )
 }
 
+function OfficePreview({ canEdit }: { canEdit: boolean }): JSX.Element {
+  const t = useTranslations(organizationCopy)
+  return (
+    <div className="flex flex-col gap-6 max-md:gap-3 lg:flex-row lg:gap-8">
+      <div className="lg:w-52 lg:shrink-0">
+        <OrganizationNav sections={ORGANIZATION_SECTIONS.map(({ key }) => key)} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <PageHeader title={t('sections.connectors.title')} subtitle={t('sections.connectors.subtitle')} />
+        <OfficeConnectors />
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UserRoundPlus className="text-muted-foreground size-4" aria-hidden />
+              {t('memberConnectors.title')}
+            </CardTitle>
+            <CardDescription>{t('memberConnectors.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MemberConnectorsCard canEdit={canEdit} initial />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
 function ConnectorsPreview(): JSX.Element {
   const [state, setState] = usePreviewState(STATES)
   if (server.state !== state) {
     server.state = state
     server.list = (LISTS[state] ?? connectorListFixture)()
   }
+  const office = state.startsWith('office')
+  const pathname = office ? OFFICE_CONNECTORS_PAGE : OWN_CONNECTORS_PAGE
   return (
-    <DevRailChats pathname="/app/connectors">
+    <DevRailChats pathname={pathname}>
       <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row" data-testid="connectors-preview">
         <AppSidebar
           projectId={null}
           projects={[{ id: 'p-1', name: 'Wohnbau Seestadt Baufeld D12' }]}
-          pathname="/app/connectors"
+          pathname={pathname}
           user={{ name: 'Anna Berger', email: 'a.berger@huber-architektur.at' }}
           organizationName="Huber Architektur ZT GmbH"
           authRequired={false}
           canViewOrganization
-          showConnectors
           canAccessOfficeShelf
           canAccessInbox
           showAutomation
@@ -184,11 +222,9 @@ function ConnectorsPreview(): JSX.Element {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-16">
           <ShellContent width="page" data-titled-above="">
             {/* Keyed by the state: each one is a fresh mount and a fresh load. */}
-            {state === 'office-switch' && <MemberConnectorsCard canEdit initial />}
             {state === 'icons' && <IconSizes />}
-            {state !== 'office-switch' && state !== 'icons' && (
-              <ConnectorsWindow key={state} elsewhere={<ConnectAgentCard state={CONNECT_AGENT_FIXTURES.ready} guideHref={CONNECT_AGENT_GUIDE_URL} />} />
-            )}
+            {office && <OfficePreview key={state} canEdit={state !== 'office-member'} />}
+            {!office && state !== 'icons' && <ConnectorsWindow key={state} />}
             <div className="pt-16">
               <PreviewStatePicker label="State" states={STATES} value={state} onChange={setState} />
             </div>

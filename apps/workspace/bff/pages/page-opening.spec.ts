@@ -43,6 +43,7 @@ describe('openingOf', () => {
   it('keeps callouts, toggles, columns, cards and drawings as what they are', () => {
     const page = [
       ':::callout{tone="warning"}\nNoch offen\n:::',
+      ':::callout{tone="note" icon="📌"}\nAblage\n:::',
       ':::details[Warum Holz]\nzugeklappt\n:::',
       '::::columns\n:::column\nLinks\n:::\n:::column\nRechts\n:::\n::::',
       '::page[Protokoll]{href="/app/files?doc=1"}',
@@ -50,7 +51,8 @@ describe('openingOf', () => {
       '```mermaid\ngraph LR\n```',
     ].join('\n\n')
     expect(openingOf(page)).toEqual([
-      { kind: 'callout', tone: 'warning', blocks: [text('Noch offen')] },
+      { kind: 'callout', tone: 'warning', icon: null, blocks: [text('Noch offen')] },
+      { kind: 'callout', tone: 'note', icon: '📌', blocks: [text('Ablage')] },
       { kind: 'toggle', runs: [{ text: 'Warum Holz' }] },
       { kind: 'columns', columns: [[text('Links')], [text('Rechts')]] },
       { kind: 'card', card: 'page', title: 'Protokoll' },

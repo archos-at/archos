@@ -1,0 +1,15 @@
+---
+# area: answers
+# date: 2026-12-23
+features:
+  - >
+    Keep a good answer: "Save as page" under it puts it into the project's
+    files, or into your own files from a personal chat, with its sources as
+    links.
+  - >
+    "Add to a page" puts an answer at the end of a page you pick, under a
+    heading of its own.
+fixes:
+  - >
+    A link in the text of a page now opens with one click, a cited document at
+    the quoted passage.

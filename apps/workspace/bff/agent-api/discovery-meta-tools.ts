@@ -22,7 +22,7 @@ export type MetaToolName = 'search-operations' | 'describe-operation' | 'call-op
 const SEARCH_SCOPE: Readonly<Record<AgentDoor, { area: string; example: string; operation: string }>> = {
   office: {
     area:
-      'the ' + PRODUCT_NAME + ' workspace (projects, members, documents and their versions, review, the inbox, tasks, building-law ' +
+      'the ' + PRODUCT_NAME + ' workspace (projects, members, documents and their versions, pages people write or take over from Notion, review, the inbox, tasks, building-law ' +
       'knowledge, BIM models)',
     example: 'add project member',
     operation: 'project-list',

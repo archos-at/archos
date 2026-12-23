@@ -56,6 +56,19 @@ describe('an answer of a connector', () => {
     expect(container.querySelector('[data-slot="connector-icon"]')).toHaveTextContent(/^G$/)
   })
 
+  test('lists the tools it used there', () => {
+    const [entry] = sanitizeRetrievalLedger([
+      {
+        index: 0,
+        key: 'k',
+        docs: ['Search Notion', 'Create Notion pages'].map((detail) => ({ name: 'connector-call', shelf: 'workspace', connector_id: NOTION, title: 'Notion', detail, repeat: false })),
+      },
+    ])!
+    const [notion] = ledgerFan(entry!, [])
+    render(<BareSourceCard name="connector-call" title={notion!.title} connectorId={notion!.connectorId} loci={notion!.loci} workspace />)
+    expect(screen.getByText('Search Notion, Create Notion pages')).toBeInTheDocument()
+  })
+
   test('without a service it reads as the plain operation', () => {
     const { container } = render(<BareSourceCard name="connector-call" workspace />)
     expect(screen.getByText(copy.work.operation.connectorCall.done)).toBeInTheDocument()

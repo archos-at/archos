@@ -2,7 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
-import { AtSign, FileText, NotebookText } from 'lucide-react'
+import { AtSign, FileText } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslations } from '@/i18n'
@@ -11,9 +11,10 @@ import { readsAsFileName } from '@/lib/documents/display-name'
 import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { isPlainClick } from '@/shared/utils/plain-click'
+import { PageIcon } from '../components/page-icon'
 import { SELECTED_BLOCK } from './block-frame'
 import { Formula } from './formula'
-import { useDocumentTitle, usePageSurroundings } from './page-context'
+import { useDocumentIcon, useDocumentTitle, usePageSurroundings } from './page-context'
 
 const INLINE_LINK = 'decoration-border hover:bg-hover rounded-sm font-medium underline underline-offset-4'
 
@@ -21,7 +22,7 @@ export function DocumentLinkElement({ node, selected }: ReactNodeViewProps): JSX
   const { openDocument } = usePageSurroundings()
   const href = String(node.attrs.href)
   const title = useDocumentTitle(href, String(node.attrs.label))
-  const Icon = readsAsFileName(title) ? FileText : NotebookText
+  const icon = useDocumentIcon(href)
   return (
     <NodeViewWrapper as="span" className={cn('rounded-sm', SELECTED_BLOCK)} data-selected={selected} data-testid="page-document-link">
       <a
@@ -35,7 +36,11 @@ export function DocumentLinkElement({ node, selected }: ReactNodeViewProps): JSX
           openDocument(href)
         }}
       >
-        <Icon className="text-muted-foreground mr-1 inline size-3.5 align-[-0.15em]" aria-hidden />
+        {readsAsFileName(title) ? (
+          <FileText className="text-muted-foreground mr-1 inline size-3.5 align-[-0.15em]" aria-hidden />
+        ) : (
+          <PageIcon icon={icon} className="mr-1 inline size-3.5 align-[-0.15em]" />
+        )}
         {title}
       </a>
     </NodeViewWrapper>

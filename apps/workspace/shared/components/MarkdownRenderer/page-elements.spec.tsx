@@ -31,6 +31,14 @@ describe(':::callout', () => {
     expect(screen.getByRole('note', { name: 'Achtung' })).toBeInTheDocument()
   })
 
+  it('shows its own emoji in place of the glyph and the word', () => {
+    render(<MarkdownRenderer content={':::callout{tone="important" icon="📌"}\nAblage\n:::'} />)
+    const note = screen.getByRole('note', { name: pagesCopy.messages.en.callout.tones.important })
+    expect(within(note).getByText('📌')).toBeInTheDocument()
+    expect(note.querySelector('svg')).toBeNull()
+    expect(note.querySelector('[data-word]')).toBeNull()
+  })
+
   it('adds no word of its own to the text, so a mark on a passage finds its place in every language', () => {
     expect(textOf('Davor.\n\n:::callout{tone="warning"}\nFrist beachten.\n:::').replace(/\s+/g, ' ').trim()).toBe('Davor. Frist beachten.')
   })

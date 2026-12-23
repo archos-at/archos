@@ -8,6 +8,10 @@ import type { RevisionBasis, RevisionDoubt, RevisionLinks } from './revision-lin
 
 export const renameDocumentSchema = z.object({
   displayName: z.string().max(MAX_DOCUMENT_NAME_LENGTH).nullable(),
+  onConflict: nameConflictResolutionSchema
+    .extract(['keep_both'])
+    .optional()
+    .describe('When another document in the folder has the name: `keep_both` takes the next free one („Besprechung 2“). Without it the rename is refused.'),
 })
 
 export const moveDocumentSchema = z.object({

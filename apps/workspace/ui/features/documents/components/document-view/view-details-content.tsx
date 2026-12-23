@@ -12,6 +12,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/co
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
+import { isPageFile } from '../../document-kind'
 import { QuarantineFindings } from '../quarantine-findings'
 import { failedWithPreviousVersion, isCitable } from '../document-status'
 import { AgentReading } from '../agent-reading'
@@ -78,6 +79,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   lifecycle={file.lifecycle ?? undefined}
                   authoredBy={file.authoredBy}
                   arrivesByItself={Boolean(file.modelCopy)}
+                  isPage={isPageFile(file)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />

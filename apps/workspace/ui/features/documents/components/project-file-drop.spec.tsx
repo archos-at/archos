@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@/test-utils'
 import { server } from '@/mocks/server'
-import { useNewPageOffer } from '@/hooks/use-new-page-offer'
+import { useMayStartPageIn, useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { ProjectFileDrop, routesDropToFiles } from './project-file-drop'
 import { takeDroppedFiles } from '../lib/dropped-file-handover'
 import { pageRoute } from '../hooks/new-page.fixtures'
@@ -156,5 +156,12 @@ describe('a new page on any page of the project', () => {
     expect(offered().current).toBeNull()
     rerender(<ProjectFileDrop projectId="p1" rootAccess="read">Einstellungen</ProjectFileDrop>)
     expect(offered().current).toBeNull()
+    expect(renderHook(() => useMayStartPageIn('p1')).result.current).toBe(false)
+  })
+
+  it('is offered for this project and for no other', () => {
+    render(<ProjectFileDrop projectId="p1">Einstellungen</ProjectFileDrop>)
+    const mayStart = (projectId: string | null) => renderHook(() => useMayStartPageIn(projectId)).result.current
+    expect([mayStart('p1'), mayStart('p2'), mayStart(null)]).toEqual([true, false, false])
   })
 })

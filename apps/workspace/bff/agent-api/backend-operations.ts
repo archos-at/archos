@@ -1,6 +1,7 @@
 import 'server-only'
 import { shelfRefusalText, withShelfSchema } from './shelf-word'
 
+import type { Document } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError } from '@/lib/api/errors'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
@@ -57,6 +58,8 @@ export interface BackendOperation {
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
+  /** The argument that may name one of the caller's own documents by its id. */
+  readonly ownDocumentIn?: string
 }
 
 interface FixtureTool {
@@ -84,6 +87,8 @@ interface Entry {
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
+  /** The argument that may name one of the caller's own documents by its id. */
+  readonly ownDocumentIn?: string
 }
 
 class JurisdictionRefusal extends Error {}
@@ -219,10 +224,11 @@ const ENTRIES = [
       'photo or a chart; where something lies on a drawing is read off the image, not off the text. `document` is a file ' +
       'name from the file listing or a hit’s citation (not the display title), a document id, or a draft’s path ' +
       '(`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s ' +
-      'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
+      'subject. A page people write here (a `.md` file) is shown as they see it, as it stands now: icon, pictures, columns, ' +
+      'tables, tick boxes; its formulas and diagrams stand as their source. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
       'surroundings. `run_file` instead of `document`: the `stagedFileId` of a file a script-run returned (PDF, Word, Excel, ' +
-      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the conversation’s own files, the office shelf and the shared building-law corpus. `contact_sheet: true` tiles up ' +
+      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the conversation’s own files, the office shelf and the shared building-law corpus; a document on the person’s own shelf goes by its id. `contact_sheet: true` tiles up ' +
       'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
@@ -233,6 +239,7 @@ const ENTRIES = [
     reads: 'documents',
     answersWithSources: true, answersWithRecords: true,
     countsLooks: true,
+    ownDocumentIn: 'document',
   },
   {
     name: 'ifc-measure',
@@ -350,7 +357,7 @@ const ENTRIES = [
 
 export type BackendOperationName = (typeof ENTRIES)[number]['name']
 
-export const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
+const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
   [/OIB 2 \(Brandschutz\)/g, 'OIB 2 (fire safety)'],
   [/OIB 6 \(Wärmeschutz\)/g, 'OIB 6 (thermal protection)'],
   [/the Gebäudeklasse hangs on/g, 'the building class hangs on'],
@@ -360,15 +367,10 @@ export const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
   [/Brüstungs- und Sturzhöhe/g, 'sill and head height'],
   [/lichte Raumhöhe/g, 'clear room height'],
   [/a Raumhöhennachweis/g, 'a room-height check'],
-  [/the LICHTE Breite and Höhe/g, 'the CLEAR width and height'],
   [/the Lichteinfallswinkel/g, 'the light-incidence angle'],
-  [/the BESTIMMUNG/g, 'the PROVISION'],
   [/the lateral Verschwenkung/g, 'the lateral swivel'],
-  [/a lichte Breite/g, 'a clear width'],
-  [/a lichte Höhe/g, 'a clear height'],
   [/\(Achsabstand\)/g, '(centre to centre)'],
   [/a Fluchtweglänge/g, 'an escape-route length'],
-  [/the NUTZBREITE/g, 'the USABLE WIDTH'],
   [/a Wendekreis check/g, 'a turning-circle check'],
   [/the Bestimmung/g, 'the provision'],
 ]
@@ -431,6 +433,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
     ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
     ...(entry.countsLooks ? { countsLooks: true as const } : {}),
+    ...(entry.ownDocumentIn ? { ownDocumentIn: entry.ownDocumentIn } : {}),
   }
 }
 
@@ -514,6 +517,7 @@ export async function callBackendOperation(
     turn?: ForwardedTurn
     traceparent?: string
     looks?: LooksSpent & { readonly period: LookPeriod }
+    document?: Pick<Document, 'collectionName'>
     licensedText?: true
   },
 ): Promise<OperationResult> {
@@ -555,7 +559,7 @@ export async function callBackendOperation(
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
       const envelope = turn
         ? forwardedHeaders(turn.signed)
-        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind, ...(options.document ? { document: options.document } : {}) })
       if (!op.readsKnowledgeContext) return { envelope }
       const turnContext = await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
       const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''

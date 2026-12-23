@@ -1,5 +1,5 @@
 import { FOLDER_NAME_MAX_LENGTH, FOLDER_PATH_MAX_DEPTH, folderMatchKey, normalizeFolderName, validateFolderName } from '@/lib/projects/folders'
-import { MAX_PAGE_TITLE } from '@/lib/pages/page-wire'
+import { MAX_PAGE_TITLE } from '@/lib/pages/page-limits'
 import { readCommaSeparated } from './comma-separated'
 import { exportedFilename, exportedName, nameKey, type ExportedFilename } from './exported-name'
 import type { ExportEntry } from './read-page-export'

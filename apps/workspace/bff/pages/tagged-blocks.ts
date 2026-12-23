@@ -1,13 +1,15 @@
-import { CALLOUT_DIRECTIVE, COLUMN_DIRECTIVE, COLUMNS_DIRECTIVE, CONTENTS_DIRECTIVE, MAX_COLUMNS, TOGGLE_DIRECTIVE } from '@/lib/text/page-directives'
-import { calloutHead } from './callout-tone'
+import { COLUMN_DIRECTIVE, COLUMNS_DIRECTIVE, CONTENTS_DIRECTIVE, FILE_CARD_DIRECTIVE, MAX_COLUMNS, TOGGLE_DIRECTIVE, toggleLevel } from '@/lib/text/page-directives'
+import { calloutHead, calloutOpening } from './callout-tone'
+import { isPageIcon } from './page-icon'
 import { withoutBlankEdges } from './page-text'
 import type { LeftOut } from './page-wire'
-import { oneLine, writeInline } from './tagged-inline'
+import { isFileLeftBehind, nameOfFile, oneLine, writeInline } from './tagged-inline'
 import type { TaggedNode, TaggedPart } from './tagged-tree'
 
 export interface Writing {
   readonly leftOut: LeftOut[]
   readonly inColumns?: boolean
+  readonly inCell?: boolean
 }
 
 const BLOCK_OPENING = /^[ \t]*(?::{2,}[a-z]|>|#{1,6} |[-*+] |\d+[.)] |\||`{3}|\${2}|---)/
@@ -44,22 +46,25 @@ function fenced(opening: string, body: string): string {
 
 const asLabel = (words: string): string => (/^(?:\\.|\[(?:\\.|[^[\]\\])*\]|[^[\]\\])*$/.test(words) ? words : words.replace(/(?<!\\)[[\]]/g, '\\$&'))
 
-const toggle = (inner: string): string => {
+function toggle(inner: string, { sign = '', heading = '' }: { sign?: string; heading?: string } = {}): string {
   const { head, under } = headed(inner)
-  return fenced(`${TOGGLE_DIRECTIVE}[${asLabel(head)}]`, under)
+  const level = toggleLevel(heading.replace(/^h/, ''))
+  return fenced(`${TOGGLE_DIRECTIVE}[${asLabel(sign + head)}]${level ? `{level="${level}"}` : ''}`, under)
 }
 
 const ICON_NAME = /^icons\/([a-z-]+)(?:_[a-z]+)?$/
 
-function iconText(icon = ''): string {
-  const [, name] = ICON_NAME.exec(icon) ?? []
-  if (name) return `![](https://www.notion.so/icons/${name}.svg) `
-  return /^\p{Extended_Pictographic}/u.test(icon) ? `${icon} ` : ''
+export const nameOfIcon = (icon: string): string => ICON_NAME.exec(icon)?.[1] ?? icon
+
+function iconText(icon: string, leftOut: LeftOut[]): string {
+  if (icon === '' || isPageIcon(icon)) return icon && `${icon} `
+  leftOut.push({ kind: 'icon', name: nameOfIcon(icon) })
+  return ICON_NAME.test(icon) ? `![](https://www.notion.so/icons/${nameOfIcon(icon)}.svg) ` : ''
 }
 
-function callout({ attributes }: TaggedNode, inner: string): string {
-  const { tone, rest } = calloutHead(iconText(attributes.icon) + withoutBlankEdges(inner))
-  return fenced(`${CALLOUT_DIRECTIVE}{tone="${tone}"}`, rest)
+function callout({ attributes: { icon = '', color } }: TaggedNode, inner: string, { leftOut }: Writing): string {
+  const head = calloutHead(iconText(icon, leftOut) + withoutBlankEdges(inner), color)
+  return fenced(calloutOpening(head), head.rest)
 }
 
 const nodesIn = ({ parts }: TaggedNode, ...tags: string[]): TaggedNode[] =>
@@ -83,7 +88,7 @@ const list = (node: TaggedNode, writing: Writing): string =>
     .join('\n')
 
 function table(node: TaggedNode, writing: Writing): string {
-  const cell = ({ parts }: TaggedNode): string => oneLine(writeParts(parts, writing)).replace(/(?<!\\)\|/g, '\\|')
+  const cell = ({ parts }: TaggedNode): string => oneLine(writeParts(parts, { ...writing, inCell: true })).replace(/(?<!\\)\|/g, '\\|')
   const rows = nodesIn(node, 'tr').map((row) => nodesIn(row, 'th', 'td').map(cell))
   const width = Math.max(0, ...rows.map((row) => row.length))
   if (width === 0) return ''
@@ -115,8 +120,8 @@ const BLOCKS: Readonly<Record<string, WriteBlock>> = {
   h3: heading,
   h4: heading,
   quote: (_, inner) => withMargin(withoutBlankEdges(inner), '> ', '> '),
-  toggle: (_, inner) => toggle(inner),
-  tab: (_, inner) => toggle(inner),
+  toggle: ({ attributes: { heading } }, inner) => toggle(inner, { heading }),
+  tab: ({ attributes: { icon = '' } }, inner, { leftOut }) => toggle(inner, { sign: iconText(icon, leftOut) }),
   tabs: unwrapped,
   callout,
   columns: (node, _, writing) => columns(node, writing),
@@ -135,6 +140,9 @@ const BLOCKS: Readonly<Record<string, WriteBlock>> = {
 const STANDS_ALONE = new Set(['image', 'pdf', 'file', 'audio', 'video', 'bookmark', 'embed', 'external_object_instance', 'page', 'folder', 'database', 'custom-block'])
 
 const HOLDS_ONLY_ITS_NODES = new Set(['columns', 'ul', 'ol', 'table', 'meeting-notes'])
+
+/** The place a file had on its page, which waits here for the person to bring it. */
+const placeOfFile = (name: string): string => `::${FILE_CARD_DIRECTIVE}[${asLabel(name)}]`
 
 const withoutMargin = (text: string, margin: string): string => (margin === '' ? text : text.replaceAll(`\n${margin}`, '\n'))
 
@@ -170,16 +178,28 @@ class Page {
   }
 }
 
+const PLAIN_COLORS = new Set(['', 'default'])
+
+const PIECES = new Set(['column', 'li', 'tr', 'td', 'th', 'colgroup', 'col'])
+
+function nameStyle({ tag, attributes: { color = '' }, parts }: TaggedNode, leftOut: LeftOut[]): void {
+  const name = tag === 'u' ? 'underline' : color.replace(/_(?:bg|background)$/, '')
+  const staysAsItIs = PLAIN_COLORS.has(name) || (['callout', 'tr'].includes(tag) && name === 'gray')
+  if (!staysAsItIs && !leftOut.some((left) => left.kind === 'style' && left.name === name)) leftOut.push({ kind: 'style', name })
+  for (const part of parts) if (typeof part !== 'string' && PIECES.has(part.tag)) nameStyle(part, leftOut)
+}
+
 export function writeParts(parts: readonly TaggedPart[], writing: Writing): string {
   const page = new Page()
   parts.forEach((part, at) => {
     if (typeof part === 'string') return page.addText(part)
+    nameStyle(part, writing.leftOut)
     const margin = page.margin()
     const inner = HOLDS_ONLY_ITS_NODES.has(part.tag) ? '' : withoutMargin(writeParts(part.parts, writing), margin)
     const write = BLOCKS[part.tag]
     if (write) return page.addBlock(part.tag, margin, write(part, inner, writing))
     const words = writeInline(part, inner, { before: page.text, next: parts[at + 1], leftOut: writing.leftOut })
-    if (STANDS_ALONE.has(part.tag)) page.addBlock(part.tag, margin, words)
+    if (STANDS_ALONE.has(part.tag)) page.addBlock(part.tag, margin, isFileLeftBehind(part) && !writing.inCell ? placeOfFile(nameOfFile(part, inner)) : words)
     else page.addText(words)
   })
   return page.text

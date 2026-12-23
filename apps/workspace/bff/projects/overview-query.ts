@@ -59,6 +59,7 @@ export async function getProjectOverviewData(
     .select({
       id: documents.id,
       filename: documents.filename,
+      displayName: documents.displayName,
       fileSize: documents.fileSize,
       contentType: documents.contentType,
       status: documents.status,

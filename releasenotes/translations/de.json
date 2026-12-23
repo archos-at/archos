@@ -7848,6 +7848,10 @@
     "de": "Der Verbindungsstatus wird als „Verbindung unterbrochen“ oder „Keine Verbindung“ angezeigt, mit einem Symbol neben dem Text statt nur mit einem farbigen Punkt; solange der Server nicht antwortet, wird mit „Erneut versuchen“ sofort erneut geprüft."
   },
   {
+    "en": "The connectors your office offers everybody have their own page under Organization. Whoever manages the office adds and removes them there and decides whether members may add connectors of their own.",
+    "de": "Die Connectors, die Ihr Büro allen zur Verfügung stellt, haben unter Organisation eine eigene Seite. Die für das Büro zuständige Person fügt sie dort hinzu oder entfernt sie und entscheidet, ob Mitglieder eigene Connectors hinzufügen dürfen."
+  },
+  {
     "en": "The contact and demo forms open a ready-to-send e-mail with your details filled in, and tell you what to do if no e-mail program opens.",
     "de": "Die Kontakt- und Demoformulare öffnen eine versandfertige E-Mail mit Ihren bereits eingetragenen Daten und zeigen Ihnen, was zu tun ist, wenn sich kein E-Mail-Programm öffnet."
   },
@@ -9712,12 +9716,20 @@
     "de": "Wenn die Aufgabenliste aktualisiert wird, während Sie sie lesen, gleitet eine Karte, die ihre Position ändert, nun an ihre neue Stelle, während die umliegenden Karten Platz machen, statt zu springen. Beim Wechsel des Filters wird die neue Liste weiterhin einfach eingeblendet."
   },
   {
+    "en": "When the agent makes or finds something through one of your connectors, the link to it now stays in the answer. It used to be removed.",
+    "de": "Wenn der Agent über einen Ihrer Connectors etwas erstellt oder findet, bleibt der Link dazu jetzt in der Antwort. Bisher wurde er entfernt."
+  },
+  {
     "en": "When the agent quotes a file, the source now opens the exact version it quoted, even after a newer version was uploaded. If a newer version exists, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers a button to open the current one.",
     "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
   },
   {
     "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",
     "de": "Wenn der Agent eine Notiz speichert, eine Aufgabe übergibt, zwei Revisionen vergleicht oder eine Annotation ändert, zeigt der Chat wieder das richtige Label und die richtige Karte an – wie vor der Zusammenführung der Tools des Agenten."
+  },
+  {
+    "en": "When the agent works with one of your connectors, the reasoning behind its answer now names what it did there, such as \"Create Notion pages\".",
+    "de": "Wenn der Agent mit einem Ihrer Connectoren arbeitet, nennt die Begründung seiner Antwort jetzt, was er dort getan hat, etwa „Notion-Seiten erstellen“."
   },
   {
     "en": "When the answer to which edition binds is the table by Land, the passages below it are listed by place only, without text that has nothing to do with the question.",
@@ -10610,6 +10622,10 @@
   {
     "en": "Your own assistant, connected to ARCHOS, now shows two versions of a plan under a slider, with every change numbered and drawn before and after. The open points of a project stand as pins on their plan, and you settle them there.",
     "de": "Ihr eigener, mit ARCHOS verbundener Assistent zeigt jetzt unter einem Slider zwei Versionen eines Plans, wobei jede Änderung nummeriert und im Vorher-nachher-Vergleich dargestellt wird. Die offenen Punkte eines Projekts erscheinen als Pins auf dem jeweiligen Plan und lassen sich direkt dort klären."
+  },
+  {
+    "en": "Your own connectors are now in your profile, under \"My connectors\".",
+    "de": "Ihre eigenen Konnektoren finden Sie jetzt in Ihrem Profil unter „Meine Konnektoren“."
   },
   {
     "en": "Your own notes have a page, \"Mein Gedächtnis\", in the menu under your name. There you read, add, correct, pin and remove what the assistant keeps about you.",

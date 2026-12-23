@@ -29,6 +29,7 @@ function stateWith(files: FileItem[], hits: FileItem[]): FileWorkspaceListing {
     files,
     setFiles: vi.fn(),
     reloadSummary: vi.fn(),
+    reloadQuietly: vi.fn(),
     pagedView: false,
     linked: { settled: true },
     listing: { complete: true },
@@ -57,6 +58,20 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
     expect(shown()?.id).toBe(held.id)
     act(() => result.current.handlers.onDeleted(held.id))
     expect(shown()).toBeNull()
+  })
+
+  it('shows in the list where a page was put from its own menu, and reads the level again after a move to a folder', () => {
+    const state = stateWith([file('d1'), file('d2')], [])
+    const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state }))
+    const listed = (): FileItem[] =>
+      vi.mocked(state.setFiles).mock.calls.reduce<FileItem[]>((files, [change]) => (typeof change === 'function' ? change(files) : change), state.files)
+    const pageFacts = { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-12-20T08:00:00.000Z', editedBy: 'Anna Berger' }
+    act(() => result.current.handlers.onArranged('d1', pageFacts))
+    expect(listed()).toEqual([expect.objectContaining({ id: 'd1', pageFacts, editedAt: pageFacts.editedAt }), file('d2')])
+    expect(state.reloadQuietly).not.toHaveBeenCalled()
+    act(() => result.current.handlers.onMoved('d2', 'f-1'))
+    expect(listed()[1]).toMatchObject({ id: 'd2', folderId: 'f-1' })
+    expect(state.reloadQuietly).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a rename made while open after the file leaves the loaded level', () => {

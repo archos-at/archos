@@ -2,6 +2,7 @@ import type { DocumentReadFamily } from '@/lib/documents/document-status'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import {
   availableLifecycleGestures,
+  isSaidOfAPage,
   lifecycleProgress,
   type DocumentBadgeState,
   type DocumentLifecycleViewer,
@@ -74,6 +75,12 @@ export function revisionStanding({
     nextStep: state === 'archived' || newer !== null ? null : nextStepOf(newest, lifecycle, reviewerUserIds, viewer),
     answer: answerBasis(rows, newest, lifecycle, newer?.number ?? null, newestRead),
   }
+}
+
+export function standingOfPage(standing: RevisionStanding): RevisionStanding {
+  if (standing.state === null || isSaidOfAPage(standing.state)) return standing
+  const answer: AnswerBasis = standing.answer.kind === 'notYet' ? { kind: 'notYetRead' } : standing.answer
+  return { ...standing, state: null, progress: null, stage: null, nextStep: null, answer }
 }
 
 function headerState(

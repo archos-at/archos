@@ -8,15 +8,18 @@ interface TurnOfChat {
 
 export const isQuestion = (message: ChatMessage): boolean => message.messageType === 'user' || message.role === 'user'
 
-/** An approval its turn ended on, whose decision starts the turn that goes on. */
-export const endsOnApproval = (message: ChatMessage): message is ChatMessage & { promptId: string; promptProposalId: string } =>
-  message.promptProposalId !== undefined && message.promptId !== undefined && message.promptParentId === undefined
+/** A question or an approval its turn ended on, whose reply starts the turn that goes on. */
+export const endsOnPrompt = (message: ChatMessage): message is ChatMessage & { promptId: string } =>
+  message.promptId !== undefined && message.promptParentId === undefined
 
-export const startsTurn = (message: ChatMessage): boolean => isQuestion(message) || endsOnApproval(message)
+export const endsOnApproval = (message: ChatMessage): message is ChatMessage & { promptId: string; promptProposalId: string } =>
+  endsOnPrompt(message) && message.promptProposalId !== undefined
+
+export const startsTurn = (message: ChatMessage): boolean => isQuestion(message) || endsOnPrompt(message)
 
 export const turnStartedBy = (conversationId: string, message: ChatMessage): string | undefined => {
   if (isQuestion(message)) return message.id
-  if (!endsOnApproval(message)) return undefined
+  if (!endsOnPrompt(message)) return undefined
   return replyTurnId(conversationId, { turnId: message.id, interactionId: message.promptId })
 }
 
