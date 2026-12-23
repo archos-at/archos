@@ -75,6 +75,7 @@ export const MERGED_ROUTES = {
   'document-update': {
     rename: 'document-rename',
     move: 'document-move',
+    'into-page': 'wiki-move',
     tags: 'document-tags-update',
     archive: 'document-archive',
     unarchive: 'document-unarchive',

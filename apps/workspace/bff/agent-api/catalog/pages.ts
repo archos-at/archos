@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createPageRequestSchema, editPageRequestSchema } from '@/lib/pages/page-wire'
+import { createPageRequestSchema, editPageRequestSchema, placePageRequestSchema } from '@/lib/pages/page-wire'
 import type { AgentOperation } from '../operation'
 
 const pageParams = z.object({
@@ -34,6 +34,20 @@ export const pageOperations = [
     shelfSelector: { in: 'body', required: true },
     body: createPageRequestSchema,
     load: () => import('@/app/api/pages/route'),
+  },
+  {
+    name: 'wiki-move',
+    domain: 'documents',
+    summary: 'Move a wiki page into another page',
+    description:
+      'Puts a page inside another page of the same shelf (`parentId`), or takes it out with `parentId: null`. ' +
+      'Its folder, its text and the links to it stay as they are. A page cannot go into itself or a page inside it.',
+    method: 'PUT',
+    path: '/api/documents/[id]/page/parent',
+    params: pageParams,
+    body: placePageRequestSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/page/parent/route'),
   },
   {
     name: 'wiki-edit',

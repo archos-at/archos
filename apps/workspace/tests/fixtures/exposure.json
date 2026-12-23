@@ -2221,6 +2221,20 @@
     "document-move"
    ]
   },
+  "document-update#into-page": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-move"
+   ]
+  },
   "document-update#tags": {
    "kind": "variant",
    "domain": "documents",

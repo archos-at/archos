@@ -401,6 +401,27 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       expect(parent.siblings).toEqual([])
       expect(child).toMatchObject({ href: `/app/projects/${projectId}/files?doc=${child.id}`, children: [] })
     })
+
+    it('puts a page into another and takes it out again, and never into itself', async () => {
+      const [book, chapter, detail] = [await create('Handbuch'), await create('Kapitel'), await create('Detail')]
+      const place = (id: string, parentId: string | null, who = anna) => as(who, () => service.placePage(who, id, { parentId }))
+
+      expect((await place(chapter.id, book.id)).parent?.id).toBe(book.id)
+      await place(detail.id, chapter.id)
+      for (const inside of [book.id, chapter.id, detail.id]) await expect(place(book.id, inside)).rejects.toMatchObject({ status: 409, details: { reason: 'inside-itself' } })
+      expect((await read(book.id)).children.map(({ title }) => title)).toEqual(['Kapitel'])
+
+      const { pageFactsOf } = await import('./shelf-facts')
+      const listed = [book, chapter].map(({ id, filename }) => ({ id, filename, contentType: 'text/markdown' }))
+      const facts = await as(anna, () => pageFactsOf(ORG, [...listed, { id: detail.id, filename: 'Schnitt.pdf', contentType: 'application/pdf' }]))
+      expect([...facts].map(([id, { parentId }]) => [id, parentId])).toEqual(expect.arrayContaining([[book.id, null], [chapter.id, book.id]]))
+      expect(facts.size).toBe(2)
+      expect((await as(session(ANNA, OTHER_ORG), () => pageFactsOf(OTHER_ORG, listed))).size).toBe(0)
+
+      expect((await place(chapter.id, null)).parent).toBeNull()
+      expect((await read(chapter.id)).children.map(({ title }) => title)).toEqual(['Detail'])
+      expect((await place(book.id, detail.id)).parent?.id).toBe(detail.id)
+    })
   })
 
   describe('an Anmerkung on its words', () => {

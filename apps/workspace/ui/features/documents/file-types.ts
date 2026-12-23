@@ -1,3 +1,4 @@
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { MarkTally } from '@/lib/annotations/types'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
@@ -64,6 +65,7 @@ export interface FileItem {
   marks?: MarkTally | null
   baseKnowledgeEntryId?: string | null
   mailThread?: FileMailThread | null
+  pageFacts?: PageShelfFacts | null
 }
 
 export interface FileAssignee {

@@ -125,6 +125,7 @@ export const EXPOSURE = {
   'document-reingest#cancel': OFFERED,
   'document-read#model': OFFERED,
   'document-update#move': OFFERED,
+  'document-update#into-page': OFFERED,
   'document-find#name-match': OFFERED,
   'document-get#preview': OFFERED,
   'document-reingest#reingest': OFFERED,

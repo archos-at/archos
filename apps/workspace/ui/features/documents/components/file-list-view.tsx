@@ -304,7 +304,7 @@ const FileListRowItem = memo(function FileListRowItem({
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (page ? t('preview.formats.page') : typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    formatRelativeTime(file.createdAt, locale),
+    formatRelativeTime(file.pageFacts?.editedAt ?? file.createdAt, locale),
   ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)

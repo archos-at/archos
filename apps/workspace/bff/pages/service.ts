@@ -18,6 +18,7 @@ import { createDocumentVersion, transitionDocumentVersion } from '@/lib/document
 import { findDocumentVersionTransition } from '@/lib/documents/lifecycle-types'
 import { fileOf } from '@/lib/documents/file-of'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
+import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { OpenVersionExistsError } from '@/lib/documents/unique-conflicts'
@@ -36,8 +37,8 @@ import { takeOverChange, takeOverPage } from './fetched-page'
 import { changedBehindMask, changedText, refusalWords, type ChangedText, type ChangeRefusal } from './page-change'
 import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
 import { documentsNamedIn, EMPTY_PAGE_TEXT, storedPageText } from './page-text'
-import { PAGE_CHANGED, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
-import { insertPage, listChildPageIds, listLinkedDocumentIds, passScreening, recordPageEdit, replacePageLinks } from './repository'
+import { PAGE_CHANGED, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type PlacePageRequest, type ReadPage, type SavePageRequest } from './page-wire'
+import { insertPage, listChildPageIds, listLinkedDocumentIds, passScreening, placePageIn, recordPageEdit, replacePageLinks } from './repository'
 import { holdsOn, maskedForAgent } from './screening'
 import { settleDraft, settlesAfter } from './settle'
 import { storedText, workingCopyOf, type WorkingCopy } from './working-copy'
@@ -167,6 +168,21 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
   }
 }
 
+function requireOnShelf(parent: Document, shelf: DocumentShelf | null): void {
+  const parentShelf = documentShelf(parent)
+  if (shelf && parentShelf && shelfKey(parentShelf) === shelfKey(shelf)) return
+  throw new BadRequestError('A page lies in a page of the same project, office library or person', { parentId: parent.id })
+}
+
+export async function placePage(session: AuthorizedSession, documentId: string, { parentId }: PlacePageRequest): Promise<ReadPage> {
+  const document = await requirePageToWrite(session, documentId, await draftWriter())
+  if (parentId) requireOnShelf(await requirePage(session, parentId), documentShelf(document))
+  const placed = await placePageIn({ documentId, organizationId: session.organizationId, parentDocumentId: parentId, editedBy: session.userId })
+  if (!placed) throw new ConflictError('A page cannot lie in itself or in a page inside it', { reason: 'inside-itself' })
+  publishShelfChanged(session.organizationId, documentShelf(document))
+  return readWikiPage(session, documentId)
+}
+
 export async function createPage(
   session: AuthorizedSession,
   shelf: DocumentShelf,
@@ -175,10 +191,7 @@ export async function createPage(
 ): Promise<{ page: ReadPage; leftOut: readonly LeftOut[] }> {
   const writer = await draftWriter()
   const parent = input.parentId ? await requirePage(session, input.parentId) : null
-  const parentShelf = parent ? documentShelf(parent) : null
-  if (parent && (!parentShelf || shelfKey(parentShelf) !== shelfKey(shelf))) {
-    throw new BadRequestError('The page this one is made in lies on another shelf', { parentId: parent.id })
-  }
+  if (parent) requireOnShelf(parent, shelf)
   const folderId = input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId
   if (writer.by === 'agent') {
     draftBirthOf(writer)

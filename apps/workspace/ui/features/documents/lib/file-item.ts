@@ -33,6 +33,7 @@ type OptionalWireField =
   | 'marks'
   | 'baseKnowledgeEntryId'
   | 'mailThread'
+  | 'pageFacts'
 
 export function toFileItem(row: DocumentWireRow): FileItem {
   return {
@@ -70,6 +71,7 @@ export function toFileItem(row: DocumentWireRow): FileItem {
     marks: row.marks ?? null,
     baseKnowledgeEntryId: row.baseKnowledgeEntryId ?? null,
     mailThread: row.mailThread ?? null,
+    pageFacts: row.pageFacts ?? null,
     retryable: row.retryable ?? true,
   }
 }

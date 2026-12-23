@@ -403,7 +403,13 @@ export const FileCard = memo(function FileCard({
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
               {(ext !== '' || hasSize || kindLabel) && <FactDot />}
-              <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />
+              <TimeAgo date={file.pageFacts?.editedAt ?? file.createdAt} locale={locale} className="min-w-0 shrink-0 truncate tabular-nums" />
+              {file.pageFacts?.editedBy && (
+                <>
+                  <FactDot />
+                  <span className="min-w-0 truncate" data-testid="file-card-edited-by">{file.pageFacts.editedBy}</span>
+                </>
+              )}
             </span>
           </span>
         </FileTileFooter>

@@ -28,6 +28,33 @@ export async function insertPage(row: Pick<PageRow, 'documentId' | 'organization
   await withTenant({ organizationId: row.organizationId }, () => getDb().insert(pages).values(row).onConflictDoNothing())
 }
 
+/** Answers false when the page would come to lie in itself. */
+export function placePageIn(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy'>): Promise<boolean> {
+  const { documentId, organizationId, parentDocumentId } = row
+  return withTenant({ organizationId }, () =>
+    getDb().transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`page_places:${organizationId}`}, 0))`)
+      if (parentDocumentId) {
+        const [inItself] = await tx.execute(sql`
+          WITH RECURSIVE above AS (
+            SELECT ${parentDocumentId}::uuid AS id
+            UNION
+            SELECT p.parent_document_id FROM ${pages} p JOIN above ON p.document_id = above.id
+            WHERE p.organization_id = ${organizationId} AND p.parent_document_id IS NOT NULL
+          )
+          SELECT id FROM above WHERE id = ${documentId}::uuid
+        `)
+        if (inItself) return false
+      }
+      await tx
+        .insert(pages)
+        .values(row)
+        .onConflictDoUpdate({ target: pages.documentId, set: { parentDocumentId }, setWhere: eq(pages.organizationId, organizationId) })
+      return true
+    }),
+  )
+}
+
 export async function findPage(documentId: string, organizationId: string): Promise<PageRow | null> {
   const [row] = await withTenant({ organizationId }, () =>
     getDb()
@@ -37,6 +64,18 @@ export async function findPage(documentId: string, organizationId: string): Prom
       .limit(1),
   )
   return row ?? null
+}
+
+export type PageOnShelf = Pick<PageRow, 'documentId' | 'parentDocumentId' | 'editedAt' | 'editedBy'>
+
+export function listPagesAmong(documentIds: readonly string[], organizationId: string): Promise<PageOnShelf[]> {
+  if (documentIds.length === 0) return Promise.resolve([])
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ documentId: pages.documentId, parentDocumentId: pages.parentDocumentId, editedAt: pages.editedAt, editedBy: pages.editedBy })
+      .from(pages)
+      .where(and(eq(pages.organizationId, organizationId), inArray(pages.documentId, [...documentIds]))),
+  )
 }
 
 export async function stopSettling(documentId: string, organizationId: string, dueBy: Date, held: PageHold[] | null = null): Promise<void> {

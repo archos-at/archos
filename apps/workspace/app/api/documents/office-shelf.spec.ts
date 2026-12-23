@@ -78,7 +78,7 @@ describe('GET /api/documents?scope=office_shelf', () => {
     const body = await (await get()).json()
 
     const expected = JSON.parse(
-      JSON.stringify({ ...toDocumentWireRow(LISTED, { versionCount: 2, state: 'published' }), baseKnowledgeEntryId: 'work_1', mailThread: null }),
+      JSON.stringify({ ...toDocumentWireRow(LISTED, { versionCount: 2, state: 'published' }), baseKnowledgeEntryId: 'work_1', mailThread: null, pageFacts: null }),
     )
     expect(body.documents[0]).toEqual(expected)
     expect(body.documents[0]).toMatchObject({

@@ -37,6 +37,11 @@ export const createPageRequestSchema = z
   .strict()
 export type CreatePageRequest = z.infer<typeof createPageRequestSchema>
 
+export const placePageRequestSchema = z
+  .object({ parentId: z.string().uuid().nullable().describe('The page it goes into, on the same shelf; null takes it out of the page it is in.') })
+  .strict()
+export type PlacePageRequest = z.infer<typeof placePageRequestSchema>
+
 export const savePageRequestSchema = z.object({ markdown: pageMarkdown, ifMatch: z.string().min(1) }).strict()
 export type SavePageRequest = z.infer<typeof savePageRequestSchema>
 

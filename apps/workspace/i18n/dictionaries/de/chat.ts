@@ -1469,6 +1469,7 @@ export const chat: typeof en.chat = {
         pageRead: { doing: 'Liest eine Seite', done: 'Seite gelesen', name: 'Seite lesen' },
         pageCreate: { doing: 'Legt eine Seite an', done: 'Seite angelegt', name: 'Seite anlegen' },
         pageEdit: { doing: 'Schreibt in eine Seite', done: 'Seite bearbeitet', name: 'Seite bearbeiten' },
+        pageMove: { doing: 'Verschiebt eine Seite', done: 'Seite verschoben', name: 'Seite in eine andere verschieben' },
         uploadOpen: { doing: 'Öffnet einen Upload', done: 'Upload geöffnet', name: 'Upload öffnen' },
         uploadSeal: { doing: 'Schließt einen Upload ab', done: 'Upload abgeschlossen', name: 'Upload abschließen' },
         documentReingest: { doing: 'Liest ein Dokument neu ein', done: 'Dokument neu eingelesen', name: 'Dokument neu einlesen' },
