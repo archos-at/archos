@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeCadClient, SCENES } from '@/app/dev/_fixtures/cad'
 import { CadClientProvider } from './client-context'
 import type { ChangeOnCard } from '../lib/change-decision'
-import { changeMovedOn, highlightMovedOn, resetMovedOn, useMovedOn } from './moved-on'
+import { changeMovedOn, resetMovedOn, useMovedOn } from './moved-on'
 import { useCadChange } from './use-cad-change'
 
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: null }) }))
@@ -20,24 +20,14 @@ describe('what an answer put in the model, moved on', () => {
     expect(changeMovedOn({ status: 'applied', revertedBy: 'change-2' })).toBe(true)
   })
 
-  it('counts a highlight as moved on once the program no longer shows it, and one that showed nothing never', () => {
-    expect(highlightMovedOn({ elements: 4, showing: true, paintedNothing: false })).toBe(false)
-    expect(highlightMovedOn({ elements: 4, showing: false, paintedNothing: false })).toBe(true)
-    expect(highlightMovedOn({ elements: 0, showing: false, paintedNothing: false })).toBe(false)
-  })
-
-  it('keeps an answer whose elements wait for the person’s own press, since nothing of it was painted', () => {
-    expect(highlightMovedOn({ elements: 2, showing: false, paintedNothing: true })).toBe(false)
-  })
-
-  it('forgets a highlight shown again, and keeps the same state when nothing changed', () => {
+  it('forgets a change that waits again, and keeps the same state when nothing changed', () => {
     const { mark } = useMovedOn.getState()
-    mark('highlights', 'answer-1', true)
+    mark('change-1', true)
     const marked = useMovedOn.getState()
-    mark('highlights', 'answer-1', true)
+    mark('change-1', true)
     expect(useMovedOn.getState()).toBe(marked)
-    mark('highlights', 'answer-1', false)
-    expect(useMovedOn.getState().highlights).toEqual({})
+    mark('change-1', false)
+    expect(useMovedOn.getState().changes).toEqual({})
   })
 
   it('is told by the change itself, wherever its card is read', async () => {

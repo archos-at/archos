@@ -461,7 +461,7 @@ export function useAgentResponseController({
 
   const mastheadExitToken = useMotionToken(motionQuickExit)
   const mastheadEnter = useMotionToken(motionQuick)
-  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '', messageId)
+  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '')
   const textHidden = hidesText(textBeforeDecision)
   const showMasthead =
     !textHidden &&

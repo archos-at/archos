@@ -4,6 +4,9 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
 import { resetDecidedProposals, useDecidedProposals } from '@/features/cards/decided-proposals'
 import { resetMovedOn, useMovedOn } from '@/features/cad'
+import { CadClientProvider } from '@/features/cad/hooks/client-context'
+import { HTTP_CAD_CLIENT } from '@/features/cad/lib/client'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { changeMovedOn } from '@/features/cad/hooks/moved-on'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import type { ProposedChangeView } from '@/lib/proposals/types'
@@ -20,9 +23,10 @@ vi.mock('../hooks/use-paced-text', async (importOriginal) => {
       actual.usePacedText(text, streaming, true, ...rest),
   }
 })
+const chat = vi.hoisted(() => ({ state: {} as Record<string, unknown> }))
 vi.mock('../store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
-    const state: DeepPartial<ChatStoreWithHydration> = { currentConversation: null, projectId: null, patchConversationMessage: vi.fn() }
+    const state: DeepPartial<ChatStoreWithHydration> = { currentConversation: null, projectId: null, patchConversationMessage: vi.fn(), ...chat.state }
     return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
   }),
 }))
@@ -44,6 +48,7 @@ const { answerSources, cards: cardCopy } = chatCopy.messages.en
 beforeEach(() => {
   resetDecidedProposals()
   resetMovedOn()
+  chat.state = {}
 })
 
 describe('an answer beside a model change', () => {
@@ -101,34 +106,37 @@ describe('the text beside what the person or the model has moved on from', () =>
     ['undone', 'applied', 'change-2'],
   ] as const)('folds once the change was %s, with nobody deciding in this chat', (_, status, revertedBy) => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
-    act(() => useMovedOn.getState().mark('changes', 'change-1', changeMovedOn({ status, revertedBy })))
+    act(() => useMovedOn.getState().mark('change-1', changeMovedOn({ status, revertedBy })))
     folded()
   })
 
   test('leaves the text standing while the change still waits, and for another change moving on', () => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
-    act(() => useMovedOn.getState().mark('changes', 'change-other', true))
+    act(() => useMovedOn.getState().mark('change-other', true))
     expect(screen.queryByTestId('text-before-decision')).toBeNull()
     expect(screen.getByTestId('prose')).toBeVisible()
   })
 
-  test('folds the words about a highlight once it was ended, under the highlight, and stands again when shown again', () => {
-    render(<AgentResponse content="Ich habe die zwölf Wände markiert." messageId="m-1" />)
-    expect(screen.queryByTestId('text-before-decision')).toBeNull()
-
-    act(() => useMovedOn.getState().mark('highlights', 'm-1', true))
-    folded()
-    expect(screen.getByTestId('text-before-decision')).toHaveAttribute('data-attr', 'answer-text-before-decision')
-
-    act(() => useMovedOn.getState().mark('highlights', 'm-1', false))
+  test('leaves the words about a highlight standing once the highlight was ended in the program', async () => {
+    const question = {
+      id: 'q-1',
+      role: 'user',
+      messageType: 'user',
+      content: 'Zeig die zwölf Wände',
+      timestamp: new Date(0),
+      thinkingSteps: [{ id: 's', userMessageId: 'q-1', timestamp: '2026-12-24T09:00:00Z', kind: 'action', isComplete: true, action: { verb: 'workspace', status: 'ok', target: 'cad-show' } }],
+    }
+    const answer = { id: 'm-1', role: 'assistant', messageType: 'agent_response', content: 'Ich habe die zwölf Wände markiert.', timestamp: new Date(0) }
+    chat.state = { projectId: 'p1', currentConversation: { messages: [question, answer] } }
+    const shown = vi.fn(() => Promise.resolve({ elements: 12, showing: false, paintedNothing: false, plan: null }))
+    render(
+      <CadClientProvider value={{ ...HTTP_CAD_CLIENT, live: false, shown }}>
+        <AgentResponse content="Ich habe die zwölf Wände markiert." messageId="m-1" />
+      </CadClientProvider>
+    )
+    await screen.findByRole('button', { name: cadCopy.messages.en.shown.show })
     expect(screen.queryByTestId('text-before-decision')).toBeNull()
     expect(screen.getByTestId('prose')).toBeVisible()
-  })
-
-  test('does not fold one answer for the highlight of another', () => {
-    render(<AgentResponse content="Ich habe die zwölf Wände markiert." messageId="m-1" />)
-    act(() => useMovedOn.getState().mark('highlights', 'm-2', true))
-    expect(screen.queryByTestId('text-before-decision')).toBeNull()
   })
 
   test('does not fold an answer that proposes nothing', () => {

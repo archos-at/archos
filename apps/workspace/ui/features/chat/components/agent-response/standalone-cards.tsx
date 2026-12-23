@@ -49,17 +49,16 @@ export interface TextBeforeDecision {
 const changeOf = (card: AnswerCard | null | undefined): string | null =>
   card?.type === 'operation_proposal' && card.input ? (proposedChangeOf(card.input)?.changeId ?? null) : null
 
-/** The text written before the model or the person moved on folds: every leading proposal decided or its change no longer waiting, or the highlight it made ended. */
-export function useTextBeforeDecision(cards: StandaloneCardsProps['cards'], hasText: boolean, answerId?: string): TextBeforeDecision {
+/** The text written before the model or the person moved on folds: every leading proposal decided or its change no longer waiting. */
+export function useTextBeforeDecision(cards: StandaloneCardsProps['cards'], hasText: boolean): TextBeforeDecision {
   const indices = leadingIndices(cards)
   const decided = useDecidedProposals(({ byId }) => byId)
   const movedOn = useMovedOn(({ changes }) => changes)
-  const highlightEnded = useMovedOn(({ highlights }) => answerId !== undefined && highlights[answerId] === true)
   const settled = (card: AnswerCard | null | undefined) =>
     Boolean(decided[storedProposalOf(card) ?? ''] ?? movedOn[changeOf(card) ?? ''])
   const leadingSettled = indices.length > 0 && indices.every((index) => settled(cards?.[index]))
   const [open, setOpen] = useState(false)
-  return { folds: hasText && (leadingSettled || highlightEnded), open, setOpen, id: useId() }
+  return { folds: hasText && leadingSettled, open, setOpen, id: useId() }
 }
 
 export const hidesText = ({ folds, open }: TextBeforeDecision): boolean => folds && !open

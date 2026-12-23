@@ -32,7 +32,7 @@ export function useCadChange(projectId: string | null, changeId: string | null):
     },
     () => void reload()
   )
-  useMarkMovedOn('changes', changeId, data !== null && changeMovedOn(data))
+  useMarkMovedOn(changeId, data !== null && changeMovedOn(data))
   const unsettled = data?.status === 'applying' || data?.outcome?.zonesFollow === true
   useEffect(() => {
     if (!unsettled) return

@@ -11,7 +11,6 @@ import { useElementWords } from '../hooks/use-element-words'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
 import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
-import { highlightMovedOn, useMarkMovedOn } from '../hooks/moved-on'
 import { sameElement } from '../lib/plan-labels'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { HighlightToggle } from './highlight-toggle'
@@ -26,7 +25,6 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   const { data, problem: unread, reload, replace } = useLiveResource(`${projectId}:${answerId}`, (signal) =>
     client.shown(projectId, answerId, signal)
   )
-  useMarkMovedOn('highlights', answerId, data !== null && highlightMovedOn(data))
   const [problem, setProblem] = useState<CadProblem | null>(null)
   const oneAlone = useShownStore(({ key }) => key?.startsWith(`${answerId}:`) ?? false)
   useCadEvents(
