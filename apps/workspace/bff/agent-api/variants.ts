@@ -12,9 +12,9 @@ import {
   isShelfRoutes,
   shelvesOf,
 } from './operation'
-import { placeFields, withStrayField } from './flat-input'
+import { PROJECT_ID, placeFields, withStrayField } from './flat-input'
 import { isObject } from './input-fields'
-import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText } from './shelf-word'
+import { SHELF_WORD, applyShelfWord, isShelfValue, shelfChoices, shelfRefusalText, twoShelves } from './shelf-word'
 
 export interface RoutedCall {
   readonly op: AgentOperation
@@ -116,16 +116,18 @@ interface ShelfNamed {
   readonly rest: Given
 }
 
+const SHELF_IDS = [PROJECT_ID, 'id'] as const
+
 function shelfNamedIn(given: Given): ShelfNamed {
   const params = isObject(given.params) ? given.params : {}
-  const ids = [given.id, params.id].filter((id) => id !== undefined)
-  const shelf = given[SHELF_WORD] ?? ids[0]
-  const stray = ids.find((id) => id !== shelf)
-  const inner = without(params, 'id')
+  const ids = SHELF_IDS.flatMap((name) => [given[name], params[name]].flatMap((id) => (id === undefined ? [] : [{ name, id }])))
+  const shelf = given[SHELF_WORD] ?? ids[0]?.id
+  const strays = Object.fromEntries(ids.filter(({ id }) => id !== shelf).map(({ name, id }) => [name, id]))
+  const inner = without(params, ...SHELF_IDS)
   const rest = {
-    ...without(given, SHELF_WORD, 'id', 'params'),
+    ...without(given, SHELF_WORD, 'params', ...SHELF_IDS),
     ...(Object.keys(inner).length > 0 ? { params: inner } : {}),
-    ...(stray === undefined ? {} : { id: stray }),
+    ...strays,
   }
   return { shelf: typeof shelf === 'string' && shelf.trim() !== '' ? shelf.trim() : undefined, rest }
 }
@@ -138,7 +140,8 @@ function placedOnShelf(op: MergedOperation, routes: ShelfRoutes, given: Given, v
   if (shelf === PERSONAL_SHELF) {
     return routes.personal ? placedOn(routes.personal, rest, subject, variant) : { refusal: noPersonalShelf(op, variant, routes), about: 'shelf' }
   }
-  const { id, ...others } = rest
+  const { id, [PROJECT_ID]: other, ...others } = rest
+  if (other !== undefined) return { refusal: twoShelves(subject, shelf, `another ${PROJECT_ID}`), about: 'shelf' }
   const routed = placedOn(routes.project, others, subject, variant)
   if ('refusal' in routed) return routed
   const input = { ...routed.input, params: { ...routed.input.params, id: shelf } }

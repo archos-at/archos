@@ -18,6 +18,10 @@ export function shelfRefusalText(subject: string, given?: unknown, personal = tr
   return `${subject} ${said} ${SHELF_WORD}: ${shelfChoices(personal)}. project-list lists the projects.`
 }
 
+export function twoShelves(subject: string, shelf: string, other: string): string {
+  return `${subject} got ${SHELF_WORD} ${JSON.stringify(shelf)} and ${other}: name the shelf once, with ${SHELF_WORD}.`
+}
+
 export function isShelfValue(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && !WRONG_WORDS.includes(value.trim())
 }
@@ -63,7 +67,7 @@ export function applyShelfWord<T extends Slotted>(
   if (!isShelfValue(given)) return { refusal: shelfRefusalText(subject, given) }
   const shelf = given.trim()
   if (old !== undefined && old !== shelf) {
-    return { refusal: `${subject} got ${SHELF_WORD} ${JSON.stringify(shelf)} and another shelf in its input: name the shelf once, with ${SHELF_WORD}.` }
+    return { refusal: twoShelves(subject, shelf, 'another shelf in its input') }
   }
   const { scope: _scope, projectId: _projectId, ...rest } = selectorSlot(input, selector.in)
   const own = shelf === OFFICE_SHELF || shelf === PERSONAL_SHELF
@@ -78,7 +82,7 @@ export function shelfWordOfSearch(name: string, args: Record<string, unknown>): 
   if (typeof given !== 'string' || given.trim() === '' || SHELF_VALUES_OF_SEARCH.includes(given.trim())) return { args }
   const shelf = given.trim()
   if (typeof args.projectId === 'string' && args.projectId !== '' && args.projectId !== shelf) {
-    return { refusal: `${name} got ${SHELF_WORD} ${JSON.stringify(shelf)} and another projectId: name the shelf once, with ${SHELF_WORD}.` }
+    return { refusal: twoShelves(name, shelf, 'another projectId') }
   }
   return { args: { ...args, [SHELF_WORD]: 'project', projectId: shelf } }
 }

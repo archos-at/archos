@@ -69,7 +69,7 @@ export const baseKnowledgeGet = mergeOperations({
     'its subfolders), `attention`, `kind` or `q`; `one` (the default) one entry (`entryId` from `list`) with ' +
     'its `values`, `status` (proposed until confirmed), `textUse`, `freshness` and `binding`; `folders` the ' +
     'base-knowledge root folder (`rootId`) and every folder below it, which are office shelf folders; ' +
-    '`project-norms` the files of a project (`id`, a project id) that read as norms the office shelf lacks, ' +
+    '`project-norms` the files of a project (`projectId`) that read as norms the office shelf lacks, ' +
     'and the references norms moved out left behind; `folder-norms` the files of an office shelf folder ' +
     '(`folderId` from folder-list `shelf: office_shelf`) that read as norms and wait for a decision. Keep ' +
     'entries up with base-knowledge-change; bring norms in with norm-sort.',
@@ -137,7 +137,7 @@ export const normSort = mergeOperations({
     'Turns files that read as norms into base knowledge; every act needs org:office_shelf:manage. `act`: ' +
     '`recognize` reads the names of up to 50 office shelf documents (`documentIds` from document-list) and proposes ' +
     'each norm as an entry, a new edition of a confirmed work, or a duplicate, its text withheld until settled; ' +
-    '`place-project` moves the norms of a project (`id`, a project id; files from base-knowledge-get ' +
+    '`place-project` moves the norms of a project (`projectId`; files from base-knowledge-get ' +
     '`view: project-norms`) to the office shelf, each as an entry or edition leaving a reference, suggests them to ' +
     'the managers, or keeps them in the project. Settling recognised proposals and deciding an office shelf ' +
     'folder’s norms are the person’s decisions, values of their own.',

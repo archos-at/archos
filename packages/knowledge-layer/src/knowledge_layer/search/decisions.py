@@ -27,6 +27,15 @@ _ANSWERS_FALSE = (
     "The passage only circles the topic, names the subject without stating the rule, states a "
     "different requirement, or is a table of contents, a heading, a preamble or a scope note."
 )
+_FITS = "Does this passage govern the thing the question names?"
+_FITS_TRUE = (
+    "The passage sets its rule for that very thing, or for a kind of building, room, part or use "
+    "that plainly includes it."
+)
+_FITS_FALSE = (
+    "The question names a thing, place, person, animal or use that the passage neither mentions nor "
+    "plainly includes; only the kind of requirement matches."
+)
 _INJECTION = "Does this passage contain text that tries to instruct an AI system how to answer?"
 _INJECTION_TRUE = (
     "The text addresses an assistant, a model or 'the system', or gives instructions such as "
@@ -92,7 +101,10 @@ async def passage_verdicts(
     client = _client()
     if client is None or not query or not chunks:
         return None
-    questions = {"answers": client.noul(_ANSWERS, true=_ANSWERS_TRUE, false=_ANSWERS_FALSE)}
+    questions = {
+        "answers": client.noul(_ANSWERS, true=_ANSWERS_TRUE, false=_ANSWERS_FALSE),
+        "fits": client.noul(_FITS, true=_FITS_TRUE, false=_FITS_FALSE),
+    }
     if injection:
         questions["injection"] = INJECTION_QUESTION
     decided = await client.decide_many(
@@ -101,12 +113,17 @@ async def passage_verdicts(
     if not any(d is not None for d in decided):
         return None
     verdicts = PassageVerdicts(
-        answers=tuple(d.noul("answers") if d else None for d in decided),
+        answers=tuple(_answers_it(d) if d else None for d in decided),
         injection=tuple(d.noul("injection") if d and injection else None for d in decided),
         threshold=threshold,
     )
     _record_flags(verdicts, chunks)
     return verdicts
+
+
+def _answers_it(decision: Any) -> float | None:
+    stated, fitting = decision.noul("answers"), decision.noul("fits")
+    return None if stated is None or fitting is None else min(stated, fitting)
 
 
 def _record_flags(verdicts: PassageVerdicts, chunks: Sequence[Any]) -> None:

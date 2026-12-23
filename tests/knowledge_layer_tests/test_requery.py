@@ -380,7 +380,7 @@ class TestTheCoverageSignal:
         gap, _, rest = out.partition("]")
         assert gap.startswith("GAP[none of the 8 shown passages") and "even after reformulating the search" in gap
         assert len(rest.split("|")) == 8
-        assert decider.calls[-1] == {"count": 8, "questions": {"answers"}}
+        assert decider.calls[-1] == {"count": 8, "questions": {"answers", "fits"}}
 
     async def test_a_widened_pool_that_now_answers_is_delivered_whole(self, loop_harness, monkeypatch):
         decider = _Decider(0.1, 0.8)
