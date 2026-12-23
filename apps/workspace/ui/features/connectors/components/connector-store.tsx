@@ -136,7 +136,7 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
       <>
         <ul className={COLUMNS} onKeyDown={betweenCards}>
           {found.entries.map((entry) => {
-            const there = connectors.find(({ url }) => url === entry.url)
+            const there = connectors.find(({ id, url }) => id === entry.connectorId || url === entry.url)
             return (
               <li key={entry.id} className="flex min-w-0">
                 <DirectoryCard entry={entry} added={there !== undefined} onChoose={() => (there ? onOpenConnector(there.id) : onPick(entry))} />

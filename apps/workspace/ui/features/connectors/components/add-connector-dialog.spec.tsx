@@ -82,7 +82,7 @@ describe('adding a connector', () => {
     await accept()
     await userEvent.click(submit())
 
-    expect(await screen.findByTestId('connector-form-app-note')).toHaveTextContent('This service only accepts a registered app.')
+    expect(await screen.findByTestId('connector-form-note')).toHaveTextContent('This service only accepts a registered app.')
     expect(api.removeConnector).toHaveBeenCalledWith(added.id)
     expect(screen.getByLabelText('Name')).toHaveValue('Notes')
     await waitFor(() => expect(submit()).toBeDisabled())
@@ -92,6 +92,37 @@ describe('adding a connector', () => {
     await userEvent.click(submit())
     await waitFor(() => expect(leaveForSignIn).toHaveBeenCalledOnce())
     expect(api.addConnector).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: 'app-1' }))
+  })
+
+  test('a service without a sign-in page is taken back, and the form asks for the key', async () => {
+    open()
+    api.signInToConnector.mockResolvedValueOnce({ connector: added, needs: 'key', signInUrl: null })
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    expect(await screen.findByTestId('connector-form-note')).toHaveTextContent('This service has no sign-in page and takes an API key.')
+    expect(api.removeConnector).toHaveBeenCalledWith(added.id)
+    expect(screen.getByLabelText('With an API key')).toBeChecked()
+
+    const ready = { ...added, status: 'signed_in' as const }
+    api.signInToConnector.mockResolvedValue({ connector: ready, needs: 'none', signInUrl: null })
+    await userEvent.type(screen.getByLabelText('Your API key'), 'k-1')
+    await userEvent.click(submit())
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(ready))
+    expect(api.addConnector).toHaveBeenLastCalledWith(expect.objectContaining({ signIn: 'key' }))
+  })
+
+  test('a sign-in page that names itself differently is no reason to register an app', async () => {
+    open()
+    api.signInToConnector.mockRejectedValue(new ApiRequestError('refused', 502, 'connector-issuer-mismatch'))
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+
+    expect(await screen.findByText(/^The sign-in page of this service names another address than the service does\./)).toBeInTheDocument()
+    expect(api.removeConnector).toHaveBeenCalledWith(added.id)
+    expect(screen.queryByTestId('connector-form-note')).not.toBeInTheDocument()
   })
 
   test('a key the service refuses leaves nothing behind', async () => {
@@ -161,9 +192,22 @@ describe('for the office', () => {
     await accept()
     await userEvent.click(submit())
 
-    expect(await screen.findByTestId('connector-form-app-note')).toBeInTheDocument()
+    expect(await screen.findByTestId('connector-form-note')).toBeInTheDocument()
     expect(api.removeConnector).toHaveBeenCalledWith(added.id)
     expect(onAdded).not.toHaveBeenCalled()
+  })
+
+  test('a service without a sign-in page is added as one with a key', async () => {
+    openForOffice()
+    api.signInToConnector.mockResolvedValueOnce({ connector: added, needs: 'key', signInUrl: null })
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+    expect(await screen.findByTestId('connector-form-note')).toHaveTextContent('This service has no sign-in page and takes an API key.')
+    await userEvent.click(submit())
+
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
+    expect(api.addConnector).toHaveBeenLastCalledWith(expect.objectContaining({ signIn: 'key', forOffice: true }))
   })
 
   test('asks for nobody’s API key: everybody enters their own later', async () => {

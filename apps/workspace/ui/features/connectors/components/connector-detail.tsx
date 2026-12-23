@@ -18,6 +18,7 @@ import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { OFFICE_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import type { ConnectorView } from '@/lib/connectors/wire'
+import { AGAIN_BECAUSE, type AddAgain } from '../hooks/use-adding'
 import type { Connectors } from '../hooks/use-connectors'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
 import { problemOf, type SignInProblem } from '../lib/sign-in-problem'
@@ -32,14 +33,14 @@ export interface ConnectorDetailProps {
   connectors: Pick<Connectors, 'put' | 'change' | 'drop' | 'load'>
   problem: SignInProblem | null
   onProblem: (problem: SignInProblem | null) => void
-  onNeedsApp: (connector: ConnectorView) => void
+  onAddAgain: (again: AddAgain) => void
   onRemoved: () => void
   focusAfterwards: () => void
 }
 
 type Running = 'sign-in' | 'disconnect' | 'refresh'
 
-export function ConnectorDetail({ connector, connectors, problem, onProblem, onNeedsApp, onRemoved, focusAfterwards }: ConnectorDetailProps): JSX.Element {
+export function ConnectorDetail({ connector, connectors, problem, onProblem, onAddAgain, onRemoved, focusAfterwards }: ConnectorDetailProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [running, setRunning] = useState<Running | null>(null)
   const [askingKey, setAskingKey] = useState(false)
@@ -58,21 +59,24 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onN
   }
 
   const signIn = async (key?: string): Promise<void> => {
-    const answer = await signInToConnector(id, key)
-    if (answer.needs === 'browser' && answer.signInUrl) return leaveForSignIn(answer.signInUrl)
-    connectors.put(answer.connector)
-    if (answer.needs === 'none') {
-      toast.success(t('connected', { name }))
-      return
-    }
-    if (!connector.forOffice) onNeedsApp(connector)
-    else onProblem('registered-app')
+    const { needs, signInUrl, connector: now } = await signInToConnector(id, key)
+    if (signInUrl) return leaveForSignIn(signInUrl)
+    connectors.put(now)
+    if (needs === 'none') toast.success(t('connected', { name }))
+    if (needs === 'none' || needs === 'browser') return
+    if (connector.forOffice) onProblem(needs)
+    else onAddAgain({ connector, because: AGAIN_BECAUSE[needs] })
   }
 
   const startSignIn = (): void => {
     onProblem(null)
     if (connector.signIn === 'key') return setAskingKey(true)
-    void during('sign-in', () => signIn().catch((error: unknown) => onProblem(problemOf(error) === 'unreachable' ? 'unreachable' : 'failed')))
+    void during('sign-in', () =>
+      signIn().catch((error: unknown) => {
+        const because = problemOf(error)
+        onProblem(because === 'key-refused' ? 'failed' : because)
+      }),
+    )
   }
 
   const disconnect = (): Promise<void> =>

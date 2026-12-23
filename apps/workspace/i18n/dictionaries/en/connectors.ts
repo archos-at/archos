@@ -56,9 +56,13 @@ export const connectors = {
     failed: 'The sign-in to {name} did not work. Try again.',
     unreachable: '{name} does not answer. Try again later.',
     unread: 'You are signed in to {name}, but its list of tools did not arrive. Load it again.',
+    'issuer-mismatch': 'The sign-in page of {name} names another address than the service does. {productName} does not use it.',
     'key-refused': '{name} does not accept this key.',
+    'app-refused':
+      '{name} does not accept the registered app. An administrator of your office has to add the connector again with the right client ID and secret.',
     'registered-app':
       '{name} only accepts a registered app. An administrator of your office has to add the connector again with a client ID.',
+    key: '{name} has no sign-in page and takes an API key. An administrator of your office has to add the connector again and choose “With an API key”.',
   },
   errors: {
     disconnect: 'You could not be signed out. Try again.',
@@ -69,7 +73,8 @@ export const connectors = {
   removeConfirm: {
     title: 'Remove {name}?',
     mine: 'Your sign-in and your settings for it are deleted.',
-    office: 'It disappears for everybody in the office. All sign-ins and settings for it are deleted.',
+    office:
+      'It disappears for everybody in the office. All sign-ins and settings for it are deleted. At the service itself, each person’s access stays until they end it there.',
     confirm: 'Remove',
     cancel: 'Cancel',
   },
@@ -169,6 +174,7 @@ export const connectors = {
     urlInvalid: 'Enter a full address that starts with https://.',
     urlRefused: 'This address cannot be used. It has to start with https:// and be reachable on the internet.',
     unreachable: 'No MCP server answers at this address.',
+    issuerMismatch: 'The sign-in page of this service names another address than the service does. {productName} does not use it.',
     exists: 'There is already a connector with this address.',
     advanced: 'Advanced',
     signIn: 'How the service signs people in',
@@ -183,6 +189,7 @@ export const connectors = {
     clientId: 'Client ID',
     clientSecret: 'Client secret (optional)',
     needsApp: 'This service only accepts a registered app. Register one there and enter its client ID here.',
+    needsKey: 'This service has no sign-in page and takes an API key.',
     appRefused: 'The service does not accept this registered app. Check the client ID and the secret.',
     responsibleMine:
       'This is my own connector. I am responsible for it and for what I send there. {productName} has not checked it.',
