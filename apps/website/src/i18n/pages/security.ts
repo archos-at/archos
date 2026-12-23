@@ -1,7 +1,7 @@
 const de = {
-  title: 'Datensicherheit',
+  title: 'Datensicherheit: KI und DSGVO im Architekturbüro',
   description:
-    'Wie {name} die Daten Ihres Büros schützt: Hosting in Wien, Zero Data Retention bei den Sprachmodellen, kein Training mit Ihren Daten, Zugriff nach Rollen.',
+    'Wie {name} die Daten Ihres Büros schützt: Hosting in Wien, Auftragsverarbeitung nach DSGVO, Zero Data Retention bei den Sprachmodellen, kein Training mit Ihren Daten.',
   hero: {
     title: 'Ihre Daten bleiben Ihre.',
     text: 'Pläne, Verträge und Bürowissen sind vertraulich. {name} ist so gebaut, dass Ihr Büro jederzeit die Kontrolle behält.',
@@ -60,7 +60,7 @@ const de = {
     },
     {
       q: 'Gibt es einen Auftragsverarbeitungsvertrag?',
-      a: 'Ja. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag ab. Darin ist geregelt, wie wir Ihre Daten verarbeiten und welche Dienstleister beteiligt sind.',
+      a: 'Ja. Mit jedem Büro schließen wir einen Auftragsverarbeitungsvertrag nach Art. 28 DSGVO ab. Darin ist geregelt, wie wir Ihre Daten verarbeiten und welche Dienstleister beteiligt sind.',
     },
     {
       q: 'Was passiert mit unseren Daten, wenn wir {name} nicht mehr nutzen?',
@@ -74,9 +74,9 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Data security',
+  title: 'Data security: AI and GDPR in architecture firms',
   description:
-    'How {name} protects your office’s data: hosting in Vienna, Zero Data Retention with the language models, no training on your data, access by role.',
+    'How {name} protects your office’s data: hosting in Vienna, data processing under the GDPR, Zero Data Retention with the language models, no training on your data.',
   hero: {
     title: 'Your data stays yours.',
     text: 'Plans, contracts and office knowledge are confidential. {name} is built so that your office keeps control at all times.',
@@ -135,7 +135,7 @@ const en: typeof de = {
     },
     {
       q: 'Is there a data processing agreement?',
-      a: 'Yes. We conclude a data processing agreement with every office. It sets out how we process your data and which service providers are involved.',
+      a: 'Yes. We conclude a data processing agreement under Art. 28 GDPR with every office. It sets out how we process your data and which service providers are involved.',
     },
     {
       q: 'What happens to our data if we stop using {name}?',
