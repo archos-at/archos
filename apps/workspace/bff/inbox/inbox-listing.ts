@@ -1,5 +1,6 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItem, InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
@@ -27,6 +28,7 @@ export interface ListInboxParams {
   cursor?: string | null
   type?: InboxItemType
   projectId?: string
+  since?: DayInZone | null
   limit?: number
 }
 
@@ -37,6 +39,7 @@ export async function listInbox(
   const filter: InboxListFilter = params.filter ?? 'all'
   const cursor = params.cursor ? decodeInboxCursor(params.cursor) : null
   const pageSize = Math.min(Math.max(1, Math.trunc(params.limit ?? INBOX_LIST_LIMIT)), INBOX_LIST_LIMIT)
+  const since = params.since ?? null
   const lanes = await lanesFor(session)
   const listed = params.type
     ? lanes.map((lane) => ({ ...lane, types: lane.types.filter((type) => type === params.type) }))
@@ -50,6 +53,7 @@ export async function listInbox(
           limit: pageSize + 1,
           types: lane.types,
           projectId: params.projectId,
+          since,
         }),
       ),
     ),
@@ -79,6 +83,7 @@ export async function listInbox(
     counts,
     hasMore,
     nextCursor: hasMore && last ? encodeInboxCursor({ micros: microsOf(last).toString(), id: last.id, due: last.listedDue }) : null,
+    ...(since ? { since: since.day } : {}),
   }
 }
 

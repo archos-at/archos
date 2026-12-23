@@ -23,8 +23,8 @@ export const taskGet = mergeOperations({
     'Tasks are standing, one-off or manual prompts the agent runs in a project (`projectId`); ' +
     'a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
     'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
-    'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
-    'or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
+    'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status, ' +
+    'the day they started (`since`) or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
     'report text and the document it filed; `templates` the task templates a new task can start from. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',

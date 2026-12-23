@@ -13,14 +13,14 @@ import {
 import { documentFilesHref } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { ASSIGNEE_ME } from '@/lib/annotations/project-types'
+import { ME } from '@/lib/auth/me'
 import type { NewDocument, ProjectStanding as Standing } from '@/lib/projects/project-standing-types'
 
 export function ProjectStanding({ standing }: { standing: Standing }): JSX.Element | null {
   const t = useTranslations(chatCopy)
   const { projectId, newDocuments, moreNew, yourPoints } = standing
   if (newDocuments.length === 0 && yourPoints === 0) return null
-  const openPoints = `/app/projects/${encodeURIComponent(projectId)}/files/open-points?assignee=${ASSIGNEE_ME}`
+  const openPoints = `/app/projects/${encodeURIComponent(projectId)}/files/open-points?assignee=${ME}`
 
   return (
     <nav aria-label={t('standing.label')} className="flex flex-wrap justify-center gap-2" data-testid="project-standing">

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import Field
 from pydantic import model_validator
 
 from agent.common.source_kinds import Shelf
@@ -45,11 +46,19 @@ class SourceRegion:
         return cls(box=(x0, y0, x1, y1), label=label if isinstance(label, str) and label else None)
 
 
+class InForceSaid(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    on: str
+    in_force: bool
+
+
 class SourceRevision(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     index: str | None = None
     date: str | None = None
+    in_force_said: InForceSaid | None = Field(default=None, exclude_if=lambda said: said is None)
 
 
 INDEXED_CONTENT_HASH_FIELD = "content_hash"

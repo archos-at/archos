@@ -22,9 +22,14 @@ describe('the evidence record of a catalog answer', () => {
   })
 
   it('is absent where nothing a person or the office wrote is left', () => {
-    for (const body of [{ role: 'assistant', text: 'a' }, [{ authoredBy: 'agent' }], {}, [], 'text', null]) {
+    for (const body of [{ role: 'assistant', text: 'a' }, [{ authoredBy: 'agent' }], {}, 'text', null]) {
       expect(evidenceOf(body)).toBeUndefined()
     }
+  })
+
+  it('says that a list was read and is empty', () => {
+    expect(evidenceOf([])).toBe('[]')
+    expect(evidenceOf({ items: [] })).toBe('{"items":[]}')
   })
 
   it('is no longer than the answer check reads', () => {

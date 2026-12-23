@@ -58,7 +58,7 @@ describe('ConfidenceChip while the check runs after the answer', () => {
     )
 
     expect(screen.queryByTestId('confidence-check-pending')).not.toBeInTheDocument()
-    expect(screen.getByRole('button')).toHaveAccessibleName('Source check of the answer: medium')
+    expect(screen.getByRole('button')).toHaveAccessibleName('Confidence: medium, source check of the answer')
   })
 })
 
@@ -81,7 +81,7 @@ describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
       />
     )
 
-    expect(screen.getByRole('button')).toHaveAccessibleName('Source check of the answer: low')
+    expect(screen.getByRole('button')).toHaveAccessibleName('Confidence: low, source check of the answer')
     await user.hover(screen.getByRole('button'))
 
     const findings = (await screen.findAllByTestId('confidence-check-findings'))[0]
@@ -89,7 +89,7 @@ describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
     expect(findings).toHaveTextContent('The source says something else: the section gives 1.10 m')
     expect(findings).toHaveTextContent('Checked against [1] Section A-A.pdf, p.2')
     expect((await screen.findAllByTestId('confidence-check-scope'))[0]).toHaveTextContent(
-      '3 cited sources checked.'
+      'Checked against 3 sources.'
     )
     expect(screen.queryByText(/Everything is backed\./)).not.toBeInTheDocument()
   })
@@ -125,28 +125,82 @@ describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
     const findings = (await screen.findAllByTestId('confidence-check-findings'))[0]
     const silentLine = within(findings).getByText('„Treppe 1,20 m“').parentElement
     const lawLine = within(findings).getByText('„Ein Handlauf ist Pflicht“').parentElement
-    expect(silentLine).toHaveTextContent('The source says nothing about it')
+    expect(silentLine).toHaveTextContent('The source does not bear this out')
     expect(silentLine).toHaveTextContent('Checked against [2] OIB-RL 4')
     expect(lawLine).toHaveTextContent('Statement of law without a citation')
     expect(lawLine).not.toHaveTextContent('Checked against')
   })
 
-  test('says the level is the assistant’s own when nothing was cited', async () => {
+  test.each([
+    ['a new check that gave no level', undefined],
+    ['an old answer that was stored as high', 'high'],
+  ] as const)('says the answer was not checked instead of a level: %s', async (_name, confidence) => {
     const user = userEvent.setup()
+    render(
+      <ConfidenceChip confidence={confidence} check={{ status: 'judged', findings: [], sourcesChecked: 0 }} />
+    )
+
+    expect(screen.getByRole('button')).toHaveAccessibleName('Not checked')
+    expect(screen.queryByText(/Confidence:/)).not.toBeInTheDocument()
+    await user.hover(screen.getByRole('button'))
+    expect((await screen.findAllByText(/^Nothing in this answer could be checked/)).length).toBeGreaterThan(0)
+  })
+
+  test('a level something else held down is still shown when nothing was checked', () => {
+    render(
+      <ConfidenceChip
+        confidence="medium"
+        cappedReason="law_unsettled"
+        check={{ status: 'judged', findings: [], sourcesChecked: 0 }}
+      />
+    )
+
+    expect(screen.getByRole('button')).toHaveAccessibleName('Confidence: medium, source check of the answer')
+  })
+
+  test('sets a condition left out apart from what needs checking', async () => {
+    const user = userEvent.setup()
+    const note = {
+      statement: 'The escape route is at most 40 m',
+      problem: 'omitted',
+      reason: 'only if the room is not subdivided',
+      source: '[1] Guideline 2, 5.1.1',
+    } as const
     render(
       <ConfidenceChip
         confidence="high"
-        check={{ status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }}
+        check={{ status: 'judged', level: 'high', findings: [note], sourcesChecked: 1 }}
       />
     )
 
     await user.hover(screen.getByRole('button'))
 
-    expect(
-      (await screen.findAllByText("The answer cites no source. The level is the assistant's own assessment.")).length
-    ).toBeGreaterThan(0)
-    expect(screen.queryByText(/^High:/)).not.toBeInTheDocument()
-    expect(screen.queryByTestId('confidence-check-scope')).not.toBeInTheDocument()
+    const notes = (await screen.findAllByTestId('confidence-check-notes'))[0]
+    expect(notes).toHaveTextContent('Also note')
+    expect(notes).toHaveTextContent('Condition the answer does not mention: only if the room is not subdivided')
+    expect(screen.queryByTestId('confidence-check-findings')).not.toBeInTheDocument()
+  })
+
+  test('says what was not read for an absence, without the names of operations', async () => {
+    const user = userEvent.setup()
+    const uncovered = {
+      statement: 'No approval is expected from you',
+      problem: 'uncovered',
+      reason: 'Your own review list was not read.',
+      source: 'inbox-get, review-get (read)',
+    } as const
+    render(
+      <ConfidenceChip
+        confidence="medium"
+        check={{ status: 'judged', level: 'medium', findings: [uncovered], sourcesChecked: 2 }}
+      />
+    )
+
+    await user.hover(screen.getByRole('button'))
+
+    const findings = (await screen.findAllByTestId('confidence-check-findings'))[0]
+    expect(findings).toHaveTextContent('Not everything was read for this: Your own review list was not read.')
+    expect(findings).not.toHaveTextContent('inbox-get')
   })
 
   test('with nothing cited, a statement of law without a citation still explains the level', async () => {
@@ -165,9 +219,8 @@ describe('ConfidenceChip for a checked answer (ADR-0139)', () => {
 
     await user.hover(screen.getByRole('button'))
 
-    expect((await screen.findAllByText(/^Medium: a source says nothing/)).length).toBeGreaterThan(0)
-    expect((await screen.findAllByTestId('confidence-check-scope'))[0]).toHaveTextContent('No source cited.')
-    expect(screen.queryByText(/The level is the assistant's own assessment/)).not.toBeInTheDocument()
+    expect((await screen.findAllByText(/^Medium: no source says otherwise, but a point is unproven/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByTestId('confidence-check-scope'))[0]).toHaveTextContent('No source to check against.')
   })
 
   test('a check made under the old rule shows its level and no findings', async () => {

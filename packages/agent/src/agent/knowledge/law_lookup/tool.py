@@ -18,6 +18,7 @@ from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
 from agent.knowledge.law_lookup.asked import also_matched_line
 from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import other_subsections_lines
 from agent.knowledge.law_lookup.asked import reads_for
 from agent.knowledge.law_lookup.asked import swap_lines
 from agent.knowledge.law_lookup.asked import unfound_lines
@@ -268,6 +269,6 @@ class _Lookup:
         day = parse_day(trace.as_of) or now
         facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
         facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
-        facts += also_matched_line(address, trace, law)
+        facts += other_subsections_lines(selections, law) + also_matched_line(address, trace, law)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
         return format_passages(passages, ingested, address, law, tool, notes, facts)

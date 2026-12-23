@@ -60,6 +60,10 @@ def refusal_failure(result: ToolResult) -> ActionFailure | None:
     return "unavailable" if status in _UNAVAILABLE_STATUSES else None
 
 
+def refused_look_failure(result: ToolResult) -> ActionFailure | None:
+    return "misfit" if result.is_error and result.problem is None else refusal_failure(result)
+
+
 def _strings(value: Any) -> Iterator[str]:
     if isinstance(value, str):
         yield value

@@ -14,6 +14,8 @@ export function markOnModel(number: number, { selectionCount = 1 }: { selectionC
     id: `mark-${number}`,
     documentId: 'dev-model-doc',
     documentName: 'Lindengasse 12.ifc',
+    projectId: 'dev-project',
+    projectName: 'Lindengasse 12',
     number,
     page: 1,
     shape: 'point',

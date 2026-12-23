@@ -166,13 +166,15 @@ export const documentRevisionChange = mergeOperations({
 export const issueGet = mergeOperations({
   name: 'issue-get',
   domain: 'review',
-  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks, or draft one from an answer',
+  summary: 'Read issues (annotations, defects, open points) of a document, a project or every project: what is open for me, one with its thread, recheck, site photo checks, or draft one from an answer',
   description:
     'Issues are the annotations (marks, findings, open points) on the pages of a document or on a ' +
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
-    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
-    'open points across its documents (`projectId`; filter by status, assignee, due; paged by ' +
-    '`cursor`), with those handed over from an answer under `issues`; `project-one` one of these with the answer it came from ' +
+    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` the issues of one project ' +
+    '(`projectId`) or, without it, of every project the person may open, each with its project and a `total`: `assignee: me` is what is ' +
+    'open for the person, `since` (a day, or days back such as -7d) with `status: all` what changed; it lists issues only, and with `assignee: me` ' +
+    '`alsoWaiting` counts the reviews, task runs and other requests that inbox-get `filter: requests` lists. Those handed over from an ' +
+    'answer stand under `issues`; `project-one` one of these with the answer it came from ' +
     '(`projectId`; `issueId`), `project-chat` those one chat’s answers became (`conversationId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
     'to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
@@ -294,7 +296,9 @@ export const reviewGet = mergeOperations({
   summary: 'Read review work: what waits for your review, a drawing’s review round, its meeting and minutes',
   description: 'Reads review work, by `view`. Act with review-change; the BIM check register is bim-check-get.',
   valueText: {
-    queue: '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`).',
+    queue:
+      '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`). Everything that waits for the ' +
+      'person, reviews, tasks and questions alike, is inbox-get `filter: requests`; their issues are issue-get `view: project-list`, `assignee: me`.',
     round:
       '`round` the newest review round on a drawing (`id`, a document id): who reviews, drafts, responds or ' +
       'follows, their responses, the due day.',

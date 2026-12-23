@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import inspect
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 from knowledge_layer.search import binding_editions_first
 from knowledge_layer.search import site_editions
+from knowledge_layer.search.binding_edition import searched_editions
+from knowledge_layer.search.binding_edition import with_relevance
 from knowledge_layer.search.edition_changes import only_change_documents
 from knowledge_layer.search.edition_changes import reads_changes
 from knowledge_layer.search.explained_rules import LEADING_HITS
@@ -115,6 +118,56 @@ def test_a_guideline_for_particular_buildings_and_its_commentary_stand_behind_th
     assert site_editions() == ["edition:rl2", "edition:rl2-notes"]
     ranked = _passages("rl2-3 4.1.1", "rl2-3-notes 4.1.5", "rl2 5.1.1")
     assert [hit.name for hit in binding_editions_first(ranked)] == ["rl2 5.1.1", "rl2-3 4.1.1", "rl2-3-notes 4.1.5"]
+
+
+def _scored(*rows: tuple[str, float, str]) -> list[SimpleNamespace]:
+    hits = _passages(*(name for name, _, _ in rows))
+    for hit, (_, score, text) in zip(hits, rows, strict=True):
+        hit.content = text
+        with_relevance(hit, score)
+    return hits
+
+
+def _led(*rows: tuple[str, float, str]) -> list[str]:
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    return [hit.name for hit in binding_editions_first(_scored(*rows))]
+
+
+def test_a_general_rule_as_relevant_as_the_particular_one_leads_and_the_particular_one_follows():
+    assert _led(("rl2-3 4.1.3", 0.985, ""), ("rl2 5.1.5", 0.984, ""), ("rl2-3 4.1.1", 0.98, "")) == [
+        "rl2 5.1.5",
+        "rl2-3 4.1.3",
+        "rl2-3 4.1.1",
+    ]
+
+
+def test_a_particular_guideline_that_answers_clearly_better_keeps_the_lead():
+    assert _led(("rl2-3 5.8.2", 0.99, ""), ("rl2 3.10.2", 0.56, "")) == ["rl2-3 5.8.2", "rl2 3.10.2"]
+
+
+def test_the_rule_the_leading_passage_builds_on_stands_before_it():
+    derived = ("rl2 5.1.5", 0.98, "Shared routes under 5.1.1 c) may run 25 m.")
+    assert _led(derived, ("rl2 5.1.6", 0.97, ""), ("rl2 5.1.1", 0.95, "40 m.")) == [
+        "rl2 5.1.1",
+        "rl2 5.1.5",
+        "rl2 5.1.6",
+    ]
+    assert _led(derived, ("rl2 5.1.1", 0.90, "40 m.")) == ["rl2 5.1.5", "rl2 5.1.1"], "far less relevant"
+    assert _led(derived, ("rl2 5.1.1", 0.95, "See 5.1.5.")) == ["rl2 5.1.5", "rl2 5.1.1"], "each cites the other"
+    longer = ("rl2 5.1.5", 0.98, "Under 5.1.12 and 15.1.1.")
+    assert _led(longer, ("rl2 5.1.1", 0.95, "40 m.")) == ["rl2 5.1.5", "rl2 5.1.1"], "another number"
+
+
+def test_a_guideline_of_open_scope_is_still_searched_for():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    assert searched_editions() == ["edition:rl2", "edition:rl2-3", "edition:rl2-3-notes", "edition:rl2-notes"]
+
+
+def test_records_without_a_scope_leave_the_order_to_the_relevance():
+    uses = tuple(replace(use, scope_unsettled=False) for use in _open_scope_uses())
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses))
+    ranked = _scored(("rl2-3 4.1.3", 0.985, ""), ("rl2 5.1.5", 0.984, ""))
+    assert binding_editions_first(ranked) == ranked
 
 
 def test_a_commentary_stands_behind_the_point_it_explains():

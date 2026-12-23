@@ -6,6 +6,12 @@ from unittest.mock import patch
 import pytest
 from agent_testing import law_lookup_portal as xa
 
+from agent.common.grounding_block import begin_grounding_capture
+from agent.common.grounding_block import end_grounding_capture
+from agent.common.grounding_block import get_grounding_block
+from agent.common.source_records import InForceSaid
+from agent.common.source_records import SourceRevision
+
 pytestmark = pytest.mark.asyncio
 
 TODAY = date(2026, 12, 18)
@@ -52,9 +58,26 @@ async def _ask(portal: xa.Portal, *, catalog=None, now: date = TODAY, **args) ->
     with (
         patch("agent.knowledge.law_lookup.tool.today", lambda: now),
         patch("agent.knowledge.law_lookup.candidates.today", lambda: now),
+        patch("agent.knowledge.law_lookup.render.today", lambda: now),
     ):
         async with xa.session(portal, catalog=catalog) as lookup:
             return await lookup.call(jurisdiction="Southmark", **args)
+
+
+async def _revision_read(portal: xa.Portal, **args) -> SourceRevision | None:
+    token = begin_grounding_capture()
+    try:
+        block = get_grounding_block(await _ask(portal, **args))
+    finally:
+        end_grounding_capture(token)
+    assert block is not None
+    return block.hits[0].revision
+
+
+async def test_the_record_of_a_version_read_says_on_which_day_it_is_in_force():
+    assert await _revision_read(_portal(), instrument=f"§ 1 {_ORDINANCE} 2023") == SourceRevision(
+        date="2024-02-23", in_force_said=InForceSaid(on="2026-12-18", in_force=True)
+    )
 
 
 async def test_a_version_read_says_it_is_the_one_in_force_today():
@@ -80,6 +103,8 @@ async def test_a_version_of_a_past_day_that_has_ended_says_so():
     portal.set_text(_ENDED, _ORDINANCE, "§ 1. (1) The guidelines of 2015 are binding.")
 
     output = await _ask(portal, instrument=f"§ 1 {_ORDINANCE}", as_of="2019-06-01")
+    revision = await _revision_read(portal, instrument=f"§ 1 {_ORDINANCE}", as_of="2019-06-01")
+    assert revision == SourceRevision(date="2016-01-01", in_force_said=InForceSaid(on="2026-12-18", in_force=False))
 
     assert "\n[1] § 1, version of 2016-01-01\n" in output
     assert "[1] § 1: this version is in force until 2024-02-22, not today (2026-12-18)." in output

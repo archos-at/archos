@@ -580,3 +580,63 @@ async def test_a_comparison_without_a_usable_placement_leaves_it_off_the_card(se
 
     (card,) = registry.snapshot()
     assert "alignment" not in card
+
+
+UNKNOWN = {"problem": {"status": 404, "code": "UNKNOWN_OPERATION"}}
+
+
+@pytest.mark.parametrize("structured", [None, UNKNOWN])
+async def test_a_refused_description_is_a_misfit_of_the_operation_it_asked_for(
+    server, registry, emitted, structured
+) -> None:
+    server.append(structured_answer(structured, "view is one of list, row", is_error=True))
+    server.append(structured_answer({"issues": []}, "none"))
+
+    await workspace.run_call("describe-operation", {"name": "issue-get", "variant": "mine"})
+    await workspace.run_call("issue-get", {"view": "list", "documentId": "d1"})
+
+    refused, called = [step for step in emitted.steps if step.kind == "action" and step.status != "running"]
+    assert (refused.status, refused.failure) == ("error", "misfit")
+    assert refused.target == refused.operation == called.operation == "issue-get"
+
+
+async def test_a_search_of_the_catalog_that_did_not_get_through_says_why(monkeypatch, server, emitted) -> None:
+    def fail(*_args, **_kwargs):
+        raise WorkspaceError("away")
+
+    monkeypatch.setattr(workspace, "call_tool_result", fail)
+
+    await workspace.run_search("folder-rename")
+
+    finished = _action_row(emitted)[1]
+    assert (finished.status, finished.operation, finished.failure) == ("error", "search-operations", "unreachable")
+
+
+async def test_a_look_at_the_catalog_that_worked_draws_no_row(server, registry, emitted) -> None:
+    server.append(structured_answer({"operations": []}, "0 operations"))
+    server.append(structured_answer({"name": "issue-get"}, "issue-get: Read issues."))
+
+    await workspace.run_search("issues")
+    await workspace.run_call("describe-operation", {"name": "issue-get"})
+
+    assert [step for step in emitted.steps if step.kind == "action"] == []
+
+
+async def test_a_call_that_was_not_executed_is_an_error_row_of_its_own_kind(server, emitted, monkeypatch) -> None:
+    monkeypatch.setattr(workspace, "_withheld", frozenset({"knowledge-search"}))
+
+    await workspace.run_call("knowledge-search", {"query": "Treppe"})
+
+    finished = _action_row(emitted)[1]
+    assert (finished.verb, finished.status, finished.failure) == ("search", "error", None)
+    assert server.requests == []
+
+
+def test_a_description_is_asked_for_with_the_variant_it_names() -> None:
+    given = {"name": "issue-get", "variant": "list", "field": "filters", "limit": 3}
+
+    assert workspace.door_step_arguments("describe", given) == {
+        "name": "issue-get",
+        "field": "filters",
+        "variant": "list",
+    }

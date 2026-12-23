@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sinceSchema } from '@/lib/day-bound'
 import { INBOX_ITEM_TYPES } from '@/lib/inbox/inbox-vocabulary'
 import { canonicalInboxType, INBOX_LIST_FILTERS, INBOX_LIST_LIMIT } from '@/lib/inbox/types'
 
@@ -19,6 +20,7 @@ export const inboxListQuerySchema = z.object({
     .guid()
     .optional()
     .describe('Only items about this project or its conversations and documents.'),
+  since: sinceSchema('items that came, changed or, with `done`, were over'),
   limit: z.coerce
     .number()
     .int()

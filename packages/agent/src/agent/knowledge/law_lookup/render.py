@@ -14,13 +14,16 @@ from agent.common.passage_print import TRUNCATION_MARKER
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
+from agent.common.source_records import InForceSaid
 from agent.common.wire_steps import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.edition_in_force import BindingLaw
 from agent.knowledge.law_lookup.edition_in_force import EditionAnswer
 from agent.knowledge.law_lookup.passages import DOC_CLASS
+from agent.knowledge.law_lookup.passages import IN_FORCE_TODAY
 from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.source import LawSource
@@ -201,7 +204,7 @@ def _hit(passage: Passage, law: LawSource) -> GroundingHit:
         body=body,
         body_truncated=truncated,
         public_url=passage.url or None,
-        revision=_revision(passage.version_date),
+        revision=_revision(passage.version_date, passage.in_force),
         work_id=work_id,
         edition_id=edition_id,
     )
@@ -220,9 +223,12 @@ def _record_of(url: str, law: LawSource) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _revision(stated: str) -> SourceRevision | None:
-    day = parse_day(stated)
-    return SourceRevision(date=day.isoformat()) if day else None
+def _revision(stated: str, in_force: str) -> SourceRevision | None:
+    since = parse_day(stated)
+    said = InForceSaid(on=today().isoformat(), in_force=in_force == IN_FORCE_TODAY) if in_force else None
+    if since is None and said is None:
+        return None
+    return SourceRevision(date=since.isoformat() if since else None, in_force_said=said)
 
 
 def _cut_body(body: str) -> tuple[str, bool]:

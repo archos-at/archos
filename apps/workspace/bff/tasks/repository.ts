@@ -1,6 +1,8 @@
 import 'server-only'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import type { DayInZone } from '@/lib/day-bound'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
@@ -91,6 +93,7 @@ export interface RunPageFilter {
   kind?: TaskKind
   status?: TaskRunStatus
   review?: TaskRunReviewFilter
+  since?: DayInZone | null
 }
 
 function reviewCondition(review: TaskRunReviewFilter | undefined): SQL | undefined {
@@ -118,6 +121,7 @@ export async function listRunPage(
         options.kind ? eq(taskRuns.kind, options.kind) : undefined,
         options.status ? eq(taskRuns.status, options.status) : undefined,
         reviewCondition(options.review),
+        options.since ? fromDayOn(taskRuns.createdAt, options.since) : undefined,
         afterCursor(taskRuns.createdAt, taskRuns.id, options.cursor),
       ),
     )

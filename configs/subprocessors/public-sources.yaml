@@ -26,5 +26,5 @@ sources:
     hosts: [fedlex.data.admin.ch, www.fedlex.admin.ch]
     env: []
     copy:
-      de: 'Fedlex (Schweizerische Bundeskanzlei): Kennungen von Bundeserlassen und Stichtage, die aus Ihren Fragen abgeleitet sind'
-      en: 'Fedlex (Swiss Federal Chancellery): identifiers of federal acts and dates derived from your questions'
+      de: 'Fedlex (Schweizerische Bundeskanzlei): Namen und Kennungen von Bundeserlassen und Stichtage, die aus Ihren Fragen abgeleitet sind'
+      en: 'Fedlex (Swiss Federal Chancellery): names and identifiers of federal acts and dates derived from your questions'

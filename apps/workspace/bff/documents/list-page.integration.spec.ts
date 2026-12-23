@@ -115,6 +115,20 @@ describe.skipIf(!url)('document listing pages against Postgres', () => {
     expect(seen).toHaveLength(CREATED_AT.length)
   })
 
+  it('lists the documents added since a day, which begins at midnight where the office is', async () => {
+    const added = async (day: string, timeZone: string) =>
+      (
+        await repo.listDocumentLevelPage({ kind: 'project', projectId }, ORG, {
+          reader: REVIEWER_READER,
+          level: { sort: 'added', dir: 'desc', limit: 20, since: { day, timeZone } },
+        })
+      ).rows.length
+    expect(await added('2026-02-01', 'Europe/Vienna')).toBe(6)
+    expect(await added('2026-02-02', 'Europe/Vienna')).toBe(4)
+    expect(await added('2026-03-02', 'Europe/Vienna')).toBe(0)
+    expect(await added('2026-03-02', 'Pacific/Kiritimati')).toBe(4)
+  })
+
   it('visits every Archiv document once, in order, three rows a page', async () => {
     const seen: string[] = []
     let cursor: import('./list-cursor').DocumentListCursor | undefined

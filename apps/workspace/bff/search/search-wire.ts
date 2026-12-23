@@ -1,5 +1,7 @@
 import type { NewestRevision } from '@/lib/documents/revision-links'
 import { z } from 'zod'
+import { ME } from '@/lib/auth/me'
+import { dayBoundSchema } from '@/lib/day-bound'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
@@ -35,7 +37,6 @@ export const SEARCH_LIMIT_MAX = 100
 export const SEARCH_SECTION_PREVIEW = 5
 export const SEARCH_OFFSET_MAX = 5000
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const FACT_KEYS: ReadonlySet<string> = new Set(DOSSIER_FACT_KEYS)
 const factKeyName = z
   .string()
@@ -64,8 +65,8 @@ export const partyFilterSchema = z
   .refine((party) => party.role !== undefined || party.name !== undefined, { message: 'A party filter needs role or name' })
 
 const dateRange = z
-  .object({ from: isoDate.optional(), to: isoDate.optional() })
-  .describe('YYYY-MM-DD bounds, inclusive.')
+  .object({ from: dayBoundSchema.optional(), to: dayBoundSchema.optional() })
+  .describe('Inclusive days, each YYYY-MM-DD or days back from today such as -7d.')
   .refine((range) => range.from !== undefined || range.to !== undefined, { message: 'A date range needs from or to' })
 
 export const documentFiltersSchema = z.object({
@@ -95,7 +96,7 @@ export const documentFiltersSchema = z.object({
   documentDate: dateRange.optional(),
   uploaded: dateRange.optional(),
   photographed: dateRange.optional(),
-  uploadedBy: z.array(z.string().max(100)).max(20).optional().describe('Uploader user ids.'),
+  uploadedBy: z.array(z.string().max(100)).max(20).optional().describe(`Uploader user ids; \`${ME}\` is the caller.`),
   states: z.array(z.enum(SEARCH_READ_STATES)).max(5).optional(),
   incompleteRead: z.boolean().optional().describe('Has unread pages.'),
   factsChanged: z.boolean().optional().describe('States facts differently from the revision it replaced.'),
@@ -109,6 +110,10 @@ export const documentFiltersSchema = z.object({
   includeArchived: z.boolean().optional(),
 })
 export type DocumentFilters = z.infer<typeof documentFiltersSchema>
+
+export const DAY_RANGE_FILTERS = ['planDate', 'documentDate', 'uploaded', 'photographed'] as const satisfies readonly (keyof DocumentFilters)[]
+export type DayRange = z.infer<typeof dateRange>
+export type DayRangeFilters = Partial<Record<(typeof DAY_RANGE_FILTERS)[number], DayRange>>
 
 export const annotationFiltersSchema = z.object({
   statuses: z.array(z.enum(ANNOTATION_STATUSES)).max(4).optional().describe('Default: open and proposed.'),
@@ -343,6 +348,7 @@ export interface SearchResponse {
   contentPartial: boolean
   contentFailed?: boolean
   understood?: SearchUnderstood
+  days?: DayRangeFilters
 }
 
 export const searchExportQuerySchema = searchScopeQuerySchema.extend({

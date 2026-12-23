@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { shelfFolderWhere, type DocumentShelf } from '../shelf'
@@ -124,13 +125,14 @@ function folderPlaceWhere(shelf: DocumentShelf, organizationId: string, folderId
   return subtree ? folderSubtreeWhere(shelf, organizationId, folderId) : eq(documents.folderId, folderId)
 }
 
-function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, cursor }: DocumentLevelQuery): SQL[] {
+function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, since, cursor }: DocumentLevelQuery): SQL[] {
   const where: SQL[] = []
   if (folderId !== undefined) where.push(folderPlaceWhere(shelf, organizationId, folderId, subtree === true))
   const named = nameContains(q)
   if (named) where.push(named)
   const family = readFamilyWhere(states)
   if (family) where.push(family)
+  if (since) where.push(fromDayOn(documents.createdAt, since))
   if (cursor) where.push(afterDocumentLevelCursor(cursor))
   return where
 }

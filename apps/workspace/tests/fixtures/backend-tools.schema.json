@@ -255,6 +255,7 @@
           },
           "changes": {
             "default": false,
+            "description": "Of a change list: only the changes it marks.",
             "title": "Changes",
             "type": "boolean"
           },
@@ -268,6 +269,7 @@
               }
             ],
             "default": null,
+            "description": "A source's citation, instead of `document` and `page`.",
             "title": "Citation"
           },
           "clause": {
@@ -283,6 +285,7 @@
               }
             ],
             "default": null,
+            "description": "A number (`3.5` brings 3.5.1 and the rest) or a table's caption.",
             "title": "Clause"
           },
           "conclusion": {
@@ -300,10 +303,12 @@
               }
             ],
             "default": null,
+            "description": "From a read that stopped early, to go on.",
             "title": "Cursor"
           },
           "document": {
             "default": "",
+            "description": "Id, file name or title, exactly as a listing or a hit printed it; alone, its outline.",
             "title": "Document",
             "type": "string"
           },
@@ -361,6 +366,7 @@
               }
             ],
             "default": null,
+            "description": "A range (`4-6`), at most 30 pages.",
             "title": "Pages"
           },
           "shelf": {
@@ -681,11 +687,13 @@
         "properties": {
           "contact_sheet": {
             "default": false,
+            "description": "Up to 16 pages of a draft or a run's file in one image.",
             "title": "Contact Sheet",
             "type": "boolean"
           },
           "document": {
             "default": "",
+            "description": "Id, file name (not the title) or a draft's path; empty: what is open on the canvas.",
             "title": "Document",
             "type": "string"
           },
@@ -696,6 +704,7 @@
           },
           "question": {
             "default": "",
+            "description": "A second reader answers it from the same image.",
             "title": "Question",
             "type": "string"
           },
@@ -712,10 +721,12 @@
               }
             ],
             "default": null,
+            "description": "[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page.",
             "title": "Region"
           },
           "run_file": {
             "default": "",
+            "description": "Instead of `document`: the `stagedFileId` a run returned.",
             "title": "Run File",
             "type": "string"
           }

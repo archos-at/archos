@@ -1,6 +1,6 @@
 lockfile_version: '4'
-generated_at: '2026-12-22T06:32:25.863374+00:00'
-apm_version: 1.0.0
+generated_at: '2026-12-23T11:00:30.886469+00:00'
+apm_version: 0.40.0
 manifest_targets:
 - agent-skills
 - claude
@@ -80,11 +80,11 @@ dependencies:
   - .claude/skills/verify-on-dev
   - .claude/skills/verify-on-dev/SKILL.md
   deployed_file_hashes:
-    .agents/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
-    .claude/skills/verify-on-dev/SKILL.md: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+    .agents/skills/verify-on-dev/SKILL.md: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
+    .claude/skills/verify-on-dev/SKILL.md: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
   source: local
   local_path: ./skills/verify-on-dev
-  content_hash: sha256:cc3c74018f9a5a27e5ee8521a244e7813ace91744a5e1156ed90c80247390fb4
+  content_hash: sha256:7d405b5791032ed184de6a8ee7e3ece69c277656f52d79784af75f50186d1120
 deployments:
 - kind: project-relative
   target: agent-skills
@@ -202,7 +202,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+  content_hash: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
 - kind: project-relative
   target: claude
   value: .claude/skills/querying-product-analytics
@@ -319,7 +319,7 @@ deployments:
   owners:
   - ./skills/verify-on-dev
   active_owner: ./skills/verify-on-dev
-  content_hash: sha256:31e621ce562dad08aa3b2d29a070d3a0134eb7ec8a2f845764049f69dff78359
+  content_hash: sha256:9714684d5e5001c4d9e480cdbd0b6d7e0142f2cd48371f6dff1ef17d582a7560
 - kind: uri
   target: mcp
   value: slack
