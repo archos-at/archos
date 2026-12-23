@@ -14,7 +14,7 @@ export interface Person {
 export interface Connection {
   connector: ConnectorRow
   account: ConnectorAccountRow | null
-  icon: { version: string | null; namedByServer: boolean; lookedAt: Date } | null
+  icon: { lookedAt: Date; version: string | null; namedByServer: boolean } | null
 }
 
 export const MAX_CONNECTORS_LISTED = 200
@@ -40,7 +40,7 @@ export async function selectConnections(person: Person, connectorId?: string): P
     .select({
       connector: connectors,
       account: connectorAccounts,
-      icon: { version: connectorIcons.version, namedByServer: connectorIcons.namedByServer, lookedAt: connectorIcons.lookedAt },
+      icon: { lookedAt: connectorIcons.lookedAt, version: connectorIcons.version, namedByServer: connectorIcons.namedByServer },
     })
     .from(connectors)
     .leftJoin(connectorAccounts, and(eq(connectorAccounts.connectorId, connectors.id), accountOf(person)))

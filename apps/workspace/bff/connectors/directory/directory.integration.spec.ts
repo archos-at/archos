@@ -391,6 +391,28 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     expect(looked).toHaveLength(asked)
   })
 
+  it('looks again for a picture that was not there an hour ago, and for one whose publisher names another', async () => {
+    const [first, second] = [PNG, Buffer.concat([PNG, Buffer.from([0])])]
+    const drive = { name: 'com.drive/mcp', icons: [{ src: 'https://cdn.example/1.png' }] }
+    const bytes = async () => Buffer.from((await iconOf('com.drive/mcp')).image)
+    sources.servers = [drive]
+    await read()
+    await expect(bytes()).rejects.toMatchObject({ status: 404 })
+    pictures = { 'https://cdn.example/1.png': first, 'https://cdn.example/2.png': second }
+    await expect(bytes()).rejects.toMatchObject({ status: 404 })
+    await asPlatform(() => db.execute(sql`update connector_directory_icons set looked_at = now() - interval '61 minutes'`))
+    expect(await bytes()).toEqual(first)
+
+    looked.length = 0
+    sources.servers = [{ ...drive, description: 'Changed' }]
+    await read()
+    expect(await bytes()).toEqual(first)
+    expect(looked).toEqual([])
+    sources.servers = [{ ...drive, icons: [{ src: 'https://cdn.example/2.png' }] }]
+    await read()
+    expect(await bytes()).toEqual(second)
+  })
+
   it('is closed to an office without connectors', async () => {
     const without = sessionOf('here', [])
     await expect(search('', {}, without)).rejects.toMatchObject({ status: 403 })

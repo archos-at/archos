@@ -134,6 +134,7 @@ async function storeListings(listings: readonly Listing[]): Promise<RefusedIds> 
   if (listings.length === 0) return []
   const { id: _id, ...told } = getTableColumns(entries)
   try {
+    await forgetReplacedPictures(listings)
     await getDb()
       .insert(entries)
       .values(listings.map(valuesOf))
@@ -149,6 +150,14 @@ async function storeListings(listings: readonly Listing[]): Promise<RefusedIds> 
   const refused: RefusedIds = []
   for (const listing of listings) refused.push(...(await storeListings([listing])))
   return refused
+}
+
+async function forgetReplacedPictures(listings: readonly Listing[]): Promise<void> {
+  const told = JSON.stringify(listings.map(({ id, websiteUrl, icons: named }) => ({ id, website: websiteUrl, named })))
+  await getDb().execute(sql`
+    delete from ${icons} using ${entries}, jsonb_to_recordset(${told}::jsonb) as told (id text, website text, named jsonb)
+    where ${icons.entryId} = ${entries.id} and ${entries.id} = told.id
+      and (${entries.websiteUrl}, ${entries.icons}) is distinct from (told.website, told.named)`)
 }
 
 export async function storeChanges(changes: readonly RegistryChange[]): Promise<RefusedIds> {
