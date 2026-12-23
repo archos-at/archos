@@ -38,7 +38,6 @@ const CARD_WIDTH = 'max-w-[29rem]'
 const ACCEPT_LABEL = {
   create: 'change.acceptCreate',
   modify: 'change.accept',
-  set: 'change.accept',
   delete: 'change.acceptDelete',
 } as const
 
@@ -109,7 +108,7 @@ function ChangeProposal({
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
   const elements = words.count(commonType(selection.kept.filter(({ kept }) => !kept)), selection.elements)
-  const accept = ACCEPT_LABEL[commonAction(selection.kept) ?? 'modify']
+  const action = commonAction(selection.kept)
   return (
     <div ref={card} className={CARD_WIDTH}>
       <ProposalReceipt
@@ -132,7 +131,10 @@ function ChangeProposal({
           !change || empty
             ? null
             : {
-                label: selection.kept.length > 0 && selection.elements === 0 ? t('change.acceptAll') : t(accept, { elements }),
+                label:
+                  selection.kept.length > 0 && (action === null || selection.elements === 0)
+                    ? t('change.acceptAll')
+                    : t(ACCEPT_LABEL[action ?? 'modify'], { elements }),
                 working: t('change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
               }

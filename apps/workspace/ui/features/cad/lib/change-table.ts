@@ -102,8 +102,10 @@ export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(
 
 export const commonType = (rows: readonly CadChangeRow[]): string | null => common(rows, 'type')
 
-export const commonAction = (rows: readonly CadChangeRow[]): CadChangeRow['action'] | null =>
-  common(rows, 'action')
+export const commonAction = (rows: readonly CadChangeRow[]): Exclude<ChangeAction, 'set'> | null => {
+  const [first, ...more] = new Set(rows.map(({ action }) => (action === 'set' ? 'modify' : action)))
+  return more.length > 0 ? null : (first ?? null)
+}
 
 function common<Key extends keyof CadChangeRow>(rows: readonly CadChangeRow[], key: Key): CadChangeRow[Key] | null {
   const first = rows[0]?.[key] ?? null

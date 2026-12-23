@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { commonest, groupChanges, guidsOf, typeOfGroup, summarize, tableLines, visibleLines } from './change-table'
+import { commonAction, commonest, groupChanges, guidsOf, typeOfGroup, summarize, tableLines, visibleLines } from './change-table'
 import { problemOf } from './client'
 import { readHostStatus, type HostState, type HostStatus } from './host'
 import { rankProjects } from './project-match'
@@ -50,6 +50,11 @@ describe('the change table', () => {
     expect(
       summarize([row({}), row({ field: 'Name' }), row({ guid: null, action: 'create' })])
     ).toEqual({ rows: 3, elements: 2, deletes: 0, creates: 1 })
+  })
+
+  it('names one action only when nothing else happens beside it', () => {
+    expect(commonAction([row({ action: 'set' }), row({ action: 'modify' })])).toBe('modify')
+    expect(commonAction([row({ action: 'create' }), row({ action: 'modify' })])).toBeNull()
   })
 
   it('draws only what is near the window, for thousands of rows', () => {
