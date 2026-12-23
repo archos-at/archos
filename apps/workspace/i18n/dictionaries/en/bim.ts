@@ -33,7 +33,7 @@ export const bim = {
     project: 'Project',
     site: 'Site',
     building: 'Building',
-    schema: 'IFC schema',
+    schema: 'File format',
     author: 'Author',
     exportedWith: 'Exported with',
     exportedAt: 'Exported on',
@@ -440,8 +440,8 @@ export const bim = {
       height: 'Cut at',
       depth: 'Section depth',
       metres: '{value} m',
-      aboveFloor: 'Cut {value}',
-      aboveFloorLong: 'Cut {value} m above the floor',
+      overFloor: 'above floor',
+      overZero: 'from ±0.00',
       down: 'Looking down',
       up: 'Looking up',
     },
@@ -495,8 +495,9 @@ export const bim = {
   },
   facts: {
     title: 'From the model',
+    file: 'File',
     caption:
-      'Counted from the model file when it was uploaded. A figure that is missing here is not in the file.',
+      'Counted from the model file. A figure that is missing here is not in the file.',
   },
   preview: {
     loading: 'Loading model…',
@@ -566,11 +567,9 @@ export const bim = {
     stopMeasuring: 'Stop measuring',
   },
   stand: {
-    current: 'Current version: {time}',
     older: 'Older version: {time}',
     sameAsOpen: 'same as open in Archicad now',
     changedSince: 'changed in Archicad since',
-    copied: 'from Archicad',
     reading: 'reading a new version',
     failed: 'new version could not be read',
     offered: 'new version ready',
@@ -602,7 +601,7 @@ export const bim = {
     structure: 'Structure',
     tables: 'Tables',
     check: 'Check model',
-    bcf: 'Exchange with other BIM programs',
+    bcf: 'Exchange annotations with other programs',
   },
   marks: {
     title: 'Annotations',
@@ -624,7 +623,7 @@ export const bim = {
     dismiss: 'Dismiss',
     pin: 'Annotation {number}',
     bcf: {
-      menu: 'BCF file',
+      menu: 'Exchange',
       menuLabel: 'Exchange the annotations as BCF',
       download: 'Download',
       scopeOpen: 'Open annotations ({count})',

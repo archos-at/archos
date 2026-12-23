@@ -12,9 +12,10 @@ import { projectsHolding } from '@/lib/projects/service'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { requireCadConnector, requireCadProject } from '../connection-service'
 import type { OfficeModelView } from '../office-wire'
-import { documentOf } from './model-document'
+import { documentOf, nameInProject } from './model-document'
 import { findModel, forgetStates, listModels, setPaused } from './state-repository'
 import { maySee } from './state-views'
+import { sharingOf } from './state-wire'
 
 export interface OfficeModels {
   models: OfficeModelView[]
@@ -43,10 +44,10 @@ export async function listOfficeModels(session: AuthorizedSession): Promise<Offi
     const document = documents[at]
     return {
       id: model.id,
-      name: model.name,
+      name: nameInProject(model, document),
       project: { id: model.projectId, name: names.get(model.projectId) as string },
       firstCopyAt: document?.createdAt.toISOString() ?? null,
-      sharing: on ? (model.pausedAt ? ('paused' as const) : ('on' as const)) : ('off' as const),
+      sharing: sharingOf(on, model.pausedAt),
       document: document && { id: document.id, name: documentDisplayName(document) },
       newest: newest && document ? { at: newest.createdAt.toISOString(), by: people.get(newest.createdBy)?.name ?? null } : null,
       copies: document ? copies : 0,

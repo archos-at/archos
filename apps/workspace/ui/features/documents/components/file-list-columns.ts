@@ -17,6 +17,7 @@ export function approvalSubjectOf(file: FileItem) {
     versionCount: file.versionCount ?? null,
     lifecycle: file.lifecycle ?? undefined,
     authoredBy: file.authoredBy ?? null,
+    arrivesByItself: Boolean(file.modelCopy),
   }
 }
 

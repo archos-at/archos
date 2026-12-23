@@ -67,11 +67,17 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     {fileFacts}
                   </span>
                 )}
+                {file.modelCopy && (
+                  <span className="text-muted-foreground min-w-0 text-xs" data-testid="file-preview-copied">
+                    {t('preview.revision.rail.copied.bySomeone')}
+                  </span>
+                )}
                 <DocumentVersionStateBadge
                   versionState={mailThread ? null : file.versionState}
                   versionCount={file.versionCount}
                   lifecycle={file.lifecycle ?? undefined}
                   authoredBy={file.authoredBy}
+                  arrivesByItself={Boolean(file.modelCopy)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />

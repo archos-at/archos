@@ -30,8 +30,18 @@ export type CadStateAnswer =
   | { status: 'missing'; missing: string[] }
 
 export const CAD_SHARING = ['on', 'paused', 'off'] as const
-/** `off`: the office switched it off. */
 export type CadSharing = (typeof CAD_SHARING)[number]
+
+export const sharingOf = (officeCopies: boolean, pausedAt: Date | null): CadSharing =>
+  officeCopies ? (pausedAt ? 'paused' : 'on') : 'off'
+
+/** The version of a model that came by itself last, and whether another one follows it. */
+export interface CopyStand {
+  at: string
+  by: string | null
+  sharing: CadSharing
+  switchedOff: { at: string; by: string | null } | null
+}
 
 export interface CadSharedModelView {
   id: string
@@ -39,22 +49,22 @@ export interface CadSharedModelView {
   documentId: string | null
   sharing: CadSharing
   newest: { at: string; by: string | null; message: string | null } | null
-  switchedOff: { at: string; by: string | null } | null
+  switchedOff: CopyStand['switchedOff']
   /** Whether the newest state is what the reader has open now; null when they have not got it open. */
   current: boolean | null
   fileShowsNewest: boolean
 }
 
-export interface FiledModel {
+export interface FiledModel extends CopyStand {
   name: string
   documentId: string
-  at: string
-  by: string | null
 }
 
 export const newestFiled = (models: readonly CadSharedModelView[]): FiledModel | null =>
   models
-    .flatMap(({ name, documentId, newest }) => (documentId && newest ? [{ name, documentId, at: newest.at, by: newest.by }] : []))
+    .flatMap(({ name, documentId, newest, sharing, switchedOff }) =>
+      documentId && newest ? [{ name, documentId, at: newest.at, by: newest.by, sharing, switchedOff }] : []
+    )
     .sort((one, other) => other.at.localeCompare(one.at))[0] ?? null
 
 export interface CadStateView {

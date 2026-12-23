@@ -8,12 +8,15 @@ const ASKED_EVERY_MS = 30_000
 
 interface SharedModel {
   shared: CadSharedModelView | null
+  /** Whether the project has been asked, so that null means: this file follows no model. */
+  known: boolean
   replace: (next: CadSharedModelView | null) => void
 }
 
 /** The open model a file follows, asked again when its reader comes back and while they look; null for any other file. */
 export function useSharedModel(projectId: string | null, documentId: string | null, readAt: string | null): SharedModel {
   const [found, setFound] = useState<CadSharedModelView | null>(null)
+  const [askedFor, setAskedFor] = useState<string | null>(null)
   useEffect(() => {
     if (!projectId || !documentId) return
     const left = new AbortController()
@@ -24,9 +27,12 @@ export function useSharedModel(projectId: string | null, documentId: string | nu
           if (left.signal.aborted) return
           const followed = models.find((one) => one.documentId === documentId) ?? null
           setFound(followed)
+          setAskedFor(documentId)
           if (followed) again ??= setInterval(loadWhenSeen, ASKED_EVERY_MS)
         },
-        () => undefined
+        () => {
+          if (!left.signal.aborted) setAskedFor(documentId)
+        }
       )
     }
     const loadWhenSeen = (): void => {
@@ -39,5 +45,9 @@ export function useSharedModel(projectId: string | null, documentId: string | nu
       left.abort()
     }
   }, [projectId, documentId, readAt])
-  return { shared: found?.documentId === documentId ? found : null, replace: setFound }
+  return {
+    shared: found?.documentId === documentId ? found : null,
+    known: !projectId || !documentId || askedFor === documentId,
+    replace: setFound,
+  }
 }

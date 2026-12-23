@@ -115,9 +115,35 @@ const SHARED: CadSharedModelView = {
   fileShowsNewest: true,
 }
 
-const followed = (): boolean => new URLSearchParams(window.location.search).get('scene') === 'newer'
+/** `?scene=paused`: copying the model was switched off after this version. */
+const PAUSED: CadSharedModelView = {
+  ...SHARED,
+  sharing: 'paused',
+  newest: { at: FIRST_AT, by: 'Anna Berger', message: null },
+  switchedOff: { at: NEWER_AT, by: 'Anna Berger' },
+}
+const IN_CAPITALS: BimModelHeaderView = {
+  ...FOLLOWED,
+  newerVersion: null,
+  summary: {
+    ...SUMMARY,
+    storeys: ['ERDGESCHOSS', 'OBERGESCHOSS', 'DACHGESCHOSS MIT TERRASSE'].map((name, index) => ({
+      globalId: `storey-${index}`, expressId: 25 + index, name, elevation: index * 3, elementCount: 300,
+    })),
+  },
+}
+const COPIED_FILE: FileItem = {
+  ...FIXTURE,
+  filename: 'Wohnhaus-Grungasse-14_V3 2.ifc',
+  versionState: 'published',
+  versionCount: 3,
+  modelCopy: { name: SHARED.name, at: FIRST_AT, by: 'Anna Berger', sharing: 'paused', switchedOff: PAUSED.switchedOff },
+}
+
+const scene = (): string | null => new URLSearchParams(window.location.search).get('scene')
 const newerIsThere = (): boolean => performance.now() > NEWER_COMES_AFTER_MS
-const listed = (): BimModelHeaderView => (followed() ? (newerIsThere() ? NEWER : FOLLOWED) : MODEL)
+const listed = (): BimModelHeaderView =>
+  scene() === 'paused' ? { ...IN_CAPITALS, filename: COPIED_FILE.filename } : scene() !== 'newer' ? MODEL : newerIsThere() ? NEWER : FOLLOWED
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __filePreviewModelShim?: boolean }
@@ -129,8 +155,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url.includes(`/api/projects/${PROJECT_ID}/bim/models`)) {
         return Response.json({ models: [listed()] })
       }
-      if (followed() && url.includes(`/api/projects/${PROJECT_ID}/cad`)) {
-        return Response.json([SHARED])
+      if (scene() && url.includes(`/api/projects/${PROJECT_ID}/cad`)) {
+        return Response.json([scene() === 'paused' ? PAUSED : SHARED])
       }
       if (url.includes(`/api/documents/${FIXTURE.id}/model`)) {
         return Response.json({ model: { ...MODEL, projectId: null } })
@@ -152,7 +178,9 @@ export default function FilePreviewModelDevPage(): JSX.Element {
   }
 
   const [officeShelf, setOfficeShelf] = useState(false)
+  const [file, setFile] = useState(FIXTURE)
   useEffect(() => {
+    if (scene() === 'paused') setFile(COPIED_FILE)
     setOfficeShelf(new URLSearchParams(window.location.search).get('shelf') === 'office_shelf')
   }, [])
 
@@ -160,7 +188,7 @@ export default function FilePreviewModelDevPage(): JSX.Element {
     <FilePreviewDialog file={FIXTURE} scope="officeShelf" canManage onClose={() => {}} />
   ) : (
     <FilePreviewDialog
-      file={FIXTURE}
+      file={file}
       projectId={PROJECT_ID}
       projectName="Wohnbau Nord — Linz"
       canManage

@@ -9,7 +9,7 @@ import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 
-type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'mailThread'>
+type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'modelCopy' | 'mailThread'>
 
 export function listedFileName(file: ListedFile): string {
   const name = documentDisplayName(file)

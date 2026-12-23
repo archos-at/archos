@@ -24,7 +24,6 @@ import { cn } from '@/lib/utils'
 
 import { measurementText } from '../lib/measure-overlay'
 import { elementName } from '../lib/model-menu'
-import { formatLevelElevation } from '../lib/stage-model'
 import type { BimModelTab } from '../lib/model-link'
 
 import { ModelAdvancedSheet } from './model-advanced-sheet'
@@ -101,11 +100,6 @@ function ModelStage({ model, narrow }: { model: ModelViewController; narrow: boo
             disabled={model.viewport.status.phase !== 'ready'}
             locale={model.locale}
             plan={model.mode === 'plan'}
-            cut={
-              model.cutAboveFloor === null
-                ? null
-                : model.t('viewer.section.aboveFloor', { value: formatLevelElevation(model.cutAboveFloor, model.locale) })
-            }
           />
         </div>
       )}
@@ -150,7 +144,7 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
           aria-label={t('view.mode')}
           data-testid="model-mode"
           className="ring-border shadow-sm ring-1"
-          value={mode}
+          value={model.model ? mode : ''}
           disabled={viewport.status.phase !== 'ready'}
           onValueChange={(next) => {
             if (next === 'plan' && mode !== 'plan') model.showPlan()
@@ -174,7 +168,7 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
   const { hoverStore, lookup, marks, measureLabels, models, model: shown, source, stageAnnouncement, viewport } = model
   const newest = viewport.measure.measurements.at(-1)
   const withShow = useMenuWithShow()
-  const rooms = useRoomStamps(model.modelId, modeOf(viewport.camera) === 'plan')
+  const rooms = useRoomStamps(model.modelId, model.mode === 'plan')
   return (
     <>
       <p className="sr-only" role="status" aria-live="polite">
@@ -200,6 +194,7 @@ function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: P
             source={source}
             viewport={viewport}
             bridge={marks.bridge}
+            isVeiled={model.isAwaitingPlan}
             canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms, planExport: plan.planExport }}
           />
         </div>

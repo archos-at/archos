@@ -115,6 +115,8 @@ export interface DocumentVersionBadgeSubject {
   versionCount?: number | null
   lifecycle?: 'active' | 'archived'
   authoredBy?: DocumentAuthor | null
+  /** Nobody released it: every version comes by itself. */
+  arrivesByItself?: boolean
 }
 
 export function showsVersionStateBadge(subject: DocumentVersionBadgeSubject): boolean {
@@ -128,6 +130,7 @@ export function documentBadgeState(
 ): DocumentBadgeState | null {
   if (!showsVersionStateBadge(subject)) return null
   if (subject.lifecycle === 'archived') return 'archived'
+  if (subject.arrivesByItself && subject.versionState === 'published') return null
   return subject.versionState ?? null
 }
 
