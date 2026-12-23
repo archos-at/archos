@@ -44,10 +44,6 @@ const REQUIRED = {
   Question: ['name', 'acceptedAnswer'],
   Answer: ['text'],
   BlogPosting: ['headline', 'datePublished', 'author', 'publisher', 'image', 'mainEntityOfPage'],
-  WebApplication: ['name', 'description', 'url', 'publisher'],
-  DefinedTermSet: ['url', 'hasDefinedTerm'],
-  DefinedTerm: ['@id', 'name', 'description'],
-  Dataset: ['name', 'description', 'url', 'creator', 'dateModified', 'distribution'],
   Person: ['name'],
   PostalAddress: ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'],
 }

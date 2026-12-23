@@ -72,14 +72,6 @@ repos:
         pass_filenames: false
         files: ^(packages/agent/src/agent/common/wire_(v2|v2_schema|model)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
-      - id: website-legal-data
-        priority: 10
-        name: the website's building classes and guideline editions are generated from the knowledge packs
-        entry: bash scripts/checkout.sh run python scripts/generate/website_legal_data.py
-        language: system
-        pass_filenames: false
-        files: ^(configs/knowledge-packs/|scripts/generate/website_legal_data\.py$|apps/website/src/data/(building-class|guideline-editions)\.json$)
-
       - id: vocabularies
         priority: 10
         name: the UI's shared vocabularies are generated from their Python sources

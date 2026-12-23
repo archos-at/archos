@@ -1,15 +1,15 @@
 const de = {
   description:
-    '{name} entwickelt den Workspace für Architekturbüros: Projektwissen, Pläne, Modelle und Baurecht an einem Ort, und Prüfungen, mit denen ein Büro der KI im Gebäudemodell vertrauen kann.',
+    '{name} entwickelt das Company Brain für Architekturbüros: einen Workspace, in dem eine KI mit Projekten, Plänen, Modellen und Entscheidungen arbeitet, und Prüfungen, mit denen ein Büro ihr vertrauen kann.',
   disambiguation: 'Softwareunternehmen aus Wien für Architektur- und Planungsbüros.',
-  topics: ['Architektur', 'Building Information Modeling', 'IFC', 'Baurecht in Österreich', 'OIB-Richtlinien', 'Künstliche Intelligenz'],
+  topics: ['Architektur', 'Künstliche Intelligenz', 'Wissensmanagement', 'Company Brain', 'Building Information Modeling', 'IFC'],
 };
 
 const en: typeof de = {
   description:
-    '{name} builds the workspace for architecture firms: project knowledge, drawings, models and building law in one place, and the checks that let an office trust AI in the building model.',
+    '{name} builds the company brain for architecture firms: a workspace in which an AI works with projects, plans, models and decisions, and the checks that let a firm trust it.',
   disambiguation: 'Software company from Vienna for architecture and planning firms.',
-  topics: ['Architecture', 'Building information modeling', 'IFC', 'Building law in Austria', 'OIB guidelines', 'Artificial intelligence'],
+  topics: ['Architecture', 'Artificial intelligence', 'Knowledge management', 'Company brain', 'Building information modeling', 'IFC'],
 };
 
 export default { de, en };

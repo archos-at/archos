@@ -1,9 +1,7 @@
 import type { APIRoute } from 'astro';
-import buildingClass from '../i18n/pages/building-class';
 import buildingLaw from '../i18n/pages/building-law';
 import buildingModel from '../i18n/pages/building-model';
 import firms from '../i18n/pages/firms';
-import guidelineEditions from '../i18n/pages/guideline-editions';
 import home from '../i18n/pages/home';
 import llms from '../i18n/pages/llms';
 import projectMail from '../i18n/pages/project-mail';
@@ -24,17 +22,12 @@ interface Entry {
 
 const PRODUCT_PAGES: Entry[] = [
   { path: ROUTES.home, copy: { de: home.de.meta, en: home.en.meta } },
-  { path: ROUTES.buildingModel, copy: buildingModel },
   { path: ROUTES.firms, copy: firms },
+  { path: ROUTES.buildingModel, copy: buildingModel },
   { path: ROUTES.buildingLaw, copy: buildingLaw },
   { path: ROUTES.revisions, copy: revisions },
   { path: ROUTES.security, copy: security },
   { path: ROUTES.projectMail, copy: projectMail },
-];
-
-const LAW_PAGES: Entry[] = [
-  { path: ROUTES.guidelineEditions, copy: guidelineEditions },
-  { path: ROUTES.buildingClass, copy: buildingClass },
 ];
 
 export const GET: APIRoute = async ({ site }) => {
@@ -58,10 +51,6 @@ export const GET: APIRoute = async ({ site }) => {
     `## ${c.product}`,
     ...pages(PRODUCT_PAGES, 'de'),
     '',
-    `## ${c.law}`,
-    ...pages(LAW_PAGES, 'de'),
-    `- [${c.data}](${new URL('/oib-richtlinien.json', base).href})`,
-    '',
     `## ${c.blog}`,
     ...(await posts('de')),
     '',
@@ -69,7 +58,7 @@ export const GET: APIRoute = async ({ site }) => {
     '',
     `${en.english}: ${en.summary}`,
     '',
-    ...pages([...PRODUCT_PAGES, ...LAW_PAGES], 'en'),
+    ...pages(PRODUCT_PAGES, 'en'),
     ...(await posts('en')),
     '',
   ].join('\n');

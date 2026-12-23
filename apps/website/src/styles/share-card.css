@@ -5,22 +5,3 @@
 .flow-stopped { stroke: var(--markup); stroke-width: 2; }
 .flow-gate { stroke-width: 3; }
 .flow-end { fill: var(--markup); }
-
-.land-zone { fill: var(--ink); }
-.land-GK1 { fill-opacity: 0.03; }
-.land-GK2 { fill-opacity: 0.07; }
-.land-GK3 { fill-opacity: 0.12; }
-.land-GK4 { fill-opacity: 0.18; }
-.land-GK5 { fill-opacity: 0.26; }
-.land-high_rise { fill-opacity: 0.36; }
-.land-current { fill: var(--markup-soft); fill-opacity: 1; }
-.land-name { fill: var(--ink); }
-.land-name-current, .land-measure { fill: var(--markup); }
-.land-house { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
-.land-floor, .land-ground { fill: none; stroke: var(--ink); stroke-width: 2; }
-.land-level { fill: none; stroke: var(--markup); stroke-width: 3; }
-
-.edition-area, .edition-solid { stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
-.edition-solid { fill: var(--ink); stroke: var(--surface); }
-.edition-paper { fill: var(--surface); }
-.edition-ink { fill: none; stroke: var(--ink); stroke-width: 0.8; }

@@ -14,6 +14,7 @@ export function navigation(locale: Locale) {
   return {
     mainNav: [
       link('home', ui.navPlatform),
+      link('firms', ui.navFirms),
       link('buildingModel', ui.navBuildingModel),
       link('security', ui.navSecurity),
       link('blog', ui.navBlog),
@@ -25,19 +26,12 @@ export function navigation(locale: Locale) {
         title: ui.footerProduct,
         links: [
           link('home', ui.navPlatform),
+          link('firms', ui.navFirms),
           link('buildingModel', ui.navBuildingModel),
           link('revisions', ui.navRevisions),
-          link('firms', ui.navFirms),
+          link('buildingLaw', ui.navBuildingLaw),
           link('security', ui.navSecurity),
           link('changelog', ui.changelog),
-        ],
-      },
-      {
-        title: ui.navBuildingLaw,
-        links: [
-          link('buildingLaw', ui.navBuildingLawSearch),
-          link('buildingClass', ui.navBuildingClass),
-          link('guidelineEditions', ui.navGuidelineEditions),
         ],
       },
       { title: ui.footerKnowledge, links: [link('blog', ui.navBlog)] },

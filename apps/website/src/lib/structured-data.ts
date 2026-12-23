@@ -65,61 +65,6 @@ export function softwareApplication(site: URL, locale: Locale, description: stri
   };
 }
 
-interface PageNode {
-  name: string;
-  description: string;
-  path: string;
-}
-
-export function webApplication(site: URL, locale: Locale, page: PageNode): GraphNode {
-  const url = new URL(page.path, site).href;
-  return {
-    '@type': 'WebApplication',
-    '@id': `${url}#tool`,
-    name: page.name,
-    description: page.description,
-    url,
-    applicationCategory: 'DesignApplication',
-    operatingSystem: 'Web',
-    browserRequirements: 'JavaScript',
-    isAccessibleForFree: true,
-    inLanguage: locale,
-    publisher: { '@id': organizationId(site) },
-  };
-}
-
-export function definedTerms(site: URL, locale: Locale, path: string, terms: { id: string; name: string; description: string }[]): GraphNode {
-  const url = new URL(path, site).href;
-  return {
-    '@type': 'DefinedTermSet',
-    '@id': `${url}#begriffe`,
-    url,
-    inLanguage: locale,
-    hasDefinedTerm: terms.map(({ id, name, description }) => ({ '@type': 'DefinedTerm', '@id': `${url}#${id}`, name, description })),
-  };
-}
-
-export function dataset(site: URL, locale: Locale, page: PageNode & { modified: string; place: string; downloadPath: string }): GraphNode {
-  const url = new URL(page.path, site).href;
-  return {
-    '@type': 'Dataset',
-    '@id': `${url}#daten`,
-    name: page.name,
-    description: page.description,
-    url,
-    dateModified: page.modified,
-    spatialCoverage: { '@type': 'Place', name: page.place },
-    inLanguage: locale,
-    isAccessibleForFree: true,
-    creator: { '@id': organizationId(site) },
-    distribution: {
-      '@type': 'DataDownload',
-      encodingFormat: 'application/json',
-      contentUrl: new URL(page.downloadPath, site).href,
-    },
-  };
-}
-
 export interface Crumb {
   name: string;
   path: string;

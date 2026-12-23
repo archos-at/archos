@@ -10,8 +10,6 @@ export const ROUTES = {
   buildingLaw: { de: '/baurecht/', en: '/en/building-law/' },
   revisions: { de: '/planstaende-vergleichen/', en: '/en/comparing-plan-revisions/' },
   buildingModel: { de: '/ki-im-bim-modell/', en: '/en/ai-in-the-bim-model/' },
-  buildingClass: { de: '/gebaeudeklasse/', en: '/en/building-class/' },
-  guidelineEditions: { de: '/oib-richtlinien/', en: '/en/oib-guidelines/' },
   security: { de: '/datensicherheit/', en: '/en/security/' },
   projectMail: { de: '/e-mail-eingang/', en: '/en/project-mail/' },
   blog: { de: '/blog/', en: '/en/blog/' },

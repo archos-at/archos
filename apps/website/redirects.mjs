@@ -27,13 +27,8 @@
 /** Pages of this site that old addresses land on, per locale. */
 const FIRMS = { de: '/ki-fuer-architekturbueros/', en: '/en/ai-for-architecture-firms/' }
 const BUILDING_LAW = { de: '/baurecht/', en: '/en/building-law/' }
-const BUILDING_CLASS = { de: '/gebaeudeklasse/', en: '/en/building-class/' }
-const GUIDELINE_EDITIONS = { de: '/oib-richtlinien/', en: '/en/oib-guidelines/' }
 const HOME = { de: '/', en: '/en/' }
 const CHANGELOG = { de: '/changelog/', en: '/en/changelog/' }
-
-const partOf = (page, id) => ({ de: `${page.de}#${id}`, en: `${page.en}#${id}` })
-
 /** Fate: nothing relevant here any more. */
 const GONE = 'gone'
 
@@ -75,8 +70,8 @@ const SECTIONS = [
     en: 'use-cases',
     hub: HOME,
     slugs: {
-      gebaeudeklasse: BUILDING_CLASS,
-      brandschutz: partOf(BUILDING_CLASS, 'brandschutz'),
+      gebaeudeklasse: BUILDING_LAW,
+      brandschutz: BUILDING_LAW,
       einreichcheck: BUILDING_LAW,
       bestand: BUILDING_LAW,
       bebauung: BUILDING_LAW,
@@ -103,7 +98,7 @@ const SECTIONS = [
     hub: null,
     slugs: Object.fromEntries(
       ['wien', 'niederoesterreich', 'oberoesterreich', 'steiermark', 'kaernten', 'salzburg', 'tirol', 'vorarlberg', 'burgenland'].map(
-        (slug) => [slug, partOf(GUIDELINE_EDITIONS, slug)],
+        (slug) => [slug, BUILDING_LAW],
       ),
     ),
   },
@@ -111,18 +106,20 @@ const SECTIONS = [
     de: 'glossar',
     en: 'glossary',
     hub: BUILDING_LAW,
-    slugs: {
-      gebaeudeklasse: BUILDING_CLASS,
-      fluchtniveau: partOf(BUILDING_CLASS, 'fluchtniveau'),
-      'oberirdisches-geschoss': partOf(BUILDING_CLASS, 'oberirdisches-geschoss'),
-      reihenhaus: partOf(BUILDING_CLASS, 'reihenhaus'),
-      'oib-richtlinien': GUIDELINE_EDITIONS,
-      ris: BUILDING_LAW,
-      bebauungsplan: BUILDING_LAW,
-      einreichplan: BUILDING_LAW,
-      aufenthaltsraum: BUILDING_LAW,
-      brandabschnitt: BUILDING_LAW,
-    },
+    slugs: Object.fromEntries(
+      [
+        'gebaeudeklasse',
+        'fluchtniveau',
+        'oberirdisches-geschoss',
+        'oib-richtlinien',
+        'ris',
+        'bebauungsplan',
+        'einreichplan',
+        'aufenthaltsraum',
+        'brandabschnitt',
+        'reihenhaus',
+      ].map((slug) => [slug, BUILDING_LAW]),
+    ),
   },
 ]
 
