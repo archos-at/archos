@@ -48,7 +48,7 @@ export function useComposerMentions({
   const mentionFragmentOpenRef = useRef(false)
 
   const syncMentionQuery = useCallback((value: string, caret: number | null) => {
-    const range = caret === null ? null : findMentionQuery(value, caret)
+    const range = !canMention || caret === null ? null : findMentionQuery(value, caret)
     setMentionQuery(range)
     if (range) {
       if (!mentionFragmentOpenRef.current) {
@@ -61,7 +61,7 @@ export function useComposerMentions({
     }
     mentionFragmentOpenRef.current = false
     setMentionDismissed(false)
-  }, [])
+  }, [canMention])
 
   const mentionPickerOpen =
     canMention &&

@@ -26,7 +26,7 @@ export function useComposerQuestions({ questions, message, dropWaiting, sendRepl
       onPick: (option: string) => take(() => questions.pick(option)),
       onGoTo: (index: number) => take(() => questions.goTo(index)),
       onSkip: () => take(questions.skip),
-      onSkipRest: () => take(questions.skipRest),
+      onSkipRest: questions.total > 1 ? () => take(questions.skipRest) : undefined,
     },
   }
 }

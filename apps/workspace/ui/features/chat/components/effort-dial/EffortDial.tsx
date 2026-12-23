@@ -202,8 +202,8 @@ export const EffortDial: FC<EffortDialProps> = ({
           className={cn(
             'text-muted-foreground h-8 gap-1 rounded-control px-2.5 text-xs font-medium',
             isMaximum && 'text-warning hover:text-warning',
-            hidden && 'invisible',
-            className
+            className,
+            hidden && 'hidden'
           )}
           disabled={disabled}
           aria-hidden={hidden || undefined}
