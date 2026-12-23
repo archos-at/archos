@@ -1797,7 +1797,7 @@ body {
    ============================================================================= */
 @container answer-table (max-width: 30rem) {
   table:not([data-stack]) {
-    --hold-columns-from: first-row;
+    --column-widths: by-content;
   }
   :has(> * > table:not([data-stack])) {
     --scroll-fade-start: 0px;
@@ -1932,13 +1932,17 @@ body {
   }
 }
 
-/* The palette beside a drawing: a hand's width, where every column counts. */
+/* The palette beside a drawing: a hand's width, where every column counts. One
+   that still does not fit becomes a list, so none is cut off (`useIsCut`). */
 @container answer-table (max-width: 18rem) {
+  table {
+    --when-cut: list;
+  }
   table[data-stack] {
     --label: 4.25rem;
   }
   table:not([data-stack]) > * > tr > * {
-    padding: 0.4375rem 0.3125rem;
+    padding: 0.4375rem 0.25rem;
     font-size: 0.75rem;
     line-height: 1.0625rem;
   }

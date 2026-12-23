@@ -1,8 +1,13 @@
 import { fireEvent, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { fakeCadClient, PROJECT_ID, sceneNamed, type SceneName } from '@/app/dev/_fixtures/cad'
+import { useSceneHost } from '@/app/dev/_fixtures/cad-host'
 import { useChatStore } from '@/features/chat/store'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
 import { render, screen } from '@/test-utils'
-import { CadClientProvider, type CadClient } from '@/features/cad'
+import { CadClientProvider, OpenModelProvider, type CadClient } from '@/features/cad'
 import { ColoursInProgram, ModelStart, ModelStarters } from './ModelStarters'
 
 const send = vi.fn()
@@ -53,4 +58,30 @@ test('ends the colours an earlier chat left over the drawing', async () => {
   await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
   expect(show.mock.calls[0][0]).toBe('p1')
   expect(show.mock.calls[0][1]).toMatchObject({ mode: 'clear', projectKey: 'key' })
+})
+
+function Inside({ scene, children }: { scene: SceneName; children: ReactNode }) {
+  const isPlaced = useSceneHost(sceneNamed(scene))
+  return (
+    <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+      <CadClientProvider value={fakeCadClient(sceneNamed(scene))}>
+        {isPlaced && <OpenModelProvider projectId={PROJECT_ID}>{children}</OpenModelProvider>}
+      </CadClientProvider>
+    </AppConfigProvider>
+  )
+}
+
+test('inside the program the tiles have their place while the model is looked for, and stand in it once it is there', async () => {
+  const start = <ModelStart projectId={PROJECT_ID}>the project itself</ModelStart>
+  const { unmount } = render(<Inside scene="connecting">{start}</Inside>)
+  const place = await screen.findByTestId('model-start-place')
+  expect(place.className).toContain('invisible')
+  expect(place.querySelectorAll('button')).toHaveLength(3)
+  expect(screen.getByText('Looking for your model').className).toContain('visible')
+  expect(screen.queryByText('the project itself')).toBeNull()
+  unmount()
+
+  render(<Inside scene="linked">{start}</Inside>)
+  await waitFor(() => expect(screen.getByTestId('model-start-place').className).not.toContain('invisible'))
+  expect(screen.queryByText('Looking for your model')).toBeNull()
 })

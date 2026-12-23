@@ -7,6 +7,7 @@ READ_ROUTE = "cad-read"
 SHOW_ROUTE = "cad-show"
 SELECTION = "selected"
 CLEARED = "clear"
+COMMANDS = "commands"
 
 _COUNTED = {READ_ROUTE: ("total",), SHOW_ROUTE: ("marked", "shown")}
 
@@ -21,6 +22,8 @@ def row_words(route: str, given: Mapping[str, Any]) -> dict[str, str]:
         return {}
     if asked.get("view") == "properties":
         return {"title": str(asked.get("search") or "")}
+    if asked.get("view") in ("commands", "command"):
+        return {"query": COMMANDS}
     if asked.get("view") != "elements":
         return {}
     types = asked.get("types")

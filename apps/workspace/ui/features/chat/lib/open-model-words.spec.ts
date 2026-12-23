@@ -23,6 +23,7 @@ describe('a step in the open model', () => {
     expect(openModelWords(t, call({ query: 'Wall, Door' }), 'doing')).toBe('Liest in Archicad: Wände, Türen')
     expect(openModelWords(t, call({ query: 'selected' }), 'doing')).toBe('Liest Ihre Auswahl in Archicad')
     expect(openModelWords(t, call({ title: 'Brandschutz' }), 'doing')).toBe('Sucht im Modell die Eigenschaft „Brandschutz“')
+    expect(openModelWords(t, call({ query: 'commands' }), 'doing')).toBe('Sucht den Befehl in Archicad')
     expect(openModelWords(t, call({ query: 'SomethingNew' }), 'doing')).toBeNull()
     expect(openModelWords(t, call({ target: 'project-list', query: 'Wall' }), 'doing')).toBeNull()
   })
