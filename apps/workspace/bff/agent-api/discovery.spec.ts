@@ -211,8 +211,8 @@ describe('describe-operation', () => {
       annotations: { readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         type: 'object',
-        required: ['id', 'userId', 'role'],
-        properties: { id: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
+        required: ['projectId', 'userId', 'role'],
+        properties: { projectId: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
         additionalProperties: false,
       },
     })

@@ -55,7 +55,7 @@ async def _project_base_get() -> str:
     if not project_id:
         return "This run names no project; project-base-get needs one."
     return _rendered(
-        await read_operation(*merged_call(INTAKE_LOOKUPS["project_base_get"], {"id": project_id})),
+        await read_operation(*merged_call(INTAKE_LOOKUPS["project_base_get"], {"projectId": project_id})),
         "project-base-get",
     )
 
@@ -64,7 +64,7 @@ async def _classification_evaluate(planned: dict[str, Any] | None = None) -> str
     project_id = _project_id()
     if not project_id:
         return "This run names no project; classification-evaluate needs one."
-    asked = {"id": project_id, **({"planned": planned} if planned else {})}
+    asked = {"projectId": project_id, **({"planned": planned} if planned else {})}
     return _rendered(
         await read_operation(*merged_call(INTAKE_LOOKUPS["classification_evaluate"], asked)), "classification-evaluate"
     )

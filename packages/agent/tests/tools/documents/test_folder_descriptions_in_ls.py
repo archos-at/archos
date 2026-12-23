@@ -49,7 +49,7 @@ async def test_ls_shows_what_the_office_wrote_each_folder_is_for(asked):
     assert "What the office wrote it is for: „Nur freigegebene Fassungen für die Behörde.“" in line
     fotos = next(line for line in listed.splitlines() if line.startswith("Fotos/"))
     assert "office wrote" not in fotos
-    assert asked == [("folder-list", {"view": "folders", "id": "project-1"})]
+    assert asked == [("folder-list", {"view": "folders", "projectId": "project-1"})]
 
 
 async def test_a_refused_folder_list_lists_without_descriptions(monkeypatch):

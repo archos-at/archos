@@ -3,6 +3,7 @@ import 'server-only'
 import { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
 import { IDEMPOTENCY_KEY_SCHEMA } from './door-idempotency'
+import { flatNamesOf } from './flat-input'
 import { flatSchema } from './flat-schema'
 import { IF_MATCH_MAX_LENGTH } from './input-faults'
 import {
@@ -160,13 +161,13 @@ export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaN
 }
 
 export function flatInputSchemaOf(op: AgentOperation): JsonSchemaNode {
-  return cachedSchema(`flat ${op.name}`, () => flatSchema(inputSchemaOf(op), op.flatNames))
+  return cachedSchema(`flat ${op.name}`, () => flatSchema(inputSchemaOf(op), flatNamesOf(op)))
 }
 
 export function flatVariantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
   const routes = op.variants[value] as VariantRoutes
-  const { flatNames } = isShelfRoutes(routes) ? routes.project : routes
-  return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), flatNames))
+  const names = flatNamesOf(isShelfRoutes(routes) ? routes.project : routes)
+  return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), names))
 }
 
 export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {

@@ -75,7 +75,7 @@ export const organizationSettingsGet = mergeOperations({
     'display name, default language and settings bag; `instructions` the standing instruction block every answer ' +
     'follows; `model-config` the agent groups and the active model configuration, `model-config-versions` its ' +
     'history, `models` the models one agent group may use (`group` from `model-config`); `upload-screening` the office’s ' +
-    'policy that screens file names before an upload, `project-upload-screening` what one project (`id`) adds ' +
+    'policy that screens file names before an upload, `project-upload-screening` what one project (`projectId`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
     'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `model-sharing` whether open CAD models send their state to their project; `widget-token` a ' +
     'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
@@ -165,7 +165,7 @@ export const designSystemChange = mergeOperations({
     '`file-put` stores a font, logo or template at `path` (`contentBase64`, up to 16 MiB a file), used once a ' +
     'slot names it; `file-delete` removes a file no slot names; `delete` deletes the system, a project’s falling ' +
     'back to the office’s and the office’s to the brand default. `use-for-project` copies `designSystemId` as a ' +
-    'project’s own (`id`, a project id), or `null` gives it the office’s again. A save answers ' +
+    'project’s own (`projectId`), or `null` gives it the office’s again. A save answers ' +
     '`designSystem` with its `revision`; a refused system is a 422 with `details.problems` and nothing is saved, so ' +
     'check first with design-system-get `view: check`.',
   discriminator: 'act',

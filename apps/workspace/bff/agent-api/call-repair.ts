@@ -6,7 +6,7 @@ import { type Fault, IF_MATCH_FIELD, faultsOf } from './input-faults'
 import { type Field, type Fields, isObject } from './input-fields'
 import { type Repaired, repairOnce } from './input-repair'
 import { foldedName, nearName, wordsOf } from './near-name'
-import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, isDestructiveVariant, isMerged } from './operation'
+import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, annotationsOf, isDestructiveVariant, isMerged } from './operation'
 import { SHELF_WORD, isShelfValue } from './shelf-word'
 import { type CallRefusal, type ShownValue, routeCall } from './variants'
 
@@ -85,12 +85,14 @@ function nearValue(op: MergedOperation, given: string, values: readonly string[]
 }
 
 function valueFromFields(op: MergedOperation, given: Flat, values: readonly string[]): Flat | null {
+  const { [op.discriminator]: _value, ...fields } = given
+  const named = Object.keys(fields).length
   const fitting = values.filter((value) => {
     if (destroys(op, value)) return false
-    const result = judged(op, { ...given, [op.discriminator]: value })
-    return 'faults' in result && result.faults.length === 0 && Object.keys(given).length > 1
+    const result = judged(op, { ...fields, [op.discriminator]: value })
+    return 'faults' in result && result.faults.length === 0 && named >= (annotationsOf(result.route).readOnlyHint ? 1 : 2)
   })
-  return fitting.length === 1 ? { [op.discriminator]: fitting[0], ...given } : null
+  return fitting.length === 1 ? { [op.discriminator]: fitting[0], ...fields } : null
 }
 
 function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Flat | null {
@@ -106,6 +108,13 @@ function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Fla
     return near === undefined ? [] : [{ [op.discriminator]: near, ...rest }]
   })
   return elsewhere.length === 1 ? (elsewhere[0] as Flat) : elsewhere.length > 1 ? null : valueFromFields(op, given, values)
+}
+
+function withFittingValue(op: DoorOperation, given: Flat, shows: ShownValue): Flat {
+  if (!isMerged(op) || (given[op.discriminator] ?? op.defaultValue) !== op.defaultValue) return given
+  const result = judged(op, given, shows)
+  if (!('faults' in result) || result.faults.length === 0) return given
+  return valueFromFields(op, given, Object.keys(op.variants).filter(shows)) ?? given
 }
 
 const SHELF_NAMES: ReadonlySet<string> = new Set(['shelf', 'projectid', 'project', 'scope', 'shelfid'])
@@ -140,7 +149,7 @@ function laidOut({ route, place, input }: Placed): Flat | null {
 }
 
 export function corrected(op: DoorOperation, given: Flat, shows: ShownValue = EVERY): Correction {
-  let current = given
+  let current = withFittingValue(op, given, shows)
   let advice: ReadonlyMap<string, string> | null = null
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const result = judged(op, current, shows)
