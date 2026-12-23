@@ -302,11 +302,13 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
     it('leaves out what the person took out, in one click, and says which', async () => {
       await open()
-      const { view, proposal } = await ask(fire([W1, W2, W3]))
+      const { view, proposal } = await ask(fire([W1, W2, W3], 'EI 90', { title: '{count} Wände auf EI 90' }))
+      expect(view.title).toBe('3 Wände auf EI 90')
       expect(await click(proposal.id, [W2.toUpperCase()])).toMatchObject({ status: 'applied' })
       expect([fireOf(W1), fireOf(W2), fireOf(W3)]).toEqual(['EI 90', 'EI 60', 'EI 90'])
-      expect(program.writes).toHaveLength(1)
+      expect(program.writes.map(({ title }) => title)).toEqual(['2 Wände auf EI 90'])
       const after = await look(view.id)
+      expect(after).toMatchObject({ title: '2 Wände auf EI 90', outcome: { undoName: '2 Wände auf EI 90' } })
       expect(after.leftOutByPerson).toEqual([W2])
       expect(after.changes.map((row) => row.guid)).toEqual([W1, W3])
       expect((await facts())[0]).toContain('left out by the person and NOT changed: W-2')

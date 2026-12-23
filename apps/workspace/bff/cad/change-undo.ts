@@ -1,4 +1,5 @@
 import { elementOf, guidKey, guidOf, guidSet, withoutElements } from './change-selection'
+import { titleOf, type TitledChange } from './change-title'
 import type { CadTrail } from './take-back-wire'
 import { cadSettableSchema, type CadChangeInput, type CadChangeOutcome, type CadChangeRow, type CadConflict } from './wire'
 
@@ -161,7 +162,7 @@ export interface Inverse {
 
 const written = (value: unknown): unknown => (Array.isArray(value) ? value.map(String) : value)
 
-export const revertTitle = ({ title }: Pick<AppliedChange, 'title'>): string => `↩ ${title}`.slice(0, UNDO_TITLE_LENGTH)
+export const revertTitle = (change: TitledChange): string => `↩ ${titleOf(change)}`.slice(0, UNDO_TITLE_LENGTH)
 
 export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
   const rows = change.changes.filter((row) => !row.kept)

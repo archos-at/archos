@@ -8,7 +8,7 @@ import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import { CadClientProvider } from '../hooks/client-context'
-import { useChangeSelection } from '../hooks/use-change-selection'
+import { useChangeSelection, useTakenOutStore } from '../hooks/use-change-selection'
 import { useShownStore } from '../hooks/shown-element'
 import type { ChangeOnCard } from '../lib/change-decision'
 import { HTTP_CAD_CLIENT, type CadClient } from '../lib/client'
@@ -120,6 +120,13 @@ describe('a change', () => {
       '2 ×bisherEI 60',
     ])
     expect(screen.queryByTestId('cad-change-table')).toBeNull()
+  })
+
+  it('counts in its details the elements that stay in, of all of them, once some are left out', () => {
+    useTakenOutStore.setState({ byChange: { partly: ['guid-1'] } })
+    draw(<ChosenWithDetails change={change({ id: 'partly' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    expect(screen.getByTestId('cad-change-groups').textContent).toContain('Feuerwiderstand2 von 3 Wänden')
   })
 
   it('sets the number large where the sentence begins with it, and adds none of its own', () => {

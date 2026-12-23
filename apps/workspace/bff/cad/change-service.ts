@@ -19,7 +19,8 @@ import {
   settleUnsent,
   standsAsRevert,
 } from './change-repository'
-import { conflictsOf, differenceOf, elementsIn, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
+import { conflictsOf, differenceOf, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
+import { countedIn, rowsWritten, titleOf } from './change-title'
 import { editedSince, elementsToRemember, inverseOf, isOnUndoList, revertTitle, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
 import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
@@ -60,7 +61,6 @@ const LEAST_WAIT_MS = 10_000
 const EXPLAIN_MS = 20_000
 const ELEMENTS_PER_READ = 200
 const MOST_ELEMENTS_REMEMBERED = 1_000
-const COUNT = '{count}'
 
 const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Math.min(most, Math.max(LEAST_WAIT_MS, endsAt - Date.now()))
 
@@ -131,7 +131,7 @@ export async function previewChange(
   const properties = await writtenOut(given, readRows)
   const planned = { title, properties, steps }
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
-  const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
+  const input = { ...planned, title: withWholeNames(title, changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
   if (same && cautions.every((caution) => same.cautions.includes(caution))) return changeView(same)
@@ -146,7 +146,7 @@ export async function previewChange(
     rehearsed,
     unrehearsed,
     takeBack,
-    stays,
+    stays: stays.map((one) => countedIn(one, changes)),
     outdatedZones,
     undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
@@ -205,7 +205,7 @@ async function write(owner: CadOwner, model: LiveModel, change: CadChange, { inp
   }
   const call = await place(owner, model, {
     kind: 'apply',
-    input: { ...input, basis },
+    input: { ...input, title: countedIn(input.title, rowsWritten({ changes: change.changes, leftOutRows })), basis },
     purpose: { use: 'change', changeId: change.id, projectId: change.projectId, ...(revertOf ? { revertOf } : {}) },
     leftOutRows,
     timeoutMs: APPLY_MS,
@@ -438,6 +438,6 @@ export async function withdrawChange(session: AuthorizedSession, projectId: stri
     await tellChange(owner, { id: changeId, projectId })
   }
   const change = await changeOf(owner, projectId, changeId)
-  if (WRITTEN.includes(change.status)) throw alreadyDecided(change.title)
+  if (WRITTEN.includes(change.status)) throw alreadyDecided(titleOf(change))
   return viewOf(owner, change)
 }

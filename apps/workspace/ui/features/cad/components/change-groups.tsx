@@ -12,7 +12,7 @@ import { useShowElement, useShownStore } from '../hooks/shown-element'
 import { usePointAt } from '../hooks/pointed-elements'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
-import { tickedOf } from '../lib/change-decision'
+import { keptRows, tickedOf } from '../lib/change-decision'
 import {
   commonest,
   EACH_AT_FIRST,
@@ -61,7 +61,7 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { action, field, rows } = group
-  const count = words.count(typeOfGroup(group), rows.length)
+  const count = keptOfAll(group, words, shared.selection)
   if (action === 'delete' || action === 'create') {
     const removes = action === 'delete'
     const Icon = removes ? Trash2 : Plus
@@ -127,6 +127,12 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
       </ul>
     </section>
   )
+}
+
+function keptOfAll(group: ChangeGroup, words: ElementWords, selection?: ChangeSelection): string {
+  const all = group.rows.length
+  const kept = selection ? keptRows(group.rows, selection.without).length : all
+  return kept < all ? words.part(typeOfGroup(group), kept, all) : words.count(typeOfGroup(group), all)
 }
 
 function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; count: string }): JSX.Element {

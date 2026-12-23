@@ -10,6 +10,7 @@ import { mergeUserPreferences } from '@/lib/user-preferences/service'
 import { ask, personOf } from './ask'
 import { changeFact } from './change-facts'
 import { findLatestCheck, latestReverts, listConversationChanges, listRecentChanges } from './change-repository'
+import { titleOf } from './change-title'
 import { endDevice } from './device-ending'
 import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import type { CadCode } from './link-wire'
@@ -129,7 +130,7 @@ export async function changesForTurn(session: AuthorizedSession, conversationId:
   const reverts = await latestReverts(owner, changes.map((change) => change.id))
   return changes.map((change) => {
     const revert = reverts.get(change.id)
-    return { changeId: change.id, fact: changeFact({ ...change, status: stateOf(change), stays: staysOf(change, revert) }, revert) }
+    return { changeId: change.id, fact: changeFact({ ...change, title: titleOf(change), status: stateOf(change), stays: staysOf(change, revert) }, revert) }
   })
 }
 
