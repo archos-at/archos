@@ -68,6 +68,7 @@ interface FileBrowserPaneProps {
   isLoading: boolean
   filterEmptyNotice?: { title: string; description: string; onClear: () => void } | null
   onDropDocumentInFolder?: DropDocuments
+  mayMoveFile?: (file: FileItem) => boolean
   onDropFolderInFolder?: (draggedFolderId: string, parentId: string | null) => void
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
@@ -115,6 +116,7 @@ export function FileBrowserPane({
   showAssignment = false,
   filterEmptyNotice,
   onDropDocumentInFolder,
+  mayMoveFile,
   onDropFolderInFolder,
   onDropFilesInFolder,
   onFileAim,
@@ -164,10 +166,13 @@ export function FileBrowserPane({
 
   const currentFolderId = folderNav?.currentFolderId ?? null
   const writableHere = mayWriteAt(folderNav, currentFolderId)
-  const liftable = Boolean(onDropDocumentInFolder) && writableHere && !searching && !semantic.active
-  const liftableHit = useCallback(
-    (file: FileItem) => Boolean(onDropDocumentInFolder) && !semantic.active && mayWriteAt(folderNav, file.folderId ?? null),
-    [onDropDocumentInFolder, semantic.active, folderNav]
+  const liftable = useCallback(
+    (file: FileItem) =>
+      Boolean(onDropDocumentInFolder) &&
+      !semantic.active &&
+      (searching ? mayWriteAt(folderNav, file.folderId ?? null) : writableHere) &&
+      (mayMoveFile?.(file) ?? true),
+    [onDropDocumentInFolder, semantic.active, searching, writableHere, folderNav, mayMoveFile]
   )
   const [createFolderIn, setCreateFolderIn] = useState<string | null | undefined>(undefined)
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
@@ -238,7 +243,7 @@ export function FileBrowserPane({
       showAssignment={showAssignment}
       renderActions={renderActions}
       wrapFile={wrapFile}
-      draggable={searching ? liftableHit(file) : liftable}
+      draggable={liftable(file)}
       selecting={picking && !extra.match}
       checked={selection?.selectedKeys.has(documentKey(file.id)) === true}
       onToggle={toggleSelected}
@@ -487,7 +492,7 @@ export function FileBrowserPane({
           onSuggestion={search.setQuery}
           pending={Boolean(paging?.hasMore || paging?.loading)}
           footer={pagingFooter}
-          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, rowSort, isSorting, onSortChange, selection, place, draggable: liftableHit }}
+          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, rowSort, isSorting, onSortChange, selection, place, draggable: liftable }}
           fileCard={fileCard}
           folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
           whereOf={(folderId) => place?.of(folderId)}

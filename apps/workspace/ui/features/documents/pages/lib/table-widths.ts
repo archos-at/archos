@@ -13,7 +13,6 @@ const COLUMN_REM = 6
 const READABLE_REM = 6
 const ROOMY_REM = 9
 const PAGE_REM = 40
-const WIDTHS_ROW = /^[\s>]*\|((?: :?-+:? \|)+)\s*$/
 
 const sum = (values: ColumnWidths): number => values.reduce((total, value) => total + value, 0)
 
@@ -31,13 +30,6 @@ export function sharesOf(measured: readonly (number | null | undefined)[]): Colu
     shares[next] = (shares[next] ?? 0) + step
   }
   return shares
-}
-
-export function widthsWritten(table: string): ColumnWidths | null {
-  const marks = WIDTHS_ROW.exec(table.split('\n', 2)[1] ?? '')?.[1]
-  if (!marks) return null
-  const lengths = marks.split('|').slice(0, -1).map((mark) => mark.trim().length)
-  return lengths.length > 1 && lengths.every((length) => length >= NARROWEST) && sum(lengths) === WHOLE ? lengths : null
 }
 
 export function movedBorder(widths: ColumnWidths, column: number, by: number, narrowest: number): ColumnWidths {

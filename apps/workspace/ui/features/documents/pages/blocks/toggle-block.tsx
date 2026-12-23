@@ -7,7 +7,14 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
+import { toggleLevel, type ToggleLevel } from '../lib/page-elements'
 import { isPassageShownIn } from '../lib/page-passages'
+
+const AS_HEADING: Readonly<Record<ToggleLevel, string>> = {
+  1: 'mt-8 [&>div>*:first-child]:text-2xl',
+  2: 'mt-7 [&>div>*:first-child]:text-xl',
+  3: 'mt-5 [&>div>*:first-child]:text-base',
+}
 
 export function ToggleBlock({ node, editor, getPos }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)
@@ -27,14 +34,15 @@ export function ToggleBlock({ node, editor, getPos }: ReactNodeViewProps): JSX.E
     if (holdsShown) setOpen(true)
   }, [holdsShown])
   const shown = open || writingInside
+  const level = toggleLevel(node.attrs.level)
   return (
-    <NodeViewWrapper className="my-1 flex gap-1" data-testid="page-toggle" data-open={shown}>
+    <NodeViewWrapper className={cn('my-1 flex scroll-mt-16 gap-1', level && AS_HEADING[level])} data-testid="page-toggle" data-open={shown} data-level={level ?? undefined}>
       <Button
         type="button"
         variant="ghost"
         size="icon"
         contentEditable={false}
-        className="text-muted-foreground hover:text-foreground mt-0.5 -ml-1 size-6 select-none pointer-coarse:size-11"
+        className="text-muted-foreground hover:text-foreground mt-0.5 -ml-1 size-6 select-none pointer-coarse:-mt-2 pointer-coarse:size-11"
         aria-expanded={shown}
         aria-label={t(shown ? 'toggle.close' : 'toggle.open')}
         data-attr="page-toggle"

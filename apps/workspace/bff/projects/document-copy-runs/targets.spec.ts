@@ -35,14 +35,14 @@ describe('listCopyTargets', () => {
     vi.mocked(projectsHolding).mockImplementation(async (_session, projects) => projects.filter((entry) => entry.id === 'p1'))
   })
 
-  it('lists the organization’s projects the reader may write, the office shelf only with its permission, and their own shelf', async () => {
+  it('lists the projects the reader may write, the office shelf for pages alone without its permission, and their own shelf', async () => {
     const plain = await listCopyTargets(session([]))
     expect(listProjectsInOrg).toHaveBeenCalledWith('org_1', { order: 'newest' })
     expect(projectsHolding).toHaveBeenCalledWith(expect.anything(), expect.any(Array), ['project:documents:write', 'project:edit'])
-    expect(plain.targets).toEqual([{ scope: 'project', projectId: 'p1', name: 'Schule' }, { scope: 'personal' }])
+    expect(plain.targets).toEqual([{ scope: 'project', projectId: 'p1', name: 'Schule' }, { scope: 'office_shelf', takes: 'pages' }, { scope: 'personal' }])
 
     const manager = await listCopyTargets(session(['org:office_shelf:manage']))
-    expect(manager.targets).toContainEqual({ scope: 'office_shelf' })
+    expect(manager.targets).toContainEqual({ scope: 'office_shelf', takes: 'everything' })
   })
 
   it('leaves out the own shelf where the door does not reach it', async () => {

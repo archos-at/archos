@@ -10,7 +10,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
-import type { FileShelf } from '../lib/file-shelf'
+import { mayChangeFile, mayWritePages, type FileShelf } from '../lib/file-shelf'
 import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode, type SearchSurface } from '@/features/search'
 import { activeFilterCount } from '../lib/file-filters'
 import { usePhoneLayout } from '../hooks/use-phone-layout'
@@ -70,6 +70,7 @@ import { RevisionSeriesNotice } from './revision-series-notice'
 import { UploadTray } from './upload-tray'
 import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
+import { NewPageButton } from './new-page-button'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
 import { FolderTreeColumn } from './folder-tree-column'
@@ -183,7 +184,8 @@ function ShelfListing({
     selectFile,
   } = useFileWorkspacePreview({ shelf, state })
   const { newPage: newPageInFolders, openPage } = useFileWorkspaceNewPage({ shelf, state, open: channel.open })
-  const newPage = canManage && writableHere ? newPageInFolders : undefined
+  const addsPages = mayWritePages(shelf)
+  const newPage = addsPages && writableHere ? newPageInFolders : undefined
   useOfferNewPageInFiles(newPage ?? null)
   useCompletionToast(paneFiles, shelf)
   const errorToasts = useDocumentsStore((s) => s.errorToasts)
@@ -231,7 +233,7 @@ function ShelfListing({
   useEffect(() => {
     exitSelection()
   }, [selectedFolderId, searchingNow, sliceOpen, exitSelection])
-  const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, canManage })
+  const picking = useSearchPicking({ state, changes, searchFiles: filteredFiles, levelFiles, selection, shelf })
   const { pickable, mayChange } = picking
   const levelRevision = useMemo(() => levelFiles.map((file) => `${file.id}:${file.status ?? ''}`).join('|'), [levelFiles])
   const reloadLevel = useCallback(() => void reloadAll(), [reloadAll])
@@ -305,7 +307,10 @@ function ShelfListing({
 
   const inSheet = shelf.source === 'office'
   const uploadFab =
-    phone && !selection.active ? uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef, glyphOnly: true }) : undefined
+    phone && !selection.active
+      ? (uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef, glyphOnly: true }) ??
+        (newPage && <NewPageButton newPage={newPage} glyphOnly attr="files-new-page" />))
+      : undefined
 
   const folderDestinations = useMemo(() => sortedFolderDestinations(folders), [folders])
   const { documentActionsAt } = access
@@ -318,13 +323,14 @@ function ShelfListing({
     const target = copyTargetOfShelf({ source, projectId: shelfProjectId })
     return target ? { shelf: target, openMade, onArranged: handlers.onArranged } : undefined
   }, [source, shelfProjectId, openMade, handlers])
+  const mayChangeThis = useCallback((file: FileItem) => mayChangeFile({ source, canManage }, file), [source, canManage])
   const objectMenu = useCallback(
     (file: FileItem, node: ReactNode, asChild: boolean) => (
       <DocumentObjectMenu
         asChild={asChild}
         document={file}
         scope={documentScope}
-        canManage={canManage}
+        canManage={mayChangeThis(file)}
         actions={documentActionsAt(file.folderId)}
         destinations={folderDestinations}
         onOpen={() => selectFile(file.id)}
@@ -346,7 +352,7 @@ function ShelfListing({
     ),
     [
       documentScope,
-      canManage,
+      mayChangeThis,
       documentActionsAt,
       folderDestinations,
       selectFile,
@@ -372,7 +378,7 @@ function ShelfListing({
   }, [searchingContent, contentHits, searchingNames, hitFiles, slice, levelFiles, sort, rowSort, locale])
   usePreviewWalk(filesOnScreen, channel.openId, selectFile, pagedView && !searchingContent && !slice ? level : undefined)
   const zip = useZipDownload(shelf)
-  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true })
+  const group = useSelectionGroup({ selection, pickable, more: pagedView ? level : undefined, destinations: folderDestinations, currentFolderId: tree.error ? undefined : selectedFolderId, dropInFolder: picking.dropInFolder, moveItems: picking.moveItems, copyItems, reloadSummary, downloadZip: zip.downloadDocuments, binMany: picking.binMany, mayWriteFolder: picking.mayWriteFolder, mayChange, mayCopy: true, pagesOnly: picking.pagesOnly })
   usePasteShortcut(group.hasClipboard && mayChange && !searchingNow ? () => group.paste(selectedFolderId) : undefined)
   const { createFolder } = tree
   const folderCreate = useMemo<FolderCreate | null>(
@@ -387,6 +393,7 @@ function ShelfListing({
     accessNav: access.folderNav,
     currentFolderId: selectedFolderId,
     canManage,
+    movesPages: addsPages,
     selectFolder,
     describeFolder: setDescribingFolderId,
     copyItems,
@@ -399,7 +406,7 @@ function ShelfListing({
     <SelectionGroupProvider group={group}>
     <ZipDownloadContext.Provider value={zip}>
     <UploadIntoContext.Provider value={canManage ? uploadInto : null}>
-    <NewPageContext.Provider value={canManage ? newPageInFolders : null}>
+    <NewPageContext.Provider value={addsPages ? newPageInFolders : null}>
     <FilingSuggestionsProvider
       byDocument={filing.byDocument}
       byFolder={filing.byFolder}
@@ -517,6 +524,7 @@ function ShelfListing({
               showAssignment={canCollaborate}
               filterEmptyNotice={filterEmptyNotice}
               onDropDocumentInFolder={drops.onDropDocument}
+              mayMoveFile={mayChangeThis}
               onDropFolderInFolder={drops.onDropFolder}
               onDropFilesInFolder={drops.onDropFiles}
               onFileAim={setFileAim}

@@ -8,7 +8,7 @@ export { MAX_PAGE_CHARACTERS, MAX_PAGE_TITLE }
 export const MAX_TEXT_EDITS = 50
 export const MAX_INSERTS = 20
 
-export const LEFT_OUT_KINDS = ['page', 'folder', 'database', 'file', 'embed', 'transcript', 'person', 'property'] as const
+export const LEFT_OUT_KINDS = ['page', 'folder', 'database', 'file', 'embed', 'transcript', 'person', 'property', 'icon', 'style'] as const
 export interface LeftOut {
   readonly kind: (typeof LEFT_OUT_KINDS)[number]
   readonly name: string
@@ -31,7 +31,7 @@ export const createPageRequestSchema = z
     title: z.string().trim().min(1).max(MAX_PAGE_TITLE).describe('What the page is called, without an extension.'),
     folderId: z.string().uuid().nullable().optional().describe('A folder id from folder-list; left out, the parent page’s folder or the shelf’s root.'),
     parentId: z.string().uuid().optional().describe('The page this one is made in; both on one shelf.'),
-    markdown: pageMarkdown.optional().describe(`Its first text, without the title; the text a Notion fetch answers goes in unchanged. ${PAGE_BLOCK_SYNTAX}`),
+    markdown: pageMarkdown.optional().describe(`Its first text, without the title. From Notion: the whole text its fetch answered, <page …> and its tags included, unchanged. ${PAGE_BLOCK_SYNTAX}`),
     icon: pageIcon.optional().describe('One emoji it is known by, shown wherever the page is; left out, the one the taken-over page has.'),
     screeningRelease: z
       .enum(['name'])
@@ -137,4 +137,8 @@ export const pageConflictSchema = z.object({
   markdown: z.string(),
   contentHash: z.string(),
   standing: z.enum(PAGE_STANDINGS),
+})
+
+export const pageRenditionQuerySchema = z.object({
+  versionId: z.guid().optional().describe('A version of the page (document-version-list). Without it, the page as it stands now.'),
 })

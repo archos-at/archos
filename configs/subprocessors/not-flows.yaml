@@ -37,6 +37,7 @@ hosts:
   static.modelcontextprotocol.io: the schema identifier an MCP server card carries, never fetched
   www.w3.org: an XML namespace, never fetched
   schemas.openxmlformats.org: an Office XML namespace, never fetched
+  schemas.microsoft.com: an Office XML namespace, never fetched
   www.oib.or.at: a link to the OIB guidelines, shown to people
   www.notion.so: a link of an imported page a person may click, and the icon names its callouts are told apart by; the app loads nothing from it
   www.openstreetmap.org: a link a person may click to see a photo's location; the app loads nothing from it

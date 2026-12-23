@@ -29,7 +29,9 @@ import {
   type DocumentShelf,
   type PersonalShelf,
 } from '@/lib/documents/shelf'
-import { createShelfFolder, findShelfFolder } from '@/lib/documents/shelf-folders'
+import { createShelfFolder } from '@/lib/documents/shelf-folders'
+import type { ShelvedDocument } from '@/lib/documents/shelved-document'
+import { areOfficePages, isOfficeNorm, mayWriteOfficeDocument } from '@/lib/office-shelf/office-pages'
 import { isUnderStandardsRoot } from '@/lib/office-shelf/standards-folder'
 import type { FolderBinAuditAction } from './folder-bin'
 import { findFolderInOrg, listDocumentIdsInFolders, type BinFolderRow } from './folder-bin-repository'
@@ -41,7 +43,7 @@ export const FOLDER_CONTENTS_PROTECTED_REASON = 'folder-contents-protected'
 
 export interface ShelfBinAccess {
   levelOf(folderId: string): FolderLevel
-  mayRestore(): Promise<boolean>
+  mayRestore(entry: { isPage: boolean }): Promise<boolean>
   restoreBlocked: Exclude<RestoreBlocked, 'folder_read_only'>
   mayPurge(): Promise<boolean>
 }
@@ -55,9 +57,10 @@ export interface ShelfBinAudit {
 }
 
 export interface ShelfBinPolicy {
-  assertMayDelete(session: AuthorizedSession): Promise<void>
+  /** `alone` are the documents when they are all that goes, and no folder with them. */
+  assertMayDelete(session: AuthorizedSession, alone?: readonly ShelvedDocument[]): Promise<void>
   assertMayBinDocument(session: AuthorizedSession, doc: Document): Promise<void>
-  createHolder(session: AuthorizedSession, parentId: string | null, name: string): Promise<CreatedHolder>
+  createHolder(session: AuthorizedSession, doc: Document, name: string): Promise<CreatedHolder>
   assertMayBinSubtree(session: AuthorizedSession, root: BinFolderRow, subtree: readonly string[]): Promise<void>
   access(session: AuthorizedSession): Promise<ShelfBinAccess>
   assertMayPurge(session: AuthorizedSession): Promise<void>
@@ -97,7 +100,7 @@ function projectBin(projectId: string): ShelfBinPolicy {
     async assertMayBinDocument(session, doc) {
       await requireFolderWrite(session, projectId, [doc.folderId])
     },
-    createHolder: (session, parentId, name) => createProjectFolder({ projectId, parentId, name }, session),
+    createHolder: (session, doc, name) => createProjectFolder({ projectId, parentId: doc.folderId, name }, session),
     async assertMayBinSubtree(session, root, subtree) {
       const folders = await loadCustomFolderTree(session.organizationId, projectId)
       if (!folders) return
@@ -144,21 +147,14 @@ function normHasNoBin(): ConflictError {
   return new ConflictError('A norm is removed in Normen & Richtlinien, not through the bin.', { reason: NORM_HAS_NO_BIN_REASON })
 }
 
-function requireOfficeShelfManager(session: AuthorizedSession): void {
-  if (!canManageOfficeShelf(session)) throw new ForbiddenError()
-}
-
 const officeShelfBin: ShelfBinPolicy = {
-  async assertMayDelete(session) {
-    requireOfficeShelfManager(session)
-  },
+  assertMayDelete: (session, alone = []) => requireShelfWrite(session, OFFICE_SHELF, () => areOfficePages(alone)),
   async assertMayBinDocument(session, doc) {
-    requireOfficeShelfManager(session)
-    const folder = doc.folderId ? await findShelfFolder(OFFICE_SHELF, session.organizationId, doc.folderId) : undefined
-    if (folder && isUnderStandardsRoot(folder.path)) throw normHasNoBin()
-    if ((await entryIdsForDocuments(session.organizationId, [doc.id])).size > 0) throw normHasNoBin()
+    if (!(await mayWriteOfficeDocument(session, doc))) throw new ForbiddenError()
+    if (await isOfficeNorm(doc)) throw normHasNoBin()
   },
-  createHolder: (session, parentId, name) => createShelfFolder(session, OFFICE_SHELF, { parentId, name }),
+  createHolder: (session, doc, name) =>
+    createShelfFolder(session, OFFICE_SHELF, { parentId: doc.folderId, name }, () => areOfficePages([doc])),
   async assertMayBinSubtree(session, root, subtree) {
     if (isUnderStandardsRoot(root.path)) throw normHasNoBin()
     await assertNoActiveHold(session.organizationId, 'folder', root.id)
@@ -171,13 +167,13 @@ const officeShelfBin: ShelfBinPolicy = {
     const manages = canManageOfficeShelf(session)
     return {
       levelOf: () => 'write',
-      mayRestore: async () => manages,
+      mayRestore: async ({ isPage }) => manages || isPage,
       restoreBlocked: 'no_write',
       mayPurge: async () => manages,
     }
   },
   async assertMayPurge(session) {
-    requireOfficeShelfManager(session)
+    if (!canManageOfficeShelf(session)) throw new ForbiddenError()
   },
   audit: (organizationId) => ({
     targetType: 'organization',
@@ -195,7 +191,7 @@ function personalBin(shelf: PersonalShelf): ShelfBinPolicy {
       await requireShelfWrite(session, shelf)
       if (doc.ownerUserId !== shelf.userId) throw new NotFoundError('Document not found')
     },
-    createHolder: (session, parentId, name) => createShelfFolder(session, shelf, { parentId, name }),
+    createHolder: (session, doc, name) => createShelfFolder(session, shelf, { parentId: doc.folderId, name }),
     async assertMayBinSubtree(session, root) {
       await assertNoActiveHold(session.organizationId, 'folder', root.id)
     },

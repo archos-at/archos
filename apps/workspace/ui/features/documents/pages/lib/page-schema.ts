@@ -40,8 +40,8 @@ function element(name: string, tag: 'div' | 'span', attributes: Record<string, u
   })
 }
 
-export const Callout = element('callout', 'div', { tone: 'note' }, { content: 'block+' })
-export const Toggle = element('toggle', 'div', {}, { content: 'toggleSummary block+' })
+export const Callout = element('callout', 'div', { tone: 'note', icon: null }, { content: 'block+' })
+export const Toggle = element('toggle', 'div', { level: null }, { content: 'toggleSummary block+' })
 export const ToggleSummary = element('toggleSummary', 'div', {}, { content: 'inline*', group: '', selectable: false })
 export const Columns = element('columns', 'div', {}, { content: 'column{2,4}', isolating: true })
 export const Column = element('column', 'div', {}, { content: 'block+', group: '', isolating: true, selectable: false })

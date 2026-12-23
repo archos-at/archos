@@ -32,6 +32,7 @@ export const pages = {
   },
   agentEdit: {
     title: '{productName} changed this page',
+    written: 'Written by {productName}',
     keep: 'Keep',
     undo: 'Undo',
     failed: 'That did not work. Try again.',
@@ -149,7 +150,7 @@ export const pages = {
     formula: { name: 'Formula', hint: 'A calculation, set properly', words: 'formula math equation' },
   },
   callout: {
-    tone: 'Kind of note',
+    tone: 'Sign of the note',
     tones: { note: 'Note', tip: 'Tip', warning: 'Warning', important: 'Important' },
   },
   toggle: { open: 'Unfold', close: 'Fold' },
@@ -175,6 +176,7 @@ export const pages = {
   },
   source: { edit: 'Edit', done: 'Done', field: 'What this block is made from', empty: 'Nothing to show yet' },
   card: { open: 'Open {title}', gone: 'Not available to you', subpage: 'Page', file: 'File' },
+  awaited: { bring: 'Not here yet. Drop the file here or choose it.', missing: 'Not on this page yet.', choose: 'Choose file' },
   contents: { empty: 'Headings of this page appear here.' },
   openPoints: {
     title: 'Open points',

@@ -12,7 +12,7 @@ import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
 import { PageSurroundingsContext, type PageSurroundings } from '../blocks/page-context'
 import { usePageName } from '../hooks/use-page-name'
-import { usePageWriting } from '../hooks/use-page-writing'
+import { textBeforeAgent, usePageWriting } from '../hooks/use-page-writing'
 import { pageJustMade, pageJustMadeOpened } from '../lib/new-page-opening'
 import { PageRequestError, pageClient } from '../lib/page-client'
 import { isUntitled } from '../lib/page-place'
@@ -166,7 +166,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
       {(held.length > 0 || standing === 'agent_edit') && (
         <div className={cn(PAGE_GUTTER, 'contents')}>
           <div className={cn(PAGE_GUTTER, 'mt-4 space-y-3', standing === 'agent_edit' && 'sticky top-3 z-20')}>
-            {standing === 'agent_edit' && mayEdit && <AgentEditBar onDecide={decide} />}
+            {standing === 'agent_edit' && mayEdit && <AgentEditBar isWholePage={textBeforeAgent(view) === null} onDecide={decide} />}
             {held.length > 0 && <HeldNotice held={held} />}
           </div>
         </div>

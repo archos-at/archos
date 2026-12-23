@@ -645,6 +645,14 @@
         "Seite eines Plans als Bild"
       ]
     },
+    "document-get#page-rendition": {
+      "en": [
+        "draw a page as people see it, as PDF"
+      ],
+      "de": [
+        "Seite so zeichnen, wie man sie sieht, als PDF"
+      ]
+    },
     "document-get#preview": {
       "en": [
         "preview link for a document"
@@ -1083,11 +1091,15 @@
       "en": [
         "create a new page",
         "create a page",
-        "write a page with the meeting notes"
+        "write a page with the meeting notes",
+        "copy a page from Notion",
+        "take a Notion document over into the project"
       ],
       "de": [
         "neue Seite anlegen",
-        "Seite anlegen"
+        "Seite anlegen",
+        "Kopier die Seite aus Notion hier herüber",
+        "Notion-Dokument ins Projekt übernehmen"
       ]
     },
     "document-upload#page-copy": {

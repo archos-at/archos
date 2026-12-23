@@ -14,7 +14,22 @@ features:
     between them without going back to the files.
   - >
     Mark words and press Ctrl+K to link them to another page or an address.
+  - >
+    Everyone in the office writes and edits pages in the office library and in
+    Meine Ablage. Files and folders of the library stay with its managers.
+  - >
+    The agent can look at a page and sees it as you do, with its pictures,
+    tables and callouts.
 improvements:
+  - >
+    A page the agent brings from Notion arrives whole, with its callouts, icons,
+    code and foldable headings. A file that could not come along leaves a named
+    place on the page, where you drop it or choose it.
+  - >
+    Give a callout any emoji you like.
+  - >
+    A page the agent wrote for you says so once at the top and is no longer
+    marked from the first line to the last.
   - >
     You see who else is in a page while you write.
 fixes:

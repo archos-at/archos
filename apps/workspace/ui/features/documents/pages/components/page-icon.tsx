@@ -24,7 +24,7 @@ export function PageIcon({ icon, className }: { icon: string | null | undefined;
   )
 }
 
-function IconPicker({ chosen, onPick }: { chosen: string | null; onPick: (icon: string | null) => void }): JSX.Element {
+export function IconPicker({ chosen, onPick }: { chosen: string | null; onPick: (icon: string | null) => void }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const [query, setQuery] = useState('')
   const choices = useRef<HTMLDivElement>(null)

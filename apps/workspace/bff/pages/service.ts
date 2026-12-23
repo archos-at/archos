@@ -60,7 +60,7 @@ async function openPage(session: AuthorizedSession, documentId: string, access: 
   return document
 }
 
-const requirePage = (session: AuthorizedSession, documentId: string): Promise<Document> => openPage(session, documentId, 'read')
+export const requirePage = (session: AuthorizedSession, documentId: string): Promise<Document> => openPage(session, documentId, 'read')
 
 async function requirePageToWrite(session: AuthorizedSession, documentId: string, writer: DraftWriter): Promise<Document> {
   const document = await openPage(session, documentId, 'write')
@@ -112,7 +112,7 @@ function refOf(document: Document, icon: string | null): PageRef {
   }
 }
 
-async function refsFor(session: AuthorizedSession, documentIds: readonly string[]): Promise<Map<string, PageRef>> {
+export async function refsFor(session: AuthorizedSession, documentIds: readonly string[]): Promise<Map<string, PageRef>> {
   const ids = [...new Set(documentIds)]
   const icons = new Map((await listPagesAmong(ids, session.organizationId)).map(({ documentId, icon }) => [documentId, icon]))
   const refs = await inPool(ids, ACCESS_CHECKS_AT_ONCE, async (id) => {

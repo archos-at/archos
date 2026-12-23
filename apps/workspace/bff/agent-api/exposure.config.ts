@@ -145,6 +145,7 @@ export const EXPOSURE = {
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
   'document-read#page': OFFERED,
+  'document-get#page-rendition': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
     reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',

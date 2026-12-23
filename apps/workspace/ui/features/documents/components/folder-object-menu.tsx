@@ -208,6 +208,7 @@ export function FolderObjectMenu({
           title={t('copyRun.titleOne', { name: folder.name })}
           description={t('copyRun.description')}
           destinations={copyDestinations}
+          pagesOnly={false}
           onCloseAutoFocus={returnFocus}
           onPick={(parentId, parentName, place) => {
             setCopyOpen(false)

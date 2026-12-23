@@ -1,7 +1,9 @@
 import type { JSONContent } from '@tiptap/core'
 import type { BlockContent, DefinitionContent, Definition, List, ListItem, Paragraph, PhrasingContent, Root, RootContent, Table } from 'mdast'
 import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-util-directive'
+import { pageIconIn } from '@/lib/pages/page-icon'
 import { ENERGY_CLASS_DIRECTIVE, PLACE_DIRECTIVE, PROJECT_DIRECTIVE, isDirectiveBlock, isDirectiveMarker } from '@/lib/text/answer-directives'
+import { widthsWritten } from '@/lib/text/markdown-table'
 import {
   CALLOUT,
   COLUMN,
@@ -12,12 +14,12 @@ import {
   PAGE_CARD,
   PERSON,
   TOGGLE,
+  toggleLevel,
   documentIdIn,
   isCalloutTone,
   isRenderedFence,
 } from './page-elements'
 import { plainTextOf } from './page-syntax'
-import { widthsWritten } from './table-widths'
 
 type Mark = NonNullable<JSONContent['marks']>[number]
 type Blocks = readonly (RootContent | BlockContent | DefinitionContent)[]
@@ -142,9 +144,24 @@ function listItem(item: ListItem, type: 'listItem' | 'taskItem', reading: Readin
   return { type, ...(type === 'taskItem' ? { attrs: { checked: item.checked === true } } : {}), content: led }
 }
 
+const isTask = ({ checked }: ListItem): boolean => typeof checked === 'boolean'
+
+function listsIn(node: List): List[] {
+  const runs: List[] = []
+  for (const item of node.children) {
+    const run = runs[runs.length - 1]
+    if (!run || isTask(run.children[0] as ListItem) !== isTask(item)) runs.push({ ...node, children: [item], position: item.position })
+    else runs[runs.length - 1] = { ...run, children: [...run.children, item], position: run.position && item.position && { ...run.position, end: item.position.end } }
+  }
+  return runs
+}
+
+/** Markdown keeps points and checkboxes that follow each other in one list; a page has a list of each. */
+export const eachListApart = (nodes: Blocks): Blocks => nodes.flatMap((node) => (node.type === 'list' && !node.ordered ? listsIn(node) : [node]))
+
 function list(node: List, reading: Reading): JSONContent {
-  const tasks = node.children.filter(({ checked }) => typeof checked === 'boolean').length
-  if (tasks > 0 && (tasks < node.children.length || node.ordered)) throw new NoBlockForIt()
+  const tasks = node.children.filter(isTask).length
+  if (tasks > 0 && node.ordered) throw new NoBlockForIt()
   const items = node.children.map((item) => listItem(item, tasks > 0 ? 'taskItem' : 'listItem', reading))
   if (tasks > 0) return { type: 'taskList', content: items }
   return node.ordered ? { type: 'orderedList', attrs: { start: node.start ?? 1 }, content: items } : { type: 'bulletList', content: items }
@@ -180,11 +197,12 @@ const onlyAttributes = (node: ContainerDirective | LeafDirective, allowed: reado
 function container(node: ContainerDirective, reading: Reading): JSONContent {
   const { label, body } = labelled(node)
   const inside = () => atLeastALine(blocks(body, reading))
-  if (node.name === CALLOUT && label.length === 0 && onlyAttributes(node, ['tone'])) {
-    const tone = node.attributes?.tone
-    return { type: 'callout', attrs: { tone: isCalloutTone(tone) ? tone : 'note' }, content: inside() }
+  if (node.name === CALLOUT && label.length === 0 && onlyAttributes(node, ['tone', 'icon'])) {
+    const { tone, icon } = node.attributes ?? {}
+    return { type: 'callout', attrs: { tone: isCalloutTone(tone) ? tone : 'note', icon: pageIconIn(icon) }, content: inside() }
   }
-  if (node.name === TOGGLE && onlyAttributes(node, [])) return { type: 'toggle', content: [withContent('toggleSummary', inline(label, reading)), ...inside()] }
+  const level = toggleLevel(node.attributes?.level)
+  if (node.name === TOGGLE && onlyAttributes(node, level ? ['level'] : [])) return { type: 'toggle', attrs: { level }, content: [withContent('toggleSummary', inline(label, reading)), ...inside()] }
   if (node.name === COLUMNS && label.length === 0 && onlyAttributes(node, [])) {
     const columns = body.filter((child): child is ContainerDirective => child.type === 'containerDirective' && child.name === COLUMN)
     if (columns.length !== body.length || columns.length < 2) throw new NoBlockForIt()
@@ -206,12 +224,13 @@ function leaf(node: LeafDirective): JSONContent {
   if ((node.name === PAGE_CARD || node.name === FILE_CARD) && documentIdIn(href) && onlyAttributes(node, ['href'])) {
     return { type: node.name === PAGE_CARD ? 'pageCard' : 'fileCard', attrs: { href, label } }
   }
+  if (node.name === FILE_CARD && label && onlyAttributes(node, [])) return { type: 'fileCard', attrs: { href: '', label } }
   if (node.name === CONTENTS && !label && onlyAttributes(node, [])) return { type: 'contents' }
   if (node.name === OPEN_POINTS && project && onlyAttributes(node, ['project'])) return { type: 'openPoints', attrs: { project, label } }
   throw new NoBlockForIt()
 }
 
-const nested = (children: Blocks, reading: Reading): JSONContent[] => children.map((child) => block(child, reading))
+const nested = (children: Blocks, reading: Reading): JSONContent[] => eachListApart(children).map((child) => block(child, reading))
 
 function block(node: Blocks[number], reading: Reading): JSONContent {
   switch (node.type) {
@@ -251,4 +270,4 @@ export function blockOrSource(node: Blocks[number], reading: Reading): JSONConte
   }
 }
 
-const blocks = (children: Blocks, reading: Reading): JSONContent[] => children.map((child) => blockOrSource(child, reading))
+const blocks = (children: Blocks, reading: Reading): JSONContent[] => eachListApart(children).map((child) => blockOrSource(child, reading))

@@ -30,7 +30,7 @@ export const PATCH = apiRoute<Params>(
     const { displayName, onConflict } = await parseJsonBody(request, renameDocumentSchema)
     return renameDocument(session, params.id, displayName, request, onConflict)
   },
-  { authz: { enforcedBy: 'renameDocument -> getAccessibleDocument (project:documents:write | org:office_shelf:manage)' } }
+  { authz: { enforcedBy: 'renameDocument -> getAccessibleDocument (project:documents:write | org:office_shelf:manage, or any member for a page of the office shelf)' } }
 )
 
 export const DELETE = apiRoute<Params>(

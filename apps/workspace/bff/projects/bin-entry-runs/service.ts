@@ -55,7 +55,7 @@ async function entriesOf(
     if (entries.length === 0) throw new ConflictError('The bin holds nothing you may delete for good.', { reason: BIN_EMPTY_REASON })
     return { entryIds: entries.map((entry) => entry.folderId), refusals: [] }
   }
-  if (!(await access.mayRestore())) throw new ForbiddenError('You may not restore from this bin.')
+  if (!(await access.mayRestore({ isPage: true }))) throw new ForbiddenError('You may not restore from this bin.')
   const restorable = new Set(
     (await listReadableBinEntries(session.organizationId, shelf, access, RESTORABLE)).map((entry) => entry.folderId)
   )

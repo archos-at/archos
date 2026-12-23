@@ -35,8 +35,11 @@ const CASES: Record<string, string> = {
   code: '```ts title="a"\nconst a = 1\n```',
   'a line': 'a\n\n---\n\nb',
   'an image': '![Ansicht](/api/documents/x/image "Süd")',
+  'a callout with its own emoji': ':::callout{tone="note" icon="📌"}\nAblage\n:::',
   'a callout': ':::callout{tone="warning"}\nFrist **beachten**\n\n- eins\n:::',
   'a toggle': ':::details[Mehr dazu]\nInhalt\n\n- eins\n:::',
+  'a heading that folds away': ':::details[Dach]{level="2"}\nInhalt\n:::',
+  'the place of a file still missing': '::file[Grundriss \\[EG\\].pdf]',
   columns: '::::columns\n:::column\nlinks\n:::\n\n:::column\nrechts\n:::\n::::',
   'a check': ':::check[Fluchtweg]\n| Anforderung | Soll | Ist | Status |\n| - | - | - | - |\n| Länge | max. 40 m | 38 m | erfüllt |\n:::',
   'page and file cards': `::page[Brandschutz]{href="${HREF}"}\n\n::file[Plan EG.pdf]{href="${HREF}"}`,
@@ -70,6 +73,23 @@ describe('a page as blocks', () => {
   it.each(KEPT)('leaves %j as it is while nobody edits it', (markdown) => {
     const { page, text } = open(markdown)
     expect(text.write(page)).toBe(markdown === '' || markdown.trim() === '' ? '\n' : markdown.endsWith('\n') ? markdown : `${markdown}\n`)
+  })
+
+  it.each([
+    ['one after the other', '- eins\n- [ ] offen\n- [x] fertig\n- zwei\n', ['bulletList', 'taskList', 'bulletList']],
+    ['with a line between them', '- eins\n\n- [ ] offen\n', ['bulletList', 'taskList']],
+  ])('has a list of points and a list of tasks where both follow each other, %s', (_name, markdown, lists) => {
+    const { page, text } = open(markdown)
+    expect(page.children.map((node) => node.type.name)).toEqual(lists)
+    expect(text.write(page)).toBe(markdown)
+    expect(open(rewritten(markdown)).page.eq(page)).toBe(true)
+  })
+
+  it('has them apart inside a point and inside a frame too', () => {
+    const markdown = '- eins\n  - innen\n  - [ ] offen\n\n:::details[Mehr]\n- a\n- [x] b\n:::\n'
+    const types = (node: PageNode): string[] => [node.type.name, ...node.children.flatMap(types)]
+    expect(types(open(markdown).page).filter((type) => type === 'taskList' || type === 'source')).toEqual(['taskList', 'taskList'])
+    expect(open(rewritten(markdown)).page.eq(open(markdown).page)).toBe(true)
   })
 
   it('reads a box without words as a task', () => {

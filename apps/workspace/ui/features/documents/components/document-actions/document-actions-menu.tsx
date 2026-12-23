@@ -338,6 +338,7 @@ export function useDocumentActionMenu({
           title={filesT('copyRun.titleOne', { name: documentActions.name })}
           description={filesT('copyRun.description')}
           destinations={destinations ?? sortedFolderDestinations(folders ?? [])}
+          pagesOnly={isPage}
           onCloseAutoFocus={returnFocus}
           onPick={(folderId, folderName, place) => {
             setCopyOpen(false)

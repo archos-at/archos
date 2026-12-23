@@ -74,7 +74,7 @@ describe('runPageImport', () => {
     expect(pages.get('Bürohandbuch')).toMatchObject({ folderId: 'target', parentId: undefined })
     expect(pages.get('Bürohandbuch')?.markdown).toBe(
       [
-        ':::callout{tone="tip"}\nBitte zuerst lesen.\n:::',
+        ':::callout{tone="tip" icon="💡"}\nBitte zuerst lesen.\n:::',
         '::page[Brandschutz (Übersicht]{href="/app/files?doc=page-Brandschutz (Übersicht"}',
         '::page[Projekte]{href="/app/files?doc=page-Projekte"}',
         '![Fassade Nord](/api/documents/file-Untitled.png/file)',

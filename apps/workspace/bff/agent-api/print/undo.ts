@@ -112,6 +112,9 @@ export const UNDO: NextTable = {
   'hold-create': 'hold-release',
 }
 
+/** What only the person takes back, where they see it. */
+export const UNDONE_BY_THE_PERSON: Partial<Record<OperationName, string>> = { 'wiki-edit': 'Undo on the page' }
+
 export const REPLACES_WITHOUT_SAYING: ReadonlySet<string> = new Set<OperationName>(['sharing-grant-add'])
 
 export const FOLLOW: NextTable = {

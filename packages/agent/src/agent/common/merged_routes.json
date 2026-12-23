@@ -218,6 +218,7 @@
         "preview": "document-preview-get",
         "file": "document-file-get",
         "page-picture": "document-page-picture-get",
+        "page-rendition": "wiki-rendition-get",
         "thumbnail": "document-thumbnail-get",
         "quarantine": "document-quarantine-get",
         "run-file": "run-file-rendition-get"
@@ -1584,6 +1585,14 @@
     "wiki-read": {
       "params": [
         "id"
+      ]
+    },
+    "wiki-rendition-get": {
+      "params": [
+        "id"
+      ],
+      "query": [
+        "versionId"
       ]
     },
     "workspace-search": {

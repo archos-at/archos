@@ -250,7 +250,7 @@ export const organization: typeof en.organization = {
       },
       office_shelf_manage: {
         name: 'Bürobibliothek verwalten',
-        hint: 'Dokumente in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen dürfen alle.',
+        hint: 'Dateien und Ordner in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen und Seiten schreiben dürfen alle.',
       },
       skills_manage: {
         name: 'Skills verwalten',

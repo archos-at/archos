@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import { projectFolders } from '@/lib/db/schema/project-folders'
 import {
   findDocumentsByFilenames,
   findDocumentsByNames,
@@ -11,7 +12,7 @@ import {
   type DocumentListRow,
   type DocumentNameMatchRow,
 } from '@/lib/documents/repository'
-import { OFFICE_SHELF, outsideTheBin } from '@/lib/documents/shelf'
+import { OFFICE_SHELF, outsideTheBin, shelfFolderWhere } from '@/lib/documents/shelf'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
 export function listOfficeShelfDocumentLevel(
@@ -35,6 +36,14 @@ export function findOfficeShelfDocumentsByNames(
   options: Parameters<typeof findDocumentsByNames>[3],
 ): Promise<DocumentNameMatchRow[]> {
   return findDocumentsByNames(OFFICE_SHELF, organizationId, names, options)
+}
+
+export async function officeFolderPaths(organizationId: string, folderIds: readonly string[]): Promise<{ id: string; path: string }[]> {
+  if (folderIds.length === 0) return []
+  return getDb()
+    .select({ id: projectFolders.id, path: projectFolders.path })
+    .from(projectFolders)
+    .where(and(shelfFolderWhere(OFFICE_SHELF, organizationId), inArray(projectFolders.id, [...folderIds])))
 }
 
 export async function findOfficeShelfDocument(

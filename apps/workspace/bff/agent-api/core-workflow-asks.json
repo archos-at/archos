@@ -13,6 +13,10 @@
       "en": "File this report in the project, then find the fire safety concept and read me what it says about escape routes.",
       "de": "Leg den Bericht im Projekt ab, such das Brandschutzkonzept und lies mir vor, was es zu den Fluchtwegen sagt."
     },
+    "move-a-notion-page": {
+      "en": "Copy the page Site Setup from Notion into the project.",
+      "de": "Kopier die Seite Baustelleneinrichtung aus Notion ins Projekt."
+    },
     "review-round-with-meeting": {
       "en": "Start a review round on this drawing, hold the meeting and keep the minutes.",
       "de": "Starte eine Prüfrunde für diese Zeichnung, führ die Besprechung und halte das Protokoll fest."

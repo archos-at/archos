@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { arrangePageRequestSchema, createPageRequestSchema, editPageRequestSchema } from '@/lib/pages/page-wire'
+import { arrangePageRequestSchema, createPageRequestSchema, editPageRequestSchema, pageRenditionQuerySchema } from '@/lib/pages/page-wire'
 import type { AgentOperation } from '../operation'
 
 const pageParams = z.object({
@@ -21,14 +21,30 @@ export const pageOperations = [
     load: () => import('@/app/api/documents/[id]/page/route'),
   },
   {
+    name: 'wiki-rendition-get',
+    domain: 'documents',
+    summary: 'Draw a page on sheets, as people see it, as PDF',
+    description:
+      'The page as people see it, with its icon, pictures, columns and open toggles, as a PDF: an attached resource (base64 `blob`) up to 5 MiB. ' +
+      'It shows the text as it stands now, or that of `versionId`; formulas and diagrams stand as their source. ' +
+      'To look at it yourself take document-look with the page’s file name, to read its text document-read `how: page`.',
+    method: 'GET',
+    path: '/api/documents/[id]/page/rendition',
+    params: pageParams,
+    query: pageRenditionQuerySchema,
+    binaryResponse: ['application/pdf'],
+    load: () => import('@/app/api/documents/[id]/page/rendition/route'),
+  },
+  {
     name: 'wiki-add',
     domain: 'documents',
-    summary: 'Add a new wiki page',
+    summary: 'Add a new wiki page, or take one over from Notion',
     description:
       'Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text ' +
       '(`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. ' +
-      'It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. ' +
-      'It answers the `href` other pages link it by, and what stayed behind.',
+      'A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. ' +
+      'Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. ' +
+      'It answers the `href` other pages link it by, and what stayed behind, which you tell the person.',
     method: 'POST',
     path: '/api/pages',
     shelfSelector: { in: 'body', required: true },

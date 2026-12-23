@@ -84,7 +84,10 @@ export const documentGet = mergeOperations({
     'version’s own file (`versionId` from document-version-get), up to 5 MiB; `quarantine` why upload screening ' +
     'holds the document and who may allow it; `run-file` the pages of a file a script-run returned (`id`: its ' +
     '`stagedFileId`), PDF or image, up to 5 MiB, while its link lives. What a document says: document-read, passage-read or knowledge-search.',
-  valueText: { 'page-picture': '`page-picture` is one page as a JPEG.' },
+  valueText: {
+    'page-picture': '`page-picture` is one page as a JPEG.',
+    'page-rendition': '`page-rendition` draws a page people write here as they see it, as PDF; to look at it yourself take document-look.',
+  },
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
@@ -94,6 +97,7 @@ export const documentGet = mergeOperations({
     preview: route(GET_ROUTES.preview),
     file: route(GET_ROUTES.file),
     'page-picture': route(GET_ROUTES['page-picture']),
+    'page-rendition': route(GET_ROUTES['page-rendition']),
     thumbnail: route(GET_ROUTES.thumbnail),
     quarantine: route(GET_ROUTES.quarantine),
     'run-file': route(GET_ROUTES['run-file']),
@@ -159,11 +163,12 @@ export const documentFind = mergeOperations({
 export const documentUpload = mergeOperations({
   name: 'document-upload',
   domain: 'documents',
-  summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
+  summary: 'Make a page or take one over from Notion, upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
-    'Stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
-    '`file` (the default) onto one `shelf`, ' +
-    'optionally into `folderId` (from folder-list); `page` a new wiki page (`title`; a JSON body, no file); `page-copy` a second page beside one (`id`), with the same text; `conversation` onto one conversation only, outside every shelf ' +
+    'Makes a page, or stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
+    '`page` a page people write on, new or taken over from Notion with the text its fetch answered (`title`, `markdown`; a JSON body, no file): ' +
+    'a Notion page, notes and minutes are pages, not Word files; `file` (the default) onto one `shelf`, ' +
+    'optionally into `folderId` (from folder-list); `page-copy` a second page beside one (`id`), with the same text; `conversation` onto one conversation only, outside every shelf ' +
     '(`fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`id`, ' +
     'the older document); `draft` replaces the file of a draft version that is not text (`id`, `versionId` ' +
     'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +

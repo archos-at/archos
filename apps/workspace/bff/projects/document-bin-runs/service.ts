@@ -15,7 +15,9 @@ import {
   findDocumentBinRun,
   insertDocumentBinRun,
   updateDocumentBinRun,
+  type BinCandidate,
   type DocumentBinRunPatch,
+  type FolderCandidate,
 } from './repository'
 import {
   DOCUMENT_BIN_RUN_LIFECYCLE,
@@ -57,12 +59,13 @@ export function documentBinTerms(now: Date = new Date()): DocumentBinTerms {
   return { restorableUntil: computePurgeAfter(now, folderGraceDays()).toISOString() }
 }
 
-async function shelfOfSelection(session: AuthorizedSession, shelves: readonly (DocumentShelf | null)[]): Promise<DocumentShelf> {
+async function shelfOfSelection(session: AuthorizedSession, docs: readonly BinCandidate[], folders: readonly FolderCandidate[]): Promise<DocumentShelf> {
+  const shelves = [...docs, ...folders].map(documentShelf)
   const [shelf] = shelves
   if (!shelf || shelves.some((other) => !other || shelfKey(other) !== shelfKey(shelf))) {
     throw new BadRequestError('The selected files and folders must all lie on one shelf.')
   }
-  await binPolicyOf(shelf).assertMayDelete(session)
+  await binPolicyOf(shelf).assertMayDelete(session, folders.length === 0 ? docs : [])
   return shelf
 }
 
@@ -93,7 +96,7 @@ export async function startDocumentBinRun(session: AuthorizedSession, input: Sta
   const found = await findBinCandidates(session.organizationId, session.userId, requested)
   const foundFolders = await findFolderCandidates(session.organizationId, requestedFolders)
   if (found.length + foundFolders.length === 0) throw new NotFoundError('None of the selected files was found.')
-  const shelf = await shelfOfSelection(session, [...found, ...foundFolders].map(documentShelf))
+  const shelf = await shelfOfSelection(session, found, foundFolders)
   const visible = new Set(found.map((doc) => doc.id))
   const livingFolders = new Set(foundFolders.map((folder) => folder.id))
   const run = await insertDocumentBinRun({

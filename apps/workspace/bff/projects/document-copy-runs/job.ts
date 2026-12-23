@@ -2,6 +2,7 @@ import 'server-only'
 import { isApiError } from '@/lib/api/api-error'
 import { FileMissingError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
@@ -184,6 +185,11 @@ async function removeCopy(session: AuthorizedSession, run: DocumentCopyRun, copy
       const shelf = targetShelfOf(run)
       if (await removeCopiedFolder(session, shelf, copyId)) return null
       return (await findShelfFolder(shelf, session.organizationId, copyId)) ? 'not_empty' : null
+    }
+    if (run.targetScope === 'office_shelf' && !canManageOfficeShelf(session)) {
+      const { moveDocumentToBin } = await import('@/lib/projects/document-bin')
+      await moveDocumentToBin(session, copyId)
+      return null
     }
     const { deleteDocument } = await import('@/lib/documents/document-edits')
     await deleteDocument(session, copyId)

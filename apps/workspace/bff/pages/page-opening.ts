@@ -10,6 +10,7 @@ import {
   isCardDirective,
 } from '@/lib/text/page-directives'
 import { pageTree } from '@/lib/text/page-tree'
+import { pageIconIn } from './page-icon'
 import type { OpeningBlock, OpeningRun, PageOpening } from './opening-wire'
 
 const MOST_LINES = 18
@@ -117,8 +118,8 @@ class Opening {
     return this.taking({ kind: 'table', rows }, rows.length)
   }
 
-  private containerOf(name: string, tone: string | null | undefined, children: readonly RootContent[]): OpeningBlock[] {
-    if (name === CALLOUT_DIRECTIVE) return this.taking({ kind: 'callout', tone: calloutTone(tone), blocks: this.blocksOf(children) })
+  private containerOf(name: string, { tone, icon }: Readonly<Record<string, string | null | undefined>>, children: readonly RootContent[]): OpeningBlock[] {
+    if (name === CALLOUT_DIRECTIVE) return this.taking({ kind: 'callout', tone: calloutTone(tone), icon: pageIconIn(icon), blocks: this.blocksOf(children) })
     if (name === TOGGLE_DIRECTIVE) return children.filter(isLabel).flatMap((label) => this.worded('toggle', this.wordsIn(label)))
     if (name !== COLUMNS_DIRECTIVE) return this.blocksOf(children)
     const before = this.left
@@ -158,7 +159,7 @@ class Opening {
       case 'thematicBreak':
         return this.taking({ kind: 'rule' })
       case 'containerDirective':
-        return this.containerOf(node.name, node.attributes?.tone, node.children)
+        return this.containerOf(node.name, node.attributes ?? {}, node.children)
       case 'leafDirective': {
         const title = this.plain(node)
         if (isCardDirective(node.name)) return this.taking({ kind: 'card', card: node.name, title })

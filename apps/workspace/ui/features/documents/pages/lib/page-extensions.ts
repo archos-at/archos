@@ -4,7 +4,7 @@ import { TableRow } from '@tiptap/extension-table'
 import { ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
 import type { ComponentType } from 'react'
 import { CalloutBlock } from '../blocks/callout-block'
-import { FileCardBlock, PageCardBlock } from '../blocks/card-blocks'
+import { FileBlock, PageCardBlock } from '../blocks/card-blocks'
 import { ContentsBlock } from '../blocks/contents-block'
 import { ImageBlock } from '../blocks/image-block'
 import { DocumentLinkElement, InlineMathElement, PersonElement, RawInlineElement } from '../blocks/inline-elements'
@@ -82,7 +82,7 @@ export function pageExtensions({
     Column,
     withView(OfficeBlock, OfficeBlockView),
     withView(PageCardNode, PageCardBlock),
-    withView(FileCardNode, FileCardBlock),
+    withView(FileCardNode, FileBlock),
     withView(Contents, ContentsBlock),
     withView(OpenPoints, OpenPointsBlock),
     withView(Source, SourceBlock),

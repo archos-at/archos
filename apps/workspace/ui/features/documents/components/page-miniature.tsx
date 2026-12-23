@@ -4,7 +4,7 @@ import type { OpeningBlock, OpeningRun, PageOpening } from '@/lib/pages/opening-
 import { PAGE_CARD_DIRECTIVE } from '@/lib/text/page-directives'
 import { cn } from '@/lib/utils'
 import { loadThumbnail } from '../lib/thumbnail-cache'
-import { CALLOUT_LOOK } from '@/shared/components/MarkdownRenderer/page-elements'
+import { CalloutSign } from '@/shared/components/MarkdownRenderer/page-elements'
 
 const HEADING = { 1: 'text-2xl', 2: 'text-xl', 3: 'text-base' } as const
 const RUN_LOOK = {
@@ -80,15 +80,13 @@ function Block({ block, leads }: { block: OpeningBlock; leads: boolean }): JSX.E
           <span className={cn('line-clamp-2 min-w-0', block.mark === 'done' && 'line-through opacity-70')}><Words runs={block.runs} /></span>
         </p>
       )
-    case 'callout': {
-      const { icon: Icon, ink } = CALLOUT_LOOK[block.tone]
+    case 'callout':
       return (
         <Box>
-          <Icon className={cn('mt-1 size-4 shrink-0', ink)} />
+          <CalloutSign tone={block.tone} icon={block.icon} className="mt-1" />
           <Blocks blocks={block.blocks} />
         </Box>
       )
-    }
     case 'columns':
       return (
         <div className="grid auto-cols-fr grid-flow-col gap-3">

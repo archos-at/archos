@@ -13,8 +13,14 @@ const typesIn = (content: JSONContent): string[] => [content.type ?? '', ...(con
 describe('the block syntax an agent is taught', () => {
   it('reads as one real block after the other, none of them kept as raw source', () => {
     const blocks = blocksOf(own.join('\n'))
-    expect(blocks.map(({ type }) => type)).toEqual(['callout', 'toggle', 'columns', 'pageCard', 'fileCard', 'contents', 'openPoints', 'paragraph'])
+    expect(blocks.map(({ type }) => type)).toEqual(['callout', 'toggle', 'columns', 'pageCard', 'fileCard', 'fileCard', 'contents', 'openPoints', 'paragraph'])
     expect(blocks.flatMap(typesIn)).not.toContain('source')
+  })
+
+  it('knows a heading that folds away, and a file still missing from one that is here', () => {
+    const blocks = blocksOf(own.join('\n'))
+    expect(blocks.find(({ type }) => type === 'toggle')?.attrs).toEqual({ level: 2 })
+    expect(blocks.filter(({ type }) => type === 'fileCard').map(({ attrs }) => attrs?.href)).toEqual([HREF, ''])
   })
 
   it('names a page and a colleague within a line', () => {
@@ -26,7 +32,8 @@ describe('the block syntax an agent is taught', () => {
   it('names every tone, and as many columns as a page takes', () => {
     expect(PAGE_BLOCK_SYNTAX).toContain(`tone="${CALLOUT_TONES.join('|')}"`)
     expect(PAGE_BLOCK_SYNTAX).toContain(`2 to ${MAX_COLUMNS} of these`)
-    for (const tone of CALLOUT_TONES) expect(blocksOf(`:::callout{tone="${tone}"}\ntext\n:::`)[0]?.attrs).toEqual({ tone })
+    for (const tone of CALLOUT_TONES) expect(blocksOf(`:::callout{tone="${tone}"}\ntext\n:::`)[0]?.attrs).toEqual({ tone, icon: null })
+    expect(blocksOf(own.join('\n'))[0]?.attrs).toMatchObject({ icon: '📌' })
   })
 
   const ORDINARY: Record<string, readonly [markdown: string, type: string]> = {

@@ -18,6 +18,10 @@ export const PageSurroundingsContext = createContext<PageSurroundings>(ALONE)
 
 export const usePageSurroundings = (): PageSurroundings => useContext(PageSurroundingsContext)
 
+/** Uploads files beside the page and puts the first of them where one of that name is awaited. */
+export type BringFiles = (files: File[], awaited: string) => Promise<void>
+export const BringFilesContext = createContext<BringFiles>(async () => undefined)
+
 export function useDocumentIcon(href: string): string | null {
   const { icons } = usePageSurroundings()
   return icons.get(documentIdIn(href) ?? '') ?? null

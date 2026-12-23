@@ -35,6 +35,7 @@ export const MERGED_ROUTES = {
     preview: 'document-preview-get',
     file: 'document-file-get',
     'page-picture': 'document-page-picture-get',
+    'page-rendition': 'wiki-rendition-get',
     thumbnail: 'document-thumbnail-get',
     quarantine: 'document-quarantine-get',
     'run-file': 'run-file-rendition-get',

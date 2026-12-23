@@ -11,6 +11,7 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn(() => ({})) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
 vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn() }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ areOfficePages: vi.fn(async () => false) }))
 vi.mock('./bin-shelf', () => ({ binPolicyOf: vi.fn(() => policy) }))
 vi.mock('./cleanup-repository', () => ({ deleteEmptyCreatedFolder: vi.fn().mockResolvedValue(true) }))
 vi.mock('./folder-bin', () => ({ moveFolderToBin: vi.fn(), restoreFolderFromBin: vi.fn() }))
@@ -22,6 +23,7 @@ import { LEGAL_HOLD_MESSAGE, LEGAL_HOLD_REASON } from '@/lib/compliance/legal-ho
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { binPolicyOf } from './bin-shelf'
 import { deleteEmptyCreatedFolder } from './cleanup-repository'
 import { moveDocumentToBin, restoreDocumentFromBin } from './document-bin'
@@ -52,10 +54,10 @@ describe('moveDocumentToBin', () => {
     const result = await moveDocumentToBin(session, 'd1')
 
     expect(binPolicyOf).toHaveBeenCalledWith(PROJECT)
-    expect(policy.createHolder).toHaveBeenCalledWith(session, 'f-plans', 'Plan.pdf')
+    expect(policy.createHolder).toHaveBeenCalledWith(session, doc, 'Plan.pdf')
     expect(moveFolderToBin).toHaveBeenCalledWith(session, { shelf: PROJECT, folderId: 'h1' }, undefined, {
       onlyDocuments: ['d1'],
-      documentId: 'd1',
+      document: doc,
     })
     expect(result).toEqual({ documentId: 'd1', binEntryId: 'h1', purgeAfter: '2026-11-05T00:00:00.000Z' })
   })
@@ -94,7 +96,7 @@ describe('moveDocumentToBin', () => {
     await moveDocumentToBin(session, 'd1')
 
     expect(binPolicyOf).toHaveBeenCalledWith(OFFICE)
-    expect(policy.createHolder).toHaveBeenCalledWith(session, 'f-library', 'Leitfaden.pdf')
+    expect(policy.createHolder).toHaveBeenCalledWith(session, officeDoc, 'Leitfaden.pdf')
     expect(moveFolderToBin).toHaveBeenCalledWith(session, { shelf: OFFICE, folderId: 'h1' }, undefined, expect.anything())
   })
 
@@ -135,10 +137,12 @@ describe('restoreDocumentFromBin', () => {
   it('restores the holder, files the document back beside any namesake that arrived meanwhile, and removes the holder', async () => {
     vi.mocked(findActiveBinEntry).mockResolvedValue({ payload: { documentId: 'd1' } } as never)
     vi.mocked(restoreFolderFromBin).mockResolvedValue({ restoredTo: 'original', folders: 1, documents: 1 })
+    vi.mocked(areOfficePages).mockResolvedValueOnce(true)
 
     const result = await restoreDocumentFromBin(session, 'd1')
 
-    expect(restoreFolderFromBin).toHaveBeenCalledWith(session, { shelf: PROJECT, folderId: 'h1' }, undefined)
+    expect(areOfficePages).toHaveBeenCalledWith([{ ...doc, folderId: 'h1' }])
+    expect(restoreFolderFromBin).toHaveBeenCalledWith(session, { shelf: PROJECT, folderId: 'h1' }, undefined, { isPage: true })
     expect(moveDocumentToFolder).toHaveBeenCalledWith(
       { documentId: 'd1', folderId: 'f-plans', expectedFolderId: 'h1', onConflict: 'keep_both' },
       session

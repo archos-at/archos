@@ -278,6 +278,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'wiki-edit': { step: 'documents', phrase: 'pageEdit', card: null },
   'wiki-arrange': { step: 'documents', phrase: 'pageArrange', card: 'operation_proposal' },
   'wiki-read': { step: 'documents', phrase: 'pageRead', card: null },
+  'wiki-rendition-get': { step: 'documents', phrase: 'pageRead', card: null },
   'passage-check': { step: 'documents', phrase: 'similarPassages', card: null },
   'passage-similar-search': { step: 'documents', phrase: 'similarPassages', card: null },
   'personal-memory-clear': { step: 'note', phrase: 'notesClear', card: 'operation_proposal', destructive: true },

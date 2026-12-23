@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { MAIL_ENTRY_PARAM } from '../components/mail-thread/mail-thread-model'
 import type { FileItem } from '../file-types'
 import { refreshedFileFields } from '../lib/file-item'
-import type { FileShelf } from '../lib/file-shelf'
+import { mayChangeFile, type FileShelf } from '../lib/file-shelf'
 import { clearDocumentLocus } from '../lib/document-locus'
 import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import { backLandsOn } from '@/lib/navigation/history-step'
@@ -25,13 +25,13 @@ export interface PreviewHandlers {
   onMarksChanged: NonNullable<FilePreviewContext['onMarksChanged']>
 }
 
-function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers): FilePreviewContext {
+function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers, file: FileItem): FilePreviewContext {
   return {
     projectId: shelf.projectId ?? undefined,
     projectName: shelf.projectName,
     scope: shelf.documentScope,
     shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
-    canManage: shelf.canManage,
+    canManage: mayChangeFile(shelf, file),
     canCollaborate: shelf.canCollaborate,
     showModels: shelf.showModels,
     lifecyclePermissions: shelf.lifecyclePermissions,
@@ -52,13 +52,13 @@ export function usePreviewChannel(
   const parkedId = storeParked ? storeFileId : null
   const openId = storeParked ? null : storeFileId
 
-  const context = useCallback((): FilePreviewContext => shelfPreviewContext(shelf, handlers), [shelf, handlers])
+  const context = useCallback((file: FileItem): FilePreviewContext => shelfPreviewContext(shelf, handlers, file), [shelf, handlers])
 
-  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context()), [context])
+  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context(file)), [context])
 
   const show = useCallback(() => {
     const held = useFilePreviewStore.getState().file
-    if (held) useFilePreviewStore.getState().reveal(held, context())
+    if (held) useFilePreviewStore.getState().reveal(held, context(held))
   }, [context])
 
   const close = useCallback(() => useFilePreviewStore.getState().close(), [])

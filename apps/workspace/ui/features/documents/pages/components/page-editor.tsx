@@ -13,7 +13,9 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
+import { BringFilesContext, type BringFiles } from '../blocks/page-context'
 import type { PageWriting } from '../hooks/use-page-writing'
+import { awaitedNameAt, fillAwaited } from '../lib/awaited-file'
 import { selectedRun } from '../lib/block-selection'
 import { isFromOthers } from '../lib/edit-origin'
 import { pageClient } from '../lib/page-client'
@@ -50,6 +52,11 @@ export interface PageDiscussion {
 
 export const NO_DISCUSSION: PageDiscussion = { marks: null, markLinkBase: null, onAsk: null, cited: null }
 
+interface FilePlace {
+  readonly at?: number
+  readonly awaited?: string | null
+}
+
 export interface PageEditorHandle {
   readonly writeAtStart: (carried: string, caret?: CaretBeside) => void
 }
@@ -80,7 +87,7 @@ export function PageEditor({
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const pictures = useRef<HTMLInputElement>(null)
   const pictureRange = useRef<Range | null>(null)
-  const latest = useRef({ t, writing, onLeaveTop, titleRest, openDocument, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
+  const latest = useRef({ t, writing, onLeaveTop, titleRest, openDocument, addFiles: (_files: File[], _place?: FilePlace): void => undefined, openBlockMenu: (): boolean => false })
 
   const [setup] = useState(() => ({
     content: pageContent(readPageSource(page.markdown)),
@@ -110,8 +117,11 @@ export function PageEditor({
       attributes: { class: cn(PAGE_SURFACE, PAGE_GUTTER), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body'), 'data-testid': 'page-body' },
       transformPastedHTML: pastedHtml,
       clipboardTextParser: (text, $context, plain, view) => pastedText(text, $context, plain, view.state.schema) as never,
-      handlePaste: (_view, event) => takeFiles(event.clipboardData?.files),
-      handleDrop: (view, event, _slice, moved) => !moved && takeFiles(event.dataTransfer?.files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos),
+      handlePaste: (view, event) => takeFiles(event.clipboardData?.files, { awaited: awaitedNameAt(view.state.doc, view.state.selection.from) }),
+      handleDrop: (view, event, _slice, moved) => {
+        const over = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        return !moved && takeFiles(event.dataTransfer?.files, over ? { at: over.pos, awaited: awaitedNameAt(view.state.doc, over.inside) } : {})
+      },
     },
     onCreate: ({ editor: created }) => writing.started(created),
     onUpdate: ({ transaction }) => {
@@ -119,33 +129,37 @@ export function PageEditor({
     },
   })
 
-  const takeFiles = (files: FileList | null | undefined, at?: number): boolean => {
+  const takeFiles = (files: FileList | null | undefined, place: FilePlace): boolean => {
     const taken = Array.from(files ?? [])
     if (taken.length === 0) return false
-    latest.current.addFiles(taken, at)
+    latest.current.addFiles(taken, place)
     return true
   }
 
   const addFiles = useCallback(
-    (files: File[], at?: number) => {
+    async (files: File[], { at, awaited }: FilePlace = {}): Promise<void> => {
       if (!editor) return
-      for (const file of files) {
+      const uploads = files.map((file, order) => {
         const waiting = toast.loading(t('image.uploading', { name: file.name }))
-        void uploadBesidePage(page, file)
+        const waitsHere = order === 0 ? awaited : null
+        return uploadBesidePage(page, file)
           .then(({ id, name }) => {
             toast.dismiss(waiting)
             if (editor.isDestroyed) return
             const block: JSONContent = isPicture(file)
-              ? { type: 'image', attrs: { src: pictureSource(id), alt: null } }
+              ? { type: 'image', attrs: { src: pictureSource(id), alt: waitsHere || null } }
               : { type: 'fileCard', attrs: { href: hrefOfDocument(page, id), label: name } }
+            if (waitsHere && fillAwaited(editor, waitsHere, block)) return
             if (at !== undefined && at <= editor.state.doc.content.size) editor.chain().insertContentAt(at, block).run()
             else placeBlocks(editor, { from: editor.state.selection.to, to: editor.state.selection.to }, [block], 'after')
           })
-          .catch(() => toast.error(t('image.failed', { name: file.name }), { id: waiting }))
-      }
+          .catch(() => void toast.error(t('image.failed', { name: file.name }), { id: waiting }))
+      })
+      await Promise.all(uploads)
     },
     [editor, page, t]
   )
+  const bringFiles = useCallback<BringFiles>((files, awaited) => addFiles(files, { awaited }), [addFiles])
   const openMenuAt = useCallback<OpenMenuAt>((anchor, event) => void blockMenu.open({ anchor, ...(event ? { event, reason: 'trigger-press' } : {}) }), [blockMenu])
   useEffect(() => {
     latest.current = {
@@ -154,7 +168,7 @@ export function PageEditor({
       onLeaveTop,
       titleRest,
       openDocument,
-      addFiles,
+      addFiles: (files, place) => void addFiles(files, place),
       openBlockMenu: () => {
         const run = editor && selectedRun(editor.state)
         const block = run ? editor.view.nodeDOM(run.from) : null
@@ -226,7 +240,9 @@ export function PageEditor({
   return (
     <BlockSurface editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt}>
       <CitedPassage editor={editor} cited={cited} />
-      <EditorContent editor={editor} />
+      <BringFilesContext.Provider value={bringFiles}>
+        <EditorContent editor={editor} />
+      </BringFilesContext.Provider>
       {marks && <PageThreads editor={editor} marks={marks} linkBase={markLinkBase} />}
       {!marks?.review.draft && <SelectionToolbar editor={editor} page={writing.view} onMark={marks?.mark ?? null} onAsk={onAsk} />}
       {writing.mayEdit && (
@@ -253,7 +269,7 @@ export function PageEditor({
             hidden
             data-testid="page-picture-input"
             onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []))
+              void addFiles(Array.from(event.target.files ?? []))
               event.target.value = ''
             }}
           />

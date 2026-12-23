@@ -16,7 +16,7 @@ import { FETCHED_PAGE } from './fetched-page.fixtures'
 import type { EditPageRequest } from './page-wire'
 
 const mocks = vi.hoisted(() => ({
-  files: { upload: vi.fn(), forgetFile: vi.fn(), bytes: vi.fn() },
+  files: { upload: vi.fn(), forgetFile: vi.fn(), bytes: vi.fn(), pdf: vi.fn(), picture: vi.fn() },
   declareDocuments: vi.fn(async (..._args: unknown[]) => []),
   publishToDocumentRoom: vi.fn(async (..._args: unknown[]) => undefined),
   writer: { by: 'person' } as DraftWriter,
@@ -65,7 +65,7 @@ vi.mock('@/lib/storage/service', () => ({
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
 vi.mock('@/i18n/server', async () => {
   const { translatorFor } = await import('@/i18n/namespace')
-  return { getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
+  return { getLocale: vi.fn(async () => 'de'), getTranslations: vi.fn(async (namespace: Parameters<typeof translatorFor>[0]) => translatorFor(namespace, 'de')) }
 })
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn(async () => undefined), publishToUsers: vi.fn(async () => undefined) }))
@@ -172,6 +172,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     await withPlatformAccess('test teardown', async () => {
       await db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
+      await db.execute(sql`DELETE FROM project_folders WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
     })
     const { closeDb } = await import('@/lib/db')
@@ -197,7 +198,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       as(anna, () => service.createPage(anna, { kind: 'project', projectId }, { title: 'Jour fixe', markdown: FETCHED_PAGE }, REQUEST)),
     )
     expect(page).toMatchObject({ title: 'Jour fixe', standing: 'agent_edit' })
-    expect(page.markdown).toContain(':::callout{tone="tip"}\n**Zuerst lesen:** Hier steht alles.')
+    expect(page.markdown).toContain(':::callout{tone="tip" icon="💡"}\n**Zuerst lesen:** Hier steht alles.')
     expect(page.markdown).not.toContain('<callout')
     expect(leftOut).toContainEqual({ kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' })
     expect(await edit(page.id, { insert: [{ markdown: '<b>Neu</b>', position: 'end' }] })).toMatchObject({ standing: 'agent_edit' })
@@ -371,6 +372,63 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await pictured(bert, id)).toEqual({ url: null, opening: [{ kind: 'text', runs: [{ text: 'IBAN AT61 1904 3002 3457 3201' }] }] })
     expect(JSON.stringify(await byTheAgent(() => pictured(anna, id)))).not.toContain('AT61 1904')
     await expect(pictured(session('user_elsewhere', OTHER_ORG), id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  describe('drawn on sheets', () => {
+    const drawn = (id: string, { who = anna, versionId }: { who?: AuthorizedSession; versionId?: string } = {}): Promise<string> =>
+      as(who, async () => {
+        const { renderWikiPage } = await import('./page-rendition')
+        const { strFromU8, unzipSync } = await import('fflate')
+        mocks.files.pdf.mockImplementation(async (_org: string, _name: string, sent: { body: Uint8Array }) => new Response(new Uint8Array(sent.body)))
+        const word = new Uint8Array(await (await renderWikiPage(who, id, versionId)).arrayBuffer())
+        return strFromU8(unzipSync(word)['word/document.xml'] as Uint8Array)
+      })
+
+    it('shows the text as it stands now, and that of a version when one is asked for', async () => {
+      const { id } = await create('Protokoll')
+      await save(id, 'Erste Fassung')
+      await settleAt(later())
+      await save(id, 'Zweite Fassung')
+      const [{ id: first }] = Array.from(
+        await as(anna, () => db.execute<{ id: string }>(sql`SELECT id FROM document_versions WHERE document_id = ${id}::uuid AND state = 'published'`)),
+      )
+
+      expect(await drawn(id, { who: bert })).toContain('Zweite Fassung')
+      const before = await drawn(id, { versionId: first })
+      expect(before).toContain('Erste Fassung')
+      expect(before).toContain('Protokoll')
+      expect(before).not.toContain('Zweite')
+    })
+
+    it('masks for an agent what it would mask in the text, and names only what the reader may open', async () => {
+      const other = await create('Nachtrag')
+      const { id } = await create('Bankdaten')
+      await save(id, `IBAN AT61 1904 3002 3457 3201\n\n::page[Alt]{href="${other.href}"}\n\n::page[Fremd]{href="/app/projects/p?doc=${randomUUID()}"}`)
+
+      expect(await drawn(id)).toContain('AT61 1904')
+      const forAgent = await byTheAgent(() => drawn(id))
+      expect(forAgent).not.toContain('AT61 1904')
+      expect(forAgent).toContain('Nachtrag')
+      expect(forAgent).toContain('Für Sie nicht verfügbar')
+    })
+
+    it('holds a picture the reader may open, and leaves one that cannot be drawn to its words', async () => {
+      const { NotFoundError } = await import('@/lib/api/errors')
+      const { id: shown } = await create('Foto')
+      const { id } = await create('Fotobericht')
+      await save(id, `![Attika](/api/documents/${shown}/file)\n\n![Fremd](/api/documents/${randomUUID()}/file)`)
+      mocks.files.picture.mockResolvedValue(new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 90, 0, 160, 3, 1, 0x22, 0, 2])))
+      expect(await drawn(id)).toMatch(/<wp:extent cx="1524000" cy="857250"\/>[\s\S]*Attika[\s\S]*Fremd/)
+      expect(mocks.files.picture).toHaveBeenCalledTimes(1)
+
+      mocks.files.picture.mockRejectedValue(new NotFoundError())
+      expect(await drawn(id)).not.toContain('<wp:extent')
+    })
+
+    it('does not exist for another office', async () => {
+      const { id } = await create('Intern')
+      await expect(drawn(id, { who: session('user_elsewhere', OTHER_ORG) })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    })
   })
 
   it('stays a draft while it holds what the office keeps back, says so, and settles once that is gone', async () => {
@@ -549,6 +607,85 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       expect(await mark()).toMatchObject({ words: 'bis zum Freitag' })
       await as(anna, () => service.decidePageEdit(anna, id, { keep: false, ifMatch: edited.contentHash }, REQUEST))
       expect(await mark()).toEqual({ words: 'bis Freitag', versionId: await publishedVersionOf(id) })
+    })
+  })
+
+  describe('in the office library, for a colleague who does not manage it', () => {
+    const LIBRARY = { kind: 'office_shelf' } as const
+    const inLibrary = (title: string, more: { folderId?: string; markdown?: string } = {}, who = anna) =>
+      as(who, async () => (await service.createPage(who, LIBRARY, { title, ...more }, REQUEST)).page)
+    const move = async (documentId: string, folderId: string | null, who = bert) =>
+      as(who, async () => (await import('@/lib/documents/move-to-folder')).moveDocumentToFolder({ documentId, folderId }, who))
+    const folder = async (name: string): Promise<string> => {
+      const [row] = Array.from(
+        await as(anna, () =>
+          db.execute<{ id: string }>(
+            sql`INSERT INTO project_folders (organization_id, scope, name, path) VALUES (${ORG}, 'office_shelf', ${name}, ${name}) RETURNING id`,
+          ),
+        ),
+      )
+      return row.id
+    }
+
+    it('is written, moved, put in the bin and brought back by everyone in the office', async () => {
+      const page = await inLibrary('Bürohandbuch', { markdown: 'Wir gießen Freitags.' })
+      expect(await read(page.id, bert)).toMatchObject({ mayEdit: true })
+      await save(page.id, 'Wir gießen Montags.', bert)
+      expect((await read(page.id)).markdown).toBe('Wir gießen Montags.')
+
+      const place = await folder('Organisation')
+      expect(await move(page.id, place)).toMatchObject({ ok: true })
+      const bin = await import('@/lib/projects/document-bin')
+      await as(bert, () => bin.moveDocumentToBin(bert, page.id))
+      await expect(read(page.id)).rejects.toMatchObject({ status: 404 })
+      expect(await as(bert, () => bin.restoreDocumentFromBin(bert, page.id))).toMatchObject({ folderId: place })
+      expect(await read(page.id)).toMatchObject({ title: 'Bürohandbuch' })
+    })
+
+    it('is written by the agent too, as an edit to keep or undo', async () => {
+      const page = await inLibrary('Urlaub', { markdown: 'Eintragen.' })
+      expect(await append(page.id, 'Rechtzeitig.')).toMatchObject({ standing: 'agent_edit' })
+      expect(await byTheAgent(() => inLibrary('Protokollvorlage', { markdown: 'Ort, Datum' }))).toMatchObject({ standing: 'agent_edit' })
+    })
+
+    it('stays out of the norms, which who manages them keeps', async () => {
+      const { STANDARDS_FOLDER_NAME } = await import('@/lib/office-shelf/standards-folder')
+      const norms = await folder(STANDARDS_FOLDER_NAME)
+      await expect(inLibrary('Eigene Norm', { folderId: norms })).rejects.toMatchObject({ status: 403 })
+      const page = await inLibrary('Kein Regelwerk')
+      await expect(move(page.id, norms)).rejects.toMatchObject({ status: 403 })
+    })
+
+    it('opens no file of the library', async () => {
+      const [plan] = Array.from(
+        await as(anna, () =>
+          db.execute<{ id: string }>(
+            sql`INSERT INTO documents (organization_id, scope, collection_name, filename, content_type, authored_by, created_by, status) VALUES (${ORG}, 'office_shelf', 'coll', 'Preisliste.pdf', 'application/pdf', 'user', ${ANNA}, 'completed') RETURNING id`,
+          ),
+        ),
+      )
+      await expect(move(plan.id, null)).rejects.toMatchObject({ status: 403 })
+      const bin = await import('@/lib/projects/document-bin')
+      await expect(as(bert, () => bin.moveDocumentToBin(bert, plan.id))).rejects.toMatchObject({ status: 403 })
+    })
+
+    it('does not exist for another office', async () => {
+      const page = await inLibrary('Intern')
+      await expect(read(page.id, session(BERT, OTHER_ORG))).rejects.toMatchObject({ status: 404 })
+    })
+  })
+
+  describe('on one’s own shelf', () => {
+    const own = (title: string, who = anna) =>
+      as(who, async () => (await service.createPage(who, { kind: 'personal', userId: who.userId }, { title, markdown: 'Nur für mich.' }, REQUEST)).page)
+
+    it('is written by its owner and by the agent working for them, and found by nobody else', async () => {
+      const page = await own('Notizen')
+      await save(page.id, 'Noch mehr.')
+      expect(await append(page.id, 'Vom Agenten.')).toMatchObject({ standing: 'agent_edit' })
+      expect(await byTheAgent(() => own('Vom Agenten'))).toMatchObject({ standing: 'agent_edit' })
+      await expect(read(page.id, bert)).rejects.toMatchObject({ status: 404 })
+      await expect(as(bert, () => service.savePage(bert, page.id, { markdown: 'x', ifMatch: page.contentHash }))).rejects.toMatchObject({ status: 404 })
     })
   })
 

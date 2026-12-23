@@ -1782,6 +1782,20 @@
     "document-page-picture-get"
    ]
   },
+  "document-get#page-rendition": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "wiki-rendition-get"
+   ]
+  },
   "document-get#thumbnail": {
    "kind": "variant",
    "domain": "documents",

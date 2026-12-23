@@ -24,6 +24,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
   'documents/[id]/page/route.ts': { via: 'readWikiPage' },
+  'documents/[id]/page/rendition/route.ts': { exempt: 'draws a page through renderWikiPage, whose readWikiPage or readVersionContent records the open, and storedPagePicture each picture in it.' },
   'documents/[id]/page/arrangement/route.ts': { exempt: 'nests a page or marks it and answers it through arrangePage, whose readWikiPage records the open.' },
   'documents/[id]/page/duplicate/route.ts': { exempt: 'copies a page and answers the copy through duplicatePage, whose readWikiPage records the open.' },
   'pages/route.ts': { exempt: 'creates a page and answers it through createPage, whose readWikiPage records the open.' },

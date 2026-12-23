@@ -58,6 +58,9 @@ function takeIntoEditor(editor: Editor, text: PageText, base: string, theirs: st
   editor.view.dispatch(tr.setMeta('addToHistory', false).setMeta(FROM_OTHERS, true))
 }
 
+/** What stood on the page before the agent wrote on it; null when it wrote the whole page, or nothing. */
+export const textBeforeAgent = ({ standing, baseMarkdown }: Pick<PageView, 'standing' | 'baseMarkdown'>): string | null => (standing === 'agent_edit' && baseMarkdown?.trim() ? baseMarkdown : null)
+
 function changesShown(editor: Editor, text: PageText, before: string): ShownChange[] {
   const source = readPageSource(before)
   const page = editor.schema.nodeFromJSON(pageContent(source))
@@ -80,7 +83,8 @@ export function usePageWriting(loaded: PageView): PageWriting {
     (page: PageView) => {
       const editor = editorRef.current
       if (!editor || editor.isDestroyed) return
-      const changes = page.standing === 'agent_edit' && page.baseMarkdown !== null ? changesShown(editor, text, page.baseMarkdown) : []
+      const before = textBeforeAgent(page)
+      const changes = before === null ? [] : changesShown(editor, text, before)
       editor.view.dispatch(showChanges(editor.state, changes))
     },
     [text]

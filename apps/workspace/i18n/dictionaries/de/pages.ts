@@ -34,6 +34,7 @@ export const pages: typeof en.pages = {
   },
   agentEdit: {
     title: '{productName} hat diese Seite geändert',
+    written: 'Von {productName} geschrieben',
     keep: 'Behalten',
     undo: 'Rückgängig',
     failed: 'Das hat nicht geklappt. Versuchen Sie es erneut.',
@@ -151,7 +152,7 @@ export const pages: typeof en.pages = {
     formula: { name: 'Formel', hint: 'Eine Berechnung, sauber gesetzt', words: 'formel berechnung mathematik' },
   },
   callout: {
-    tone: 'Art des Hinweises',
+    tone: 'Zeichen des Hinweises',
     tones: { note: 'Notiz', tip: 'Tipp', warning: 'Achtung', important: 'Wichtig' },
   },
   toggle: { open: 'Aufklappen', close: 'Einklappen' },
@@ -177,6 +178,7 @@ export const pages: typeof en.pages = {
   },
   source: { edit: 'Bearbeiten', done: 'Fertig', field: 'Woraus dieser Baustein entsteht', empty: 'Noch nichts zu sehen' },
   card: { open: '{title} öffnen', gone: 'Für Sie nicht verfügbar', subpage: 'Seite', file: 'Datei' },
+  awaited: { bring: 'Fehlt noch. Ziehen Sie die Datei hierher oder wählen Sie sie aus.', missing: 'Fehlt auf dieser Seite noch.', choose: 'Datei wählen' },
   contents: { empty: 'Hier erscheinen die Überschriften dieser Seite.' },
   openPoints: {
     title: 'Offene Punkte',

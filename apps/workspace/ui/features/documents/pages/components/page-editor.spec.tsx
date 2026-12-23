@@ -1,11 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Editor } from '@tiptap/core'
 import { I18nProvider } from '@/i18n'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { PageWriting } from '../hooks/use-page-writing'
+import { uploadBesidePage } from '../lib/page-upload'
 import { NO_DISCUSSION, PageEditor } from './page-editor'
 
+vi.mock('../lib/page-upload', async (original) => ({ ...(await original<typeof import('../lib/page-upload')>()), uploadBesidePage: vi.fn() }))
 vi.mock('@/features/search', () => ({ postSearch: vi.fn().mockResolvedValue({ sections: {} }), documentHitHref: () => '/app' }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: 'user_me', name: 'Anna Maier' } }) }))
 vi.mock('@/lib/assignments/client', () => ({ listAssignmentCandidates: vi.fn().mockResolvedValue([]) }))
@@ -50,6 +53,67 @@ describe('the menu of a block', () => {
     const click = Object.defineProperty(new MouseEvent('click', { bubbles: true, detail: 1 }), 'isTrusted', { value: true })
     await act(async () => void bar.querySelector('[data-attr=page-block-menu]')?.dispatchEvent(click))
     expect(openedBy(await turnInto())).toBe('pointer')
+  })
+})
+
+describe('the sign of a callout', () => {
+  const toneOf = (editor: Editor) => editor.state.doc.firstChild?.attrs
+  const openSigns = async () => {
+    await userEvent.click(await screen.findByTestId('page-callout-tone'))
+    return within(await screen.findByTestId('page-callout-signs'))
+  }
+
+  it('is any emoji, or one of the four that say what it is', async () => {
+    const editor = await open(':::callout{tone="warning"}\nFrist\n:::')
+    expect(screen.getByTestId('page-callout-tone')).toHaveAccessibleName('Zeichen des Hinweises: Achtung')
+    await openSigns()
+    await userEvent.type(screen.getByLabelText('Symbol suchen'), 'kran{Enter}')
+    expect(toneOf(editor)).toEqual({ tone: 'warning', icon: '🏗️' })
+    expect(screen.queryByTestId('page-callout-signs')).not.toBeInTheDocument()
+    expect(screen.getByTestId('page-callout-tone')).toHaveAccessibleName('Zeichen des Hinweises: 🏗️')
+
+    await userEvent.click((await openSigns()).getByRole('radio', { name: 'Tipp' }))
+    expect(toneOf(editor)).toEqual({ tone: 'tip', icon: null })
+  })
+})
+
+describe('the place of a file still missing', () => {
+  const blocksIn = (editor: Editor) => (editor.getJSON().content ?? []).map(({ type, attrs }) => ({ type, ...attrs }))
+  const PICTURE = new File(['x'], 'IMG_2041.png', { type: 'image/png' })
+  const DRAWING = new File(['x'], 'EG_final.pdf', { type: 'application/pdf' })
+
+  beforeEach(() => void vi.mocked(uploadBesidePage).mockImplementation(async (_page, file) => ({ id: 'd1', name: file.name })))
+
+  it('takes the picture a person chooses, under the name it had', async () => {
+    const editor = await open('Oben\n\n::file[Ansicht Süd]\n\nUnten')
+    expect(await screen.findByTestId('page-awaited-file')).toHaveTextContent('Ansicht Süd')
+    await userEvent.upload(screen.getByTestId('page-awaited-input'), PICTURE)
+    await waitFor(() => expect(blocksIn(editor)[1]).toMatchObject({ type: 'image', src: '/api/documents/d1/file', alt: 'Ansicht Süd' }))
+    expect(blocksIn(editor)).toHaveLength(3)
+  })
+
+  it('takes a file dropped on it, wherever writing has moved it meanwhile', async () => {
+    const editor = await open('Oben\n\n::file[Grundriss]')
+    const place = await screen.findByTestId('page-awaited-file')
+    let arrive = (_file: { id: string; name: string }): void => undefined
+    vi.mocked(uploadBesidePage).mockImplementation(() => new Promise((done) => (arrive = done)))
+    vi.spyOn(editor.view, 'posAtCoords').mockReturnValue({ pos: 7, inside: 6, affinity: 1 })
+    fireEvent.drop(place, { dataTransfer: { files: [DRAWING], types: ['Files'], getData: () => '' } })
+    act(() => void editor.commands.insertContentAt(0, { type: 'paragraph', content: [{ type: 'text', text: 'Ganz oben' }] }))
+    await act(async () => arrive({ id: 'd2', name: 'EG_final.pdf' }))
+    await waitFor(() => expect(blocksIn(editor)).toEqual([
+      expect.objectContaining({ type: 'paragraph' }),
+      expect.objectContaining({ type: 'paragraph' }),
+      expect.objectContaining({ type: 'fileCard', href: expect.stringContaining('doc=d2'), label: 'EG_final.pdf' }),
+    ]))
+  })
+
+  it('stays when the upload fails, so it can be tried again', async () => {
+    vi.mocked(uploadBesidePage).mockRejectedValue(new Error('offline'))
+    const editor = await open('::file[Grundriss]')
+    await userEvent.upload(await screen.findByTestId('page-awaited-input'), DRAWING)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Datei wählen' })).toBeEnabled())
+    expect(blocksIn(editor)[0]).toMatchObject({ type: 'fileCard', href: '', label: 'Grundriss' })
   })
 })
 

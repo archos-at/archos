@@ -11,6 +11,7 @@ import { declareAll, declareOrLeaveToReconcile } from '@/lib/documents/declare-c
 import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import type { ShelvedDocument } from '@/lib/documents/shelved-document'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { decodeDocumentListCursor, encodeDocumentListCursor } from '@/lib/documents/list-cursor'
@@ -52,7 +53,7 @@ export interface BinFolderResult {
 interface BinOptions {
   purgeAfter?: Date
   onlyDocuments?: readonly string[]
-  documentId?: string
+  document?: ShelvedDocument
 }
 
 export const FOLDER_CONTENTS_CHANGED_REASON = 'folder-contents-changed'
@@ -82,7 +83,7 @@ export async function moveFolderToBin(
   const { organizationId } = session
   const { shelf } = input
   const policy = binPolicyOf(shelf)
-  await policy.assertMayDelete(session)
+  await policy.assertMayDelete(session, options.document ? [options.document] : [])
   const db = getDb()
   const root = await withTenant({ organizationId }, () => findFolderInOrg(db, shelf, organizationId, input.folderId))
   if (!root || root.deletedAt) throw new NotFoundError('Folder not found')
@@ -116,7 +117,7 @@ export async function moveFolderToBin(
         ...owner,
         folderIds: subtree,
         documents: 0,
-        ...(options.documentId ? { documentId: options.documentId } : {}),
+        ...(options.document ? { documentId: options.document.id } : {}),
       }
       await insertFolderBinEntry(tx, {
         organizationId,
@@ -220,10 +221,11 @@ export interface RestoreFolderResult {
 export async function restoreFolderFromBin(
   session: AuthorizedSession,
   input: ShelfFolderRef,
-  request?: Request
+  request?: Request,
+  entry = { isPage: false }
 ): Promise<RestoreFolderResult> {
   const { root, access, policy } = await binEntryFor(session, input.shelf, input.folderId)
-  if (access.levelOf(root.id) !== 'write' || !(await access.mayRestore())) throw folderReadOnlyError()
+  if (access.levelOf(root.id) !== 'write' || !(await access.mayRestore(entry))) throw folderReadOnlyError()
 
   const { restoredTo, folders, documents } = await unbinEntry(session.organizationId, root)
 
@@ -289,12 +291,13 @@ export async function listFolderBin(
   const access = await binPolicyOf(shelf).access(session)
   const cursor = query.cursor ? decodeDocumentListCursor(query.cursor) : null
   const reader = await shelfReaderFor(session, { scope: shelf.kind, projectId: shelfProjectId(shelf) })
-  const [page, mayRestore, canPurge, directory, purgeable] = await Promise.all([
+  const [page, mayRestoreAny, mayRestorePage, canPurge, directory, purgeable] = await Promise.all([
     listBinEntries(session.organizationId, shelf, reader, {
       limit: query.limit ?? BIN_PAGE_SIZE,
       ...(cursor ? { cursor: { deletedAt: cursor.createdAt, folderId: cursor.id } } : {}),
     }),
-    access.mayRestore(),
+    access.mayRestore({ isPage: false }),
+    access.mayRestore({ isPage: true }),
     access.mayPurge(),
     loadOrganizationDirectory(session.organizationId),
     access.mayPurge().then((may) => (may ? listPurgeableBinEntries(session.organizationId, shelf, access) : [])),
@@ -304,6 +307,7 @@ export async function listFolderBin(
     if (!atLeast(level, 'read')) return []
     const person = row.deletedBy ? directory.get(row.deletedBy) : undefined
     const pending = row.status === 'pending'
+    const mayRestore = row.document?.isPage ? mayRestorePage : mayRestoreAny
     return [
       {
         ...row,
