@@ -181,6 +181,7 @@ export const cad: typeof en.cad = {
       'Bitte sieh im Modell nach, ob die Änderung „{title}“ übernommen wurde. Ändere dabei nichts.',
     accept: '{elements} ändern',
     acceptAll: 'Übernehmen',
+    acceptCreate: '{elements} anlegen',
     acceptDelete: '{elements} löschen',
     nothingLeft: 'Kein Element ausgewählt.',
     leftOut: 'Nicht dabei',

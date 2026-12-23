@@ -44,7 +44,8 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     await instance.sight.leave(StoryView(instance))
     seen = await _bring_into_view(instance, wanted, stories, colors)
     await instance.sight.arrive(StoryView(instance))
-    if wanted.mode == "highlight" and seen.window == "plan":
+    in_one_color = len({*map(tuple, colors.values())}) == 1
+    if wanted.mode == "highlight" and seen.window == "plan" and in_one_color:
         rooms = [one.guid for one in rows if one.type == "Zone" and one.guid in seen.visible]
         await _calmly(instance.sight.select(instance, rooms))
     refused = await _mark(instance, wanted, colors) if seen.visible and wanted.mode == "select" else []

@@ -100,9 +100,14 @@ export const guidsOf = (rows: readonly CadChangeRow[]): string[] => [
 /** The type every element of the group has, or null when it holds several. */
 export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(rows)
 
-export function commonType(rows: readonly CadChangeRow[]): string | null {
-  const type = rows[0]?.type ?? null
-  return rows.every((row) => row.type === type) ? type : null
+export const commonType = (rows: readonly CadChangeRow[]): string | null => common(rows, 'type')
+
+export const commonAction = (rows: readonly CadChangeRow[]): CadChangeRow['action'] | null =>
+  common(rows, 'action')
+
+function common<Key extends keyof CadChangeRow>(rows: readonly CadChangeRow[], key: Key): CadChangeRow[Key] | null {
+  const first = rows[0]?.[key] ?? null
+  return rows.every((row) => row[key] === first) ? first : null
 }
 
 /** A change the CAD program reports without saying what it was and what it becomes. */

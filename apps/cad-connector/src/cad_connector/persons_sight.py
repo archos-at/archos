@@ -53,7 +53,7 @@ class PersonsSight:
             await story_view.instance.archicad.call("navigator_set_zoom", {"zoomBox": dict(before.zoom)})
 
     async def select(self, instance: "Instance", guids: Collection[str]) -> None:
-        """A surface drawn over a room hides its colour; what is selected is drawn above everything."""
+        """A surface drawn over a room hides its colour; a selection lies above everything, in a colour of its own."""
         count, _ = await instance.read_selection()
         if count or not guids:
             return

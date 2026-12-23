@@ -82,6 +82,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   let connection: typeof import('./connection-service')
   let connector: typeof import('./connector-service')
   let proposals: typeof import('@/lib/proposals/service')
+  let decisions: typeof import('@/lib/projects/proposal-decision-rows')
   let acting: typeof import('@/lib/agent-api/acting-session')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -178,6 +179,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     connection = await import('./connection-service')
     connector = await import('./connector-service')
     proposals = await import('@/lib/proposals/service')
+    decisions = await import('@/lib/projects/proposal-decision-rows')
     acting = await import('@/lib/agent-api/acting-session')
     const [project] = await execute<{ id: string }>(
       ANNA,
@@ -711,6 +713,15 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const proposal = await propose('cad-change-revert', view.id)
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
       expect(fireOf(W1)).toBe('EI 60')
+    })
+
+    it('stands among the decisions of the project as taken back', async () => {
+      await open()
+      const view = await applied(fire([W1]))
+      const decided = async () => (await asRequest(ANNA, () => decisions.listRecentDecidedProposals(projectId, ORG, 1))).map(({ takenBack }) => takenBack)
+      expect(await decided()).toEqual([false])
+      await revert(view.id)
+      expect(await decided()).toEqual([true])
     })
 
     describe('by the undo of the program itself', () => {

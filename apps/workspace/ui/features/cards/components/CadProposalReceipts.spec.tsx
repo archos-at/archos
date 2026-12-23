@@ -119,6 +119,17 @@ describe('a proposed change to the open model', () => {
     expect(acceptButton()).toBeNull()
   })
 
+  it.each([
+    ['create', '3 Bemaßungen anlegen'],
+    ['modify', '3 Bemaßungen ändern'],
+    ['delete', '3 Bemaßungen löschen'],
+  ] as const)('says on the button what happens to the elements: %s', async (action, label) => {
+    const row = { ...WALL_SCENE.changes[0], type: 'Dimension', field: null, action }
+    const changes = ['A', 'B', 'C'].map((guid) => ({ ...row, guid, elementId: guid }))
+    draw({ ...change('previewed', { id: `button-${action}` }), changes }, 'proposed')
+    expect(await screen.findByRole('button', { name: label })).toBeTruthy()
+  })
+
   it('proposes every element it was asked for, and applies all but the one pressed away', async () => {
     const apply = draw(drawn(WALL_SCENE, 'previewed'), 'proposed')
     expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()
