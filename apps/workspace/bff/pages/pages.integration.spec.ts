@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => ({
   declareDocuments: vi.fn(async (..._args: unknown[]) => []),
   publishToDocumentRoom: vi.fn(async (..._args: unknown[]) => undefined),
   writer: { by: 'person' } as DraftWriter,
+  captureServer: vi.fn(),
 }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: mocks.captureServer }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files: mocks.files }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: mocks.declareDocuments }))
 vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: mocks.publishToDocumentRoom }))
@@ -57,7 +59,6 @@ vi.mock('@/lib/storage/service', () => ({
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
-vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn(async () => undefined) }))
 
@@ -101,7 +102,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
 
   const create = (title: string, more: { parentId?: string; markdown?: string; screeningRelease?: 'name' } = {}, who = anna) =>
     as(who, async () => (await service.createPage(who, { kind: 'project', projectId }, { title, ...more }, REQUEST)).page)
-  const read = (id: string, who = anna) => as(who, () => service.readPage(who, id))
+  const read = (id: string, who = anna) => as(who, () => service.readWikiPage(who, id))
   const save = async (id: string, markdown: string, who = anna, ifMatch?: string) => {
     const match = ifMatch ?? (await read(id, who)).contentHash
     return as(who, () => service.savePage(who, id, { markdown, ifMatch: match }))
@@ -225,10 +226,14 @@ describe.skipIf(!url)('a page, against Postgres', () => {
   it('refuses a save over text the writer has not seen, and hands it to them', async () => {
     const { id, contentHash } = await create('Gleichzeitig')
     await save(id, 'Von Anna', anna, contentHash)
+    mocks.captureServer.mockClear()
     await expect(save(id, 'Von Bert', bert, contentHash)).rejects.toMatchObject({
       status: 409,
       details: { reason: 'page_changed', markdown: 'Von Anna', standing: 'typing' },
     })
+    expect(mocks.captureServer, 'the newer text reached them, so it counts as an open').toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'document_downloaded', distinctId: bert.userId, properties: expect.objectContaining({ document_id: id, access: 'open' }) }),
+    )
   })
 
   it('takes two saves at once without losing either silently', async () => {

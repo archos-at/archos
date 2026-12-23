@@ -169,7 +169,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   React.useEffect(() => {
     if (open) setLeavesForPage(false)
   }, [open])
-  const createPage = async (): Promise<void> => {
+  const openNewPage = async (): Promise<void> => {
     if (!(await newPage?.create())) return
     setLeavesForPage(true)
     onOpenChange(false)
@@ -181,7 +181,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             key: 'new-page',
             label: tPages('create'),
             icon: NotebookText,
-            run: () => void createPage(),
+            run: () => void openNewPage(),
             changesSomething: true,
             staysOpen: true,
             busyLabel: newPage.creating ? tPages('creating') : undefined,

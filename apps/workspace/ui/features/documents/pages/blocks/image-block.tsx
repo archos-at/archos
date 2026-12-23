@@ -18,7 +18,7 @@ export function ImageBlock({ node, editor, selected, updateAttributes }: ReactNo
       <div className={cn('w-fit rounded-surface', SELECTED_BLOCK)} data-selected={selected && editor.isEditable} data-drag-handle>
         {SAME_ORIGIN.test(src) ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={caption} className="border-base rounded-surface h-auto max-h-[70vh] max-w-full border" />
+          <img src={src} alt={caption} className="border-base rounded-surface h-auto max-h-[70svh] max-w-full border" />
         ) : (
           <a href={src} target="_blank" rel="noopener noreferrer nofollow" className="text-sm underline underline-offset-4">
             {caption || src}

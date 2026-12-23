@@ -30,13 +30,13 @@ function office({ failing = [], onRequest = () => {} }: { failing?: string[]; on
       uploads.set(file.name, { originPath, folderId })
       return `file-${file.name}`
     },
-    createPage: async (page) => {
+    makePage: async (page) => {
       fails(page.title)
       const id = `page-${page.title}`
       pages.set(page.title, { ...page })
       return { id, title: page.title, contentHash: 'h' } as PageView
     },
-    savePage: async ({ title }, markdown) => {
+    fillPage: async ({ title }, markdown) => {
       fails(`save ${title}`)
       saved.push(title)
       pages.set(title, { ...(pages.get(title) as Kept), markdown })

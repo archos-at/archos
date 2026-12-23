@@ -120,7 +120,7 @@ async function refsFor(session: AuthorizedSession, documentIds: readonly string[
 
 const inOrder = (ids: readonly string[], refs: Map<string, PageRef>): PageRef[] => ids.flatMap((id) => refs.get(id) ?? [])
 
-export async function readPage(session: AuthorizedSession, documentId: string): Promise<ReadPage> {
+export async function readWikiPage(session: AuthorizedSession, documentId: string): Promise<ReadPage> {
   const document = await requirePage(session, documentId)
   const writer = await draftWriter()
   if (writer.by !== 'person') await refuseLicensedFileForAgent(session, documentId)
@@ -201,18 +201,14 @@ export async function createPage(
   await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parent?.id ?? null, editedBy: session.userId })
   const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
   if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
-  return { page: await readPage(session, documentId), leftOut }
+  return { page: await readWikiPage(session, documentId), leftOut }
 }
 
 export async function savePage(session: AuthorizedSession, documentId: string, { markdown, ifMatch }: SavePageRequest, request?: Request): Promise<PageSaved> {
   return writePage(session, documentId, request, async (working) => {
     if (working.contentHash !== ifMatch) {
-      throw new ConflictError('The page changed since you read it', {
-        reason: PAGE_CHANGED,
-        markdown: await storedText(session.organizationId, working.fileId),
-        contentHash: working.contentHash,
-        standing: working.standing,
-      })
+      const { markdown: newer, contentHash, standing } = await readWikiPage(session, documentId)
+      throw new ConflictError('The page changed since you read it', { reason: PAGE_CHANGED, markdown: newer, contentHash, standing })
     }
     return storedPageText(markdown)
   })

@@ -23,11 +23,11 @@ vi.mock('../lib/page-import-requests', () => ({
       return Object.fromEntries(paths.map((path) => [path, path]))
     },
     upload: async (file) => file.name,
-    createPage: async ({ title, released }) => {
+    makePage: async ({ title, released }) => {
       office.created.push({ title, screeningRelease: released })
       return { id: title, title, contentHash: 'h' } as PageView
     },
-    savePage: async () => undefined,
+    fillPage: async () => undefined,
     refusalOf: () => ({ screened: false, endsImport: false }),
   }),
 }))

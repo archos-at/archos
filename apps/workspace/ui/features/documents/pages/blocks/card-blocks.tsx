@@ -39,7 +39,7 @@ export function PageCardBlock({ node, selected, editor }: ReactNodeViewProps): J
   )
 }
 
-async function thumbnailOf(documentId: string, signal: AbortSignal): Promise<string | null> {
+async function cardPicture(documentId: string, signal: AbortSignal): Promise<string | null> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/thumbnail`, { signal })
   if (!response.ok) return null
   const { url } = (await response.json()) as { url?: string | null }
@@ -54,7 +54,7 @@ export function FileCardBlock({ node, selected, editor }: ReactNodeViewProps): J
   const title = useDocumentTitle(href, String(node.attrs.label)) || t('card.file')
   const gone = known && !titles.has(id)
   const open = useOpen(href)
-  const { value: picture } = useLoaded(id !== '' && !gone ? id : null, (signal) => thumbnailOf(id, signal))
+  const { value: picture } = useLoaded(id !== '' && !gone ? id : null, (signal) => cardPicture(id, signal))
   const [missing, setMissing] = useState<string | null>(null)
   return (
     <NodeViewWrapper

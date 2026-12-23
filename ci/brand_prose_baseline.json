@@ -124,7 +124,7 @@
   "apps/workspace/tests/fixtures/openapi.json": 80,
   "apps/workspace/tests/fixtures/proposals.schema.json": 8,
   "apps/workspace/tests/fixtures/surface-parity.json": 6,
-  "apps/workspace/tests/fixtures/workspace/catalog.json": 76,
+  "apps/workspace/tests/fixtures/workspace/catalog.json": 81,
   "apps/workspace/tests/test-utils/marks-for-reader.ts": 2,
   "apps/workspace/ui/features/cards/card-interactivity.spec.tsx": 1,
   "apps/workspace/ui/features/cards/components/CanvasActivityCard.spec.tsx": 2,

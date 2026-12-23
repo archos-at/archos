@@ -11,10 +11,20 @@ const HEADINGS = cn(
 )
 const LISTS = cn(
   '[&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_:is(ul,ol)]:my-1 [&_li]:my-0.5 [&_li>p]:my-0.5 [&_ol>li]:marker:tabular-nums',
-  '[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0 [&_li[data-checked]]:flex [&_li[data-checked]]:gap-2.5 [&_li[data-checked]>div]:min-w-0 [&_li[data-checked]>div]:flex-1 [&_li[data-checked]>div>p]:my-0.5',
-  '[&_li[data-checked]>label]:flex [&_li[data-checked]>label]:h-7 [&_li[data-checked]>label]:items-center [&_li[data-checked]>label]:select-none',
-  '[&_li[data-checked]_input]:accent-primary [&_li[data-checked]_input]:size-4 pointer-coarse:[&_li[data-checked]_input]:size-5',
+  '[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0 [&_li[data-checked]]:flex [&_li[data-checked]]:gap-1.5 [&_li[data-checked]>div]:min-w-0 [&_li[data-checked]>div]:flex-1 [&_li[data-checked]>div>p]:my-0.5',
+  '[&_li[data-checked]>label]:-ml-1 [&_li[data-checked]>label]:flex [&_li[data-checked]>label]:h-7 [&_li[data-checked]>label]:items-center [&_li[data-checked]>label]:select-none',
+  'pointer-coarse:[&_li[data-checked]>label]:-ml-3 pointer-coarse:[&_li[data-checked]>label]:size-11 pointer-coarse:[&_li[data-checked]>label]:justify-center',
+  'pointer-coarse:[&_li[data-checked]]:gap-0 pointer-coarse:[&_li[data-checked]>div]:pt-1.5',
   '[&_li[data-checked=true]>div>p:first-child]:text-muted-foreground [&_li[data-checked=true]>div>p:first-child]:line-through'
+)
+/** 24 px to click, 44 px to touch, around a box as small as the text. */
+const CHECKBOXES = cn(
+  '[&_li[data-checked]_input]:relative [&_li[data-checked]_input]:size-6 [&_li[data-checked]_input]:cursor-pointer [&_li[data-checked]_input]:appearance-none [&_li[data-checked]_input]:outline-none',
+  "[&_li[data-checked]_input]:before:absolute [&_li[data-checked]_input]:before:inset-1 [&_li[data-checked]_input]:before:content-[''] pointer-coarse:[&_li[data-checked]_input]:before:inset-0.5",
+  '[&_li[data-checked]_input]:before:rounded-inline [&_li[data-checked]_input]:before:border [&_li[data-checked]_input]:before:border-(--ds-line-strong) [&_li[data-checked]_input:hover]:before:bg-hover',
+  '[&_li[data-checked]_input:checked]:before:border-primary [&_li[data-checked]_input:checked]:before:bg-primary [&_li[data-checked]_input:focus-visible]:before:outline-ring [&_li[data-checked]_input:focus-visible]:before:outline-2 [&_li[data-checked]_input:focus-visible]:before:outline-offset-2',
+  "[&_li[data-checked]_input:checked]:after:absolute [&_li[data-checked]_input:checked]:after:top-1/2 [&_li[data-checked]_input:checked]:after:left-1/2 [&_li[data-checked]_input:checked]:after:h-2 [&_li[data-checked]_input:checked]:after:w-1 [&_li[data-checked]_input:checked]:after:content-['']",
+  '[&_li[data-checked]_input:checked]:after:border-primary-foreground [&_li[data-checked]_input:checked]:after:-translate-x-1/2 [&_li[data-checked]_input:checked]:after:-translate-y-[60%] [&_li[data-checked]_input:checked]:after:rotate-45 [&_li[data-checked]_input:checked]:after:border-r-[1.5px] [&_li[data-checked]_input:checked]:after:border-b-[1.5px]'
 )
 const TEXT = cn(
   '[&_p]:my-1.5 [&_p]:min-h-[1.5em] [&_strong]:font-medium',
@@ -48,6 +58,6 @@ const PASSAGES = cn(
   '[&_:is(.page-passage,.page-passage-closed,.page-passage-open)]:cursor-pointer'
 )
 
-export const PAGE_TYPOGRAPHY = cn('text-foreground text-answer break-words', HEADINGS, TEXT, LISTS, TABLES, LAYOUT)
-export const PAGE_SURFACE = cn('relative min-h-[40vh] pb-32 outline-none!', PAGE_TYPOGRAPHY, PLACEHOLDER, CHANGES, SELECTED, PASSAGES)
+export const PAGE_TYPOGRAPHY = cn('text-foreground text-answer break-words', HEADINGS, TEXT, LISTS, CHECKBOXES, TABLES, LAYOUT)
+export const PAGE_SURFACE = cn('relative min-h-[40svh] pb-32 outline-none!', PAGE_TYPOGRAPHY, PLACEHOLDER, CHANGES, SELECTED, PASSAGES)
 export const PAGE_GUTTER = 'px-4 @2xl/page:px-16'

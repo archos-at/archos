@@ -19,8 +19,8 @@ export interface NewPage {
 export interface PageImportRequests {
   ensureFolders: (paths: readonly string[]) => Promise<Record<string, string>>
   upload: (file: File, to: { folderId: string | null; originPath: string; released: boolean }) => Promise<string>
-  createPage: (page: NewPage) => Promise<PageView>
-  savePage: (page: PageView, markdown: string) => Promise<void>
+  makePage: (page: NewPage) => Promise<PageView>
+  fillPage: (page: PageView, markdown: string) => Promise<void>
   refusalOf: (error: unknown) => { screened: boolean; endsImport: boolean }
 }
 
@@ -170,7 +170,7 @@ class PageImportRun {
     const { markdown, waits, missing } = this.textOf(page)
     const whole = !waits && markdown.length <= MAX_PAGE_CHARACTERS
     try {
-      const made = await this.input.requests.createPage({
+      const made = await this.input.requests.makePage({
         title: page.title,
         folderId: this.folderIdOf(page.folder),
         parentId: this.parentIdOf(page),
@@ -194,7 +194,7 @@ class PageImportRun {
     const path = pathOf(page.folder, page.title)
     try {
       if (markdown.length > MAX_PAGE_CHARACTERS) this.leftOut.push({ path, reason: 'text' })
-      else if (made && markdown !== '') await this.input.requests.savePage(made, markdown)
+      else if (made && markdown !== '') await this.input.requests.fillPage(made, markdown)
     } catch {
       this.leftOut.push({ path, reason: 'text' })
     }

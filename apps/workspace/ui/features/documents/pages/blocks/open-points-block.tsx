@@ -45,7 +45,7 @@ export function OpenPointsBlock({ node, editor, selected }: ReactNodeViewProps):
         <span className="min-w-0 truncate text-sm font-medium">{node.attrs.label ? `${t('openPoints.title')}, ${String(node.attrs.label)}` : t('openPoints.title')}</span>
         <a
           href={`/app/projects/${encodeURIComponent(projectId)}/files/open-points`}
-          className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline underline-offset-4 pointer-coarse:py-3"
+          className="text-muted-foreground hover:text-foreground shrink-0 py-1 text-xs underline underline-offset-4 pointer-coarse:py-3.5"
           data-attr="page-open-points-all"
         >
           {t('openPoints.all')}

@@ -11,7 +11,6 @@ import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
-import { isPageFile } from '../../document-kind'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { documentBinResultSchema } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
@@ -34,7 +33,6 @@ export interface ActionableDocument extends NamedDocument {
   authoredBy?: string | null
   folderId?: string | null
   contentType?: string | null
-  mailThread?: unknown
   retryable?: boolean
 }
 
@@ -116,7 +114,6 @@ export function useDocumentActions({
   const [isMoving, setIsMoving] = useState(false)
   const [downloadFailed, setDownloadFailed] = useState(false)
 
-  const isPage = isPageFile(document)
   const storedName = documentDisplayName(document)
   const name = nameWithoutMarkdownEnding(storedName)
   const isRenamed = storedName !== document.filename

@@ -155,7 +155,7 @@ function ParentLink({ parent, label, openDocument }: { parent: PageRef; label: s
   return (
     <a
       href={parent.href}
-      className="hover:text-foreground min-w-0 truncate underline-offset-4 hover:underline pointer-coarse:py-3"
+      className="hover:text-foreground min-w-0 truncate underline-offset-4 hover:underline pointer-coarse:py-3.5"
       data-attr="page-parent-open"
       data-testid="page-parent"
       onClick={(event) => {

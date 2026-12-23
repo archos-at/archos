@@ -45,9 +45,9 @@ export function pageImportRequests(shelf: ImportShelf, foldersEndpoint: string, 
     ensureFolders: (paths) => sendPersistently(() => ensureFolders(foldersEndpoint, targetFolderId, paths)),
     upload: async (file, { folderId, originPath, released }) =>
       (await sendPersistently(() => uploadBesidePage(placeOf(shelf, folderId), file, { originPath, nameReleased: released }))).id,
-    createPage: ({ released, ...page }) =>
+    makePage: ({ released, ...page }) =>
       sendPersistently(() => pageClient.create({ ...shelf, ...page, ...(released ? { screeningRelease: 'name' as const } : {}) })),
-    savePage: async (page, markdown) => {
+    fillPage: async (page, markdown) => {
       try {
         await sendPersistently(() => pageClient.save(page.id, markdown, page.contentHash))
       } catch (error) {

@@ -207,7 +207,7 @@ export function PageEditor({
     [caretMenu, create, editor, openDocument, page.projectId, t]
   )
 
-  if (!editor) return <div className="min-h-[40vh]" aria-busy="true" />
+  if (!editor) return <div className="min-h-[40svh]" aria-busy="true" />
   return (
     <BlockSurface editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt}>
       <CitedPassage editor={editor} cited={cited} />
