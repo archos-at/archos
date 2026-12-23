@@ -1,10 +1,6 @@
 export const answerExport = {
   documentTitle: 'Answer',
   fileName: 'answer',
-  aiDisclosure: {
-    withOrganization: 'Written by {productName}, an AI system, on behalf of {organization}.',
-    withoutOrganization: 'Written by {productName}, an AI system.',
-  },
   aiNotice: {
     title: 'AI-generated — not reviewed',
     body: '{productName} wrote this document; no person has reviewed it. It is a draft, not proof of compliance — check every statement before you pass the document on or submit it.',

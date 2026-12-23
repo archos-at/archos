@@ -1,6 +1,9 @@
-import { documentHitHref } from '@/features/search'
+import { documentHitHref } from '@/features/search/found-documents'
 import type { SearchShelf } from '@/lib/search/search-wire'
 import type { CreatePageRequest, PageView } from '@/lib/pages/page-wire'
+
+export { conversationHref } from '../../lib/conversation-href'
+export { withDocumentLocus as hrefAtPassage } from '../../lib/document-locus'
 
 type Place = Pick<PageView, 'scope' | 'projectId'>
 

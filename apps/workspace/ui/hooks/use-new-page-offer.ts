@@ -18,10 +18,11 @@ interface NewPageOffers {
   /** Null where the open folder may only be read, undefined while no files are on screen. */
   files: NewPage | null | undefined
   project: NewPage | null
+  projectId: string | null
   own: NewPage | null
 }
 
-const useNewPageOffers = create<NewPageOffers>()(() => ({ files: undefined, project: null, own: null }))
+const useNewPageOffers = create<NewPageOffers>()(() => ({ files: undefined, project: null, projectId: null, own: null }))
 
 /** Where a page goes for a control that stands outside of the files: the open folder, else the project around it, else the person's own files. */
 export function useNewPageOffer(): NewPage | null {
@@ -33,9 +34,13 @@ export function useOfferNewPageInFiles(files: NewPage | null): void {
   useEffect(() => () => useNewPageOffers.setState({ files: undefined }), [])
 }
 
-export function useOfferNewPageInProject(project: NewPage | null): void {
-  useEffect(() => useNewPageOffers.setState({ project }), [project])
-  useEffect(() => () => useNewPageOffers.setState({ project: null }), [])
+export function useMayStartPageIn(projectId: string | null): boolean {
+  return useNewPageOffers((offers) => projectId !== null && offers.project !== null && offers.projectId === projectId)
+}
+
+export function useOfferNewPageInProject(project: NewPage | null, projectId: string | null = null): void {
+  useEffect(() => useNewPageOffers.setState({ project, projectId }), [project, projectId])
+  useEffect(() => () => useNewPageOffers.setState({ project: null, projectId: null }), [])
 }
 
 export function useOfferNewPageInOwnFiles(own: NewPage | null): void {

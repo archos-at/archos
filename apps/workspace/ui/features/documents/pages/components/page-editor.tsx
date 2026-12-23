@@ -19,6 +19,7 @@ import { isFromOthers } from '../lib/edit-origin'
 import { pageClient } from '../lib/page-client'
 import { placeBlocks, type BlockHost } from '../lib/page-blocks'
 import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
+import { followLink } from '../lib/page-links'
 import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
@@ -78,7 +79,7 @@ export function PageEditor({
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const pictures = useRef<HTMLInputElement>(null)
   const pictureRange = useRef<Range | null>(null)
-  const latest = useRef({ t, writing, onLeaveTop, titleRest, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
+  const latest = useRef({ t, writing, onLeaveTop, titleRest, openDocument, addFiles: (_files: File[], _at?: number): void => undefined, openBlockMenu: (): boolean => false })
 
   const [setup] = useState(() => ({
     content: pageContent(readPageSource(page.markdown)),
@@ -104,6 +105,7 @@ export function PageEditor({
         if (isLeaving) latest.current.onLeaveTop()
         return isLeaving
       },
+      handleDOMEvents: { click: (view, event) => followLink(view, event, latest.current.openDocument) },
       attributes: { class: cn(PAGE_SURFACE, PAGE_GUTTER), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body'), 'data-testid': 'page-body' },
       transformPastedHTML: pastedHtml,
       clipboardTextParser: (text, $context, plain, view) => pastedText(text, $context, plain, view.state.schema) as never,
@@ -150,6 +152,7 @@ export function PageEditor({
       writing,
       onLeaveTop,
       titleRest,
+      openDocument,
       addFiles,
       openBlockMenu: () => {
         const run = editor && selectedRun(editor.state)

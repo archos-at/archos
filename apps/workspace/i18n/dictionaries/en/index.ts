@@ -29,6 +29,7 @@ import { presence } from './presence'
 import { capture } from './capture'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
+import { aiDisclosure } from './ai-disclosure'
 import { answerExport } from './answer-export'
 import { diagrams } from './diagrams'
 import { feedback } from './feedback'
@@ -91,6 +92,7 @@ export const en = {
   organization,
   platform,
   legal,
+  aiDisclosure,
   answerExport,
   diagrams,
   feedback,

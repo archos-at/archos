@@ -2,9 +2,9 @@ import { z } from 'zod'
 import { shelfSelectorFields } from '@/lib/documents/shelf-scope'
 import { PAGE_BLOCK_SYNTAX } from './block-syntax'
 import { isPageIcon } from './page-icon'
+import { MAX_PAGE_CHARACTERS, MAX_PAGE_TITLE } from './page-limits'
 
-export const MAX_PAGE_CHARACTERS = 400_000
-export const MAX_PAGE_TITLE = 180
+export { MAX_PAGE_CHARACTERS, MAX_PAGE_TITLE }
 export const MAX_TEXT_EDITS = 50
 export const MAX_INSERTS = 20
 

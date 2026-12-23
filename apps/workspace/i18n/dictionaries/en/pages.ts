@@ -78,6 +78,16 @@ export const pages = {
     createNamed: 'New page “{title}”',
     groups: { text: 'Text', layout: 'Layout', links: 'From the workspace', office: 'For planning' },
   },
+  picker: {
+    search: 'Find a page',
+    recent: 'Recently opened',
+    newest: 'Newest pages',
+    found: 'Pages',
+    holdsIt: 'Already added',
+    noPages: 'There are no pages yet.',
+    nothingFound: 'No page found.',
+    failed: 'The search is not answering right now. Try again.',
+  },
   dates: { today: 'Today', tomorrow: 'Tomorrow' },
   blocks: {
     paragraph: { name: 'Text', hint: 'Plain text', words: 'text paragraph plain' },

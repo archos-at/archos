@@ -80,6 +80,16 @@ export const pages: typeof en.pages = {
     createNamed: 'Neue Seite „{title}“',
     groups: { text: 'Text', layout: 'Aufbau', links: 'Aus dem Büro', office: 'Für die Planung' },
   },
+  picker: {
+    search: 'Seite suchen',
+    recent: 'Zuletzt geöffnet',
+    newest: 'Neueste Seiten',
+    found: 'Seiten',
+    holdsIt: 'Schon hinzugefügt',
+    noPages: 'Es gibt noch keine Seiten.',
+    nothingFound: 'Keine Seite gefunden.',
+    failed: 'Die Suche antwortet gerade nicht. Versuchen Sie es noch einmal.',
+  },
   dates: { today: 'Heute', tomorrow: 'Morgen' },
   blocks: {
     paragraph: { name: 'Text', hint: 'Einfacher Text', words: 'text absatz' },

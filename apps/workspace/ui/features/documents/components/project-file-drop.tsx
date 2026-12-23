@@ -55,7 +55,7 @@ export function ProjectFileDrop({
   })
   useWindowDragGuard()
   const newPage = useNewPage({ shelf: { projectId }, folderId: null, onCreated: (page) => router.push(documentFilesHref(projectId, page.id)) })
-  useOfferNewPageInProject(!disabled && rootAccess === 'write' ? newPage : null)
+  useOfferNewPageInProject(!disabled && rootAccess === 'write' ? newPage : null, projectId)
 
   return (
     <div className="contents" {...(active ? dragHandlers : {})} data-testid="project-file-drop">
