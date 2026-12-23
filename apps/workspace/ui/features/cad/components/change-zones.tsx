@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, type JSX } from 'react'
-import { AlertTriangle, SquareDashed } from 'lucide-react'
+import { AlertTriangle, Link2 } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
@@ -38,7 +38,7 @@ export function ZonesLine({
   if (zones.length === 0) return null
   const said = t(says, { count: zones.length })
   return (
-    <FactLine icon={SquareDashed} testId={testId}>
+    <FactLine icon={Link2} testId={testId}>
       {zones.every(saidOf) ? `${said}: ${nameZones(zones, () => '')}` : said}
     </FactLine>
   )

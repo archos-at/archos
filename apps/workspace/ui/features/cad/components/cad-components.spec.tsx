@@ -424,6 +424,14 @@ describe('the decision about a change', () => {
     )
   })
 
+  it('marks the rooms that change along with the sign of what goes along, never with a box that reads as a checkbox', () => {
+    const picture = { plan: null, composites: {}, carried: [{ type: 'Door', count: 1 }] }
+    draw(<ChangeBody change={change({ outdatedZones: [{ guid: 'z', number: '1.01', name: 'Empfang' }], picture })} />)
+    const signOf = (testId: string) => screen.getByTestId(testId).querySelector('svg')?.getAttribute('class') ?? ''
+    expect(signOf('cad-zones-planned')).toBe(signOf('cad-carried'))
+    expect(signOf('cad-zones-planned')).not.toMatch(/square|box|check/)
+  })
+
   it('says calmly that the rooms are still being updated when the change is done', () => {
     const outcome = { verified: 3, unverified: 0, undoName: 'X', outdatedZones: [{ guid: 'a' }, { guid: 'b' }], zonesFollow: true }
     draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
