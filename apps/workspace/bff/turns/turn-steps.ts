@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
 import { NotFoundError } from '@/lib/api/errors'
-import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
+import { listEndingPrompts } from '@/lib/conversations/ending-prompts'
 import { sanitizeThinkingSteps, type StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { findConversationInOrg, findMessageInConversation, mergeMessageMetadata } from '@/lib/conversations/repository'
 import type { Message } from '@/lib/db/schema/messages'
@@ -35,13 +35,13 @@ export function foldedTurnSteps(conversationId: string, turnId: string, frames: 
 async function turnRowOf(organizationId: string, conversationId: string, turnId: string): Promise<string> {
   const question = await findMessageInConversation(conversationId, turnId)
   if (question?.role === 'user') return question.id
-  const approval = question
+  const prompt = question
     ? undefined
-    : (await listApprovalPrompts(organizationId, conversationId)).find(
+    : (await listEndingPrompts(organizationId, conversationId)).find(
         ({ messageId, interactionId }) => replyTurnId(conversationId, { turnId: messageId, interactionId }) === turnId
       )
-  if (!approval) throw new NotFoundError()
-  return approval.messageId
+  if (!prompt) throw new NotFoundError()
+  return prompt.messageId
 }
 
 export async function recordTurnSteps(

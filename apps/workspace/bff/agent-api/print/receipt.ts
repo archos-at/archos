@@ -7,8 +7,8 @@ import { type DoorCall, callOfRoute, callText, fitsOnALine } from './call'
 import { type Row, isEmpty, isLong, label, plain, quoted, quotedWord } from './cell'
 import type { Answer, Section } from './page'
 import { nounOfRoute, shapeOf } from './shape'
-import { FOLLOW, REPLACES_WITHOUT_SAYING, type RouteCall, UNDO, idOf, nextOf } from './undo'
-import { whatStayedBehind } from './wiki-page-layout'
+import { FOLLOW, REPLACES_WITHOUT_SAYING, UNDONE_BY_THE_PERSON, type RouteCall, UNDO, idOf, nextOf } from './undo'
+import { waitsForThePerson, whatStayedBehind } from './wiki-page-layout'
 
 export interface Receipt {
   readonly op: AgentOperation
@@ -104,6 +104,8 @@ function undoLine(receipt: Receipt, changed: readonly Change[]): string {
     const { name, input: variant } = callOfRoute(next.route, {})
     return `To undo it, use ${name}${Object.entries(variant).map(([key, value]) => ` with ${key} ${String(value)}`).join('')}.`
   }
+  const byThePerson = UNDONE_BY_THE_PERSON[op.name as OperationName]
+  if (byThePerson) return `To undo it, use ${byThePerson}: that is the person’s decision.`
   return op.method === 'PATCH' || op.method === 'PUT' || REPLACES_WITHOUT_SAYING.has(op.name) ? 'The old value is not known here, so there is no call that takes this back.' : 'This cannot be undone.'
 }
 
@@ -120,8 +122,18 @@ function updateSections(changed: readonly Change[], unchanged: readonly Change[]
   return [{ blocks: [...changed.map(changeBlock), ...already, ...kept] }].filter(({ blocks }) => blocks.length > 0)
 }
 
+/** A long text the caller has just sent is not sent back: what the answer adds would lie pages behind it. */
+function withoutTextsSent(body: unknown, sent: unknown): unknown {
+  if (!isRecord(body) || !isRecord(sent)) return body
+  const isSentText = (key: string, value: unknown): value is string => typeof value === 'string' && isLong(value) && isLong(sent[key])
+  return Object.fromEntries(
+    Object.entries(body).map(([key, value]) => [key, isSentText(key, value) ? `saved, ${value.length} characters` : withoutTextsSent(value, sent)])
+  )
+}
+
 export function receiptAnswer(receipt: Receipt): Answer {
-  const { op, body, before } = receipt
+  const { op, before } = receipt
+  const body = withoutTextsSent(receipt.body, receipt.input.body)
   const known = changesOf(receipt)
   const changed = known.filter(({ from, to }) => !same(from, to))
   const summary = `${op.summary.replace(/\.$/, '')}${nameOf(body, before)}.`
@@ -137,7 +149,7 @@ export function receiptAnswer(receipt: Receipt): Answer {
   return {
     head: [`${follow ? 'Started' : 'Done'}: ${summary}`],
     sections,
-    notes: [...links, ...(isRecord(body) ? whatStayedBehind(body) : [])],
+    notes: [...links, ...(isRecord(body) ? [...whatStayedBehind(body), ...waitsForThePerson(body)] : [])],
     calls: [follow ? `Follow it: ${callText(follow)}` : '', undoLine(receipt, changed)].filter((line) => line !== ''),
   }
 }

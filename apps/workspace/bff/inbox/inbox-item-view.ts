@@ -44,6 +44,7 @@ export function toItemView(
   const run: RunMessageRef | null =
     conversationId && runId && messageId ? { conversationId, runId, messageId } : null
   const answerIn = answerPlaceOf(row, access !== null, answers)
+  const excerpt = coerceText(payload.excerpt, EXCERPT_MAX_LENGTH)
 
   return {
     id: row.id,
@@ -63,11 +64,11 @@ export function toItemView(
     actorUserId: row.actorUserId,
     count: row.count,
     href: access
-      ? access.deepLink({ itemType: canonicalInboxType(row.type), anchorId: row.anchorId, taskId, run, folderId, entryId })
+      ? access.deepLink({ itemType: canonicalInboxType(row.type), anchorId: row.anchorId, taskId, run, folderId, entryId, excerpt })
       : null,
     subject: access ? coerceText(payload.subject, SUBJECT_MAX_LENGTH) : null,
     related: access ? coerceText(payload.related, SUBJECT_MAX_LENGTH) : null,
-    excerpt: access ? coerceText(payload.excerpt, EXCERPT_MAX_LENGTH) : null,
+    excerpt: access ? excerpt : null,
     mentions: access ? coerceMentions(payload.mentions) : [],
     variant: access ? coerceVariant(payload.variant) : null,
     dueOn: access ? coerceDay(payload.dueOn) : null,

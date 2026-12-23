@@ -2,7 +2,7 @@
 
 import { fileExtensionLabel } from '../document-kind'
 import { useCallback, useEffect, useState, type JSX } from 'react'
-import { AlertTriangle, Folder, MoreHorizontal, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Folder, MoreHorizontal, NotebookText, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   FolderBinRequestError,
@@ -28,6 +28,7 @@ import type { DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
 import { useBinEntryRuns } from '../hooks/use-bin-entry-runs'
+import { documentsRestored } from '../lib/restored-documents'
 import { FolderBinToolbar, binShelfCopyKey, restorableIds } from './folder-bin-toolbar'
 
 export interface FolderBinPanelProps {
@@ -96,6 +97,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
           ? t(binShelfCopyKey(shelf, 'restoredToRoot'), { name: entry.name })
           : t('bin.restored', { name: entry.name })
       )
+      documentsRestored()
       await reload()
     } catch (error) {
       const reason = error instanceof FolderBinRequestError ? error.reason : null
@@ -183,9 +185,11 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                   />
                 )}
                 <ItemMedia className="h-5 w-8 justify-start self-start" /* on the edge and on the name's line */>
-                  {entry.document ? (
+                  {entry.document?.isPage ? (
+                    <NotebookText className="text-muted-foreground size-4" aria-hidden data-testid={`bin-page-${entry.folderId}`} />
+                  ) : entry.document ? (
                     <span className="text-muted-foreground text-[11px] font-medium uppercase" aria-hidden>
-                      {fileExtensionLabel(entry.name) || '—'}
+                      {fileExtensionLabel(entry.document.name) || '—'}
                     </span>
                   ) : (
                     <Folder className="text-muted-foreground size-4" aria-hidden />

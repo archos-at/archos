@@ -11,6 +11,7 @@ from functools import partial
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.drawn_document import DrawDocument
 from agent.common.files_contract import PageWords
 from agent.common.image_view_budget import ViewKind
 from agent.common.image_view_budget import note_region_viewed
@@ -130,9 +131,12 @@ def _envelope_headers() -> dict[str, str]:
 
 
 def _may_read(collection: str) -> bool:
+    """A person's own shelf takes the chat's permission; a call in no chat has it when it was signed for that shelf."""
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
     from agent.knowledge.restricted_collections import is_restricted_collection
     from agent.knowledge.restricted_use import current_restricted_use
     from agent.knowledge.scoping import get_collection_scope_from_context
+    from agent.knowledge.scoping import turn_scope_is_bound
 
     try:
         scope = get_collection_scope_from_context()
@@ -140,8 +144,12 @@ def _may_read(collection: str) -> bool:
         logger.warning("look: the turn's scope could not be read", exc_info=True)
         return False
     if is_restricted_collection(collection):
+        if scope is None or collection not in scope:
+            return False
         use = current_restricted_use()
-        return use is not None and use.allows(collection) and scope is not None and collection in scope
+        if use is None:
+            return is_personal_shelf_collection(collection) and not turn_scope_is_bound()
+        return use.allows(collection)
     return scope is None or collection in scope
 
 
@@ -389,6 +397,7 @@ async def _stored_page(
     document_id: str | None,
     text_region: Region | None = None,
     version: VersionSelector | None = None,
+    draw: DrawDocument | None = None,
 ) -> View | str:
     if not collection:
         return (
@@ -404,11 +413,20 @@ async def _stored_page(
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    origin = f" from collection '{collection}'"
-    result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
+    drawn = await draw(stored) if draw is not None else None
+    if isinstance(drawn, str):
+        return f"[{tool}] {drawn}"
+    if drawn is None:
+        origin = f" from collection '{collection}'"
+        shown = SourceVersion.of(stored.served)
+        result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
+    else:
+        shown = drawn.version
+        result = await _pdf_view(drawn.pdf, page_number, region, limits, drawn.what, tool)
     if isinstance(result, View):
         note_collections_read([collection])
-        return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
+        version_id = shown.id if shown is not None else stored.version_id
+        return replace(result, version_id=version_id, version=shown)
     return result
 
 
@@ -450,6 +468,7 @@ async def render_view(
     text_region: Region | None = None,
     counted: bool = True,
     version: VersionSelector | None = None,
+    draw: DrawDocument | None = None,
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
@@ -461,7 +480,7 @@ async def render_view(
         return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
     try:
         viewed = await _view(
-            file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+            file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version, draw
         )
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
@@ -584,6 +603,7 @@ async def _view(
     document_id: str | None,
     text_region: Region | None = None,
     version: VersionSelector | None = None,
+    draw: DrawDocument | None = None,
 ) -> View | str:
     if _is_standalone_image(file_name):
         return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id, version)
@@ -591,5 +611,5 @@ async def _view(
     if corpus_file is not None:
         return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool, text_region)
     return await _stored_page(
-        file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+        file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version, draw
     )

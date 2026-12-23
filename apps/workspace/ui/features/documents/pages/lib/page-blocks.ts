@@ -11,17 +11,19 @@ export type BlockGroup = (typeof BLOCK_GROUPS)[number]
 export const BLOCK_IDS = {
   text: ['paragraph', 'heading1', 'heading2', 'heading3', 'bulletList', 'orderedList', 'taskList', 'toggle', 'quote'],
   layout: ['callout', 'divider', 'table', 'columns', 'columns3', 'contents', 'image', 'code'],
-  links: ['subpage', 'link', 'file', 'openPoints'],
+  links: ['subpage', 'link', 'date', 'file', 'openPoints'],
   office: ['check', 'procedure', 'metrics', 'diagram', 'formula'],
 } as const satisfies Record<BlockGroup, readonly string[]>
 export type BlockId = (typeof BLOCK_IDS)[BlockGroup][number]
+
+export type InsertAs = 'link' | 'card' | 'date'
 
 export interface BlockHost {
   readonly projectId: string | null
   readonly template: (id: 'check' | 'procedure' | 'metrics' | 'diagram' | 'formula') => string
   readonly addSubpage: (range: Range) => void
   readonly pickImage: (range: Range) => void
-  readonly pickDocument: (range: Range, as: 'card' | 'link') => void
+  readonly pickFromList: (range: Range, as: InsertAs) => void
   readonly blocksFrom: (markdown: string) => JSONContent[]
 }
 
@@ -130,9 +132,10 @@ export function runBlock(id: BlockId, editor: Editor, range: Range, host: BlockH
     case 'image':
       return host.pickImage(range)
     case 'file':
-      return host.pickDocument(range, 'card')
+      return host.pickFromList(range, 'card')
     case 'link':
-      return host.pickDocument(range, 'link')
+    case 'date':
+      return host.pickFromList(range, id)
   }
 }
 

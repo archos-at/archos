@@ -15,7 +15,7 @@ import {
   validateFolderName,
 } from '@/lib/projects/folders'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { requireShelfRead, requireShelfWrite } from './shelf-authz'
+import { requireShelfRead, requireShelfWrite, type ConcernsPagesOnly } from './shelf-authz'
 import { declareOrLeaveToReconcile, declareUnderFolders } from './declare-changed'
 import { publishShelfChanged } from './shelf-live'
 import { shelfDocumentWhere, shelfOwner, shelfFolderWhere, type OfficeShelf, type PersonalShelf, type DocumentShelf } from './shelf'
@@ -97,8 +97,9 @@ export async function createShelfFolder(
   session: AuthorizedSession,
   shelf: DocumentShelf,
   input: { parentId?: string | null; name: string; description?: string | null },
+  concernsPagesOnly?: ConcernsPagesOnly,
 ): Promise<Outcome<{ folder: FolderRow }>> {
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, concernsPagesOnly)
   const organizationId = session.organizationId
   const validation = validateFolderName(input.name)
   if (!validation.ok) return { ok: false, error: validation.error! }

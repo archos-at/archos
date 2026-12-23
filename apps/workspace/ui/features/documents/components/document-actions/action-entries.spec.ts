@@ -141,6 +141,12 @@ describe('documentActionEntries', () => {
     expect(ids({ ...DOCUMENT, status: 'completed' }, { canManage: false })).not.toContain('reingest')
   })
 
+  it('offers no re-read of a page, which is read whenever it is written in', () => {
+    const page = { ...DOCUMENT, filename: 'Notiz.md', contentType: 'text/markdown', status: 'completed', authoredBy: 'user' as const }
+    expect(reingestOffer(page)).toBeNull()
+    expect(reingestOffer({ ...page, status: 'failed' })).toBe('retry')
+  })
+
   it('offers no retry of a failure the service said would fail the same way, as the preview does not', () => {
     expect(reingestOffer({ status: 'failed', retryable: false })).toBeNull()
     expect(ids({ ...DOCUMENT, status: 'failed', retryable: false })).not.toContain('reingest')

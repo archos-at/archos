@@ -204,4 +204,9 @@ describe('the Anmerkung types', () => {
       'annotation.mentioned:document:doc_1:ann_1',
     )
   })
+
+  it('ask whom a page names as they ask whom a mark names', () => {
+    expect(INBOX_TYPE_DEFINITIONS['document.mentioned']).toEqual(INBOX_TYPE_DEFINITIONS['annotation.mentioned'])
+    expect(MARK_ANCHORED_INBOX_TYPES).not.toContain('document.mentioned')
+  })
 })

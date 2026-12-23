@@ -22,6 +22,7 @@ import { nextAfterLeaving } from '../lib/inbox-entry-order'
 import { askersOf } from '../lib/inbox-askers'
 import { headlineOf } from '../lib/inbox-headline'
 import { newsByProject } from '../lib/inbox-matters'
+import { outlastsDone } from '../lib/inbox-queue'
 import { inboxShelfOf, SHELF_FILTER, type InboxShelf } from '../lib/inbox-tabs'
 import { InboxDesk } from './InboxDesk'
 import type { InboxEntryMoves } from './InboxEntry'
@@ -159,7 +160,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
         const all = last ? [...matter.requests, ...matter.news] : []
         const by = aboutToLeave(item)
         if (all.length < 2) return by.finish(item)
-        by.finishAll(all, matter?.requests.length ? t('inbox.moved.staysOpen') : undefined)
+        by.finishAll(all, matter?.requests.some(outlastsDone) ? t('inbox.moved.staysOpen') : undefined)
         if (matter?.requests.length) news.refresh()
       },
       postpone: (item, until) => aboutToLeave(item).postpone(item, until),

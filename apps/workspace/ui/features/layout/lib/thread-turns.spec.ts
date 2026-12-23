@@ -8,6 +8,7 @@ const CHAT = 'conv-1'
 const said = (id: string, fields: Partial<ChatMessage>): ChatMessage => ({ id, role: 'assistant', content: id, timestamp: new Date(0), ...fields })
 const question = (id: string) => said(id, { role: 'user', messageType: 'user' })
 const approval = (id: string) => said(id, { messageType: 'prompt', promptId: `int-${id}`, promptProposalId: `prop-${id}` })
+const asked = (id: string) => said(id, { messageType: 'prompt', promptId: `int-${id}` })
 const answer = (id: string) => said(id, { messageType: 'agent_response' })
 const afterYes = (id: string) => replyTurnId(CHAT, { turnId: id, interactionId: `int-${id}` })
 
@@ -25,6 +26,16 @@ describe('a thread cut into its turns', () => {
     ])
     expect(turns.rowKeyOf.get('r1')).toBe('answer:a2')
     expect(turns).toMatchObject({ lastRowId: 'q2', lastQuestionId: 'q2' })
+  })
+
+  it('gives the answer to a question its own turn too, unless it was asked while the turn went on', () => {
+    const rows = (messages: ChatMessage[]) =>
+      [...threadTurns(messages, CHAT).byRow].map(([row, turn]) => [row, turn.turnId, turn.question.id, turn.messages.map(({ id }) => id)])
+    expect(rows([question('q1'), asked('a1'), answer('r1')])).toEqual([
+      ['q1', 'q1', 'q1', ['a1']],
+      ['a1', afterYes('a1'), 'q1', ['r1']],
+    ])
+    expect(rows([question('q1'), { ...asked('a1'), promptParentId: 'q1' }, answer('r1')])).toEqual([['q1', 'q1', 'q1', ['a1', 'r1']]])
   })
 
   it('leaves the page where it stands when a decision sets the work going', () => {

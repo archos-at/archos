@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentTitle } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import {
   fetchDocumentCopyRun,
@@ -96,8 +96,6 @@ interface CopyRunOptions {
 
 export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunOptions) {
   const t = useTranslations(filesCopy)
-  const working = useRef(0)
-  const isWorking = useCallback(() => working.current > 0, [])
   const filesNow = useRef(files)
   filesNow.current = files
 
@@ -119,7 +117,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
                 const folder = folderNamed.get(documentId)
-                const name = file ? documentTitle(file) : (folder?.name ?? conflict.name)
+                const name = file ? documentTitle(file) : (folder?.name ?? nameWithoutMarkdownEnding(conflict.name))
                 const at = file ? file.folderId : folder?.parentId
                 return moveConflictRow({ id: documentId, name, path: documentPathIn(folders, at, name) }, conflict)
               }),
@@ -137,14 +135,12 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
   )
 
   const settle = useCallback(() => {
-    working.current -= 1
     notifyDocumentsChanged()
     onSettled()
   }, [onSettled])
 
   const undo = useCallback(
     async (run: DocumentCopyRunView) => {
-      working.current += 1
       const toastId = toast.loading(t('copyRun.removing', { count: removableCopies(run) }))
       try {
         const done = await followCopyRun(await undoDocumentCopyRun(run.id))
@@ -165,7 +161,6 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
       const documentIds = documentIdsOf(keys)
       const folderIds = folderIdsOf(keys)
       if (keys.length === 0) return 0
-      working.current += 1
       const toastId = toast.loading(t(folderIds.length > 0 ? 'copyRun.copyingMixed' : 'copyRun.copying', { count: keys.length }))
       try {
         const started = await startDocumentCopyRun({ documentIds, folderIds }, folderId, place?.target)
@@ -196,5 +191,5 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
     [folderLabel, t, answerConflicts, undo, settle]
   )
 
-  return { copyItems, isWorking }
+  return { copyItems }
 }

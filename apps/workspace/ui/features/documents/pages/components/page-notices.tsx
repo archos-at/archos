@@ -11,7 +11,7 @@ import type { PageWriting } from '../hooks/use-page-writing'
 
 const wordsOf = (held: readonly PageHold[], termOf: (term: string) => string, nameOf: (kind: string) => string): string => [...new Set(held.map(({ kind, term }) => (term ? termOf(term) : nameOf(kind))))].join(', ')
 
-export function AgentEditBar({ onDecide }: { onDecide: PageWriting['decide'] }): JSX.Element {
+export function AgentEditBar({ isWholePage, onDecide }: { isWholePage: boolean; onDecide: PageWriting['decide'] }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const [state, setState] = useState<'open' | 'busy' | 'failed'>('open')
   const decide = (keep: boolean): void => {
@@ -24,7 +24,7 @@ export function AgentEditBar({ onDecide }: { onDecide: PageWriting['decide'] }):
   return (
     <div className="bg-popover rounded-surface contrast-more:border-foreground/40 sticky top-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 pr-1.5 pl-3 text-sm shadow-md contrast-more:border" role="status" data-testid="page-agent-edit">
       <Sparkles className="text-muted-foreground size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{state === 'failed' ? t('agentEdit.failed') : t('agentEdit.title', { productName: PRODUCT_NAME })}</span>
+      <span className="min-w-0 flex-1">{state === 'failed' ? t('agentEdit.failed') : t(isWholePage ? 'agentEdit.written' : 'agentEdit.title', { productName: PRODUCT_NAME })}</span>
       <span className="ml-auto flex gap-1.5">
         <Button type="button" variant="ghost" size="sm" disabled={state === 'busy'} data-attr="page-agent-undo" data-testid="page-agent-undo" onClick={() => decide(false)}>
           {t('agentEdit.undo')}

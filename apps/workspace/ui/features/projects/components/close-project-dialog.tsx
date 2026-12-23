@@ -14,6 +14,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { CleanupRequestError, requestCleanupProposal, runCleanup } from '@/adapters/api/project-cleanup-client'
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { CleanupProposal } from '@/lib/projects/cleanup-types'
 import { CLEANUP_PARTIALLY_UNDONE_REASON } from '@/lib/projects/cleanup-types'
 import { currentMonth, isMonth } from '@/lib/projects/month'
@@ -238,7 +239,7 @@ export function CloseProjectDialog({
                             className="mt-0.5"
                           />
                           <label htmlFor={id} className="min-w-0 flex-1 space-y-0.5">
-                            <span className="block truncate font-medium">{item.filename}</span>
+                            <span className="block truncate font-medium">{nameWithoutMarkdownEnding(item.filename)}</span>
                             {item.folderPath && <span className="text-muted-foreground block truncate text-xs">{item.folderPath}</span>}
                             <span className="text-muted-foreground block text-xs">
                               {item.aiReason ?? (item.rule ? t(`cleanup.rules.${item.rule}`) : '')}

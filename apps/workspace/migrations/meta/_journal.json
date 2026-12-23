@@ -2556,6 +2556,13 @@
       "when": 1797944400000,
       "tag": "0364_connector_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0365_page_icons",
+      "breakpoints": true
     }
   ]
 }

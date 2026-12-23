@@ -6,6 +6,7 @@ import { SEARCH_KINDS, type SearchKind } from '@/lib/search/search-wire'
 import { describeResource } from '@/lib/sharing/registry'
 import type { OperationInput } from './dispatch'
 import { type AgentOperation, type LinkKind, OFFICE_SHELF, PERSONAL_SHELF } from './operation'
+import { oldShelfOf } from './shelf-word'
 
 type Row = Record<string, unknown>
 
@@ -17,11 +18,17 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
 
+function callShelf(op: AgentOperation, input: OperationInput): Row {
+  const shelf = op.shelfSelector && oldShelfOf(input, op.shelfSelector.in)
+  return shelf === OFFICE_SHELF || shelf === PERSONAL_SHELF ? { shelf } : {}
+}
+
 function callProjectId(op: AgentOperation, input: OperationInput): string | null {
   if (op.path.startsWith('/api/projects/[id]')) return text(input.params?.id)
   const query = isRow(input.query) ? input.query : {}
   const body = isRow(input.body) ? input.body : {}
-  return text(query.projectId) ?? text(body.projectId)
+  const fields = isRow(body.fields) ? body.fields : {}
+  return text(query.projectId) ?? text(body.projectId) ?? text(fields.projectId)
 }
 
 function projectOf(row: Row, callProject: string | null): string | null {
@@ -58,7 +65,7 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
     path: (id) => `/app/projects/${enc(id)}`,
   },
   document: {
-    idOf: (row) => text(row.id),
+    idOf: (row) => text(row.id) ?? text(row.documentId),
     path: (id, row, callProject) => {
       const file = describeResource('document').deepLink(id, { projectId: projectOf(row, callProject), collectionName: collectionOf(row) })
       const page = matchedPageOf(row)
@@ -121,13 +128,14 @@ const appPath = (value: unknown): string | null => (typeof value === 'string' &&
 export function withLinks(op: AgentOperation, input: OperationInput, body: unknown, origin: string | null): unknown {
   if (!origin) return body
   const callProject = callProjectId(op, input)
+  const calledShelf = callShelf(op, input)
 
   const linkedRow = (row: Row, key: string, depth: number): Row => {
     if ('url' in row) return row
     const kind = key === HITS ? searchKindOf(row) : (PAGE_UNDER[key] ?? (depth <= 1 ? op.links : undefined))
     const page = kind && PAGES[kind]
     const id = page?.idOf(row) ?? null
-    const path = appPath(row.href) ?? (page && id ? page.path(id, row, callProject) : null)
+    const path = appPath(row.href) ?? (page && id ? page.path(id, { ...calledShelf, ...row }, callProject) : null)
     if (path) return { ...row, url: `${origin}${path}` }
     if (id || depth === DEEPEST_ROW) return row
     return Object.fromEntries(Object.entries(row).map(([inner, value]) => [inner, linkedIn(value, inner, depth + 1)]))

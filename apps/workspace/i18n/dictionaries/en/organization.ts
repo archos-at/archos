@@ -246,7 +246,7 @@ export const organization = {
       },
       office_shelf_manage: {
         name: 'Manage Office library',
-        hint: 'Upload, delete and re-read documents in Office library. Everyone can read it.',
+        hint: 'Upload, delete and re-read files and folders in Office library. Everyone can read it and write its pages.',
       },
       skills_manage: {
         name: 'Manage skills',

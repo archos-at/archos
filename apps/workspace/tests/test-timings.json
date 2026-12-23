@@ -302,7 +302,7 @@
   "bff/agent-api/operation-proposals.integration.spec.ts": 14,
   "bff/agent-api/operation-proposals.spec.ts": 608,
   "bff/agent-api/operation-targets.spec.ts": 296,
-  "bff/agent-api/own-shelf-proposal.spec.ts": 398,
+  "bff/agent-api/own-shelf-write.spec.ts": 398,
   "bff/agent-api/own-shelf.spec.ts": 36,
   "bff/agent-api/pdf-source-door.integration.spec.ts": 527,
   "bff/agent-api/person-decision.spec.ts": 24,

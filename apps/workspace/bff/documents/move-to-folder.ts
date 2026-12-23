@@ -5,6 +5,8 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { getProjectFolderAccess, requireFolderWrite } from '@/lib/authz/folder-access'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -102,7 +104,7 @@ export async function moveDocumentToFolder(
     return { ok: false, error: 'Only project and Archiv documents live in folders.' }
   }
 
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, () => areOfficePages([document, { ...document, folderId: input.folderId }]))
 
   let targetCollection = document.collectionName
   if (shelf.kind === 'project') {
@@ -135,7 +137,8 @@ export async function moveDocumentToFolder(
   const conflictWith = async (holder: LiveDocumentNameHolder): Promise<MoveDocumentOutcomeResult> => {
     await refuseUnseenHolder(session, holder, name)
     const suggestedName = await findFreeDocumentName(session.organizationId, place, name)
-    const choices = shelf.kind === 'personal' ? WITHOUT_REPLACE : undefined
+    const keepsEveryFile = shelf.kind === 'personal' || (shelf.kind === 'office_shelf' && !canManageOfficeShelf(session))
+    const choices = keepsEveryFile ? WITHOUT_REPLACE : undefined
     return { ok: false, error: NAME_CONFLICT_MESSAGE, conflict: nameConflictWith(holder, name, input.folderId, suggestedName, choices) }
   }
   const holder = await holderOfName(session.organizationId, place, document)

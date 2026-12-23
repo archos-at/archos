@@ -40,6 +40,7 @@ import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-sto
 import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../conversation-on-server'
 import type { ChatMessage, Conversation } from '../types'
 import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
+import { replyTurnId } from '@/lib/turns/reply-turn'
 
 let uniqueCounter = 0
 const uniqueId = (prefix: string) => `${prefix}_${++uniqueCounter}`
@@ -705,6 +706,27 @@ describe('a turn a reload cut off', () => {
     useChatStore.getState().restoreSessionState(conv)
 
     expect(useChatStore.getState().resumableTurn).toEqual({ conversationId: conv.id, turnId: 'u1' })
+  })
+
+  it('resumes the turn an answered question set going, and none while the question is open', () => {
+    const asked: ChatMessage = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Welche Richtlinie?',
+      timestamp: new Date('2026-07-01T10:01:00.000Z'),
+      messageType: 'prompt',
+      promptId: 'i1',
+    }
+    const resumedFrom = (prompt: ChatMessage) => {
+      const conv = makeConversation({ messages: [question(), prompt] })
+      useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+      useChatStore.getState().restoreSessionState(conv)
+      return { conv, resumable: useChatStore.getState().resumableTurn }
+    }
+
+    const { conv, resumable } = resumedFrom({ ...asked, isPromptResponded: true, promptResponse: 'OIB 2' })
+    expect(resumable).toEqual({ conversationId: conv.id, turnId: replyTurnId(conv.id, { turnId: 'a1', interactionId: 'i1' }) })
+    expect(resumedFrom(asked).resumable).toBeNull()
   })
 
   it("leaves a colleague's open question to its asker", () => {

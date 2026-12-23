@@ -95,7 +95,7 @@ describe('FolderBinPanel (the Papierkorb)', () => {
       .mockResolvedValueOnce(answer(200, { documentId: 'd1', folderId: 'f-plaene', restoredTo: 'original' }))
       .mockResolvedValueOnce(answer(200, listing([])))
     vi.stubGlobal('fetch', fetchSpy)
-    const binned = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf' } })
+    const binned = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf', isPage: false } })
     render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([binned])} />)
 
     expect(screen.getByText('Plan.pdf')).toBeDefined()
@@ -103,6 +103,16 @@ describe('FolderBinPanel (the Papierkorb)', () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/documents/d1/restore')
+  })
+
+  test('a page stands in the bin as a page, a file by its format', () => {
+    const page = entry({ folderId: 'f-page', name: 'Bemusterung', path: 'Bemusterung', document: { id: 'd2', name: 'Bemusterung.md', isPage: true } })
+    const plan = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf', isPage: false } })
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([page, plan])} />)
+    expect(screen.getByTestId('bin-page-f-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('bin-page-f-holder')).toBeNull()
+    expect(screen.getByText('PDF')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/\.md|\bMD\b/)
   })
 
   test('a further page is read when the server says there is one', async () => {

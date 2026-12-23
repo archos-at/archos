@@ -48,7 +48,7 @@ export interface PlanTurn {
   revision: PlanRevision | null
 }
 
-const questionBefore = (messages: readonly Said[], end: number): string | null =>
+export const questionBefore = (messages: readonly Said[], end: number): string | null =>
   messages.slice(0, Math.max(end, 0)).findLast((message) => message.role === 'user')?.id ?? null
 
 function standsWithAnswer(questionId: string, { messages, answer, picked }: PlanTurn): boolean {

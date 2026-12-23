@@ -76,6 +76,18 @@ function sameMeaning(key: string, names: readonly string[]): string[] {
 
 const TURNS_THE_MEANING: ReadonlySet<string> = new Set(['source', 'from', 'exclude', 'excluded', 'excluding', 'not', 'without', 'before', 'after', 'old', 'previous'])
 
+const nounsOf = (name: string): string[] => wordsOf(name).filter((word) => word !== 'id')
+
+/** An id that does not say of what it is one: of the thing the operation is about, never of the project or person a list may be narrowed to. */
+function placesForABareId(free: ReadonlyMap<string, Field>, subject: string): string[] {
+  const about = wordsOf(subject)
+  const ofTheSubject = (name: string): boolean => nounsOf(name).length > 0 && nounsOf(name).every((noun) => about.includes(noun))
+  const ids = [...free].filter(([name]) => isIdName(name))
+  const others = [...free].filter(([name, field]) => !isIdName(name) && ofTheSubject(name) && wordsOf(describedWords(field.schemas)).includes('id'))
+  const rounds = [ids.filter(([name]) => ofTheSubject(name)), ids.filter(([, field]) => field.required), others]
+  return (rounds.find((round) => round.length > 0) ?? []).map(([name]) => name)
+}
+
 function sharedWords(key: string, names: readonly string[]): string[] {
   const given = wordsOf(key)
   return names.filter((name) => {
@@ -88,7 +100,7 @@ function sharedWords(key: string, names: readonly string[]): string[] {
 }
 
 function namesTheSubject(key: string, field: Field, subject: string): boolean {
-  const noun = wordsOf(key).filter((word) => word !== 'id')
+  const noun = nounsOf(key)
   const about = wordsOf(`${subject} ${describedWords(field.schemas)}`)
   return noun.length > 0 && noun.every((word) => about.includes(word))
 }
@@ -109,7 +121,7 @@ function targetFor(key: string, value: unknown, free: ReadonlyMap<string, Field>
     })
   const names = [...free.keys()]
   const near = nearName(key, names)
-  const rounds = [near === undefined ? [] : [near], sameMeaning(key, names), isIdName(key) && free.has('id') ? ['id'] : [], sharedWords(key, names), onlyOneLeft(key, free, unknowns)]
+  const rounds = [near === undefined ? [] : [near], sameMeaning(key, names), isIdName(key) && free.has('id') ? ['id'] : [], nounsOf(key).length === 0 ? placesForABareId(free, subject) : sharedWords(key, names), onlyOneLeft(key, free, unknowns)]
   for (const round of rounds) {
     const left = fits(round)
     if (left.length === 1) return left[0]

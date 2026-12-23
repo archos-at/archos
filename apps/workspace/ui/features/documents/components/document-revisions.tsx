@@ -21,6 +21,7 @@ import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import { readDocumentText } from '@/lib/documents/text-client'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { FileItem } from '../file-types'
+import { isPageFile } from '../document-kind'
 import {
   newestVersion,
   useDocumentLifecycle,
@@ -33,7 +34,7 @@ import {
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
 import { useRevisionUndo } from '../hooks/use-revision-undo'
-import { resolvePerson, revisionStanding } from '../lib/revision-standing'
+import { resolvePerson, revisionStanding, standingOfPage, type RevisionStanding } from '../lib/revision-standing'
 import {
   buildRevisionTimeline,
   revisionTag,
@@ -248,14 +249,15 @@ export function DocumentRevisions({
     predecessorStandsIn: file.authoredBy !== 'agent',
   })
   rowsRef.current = rows
-  const standing = revisionStanding({
+  const standingOf = isPageFile(file) ? standingOfPage : (standing: RevisionStanding) => standing
+  const standing = standingOf(revisionStanding({
     rows,
     newest,
     lifecycle,
     reviewerUserIds: listing?.reviewerUserIds ?? [],
     viewer,
     newestRead,
-  })
+  }))
 
   const listedNames = new Map((listing?.people ?? []).map((person) => [person.userId, person.name]))
   const assigneeNames = new Map(Object.entries(names ?? {}))

@@ -13,6 +13,10 @@ vi.mock('./backend-operations', async (importOriginal) => ({
   callBackendOperation: vi.fn(),
 }))
 vi.mock('./personal-shelf-read', () => ({ admitPersonalShelfRead: vi.fn(async () => true) }))
+vi.mock('@/lib/documents/personal-shelf-door', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/documents/personal-shelf-door')>()),
+  admitPersonalShelfForTurn: vi.fn(),
+}))
 vi.mock('./operation-proposals', () => ({ proposeOperation: vi.fn() }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_tenant: unknown, run: () => unknown) => run()) }))
@@ -44,6 +48,7 @@ import {
 } from './conversation-audience'
 import { callDecision, canSee } from './policy'
 import { callOperation } from './dispatch'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
 import { doorCall } from './testing/door-call'
@@ -55,6 +60,7 @@ import { NOT_ALLOWED } from './first-words'
 import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
 
 const PROJECT = '3f2b8c1e-5d47-4a90-8b6e-2c1d9e7f0a34'
+const DOCUMENT = '8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c'
 
 const visibleRoutes = (principal: AgentPrincipal) => AGENT_OPERATIONS.filter((op) => canSee(principal, op))
 
@@ -524,6 +530,49 @@ describe('outside a conversation', () => {
       const other = await runBackendOperation(ctx(headless()), op, { projectId: 'proj_b', document: 'OIB 2' })
       expect(text(other)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
       expect(callBackendOperation).toHaveBeenCalledTimes(1)
+    })
+
+    describe('asked from outside by the person’s own client', () => {
+      const OFFICE = 'office_org_1'
+      const OWN = 'personal_org_1__user_1'
+      const outside = (shelves: string[], projectId: string | null = null): AgentPrincipal => ({ ...headless(projectId), shelvesFromOutside: shelves })
+      const lies = (collectionName: string, more: { personal?: true; conversationId?: string } = {}) =>
+        vi.mocked(placesOf).mockResolvedValue([
+          {
+            projectId: null,
+            conversationId: more.conversationId ?? null,
+            document: { folderId: null, passedScreening: true, personal: more.personal === true, collectionName },
+          },
+        ])
+      const read = (principal: AgentPrincipal) => runOperation(ctx(principal), ...doorCall('document-get', { params: { id: DOCUMENT } }))
+
+      it.each([null, 'proj_1'])('reads a document on a shelf the call was signed for (project %s)', async (projectId) => {
+        lies(OFFICE)
+        expect((await read(outside([OFFICE], projectId))).isError).toBeUndefined()
+        expect(admitPersonalShelfForTurn).not.toHaveBeenCalled()
+      })
+
+      it('reads the person’s own document, and opens their shelf to this call, where it was signed for it', async () => {
+        lies(OWN, { personal: true })
+        const principal = outside([OFFICE, OWN])
+        expect((await read(principal)).isError).toBeUndefined()
+        expect(admitPersonalShelfForTurn).toHaveBeenCalledWith(principal.session)
+      })
+
+      it.each([
+        ['a shelf it was not signed for', () => lies(OWN, { personal: true }), [OFFICE]],
+        ['a conversation’s file, whatever it was signed for', () => lies(OFFICE, { conversationId: 'conv_9' }), [OFFICE]],
+      ] as const)('refuses a document on %s', async (_label, place, shelves) => {
+        place()
+        expect(text(await read(outside([...shelves])))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(admitPersonalShelfForTurn).not.toHaveBeenCalled()
+      })
+
+      it('lists nothing: without a project only a named document is read', async () => {
+        vi.mocked(placesOf).mockResolvedValue([])
+        expect(text(await runOperation(ctx(outside([OFFICE])), ...doorCall('project-list', {})))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(callOperation).not.toHaveBeenCalled()
+      })
     })
 
     it('refuses a read that spans projects, and every read when the turn names no project', async () => {

@@ -72,6 +72,17 @@ describe('the core workflows an outside agent runs', () => {
     expect(topNames(step.ask)).toContain(step.operation)
   })
 
+  it.each([
+    'Kopier die Seite Vision aus Notion hier herüber',
+    'Nimm die Datei aus Notion und klon sie ins Projekt',
+    'copy a page from Notion',
+    'upload Notion page',
+    'Notion',
+  ])('answers „%s“ with the call that makes a page, not a file and not a copy of a page here', (query) => {
+    const { operations } = searchOperations({ principal: flagged }, { query, limit: 1 }).structuredContent as { operations: { name: string; input: string }[] }
+    expect(operations.map(({ name, input }) => [name, input.split(',')[0]])).toEqual([['document-upload', 'as: page']])
+  })
+
   it('lists every workflow in the guide an outside agent reads, its operations in order', () => {
     const guide = guideText()
     for (const workflow of CORE_WORKFLOWS) {

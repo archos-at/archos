@@ -1,7 +1,8 @@
 import { stretchesOf } from '@/lib/text/code-fence'
+import { isPageIcon, pageIconIn } from './page-icon'
 import type { EditPageRequest, LeftOut } from './page-wire'
 import { withoutBlankEdges } from './page-text'
-import { writeParts } from './tagged-blocks'
+import { nameOfIcon, writeParts } from './tagged-blocks'
 import { taggedParts } from './tagged-tree'
 
 export interface TakenOver<Content> {
@@ -9,8 +10,11 @@ export interface TakenOver<Content> {
   readonly leftOut: readonly LeftOut[]
 }
 
-const ENVELOPE = /^[^\n]*\n?<page url="[^"]*"[^>\n]*>\s*(?:<ancestor-path>[\s\S]*?<\/ancestor-path>\s*)?<properties>\s*(\{[\s\S]*?\})\s*<\/properties>([\s\S]*)$/
-const BODY = /<content>\n?([\s\S]*)<\/content>/
+const OPENING = /^(?:[^\n]*\n)?[ \t]*<page\b([^>\n]*)>/
+const WRAPPED = /^\s*<(?:ancestor-path|properties|iconMetadata|content|blank-page)>/
+const ICON = /\sicon="([^"]+)"/
+const PROPERTIES = /<properties>\s*([\s\S]*?)\s*<\/properties>/
+const CONTENT = '<content>'
 
 const DATE_PART = /^date:(.+):(start|end|is_datetime)$/
 const OWN_KEYS = new Set(['title', 'url'])
@@ -53,17 +57,43 @@ function propertyLines(properties: Properties, title: string, leftOut: LeftOut[]
 
 function parsed(json: string): Properties | null {
   try {
-    return JSON.parse(json) as Properties
+    const value: unknown = JSON.parse(json)
+    return typeof value === 'object' && value !== null ? (value as Properties) : null
   } catch {
     return null
   }
 }
 
+interface FetchedPage {
+  readonly icon: string | null
+  readonly properties: Properties
+  readonly body: string
+}
+
+function bodyIn(inside: string): string {
+  const from = inside.indexOf(CONTENT)
+  if (from < 0) return ''
+  const body = inside.slice(from + CONTENT.length)
+  const end = body.lastIndexOf('</content>')
+  return end < 0 ? body.replace(/\s*<\/page>\s*$/, '') : body.slice(0, end)
+}
+
+/** The page within what a fetch answers, whether its whole answer was sent, the text of it, or only what the page holds. */
+function fetchedIn(markdown: string): FetchedPage | null {
+  const answer = markdown.startsWith('{"') ? parsed(markdown)?.text : undefined
+  const text = typeof answer === 'string' ? answer : markdown
+  const [opening = '', attributes = ''] = OPENING.exec(text) ?? []
+  const inside = text.slice(opening.length)
+  if (!(opening === '' ? inside.trimStart().startsWith(CONTENT) : WRAPPED.test(inside))) return null
+  const head = inside.split(CONTENT, 1)[0] ?? ''
+  return { icon: ICON.exec(attributes)?.[1] ?? null, properties: parsed(PROPERTIES.exec(head)?.[1] ?? '') ?? {}, body: bodyIn(inside) }
+}
+
 function unwrapped(markdown: string, title: string, leftOut: LeftOut[]): string {
-  const [, json = '', rest = ''] = ENVELOPE.exec(markdown) ?? []
-  const properties = json === '' ? null : parsed(json)
-  if (!properties) return markdown
-  return [propertyLines(properties, title, leftOut), BODY.exec(rest)?.[1] ?? ''].filter((text) => text.trim() !== '').join('\n\n')
+  const page = fetchedIn(markdown)
+  if (!page) return markdown
+  if (page.icon && !isPageIcon(page.icon)) leftOut.push({ kind: 'icon', name: nameOfIcon(page.icon) })
+  return [propertyLines(page.properties, title, leftOut), withoutBlankEdges(page.body)].filter((text) => text.trim() !== '').join('\n\n')
 }
 
 function taken(source: string, leftOut: LeftOut[], finish: (text: string) => string = (text) => text): string {
@@ -81,6 +111,10 @@ const listingsOf = (text: string): string =>
 export function takeOverPage(markdown: string, title = ''): TakenOver<string> {
   const leftOut: LeftOut[] = []
   return { content: taken(unwrapped(markdown.replaceAll('\r\n', '\n'), title, leftOut), leftOut, (text) => withoutBlankEdges(listingsOf(text))), leftOut }
+}
+
+export function iconOfFetched(markdown: string): string | null {
+  return pageIconIn(fetchedIn(markdown)?.icon)
 }
 
 export function takeOverChange({ edits, insert, wholeText }: EditPageRequest): TakenOver<EditPageRequest> {

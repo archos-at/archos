@@ -42,7 +42,7 @@ const printed = (name: OperationName, status: number, body: unknown, input: Oper
   return content?.type === 'text' ? content.text : ''
 }
 
-const ref = (id: string, title: string) => ({ id, title, href: `/app/office-shelf?doc=${id}` })
+const ref = (id: string, title: string) => ({ id, title, href: `/app/office-shelf?doc=${id}`, icon: null })
 const PAGE: ReadPage = {
   ...ref(ID, 'Dach'),
   filename: 'Dach.md',
@@ -60,6 +60,7 @@ const PAGE: ReadPage = {
   editedAt: '2026-12-15T08:00:00.000Z',
   editedBy: 'Anna',
   parent: ref('p', 'Handbuch'),
+  siblings: [],
   children: [ref('c', 'Kapitel')],
   links: [ref('t', 'Wand')],
   linkedFrom: [ref('l', 'Schule')],
@@ -99,8 +100,36 @@ describe('how an agent sees that a page of another tool fits', () => {
     expect(text).toContain('page | Aufgaben | https://app.example.com/p/2')
     expect(text).toContain('file | Plan | notion-file-block://c/d')
     expect(text).toContain(`parentId: ${ID}`)
-    expect(text).toContain('tell the person which ones')
+    expect(text).toContain('Tell the person which are still missing')
     expect(printed('wiki-edit', 200, { saved: { id: ID, standing: 'agent_edit', held: [], contentHash: 'h', draftVersionId: 'v' }, leftOut }, { params: { id: ID } })).toContain(`parentId: ${ID}`)
+  })
+
+  it('is told which looks a page here does not have, and to look up what had no name', () => {
+    const leftOut = [
+      { kind: 'style', name: 'red' },
+      { kind: 'icon', name: 'pizza' },
+      { kind: 'page', name: '', source: 'https://app.example.com/p/7' },
+    ]
+    const text = printed('wiki-add', 201, { page: PAGE, leftOut }, { body: { title: 'Dach', scope: 'office_shelf' } })
+    expect(text).toMatch(/no colours and no underlining: name what is missing to the person/)
+    expect(text).toContain('look its `source` up there and write the name in')
+  })
+
+  it('is told that a person keeps what it wrote, not that nothing takes it back', () => {
+    const text = printed('wiki-edit', 200, { saved: { id: ID, standing: 'agent_edit', held: [], contentHash: 'h', draftVersionId: 'v' } }, { params: { id: ID } })
+    expect(text).toContain('once a person presses Keep there')
+    expect(text).toContain('To undo it, use Undo on the page')
+    expect(text).not.toContain('no call that takes this back')
+  })
+
+  it('gets on one page what stayed behind of a long text, not the text again', () => {
+    const markdown = `Ein Absatz des Protokolls.\n\n`.repeat(900)
+    const leftOut = [{ kind: 'file', name: 'Plan', source: 'notion-file-block://c/d' }]
+    const text = printed('wiki-add', 201, { page: { ...PAGE, markdown }, leftOut }, { body: { title: 'Dach', scope: 'office_shelf', markdown } })
+    expect(text).toContain(`page.markdown: saved, ${markdown.length} characters`)
+    expect(text).toContain('file | Plan | notion-file-block://c/d')
+    expect(text).not.toContain('answerPage')
+    expect(text).not.toContain('Ein Absatz des Protokolls.')
   })
 
   it('hears nothing of it when everything came along', () => {

@@ -111,6 +111,7 @@ const row = (overrides: Partial<DocumentSearchRow> = {}): DocumentSearchRow => (
   matchedReading: true,
   matchedContentKey: true,
   similarOnly: false,
+  pageIcon: null,
   ...overrides,
 })
 
@@ -206,6 +207,14 @@ describe('runSearch', () => {
     expect(hit.matchedOn).toEqual(['reading', 'content'])
     expect(hit.uploadedBy).toBe('Lena Huber')
     expect(answer.building).toEqual(['office_shelf'])
+  })
+
+  it('names the icon of a page that has one, and nothing for any other file', async () => {
+    repository.searchDocumentPage.mockResolvedValue({ rows: [row({ filename: 'Jour fixe.md', pageIcon: '📋' }), row({ id: 'd2' })], total: 2, similar: 0 })
+    const answer = await runSearch(session, {}, { text: 'Jour', kinds: ['document'] })
+    const [page, drawing] = answer.sections.document?.hits ?? []
+    expect(page.pageIcon).toBe('📋')
+    expect(drawing).not.toHaveProperty('pageIcon')
   })
 
   it('reads *.ifc as the file-type filter alone: no text, newest first, only documents, and says so', async () => {

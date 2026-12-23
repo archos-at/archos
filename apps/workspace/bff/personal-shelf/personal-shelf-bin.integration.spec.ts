@@ -223,7 +223,7 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
   it('bins one file in a folder of its own and brings it back to the folder it came from', async () => {
     const binned = await documentBin.moveDocumentToBin(owner, doc.contest)
     const { entries } = await bin.listFolderBin(owner, OWN)
-    expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.contest, name: 'Wettbewerb.pdf' } })])
+    expect(entries).toEqual([expect.objectContaining({ folderId: binned.binEntryId, document: { id: doc.contest, name: 'Wettbewerb.pdf', isPage: false } })])
     expect(await documentBin.restoreDocumentFromBin(owner, doc.contest)).toEqual({
       documentId: doc.contest,
       folderId: folder.contests,

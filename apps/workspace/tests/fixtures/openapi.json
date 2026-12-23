@@ -6609,6 +6609,13 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "onConflict": {
+                    "description": "When another document in the folder has the name: `keep_both` takes the next free one („Besprechung 2“). Without it the rename is refused.",
+                    "type": "string",
+                    "enum": [
+                      "keep_both"
+                    ]
                   }
                 },
                 "required": [
@@ -6949,6 +6956,7 @@
               "type": "string",
               "enum": [
                 "added",
+                "edited",
                 "name",
                 "size"
               ]
@@ -9976,8 +9984,8 @@
     "/api/pages": {
       "post": {
         "operationId": "wiki-add",
-        "summary": "Add a new wiki page",
-        "description": "Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text (`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. It answers the `href` other pages link it by, and what stayed behind.",
+        "summary": "Add a new wiki page, or take one over from Notion",
+        "description": "Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text (`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. It answers the `href` other pages link it by, and what stayed behind, which you tell the person.",
         "tags": [
           "documents"
         ],
@@ -10025,9 +10033,13 @@
                     "format": "uuid"
                   },
                   "markdown": {
-                    "description": "Its first text, without the title; the text a Notion fetch answers goes in unchanged. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\"}\ntext\n:::\n:::details[Label]\ntext that folds away\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host.",
+                    "description": "Its first text, without the title. From Notion: the whole text its fetch answered, <page …> and its tags included, unchanged. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`.",
                     "type": "string",
                     "maxLength": 400000
+                  },
+                  "icon": {
+                    "description": "One emoji it is known by, shown wherever the page is; left out, the one the taken-over page has.",
+                    "type": "string"
                   },
                   "screeningRelease": {
                     "description": "Send \"name\" only when a reviewer released this page’s name from the upload screening.",
@@ -10071,7 +10083,147 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Add a new wiki page",
+          "title": "Add a new wiki page, or take one over from Notion",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/page/arrangement": {
+      "patch": {
+        "operationId": "wiki-arrange",
+        "summary": "Nest a page inside another, or give it an emoji",
+        "description": "`parentId` nests it under a page on the same shelf, null takes it out again; not into itself or into one below it. `icon` is one emoji that stands before its title wherever it is shown, null takes it off. Folder, text and links stay as they are.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "parentId": {
+                    "description": "The page it goes into, on the same shelf; null takes it out of the page it is in.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "icon": {
+                    "description": "One emoji, shown wherever the page is; null takes it off.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Nest a page inside another, or give it an emoji",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/page/duplicate": {
+      "post": {
+        "operationId": "wiki-duplicate",
+        "summary": "Duplicate a wiki page",
+        "description": "Makes a second page beside it, with the text it has now, in the same folder and the same parent page, named after it with „(Kopie)“. Pages inside it, annotations and versions stay with the original.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Duplicate a wiki page",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -10201,7 +10353,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 400000,
-                          "description": "Whole blocks. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\"}\ntext\n:::\n:::details[Label]\ntext that folds away\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host."
+                          "description": "Whole blocks. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`."
                         },
                         "position": {
                           "description": "Exactly one of `position`, `before` and `after` says where.",
@@ -10272,6 +10424,80 @@
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/{id}/page/rendition": {
+      "get": {
+        "operationId": "wiki-rendition-get",
+        "summary": "Draw a page on sheets, as people see it, as PDF",
+        "description": "The page as people see it, with its icon, pictures, columns and open toggles, as a PDF: an attached resource (base64 `blob`) up to 5 MiB. It shows the text as it stands now, or that of `versionId`; formulas and diagrams stand as their source. To look at it yourself take document-look with the page’s file name, to read its text document-read `how: page`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          },
+          {
+            "name": "versionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A version of the page (document-version-list). Without it, the page as it stands now.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A version of the page (document-version-list). Without it, the page as it stands now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is a file; the media type depends on the request (a text format such as Markdown or CSV is returned as text). Over MCP it arrives as an embedded resource up to 5 MiB and is described, not sent, above that. A redirect to a time-limited link is handed on as a resource link and never followed.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Draw a page on sheets, as people see it, as PDF",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         }
       }
@@ -28743,7 +28969,8 @@
                 "project.role_changed",
                 "drawing_review.response_requested",
                 "drawing_review.responded",
-                "document.review_decided"
+                "document.review_decided",
+                "document.mentioned"
               ]
             },
             "description": "Only this item type."

@@ -30,6 +30,7 @@ import { capture } from './capture'
 import { connectorChat } from './connector-chat'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
+import { aiDisclosure } from './ai-disclosure'
 import { answerExport } from './answer-export'
 import { diagrams } from './diagrams'
 import { feedback } from './feedback'
@@ -95,6 +96,7 @@ export const de: Dictionary = {
   organization,
   platform,
   legal,
+  aiDisclosure,
   answerExport,
   diagrams,
   feedback,

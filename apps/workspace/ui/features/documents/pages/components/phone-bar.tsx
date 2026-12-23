@@ -9,8 +9,9 @@ import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { addLineBelow } from '../lib/block-moves'
 import { selectedRun } from '../lib/block-selection'
+import type { OpenMenuAt } from './block-surface'
 
-export function PhoneBar({ editor, isMenuOpen, onMenu }: { editor: Editor; isMenuOpen: boolean; onMenu: (anchor: HTMLElement) => void }): JSX.Element | null {
+export function PhoneBar({ editor, isMenuOpen, onMenu }: { editor: Editor; isMenuOpen: boolean; onMenu: OpenMenuAt }): JSX.Element | null {
   const t = useTranslations(pagesCopy)
   const { focused, at, canUndo } = useEditorState({
     editor,
@@ -26,7 +27,7 @@ export function PhoneBar({ editor, isMenuOpen, onMenu }: { editor: Editor; isMen
         <ToolbarButton aria-label={t('blocks.link.name')} data-attr="page-mention" onClick={() => editor.chain().focus().insertContent(' @').run()}>
           <AtSign aria-hidden />
         </ToolbarButton>
-        <ToolbarButton aria-label={t('handle.menu')} aria-haspopup="menu" data-attr="page-block-menu" onClick={(event) => onMenu(event.currentTarget)}>
+        <ToolbarButton aria-label={t('handle.menu')} aria-haspopup="menu" data-attr="page-block-menu" onClick={(event) => onMenu(event.currentTarget, event.nativeEvent)}>
           <GripVertical aria-hidden />
         </ToolbarButton>
         <ToolbarButton aria-label={t('agentEdit.undo')} data-attr="page-undo" disabled={!canUndo} onClick={() => editor.chain().focus().undo().run()}>

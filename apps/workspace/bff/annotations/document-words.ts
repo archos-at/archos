@@ -6,8 +6,8 @@ const HTML_BREAK = /^<br\s*\/?>$/i
 
 const writtenAs = (node: Nodes, source: string): string => source.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0)
 
-function wordsIn(node: Nodes, source: string): string {
-  const inside = (children: readonly Nodes[]): string => children.map((child) => wordsIn(child, source)).join('')
+export function wordsIn(node: Nodes, source: string, beforePerson = ''): string {
+  const inside = (children: readonly Nodes[]): string => children.map((child) => wordsIn(child, source, beforePerson)).join('')
   switch (node.type) {
     case 'text':
     case 'inlineCode':
@@ -21,7 +21,7 @@ function wordsIn(node: Nodes, source: string): string {
     case 'imageReference':
       return node.alt ?? ''
     case 'textDirective':
-      return node.name === PERSON_DIRECTIVE && node.children.length > 0 ? inside(node.children) : writtenAs(node, source)
+      return node.name === PERSON_DIRECTIVE && node.children.length > 0 ? beforePerson + inside(node.children) : writtenAs(node, source)
     default:
       return 'children' in node ? inside(node.children) : writtenAs(node, source)
   }

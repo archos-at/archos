@@ -14,7 +14,7 @@ import { FolderPickerList } from './folder-picker-sheet'
 
 export interface CopyHere {
   target: CopyTarget
-  mayCopyHere: boolean
+  takes: 'everything' | 'pages' | 'nothing'
 }
 
 export const CopyHereContext = createContext<CopyHere | null>(null)
@@ -27,9 +27,12 @@ export interface CopyPickerSheetProps {
   title: string
   description?: string
   destinations: readonly FolderDestination[]
+  pagesOnly: boolean
   onCloseAutoFocus?: (event: Event) => void
   onPick: (folderId: string | null, label: string, place?: CopyPlace) => void
 }
+
+const takesPagesOnly = (option: CopyTargetOption): boolean => option.scope === 'office_shelf' && option.takes === 'pages'
 
 function useOptionLabel(): (option: CopyTargetOption) => string {
   const t = useTranslations(filesCopy)
@@ -65,16 +68,17 @@ export function CopyPickerSheet({ open, onOpenChange, title, description, onClos
   )
 }
 
-function CopyPickerBody({ destinations, onPick }: Pick<CopyPickerSheetProps, 'destinations' | 'onPick'>): JSX.Element {
+function CopyPickerBody({ destinations, pagesOnly, onPick }: Pick<CopyPickerSheetProps, 'destinations' | 'pagesOnly' | 'onPick'>): JSX.Element {
   const t = useTranslations(filesCopy)
   const here = useContext(CopyHereContext)
   const labelOf = useOptionLabel()
   const { targets } = useCopyTargets(here !== null)
   const others = useMemo(
-    () => (here && targets ? targets.filter((option) => !sameCopyTarget(copyTargetOfOption(option), here.target)) : []),
-    [here, targets]
+    () => (here && targets ? targets.filter((option) => !sameCopyTarget(copyTargetOfOption(option), here.target) && (pagesOnly || !takesPagesOnly(option))) : []),
+    [here, targets, pagesOnly]
   )
-  const [picked, setPicked] = useState<string | null>(here?.mayCopyHere === false ? null : HERE)
+  const staysHere = here === null || here.takes === 'everything' || (pagesOnly && here.takes === 'pages')
+  const [picked, setPicked] = useState<string | null>(staysHere ? HERE : null)
   const chosen = picked ?? (others[0] ? copyTargetKey(copyTargetOfOption(others[0])) : '')
   const option = others.find((candidate) => copyTargetKey(copyTargetOfOption(candidate)) === chosen) ?? null
   const shelf = useShelfFolders(option ? copyTargetOfOption(option) : null)
@@ -86,7 +90,7 @@ function CopyPickerBody({ destinations, onPick }: Pick<CopyPickerSheetProps, 'de
         <SelectValue placeholder={targets === null ? t('copyRun.shelvesLoading') : t('copyRun.shelfLabel')} />
       </SelectTrigger>
       <SelectContent>
-        {here.mayCopyHere && <SelectItem value={HERE}>{hereLabel(here.target, t)}</SelectItem>}
+        {staysHere && <SelectItem value={HERE}>{hereLabel(here.target, t)}</SelectItem>}
         {others.map((candidate) => {
           const key = copyTargetKey(copyTargetOfOption(candidate))
           return (
@@ -114,7 +118,7 @@ function CopyPickerBody({ destinations, onPick }: Pick<CopyPickerSheetProps, 'de
       {shelf.error ? (
         <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t('copyRun.foldersLoadError')}</p>
       ) : (
-        <FolderCreateContext.Provider value={shelf.loading ? null : shelf.folderCreate}>
+        <FolderCreateContext.Provider value={shelf.loading || takesPagesOnly(option) ? null : shelf.folderCreate}>
           <FolderPickerList
             key={chosen}
             destinations={shelfDestinations}

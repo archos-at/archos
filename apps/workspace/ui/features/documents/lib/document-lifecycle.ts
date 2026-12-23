@@ -120,6 +120,8 @@ export interface DocumentVersionBadgeSubject {
 
 const SAID_OF_A_PAGE: ReadonlySet<DocumentVersionStanding> = new Set(['in_review', 'changes_requested', 'rejected'])
 
+export const isSaidOfAPage = (state: DocumentBadgeState): boolean => state === 'archived' || state === 'superseded' || SAID_OF_A_PAGE.has(state)
+
 export function showsVersionStateBadge(subject: DocumentVersionBadgeSubject): boolean {
   if (subject.lifecycle === 'archived') return true
   if (!subject.versionState) return false

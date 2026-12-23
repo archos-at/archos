@@ -13,6 +13,7 @@ import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
 import { sideOfLastPlace } from '@/components/shell/shell-side'
 import { resolveShellChrome } from '@/lib/shell/chrome'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
+import { OwnPageOffer } from '@/features/documents/components/own-page-offer'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
 import { OfficeLookProvider } from '@/features/design-systems/office-look'
 import { ShellNormDialog } from './shell-norm-dialog'
@@ -78,6 +79,7 @@ export default async function AppShellLayout({
       <WhatsNewNoticeInShell state={chrome.whatsNew} />
       <ChatResumeRecorder />
       <WaitingTextField />
+      <OwnPageOffer />
       <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>

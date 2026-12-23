@@ -477,8 +477,8 @@ export const files = {
   },
   browser: {
     folderEmptyTitle: 'This folder is empty',
-    folderEmptyDescription: 'Upload documents here, or drop them anywhere on this page.',
-    folderEmptyDescriptionTouch: 'Upload documents here.',
+    folderEmptyDescription: 'Write a page here, or upload documents. You can also drop them anywhere here.',
+    folderEmptyDescriptionTouch: 'Write a page here, or upload documents.',
     searchTitle: 'Search: “{query}”',
     within: {
       label: 'Where to search',
@@ -490,11 +490,11 @@ export const files = {
     noDocumentsTitle: 'No documents yet',
     noDocumentsDescription: {
       project:
-        'Upload your project’s documents: drawings, official notices, expert reports. {productName} reads them and cites them instead of answering from generic guidance.',
+        'Write the first page, such as the minutes of your last meeting, or upload your project’s documents: drawings, official notices, expert reports. {productName} reads both and cites them instead of answering from generic guidance.',
       office:
-        'Upload what applies to every project: standards, templates, standard details, office rules. Everyone in the office finds them here, and {productName} cites them in every project.',
+        'Write down how your office works, or upload what applies to every project: standards, templates, standard details. Everyone in the office finds it here, and {productName} cites it in every project.',
       personal:
-        'Upload what only you need: notes, drafts, reference works. Only you see these files, and {productName} cites them in your personal chats.',
+        'Write notes and drafts, or upload what only you need. Only you see what is here, and {productName} cites it in your personal chats.',
     },
     searchPlaceholder: 'Search…',
     searchPlaceholderProject: 'Search the project’s documents …',
@@ -898,6 +898,7 @@ export const files = {
   },
   list: {
     indexNamed: 'Index {index}',
+    inPage: 'In “{title}”',
     columns: {
       index: 'Index',
       relevance: 'Relevance',
@@ -907,6 +908,7 @@ export const files = {
       pages: 'Pages',
       size: 'Size',
       added: 'Added',
+      edited: 'Last edited',
       type: 'Type',
       place: 'Location',
     },

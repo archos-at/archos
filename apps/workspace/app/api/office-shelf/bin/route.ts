@@ -5,5 +5,5 @@ import { binListQuerySchema } from '@/lib/projects/folder-bin-wire'
 
 export const GET = apiRoute(
   async ({ session, request }) => listFolderBin(session, OFFICE_SHELF, parseQuery(request, binListQuerySchema)),
-  { authz: { enforcedBy: 'listFolderBin (any member reads the office shelf; canRestore and canPurge need org:office_shelf:manage)' } }
+  { authz: { enforcedBy: 'listFolderBin (any member reads the office shelf; canPurge needs org:office_shelf:manage, canRestore too but for a page)' } }
 )
