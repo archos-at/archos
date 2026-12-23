@@ -11,5 +11,5 @@ features:
 operators:
   - >
     Connectors need the feature flag "connectors" in WorkOS (off until it exists and an organization holds it),
-    migrations 0362 and 0363 and the new audit actions for connectors. The list of services comes from an hourly job
+    migrations 0363 and 0364 and the new audit actions for connectors. The list of services comes from an hourly job
     that needs outbound access to registry.modelcontextprotocol.io and downloads.majestic.com.

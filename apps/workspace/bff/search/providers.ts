@@ -5,7 +5,7 @@ import { LIVE_ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { lockedConversationIds } from '@/lib/conversations/restricted-use'
 import { CONVERSATION_TAG_KEYS, LEGACY_CONVERSATION_TAG_KEYS } from '@/lib/conversations/tags'
 import { withTenant } from '@/lib/db/tenant-context'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { excerptAround } from '@/lib/text/excerpt'
 import {
@@ -73,7 +73,7 @@ export async function searchAnnotations(
       kind: 'annotation',
       id: row.id,
       documentId: row.documentId,
-      documentName: documentDisplayName(row),
+      documentName: documentTitle(row),
       shelf: searchShelfOf(row.scope),
       projectId: row.projectId,
       projectName: row.projectName,

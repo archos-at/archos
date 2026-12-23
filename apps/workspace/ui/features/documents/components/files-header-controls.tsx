@@ -13,9 +13,11 @@ import { SectionLevelTools, useSectionNewFolder, useSectionToolTier } from '@/co
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
+import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileView } from '../hooks/use-view-preference'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from './file-search-bar'
 import type { FileFilterMenuProps } from './file-filter-menu'
+import { NewPageButton } from './new-page-button'
 
 export interface FilesHeaderControlsProps {
   phone: boolean
@@ -34,6 +36,7 @@ export interface FilesHeaderControlsProps {
     placeholder?: string
     within?: ReactNode
   }
+  newPage?: NewPage
   upload?: ReactNode
   tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   moreEntries?: readonly ActionMenuEntry[]
@@ -51,6 +54,7 @@ export function FilesHeaderControls({
   renderFilter,
   filterCount = 0,
   search,
+  newPage,
   upload,
   tree,
   moreEntries,
@@ -238,6 +242,7 @@ export function FilesHeaderControls({
               </Link>
             </Button>
           )}
+          {newPage && <NewPageButton newPage={newPage} glyphOnly={narrow} attr="files-new-page" />}
           {upload}
           {renderFilter(true, { anchor: moreTrigger, open: filterOpen, onOpenChange: setFilterOpen })}
         </div>
@@ -289,6 +294,7 @@ export function FilesHeaderControls({
       {renderFilter(false)}
       {searchField('w-full sm:w-64 lg:w-72')}
       {search.within}
+      {newPage && <NewPageButton newPage={newPage} attr="files-new-page" />}
       {upload}
       {advancedEntries && advancedEntries.length > 0 && moreMenu(advancedEntries, 'files-advanced')}
     </div>

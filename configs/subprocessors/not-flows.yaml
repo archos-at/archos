@@ -38,6 +38,7 @@ hosts:
   www.w3.org: an XML namespace, never fetched
   schemas.openxmlformats.org: an Office XML namespace, never fetched
   www.oib.or.at: a link to the OIB guidelines, shown to people
+  www.notion.so: a link of an imported page a person may click, and the icon names its callouts are told apart by; the app loads nothing from it
   www.openstreetmap.org: a link a person may click to see a photo's location; the app loads nothing from it
   www.wien.gv.at: a source link in the norm registry, shown to people
   data.gv.at: a link in the public-sources reader's User-Agent string, never fetched
@@ -46,6 +47,8 @@ hosts:
   feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
+  support.claude.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
+  help.openai.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
@@ -157,18 +160,26 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-blockquote'
+    - 'js:@tiptap/extension-code'
+    - 'js:@tiptap/extension-code-block'
     - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extension-list'
+    - 'js:@tiptap/extension-table'
     - 'js:@tiptap/extensions'
     - 'js:@tiptap/markdown'
     - 'js:@tiptap/pm'
     - 'js:@tiptap/react'
     - 'js:@tiptap/starter-kit'
+    - 'js:@ui-sdk/core'
+    - 'js:@ui-sdk/react'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
     - 'js:remark-frontmatter'
     - 'js:remark-mdx'
     - 'js:remark-parse'
+    - 'js:remark-stringify'
     - 'js:safe-regex2'
     - 'js:tldts'
     - 'js:unified'

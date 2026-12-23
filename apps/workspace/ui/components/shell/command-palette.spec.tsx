@@ -11,6 +11,7 @@ import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
 import type { FileItem } from '@/features/documents/file-types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { useLayoutStore } from '@/features/layout/store'
+import { useOfferNewPageInFiles, useOfferNewPageInProject, type NewPage } from '@/hooks/use-new-page-offer'
 import { jumpTargets } from './shortcuts'
 import { CommandPalette } from './command-palette'
 
@@ -543,5 +544,85 @@ describe('CommandPalette: the workspace search', () => {
     await waitFor(() => expect(all).toHaveTextContent('Den einen Treffer mit Filtern öffnen'))
     await userEvent.click(all)
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&kind=conversation')
+  })
+})
+
+describe('CommandPalette: a new page', () => {
+  const onOpenChange = vi.fn()
+  const offer = (over: Partial<NewPage> = {}): NewPage => ({ creating: false, create: vi.fn(async () => true), ...over })
+
+  function Files({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInFiles(page)
+    return null
+  }
+  function Project({ page }: { page: NewPage | null }): null {
+    useOfferNewPageInProject(page)
+    return null
+  }
+  const withPalette = (around: ReactElement | null): ReactElement => (
+    <I18nProvider initialLocale="de" fixedLocale>
+      {around}
+      <CommandPalette open onOpenChange={onOpenChange} authRequired canViewOrganization />
+    </I18nProvider>
+  )
+
+  beforeEach(() => {
+    onOpenChange.mockClear()
+    pathname = '/app/projects'
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+  })
+
+  it('is made where the person is, and closes the palette once it is there', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    const entry = screen.getByTestId('palette-new-page')
+    expect(entry).toHaveTextContent('Neue Seite')
+    expect(entry).toHaveAttribute('data-attr', 'palette-new-page')
+    await userEvent.click(entry)
+    expect(page.create).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it('stays open when none came of it, and shows that one is being made', async () => {
+    const refused = offer({ create: vi.fn(async () => false) })
+    const { rerender } = render(withPalette(<Files page={refused} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(refused.create).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    rerender(withPalette(<Files page={offer({ creating: true })} />))
+    expect(screen.getByTestId('palette-new-page')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('palette-new-page')).toHaveTextContent('Seite wird angelegt')
+  })
+
+  it('goes to the open folder rather than to the project around it, and nowhere where the folder may only be read', async () => {
+    const inFolder = offer()
+    const inProject = offer()
+    const { rerender } = render(withPalette(<><Project page={inProject} /><Files page={inFolder} /></>))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inFolder.create).toHaveBeenCalledTimes(1)
+    expect(inProject.create).not.toHaveBeenCalled()
+
+    rerender(withPalette(<><Project page={inProject} /><Files page={null} /></>))
+    expect(screen.queryByTestId('palette-new-page')).not.toBeInTheDocument()
+
+    rerender(withPalette(<Project page={inProject} />))
+    await userEvent.click(screen.getByTestId('palette-new-page'))
+    expect(inProject.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('is not offered outside of a place that takes one', () => {
+    render(withPalette(null))
+    expect(screen.queryByTestId('palette-new-page')).not.toBeInTheDocument()
+  })
+
+  it('is never what Enter does for a search that found nothing', async () => {
+    const page = offer()
+    render(withPalette(<Files page={page} />))
+    await userEvent.type(field(), 'Seite')
+    expect(await screen.findByTestId('palette-new-page')).toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(page.create).not.toHaveBeenCalled()
   })
 })

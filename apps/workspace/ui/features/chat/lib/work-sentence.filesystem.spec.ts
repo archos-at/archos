@@ -30,6 +30,14 @@ const open = (action: StoredAction): string[] => {
   return openPoints(t, [round])
 }
 
+describe('a file read as text is named without the pages it was cut into', () => {
+  test('and a PDF with them', () => {
+    const read = (target: string) => sentence({ verb: 'read', status: 'ok', target, pages: '2-3' })
+    expect(read('Baubesprechung.md')).toBe('Liest Baubesprechung')
+    expect(read('Baubeschreibung.pdf')).toContain('2–3')
+  })
+})
+
 describe('a filesystem row names a place, never a path', () => {
   test('the agent opens a folder, by its breadcrumb, with what the folder holds', () => {
     expect(

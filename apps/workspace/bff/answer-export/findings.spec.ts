@@ -12,6 +12,13 @@ const t = (key: string): string =>
     ) as string
 
 describe('findingsBlocks', () => {
+  it('names the section of a text file and no page', () => {
+    const items = [{ requirement: 'Frist', grounding: 'sourced', reference: { document: 'Baubesprechung.md', section: 'Fristen', page: 2 }, citations: [1] }]
+    const table = findingsBlocks({ items }, t)[1]
+    if (table?.kind !== 'table') throw new Error('expected a table')
+    expect(table.rows[0]?.[2]?.[0]?.text).toBe('Baubesprechung.md · Fristen [1]')
+  })
+
   it('renders one table with the four columns and one row per finding', () => {
     const blocks = findingsBlocks(
       {

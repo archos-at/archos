@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { FileItem, FolderItem } from '../file-types'
 import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
@@ -101,7 +101,7 @@ export function useDocumentMoves(
         operation: 'move',
         folderName: folderLabel(folderId),
         rows: held.map(({ file, conflict }) => {
-          const name = documentDisplayName(file)
+          const name = documentTitle(file)
           return moveConflictRow({ id: file.id, name, path: documentPathIn(folders, file.folderId, name) }, conflict)
         }),
       })
@@ -121,7 +121,7 @@ export function useDocumentMoves(
       const file = seen.current.get(documentId) ?? files.find((candidate) => candidate.id === documentId)
       if (!file || (file.folderId ?? null) === folderId) return
       const previousFolderId = file.folderId ?? null
-      const name = documentDisplayName(file)
+      const name = documentTitle(file)
 
       moved(documentId, folderId)
       seen.current.set(documentId, { ...file, folderId })

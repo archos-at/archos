@@ -3,6 +3,7 @@ import { ApiError, ConflictError, NotFoundError, UnprocessableError } from '@/li
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { citationStylesFor } from '@/lib/citations/style'
 import { findMessageInConversation } from '@/lib/conversations/repository'
+import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
@@ -16,6 +17,8 @@ import { AnswerAlreadySetError, findAnswerAnnotation } from './answer-annotation
 import { MAX_ANNOTATION_BODY, type AnnotationView } from './types'
 import { answerPoint, withNamedMarkers } from './answer-point'
 import { createAnnotation } from './service'
+import { goesWithThePage } from './passage-place'
+import { placeOnPassage } from './passage-wire'
 import { VersionMovedError } from './version-guard'
 import { ANSWER_REFUSAL, type AnswerAnnotationRequest, type AnswerPlace } from './answer-annotation-wire'
 
@@ -111,6 +114,7 @@ async function readableDocument(session: AuthorizedSession, documentId: string) 
 }
 
 interface AnswerAnnotationFacts {
+  document: Document
   draft: AnswerAnnotationDraft
   readElsewhere: boolean
 }
@@ -137,7 +141,7 @@ async function readAnswerAnnotation(
   const body = answerBody(message.content, metadata, answeredAt, doc.id, styles ?? undefined)
   const place = firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision })
   const readElsewhere = !place && firstAnswerPlace(metadata.cards, { documentId: doc.id, answeredAt, revision: null }) !== null
-  return { draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
+  return { document: doc, draft: { documentId: doc.id, versionId, body, place, canSet, alreadySet: set }, readElsewhere }
 }
 
 export async function answerAnnotationDraft(
@@ -169,10 +173,12 @@ export async function setAnswerAsAnnotation(
   input: AnswerAnnotationRequest,
   actor: AnnotationActor
 ): Promise<{ annotation: AnnotationView }> {
-  const { draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
+  const { document, draft, readElsewhere } = await readAnswerAnnotation(session, conversationId, messageId, input.documentId)
   if (draft.alreadySet) throw alreadySet(draft.alreadySet)
-  if (input.versionId && input.versionId !== draft.versionId) throw versionChanged(draft.versionId)
-  const place = input.place ?? draft.place
+  const onWords = input.passage && placeOnPassage(input.passage)
+  const isOfAnotherVersion = input.versionId !== undefined && input.versionId !== draft.versionId
+  if (isOfAnotherVersion && !goesWithThePage(document, onWords && { anchor: 'passage' })) throw versionChanged(draft.versionId)
+  const place = onWords ?? input.place ?? draft.place
   if (!place) {
     throw readElsewhere
       ? new ConflictError(
@@ -180,7 +186,7 @@ export async function setAnswerAsAnnotation(
           { reason: ANSWER_REFUSAL.versionChanged, versionId: draft.versionId }
         )
       : new UnprocessableError(
-          'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at.',
+          'The answer names no place on this document and its question framed none: send place, the spot on the page to set it at, or passage, the words of a text file it is about.',
           { reason: ANSWER_REFUSAL.noPlace }
         )
   }

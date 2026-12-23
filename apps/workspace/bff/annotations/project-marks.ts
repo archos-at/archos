@@ -6,7 +6,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
 import type { Document } from '@/lib/db/schema/documents'
 import { canWriteDocument } from '@/lib/documents/can-write'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { countRequestsAcross } from '@/lib/inbox/inbox-lanes'
 import { officeSince } from '@/lib/organizations/office-since'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
@@ -185,7 +185,7 @@ async function markViews(
     return [
       {
         ...view,
-        documentName: documentDisplayName(record.document),
+        documentName: documentTitle(record.document),
         projectId,
         projectName: projectId ? (names.get(projectId) ?? null) : null,
       },

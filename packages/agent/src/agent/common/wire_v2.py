@@ -22,6 +22,9 @@ from agent.common.focus_passage import FocusPassage
 from agent.common.focus_region import FOCUS_REGION_ABOUT
 from agent.common.focus_region import POINTS_FIELD
 from agent.common.focus_region import FocusRegion
+from agent.common.reply_in_thread import REPLY_IN_THREAD_ABOUT
+from agent.common.reply_in_thread import REPLY_IN_THREAD_FIELD
+from agent.common.reply_in_thread import REPLY_IN_TRIGGER_THREAD_FIELD
 from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_interaction import InteractionRequestValue
@@ -399,7 +402,8 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     POINTS_FIELD,
     FOCUS_ELEMENT_FIELD,
     FOCUS_PASSAGE_FIELD,
-    "user_message.reply_in_thread",
+    REPLY_IN_THREAD_FIELD,
+    REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
@@ -682,14 +686,7 @@ class UserMessage(_ClientBase):
     focus_region: FocusRegion | None = Field(default=None, description=FOCUS_REGION_ABOUT)
     focus_element: FocusElement | None = Field(default=None, description=FOCUS_ELEMENT_ABOUT)
     focus_passage: FocusPassage | None = Field(default=None, description=FOCUS_PASSAGE_ABOUT)
-    reply_in_thread: bool | None = Field(
-        default=None,
-        description=(
-            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone "
-            "who can read the document. Ignored without an annotation_id. Sent only to a server whose hello "
-            "accepts 'user_message.reply_in_thread'."
-        ),
-    )
+    reply_in_thread: bool | None = Field(default=None, description=REPLY_IN_THREAD_ABOUT)
     trigger: TurnTrigger | None = Field(
         default=None,
         description=(

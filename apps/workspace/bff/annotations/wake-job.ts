@@ -17,23 +17,16 @@ import { socketTurnHeaders } from '@/lib/turns/turn-headers.js'
 import { onWakeEnded } from './attention'
 import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
-import { markRegion } from './region'
-import { cornersOfBox, spansAnArea } from './measure-shapes'
 import { auditSuppressedWake, capReached, wakesEnabled } from './wake'
 import { auditWakeEnded, auditWakeStarted, type AuditedWake } from './wake-audit'
+import { wakeFocusOf } from './wake-focus'
 import { delegationEventId } from './wake-ids'
 import { announceAgentWork } from './agent-work'
 import { findWake, handBackDelegation, settleWake } from './wake-repository'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND } from '@/lib/agent-kind'
 
-export const WAKE_REQUIRES = [
-  'user_message.trigger',
-  'user_message.if_idle',
-  'user_message.focus_region',
-  'user_message.focus_region.points',
-  'user_message.reply_in_thread',
-] as const
+const WAKE_REQUIRES = ['user_message.trigger', 'user_message.if_idle', 'user_message.reply_in_thread'] as const
 
 export const MAX_WAKE_WAITS = 12
 const FIRST_WAIT_MS = 15_000
@@ -53,20 +46,15 @@ function triggerLine(payload: AgentWakePayload, mark: AnnotationRecord, who: str
   return `${who} in Anmerkung ${mark.number}: „${text}“`
 }
 
-function outlineOf(mark: Pick<AnnotationRecord, 'shape' | 'page' | 'x' | 'y' | 'w' | 'h' | 'points'>): [number, number][] {
-  if (mark.shape === 'polygon' && mark.points && mark.points.length >= 3 && spansAnArea(mark.points)) return mark.points
-  return cornersOfBox(...markRegion(mark))
-}
-
 export function wakeMessage(input: {
   payload: AgentWakePayload
   conversationId: string
   doc: Pick<Document, 'id' | 'scope' | 'filename' | 'displayName'>
-  mark: Pick<AnnotationRecord, 'id' | 'page' | 'shape' | 'x' | 'y' | 'w' | 'h' | 'points'>
+  focus: ReturnType<typeof wakeFocusOf>['fields']
   text: string
   authorName: string | null
 }): HeadlessUserMessage {
-  const { payload, doc, mark } = input
+  const { payload, doc, focus } = input
   return {
     type: 'user_message',
     conversation_id: input.conversationId,
@@ -74,7 +62,7 @@ export function wakeMessage(input: {
     text: input.text,
     author_name: input.authorName,
     ...documentFocus(doc),
-    focus_region: { page: mark.page, points: outlineOf(mark), annotation_id: mark.id },
+    ...focus,
     reply_in_thread: true,
     trigger: { kind: payload.trigger, event_id: payload.eventId, annotation_id: payload.annotationId },
     if_idle: true,
@@ -278,13 +266,14 @@ export async function runAgentWake(
   const secret = process.env.INTERNAL_API_TOKEN
   if (!secret) throw new Error('INTERNAL_API_TOKEN is not set: a wake cannot sign its turn')
 
+  const focus = wakeFocusOf(mark)
   const outcome = await runHeadlessTurn({
     url: chatSocketUrl(conversationId),
     conversationId,
     projectId: context.projectId,
     headers: { ...socketTurnHeaders(context, { issuedAt: Date.now(), secret }), ...HEADLESS_MODE_HEADERS },
-    message: wakeMessage({ payload, conversationId, doc, mark, text, authorName }),
-    requires: WAKE_REQUIRES,
+    message: wakeMessage({ payload, conversationId, doc, focus: focus.fields, text, authorName }),
+    requires: [...WAKE_REQUIRES, ...focus.requires],
   })
   switch (outcome.kind) {
     case 'started':

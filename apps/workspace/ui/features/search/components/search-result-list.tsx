@@ -8,6 +8,7 @@ import { LoadMore } from '@/components/ui/load-more'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
+import { passageForReader } from '@/lib/documents/passage-in-words'
 import { formatRelativeTime } from '@/lib/format'
 import { keepUnitsTogether } from '@/lib/text/keep-units'
 import { termSegments } from '@/lib/text/term-segments'
@@ -198,6 +199,7 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
   const shown = hit.passage !== null || title.some((segment) => segment.match)
   const matchedOn = text.trim() && !shown ? hit.matchedOn : []
   const compact = useCompactRow()
+  const passage = hit.passage && passageForReader(hit.filename, hit.passage)
   return (
     <ResultRow
       href={documentHitHref(hit, from)}
@@ -228,10 +230,10 @@ function DocumentRow({ hit, text, active, id }: { hit: DocumentHit; text: string
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     >
       {/* The palette shows a passage only where the name did not match: there it is why the row is here; under a name that matched it was a third line saying it twice. */}
-      {hit.passage && !(compact && title.some((segment) => segment.match)) ? (
+      {passage && !(compact && title.some((segment) => segment.match)) ? (
         <PassageQuote
-          segments={termSegments(hit.passage.text, text)}
-          page={hit.passage.page !== null ? t('passage.page', { page: hit.passage.page }) : undefined}
+          segments={termSegments(passage.text, text)}
+          page={passage.page !== null ? t('passage.page', { page: passage.page }) : undefined}
         />
       ) : matchedOn.length > 0 ? (
         <MatchHint label={t('matchedOn.label')} parts={matchedOn.map((reason) => t(`matchedOn.${reason}`))} />

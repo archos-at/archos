@@ -6,9 +6,11 @@ from typing import Any
 import pytest
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import TurnResult
+from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_cross_project_turn
@@ -86,10 +88,25 @@ class TestWhichTurnAsks:
         assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
         assert not record.answered and not record.settled
 
+    def test_a_wake_about_words_names_its_thread_by_what_woke_it(self) -> None:
+        record = ThreadReply.requested_by(
+            _message(
+                focus_passage=FocusPassage(text="Die Tür ist breit"),
+                reply_in_thread=True,
+                trigger=TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION),
+                focus_document_id=DOCUMENT,
+            )
+        )
+
+        assert record is not None
+        assert (record.annotation_id, record.document_id) == (ANNOTATION, DOCUMENT)
+
     @pytest.mark.parametrize(
         "fields",
         [
             {},
+            {"trigger": TurnTrigger(kind="thread_mention", event_id="r-1", annotation_id=ANNOTATION)},
+            {"reply_in_thread": True, "trigger": TurnTrigger(kind="assigned", event_id="r-1")},
             {"reply_in_thread": True},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1, annotation_id=ANNOTATION)},
             {"focus_region": FocusRegion(page=1, x=0, y=0, w=1, h=1), "reply_in_thread": True},

@@ -1,3 +1,5 @@
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
+
 const DOC_EXTENSIONS = new Set([
   'pdf', 'doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'markdown',
   'xls', 'xlsx', 'ods', 'csv', 'tsv',
@@ -137,14 +139,14 @@ export const isPersonName = (text: string | undefined | null): text is string =>
 
 export function documentDisplayName(name: string, title?: string | null): string {
   const wire = title?.trim()
-  if (wire) return wire
+  if (wire) return nameWithoutMarkdownEnding(wire)
   const raw = name?.trim()
   if (!raw) return ''
   return oibDisplayTitle(raw) ?? humanizeFileName(raw)
 }
 
 export const placeDocumentLabel = (document: { name: string; title?: string }): string =>
-  document.title?.trim() || nameForPerson(document.name) || documentDisplayName(document.name)
+  nameWithoutMarkdownEnding(document.title?.trim() ?? '') || nameForPerson(document.name) || documentDisplayName(document.name)
 
 export function documentShortName(name: string, title?: string | null): string {
   const full = documentDisplayName(name, title)

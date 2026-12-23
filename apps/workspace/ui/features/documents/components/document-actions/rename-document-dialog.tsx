@@ -20,6 +20,7 @@ import {
   validateDocumentName,
   type DocumentNameError,
 } from '@/lib/documents/display-name'
+import { isPageFile } from '../../document-kind'
 import type { ActionableDocument, RenameOutcome } from './use-document-actions'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 
@@ -58,7 +59,8 @@ export function RenameDocumentDialog({
 
   const nextName = composeDocumentName(value, currentName)
   const unchanged = nextName === currentName
-  const isRenamed = currentName !== document.filename
+  const isPage = isPageFile(document)
+  const isRenamed = !isPage && currentName !== document.filename
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -120,10 +122,10 @@ export function RenameDocumentDialog({
                 spellCheck={false}
                 disabled={pending}
                 aria-invalid={error !== null}
-                aria-describedby={error ? 'document-rename-error' : 'document-rename-hint'}
+                aria-describedby={error ? 'document-rename-error' : isPage ? undefined : 'document-rename-hint'}
                 className="flex-1"
               />
-              {extension !== '' && (
+              {extension !== '' && !isPage && (
                 <span
                   className="shrink-0 rounded-inline bg-muted px-2 py-1 font-mono text-xs text-muted-foreground"
                   data-testid="rename-extension"
@@ -137,7 +139,7 @@ export function RenameDocumentDialog({
                 {t(`rename.errors.${error}`, { name: takenName })}
               </FieldError>
             ) : (
-              <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
+              !isPage && <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
             )}
           </Field>
 

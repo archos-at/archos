@@ -143,6 +143,7 @@ export const EXPOSURE = {
   'document-list#summary': OFFERED,
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
+  'document-read#page': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
     reason: 'a page for a program that shows it, such as the plan comparison in a person’s own assistant; our agent looks at a page with document-look, which counts its looks',
@@ -155,6 +156,11 @@ export const EXPOSURE = {
   },
   'document-update#unarchive': OFFERED,
   'document-upload#file': OFFERED,
+  'document-upload#page': {
+    agentWrites: 'direct',
+    reason:
+      'A new page is empty until a person keeps what the agent wrote in it, and is deleted like any document; the route holds the agent to its filing confinement',
+  },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,
   'organization-get#holds': OFFERED,
@@ -285,6 +291,11 @@ export const EXPOSURE = {
     agentWrites: 'direct',
     reason:
       'A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review',
+  },
+  'document-version-change#edit-page': {
+    agentWrites: 'direct',
+    reason:
+      'What an agent writes in a page is a version of its own that nothing current or indexed rests on until a person keeps it, with one click to undo it; a proposal would show the person a card instead of the page they are both writing in',
   },
   'document-version-change#discard': {
     agentWrites: 'direct',

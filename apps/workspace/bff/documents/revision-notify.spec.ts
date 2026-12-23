@@ -651,6 +651,19 @@ describe('announceSettledVersions', () => {
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 
+  it('says nothing each time a page settles that is written in place, and does tell of a file put over it', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => doc({ id, filename: 'Baubesprechung.md', contentType: 'text/markdown' }))
+    vi.mocked(findPreviousVersion).mockResolvedValue(version({ id: 'v1', versionNumber: 1, createdBy: 'first-uploader' }))
+
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ origin: 'filing' }))
+    await announceSettledVersions('org-1', ['page'])
+    expect(emitInboxItems).not.toHaveBeenCalled()
+
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ origin: 'upload' }))
+    await announceSettledVersions('org-1', ['page'])
+    expect(emitted().map((item) => item.recipientUserId).sort()).toEqual(['first-uploader', 'uploader'])
+  })
+
   it('says nothing for a document that is still held, an agent document or a missing one', async () => {
     vi.mocked(findPublishedVersion).mockResolvedValue(version({}))
     vi.mocked(findDocumentInOrg).mockImplementation(async (id) =>

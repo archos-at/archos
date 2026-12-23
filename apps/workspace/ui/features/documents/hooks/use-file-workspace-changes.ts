@@ -10,6 +10,7 @@ import { useCopyRun } from './use-copy-run'
 import { itemOf, type SelectionKey } from '../lib/selection-key'
 import { isInternalDragActive } from './use-document-drag'
 import { useShelfUpload } from './use-shelf-upload'
+import { usePageImport } from '../page-import/hooks/use-page-import'
 import { useFolderAccess } from './use-folder-access'
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
@@ -23,6 +24,14 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
   })
   const { isUploading, error } = upload
 
+  const { load: loadTree, hide: hideFolders } = tree
+  const runSettled = useCallback(() => {
+    reloadQuietly()
+    void loadTree()
+    void reloadSummary()
+  }, [reloadQuietly, loadTree, reloadSummary])
+
+  const pageImport = usePageImport({ shelf, folders, refusalOf: upload.refusalOf, onImported: runSettled })
   const shelfUpload = useShelfUpload({
     shelf,
     upload,
@@ -33,18 +42,14 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     loadFolders: tree.load,
     loadFiles: reloadFiles,
     uploading: isUploading,
+    takePageExport: pageImport.offer,
+    importingPages: pageImport.open,
   })
   const { handleUpload, conflictPrompt } = shelfUpload
 
   const moves = useDocumentMoves(files, setFiles, folders, conflictPrompt.ask)
   const { moved: moveRow, dropInFolder: dropRowInFolder, isMoving } = moves
 
-  const { load: loadTree, hide: hideFolders } = tree
-  const runSettled = useCallback(() => {
-    reloadQuietly()
-    void loadTree()
-    void reloadSummary()
-  }, [reloadQuietly, loadTree, reloadSummary])
   const { binMany, isWorking: isBinning } = useDocumentBinRun(files, setFiles, runSettled, hideFolders)
   const { moveItems, isWorking: isMovingMany } = useSelectionMoveRun({
     files,
@@ -104,6 +109,7 @@ export function useFileWorkspaceChanges({ shelf, state }: { shelf: FileShelf; st
     moved,
     dropInFolder,
     shelfUpload,
+    pageImport,
     handleUpload,
     conflictPrompt,
     access,

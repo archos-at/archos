@@ -1,3 +1,5 @@
+import { documentTitle } from '@/lib/documents/display-name'
+
 export type DocumentShelf = 'project' | 'office'
 
 export interface PickableDocument {
@@ -55,7 +57,7 @@ export async function searchDocuments(
   const body = (await response.json()) as { documents?: ListedDocumentRow[] }
   return (body.documents ?? []).map((doc) => ({
     id: doc.id,
-    name: doc.displayName ?? doc.filename,
+    name: documentTitle(doc),
     folder: folderOf(doc),
     version: versionOf(doc),
     updatedAt: doc.updatedAt ?? null,

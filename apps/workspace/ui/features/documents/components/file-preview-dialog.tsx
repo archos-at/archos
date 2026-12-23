@@ -5,7 +5,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { DOCUMENT_DIALOG_FRAME } from '@/components/ui/document-frame'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
 import { DocumentView, type DocumentViewHandle } from './document-view/document-view'
@@ -64,7 +64,7 @@ export function FilePreviewDialog({
           }}
         >
           <DialogTitle className="sr-only">
-            {t('preview.dialogLabel', { name: documentDisplayName(file) })}
+            {t('preview.dialogLabel', { name: documentTitle(file) })}
           </DialogTitle>
 
           <DocumentView

@@ -351,6 +351,31 @@ describe('an inline citation marker', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p-42/files')
     })
 
+    test('a Markdown page opens at the passage like any document, names no page and offers no download instead', async () => {
+      chatStore.projectId = 'p-42'
+      const fileName = 'Baubesprechung.md'
+      fetchMock.mockImplementation((input: RequestInfo | URL) =>
+        Promise.resolve(
+          String(input) === '/api/documents/by-name'
+            ? jsonResponse({ documents: [{ id: 'page-1', filename: fileName, contentType: 'text/markdown', createdAt: '2026-08-01T00:00:00.000Z' }] })
+            : jsonResponse({ documents: [], files: [] })
+        )
+      )
+      const user = userEvent.setup()
+      answerWith({ ...shelved('project'), content: `[KB] ${fileName}, p.3\n**Frist** am 3. Mai`, citationKey: `${fileName}, p.3`, fileName, title: 'Baubesprechung' })
+
+      const marker = screen.getByRole('button', { name: /Source 1: Baubesprechung/i })
+      await user.hover(marker)
+      const peek = await screen.findByRole('dialog')
+      expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(peek).toHaveTextContent('Frist am 3. Mai')
+      expect(peek).not.toHaveTextContent(/p\.\s?3|\*\*/)
+      expect(within(peek).queryByRole('button', { name: /download/i })).toBeNull()
+
+      await user.click(marker)
+      expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '')
+    })
+
     test('a document a person replaced says so in the peek and names the current revision', async () => {
       chatStore.projectId = 'p-42'
       fetchMock.mockImplementation((input: RequestInfo | URL) =>
