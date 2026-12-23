@@ -100,3 +100,13 @@ def test_the_file_service_index_is_tested_against_productions_vector_store_and_c
 
     assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
     assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly
+
+
+def test_a_fresh_checkout_names_the_toolchains_ci_installs():
+    pins = dict(line.split() for line in read(".tool-versions").splitlines() if line.strip())
+
+    assert pins == {
+        "bun": action_default("setup-bun"),
+        "nodejs": read(".node-version").strip(),
+        "task": action_default("setup-task"),
+    }, "mise and asdf read .tool-versions in every checkout: bump it with the setup action or .node-version"
