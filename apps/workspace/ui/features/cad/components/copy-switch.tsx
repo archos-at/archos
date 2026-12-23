@@ -6,13 +6,15 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 
-/** Whether one model is copied into its project. */
+/** Whether one model is copied into its project, named with that project where the model lies in several. */
 export function CopySwitch({
   model,
+  project,
   on,
   onChange,
 }: {
   model: string
+  project?: string
   on: boolean
   onChange: (on: boolean) => Promise<void>
 }): JSX.Element {
@@ -29,7 +31,7 @@ export function CopySwitch({
         checked={on}
         disabled={busy}
         onCheckedChange={(next) => void change(next)}
-        aria-label={t('sharing.switchNamed', { model })}
+        aria-label={project ? t('sharing.switchNamedTo', { model, project }) : t('sharing.switchNamed', { model })}
         data-attr="cad-model-copying"
       />
     </Label>

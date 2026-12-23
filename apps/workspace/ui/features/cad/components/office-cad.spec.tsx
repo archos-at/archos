@@ -107,6 +107,21 @@ describe('what is copied from the models', () => {
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
   })
 
+  it('shows a model in two projects once, the projects beneath it, and says where new versions go', async () => {
+    const inBoth = [officeModels[0], { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }]
+    draw(card(client({ models: () => Promise.resolve({ models: inBoth, hidden: 0 }) })))
+    const [model] = await screen.findAllByTestId('office-copied-group')
+    expect(screen.getAllByTestId('office-copied-group')).toHaveLength(1)
+    expect(within(model).getAllByText(officeModels[0].name)).toHaveLength(1)
+    expect(within(model).getAllByTestId('office-copied-model').map((place) => place.textContent)).toEqual([
+      expect.stringContaining('Projekt Wohnbau Lindengasse'),
+      expect.stringContaining('Projekt BIM-Referenzmodell'),
+    ])
+    expect(model).toHaveTextContent('in 2 Projekten')
+    expect(model).toHaveTextContent('Neue Fassungen kommen in das Projekt, mit dem die Datei in Archicad verknüpft ist.')
+    expect(within(model).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „BIM-Referenzmodell“ kopieren' })).toBeInTheDocument()
+  })
+
   it('switches the office and one model', async () => {
     const office = client()
     const save = vi.fn((on: boolean) => Promise.resolve(on))

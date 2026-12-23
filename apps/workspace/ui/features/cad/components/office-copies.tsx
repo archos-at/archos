@@ -16,7 +16,7 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COPIES_ANCHOR } from '../lib/office'
-import { CopiedModelRow } from './copied-model-row'
+import { CopiedModelRow, modelsByName } from './copied-model-row'
 import { Fact } from './fact'
 
 export interface OfficeCopiesCardProps {
@@ -104,8 +104,8 @@ export function OfficeCopiesCard({
                 <p className="text-muted-foreground text-sm">{t('office.copies.none')}</p>
               )}
               <ul className="flex flex-col">
-                {data.models.map((model) => (
-                  <CopiedModelRow key={model.id} model={model} client={client} onChanged={reload} />
+                {modelsByName(data.models).map((model) => (
+                  <CopiedModelRow key={model.name} model={model} client={client} onChanged={reload} />
                 ))}
               </ul>
               {data.hidden > 0 && (
