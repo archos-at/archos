@@ -92,7 +92,7 @@ export interface OpenModel {
   overview: CadModelNames | null
 }
 
-const OVERVIEW_MS = 2_500
+const OVERVIEW_MS = 6_000
 
 /** A busy program costs the turn its overview and a short wait, never the turn. */
 async function overviewOf(owner: CadOwner, model: LiveModel): Promise<CadModelNames | null> {

@@ -42,6 +42,11 @@ def applied(office, wanted: dict) -> dict:
     return office.workspace.result("apply", {**wanted, "basis": office.workspace.result("rehearse", wanted)["basis"]})
 
 
+def office_shape(office, element) -> dict:
+    shown = office.workspace.result("show", {"groups": [{"guids": [element.guid]}]})
+    return next(one for one in shown["plan"]["shapes"] if one["guid"] == element.guid)
+
+
 def room_at(office, y: float, story: int):
     zone = of_kind(office, "Zone", story)[0]
     corners = [{"x": x, "y": at} for x, at in ((0.5, y), (5.0, y), (5.0, 4.0), (0.5, 4.0))]
@@ -121,6 +126,31 @@ def test_what_is_new_is_drawn_without_a_guid_and_a_copy_where_it_goes(open_offic
     found = open_office.workspace.result("rehearse", change(steps=steps))
     drawn = {one["type"]: one["points"][0] for one in found["plan"]["shapes"] if one["guid"] is None}
     assert drawn == {"Window": [4.5, 0.0], "Wall": [20.0, 0.0]}
+
+
+def test_what_a_label_is_put_to_and_the_line_of_a_dimension_show_where_something_new_comes(open_office):
+    window = of_kind(open_office, "Window")[0]
+    label = {"labelClass": "Text", "text": "120 × 140", "floorInd": 0, "parentElementId": {"guid": window.guid}}
+    spots = [{"x": 1.0, "y": 2.0}, {"x": 4.0, "y": 2.0}]
+    line = {
+        "floorIndex": 0,
+        "direction": {"x": 1, "y": 0},
+        "referencePoint": spots[0],
+        "witnessPoints": [{"coordinate": one} for one in spots],
+    }
+    steps = [
+        {"command": "elements_create_labels", "params": {"labelsData": [label]}, "note": "Labels one window."},
+        {
+            "command": "elements_create_associative_dimensions",
+            "params": {"dimensionsData": [line]},
+            "note": "Measures the corridor.",
+        },
+    ]
+    found = open_office.workspace.result("rehearse", change(steps=steps))
+    new = {one["type"]: one for one in found["plan"]["shapes"] if one["guid"] is None}
+    there = office_shape(open_office, window)
+    assert (new["Window"]["points"], new["Window"]["height"]) == (there["points"], there["height"])
+    assert (new["Dimension"]["points"], new["Dimension"]["closed"]) == ([[1.0, 2.0], [4.0, 2.0]], False)
 
 
 def test_the_composites_the_rows_name_come_with_their_layers(open_office):
