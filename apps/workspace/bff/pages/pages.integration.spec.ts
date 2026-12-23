@@ -397,6 +397,8 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       const second = await create('Kapitel 2', { parentId: parent.id })
       expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href })
       expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href }) => ({ id, title, href })))
+      expect((await read(child.id)).siblings.map(({ id }) => id)).toEqual([child.id, second.id])
+      expect(parent.siblings).toEqual([])
       expect(child).toMatchObject({ href: `/app/projects/${projectId}/files?doc=${child.id}`, children: [] })
     })
   })

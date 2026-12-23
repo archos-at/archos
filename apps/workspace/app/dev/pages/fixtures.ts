@@ -89,6 +89,15 @@ const base: PageView = {
   editedAt: '2026-12-22T09:30:00.000Z',
   editedBy: 'Anna Berger',
   parent: { id: id('14'), title: 'Projekthandbuch', href: href('14') },
+  siblings: [
+    { id: id('10'), title: 'Wohnbau Nord auf einen Blick', href: href('10') },
+    { id: id('16'), title: 'Bauteilkatalog', href: href('16') },
+    { id: id('17'), title: 'Ablauf der Ausschreibung', href: href('17') },
+  ],
+  children: [
+    { id: id('13'), title: 'Besprechung mit dem Bauherrn', href: href('13') },
+    { id: id('18'), title: 'Farbkonzept Stiegenhaus', href: href('18') },
+  ],
   links: [
     { id: id('11'), title: 'Jurysitzung vom 4. März', href: href('11') },
     { id: id('12'), title: 'EG Grundriss 1:100', href: href('12') },
@@ -105,7 +114,7 @@ const AGENT_AFTER = 'Der Rohbau beginnt am **4. Mai**.\n\n- Baustelleneinrichtun
 
 export const PAGE_FIXTURES = {
   full: base,
-  new: { ...base, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, links: [], linkedFrom: [], editedBy: null, editedAt: null },
+  new: { ...base, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
   agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, baseMarkdown: AGENT_BEFORE, standing: 'agent_edit', links: [], linkedFrom: [] },
   held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linkedFrom: [] },
   read: { ...base, mayEdit: false },

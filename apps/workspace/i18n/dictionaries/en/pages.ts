@@ -39,6 +39,8 @@ export const pages = {
   },
   draft: 'Draft',
   parent: 'Made in {title}',
+  beside: 'Pages in “{title}”',
+  inside: { title: 'Pages in this page', create: 'New page in this one' },
   cited: { missing: 'The cited passage is no longer on this page. The text has changed since.' },
   linkedFrom: { title: 'Linked from', one: '1 page links here', other: '{count} pages link here' },
   editedBy: 'Last edited by {name}, {when}',

@@ -19,6 +19,8 @@ export function createdPage(over: Partial<PageView> = {}): PageView {
     editedAt: '2026-12-23T09:00:00.000Z',
     editedBy: null,
     parent: null,
+    siblings: [],
+    children: [],
     links: [],
     linkedFrom: [],
     ...over,

@@ -41,6 +41,8 @@ export const pages: typeof en.pages = {
   },
   draft: 'Entwurf',
   parent: 'Angelegt in {title}',
+  beside: 'Seiten in „{title}“',
+  inside: { title: 'Seiten in dieser Seite', create: 'Neue Seite in dieser' },
   cited: { missing: 'Die zitierte Stelle steht nicht mehr auf dieser Seite. Der Text wurde seither geändert.' },
   linkedFrom: { title: 'Verlinkt von', one: '1 Seite verweist hierher', other: '{count} Seiten verweisen hierher' },
   editedBy: 'Zuletzt bearbeitet von {name}, {when}',

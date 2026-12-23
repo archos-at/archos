@@ -40,6 +40,8 @@ const page: PageView = {
   editedAt: null,
   editedBy: null,
   parent: null,
+  siblings: [],
+  children: [],
   links: [],
   linkedFrom: [],
 }

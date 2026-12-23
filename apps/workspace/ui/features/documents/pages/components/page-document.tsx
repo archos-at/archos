@@ -1,17 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { NotebookText } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { formatRelativeTime } from '@/lib/format'
-import type { PageRef, PageView } from '@/lib/pages/page-wire'
+import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
-import { isPlainClick } from '@/shared/utils/plain-click'
-import { BLOCK_ROW } from '../blocks/block-frame'
 import { PageSurroundingsContext, type PageSurroundings } from '../blocks/page-context'
 import { usePageWriting } from '../hooks/use-page-writing'
 import { pageJustMade, pageJustMadeOpened } from '../lib/new-page-opening'
@@ -21,6 +18,7 @@ import { PAGE_GUTTER } from '../lib/page-surface'
 import type { CaretBeside } from '../lib/page-top'
 import { NO_DISCUSSION, PageEditor, type PageDiscussion, type PageEditorHandle } from './page-editor'
 import { AgentEditBar, HeldNotice } from './page-notices'
+import { PagesBeside, PagesInside, PagesLinkingHere } from './page-neighbours'
 import { PageOutline, PageSheet } from './page-sheet'
 import { PageTitle } from './page-title'
 
@@ -140,7 +138,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
   return (
     <PageSurroundingsContext.Provider value={surroundings}>
       <div className={cn(PAGE_GUTTER, 'text-muted-foreground mb-1 flex min-h-6 items-center justify-between gap-4 text-xs')}>
-        {view.parent ? <ParentLink parent={view.parent} openDocument={openDocument} label={t('parent', { title: view.parent.title })} /> : <span />}
+        {view.parent ? <PagesBeside page={view} parent={view.parent} openDocument={openDocument} /> : <span />}
         <span aria-live="polite" data-testid="page-saving" data-state={saving} className={cn(saving === 'refused' && 'text-destructive', saving === 'offline' && 'text-warning')}>
           {mayEdit || saving !== 'saved' ? t(`saving.${saving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
         </span>
@@ -158,55 +156,10 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
         <PageEditor page={page} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onLeaveTop={backToTitle} />
       </div>
       <footer className={cn(PAGE_GUTTER, 'text-muted-foreground space-y-4 pb-10 text-xs')}>
-        {view.linkedFrom.length > 0 && <LinkedFrom pages={view.linkedFrom} openDocument={openDocument} />}
+        <PagesInside page={view} mayAdd={mayEdit} openDocument={openDocument} />
+        <PagesLinkingHere pages={view.linkedFrom} openDocument={openDocument} />
         {view.editedAt && view.editedBy && <p>{t('editedBy', { name: view.editedBy, when: formatRelativeTime(view.editedAt, locale) })}</p>}
       </footer>
     </PageSurroundingsContext.Provider>
-  )
-}
-
-function ParentLink({ parent, label, openDocument }: { parent: PageRef; label: string; openDocument: (href: string) => void }): JSX.Element {
-  return (
-    <a
-      href={parent.href}
-      className="hover:text-foreground min-w-0 truncate underline-offset-4 hover:underline pointer-coarse:py-3.5"
-      data-attr="page-parent-open"
-      data-testid="page-parent"
-      onClick={(event) => {
-        if (!isPlainClick(event)) return
-        event.preventDefault()
-        openDocument(parent.href)
-      }}
-    >
-      {label}
-    </a>
-  )
-}
-
-function LinkedFrom({ pages, openDocument }: { pages: readonly PageRef[]; openDocument: (href: string) => void }): JSX.Element {
-  const t = useTranslations(pagesCopy)
-  return (
-    <section aria-label={t('linkedFrom.title')} className="border-hairline border-t pt-4" data-testid="page-linked-from">
-      <h2 className="px-2 pb-1 text-xs">{pages.length === 1 ? t('linkedFrom.one') : t('linkedFrom.other', { count: pages.length })}</h2>
-      <ul className="list-none">
-        {pages.map(({ id, title, href }) => (
-          <li key={id}>
-            <a
-              href={href}
-              className={cn(BLOCK_ROW, 'text-foreground')}
-              data-attr="page-backlink-open"
-              onClick={(event) => {
-                if (!isPlainClick(event)) return
-                event.preventDefault()
-                openDocument(href)
-              }}
-            >
-              <NotebookText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 truncate">{title}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

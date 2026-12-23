@@ -16,12 +16,13 @@ import { UPLOAD_SCREENED_CODE } from '@/lib/upload-screening/name-stop'
 export interface NewPageOptions {
   shelf: Pick<CreatePageRequest, 'scope' | 'projectId'>
   folderId: string | null
+  parentId?: string
   onCreated: (page: PageView) => void
 }
 
 const isScreened = (error: unknown): boolean => error instanceof PageRequestError && error.status === 422 && error.code === UPLOAD_SCREENED_CODE
 
-export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewPage {
+export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOptions): NewPage {
   const t = useTranslations(pagesCopy)
   const [creating, setCreating] = useState(false)
   const underway = useRef(false)
@@ -41,7 +42,7 @@ export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewP
     void loadPageDocument().catch(() => undefined)
     let page: PageView
     try {
-      page = await pageClient.create({ ...shelf, title: t('untitled'), folderId: intoFolderId })
+      page = await pageClient.create({ ...shelf, title: t('untitled'), folderId: intoFolderId, parentId })
     } catch (error) {
       newPageGivenUp()
       toast.error(t(isScreened(error) ? 'createScreened' : 'createFailed'))

@@ -97,6 +97,8 @@ export const pageViewSchema = z.object({
   editedAt: z.string().nullable(),
   editedBy: z.string().nullable(),
   parent: pageRefSchema.nullable(),
+  siblings: z.array(pageRefSchema),
+  children: z.array(pageRefSchema),
   links: z.array(pageRefSchema),
   linkedFrom: z.array(pageRefSchema),
 })
@@ -107,7 +109,6 @@ export type EditRefusal = z.infer<typeof editRefusalSchema>
 
 export const readPageSchema = pageViewSchema.extend({
   href: z.string(),
-  children: z.array(pageRefSchema),
   editRefusal: editRefusalSchema.nullable(),
 })
 export type ReadPage = z.infer<typeof readPageSchema>

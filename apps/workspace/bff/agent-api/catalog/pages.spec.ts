@@ -60,6 +60,7 @@ const PAGE: ReadPage = {
   editedAt: '2026-12-15T08:00:00.000Z',
   editedBy: 'Anna',
   parent: ref('p', 'Handbuch'),
+  siblings: [],
   children: [ref('c', 'Kapitel')],
   links: [ref('t', 'Wand')],
   linkedFrom: [ref('l', 'Schule')],

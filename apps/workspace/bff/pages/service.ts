@@ -127,20 +127,22 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
   const { organizationId } = session
   const working = await workingCopyOf(document)
   const { page, draft, published, standing } = working
+  const parentId = page?.parentDocumentId ?? null
   const readsBase = writer.by === 'person' && standing === 'agent_edit' && published !== null
-  const [text, base, linked, childIds, refusal] = await Promise.all([
+  const [text, base, linked, childIds, siblingIds, refusal] = await Promise.all([
     storedText(organizationId, working.fileId),
     readsBase ? storedText(organizationId, fileOf(published)) : null,
     listLinkedDocumentIds(documentId, organizationId, LINKS_SHOWN),
     listChildPageIds(documentId, organizationId, LINKS_SHOWN),
+    writer.by === 'person' && parentId ? listChildPageIds(parentId, organizationId, LINKS_SHOWN) : [],
     editRefusal(session, working, writer),
   ])
-  const parentId = page?.parentDocumentId ?? null
   const [refs, people] = await Promise.all([
-    refsFor(session, [...linked.links, ...linked.linkedFrom, ...childIds, ...(parentId ? [parentId] : [])]),
+    refsFor(session, [...linked.links, ...linked.linkedFrom, ...childIds, ...siblingIds, ...(parentId ? [parentId] : [])]),
     resolvePeople(organizationId, page ? [page.editedBy] : []),
   ])
   await recordDocumentAccess(session, document, 'version', draft ? { versionId: draft.id } : {})
+  const parent = (parentId && refs.get(parentId)) || null
   return {
     ...refOf(document),
     filename: documentDisplayName(document),
@@ -157,7 +159,8 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
     editRefusal: refusal,
     editedAt: (page?.editedAt ?? document.updatedAt).toISOString(),
     editedBy: page ? (people.get(page.editedBy)?.name ?? null) : null,
-    parent: (parentId && refs.get(parentId)) || null,
+    parent,
+    siblings: parent ? inOrder(siblingIds, refs) : [],
     children: inOrder(childIds, refs),
     links: inOrder(linked.links, refs),
     linkedFrom: inOrder(linked.linkedFrom, refs),
