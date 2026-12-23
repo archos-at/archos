@@ -372,6 +372,10 @@
     "de": "Ein Kollege, der noch keinem Projekt angehört, erfährt jetzt, dass das Büro bereits an Projekten arbeitet und an wen er sich wenden kann, um einem Projekt hinzugefügt zu werden."
   },
   {
+    "en": "A comparison of variants shows them side by side on a phone, too, and a table of long sentences reads as a list.",
+    "de": "Ein Variantenvergleich zeigt Varianten auch auf dem Smartphone nebeneinander, und eine Tabelle mit langen Sätzen liest sich wie eine Liste."
+  },
+  {
     "en": "A comparison that broke off says so, and can be started again from the list of changes.",
     "de": "Ein abgebrochener Vergleich wird entsprechend gekennzeichnet und kann über die Liste der Änderungen erneut gestartet werden."
   },
@@ -1342,6 +1346,10 @@
   {
     "en": "A notice that a document has a new version under another name can no longer be lost when it could not be prepared at that moment.",
     "de": "Ein Hinweis auf eine neue Version eines Dokuments unter anderem Namen geht nicht mehr verloren, wenn er in diesem Moment nicht erstellt werden kann."
+  },
+  {
+    "en": "A number in an answer's table no longer breaks away from its unit.",
+    "de": "Eine Zahl wird in einer Antworttabelle nicht mehr von ihrer Einheit getrennt."
   },
   {
     "en": "A one-off task now has the same colour on its card as its block in the timetable.",
@@ -5568,6 +5576,10 @@
     "de": "Auf dem Smartphone ist der Dokumenttitel im Suchregister jetzt groß genug, um ihn sicher anzutippen und das Dokument zu öffnen, statt daneben zu tippen."
   },
   {
+    "en": "On a phone, a table in an answer stays a table, so you can compare down a column again. If it is wider than the screen, you swipe sideways while the first column stays in place.",
+    "de": "Auf dem Smartphone bleibt eine Tabelle in einer Antwort eine Tabelle, sodass Sie Werte wieder spaltenweise vergleichen können. Ist sie breiter als der Bildschirm, wischen Sie horizontal, während die erste Spalte fixiert bleibt."
+  },
+  {
     "en": "On a phone, a tap beside an open menu closes it and no longer opens what lies under the finger.",
     "de": "Auf dem Smartphone schließt ein Tippen neben einem geöffneten Menü dieses, ohne den darunterliegenden Inhalt zu öffnen."
   },
@@ -7022,6 +7034,10 @@
   {
     "en": "Text in a source document can now be selected and copied, and on request a selection becomes a ready citation with document and page, in the same form as citations from answers.",
     "de": "Im Quellendokument lässt sich Text jetzt markieren und kopieren, und auf Wunsch wird eine Markierung zum fertigen Zitat mit Dokument und Seite, in derselben Form wie die Zitate aus der Antwort."
+  },
+  {
+    "en": "Text that runs past the last column of a spreadsheet, such as a note under a table, is no longer cut off at the edge of the page.",
+    "de": "Text, der über die letzte Spalte eines Tabellenblatts hinausläuft, etwa eine Anmerkung unter einer Tabelle, wird nicht mehr am Seitenrand abgeschnitten."
   },
   {
     "en": "Text you type while a chat is still opening is kept from the first letter, and so is the next question you write while the last one is being sent.",

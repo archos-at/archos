@@ -26,9 +26,12 @@ function composer(overrides: Partial<Input> = {}, typed = '') {
     disabled: false,
     steering: false,
     isResponseMode: false,
+    questions: null,
     showStop: false,
     pendingCount: 0,
-    heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), readyToSend: false } as unknown as Input['heldForUpload'],
+    uploadFailed: false,
+    isReady: () => false,
+    heldForUpload: { held: null, holdForUpload: vi.fn(), release: vi.fn(), fileFailed: false, readyToSend: false } as unknown as Input['heldForUpload'],
     screeningHold: null,
     setScreeningHold,
     screenChat: clean,
@@ -54,6 +57,8 @@ describe('a question asked outside the composer', () => {
     sendMessage.mockReturnValue(true)
     useChatStore.setState({
       composerPrefill: null,
+      filesToAttach: [],
+      filesOnTheirWay: false,
       composerDrafts: {},
       currentConversation: { id: 'chat-open', messages: [] } as unknown as ReturnType<typeof useChatStore.getState>['currentConversation'],
     })
@@ -79,7 +84,6 @@ describe('a question asked outside the composer', () => {
   it.each<[string, Partial<Input>]>([
     ['an answer still runs', { disabled: true }],
     ['the chat waits for an answer from the person', { isResponseMode: true }],
-    ['files for the chat are still read', { pendingCount: 1 }],
   ])('stands in the composer, behind what is typed, while %s', async (_, state) => {
     const { result } = composer(state, 'halber Satz')
     act(() => useChatStore.getState().setComposerDraft('chat-open', 'halber Satz'))
@@ -87,6 +91,31 @@ describe('a question asked outside the composer', () => {
     expect(sendMessage).not.toHaveBeenCalled()
     expect(result.current).toContain(QUESTION)
     expect(result.current).toContain('halber Satz')
+  })
+
+  it('is held like a typed one while files for the chat are still read', async () => {
+    const holdForUpload = vi.fn()
+    composer({ pendingCount: 1, heldForUpload: { held: null, holdForUpload, release: vi.fn(), fileFailed: false, readyToSend: false } })
+    await ask()
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(holdForUpload).toHaveBeenCalledWith({ text: QUESTION, mentions: [] })
+  })
+
+  it('waits for the files it speaks of, and is not sent when one of them failed', async () => {
+    const { result, rerender } = composer()
+    await act(async () => useChatStore.getState().askThroughComposer(QUESTION, [new File(['x'], 'Letter.docx')]))
+    act(() => useChatStore.setState({ filesToAttach: [], filesOnTheirWay: true }))
+    expect(sendMessage).not.toHaveBeenCalled()
+    rerender({ uploadFailed: true })
+    act(() => useChatStore.getState().setFilesOnTheirWay(false))
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(result.current).toBe(QUESTION)
+  })
+
+  it('goes out in a chat where some earlier file had failed', async () => {
+    composer({ uploadFailed: true })
+    await ask()
+    expect(sendMessage).toHaveBeenCalledWith(QUESTION)
   })
 
   it('stands in the composer when the chat refuses it', async () => {

@@ -413,7 +413,9 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-memory-list': 'the knowledge shared by every project, which every member reads',
   'design-system-list':
     'the office’s design systems (an id, a name, a revision); a project’s own system only where the person may view that project, and never its content',
-  'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
+  'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; a stored document only where `fromDocuments[].documentId` names one, which the gate judges as any named document',
+  'design-system-draft-preview':
+    'a sample set in the proposed look, with invented content; a stored document only where `fromDocuments[].documentId` names one, which the gate judges as any named document',
   'design-system-import':
     'the files the request carries, read against the brand default; a stored document only where `files[].documentId` names one, which the gate judges as any named document',
   'design-system-resolve':

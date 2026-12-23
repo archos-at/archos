@@ -72,7 +72,9 @@ def answered_label(messages: Sequence[BaseMessage], reply: Reply) -> str | None:
     )
     if asked is None:
         return None
-    return resume_value(Interrupt(value={**asked, "options": normalize_options(asked.get("options"))}), reply)
+    return resume_value(
+        Interrupt(value={"question": asked.get("question"), "options": normalize_options(asked.get("options"))}), reply
+    )
 
 
 async def open_interrupts(graph: Any, config: Mapping[str, Any]) -> tuple[Interrupt, ...]:
@@ -114,6 +116,7 @@ def open_question(interrupt: Interrupt) -> InteractionRequestValue:
         input="choice" if labels else "text",
         text=str(value.get("question") or ""),
         options=[InteractionOption(id=str(index), label=label) for index, label in enumerate(labels, start=1)],
+        questions=list(value.get("questions") or ()),
         expires_at=OPEN_UNTIL_ANSWERED,
     )
 

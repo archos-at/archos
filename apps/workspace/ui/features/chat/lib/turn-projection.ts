@@ -1,3 +1,4 @@
+import { sanitizeQuestions } from '@/lib/conversations/message-prompt'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
 import type { StageId, TurnView } from '@/lib/turns/turn-fold'
@@ -148,6 +149,7 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
     promptParentId: view.turnId,
     promptInputType: request.input,
     promptOptions: nonEmpty(request.options),
+    promptQuestions: sanitizeQuestions(request.questions),
     promptPlaceholder: request.placeholder ?? undefined,
     isPromptResponded: false,
   }

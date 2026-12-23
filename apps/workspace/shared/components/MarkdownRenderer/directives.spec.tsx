@@ -282,7 +282,14 @@ describe(':::compare', () => {
     expect(container.querySelectorAll('table [data-testid="status-mark"]')).toHaveLength(2)
   })
 
-  it('duplicates no id in the per-variant copies', () => {
+  it('keeps the variants side by side in one table, each cell drawn once', () => {
+    const { container } = render(<MarkdownRenderer content={COMPARE} />)
+    expect(container.querySelectorAll('table')).toHaveLength(1)
+    expect(container.querySelector('table')).not.toHaveAttribute('data-stack')
+    expect(screen.getAllByText('gering')).toHaveLength(1)
+  })
+
+  it('carries every id once', () => {
     const withFootnote = COMPARE.replace('| Kosten | gering |', '| Kosten[^1] | gering |') + '\n\n[^1]: Schätzung.'
     const { container } = render(<MarkdownRenderer content={withFootnote} />)
     const ids = [...container.querySelectorAll('[id]')].map((node) => node.id)

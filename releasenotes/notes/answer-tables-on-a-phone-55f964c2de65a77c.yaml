@@ -1,0 +1,14 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    On a phone, a table in an answer stays a table, so you can compare down a
+    column again. If it is wider than the screen, you swipe sideways while the
+    first column stays in place.
+  - >
+    A comparison of variants shows them side by side on a phone, too, and a
+    table of long sentences reads as a list.
+fixes:
+  - >
+    A number in an answer's table no longer breaks away from its unit.

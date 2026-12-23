@@ -38,8 +38,9 @@ export const createComposerActions = (
       set({ composerPrefill: { text, replace: true } }, false, 'replaceComposerText')
     },
 
-    askThroughComposer: (text: string) => {
-      set({ composerPrefill: { text, send: true } }, false, 'askThroughComposer')
+    askThroughComposer: (text: string, files: readonly File[] = []) => {
+      const prefill = { text, send: true, ...(files.length > 0 ? { aboutFiles: true } : {}) }
+      set({ composerPrefill: prefill, ...(files.length > 0 ? { filesToAttach: files } : {}) }, false, 'askThroughComposer')
     },
 
     setComposerSubject: (subject: ComposerSubject | null) => {

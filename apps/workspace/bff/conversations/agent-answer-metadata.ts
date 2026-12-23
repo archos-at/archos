@@ -126,6 +126,7 @@ function promptFromPendingInteraction(input: unknown): ReturnType<typeof sanitiz
     promptId: input.interaction_id,
     promptInputType: input.input,
     promptOptions: input.options,
+    promptQuestions: input.questions,
     promptPlaceholder: input.placeholder,
   })
   return prompt?.promptId ? prompt : null

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChatThinking } from '@/features/chat'
 import { AnswerExcerptAsk } from '@/features/chat/answer-excerpt'
+import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { offersFileNote } from '@/features/chat/lib/file-note-chip'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
@@ -310,7 +311,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                             answer would be a second thing to learn. Decided in the
                             answer's row once it has settled, so the chip cannot
                             appear mid-stream, and appears below the answer. */}
-                        {(message.stages?.followUps || fileNote) && (
+                        {(message.stages?.followUps || fileNote) && !holdsDrawnDesign(message.cards) && (
                           <FollowUpsRail
                             items={message.stages?.followUps?.items}
                             offerFileNote={fileNote}

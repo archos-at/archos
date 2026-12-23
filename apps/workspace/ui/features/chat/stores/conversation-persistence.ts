@@ -127,6 +127,7 @@ export const createConversationPersistenceSlice: StateCreator<
                   ...(message.promptParentId && { promptParentId: message.promptParentId }),
                   ...(message.promptInputType && { promptInputType: message.promptInputType }),
                   ...(message.promptOptions && { promptOptions: message.promptOptions }),
+                  ...(message.promptQuestions && { promptQuestions: message.promptQuestions }),
                   ...(message.promptPlaceholder && {
                     promptPlaceholder: message.promptPlaceholder,
                   }),

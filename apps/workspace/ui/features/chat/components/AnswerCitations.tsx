@@ -47,7 +47,11 @@ const excerptSourceRenderer = (documents: CitedDocument[]): ExcerptSourceRendere
 }
 
 const renderRowAction: RowActionRenderer = ({ subject, detail }) => (
-  <AskAboutChip subject={subject} missing={detail} />
+  <AskAboutChip
+    subject={subject}
+    missing={detail}
+    className="@max-[30rem]/answer-table:w-11 @max-[30rem]/answer-table:justify-center @max-[30rem]/answer-table:[&>span]:sr-only"
+  />
 )
 
 export const AnswerCitations: FC<{

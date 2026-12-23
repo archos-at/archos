@@ -1079,6 +1079,18 @@ export const chat: typeof en.chat = {
     },
   },
   agentPrompt: {
+    questions: {
+      progress: '{current} von {total}',
+      own: 'Etwas anderes …',
+      free: 'Ihre Antwort …',
+      recommended: 'Empfohlen',
+      back: 'Vorige Frage',
+      next: 'Nächste Frage',
+      skip: 'Überspringen',
+      skipped: 'Entscheiden Sie',
+      skipRest: 'Alle Fragen {productName} überlassen',
+      upload: 'Datei hochladen',
+    },
     plan: {
       points: 'Abschnitte',
       addPoint: 'Abschnitt ergänzen',
@@ -1600,6 +1612,7 @@ export const chat: typeof en.chat = {
         designRead: { doing: 'Liest das Erscheinungsbild', done: 'Erscheinungsbild gelesen', name: 'Erscheinungsbild lesen' },
         designCheck: { doing: 'Prüft ein Erscheinungsbild', done: 'Erscheinungsbild geprüft', name: 'Erscheinungsbild prüfen' },
         designImport: { doing: 'Leitet ein Erscheinungsbild aus den Bürodateien ab', done: 'Erscheinungsbild abgeleitet', name: 'Erscheinungsbild ableiten' },
+        designDraftPreview: { doing: 'Setzt ein Muster im Entwurf', done: 'Muster im Entwurf gesetzt', name: 'Entwurf als Muster setzen' },
         designPreview: { doing: 'Erstellt ein Muster im Erscheinungsbild', done: 'Muster erstellt', name: 'Muster erstellen' },
         designCreate: { doing: 'Legt ein Erscheinungsbild an', done: 'Erscheinungsbild angelegt', name: 'Erscheinungsbild anlegen' },
         designUpdate: { doing: 'Ändert das Erscheinungsbild', done: 'Erscheinungsbild geändert', name: 'Erscheinungsbild ändern' },

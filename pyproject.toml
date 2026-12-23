@@ -11,6 +11,7 @@ testpaths = [
 addopts = "--import-mode=importlib -m 'not live and not code_runner'"
 pythonpath = [
     ".",
+    "evals/turn-shapes",
     "scripts",
     "scripts/checkout",
     "ci/checks",

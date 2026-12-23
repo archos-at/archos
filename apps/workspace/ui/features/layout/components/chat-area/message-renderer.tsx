@@ -1,6 +1,6 @@
 import { type FC, memo } from 'react'
 import { FileText } from 'lucide-react'
-import { AgentPrompt, AgentResponse, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
+import { AgentPrompt, AgentResponse, AskedQuestions, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
 import type { ChatMessage } from '@/features/chat/types'
 import type { MessageFile } from '@/features/chat/message-files'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
@@ -61,6 +61,16 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
       )
 
     case 'prompt':
+      if (message.promptQuestions) {
+        return (
+          <AskedQuestions
+            questions={message.promptQuestions}
+            answers={message.promptResponse}
+            isAddressee={!message.promptFor || message.promptFor === currentUserId}
+            addresseeName={promptAddresseeName}
+          />
+        )
+      }
       return (
         <AgentPrompt
           content={message.content}

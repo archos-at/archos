@@ -12,12 +12,6 @@ import {
 } from './directives'
 import {
   BLOCK_BODY_TAG,
-  COMPARE_LABEL_TAG,
-  COMPARE_ROW_TAG,
-  COMPARE_STACK_TAG,
-  COMPARE_TITLE_TAG,
-  COMPARE_VALUE_TAG,
-  COMPARE_VARIANT_TAG,
   FIGURE_LABEL_TAG,
   FIGURE_LIMIT_TAG,
   FIGURE_TAG,
@@ -39,11 +33,6 @@ import {
   AnswerEnergy,
   AnswerMarker,
   AnswerPlace,
-  CompareLabel,
-  CompareRow,
-  CompareStack,
-  CompareValue,
-  CompareVariant,
   Figure,
   Figures,
   NotFound,
@@ -130,12 +119,6 @@ export const MARKDOWN_COMPONENTS = {
   [FIGURE_VALUE_TAG]: StepPart,
   [FIGURE_LABEL_TAG]: StepPart,
   [FIGURE_LIMIT_TAG]: StepPart,
-  [COMPARE_STACK_TAG]: CompareStack,
-  [COMPARE_VARIANT_TAG]: CompareVariant,
-  [COMPARE_TITLE_TAG]: StepPart,
-  [COMPARE_ROW_TAG]: CompareRow,
-  [COMPARE_LABEL_TAG]: CompareLabel,
-  [COMPARE_VALUE_TAG]: CompareValue,
   img: ({ src, alt }: React.ComponentPropsWithoutRef<'img'> & ExtraProps) =>
     typeof src === 'string' && isSameOriginPath(src) ? (
       // eslint-disable-next-line @next/next/no-img-element

@@ -39,17 +39,19 @@ export function documentQuestionHref(
 
 export interface DocumentQuestionArrival {
   ask: string
-  subject: ComposerSubject
+  subject: ComposerSubject | null
 }
 
 export function documentQuestionArrival(params: URLSearchParams | null | undefined): DocumentQuestionArrival | null {
   const documentId = params?.get('doc') ?? null
+  const question = params?.get('ask') ?? ''
+  if (documentId === null) return question ? { ask: question, subject: null } : null
   if (!documentId || !isUuid(documentId)) return null
   const filename = params?.get('file') ?? null
   const shelf = OUTSIDE_PROJECT_SHELVES.find((value) => value === params?.get('shelf'))
   if (!shelf) return null
   return {
-    ask: params?.get('ask') ?? '',
+    ask: question,
     subject: { resourceType: 'document', resourceId: documentId, filename, title: filename, shelf },
   }
 }
