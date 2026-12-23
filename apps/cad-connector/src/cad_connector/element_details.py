@@ -24,6 +24,7 @@ ATTRIBUTE_KINDS = (
     (re.compile(r"^(fillId|sectionFillId)$"), "Fill"),
     (re.compile(r"^surfaceId$|Material(Id)?$"), "Surface"),
 )
+NUMBER_OF_ONE = "classIndex"
 ANGLE = re.compile(r"[aA]ngle$|^slant(Alpha|Beta)$|^levelAngle$")
 POINT_FIELDS = (
     "begCoordinate",
@@ -96,9 +97,21 @@ def flattened(node: Mapping, path: str = "") -> dict[str, Any]:
             leaves[at] = _reference(value)
         elif isinstance(value, dict):
             leaves |= flattened(value, at)
+        elif _is_numbered(value):
+            leaves |= flattened({str(one[NUMBER_OF_ONE]): _besides_its_number(one) for one in value}, at)
         elif value is not None:
             leaves[at] = value
     return leaves
+
+
+def _is_numbered(value: Any) -> bool:
+    return (
+        isinstance(value, list) and any(value) and all(isinstance(one, dict) and NUMBER_OF_ONE in one for one in value)
+    )
+
+
+def _besides_its_number(one: Mapping) -> dict:
+    return {name: value for name, value in one.items() if name != NUMBER_OF_ONE}
 
 
 def _reference(value: Mapping) -> Any:

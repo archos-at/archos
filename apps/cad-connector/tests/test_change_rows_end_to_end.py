@@ -224,7 +224,7 @@ def test_what_changed_unannounced_is_said(open_office, monkeypatch):
     }
     assert also == {
         ("create", "W-neu", None, None),
-        ("delete", None, None, None),
+        ("delete", zone.element_id, None, None),
         ("modify", "T-21", "sillHeight", 0.4),
         ("modify", wall.element_id, "offset", 0.1),
     }

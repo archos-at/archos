@@ -1,14 +1,20 @@
 """What Archicad or the add-on does besides, which nobody asked for: it is put back, or never comes about."""
 
+from dataclasses import replace
+
 import pytest
 
 from cad_simulator.attributes import WALL_LAYER
+from cad_simulator.batch import BATCHABLE
 from cad_simulator.building import FIRST_DOOR, Element
+from cad_simulator.commands import TAPIR
+from cad_simulator.writing import delete_elements
 from change_requests import change, moving, rehearsed
 from drawing_requests import NOTE, renaming
 
 pytestmark = pytest.mark.e2e
 COLUMN, OTHER_COLUMN = "C0000000-0000-4000-8000-000000000001", "C0000000-0000-4000-8000-000000000002"
+PROFILE = "C0000000-0000-4000-8000-000000000003"
 PLACE = {"x": 2.0, "y": 3.0}
 HEIGHTS = {"zCoordinate": 0.0, "height": 2.5, "bottomOffset": 0.0}
 OUTLINE = [{"x": 1.0, "y": 1.0}, {"x": 3.0, "y": 1.0}, {"x": 3.0, "y": 2.0}, {"x": 1.0, "y": 2.0}]
@@ -69,6 +75,26 @@ def test_an_element_moves_without_the_group_it_is_in(columns):
     assert archicad.suspends_groups is False
 
 
+def test_the_treads_of_a_deleted_stair_are_not_told_and_a_slab_gone_with_it_is_told_by_name(office, monkeypatch):
+    archicad = office.archicad
+    slab = next(one for one in archicad.elements.values() if one.kind == "Slab")
+    tread, profile = replace(slab, guid=OTHER_COLUMN, kind="Tread"), replace(slab, guid=PROFILE, former=True)
+    for one in (replace(slab, guid=COLUMN, kind="Stair", element_id="T-1"), tread, profile):
+        archicad.put(one)
+
+    def with_others(archicad, given):
+        if not given.get("dryRun"):
+            archicad.remove_all({tread.guid, profile.guid, slab.guid})
+        return delete_elements(archicad, given)
+
+    for table in (BATCHABLE, TAPIR):
+        monkeypatch.setitem(table, "DeleteElements", with_others)
+    stair = {"command": "elements_delete_elements", "params": {"elements": [{"elementId": {"guid": COLUMN}}]}}
+    found = applied(office, stair)
+    told = [(one["action"], one["type"], one["elementId"]) for one in (*found["changes"], *found["alsoChanged"])]
+    assert told == [("delete", "Stair", "T-1"), ("delete", "Slab", slab.element_id)]
+
+
 def layout(office) -> str:
     return next(iter(office.archicad.layouts))
 
@@ -83,9 +109,6 @@ def test_layers_a_layout_switches_are_as_they_were(office):
 
 
 def test_a_layer_that_cannot_be_put_back_is_told(office, monkeypatch):
-    from cad_simulator.batch import BATCHABLE
-    from cad_simulator.commands import TAPIR
-
     office.archicad.layers_after_renaming = {WALL_LAYER: {"isLocked": True}}
     refused = lambda archicad, given: {"executionResults": [{"success": True} for _ in given["layers"]]}  # noqa: E731
     for table in (BATCHABLE, TAPIR):

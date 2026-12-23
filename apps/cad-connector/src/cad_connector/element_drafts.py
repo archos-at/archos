@@ -21,6 +21,7 @@ AXES = ("x", "y", "z")
 PLACES = ("begCoordinate", "origin", "position", "coordinate", "anchorPosition")
 OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 WRAPPERS = ("details", "typeSpecificDetails", "meshData", "contourPolygon")
+NOT_TOLD = "error"
 OPTIONS = frozenset({"copy", "keepPosition", "allowOverlap"})
 STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "profileId"})
 TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
@@ -149,7 +150,7 @@ class ElementDraft:
 
     def is_shown(self, path: str, now: Mapping[str, Any]) -> bool:
         if path.split(".")[0] in (POSITION, SHIFT, ROTATION, MIRRORED, *STRUCTURE):
-            return True
+            return NOT_TOLD not in self.before
         return any(one in self.before or one in now for one in _real_paths(path, self.before))
 
     def found(self, path: str, now: Mapping[str, Any]) -> Any:
@@ -229,7 +230,7 @@ class ElementDraft:
 
 def _same_but_for_full_turns(path: str, wanted: Any, found: Any) -> bool:
     if is_angle(path) and is_number(wanted) and is_number(found):
-        return math.isclose(math.remainder(found - wanted, 2 * math.pi), 0, abs_tol=TOLERANCE)
+        return abs(math.sin((found - wanted) / 2)) < TOLERANCE
     return same(wanted, found)
 
 

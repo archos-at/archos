@@ -11,7 +11,7 @@ from test_zone_updates_end_to_end import COMPOSITE, THICK, of_kind, office  # no
 pytestmark = pytest.mark.e2e
 THIN = COMPOSITES[6]
 WALLS = 10
-MOST_COMMANDS = 15
+MOST_COMMANDS = 16
 PHASES = ("project", "plan", "rows", "zones", "baseline", "view", "run", "read back", "view back", "rest")
 
 
@@ -48,8 +48,8 @@ def ran_for_the_apply(office, wanted: dict) -> list[str]:  # noqa: F811
 def test_ten_walls_are_applied_without_rehearsing_them_again_or_touching_the_view(office, walls):  # noqa: F811
     for name in (THICK, THIN):
         ran = ran_for_the_apply(office, rebuilt(walls, name))
-        assert ran.count("ExecuteCommands") == 1
-        assert not {"ChangeWindow", "UpdateZones", "GetElementTable"} & set(ran)
+        assert (ran.count("ExecuteCommands"), ran.count("GetElementTable")) == (1, 1)
+        assert not {"ChangeWindow", "UpdateZones"} & set(ran)
         office.workspace.result("zones", {"zones": [one.guid for one in of_kind(office, "Zone")]})
 
 

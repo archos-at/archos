@@ -120,3 +120,20 @@ def test_a_full_turn_is_no_turn():
     assert draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.0}))) == []
     turned = draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.5})))
     assert [one.path for one in turned] == ["axisRotationAngle"]
+
+
+def test_one_class_of_a_facade_is_told_and_read_back_by_itself():
+    glass, panel = {"classIndex": 1, "thickness": 0.02}, {"classIndex": 2, "thickness": 0.02}
+    draft = drafted(detail("CurtainWall", panelClasses=[glass, panel]))
+    draft.set({"panelClasses": [{"classIndex": 1, "thickness": 0.045}]}, "modify")
+    assert told(draft) == [("panelClasses.1.thickness", 0.02, 0.045)]
+    now = leaves_of(detail("CurtainWall", panelClasses=[glass | {"thickness": 0.045}, panel]))
+    assert draft.took("panelClasses.1.thickness", now)
+    assert draft.surprises(now) == []
+
+
+def test_where_an_opening_is_now_only_archicad_can_say():
+    draft = drafted(detail("Opening", error="The details of an Opening are not returned here."))
+    draft.move((0.25, 0.0, 0.0))
+    now = leaves_of(detail("Opening", error="The details of an Opening are not returned here."))
+    assert (draft.took("moveVector.x", now), draft.is_shown("moveVector.x", now)) == (False, False)

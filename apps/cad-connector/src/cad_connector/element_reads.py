@@ -258,6 +258,11 @@ async def elements_of(instance: Instance, types: Sequence[str]) -> tuple[Element
     return await _whole_table(instance, {"databases": FLOOR_PLAN, "filter": {"types": list(types)}})
 
 
+async def everything_listed(instance: Instance) -> dict[str, ElementRow]:
+    rows = await _whole_table(instance, {"databases": FLOOR_PLAN, "filter": {}})
+    return {one.guid: one for one in rows}
+
+
 async def _whole_table(instance: Instance, asked: dict) -> tuple[ElementRow, ...]:
     rows: list[ElementRow] = []
     while True:
