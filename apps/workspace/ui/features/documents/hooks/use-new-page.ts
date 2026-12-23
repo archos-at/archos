@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { loadPageDocument } from '../pages/lazy'
+import { newPageAsked, newPageGivenUp, newPageMade } from '../pages/lib/new-page-opening'
 import { pageClient, PageRequestError } from '../pages/lib/page-client'
 import type { NewPage } from '@/hooks/use-new-page-offer'
 import { useStableCallback } from '@/hooks/use-stable-callback'
@@ -35,10 +37,13 @@ export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewP
     if (underway.current) return false
     underway.current = true
     setCreating(true)
+    newPageAsked()
+    void loadPageDocument().catch(() => undefined)
     let page: PageView
     try {
       page = await pageClient.create({ ...shelf, title: t('untitled'), folderId: intoFolderId })
     } catch (error) {
+      newPageGivenUp()
       toast.error(t(isScreened(error) ? 'createScreened' : 'createFailed'))
       return false
     } finally {
@@ -46,7 +51,12 @@ export function useNewPage({ shelf, folderId, onCreated }: NewPageOptions): NewP
       setCreating(false)
     }
     notifyDocumentsChanged()
-    if (onScreen.current) onCreated(page)
+    if (!onScreen.current) {
+      newPageGivenUp()
+      return true
+    }
+    newPageMade(page)
+    onCreated(page)
     return true
   })
 

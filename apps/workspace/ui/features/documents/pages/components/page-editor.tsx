@@ -22,7 +22,7 @@ import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
 import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
-import { isAtTop, writeAtStart } from '../lib/page-top'
+import { isAtTop, writeAtStart, type CaretBeside } from '../lib/page-top'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
 import { isPicture, pictureSource, uploadBesidePage } from '../lib/page-upload'
 import { BlockActions } from './block-actions'
@@ -47,7 +47,7 @@ export interface PageDiscussion {
 export const NO_DISCUSSION: PageDiscussion = { marks: null, markLinkBase: null, onAsk: null, cited: null }
 
 export interface PageEditorHandle {
-  readonly writeAtStart: (carried: string) => void
+  readonly writeAtStart: (carried: string, caret?: CaretBeside) => void
 }
 
 export function PageEditor({
@@ -153,7 +153,7 @@ export function PageEditor({
     if (editor && editor.isEditable !== writing.mayEdit) editor.setEditable(writing.mayEdit, false)
   }, [editor, writing.mayEdit])
   useEffect(() => {
-    if (editor) onReady({ writeAtStart: (carried) => writeAtStart(editor.view, carried) })
+    if (editor) onReady({ writeAtStart: (carried, caret) => writeAtStart(editor.view, carried, caret) })
   }, [editor, onReady])
 
   const create = useCallback(

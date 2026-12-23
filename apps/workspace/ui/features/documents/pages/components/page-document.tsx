@@ -14,9 +14,11 @@ import { isPlainClick } from '@/shared/utils/plain-click'
 import { BLOCK_ROW } from '../blocks/block-frame'
 import { PageSurroundingsContext, type PageSurroundings } from '../blocks/page-context'
 import { usePageWriting } from '../hooks/use-page-writing'
+import { pageJustMade, pageJustMadeOpened } from '../lib/new-page-opening'
 import { PageRequestError, pageClient } from '../lib/page-client'
 import { isUntitled } from '../lib/page-place'
 import { PAGE_GUTTER } from '../lib/page-surface'
+import type { CaretBeside } from '../lib/page-top'
 import { NO_DISCUSSION, PageEditor, type PageDiscussion, type PageEditorHandle } from './page-editor'
 import { AgentEditBar, HeldNotice } from './page-notices'
 import { PageOutline, PageSheet } from './page-sheet'
@@ -34,13 +36,18 @@ export function PageDocument({
   onAbsent?: () => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
-  const [page, setPage] = useState<PageView | 'failed' | null>(null)
+  const [page, setPage] = useState<PageView | 'failed' | null>(() => pageJustMade(documentId))
   const [attempt, setAttempt] = useState(0)
   const absent = useRef(onAbsent)
   useEffect(() => {
     absent.current = onAbsent
   })
   useEffect(() => {
+    const made = pageJustMade(documentId)
+    if (made) {
+      setPage(made)
+      return pageJustMadeOpened(documentId)
+    }
     const leaving = new AbortController()
     setPage(null)
     pageClient.read(documentId, leaving.signal).then(setPage, (error: unknown) => {
@@ -83,9 +90,16 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     field?.focus()
     field?.setSelectionRange(field.value.length, field.value.length)
   }
+  const waiting = useRef<Parameters<PageEditorHandle['writeAtStart']> | null>(null)
   const ready = useCallback((handle: PageEditorHandle) => {
     editor.current = handle
+    if (waiting.current) handle.writeAtStart(...waiting.current)
+    waiting.current = null
   }, [])
+  const intoText = (carried: string, caret?: CaretBeside): void => {
+    if (editor.current) editor.current.writeAtStart(carried, caret)
+    else waiting.current = [carried, caret]
+  }
 
   const surroundings = useMemo(
     (): PageSurroundings => ({
@@ -131,7 +145,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
           {mayEdit || saving !== 'saved' ? t(`saving.${saving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
         </span>
       </div>
-      <PageTitle field={titleField} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={(carried) => editor.current?.writeAtStart(carried)} />
+      <PageTitle field={titleField} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
       {(held.length > 0 || standing === 'agent_edit') && (
         <div className={cn(PAGE_GUTTER, 'contents')}>
           <div className={cn(PAGE_GUTTER, 'mt-4 space-y-3', standing === 'agent_edit' && 'sticky top-3 z-20')}>

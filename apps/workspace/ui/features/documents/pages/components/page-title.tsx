@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { MAX_PAGE_TITLE } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
+import { takeTypedAhead } from '../lib/new-page-opening'
 import { isUntitled } from '../lib/page-place'
 import { PAGE_GUTTER } from '../lib/page-surface'
+import type { CaretBeside } from '../lib/page-top'
 
 function growToText(element: HTMLTextAreaElement): void {
   element.style.height = 'auto'
@@ -28,7 +30,7 @@ export function PageTitle({
   editable: boolean
   autoFocus: boolean
   onRename: (title: string) => void
-  onDone: (carried: string) => void
+  onDone: (carried: string, caret?: CaretBeside) => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const [value, setValue] = useState(typed(title))
@@ -41,9 +43,18 @@ export function PageTitle({
   useEffect(() => {
     if (!writing.current) show(typed(title))
   }, [title])
+  const startNaming = useEffectEvent(() => {
+    field.current?.focus()
+    const ahead = takeTypedAhead()
+    if (ahead.title) {
+      writing.current = true
+      show(ahead.title.slice(0, MAX_PAGE_TITLE))
+    }
+    if (ahead.text !== null) onDone(ahead.text, 'after')
+  })
   useEffect(() => {
-    if (autoFocus) field.current?.focus()
-  }, [autoFocus, field])
+    if (autoFocus) startNaming()
+  }, [autoFocus])
   useLayoutEffect(() => {
     if (field.current) growToText(field.current)
   }, [field, value])

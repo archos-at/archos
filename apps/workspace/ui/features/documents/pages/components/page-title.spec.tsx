@@ -1,7 +1,8 @@
 import { createRef } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
+import { newPageAsked, newPageGivenUp } from '../lib/new-page-opening'
 import { PageTitle } from './page-title'
 
 function open(title: string) {
@@ -24,7 +25,31 @@ function open(title: string) {
   }
 }
 
+const typeAhead = (...keys: string[]): void => {
+  newPageAsked()
+  for (const key of keys) fireEvent.keyDown(document.body, { key })
+}
+
 describe('PageTitle', () => {
+  afterEach(newPageGivenUp)
+
+  it('takes what was typed while the page was made, and goes on from there', () => {
+    typeAhead('D', 'a', 'x', 'Backspace', 'c', 'h')
+    const { field, onRename, onDone } = open('Unbenannte Seite')
+    expect(field.value).toBe('Dach')
+    expect(document.activeElement).toBe(field)
+    expect(onDone).not.toHaveBeenCalled()
+    fireEvent.blur(field)
+    expect(onRename.mock.calls).toEqual([['Dach']])
+  })
+
+  it('goes on in the text when Enter was typed too', () => {
+    typeAhead('D', 'a', 'c', 'h', 'Enter', 'J', 'a')
+    const { onRename, onDone } = open('Unbenannte Seite')
+    expect(onDone.mock.calls).toEqual([['Ja', 'after']])
+    expect(onRename.mock.calls).toEqual([['Dach']])
+  })
+
   it('is empty until somebody names the page, and keeps the name it had when it is left empty', () => {
     const { field, write, onRename } = open('Unbenannte Seite 2')
     expect(field.value).toBe('')

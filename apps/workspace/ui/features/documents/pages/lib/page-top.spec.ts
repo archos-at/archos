@@ -33,4 +33,11 @@ describe('writeAtStart', () => {
     ])
     expect(editor.state.selection.from).toBe(1)
   })
+
+  it('goes on behind the words when they were typed ahead', () => {
+    open('\n')
+    writeAtStart(editor.view, 'Die Attika', 'after')
+    editor.view.dispatch(editor.state.tr.insertText(' bleibt.'))
+    expect(editor.state.doc.textContent).toBe('Die Attika bleibt.')
+  })
 })
