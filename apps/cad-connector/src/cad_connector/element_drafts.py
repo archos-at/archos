@@ -8,9 +8,11 @@ from cad_connector.element_details import (
     TOLERANCE,
     UNKNOWN,
     Mapped,
+    attribute_kind,
     flattened,
     is_angle,
     is_number,
+    is_outline,
     leaves_of,
     mapped,
     same,
@@ -21,12 +23,14 @@ AXES = ("x", "y", "z")
 PLACES = ("begCoordinate", "origin", "position", "coordinate", "anchorPosition")
 OUTLINES = ("polygonOutline", "polygonCoordinates", "coordinates")
 WRAPPERS = ("details", "typeSpecificDetails", "meshData", "contourPolygon")
+NOT_TOLD = "error"
 OPTIONS = frozenset({"copy", "keepPosition", "allowOverlap"})
 STRUCTURE = frozenset({"structureType", "buildingMaterialId", "compositeId", "profileId"})
 TECHNICAL = frozenset({"drawIndex", "offsetFromOutside", "junctionSequence", "junctionOrder", "hasDoor", "hasWindow"})
 TEXT, RAW_TEXT, RUNS = "text", "rawText", "runs"
 FOLLOWS_THE_TEXT = frozenset({TEXT, RAW_TEXT, RUNS, "lines", "style.boxWidth", "style.boxHeight", "style.lineCount"})
 OFFSET = "offset"
+LAYER, LAYER_INDEX = "Layer", "layerIndex"
 SIDES = frozenset({"flipped", "reflected", "isFlipped", "isMirrored", "refSide", "oSide"})
 OTHER_NAMES = (
     ("thickness", "begThickness"),
@@ -149,7 +153,7 @@ class ElementDraft:
 
     def is_shown(self, path: str, now: Mapping[str, Any]) -> bool:
         if path.split(".")[0] in (POSITION, SHIFT, ROTATION, MIRRORED, *STRUCTURE):
-            return True
+            return NOT_TOLD not in self.before
         return any(one in self.before or one in now for one in _real_paths(path, self.before))
 
     def found(self, path: str, now: Mapping[str, Any]) -> Any:
@@ -185,10 +189,13 @@ class ElementDraft:
             return True
         if path in FOLLOWS_THE_TEXT and self.asked.keys() & {TEXT, RUNS}:
             return True
+        if attribute_kind(path) == LAYER and LAYER_INDEX in self.asked:
+            return True
         if SHIFT in {one.split(".")[0] for one in self.asked}:
             return name in ("centerOffset", "sillHeight", "startPoint", "ownerElementId")
         turned = ROTATION in self.asked or MIRRORED in self.asked
-        return turned and (name in POINT_FIELDS or name in SIDES or name == OFFSET or is_angle(path))
+        is_place = path.rpartition(".")[2] in AXES or is_outline(self.before.get(path))
+        return turned and (is_place or name in SIDES or name == OFFSET or is_angle(path))
 
     def _shows(self, axis: str) -> bool:
         return _place(self.before, axis) is not None
@@ -229,7 +236,7 @@ class ElementDraft:
 
 def _same_but_for_full_turns(path: str, wanted: Any, found: Any) -> bool:
     if is_angle(path) and is_number(wanted) and is_number(found):
-        return math.isclose(math.remainder(found - wanted, 2 * math.pi), 0, abs_tol=TOLERANCE)
+        return abs(math.sin((found - wanted) / 2)) < TOLERANCE
     return same(wanted, found)
 
 

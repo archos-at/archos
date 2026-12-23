@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from cad_connector.archicad_port import ArchicadPort
+from cad_connector.element_boxes import flat_boxes, solid_boxes
 from cad_connector.wire import CallFailed
 
 AXES = ("x", "y", "z")
@@ -135,9 +136,8 @@ async def are_in_one_spot(archicad: ArchicadPort, guids: Sequence[str]) -> bool:
 
 
 async def _flat_space(archicad: ArchicadPort, guids: Sequence[str]) -> Space | None:
-    answer = await archicad.call("elements_get2_d_bounding_boxes", _asked(guids))
-    found = [one["boundingBox2D"] for one in answer["boundingBoxes2D"] if "boundingBox2D" in one]
-    return Space.of(one | {"zMin": 0.0, "zMax": 0.0} for one in found) if found else None
+    found = await flat_boxes(archicad, guids)
+    return Space.of({**one, "zMin": 0.0, "zMax": 0.0} for one in found.values()) if found else None
 
 
 async def cuts_away(archicad: ArchicadPort) -> bool:
@@ -145,9 +145,8 @@ async def cuts_away(archicad: ArchicadPort) -> bool:
 
 
 async def _solid_space(archicad: ArchicadPort, guids: Sequence[str]) -> Space | None:
-    answer = await archicad.call("elements_get3_d_bounding_boxes", _asked(guids))
-    boxes = [one["boundingBox3D"] for one in answer["boundingBoxes3D"] if "boundingBox3D" in one]
-    return Space.of(boxes) if boxes else None
+    found = await solid_boxes(archicad, guids)
+    return Space.of(found.values()) if found else None
 
 
 async def _camera(archicad: ArchicadPort) -> Camera | None:
@@ -161,10 +160,6 @@ async def _look(archicad: ArchicadPort, camera: Camera) -> None:
     if not result["success"]:
         raise CallFailed("archicad", result["error"]["message"])
     await archicad.call("project_rebuild_view", {})
-
-
-def _asked(guids: Sequence[str]) -> dict:
-    return {"elements": [{"elementId": {"guid": one}} for one in guids]}
 
 
 def _each(value: Any) -> Vector:

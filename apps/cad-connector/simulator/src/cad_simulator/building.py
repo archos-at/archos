@@ -61,7 +61,7 @@ class Element:
     def corners(self) -> list[dict]:
         if self.kind == "Wall":
             return [self.details["begCoordinate"], self.details["endCoordinate"]]
-        return self.details["polygonOutline"]
+        return self.details["baseLinePoints" if self.kind == "Stair" else "polygonOutline"]
 
     @property
     def volume(self) -> float:

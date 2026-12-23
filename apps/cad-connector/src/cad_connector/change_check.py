@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -11,12 +11,13 @@ from cad_connector.change_stages import Ran, Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
+from cad_connector.element_reads import everything_listed
 from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.take_back import Looks, looks_of
 from cad_connector.wall_sections import section_of
-from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, Missed, NotConfirmed
+from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow, Missed, NotConfirmed
 
 log = logging.getLogger(__name__)
 HOSTED = {"Wall": ("Door", "Window"), "Roof": ("Skylight",), "Shell": ("Skylight",)}
@@ -24,7 +25,7 @@ HOSTS_FLAG = {"Door": "hasDoor", "Window": "hasWindow"}
 HIERARCHIES = ("Railing", "CurtainWall", "Stair", "Beam", "Column")
 STAIR_PARTS = ("Riser", "Tread")
 MARKER = "Object"
-DUCT_OR_ITS_PIECE = "Unknown"
+DUCT_OR_NAMELESS_PIECE = "Unknown"
 CAPTURE, CHANGES, RELEASE = (
     "elements_capture_element_state",
     "elements_get_element_changes_since",
@@ -39,6 +40,7 @@ class Baseline:
     watched: dict[str, ElementDraft]
     state_id: dict | None
     looks: Looks = field(default_factory=dict)
+    listed: Mapping[str, ElementRow] = field(default_factory=dict)
 
 
 @dataclass
@@ -93,7 +95,7 @@ async def take_baseline(instance: Instance, plan: Plan) -> Baseline:
         if error.code not in ("archicad", "refused"):
             raise
         state_id = None
-    return Baseline(watched, state_id, looks)
+    return Baseline(watched, state_id, looks, await everything_listed(instance) if plan.run else {})
 
 
 def _drafts(details: dict[str, dict]) -> dict[str, ElementDraft]:
@@ -170,7 +172,8 @@ async def _measured(
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
-    besides = _changed_without_pieces_of_a_duct(plan, _really_changed(instance, besides, details), details)
+    besides = _changed_without_pieces(plan, _really_changed(instance, besides, details), details)
+    besides = [guid for guid in besides if guid not in _hosts_of(new, details)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
@@ -185,9 +188,10 @@ async def _measured(
     measured.confirmed_elements = sum(not failed.keys() & set(places) for places in elements_in(rows).values())
     gone = [guid for guid in baseline.watched if not exists(details.get(guid))]
     told = {one.row.guid for one in rows if one.row.action == "delete"}
-    lost = [guid for guid in dict.fromkeys([*changes.deleted, *gone]) if guid not in told]
+    lost = [guid for guid in dict.fromkeys([*_without_parts(changes.deleted, baseline), *gone]) if guid not in told]
     surprises = await _surprises(instance, plan, rows, baseline, details)
-    made = [element_row(row_of(guid, details[guid]), guid, "create") for guid in unclaimed]
+    named = [guid for guid in unclaimed if details[guid]["type"] != DUCT_OR_NAMELESS_PIECE]
+    made = [element_row(row_of(guid, details[guid]), guid, "create") for guid in named]
     facts = _tell_in_detail(measured, rows, failed, [*(made if ran.alone else ()), *surprises])
     measured.also_changed = [
         *(one for one in (*made, *surprises) if one not in facts),
@@ -268,11 +272,16 @@ def _really_changed(instance: Instance, guids: Sequence[str], details: dict[str,
     return [guid for guid in guids if canonical(details.get(guid)) != instance.restless.get(guid)]
 
 
-def _changed_without_pieces_of_a_duct(plan: Plan, guids: Sequence[str], details: Mapping[str, dict]) -> list[str]:
+def _changed_without_pieces(plan: Plan, guids: Sequence[str], details: Mapping[str, dict]) -> list[str]:
     whole = [guid for guid in guids if _is_whole(details.get(guid))]
-    if all(draft.kind != DUCT_OR_ITS_PIECE for draft in plan.drafts.values()):
+    if all(draft.kind != DUCT_OR_NAMELESS_PIECE for draft in plan.drafts.values()):
         return whole
-    return [guid for guid in whole if details[guid]["type"] != DUCT_OR_ITS_PIECE]
+    return [guid for guid in whole if details[guid]["type"] != DUCT_OR_NAMELESS_PIECE]
+
+
+def _hosts_of(guids: Iterable[str], details: Mapping[str, dict]) -> set[str]:
+    owners = ((details.get(guid) or {}).get("details", {}).get("ownerElementId", {}) for guid in guids)
+    return {one["guid"].upper() for one in owners if "guid" in one}
 
 
 def _is_whole(detail: dict | None) -> bool:
@@ -282,7 +291,15 @@ def _is_whole(detail: dict | None) -> bool:
     kind = detail["type"]
     if kind == MARKER and (detail.get("details") or {}).get("ownerElementId"):
         return False
-    return kind not in STAIR_PARTS and not any(kind != one and kind.startswith(one) for one in HIERARCHIES)
+    return not _is_part(kind)
+
+
+def _is_part(kind: str) -> bool:
+    return kind in STAIR_PARTS or any(kind != one and kind.startswith(one) for one in HIERARCHIES)
+
+
+def _without_parts(gone: Sequence[str], baseline: Baseline) -> list[str]:
+    return [guid for guid in gone if guid in baseline.listed and not _is_part(baseline.listed[guid].type)]
 
 
 def _claim_copies(
@@ -367,7 +384,7 @@ def _named(row: ChangeRow, guid: str | None) -> ChangeRow:
 
 def _lost_row(guid: str, baseline: Baseline) -> ChangeRow:
     known = baseline.watched.get(guid)
-    row = None if known is None else row_of(guid, {"type": known.kind, **known.before})
+    row = baseline.listed[guid] if known is None else row_of(guid, {"type": known.kind, **known.before})
     return element_row(row, guid, "delete")
 
 

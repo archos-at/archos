@@ -120,3 +120,37 @@ def test_a_full_turn_is_no_turn():
     assert draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.0}))) == []
     turned = draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.5})))
     assert [one.path for one in turned] == ["axisRotationAngle"]
+
+
+def test_one_class_of_a_facade_is_told_and_read_back_by_itself():
+    glass, panel = {"classIndex": 1, "thickness": 0.02}, {"classIndex": 2, "thickness": 0.02}
+    draft = drafted(detail("CurtainWall", panelClasses=[glass, panel]))
+    draft.set({"panelClasses": [{"classIndex": 1, "thickness": 0.045}]}, "modify")
+    assert told(draft) == [("panelClasses.1.thickness", 0.02, 0.045)]
+    now = leaves_of(detail("CurtainWall", panelClasses=[glass | {"thickness": 0.045}, panel]))
+    assert draft.took("panelClasses.1.thickness", now)
+    assert draft.surprises(now) == []
+
+
+def test_where_an_opening_is_now_only_archicad_can_say():
+    draft = drafted(detail("Opening", error="The details of an Opening are not returned here."))
+    draft.move((0.25, 0.0, 0.0))
+    now = leaves_of(detail("Opening", error="The details of an Opening are not returned here."))
+    assert (draft.took("moveVector.x", now), draft.is_shown("moveVector.x", now)) == (False, False)
+
+
+def test_every_place_of_a_turned_stair_turns_with_it():
+    plane = {"origin": {"x": 0.0, "y": 0.0, "z": 0.0}, "axisX": {"x": 1.0, "y": 0.0, "z": 0.0}}
+    draft = drafted(detail("Stair", baseLinePoints=CORNERS, basePlane=plane, flightWidth=1.2))
+    draft.turn({"x": 1.0, "y": 0.0}, {"x": 0.0, "y": 1.0}, {"x": 5.0, "y": 0.0})
+    turned = [{"x": -one["y"], "y": one["x"]} for one in CORNERS]
+    plane = {"origin": {"x": 5.0, "y": -5.0, "z": 0.0}, "axisX": {"x": 0.0, "y": 1.0, "z": 0.0}}
+    now = leaves_of(detail("Stair", baseLinePoints=turned, basePlane=plane, flightWidth=1.3))
+    assert [one.path for one in draft.surprises(now)] == ["flightWidth"]
+
+
+def test_the_text_of_a_dimension_goes_to_its_layer():
+    draft = drafted(detail("Dimension", textBox={"layerId": {"guid": GUID}}))
+    draft.set({"layerIndex": 5}, "modify")
+    now = {**detail("Dimension", textBox={"layerId": {"guid": GUID.replace("A", "B")}}), "layerIndex": 5}
+    assert draft.surprises(leaves_of(now)) == []

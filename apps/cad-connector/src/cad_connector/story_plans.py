@@ -10,13 +10,15 @@ from typing import Any, NamedTuple
 from cad_connector.attribute_names import read_composites
 from cad_connector.composite_builds import CompositeBuild
 from cad_connector.created_elements import Creation
+from cad_connector.element_boxes import Box, solid_boxes
 from cad_connector.element_details import exists, flattened, leaves_of, read_details, row_of, same
 from cad_connector.element_reads import rows_of_story
 from cad_connector.instances import Cached, Instance, Story
-from cad_connector.plan_shapes import Leaves, Outline, Spot, faces_of, lies_on, odd_ones, outline_of
+from cad_connector.plan_shapes import Leaves, Outline, Spot, faces_of, lies_on, odd_ones, outline_of, outline_of_box
 from cad_connector.story_elements import DRAWN_TYPES, StoryElements
-from cad_connector.story_heights import UPRIGHT, Rise, rise_of, silhouettes, storey_height, storeys_under
+from cad_connector.story_heights import UPRIGHT, Rise, rise_of, rise_of_box, silhouettes, storey_height, storeys_under
 from cad_connector.wall_sections import faces_of_new
+from cad_connector.wire import CallFailed
 
 log = logging.getLogger(__name__)
 SHAPES = 1500
@@ -25,6 +27,7 @@ ROOM_NAME = 100
 DETAILS_AT_ONCE = 100
 SURROUNDINGS_SECONDS = 0.8
 BELOW_SECONDS = 0.8
+BOXES_SECONDS = 0.8
 PICTURE_SECONDS = 2.5
 ROLES = ("context", "left", "changed")
 BACK_TO_FRONT = ("Slab", "Zone", "Roof", "Column", "Wall", "Door", "Window")
@@ -79,6 +82,9 @@ async def read_plan(
     rises = {
         guid: rise_of(details[guid]["type"], one, owned[guid], own.elevation) for guid, one in leaves.items() if own
     }
+    boxes = await _boxes_read_in_time(instance, [guid for guid in here if guid in leaves and drawn[guid] is None])
+    drawn |= {guid: outline_of_box(one) for guid, one in boxes.items()}
+    rises |= {guid: rise_of_box(one, own.elevation) for guid, one in boxes.items() if own}
     builds = await _builds_of_new(instance, added)
     new = [_drawn_where_it_goes_or_what_it_is_put_to(one, own, stories, details, builds) for one in added]
 
@@ -157,6 +163,15 @@ async def _surroundings(instance: Instance, story: int, kinds: tuple[str, ...]) 
 async def _read_missing(instance: Instance, guids: Iterable[str], known: Mapping[str, dict]) -> dict[str, dict]:
     found = await read_details(instance, [guid for guid in guids if guid not in known])
     return {guid: one for guid, one in found.items() if exists(one)}
+
+
+async def _boxes_read_in_time(instance: Instance, guids: Sequence[str]) -> dict[str, Box]:
+    found: dict[str, Box] = {}
+    with contextlib.suppress(TimeoutError, CallFailed):
+        async with asyncio.timeout(BOXES_SECONDS):
+            for at in range(0, len(guids), DETAILS_AT_ONCE):
+                found |= await solid_boxes(instance.archicad, guids[at : at + DETAILS_AT_ONCE])
+    return found
 
 
 def _owner(detail: Mapping) -> str | None:

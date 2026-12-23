@@ -1,5 +1,5 @@
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from cad_connector.element_details import is_number
@@ -36,6 +36,10 @@ def rise_of(kind: str, leaves: Leaves, host: Leaves | None, floor: float) -> Ris
     if kind in UPRIGHT:
         return _from(leaves.get("zCoordinate"), 0.0, leaves.get("height"), floor)
     return None
+
+
+def rise_of_box(box: Mapping[str, float], floor: float) -> Rise | None:
+    return _from(box["zMin"], 0.0, box["zMax"] - box["zMin"], floor)
 
 
 def _from(foot: object, above: object, height: object, floor: float) -> Rise | None:
