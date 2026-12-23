@@ -104,18 +104,19 @@ function answer(path: string, method: string, sent: Sent, asked: URLSearchParams
   }
   if (path === '/api/connectors') {
     const [like] = connectorListFixture().connectors
+    const held = server.list.connectors.find((one) => !sent.forOffice && !one.forOffice && one.url === sent.url)
     const connector: ConnectorView = {
       ...like,
-      id: crypto.randomUUID(),
+      id: held?.id ?? crypto.randomUUID(),
       name: sent.name ?? '',
       url: sent.url ?? '',
       forOffice: sent.forOffice ?? false,
       signIn: sent.signIn ?? 'automatic',
       status: 'signed_out',
-      toolsReadAt: null,
-      tools: [],
+      toolsReadAt: held?.toolsReadAt ?? null,
+      tools: held?.tools ?? [],
     }
-    server.list = { ...server.list, connectors: [...server.list.connectors, connector] }
+    server.list = { ...server.list, connectors: [...server.list.connectors.filter((one) => one !== held), connector] }
     return json({ connector }, 201)
   }
   const [, id, action] = /^\/api\/connectors\/([^/]+)(?:\/([\w-]+))?$/.exec(path) ?? []
