@@ -11,8 +11,7 @@ import { LIFECYCLES } from './registry'
 const ROOT = process.cwd()
 
 function declaringFiles(): string[] {
-  return productionSources(ROOT)
-    .filter((file) => file.startsWith('bff/'))
+  return productionSources(ROOT, ['bff'])
     .flatMap((file) => {
       const calls = callsTo(parseSource(file, ROOT), 'defineLifecycle')
       return calls.map(() => file)

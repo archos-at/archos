@@ -35,4 +35,9 @@ describe('the disk-inputs check', () => {
   it('names every read outside the declaration, and counts a directory read covered by a glob inside it', () => {
     expect(uncovered(['src/a.ts', 'app', 'docs/x.md'], ['src/a.ts', 'app/**'])).toEqual(['docs/x.md'])
   })
+
+  it('counts the directories a wildcard reaches its files through, and nothing beside them', () => {
+    const reads = ['backfills', 'backfills/a', 'backfills/a/up.sql', 'backfills/a/notes.md', 'migrations']
+    expect(uncovered(reads, ['backfills/*/*.sql'])).toEqual(['backfills/a/notes.md', 'migrations'])
+  })
 })

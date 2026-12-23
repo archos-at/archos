@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, ui/**
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss, { type Rule, type Root } from 'postcss'

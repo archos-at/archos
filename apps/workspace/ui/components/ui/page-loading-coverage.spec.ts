@@ -5,7 +5,7 @@
 import { expect, it } from 'vitest'
 import { importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
-const loadingStates = productionSources().filter((path) => /(^|\/)app\/.*\/loading\.tsx$/.test(path))
+const loadingStates = productionSources(process.cwd(), ['app']).filter((path) => /(^|\/)app\/.*\/loading\.tsx$/.test(path))
 
 function keepsTheOpenPage(path: string): boolean {
   const source = parseSource(path)

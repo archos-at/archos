@@ -26,7 +26,7 @@ const SHELF_WORKSPACES = [
 
 const ROUTES = 'app/app/'
 
-const sources = productionSources().filter((path) => path.startsWith('app/') || path.startsWith('ui/'))
+const sources = productionSources(process.cwd(), ['app', 'ui'])
 const product = sources.filter((path) => !path.startsWith('app/dev/'))
 const parsed = new Map(product.map((path) => [path, parseSource(path)]))
 

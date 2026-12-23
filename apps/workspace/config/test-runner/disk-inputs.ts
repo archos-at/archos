@@ -100,11 +100,14 @@ export function globMatcher(glob: string): (path: string) => boolean {
   return (path) => match(0, path.split('/'), 0)
 }
 
+export function directoriesOf(glob: string): string[] {
+  const segments = glob.split('/')
+  return segments.slice(1).map((_, end) => segments.slice(0, end + 1).join('/'))
+}
+
 export function uncovered(reads: Iterable<string>, globs: string[]): string[] {
-  const matchers = globs.map(globMatcher)
-  const covers = (read: string) =>
-    matchers.some((matches) => matches(read)) || globs.some((glob) => glob.startsWith(`${read}/`))
-  return [...reads].filter((read) => !covers(read)).sort()
+  const matchers = [...globs, ...globs.flatMap(directoriesOf)].map(globMatcher)
+  return [...reads].filter((read) => !matchers.some((matches) => matches(read))).sort()
 }
 
 const spec = expect.getState().testPath
