@@ -8,6 +8,7 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from dataclasses import field
@@ -36,6 +37,7 @@ TIER_TASKS: dict[str, tuple[str, ...]] = {
     "infra": ("infra:types", "infra:test"),
     "files": ("files:verify:if-rust",),
     "migrations": ("db:test:rls:if-postgres",),
+    "skills": ("agents:audit",),
 }
 
 ALSO_RUN: dict[str, str] = {
@@ -44,7 +46,11 @@ ALSO_RUN: dict[str, str] = {
     "files": "task files:test:proof",
 }
 
+LINT_ALL = "lint:repo"
+LINT_CHANGED = "lint:changed"
 SELECTED = "be:verify:affected"
+BACKEND_RUNNERS = frozenset({"be:verify:fast", SELECTED})
+BACKEND_COVERS = ("ruff-check", "ruff-format", "english-names")
 
 
 @dataclass(frozen=True)
@@ -52,6 +58,7 @@ class Plan:
     tasks: tuple[str, ...]
     ui_files: tuple[str, ...] = ()
     py_extra: tuple[str, ...] = ()
+    lint_files: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default=())
 
 
@@ -86,8 +93,8 @@ def _ui_tasks(changed: list[str], disk_readers: pr_selection.DiskReaders) -> tup
 
 
 def full_plan(reason: str) -> Plan:
-    tasks = [task for tier in TIER_TASKS for task in TIER_TASKS[tier]]
-    return Plan(tasks=(*tasks, "workspace:test"), notes=(f"every tier, whole: {reason}",))
+    tasks = [task for tier in TIER_TASKS if tier != "skills" for task in TIER_TASKS[tier]]
+    return Plan(tasks=(LINT_ALL, *tasks, "workspace:test"), notes=(f"every tier, whole: {reason}",))
 
 
 def plan(
@@ -96,8 +103,10 @@ def plan(
     disk_readers: pr_selection.DiskReaders,
     test_files: dict[str, str] | None = None,
 ) -> Plan:
+    if not changed:
+        return Plan(tasks=(), notes=("nothing changed against the base, so there is nothing to verify",))
     hit = tiers_for(changed, filters)
-    tasks = [task for tier in TIER_TASKS if tier in hit for task in TIER_TASKS[tier]]
+    tasks = [LINT_CHANGED, *(task for tier in TIER_TASKS if tier in hit for task in TIER_TASKS[tier])]
     notes = [f"{len(changed)} changed paths; tiers: {', '.join(sorted(hit & TIER_TASKS.keys())) or 'none'}"]
     ui_files: list[str] = []
     py_extra: list[str] = []
@@ -120,6 +129,7 @@ def plan(
         tasks=tuple(tasks),
         ui_files=tuple(ui_files),
         py_extra=tuple(py_extra),
+        lint_files=tuple(changed),
         notes=tuple(notes),
     )
 
@@ -173,12 +183,14 @@ def by_suite(files: tuple[str, ...]) -> dict[str, list[str]]:
     }
 
 
-def command(task_exe: str, decided: Plan, testmon: Path | None = None) -> list[str]:
-    argv = [task_exe, "--parallel", "--output=group", "lint:repo", *decided.tasks]
+def command(task_exe: str, decided: Plan, lint_list: Path | None = None, testmon: Path | None = None) -> list[str]:
+    argv = [task_exe, "--parallel", "--output=group", *decided.tasks]
     if decided.ui_files:
         argv += ["SHARD=1/1", "FILES=" + " ".join(decided.ui_files)]
     if decided.py_extra and SELECTED in decided.tasks:
         argv += [f"EXTRA_{suite.upper()}=" + " ".join(files) for suite, files in by_suite(decided.py_extra).items()]
+    if lint_list is not None and LINT_CHANGED in decided.tasks:
+        argv.append(f"LINT_FILES={lint_list}")
     if testmon is not None and SELECTED in decided.tasks:
         argv.append(f"TESTMON_DIR={testmon}")
     return argv
@@ -187,6 +199,13 @@ def command(task_exe: str, decided: Plan, testmon: Path | None = None) -> list[s
 PREPARE = "release:artifacts:present"
 PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, "be:test:harness"})
 UI_RUNNERS = frozenset({"workspace:test", "workspace:test:related"})
+
+
+def lint_env(tasks: tuple[str, ...], environ: dict[str, str]) -> dict[str, str]:
+    if not BACKEND_RUNNERS & set(tasks):
+        return dict(environ)
+    skipped = [name for name in environ.get("SKIP", "").split(",") if name]
+    return {**environ, "SKIP": ",".join(dict.fromkeys([*skipped, *BACKEND_COVERS]))}
 
 
 def worker_env(tasks: tuple[str, ...], cpus: int, environ: dict[str, str]) -> dict[str, str]:
@@ -214,8 +233,12 @@ def run(task_exe: str, decided: Plan, testmon: Path) -> int:
         shared_testmon.keep(testmon, time.time())
         if not shared_testmon.recorded(testmon):
             print(f"verify:fast: no testmon database for these packages yet: this run records one in {testmon}")
-    env = worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ))
-    return subprocess.run(command(task_exe, decided, testmon), cwd=ROOT, check=False, env=env).returncode
+    env = lint_env(decided.tasks, worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ)))
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="verify-fast-", suffix=".files") as listing:
+        listing.write("".join(f"{path}\0" for path in decided.lint_files if (ROOT / path).exists()))
+        listing.flush()
+        argv = command(task_exe, decided, Path(listing.name), testmon)
+        return subprocess.run(argv, cwd=ROOT, check=False, env=env).returncode
 
 
 def main(argv: list[str]) -> int:
@@ -232,7 +255,9 @@ def main(argv: list[str]) -> int:
     decided = decide(args, testmon)
     for note in decided.notes:
         print(f"verify:fast: {note}")
-    print("verify:fast: " + shlex.join(command(args.task, decided)[: 4 + len(decided.tasks)]), flush=True)
+    if not decided.tasks:
+        return 0
+    print("verify:fast: " + shlex.join(command(args.task, decided)[: 3 + len(decided.tasks)]), flush=True)
     if args.dry_run:
         return 0
     return run(args.task, decided, testmon)

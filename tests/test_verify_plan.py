@@ -35,7 +35,7 @@ def test_every_task_it_names_exists(verify_plan) -> None:
     taskfiles += (ROOT / "Taskfile.yml").read_text(encoding="utf-8")
     named = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
     named |= {"workspace:test", "workspace:test:related", "be:test:harness", "be:verify:affected"}
-    named |= {"be:test:selected"}
+    named |= {verify_plan.LINT_ALL, verify_plan.LINT_CHANGED, "be:test:selected"}
     named |= {command.removeprefix("task ") for command in verify_plan.ALSO_RUN.values()}
     missing = sorted(task for task in named if f"\n  {task}:\n" not in taskfiles)
     assert not missing
@@ -43,10 +43,15 @@ def test_every_task_it_names_exists(verify_plan) -> None:
 
 def test_a_ui_change_runs_the_ui_tier_on_the_specs_it_reaches(verify_plan, filters) -> None:
     decided = verify_plan.plan(["apps/workspace/ui/features/jobs/components/job-run-history.tsx"], filters, READERS)
-    assert decided.tasks == ("workspace:lint", "workspace:types", "workspace:test:related", "be:test:harness")
+    assert decided.tasks == (
+        "lint:changed",
+        "workspace:lint",
+        "workspace:types",
+        "workspace:test:related",
+        "be:test:harness",
+    )
     assert decided.ui_files == ("tests/english-names.spec.ts", "ui/features/jobs/components/job-run-history.tsx")
     run = verify_plan.command("task", decided)
-    assert run[3] == "lint:repo"
     assert run[-2:] == ["SHARD=1/1", "FILES=" + " ".join(decided.ui_files)]
 
 
@@ -59,7 +64,7 @@ def test_a_change_every_spec_loads_runs_the_whole_ui_suite(verify_plan, filters)
 def test_a_backend_change_runs_what_testmon_selects_and_no_ui_suite(verify_plan, filters) -> None:
     tests = {"tests/test_config.py": "load('configs/config_oib_openrouter.yml')"}
     changed = ["packages/agent/src/agent/common/source_kinds.py"]
-    assert verify_plan.plan(changed, filters, READERS, tests).tasks == ("be:verify:affected",)
+    assert verify_plan.plan(changed, filters, READERS, tests).tasks == ("lint:changed", "be:verify:affected")
 
 
 def test_a_change_testmon_cannot_see_runs_the_python_suites_whole(verify_plan, filters) -> None:
@@ -99,7 +104,7 @@ def test_a_filter_line_is_read_as_ci_reads_it(verify_plan) -> None:
 
 def test_a_docs_change_still_runs_the_harness_tests(verify_plan, filters) -> None:
     decided = verify_plan.plan(["docs/user-guides/connect-your-agent.md"], filters, READERS)
-    assert decided.tasks == ("be:test:harness",)
+    assert decided.tasks == ("lint:changed", "be:test:harness")
 
 
 @pytest.mark.parametrize("path", ["packages/knowledge-layer/src/knowledge_layer/env.py", "apps/workspace/bff/brand.ts"])
@@ -119,7 +124,8 @@ def test_every_product_path_the_release_note_check_names_exists(verify_plan) -> 
 
 def test_the_root_taskfile_runs_every_tier_whole(verify_plan, filters) -> None:
     decided = verify_plan.plan(["Taskfile.yml"], filters, READERS)
-    assert set(verify_plan.full_plan("x").tasks) <= set(decided.tasks)
+    whole = set(verify_plan.full_plan("x").tasks) - {verify_plan.LINT_ALL}
+    assert whole <= set(decided.tasks)
 
 
 def test_a_change_to_a_gate_outside_verify_names_that_gate(verify_plan, filters) -> None:
@@ -153,7 +159,34 @@ def test_the_entrypoint_selects_python_tests_from_the_clones_databases(
 ) -> None:
     _diff(verify_plan, monkeypatch, tmp_path, ["packages/agent/src/agent/common/source_kinds.py"])
     assert verify_plan.main(["verify_plan.py", "--dry-run"]) == 0
-    assert capsys.readouterr().out.strip().endswith("task --parallel --output=group lint:repo be:verify:affected")
+    assert capsys.readouterr().out.strip().endswith("task --parallel --output=group lint:changed be:verify:affected")
+
+
+def test_an_empty_diff_runs_nothing(verify_plan, monkeypatch, capsys, tmp_path) -> None:
+    ran: list[list[str]] = []
+    _diff(verify_plan, monkeypatch, tmp_path, [])
+    monkeypatch.setattr(verify_plan.subprocess, "run", lambda argv, **kwargs: ran.append(argv))
+    assert verify_plan.main(["verify_plan.py"]) == 0
+    assert ran == []
+    assert "nothing to verify" in capsys.readouterr().out
+
+
+def test_a_change_lints_the_files_it_touches_and_all_lints_every_file(verify_plan, filters) -> None:
+    decided = verify_plan.plan(["docs/README.md", "apps/workspace/bff/brand.ts"], filters, READERS)
+    assert decided.lint_files == ("docs/README.md", "apps/workspace/bff/brand.ts")
+    assert verify_plan.command("task", decided, lint_list=Path("/tmp/x"))[-1] == "LINT_FILES=/tmp/x"
+    repo = (ROOT / "taskfiles" / "repo.yml").read_text(encoding="utf-8")
+    changed = repo.split("\n  lint:changed:\n", 1)[1].split("\n\n", 1)[0]
+    assert 'run --files0-from "{{.LINT_FILES}}"' in changed
+    assert verify_plan.full_plan("x").tasks[0] == verify_plan.LINT_ALL
+    whole = repo.split("\n  lint:repo:\n", 1)[1].split("\n\n", 1)[0]
+    assert "run --all-files" in whole
+    assert "- task: agents:audit" in whole
+
+
+def test_the_skill_lockfile_is_audited_only_when_a_skill_changes(verify_plan, filters) -> None:
+    assert "agents:audit" in verify_plan.plan(["skills/pdf/SKILL.md"], filters, READERS).tasks
+    assert "agents:audit" not in verify_plan.plan(["docs/README.md"], filters, READERS).tasks
 
 
 @pytest.mark.parametrize(
@@ -240,3 +273,18 @@ def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) ->
     planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
     planned |= {"be:verify:affected", "be:test:harness", "workspace:test", "workspace:test:related"}
     assert verify_plan.PYTHON_RUNNERS | verify_plan.UI_RUNNERS <= planned
+
+
+def test_the_hooks_the_backend_tier_covers_are_skipped_only_when_it_runs(verify_plan) -> None:
+    taskfile = (ROOT / "Taskfile.yml").read_text(encoding="utf-8")
+    assert f"VERIFY_SKIP: {','.join(verify_plan.BACKEND_COVERS)}\n" in taskfile
+    backend = (ROOT / "taskfiles" / "backend.yml").read_text(encoding="utf-8")
+    lint = backend.split("\n  be:lint:\n", 1)[1].split("\n\n", 1)[0]
+    assert "check ." in lint
+    assert "format --check ." in lint
+    assert "tests/test_english_names.py" in verify_plan.pr_selection._tree_readers(
+        verify_plan.pr_selection._python_test_files()
+    )
+    skipped = verify_plan.lint_env(("lint:changed", "be:verify:affected"), {"SKIP": "docs"})["SKIP"]
+    assert skipped == "docs,ruff-check,ruff-format,english-names"
+    assert "SKIP" not in verify_plan.lint_env(("lint:changed", "be:test:harness"), {})
