@@ -29,6 +29,10 @@ describe('the open model print', () => {
     expect(said(cadShow({ shown: 1, notFound: [] }))).toContain('Shown in Archicad: 1 element.')
   })
 
+  it('says which color stands for nothing', () => {
+    expect(said(cadShow({ shown: 5, notFound: [], window: '3d', zoomed: true, matchedNothing: ['#d92d20'] }))).toContain('No element matches the group in #d92d20')
+  })
+
   it('counts what is marked on the stories the person does not see now', () => {
     const text = said(cadShow({ shown: 12, notFound: [], window: 'plan', zoomed: true, marked: 41, alsoMarkedOnStories: { 0: 9, 2: 20 } }))
     expect(text).toContain('marked in all: 41')

@@ -23,7 +23,6 @@ OPERATORS = {
     "contains": "contains",
 }
 ORDERED = ("lt", "lte", "gt", "gte")
-BLANK_CONDITIONS = 2
 TABLE_ROWS = 5000
 ROOM_NAME = "Zone_ZoneName"
 
@@ -175,41 +174,44 @@ async def _find(
     source = {"databases": FLOOR_PLAN} if chosen is None else {"elements": as_elements(chosen)}
     narrowed = {"types": wanted.types, "floorIndices": wanted.stories}
     source["filter"] = {key: value for key, value in narrowed.items() if value}
-    rows: list[ElementRow] = []
-    total = 0
-    for criteria in _criteria_sets(wanted.where, properties):
-        offset, room = max(0, wanted.offset - total), wanted.limit - len(rows)
-        asked = {**source, "offset": offset, "limit": max(1, room)}
-        page = await _table(instance, asked | ({"propertyCriteria": criteria} if criteria else {}))
-        rows.extend(page.rows[: max(0, room)])
-        total += page.total
-    return Page(tuple(rows), total)
+    told = [_criteria(one, properties[one.property]) for one in wanted.where if one.operator != "empty"]
+    criteria = list(itertools.chain(*told))
+    if criteria:
+        source["propertyCriteria"] = criteria
+    blank = [_filled(properties[one.property]) for one in wanted.where if one.operator == "empty"]
+    if not blank:
+        return await _table(instance, {**source, "offset": wanted.offset, "limit": wanted.limit})
+    rows = await _whole_table(instance, source)
+    for one_filled in blank:
+        filled = await _whole_table(instance, {**source, "propertyCriteria": [*criteria, *one_filled]})
+        with_a_value = {one.guid for one in filled}
+        rows = tuple(one for one in rows if one.guid not in with_a_value)
+    return Page(rows[wanted.offset : wanted.offset + wanted.limit], len(rows))
 
 
-def _criteria_sets(where: Sequence[Condition], properties: dict[str, Property]) -> list[list[dict]]:
-    choices = [_alternatives(one, properties[one.property]) for one in where]
-    if sum(len(one) > 1 for one in choices) > BLANK_CONDITIONS:
-        raise CallFailed("invalid", f"At most {BLANK_CONDITIONS} conditions can ask for empty values at once.")
-    return [list(itertools.chain(*one)) for one in itertools.product(*choices)]
-
-
-def _alternatives(condition: Condition, prop: Property) -> list[list[dict]]:
-    if not prop.guid:
-        raise CallFailed("invalid", f"{prop.key} can be a column, not a condition. Read it and compare the rows.")
-    blank_text = [_criterion(prop, "equals", "")] if not prop.is_numeric and not prop.options else []
-    if condition.operator == "empty":
-        states = [_criterion(prop, "isNotAvailable"), _criterion(prop, "isUserUndefined"), *blank_text]
-        return [[one] for one in states]
+def _criteria(condition: Condition, prop: Property) -> list[dict]:
     if condition.operator == "notEmpty":
-        filled = [_criterion(prop, "notEquals", "")] if blank_text else []
-        return [[_criterion(prop, "hasValue"), *filled]]
+        return _filled(prop)
+    _refuse_without_property(prop)
     if condition.value is None:
         raise CallFailed("invalid", f"{condition.property}: {condition.operator} needs a value; use empty for none.")
     if condition.operator in ORDERED and not prop.is_numeric:
         raise CallFailed("invalid", f"{condition.property} is not a number, so {condition.operator} cannot compare it.")
     if condition.operator == "contains" and prop.is_numeric:
         raise CallFailed("invalid", f"{condition.property} is a number, so contains cannot search it.")
-    return [[_criterion(prop, OPERATORS[condition.operator], prop.chosen_text(condition.operator, condition.value))]]
+    return [_criterion(prop, OPERATORS[condition.operator], prop.chosen_text(condition.operator, condition.value))]
+
+
+def _filled(prop: Property) -> list[dict]:
+    """Archicad has several ways to say that there is no value, so what is empty is what is left without these."""
+    _refuse_without_property(prop)
+    is_text = not prop.is_numeric and not prop.options
+    return [_criterion(prop, "hasValue"), *([_criterion(prop, "notEquals", "")] if is_text else [])]
+
+
+def _refuse_without_property(prop: Property) -> None:
+    if not prop.guid:
+        raise CallFailed("invalid", f"{prop.key} can be a column, not a condition. Read it and compare the rows.")
 
 
 def _criterion(prop: Property, operator: str, value: str | None = None) -> dict:
@@ -257,10 +259,13 @@ async def read_rows(instance: Instance, guids: Sequence[str]) -> tuple[ElementRo
 
 
 async def elements_of(instance: Instance, types: Sequence[str]) -> tuple[ElementRow, ...]:
-    asked = {"databases": FLOOR_PLAN, "filter": {"types": list(types)}, "limit": TABLE_ROWS}
+    return await _whole_table(instance, {"databases": FLOOR_PLAN, "filter": {"types": list(types)}})
+
+
+async def _whole_table(instance: Instance, asked: dict) -> tuple[ElementRow, ...]:
     rows: list[ElementRow] = []
     while True:
-        page = await _table(instance, {**asked, "offset": len(rows)})
+        page = await _table(instance, {**asked, "offset": len(rows), "limit": TABLE_ROWS})
         rows.extend(page.rows)
         if not page.rows or len(rows) >= page.total:
             return tuple(rows)

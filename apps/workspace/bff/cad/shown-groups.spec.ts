@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { namedElements } from './shown-groups'
+import { colorsWithoutElements, namedElements } from './shown-groups'
 import { cadShowRequestSchema } from './show-wire'
 
 const guidAt = (at: number) => `AAAAAAAA-0000-4000-8000-${String(at).padStart(12, '0')}`
@@ -18,6 +18,12 @@ describe('what is shown in the model', () => {
     const readRows = vi.fn()
     expect(await namedElements(groups({ color: '#00ff00', guids: [guidAt(1)] }), readRows)).toEqual([{ color: '#00ff00', guids: [guidAt(1)], ifcGlobalIds: [] }])
     expect(readRows).not.toHaveBeenCalled()
+  })
+
+  it('names the color of a group nothing matches', async () => {
+    const none = async () => ({ rows: [], total: 0 })
+    const marked = await namedElements(groups({ types: ['Door'] }, { color: '#00ff00', guids: [guidAt(1)] }), none)
+    expect(colorsWithoutElements(marked)).toEqual([RED])
   })
 
   it('is read page by page, and refused past what one picture holds', async () => {

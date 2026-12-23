@@ -16,3 +16,6 @@ export async function namedElements(groups: readonly CadShownGroup[], readRows: 
   }
   return marked
 }
+
+export const colorsWithoutElements = (groups: readonly Marked[]): string[] =>
+  groups.filter(({ guids, ifcGlobalIds }) => guids.length + ifcGlobalIds.length === 0).map(({ color }) => color)

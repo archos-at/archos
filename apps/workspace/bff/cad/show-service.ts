@@ -8,7 +8,7 @@ import { listLiveModels, type LiveModel } from './device-repository'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { endOtherShowing, findShowing, replaceShowing } from './showing-repository'
-import { namedElements } from './shown-groups'
+import { colorsWithoutElements, namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
 import type { CadShowRequest } from './show-wire'
 
@@ -38,7 +38,9 @@ export async function showInModel(
   const kept = answerId && input.mode !== 'clear' && elements > 0
   await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
-  return plan && !actingReaderIsAgent() ? { ...answer, plan } : answer
+  const unused = colorsWithoutElements(input.groups)
+  const told = unused.length > 0 ? { ...answer, matchedNothing: unused } : answer
+  return plan && !actingReaderIsAgent() ? { ...told, plan } : told
 }
 
 /** A view the agent opens is seen as it is, not through what an earlier answer dimmed. */
