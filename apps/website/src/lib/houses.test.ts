@@ -120,6 +120,12 @@ describe('what the post says about the houses', () => {
     expect(second.map((house) => westEdge(house, 'EG T01 Haustür'))).toEqual([4.3, 4.25])
   })
 
+  test('every door is drawn opening the way the model says', () => {
+    for (const { storeys, elements } of [...STEPS.flatMap((step) => firstOrder[step]), ...secondOrder.knowledge]) {
+      for (const { id, along, to } of storeys.flatMap(({ doors }) => doors)) expect([...along, ...to]).toEqual(elements[id].facts.swing as number[])
+    }
+  })
+
   test('every room on the drawing has a name in English', () => {
     const rooms = new Set(STEPS.flatMap((step) => firstOrder[step]).flatMap(({ storeys }) => storeys.flatMap(({ rooms }) => rooms.map(({ name }) => name))))
     rooms.delete('Stiege')

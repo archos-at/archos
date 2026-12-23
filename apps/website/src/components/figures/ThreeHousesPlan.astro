@@ -55,8 +55,8 @@ const roomName = (name: string) => c.rooms[name] ?? name;
             {[...drawn].reverse().map(({ value, drawing, plans, apart }) => {
               const plan = plans[i];
               return (
-                <svg viewBox="-0.1 -0.1 13.4 9.2" role="img" aria-label={`${storey}. ${drawing}`} data-version={value}>
-                  <path class="plan-paper" d="M-0.1 -0.1H13.3V9.1H-0.1Z" />
+                <svg viewBox="-0.1 -1.1 13.4 10.2" role="img" aria-label={`${storey}. ${drawing}`} data-version={value}>
+                  <path class="plan-paper" d="M-0.1 -1.1H13.3V9.1H-0.1Z" />
                   <path class="plan-wall" d={plan.walls} />
                   <path class="plan-wall plan-apart" d={plan.wallsApart} />
                   <path class="plan-paper" d={plan.openings} />
@@ -108,12 +108,13 @@ const roomName = (name: string) => c.rooms[name] ?? name;
   .sheet-legend-apart { color: var(--markup); }
 
   [data-version] { transition: opacity var(--duration-base) var(--ease-settle), visibility 0s; }
-  .sheet-paper [data-version='checked'] { transition: none; }
   .sheet:has([value='knowledge']:checked) [data-version='order'],
   .sheet:has([value='checked']:checked) [data-version='order'],
   .sheet:has([value='checked']:checked) [data-version='knowledge'],
   .sheet:has([value='order']:checked) .sheet-count :not([data-version='order'])[data-version],
   .sheet:has([value='knowledge']:checked) .sheet-count [data-version='checked'] { opacity: 0; visibility: hidden; transition-delay: 0s, var(--duration-base); }
+  .sheet:has([value='order']:checked) .sheet-paper :not([data-version='order'])[data-version],
+  .sheet:has([value='knowledge']:checked) .sheet-paper [data-version='checked'] { visibility: hidden; transition-delay: 0s, var(--duration-base); }
 
   @container (min-width: 680px) {
     .sheet { grid-template-columns: minmax(0, 1fr) auto; }
