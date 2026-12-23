@@ -59,7 +59,7 @@ export function viewOf(session: AuthorizedSession, connection: Connection, membe
 export async function requireConnection(session: AuthorizedSession, id: string): Promise<Connection> {
   requireConnectors(session)
   const [connection] = await selectConnections(personOf(session), id)
-  if (!connection) throw new NotFoundError('Connector not found')
+  if (!connection) throw new NotFoundError('Connector not found', { reason: 'connector-gone' })
   return connection
 }
 
@@ -76,6 +76,7 @@ export const viewNow = async (session: AuthorizedSession, id: string): Promise<C
 
 type ConnectorAuditAction =
   | 'connector.added'
+  | 'connector.sign_in_way_changed'
   | 'connector.removed'
   | 'connector.signed_in'
   | 'connector.signed_out'

@@ -98,6 +98,17 @@ export async function insertConnector(values: NewConnectorRow): Promise<Connecto
   return row ?? null
 }
 
+export async function changeOwnConnector(
+  { organizationId, userId }: Person,
+  connectorId: string,
+  change: Pick<ConnectorRow, 'name' | 'signIn' | 'clientId' | 'sealedClientSecret'>,
+): Promise<void> {
+  await getDb()
+    .update(connectors)
+    .set({ ...change, updatedAt: new Date() })
+    .where(and(eq(connectors.organizationId, organizationId), eq(connectors.ownerUserId, userId), eq(connectors.id, connectorId)))
+}
+
 export async function deleteConnector(person: Person, connectorId: string): Promise<boolean> {
   const gone = await getDb()
     .delete(connectors)

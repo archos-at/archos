@@ -1,0 +1,16 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    When a connected program refuses a call, the chat now says why in your language and quotes the program. A tool you
+    always allow says why it asks after all: the chat has read confidential sources.
+  - >
+    If a program you connected turns out to need a registered app, you add the app to the connector you have. What you
+    set for its tools stays.
+fixes:
+  - >
+    A second click on the sign-in button no longer spoils a sign-in to a connected program that is already on its way.
+  - >
+    On a phone, "All connectors" now always leads to the list, and a tool setting or a switch in a chat no longer jumps
+    back to what it was before.

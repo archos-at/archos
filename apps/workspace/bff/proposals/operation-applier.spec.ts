@@ -135,7 +135,14 @@ describe('what an outside service answered to an accepted call', () => {
 
   it('is a failure where the service says so', async () => {
     const [refused] = await answers({ failed: true, text: 'No such\nworkspace' })
-    expect(refused).toEqual({ label: call.summary, ok: false, reason: 'Notion reports that it did not work: No such\nworkspace' })
+    expect(refused).toEqual({
+      label: call.summary,
+      ok: false,
+      reason: 'Notion reports that it did not work: No such\nworkspace',
+      reasonCode: 'connector-refused',
+      answer: 'No such\nworkspace',
+    })
+    expect(await answers({ failed: true, text: '' })).toEqual([expect.not.objectContaining({ answer: expect.anything() })])
   })
 
   it('keeps every fault the service found, so the agent can correct them all at once', async () => {

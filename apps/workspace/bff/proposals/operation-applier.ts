@@ -66,8 +66,8 @@ function routeReasonCode(body: unknown): string | undefined {
   return routeError.safeParse(body).data?.details.reason
 }
 
-const failed = (label: string, reason: string, reasonCode?: string): ProposedChangeResult[] => [
-  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}) },
+const failed = (label: string, reason: string, reasonCode?: string, answer?: string): ProposedChangeResult[] => [
+  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}), ...(answer ? { answer } : {}) },
 ]
 
 const MAX_KEPT_FAILURE_CHARS = 4_000
@@ -75,8 +75,11 @@ const MAX_KEPT_FAILURE_CHARS = 4_000
 function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
   const outside = op.outsideAnswer?.(body)
   if (!outside) return [{ label, ok: true }]
-  if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${outside.text.trim()}`, MAX_KEPT_FAILURE_CHARS))
   const said = outside.text.trim()
+  if (outside.failed) {
+    const reason = clip(`${oneLine(outside.from)} reports that it did not work: ${said}`, MAX_KEPT_FAILURE_CHARS)
+    return failed(label, reason, 'connector-refused', clip(said, MAX_KEPT_FAILURE_CHARS))
+  }
   const answer = clip(said, MAX_OUTSIDE_ANSWER_CHARS)
   const cut = outside.cut || answer !== said
   return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]

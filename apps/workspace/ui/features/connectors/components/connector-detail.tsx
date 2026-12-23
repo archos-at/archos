@@ -4,12 +4,8 @@ import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { CirclePause, Info, MoreHorizontal, RefreshCw, Trash2, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  changeToolSetting,
-  refreshConnectorTools,
-  signInToConnector,
-  signOutOfConnector,
-} from '@/adapters/api/connectors-client'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { refreshConnectorTools, signInToConnector, signOutOfConnector } from '@/adapters/api/connectors-client'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -22,7 +18,6 @@ import { AGAIN_BECAUSE, type AddAgain } from '../hooks/use-adding'
 import type { Connectors } from '../hooks/use-connectors'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
 import { problemOf, type SignInProblem } from '../lib/sign-in-problem'
-import { withSettings } from '../lib/tool-groups'
 import { ConnectorStatus } from './connector-status'
 import { ConnectorTools, type ChangeSetting } from './connector-tools'
 import { RemoveConnectorDialog } from './remove-connector-dialog'
@@ -30,7 +25,7 @@ import { SignInKeyDialog } from './sign-in-key-dialog'
 
 export interface ConnectorDetailProps {
   connector: ConnectorView
-  connectors: Pick<Connectors, 'put' | 'change' | 'drop' | 'load'>
+  connectors: Pick<Connectors, 'put' | 'changeSetting' | 'drop' | 'load'>
   problem: SignInProblem | null
   onProblem: (problem: SignInProblem | null) => void
   onAddAgain: (again: AddAgain) => void
@@ -58,6 +53,16 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
     }
   }
 
+  /** Whether it failed because the connector was removed or paused in the meantime: the list says so then, and trying again would not help. */
+  const caughtUpWith = (error: unknown): boolean => {
+    if (!(error instanceof ApiRequestError)) return false
+    const gone = error.status === 404
+    if (!gone && error.reason !== 'connector-paused') return false
+    if (gone) toast.error(t('errors.gone', { name }))
+    void connectors.load()
+    return true
+  }
+
   const signIn = async (key?: string): Promise<void> => {
     const { needs, signInUrl, connector: now } = await signInToConnector(id, key)
     if (signInUrl) return leaveForSignIn(signInUrl)
@@ -73,19 +78,25 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
     if (connector.signIn === 'key') return setAskingKey(true)
     void during('sign-in', () =>
       signIn().catch((error: unknown) => {
+        if (caughtUpWith(error)) return
         const because = problemOf(error)
         onProblem(because === 'key-refused' ? 'failed' : because)
       }),
     )
   }
 
+  const signInWithKey = (key: string): Promise<void> =>
+    signIn(key).catch((error: unknown) => {
+      if (!caughtUpWith(error)) throw error
+    })
+
   const disconnect = (): Promise<void> =>
     during('disconnect', async () => {
       try {
         connectors.put(await signOutOfConnector(id))
         toast.success(t('disconnected', { name }))
-      } catch {
-        toast.error(t('errors.disconnect'))
+      } catch (error) {
+        if (!caughtUpWith(error)) toast.error(t('errors.disconnect'))
       }
     })
 
@@ -95,22 +106,17 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
         connectors.put(await refreshConnectorTools(id))
         onProblem(null)
         toast.success(t('refreshed'))
-      } catch {
+      } catch (error) {
+        if (caughtUpWith(error)) return
         toast.error(t('errors.refresh'))
         await connectors.load()
       }
     })
 
-  const changeSetting: ChangeSetting = (names, setting) => {
-    const before = new Map(tools.filter((tool) => names.includes(tool.name)).map((tool) => [tool.name, tool.setting]))
-    connectors.change(id, (current) => withSettings(current, new Map(names.map((tool) => [tool, setting]))))
-    void changeToolSetting(id, { tools: names, setting }).catch(() => {
-      toast.error(t('errors.setting'))
-      connectors.change(id, (current) =>
-        withSettings(current, new Map([...before].filter(([tool]) => current.tools.some((one) => one.name === tool && one.setting === setting)))),
-      )
+  const changeSetting: ChangeSetting = (names, setting) =>
+    void connectors.changeSetting(connector, { tools: names, setting }).catch((error: unknown) => {
+      if (!caughtUpWith(error)) toast.error(t('errors.setting'))
     })
-  }
 
   const more: ActionMenuEntry[] = [
     ...(signedIn && !paused
@@ -231,7 +237,7 @@ export function ConnectorDetail({ connector, connectors, problem, onProblem, onA
         {tools.length > 0 && <ConnectorTools tools={tools} onChange={changeSetting} />}
       </section>
 
-      <SignInKeyDialog name={name} open={askingKey} onOpenChange={setAskingKey} onSubmit={signIn} />
+      <SignInKeyDialog name={name} open={askingKey} onOpenChange={setAskingKey} onSubmit={signInWithKey} focusAfterwards={focusAfterwards} />
       <RemoveConnectorDialog
         connector={connector}
         open={removing}

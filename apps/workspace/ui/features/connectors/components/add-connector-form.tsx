@@ -29,7 +29,7 @@ type SignInWay = (typeof SIGN_IN_WAYS)[number]
 const WAY_LABELS: Record<SignInWay, string> = { automatic: 'form.automatic', key: 'form.withKey', app: 'form.withApp' }
 
 type AddressProblem = 'urlInvalid' | 'urlRefused' | 'unreachable' | 'issuerMismatch' | 'exists'
-type AddProblem = AddressProblem | AddAgain['because'] | 'keyRefused' | 'failed'
+type AddProblem = AddressProblem | AddAgain['because'] | 'keyRefused' | 'limit' | 'failed'
 
 const ADDRESS_PROBLEMS: readonly (AddProblem | null)[] = ['urlInvalid', 'urlRefused', 'unreachable', 'issuerMismatch', 'exists']
 
@@ -40,6 +40,7 @@ const PROBLEM_OF_REASON: Readonly<Record<string, AddProblem>> = {
   'connector-unreachable': 'unreachable',
   'connector-issuer-mismatch': 'issuerMismatch',
   'connector-exists': 'exists',
+  'connector-limit': 'limit',
   'connector-signed-out': 'keyRefused',
 }
 
@@ -48,6 +49,7 @@ const addProblemOf = (error: unknown): AddProblem =>
 
 export interface AddConnectorFormProps {
   forOffice: boolean
+  connectors: readonly ConnectorView[]
   again: AddAgain | null
   /** Picked in the directory: its address is fixed, and how it signs people in is known. */
   entry: DirectoryEntry | null
@@ -62,6 +64,7 @@ export interface AddConnectorFormProps {
 
 export function AddConnectorForm({
   forOffice,
+  connectors,
   again,
   entry,
   address: startAddress,
@@ -81,7 +84,7 @@ export function AddConnectorForm({
   const [advanced, setAdvanced] = useState(again !== null)
   const [confirmed, setConfirmed] = useState(false)
   const [problem, setProblem] = useState<AddProblem | null>(again?.because ?? null)
-  const [toReplace, setToReplace] = useState(again?.connector.id ?? null)
+  const [toReplace, setToReplace] = useState<string | null>(null)
 
   const keyGiven = way !== 'key' || forOffice || key.trim() !== ''
   const appGiven = way !== 'app' || clientId.trim() !== ''
@@ -99,10 +102,10 @@ export function AddConnectorForm({
   const takeBack = async (id: string, because: AddProblem): Promise<void> => {
     setProblem(because)
     const wayNow = WAY_BECAUSE[because]
-    if (wayNow) {
-      setWay(wayNow)
-      setAdvanced(true)
-    }
+    if (wayNow) setWay(wayNow)
+    if (wayNow || (because === 'keyRefused' && !wantsKey)) setAdvanced(true)
+    const wasThereBefore = connectors.some((connector) => connector.id === id)
+    if (wasThereBefore) return onListChanged()
     try {
       await removeConnector(id)
     } catch {
@@ -122,7 +125,7 @@ export function AddConnectorForm({
     try {
       const answer = await signInToConnector(connector.id, way === 'key' ? key.trim() : undefined)
       if (answer.needs === 'registered-app' || answer.needs === 'key') return await takeBack(connector.id, AGAIN_BECAUSE[answer.needs])
-      if (answer.signInUrl && !forOffice) return leaveForSignIn(answer.signInUrl)
+      if (answer.signInUrl && !forOffice) await leaveForSignIn(answer.signInUrl)
       onAdded(answer.connector)
     } catch (error) {
       await takeBack(connector.id, addProblemOf(error))
@@ -140,6 +143,7 @@ export function AddConnectorForm({
       await add(address)
     } catch (error) {
       setProblem(addProblemOf(error))
+      if (error instanceof ApiRequestError && error.status === 403) onListChanged()
     } finally {
       onBusy(false)
     }
@@ -304,7 +308,7 @@ export function AddConnectorForm({
             {t(forOffice ? 'form.responsibleOffice' : 'form.responsibleMine')}
           </Label>
         </div>
-        {problem === 'failed' && <FieldError>{t('form.failed')}</FieldError>}
+        {(problem === 'failed' || problem === 'limit') && <FieldError>{t(`form.${problem}`)}</FieldError>}
       </FieldGroup>
 
       <DialogFooter>

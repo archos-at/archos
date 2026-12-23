@@ -1,6 +1,7 @@
 /**
  * @vitest-environment node
  */
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -328,7 +329,9 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const { id } = await add(asker)
     await signIn(asker, id)
     const chat = await chatOf(asker)
-    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400 })
+    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400, details: { reason: 'connector-misfit' } })
+    await expect(call(asker, chat, id, 'print_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-tool-gone' } })
+    await expect(call(asker, chat, randomUUID(), 'share_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-gone' } })
     await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['delete_file'], setting: 'blocked' }, REQUEST))
     await expect(call(asker, chat, id, 'delete_file', { file: 'a' })).rejects.toMatchObject({ status: 403 })
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
@@ -657,6 +660,43 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe('https://service.example')
     const toAgent = await as(admin, () => runAsActingSession(admin, () => connectors.getConnector(admin, id), 'agent'))
     expect(toAgent.url).toBe('https://service.example')
+  })
+
+  it('takes a registered app for the address a person already has, and keeps what they set there', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['share_file'], setting: 'blocked' }, REQUEST))
+
+    const again = await add(asker, { name: 'Office files', clientId: 'app-1', clientSecret: 'app-secret' })
+    expect(again).toMatchObject({ id, name: 'Office files', status: 'signed_out' })
+    expect(again.tools.find(({ name }) => name === 'share_file')?.setting).toBe('blocked')
+    expect(service.revoked).toHaveLength(1)
+    const { signInUrl } = await begin(asker, id)
+    expect(new URL(signInUrl ?? '').searchParams.get('client_id')).toBe('app-1')
+    await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_in' })
+    expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toContain('app-secret')
+  })
+
+  it('takes a key in place of a sign-in page there, and lets no sign-in from before finish', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+
+    expect(await add(asker, { signIn: 'key' })).toMatchObject({ id, signIn: 'key', status: 'signed_out' })
+    const late = await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(late).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_out' })
+  })
+
+  it('takes another way to sign in only for the person’s own connector', async () => {
+    const office = await add(admin, { forOffice: true })
+    const theirs = await add(colleague)
+    const own = await add(asker, { clientId: 'app-1' })
+
+    expect([office.id, theirs.id]).not.toContain(own.id)
+    expect(new URL((await begin(colleague, theirs.id)).signInUrl ?? '').searchParams.get('client_id')).not.toBe('app-1')
+    await expect(add(admin, { forOffice: true, clientId: 'app-2' })).rejects.toMatchObject({ status: 409 })
+    await expect(add(asker)).rejects.toMatchObject({ status: 409 })
   })
 
   it('refuses the same address twice and an address inside our network', async () => {

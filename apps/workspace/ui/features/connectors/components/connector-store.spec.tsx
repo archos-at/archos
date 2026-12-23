@@ -179,6 +179,18 @@ describe('an address of one’s own', () => {
     expect(addressField()).toHaveValue('')
   })
 
+  test.each([
+    ['mcp.office.example', 'https://mcp.office.example/'],
+    ['plan', ''],
+  ])('starts with a host that was searched for: %j', async (typed, address) => {
+    open()
+    await userEvent.click(field())
+    await userEvent.paste(typed)
+    await userEvent.click(own())
+
+    expect(addressField()).toHaveValue(address)
+  })
+
   test('the way back leads to the services as they were, without asking again', async () => {
     api.searchDirectory
       .mockResolvedValueOnce(directoryFixture({ entries: [schedule], more: true }))
@@ -404,5 +416,26 @@ describe('adding one from the store', () => {
     expect(field()).toHaveValue('plan')
     expect(shownIds()).toEqual([drawings.id])
     expect(cards()[0]).toHaveFocus()
+  })
+
+  test('what was typed for a service is still there after a look at the others', async () => {
+    await choose(costs)
+    await userEvent.type(screen.getByLabelText('Name'), ' 2')
+    await userEvent.type(screen.getByLabelText('Your API key'), 'k-1')
+    await userEvent.click(screen.getByTestId('connector-form-back'))
+    await userEvent.click(screen.getByRole('button', { name: `${costs.title} ${costs.domain}` }))
+
+    expect(screen.getByLabelText('Name')).toHaveValue(`${costs.title} 2`)
+    expect(screen.getByLabelText('Your API key')).toHaveValue('k-1')
+  })
+
+  test('another service starts with its own name and no key', async () => {
+    await choose(costs)
+    await userEvent.type(screen.getByLabelText('Your API key'), 'k-1')
+    await userEvent.click(screen.getByTestId('connector-form-back'))
+    await userEvent.click(screen.getByRole('button', { name: `${drawings.title} ${drawings.domain}` }))
+
+    expect(screen.getByLabelText('Name')).toHaveValue(drawings.title)
+    expect(screen.queryByLabelText('Your API key')).not.toBeInTheDocument()
   })
 })
