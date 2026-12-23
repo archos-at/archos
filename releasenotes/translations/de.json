@@ -2180,6 +2180,10 @@
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
   },
   {
+    "en": "A video on the website can be paused with the keyboard.",
+    "de": "Ein Video auf der Website lässt sich mit der Tastatur pausieren."
+  },
+  {
     "en": "A view in your own assistant now says that it is loading until its content is there, instead of starting empty.",
     "de": "Eine Ansicht in Ihrem eigenen Assistenten zeigt jetzt an, dass sie geladen wird, bis ihr Inhalt verfügbar ist, statt zunächst leer zu sein."
   },
@@ -3390,6 +3394,10 @@
   {
     "en": "Browsing your files is calmer: the overview of what Piloti has read now sits as one line above each folder and opens on a click, folder tiles show a coloured dot instead of a phrase, and file cards only mark a document while it is being read or could not be read. The list view spells out every state.",
     "de": "Das Durchsehen Ihrer Dateien ist jetzt übersichtlicher: Die Übersicht darüber, was Piloti gelesen hat, steht als einzelne Zeile über jedem Ordner und lässt sich per Klick öffnen. Ordnerkacheln zeigen statt eines Textes einen farbigen Punkt, und Dateikarten kennzeichnen ein Dokument nur, wenn es gerade gelesen wird oder nicht gelesen werden konnte. In der Listenansicht werden alle Status ausgeschrieben."
+  },
+  {
+    "en": "Building class 1 now holds two dwellings or one business unit, as the OIB definitions say. A small free-standing building with two offices, or with a dwelling and a shop, is class 2.",
+    "de": "Gebäudeklasse 1 umfasst jetzt zwei Wohneinheiten oder eine Betriebseinheit, wie in den OIB-Definitionen vorgesehen. Ein kleines freistehendes Gebäude mit zwei Büros oder einer Wohnung und einem Geschäft fällt in Gebäudeklasse 2."
   },
   {
     "en": "Building law now stays in the search when a question is about a specific file. „Erfüllt dieser Grundriss die Fluchtweganforderungen?“ used to search the floor plan and no Richtlinie.",
@@ -8708,6 +8716,10 @@
     "de": "Der Ansichtswürfel in 3D beschriftet seine Seiten in der app-eigenen Schrift und wird unter dem Mauszeiger dunkler, wie jeder andere Button."
   },
   {
+    "en": "The website explains how an office can trust AI in the building model. A drawing shows changes running through five stages, where the wrong ones stop and a person decides last.",
+    "de": "Die Website erklärt, wie ein Büro der KI im Gebäudemodell vertrauen kann. Eine Grafik zeigt, wie Änderungen fünf Phasen durchlaufen: Fehlerhafte Änderungen werden gestoppt, und am Ende entscheidet ein Mensch."
+  },
+  {
     "en": "The website has three new pages, in German and English: what the workspace takes over for architecture and planning firms, comparing plan revisions, and searching building law. The footer lists them with the other product pages.",
     "de": "Die Website umfasst drei neue Seiten auf Deutsch und Englisch: dazu, was der Workspace für Architektur- und Planungsbüros übernimmt, zum Vergleichen von Planrevisionen und zur Suche im Bauordnungsrecht. Im Footer stehen sie neben den anderen Produktseiten."
   },
@@ -8722,6 +8734,10 @@
   {
     "en": "The website now shows what Piloti is worth to an office before anyone signs anything. Enter how many planners would use it and what they earn, and the calculation gives the value per year, the hours it hands back and how quickly a seat pays for itself.",
     "de": "Die Website zeigt jetzt, welchen Wert Piloti für ein Büro hat, bevor jemand etwas unterschreibt. Geben Sie ein, wie viele Planer:innen Piloti nutzen würden und wie viel sie verdienen. Die Berechnung zeigt den Wert pro Jahr, die zurückgewonnenen Stunden und wie schnell sich ein Seat amortisiert."
+  },
+  {
+    "en": "The website shows how the workspace works as the company brain of an architecture firm, told through one morning at the office.",
+    "de": "Die Website zeigt anhand eines Morgens im Büro, wie der Workspace als Unternehmensgehirn eines Architekturbüros funktioniert."
   },
   {
     "en": "The website shows sharp photos and screenshots in their true colours, a new film about how the workspace finds your office's knowledge, and calmer motion as you scroll. The blog is sorted into product features, practice and technology, and every article has its own cover drawing.",
