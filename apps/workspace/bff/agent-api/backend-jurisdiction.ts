@@ -17,9 +17,9 @@ export class JurisdictionRefusal extends Error {
 const BUILDING_LAW_SHELF = 'base'
 
 const JURISDICTION_ARGUMENT =
-  'The state, or the country for national law, whose binding law this call reads: a full name, alias or territory id. ' +
-  'Omitted, the project’s site. Without a project site, a call that reads building law is refused until this is passed: ' +
-  'the office’s own place is never assumed. Never read from the question; an unknown or ambiguous value is refused with the names it accepts.'
+  'The state or country whose law this call reads (full name, alias or territory id). ' +
+  'Omitted: the project’s site, or refused when it has none. The office’s own place is never assumed. ' +
+  'Never read from the question; an unknown or ambiguous value is refused with the names it accepts.'
 
 function readsBuildingLaw(op: BackendOperation, args: Record<string, unknown>): boolean {
   if (op.reads === 'law') return true
