@@ -14,6 +14,7 @@ import type { DesignSystemSentFile } from '../design-system-wire'
 export interface Material {
   readonly name: string
   readonly size: number
+  readonly documentId?: string
   bytes(): Promise<Uint8Array>
   handedOver(): Promise<void>
 }
@@ -37,6 +38,7 @@ export async function storedDocument(session: AuthorizedSession, documentId: str
   }
   return {
     name,
+    documentId: document.id,
     size: document.fileSize ?? 0,
     bytes: async () => new Uint8Array(await (await storedFileOf(document, name)).arrayBuffer()),
     handedOver: () => recordDocumentAccess(session, document, 'download'),

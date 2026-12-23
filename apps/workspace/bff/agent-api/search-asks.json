@@ -538,6 +538,14 @@
         "Gestaltungssystem lesen"
       ]
     },
+    "design-system-get#draft-preview": {
+      "en": [
+        "make a sample file in a proposed design system"
+      ],
+      "de": [
+        "Muster in einem vorgeschlagenen Gestaltungssystem erstellen"
+      ]
+    },
     "design-system-get#preview": {
       "en": [
         "preview a design system"

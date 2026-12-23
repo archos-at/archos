@@ -112,6 +112,31 @@ const modelScenes = (house: DrawnHouse): Array<readonly [AppViewName, Scene]> =>
   ['model-view', model('model rooms', GERMAN, house, roomsOfHouse(house))],
 ]
 
+const QUESTIONS = {
+  questions: [
+    {
+      header: 'Präsentation',
+      question: 'Für wen ist die Präsentation?',
+      options: [
+        { label: 'Bauherrin', description: 'Entscheidet am Montag über die Fassade, also wenig Technik.', recommended: true },
+        { label: 'Gemeinderat', description: 'Lage, Nutzen für den Ort und Verkehr zuerst.' },
+        { label: 'Fachplaner', description: 'Details, Maße und offene Punkte.' },
+      ],
+    },
+    { header: 'Inhalt', question: 'Was soll hinein?', multi_select: true, options: [{ label: 'Varianten' }, { label: 'Kosten' }, { label: 'Terminplan' }] },
+    { header: 'Ziel', question: 'Was soll am Ende entschieden sein?', options: [] },
+  ],
+}
+
+const asked = (label: string, hostContext: McpUiHostContext): Scene => ({
+  label,
+  says: 'Bevor ich anfange, drei kurze Fragen.',
+  hostContext,
+  input: QUESTIONS,
+  result: { content: [] },
+  door: () => pointsDoor,
+})
+
 const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['proposal-card', proposal('host theme, light', LIGHT, OPERATION_PROPOSAL)],
   ['proposal-card', proposal('host theme, dark', DARK, OPERATION_PROPOSAL)],
@@ -131,6 +156,8 @@ const SCENES: ReadonlyArray<readonly [AppViewName, Scene]> = [
   ['answer-evidence', checked('checked answer', GERMAN)],
   ['open-points', points('open points', GERMAN)],
   ['open-points', points('open points, dark', DARK)],
+  ['question-card', asked('question', GERMAN)],
+  ['question-card', asked('question, dark', DARK)],
   ['file-drop', files('file drop', GERMAN)],
   ['file-drop', files('file drop, dark', DARK)],
 ]

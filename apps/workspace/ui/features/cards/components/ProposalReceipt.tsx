@@ -42,6 +42,11 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   accept?: { label: string; working: string } | null
   prompt?: string | null
   footnote?: string
+  /** For a proposal that is its own picture: no fill around it, and its decision under the title. */
+  bare?: boolean
+  dismissLabel?: string
+  /** A third way out beside the two decisions, such as asking for another draft. */
+  beside?: ReactNode
 }
 
 export function ProposalReceipt<K extends ProposedChangeKind>({
@@ -56,15 +61,20 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   accept,
   prompt,
   footnote,
+  bare = false,
+  dismissLabel,
+  beside,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
   const { proposal, problem, refusalCode, busy, overtaken, decide } = server
+  const shell = bare ? 'bg-transparent p-0' : undefined
+  const row = cn(DECISION_ROW, bare && 'sm:justify-start')
 
   if (proposal && proposal.status !== 'proposed') {
     const { status } = proposal
     return (
-      <ProposalShell tone={STATUS_TONE[status]}>
+      <ProposalShell tone={STATUS_TONE[status]} className={shell}>
         <p className={HEADLINE_CLASS[status]} data-testid="proposal-status" data-status={status}>
           {headline(proposal)}
         </p>
@@ -75,7 +85,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
           </p>
         )}
         {proposal.decidedAt && (
-          <p className="card-caption text-muted-foreground" data-testid="proposal-decided-by">
+          <p className={cn('card-caption text-muted-foreground', bare && 'mt-3')} data-testid="proposal-decided-by">
             {t(`cards.proposalReceipt.decidedBy.${status}`, {
               name: proposal.decidedByName ?? t('cards.proposalReceipt.someone'),
               when: formatAbsoluteTime(proposal.decidedAt, locale),
@@ -91,18 +101,18 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   const dismissButton = (
     <Button
       type="button"
-      variant="secondary"
+      variant={bare ? 'ghost' : 'secondary'}
       size="sm"
       onClick={() => void decide('dismiss')}
       aria-disabled={pressed || undefined}
       aria-busy={busy?.action === 'dismiss' || undefined}
       className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
     >
-      {t('cards.proposalReceipt.reject')}
+      {dismissLabel ?? t('cards.proposalReceipt.reject')}
     </Button>
   )
   return (
-    <ProposalShell tone="pending">
+    <ProposalShell tone="pending" className={shell}>
       {eyebrow}
       {title && <p className="text-foreground text-sm font-medium">{title}</p>}
       {open}
@@ -155,7 +165,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
       )}
 
       {proposal?.canDecide && (
-        <div className={DECISION_ROW}>
+        <div className={row}>
           {prompt !== null && (
             <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
           )}
@@ -196,10 +206,11 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
               />
             </Button>
           )}
+          {beside}
           {dismissButton}
         </div>
       )}
-      {proposal?.canOnlyDismiss && <div className={DECISION_ROW}>{dismissButton}</div>}
+      {proposal?.canOnlyDismiss && <div className={row}>{dismissButton}</div>}
       {proposal?.canDecide && footnote && (
         <p className="card-caption text-muted-foreground sm:text-right" data-testid="proposal-footnote">
           {footnote}

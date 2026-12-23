@@ -505,6 +505,7 @@ export const MERGED_ROUTES = {
     one: 'design-system-get',
     check: 'design-system-check',
     preview: 'design-system-preview',
+    'draft-preview': 'design-system-draft-preview',
     import: 'design-system-import',
   },
   'design-system-change': {

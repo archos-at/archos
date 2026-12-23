@@ -70,7 +70,11 @@ export const helloSchema = z.object({ "name": z.literal("hello").default("hello"
 
 export const interactionOptionSchema = z.object({ "id": z.string().min(1), "label": z.string().min(1) })
 
-export const interactionRequestValueSchema = z.object({ "expires_at": z.number().int().gte(0).describe("Epoch ms; 0: open until the next message (awaiting_input)."), "input": z.enum(["text","choice"]), "interaction_id": z.string().min(1), "options": z.array(interactionOptionSchema).optional(), "placeholder": z.union([z.string(), z.null()]).default(null), "text": z.string() })
+export const questionOptionSchema = z.object({ "colors": z.array(z.string().regex(new RegExp("^#[0-9a-fA-F]{6}$"))).max(6).optional(), "description": z.union([z.string().max(300), z.null()]).default(null), "face": z.union([z.string().max(64), z.null()]).describe("The typeface family a look is set in.").default(null), "label": z.string().min(1).max(200), "recommended": z.boolean().describe("The one the agent would choose.").default(false) })
+
+export const questionSchema = z.object({ "header": z.union([z.string().max(80), z.null()]).default(null), "multi_select": z.boolean().default(false), "options": z.array(questionOptionSchema).max(6).optional(), "question": z.string().min(1), "takes_file": z.boolean().default(false) })
+
+export const interactionRequestValueSchema = z.object({ "expires_at": z.number().int().gte(0).describe("Epoch ms; 0: open until the next message (awaiting_input)."), "input": z.enum(["text","choice"]), "interaction_id": z.string().min(1), "options": z.array(interactionOptionSchema).optional(), "placeholder": z.union([z.string(), z.null()]).default(null), "questions": z.array(questionSchema).describe("Answered together, in one text reply.").optional(), "text": z.string() })
 
 export const interactionRequestSchema = z.object({ "conversation_id": z.string().min(1), "name": z.literal("interaction_request").default("interaction_request"), "seq": z.number().int().gte(0), "ts": z.number().int().gte(0), "turn_id": z.string().min(1), "type": z.literal("CUSTOM").default("CUSTOM"), "v": z.literal(2).default(2), "value": interactionRequestValueSchema })
 

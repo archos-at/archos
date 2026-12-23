@@ -17,9 +17,9 @@ import {
   useMotionToken,
 } from '@/components/motion'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
+import { useAgentQuestions } from '@/features/chat/agent-questions'
 import { useChatStore } from '@/features/chat/store'
 import { excerptFor } from '@/features/chat/answer-excerpt'
-import { useAskFrame } from '@/features/chat/ask-frame'
 import { useRestrictingOtherProjects } from '@/features/chat/hooks/use-restricting-other-projects'
 import { useChatScreening } from '@/features/chat/hooks/use-chat-screening'
 import { composerCapabilities } from '@/features/collaboration/lib/composer-capabilities'
@@ -46,7 +46,9 @@ import { useComposerText } from '../../hooks/use-composer-text'
 import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
-import { isBeingRead, useHeldMessage, usePerChat } from '../../hooks/use-held-message'
+import { isBeingRead, useHeldMessage, useReadyFiles, usePerChat } from '../../hooks/use-held-message'
+import { useComposerQuestions } from '../../hooks/use-composer-questions'
+import { useComposerFocus } from '../../hooks/use-composer-focus'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
 import { useComposerAttachments } from '../../hooks/use-composer-attachments'
@@ -91,7 +93,7 @@ export function useInputAreaController({
   const tChat = useTranslations(chatCopy)
   const tCollab = useTranslations(collaborationCopy)
   const { locale } = useLocale()
-  const [message, setMessage] = useState('')
+  const [chatMessage, setMessage] = useState('')
   const dictationCaretRef = useRef<ComposerCaret | null>(null)
   const [composerNote, setComposerNote] = useState<ComposerNote | null>(null)
   const rememberDictationCaret = useCallback((e: { currentTarget: HTMLTextAreaElement }) => {
@@ -136,18 +138,7 @@ export function useInputAreaController({
   const composerExcerpt = useChatStore((state) => excerptFor(state.composerExcerpt, state.currentConversation?.id))
   const setComposerExcerpt = useChatStore((state) => state.setComposerExcerpt)
   const clearComposerExcerpt = useCallback(() => setComposerExcerpt(null), [setComposerExcerpt])
-  useEffect(() => {
-    if (composerExcerpt) textareaRef.current?.focus()
-  }, [composerExcerpt])
-  const draftsStarted = useChatStore((state) => state.draftsStarted)
-  const [draftsSeen] = useState(draftsStarted)
-  useEffect(() => {
-    if (draftsStarted > draftsSeen && window.matchMedia?.('(pointer: fine)').matches) textareaRef.current?.focus()
-  }, [draftsStarted, draftsSeen])
-  const askFrameKey = useAskFrame((state) => state.frame?.key ?? null)
-  useEffect(() => {
-    if (askFrameKey !== null) textareaRef.current?.focus()
-  }, [askFrameKey])
+  useComposerFocus(textareaRef, composerExcerpt)
   const previewFileId = useFilePreviewStore((state) => state.file?.id ?? null)
   const previewExpanded = useFilePreviewStore((state) => state.mode === 'expanded' && !state.hidden)
   const peekBesideChat = useFilePeekBesideChat()
@@ -169,6 +160,8 @@ export function useInputAreaController({
   const { sessionFiles, deleteFile, retryFile, isUploading, error: uploadError, clearError } = upload
 
   const pendingCount = sessionFiles.filter(isBeingRead).length
+
+  const isReady = useReadyFiles(sessionFiles)
 
   const heldForUpload = useHeldMessage(currentConversationId, sessionFiles)
   const heldText = heldForUpload.held?.text
@@ -196,7 +189,13 @@ export function useInputAreaController({
 
   const isStreaming = useChatStore((s) => s.isStreaming)
 
-  const isResponseMode = !!pendingInteraction
+  const { user, isLoading: authLoading } = useAuth()
+  const questions = useAgentQuestions({
+    viewerId: user?.id,
+    skipped: tChat('agentPrompt.questions.skipped'),
+    isAttached: (name) => sessionFiles.some((file) => file.fileName === name && file.status !== 'failed'),
+  })
+  const isResponseMode = !!pendingInteraction || questions !== null
 
   const showStop = isStreaming && !isResponseMode
   const sendGlyph: 'stop' | 'sending' | 'send' = showStop ? 'stop' : isLoading ? 'sending' : 'send'
@@ -234,7 +233,6 @@ export function useInputAreaController({
   })
 
   const isDisabledByAuth = !isAuthenticated
-  const { isLoading: authLoading } = useAuth()
   const isViewerInSharedThread = capabilities.deniedBy === 'read-only-role'
   const cannotChatInProject = capabilities.deniedBy === 'no-project-chat-permission'
   const cannotContribute = !capabilities.canContribute
@@ -259,6 +257,13 @@ export function useInputAreaController({
     mentionPickerOpen,
   } = useComposerMentions({ currentSessionId, canMention, draftLocked })
 
+  const signingIn = isDisabledByAuth && authLoading && canChatInProject
+  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
+  const { arriving, early, shownFor, keepEarly } = composerText
+  const stillArriving = arriving || signingIn
+  const answering = stillArriving ? null : questions
+  const message = answering ? answering.draft.own : chatMessage
+
   useLayoutEffect(() => {
     if (FIELD_SIZING_CONTENT) return
     const el = textareaRef.current
@@ -267,15 +272,11 @@ export function useInputAreaController({
     el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
   }, [message])
 
-  const signingIn = isDisabledByAuth && authLoading && canChatInProject
-  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
-  const { arriving, early, shownFor, keepEarly } = composerText
-  const stillArriving = arriving || signingIn
-
-  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving, message, setMessage, setMentions })
+  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving || questions !== null, message, setMessage, setMentions })
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
+    if (answering) return tChat(answering.asked.options.length > 0 ? 'agentPrompt.questions.own' : 'agentPrompt.questions.free')
     if (isResponseMode) return t('inputArea.typeResponse')
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
@@ -284,7 +285,14 @@ export function useInputAreaController({
     return placeholder ?? tChat(chatHasProject ? 'composer.placeholder' : 'composer.placeholderPersonal')
   }
 
-  const handleValueChange = useCallback(
+  const waitingReply = heldForUpload.held?.reply === true
+  const { release } = heldForUpload
+  const dropWaiting = useCallback(() => {
+    setScreeningHold(null)
+    if (waitingReply) release()
+  }, [setScreeningHold, waitingReply, release])
+
+  const writeDraft = useCallback(
     (value: string, caret: number | null = value.length) => {
       if (isDisabledByAuth && !signingIn) return // Don't allow typing when not authenticated
 
@@ -321,6 +329,17 @@ export function useInputAreaController({
       onStoppedTyping,
     ]
   )
+
+  const handleValueChange = useCallback(
+    (value: string, caret: number | null = value.length) => {
+      if (!answering) return writeDraft(value, caret)
+      dropWaiting()
+      answering.write(value)
+      syncMentionQuery(value, caret)
+      syncReferenceQueryRef.current?.(value, caret ?? value.length)
+    },
+    [answering, writeDraft, dropWaiting, syncMentionQuery]
+  )
   useArrivingText(
     {
       textareaRef,
@@ -328,7 +347,7 @@ export function useInputAreaController({
       refusesText: !isDisabledByAuth && cannotContribute,
       conversationId: currentConversationId,
       message,
-      write: handleValueChange,
+      write: writeDraft,
     },
     composerText
   )
@@ -464,6 +483,7 @@ export function useInputAreaController({
 
   const {
     handleSubmit,
+    sendReply,
     sendScreenedMasked,
     editScreened,
     sendHeldNow,
@@ -483,8 +503,11 @@ export function useInputAreaController({
     disabled,
     steering,
     isResponseMode,
+    questions: answering,
     showStop,
     pendingCount,
+    uploadFailed: sessionFiles.some((file) => file.status === 'failed'),
+    isReady,
     heldForUpload,
     screeningHold,
     setScreeningHold,
@@ -492,6 +515,10 @@ export function useInputAreaController({
     onStoppedTyping,
     textareaRef,
     sendControlSwappedAtRef,
+  })
+
+  const questionSteps = useComposerQuestions({
+    questions: answering, message, dropWaiting, sendReply, textareaRef,
   })
 
   const { handleKeyDown } = useComposerKeyboard({
@@ -530,6 +557,7 @@ export function useInputAreaController({
     cannotContribute,
     isBusy,
     isResponseMode,
+    questions,
     upload,
     setComposerNote,
   })
@@ -594,6 +622,7 @@ export function useInputAreaController({
     knowledgeLayerAvailable,
     projectId,
     isResponseMode,
+    ...questionSteps,
     showStop,
     sendGlyph,
     glyphEnter,

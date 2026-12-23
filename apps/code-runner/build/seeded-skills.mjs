@@ -6,6 +6,15 @@ const FOLDER = /^-- ([a-z0-9-]+): \d+ files, revision [0-9a-f]+$/m;
 const FILE = /\(\s*'([^']+)',\s*convert_to\(\$(f_[0-9a-f]+)\$([\s\S]*?)\$\2\$, 'UTF8'\), \d+, '[0-9a-f]+', (?:true|false)\)/g;
 const RENAME = /^UPDATE "platform_skills"\s+SET[\s\S]*?"name" = '([a-z0-9-]+)'[\s\S]*?WHERE "name" = '([a-z0-9-]+)'/;
 
+const EDIT = /\('([a-z0-9-]+)', '([^']+)', \$(o\d+)\$([\s\S]*?)\$\3\$, \$(n\d+)\$([\s\S]*?)\$\5\$\)/g;
+
+function edit(skills, sql) {
+  for (const [, skill, path, , before, , after] of sql.matchAll(EDIT)) {
+    const files = skills.get(skill);
+    if (files?.has(path)) files.set(path, Buffer.from(files.get(path).toString("utf8").replaceAll(before, () => after)));
+  }
+}
+
 function filesOf(block) {
   const files = new Map();
   for (const [, path, tag, raw] of block.matchAll(FILE)) {
@@ -23,8 +32,11 @@ function seededSkills() {
     if (!sql.includes("platform_skill")) continue;
     for (const statement of sql.split("--> statement-breakpoint")) {
       const renamed = statement.replace(/^\s*(--.*\n\s*)*/, "").match(RENAME);
-      if (renamed && skills.has(renamed[2])) skills.delete(renamed[2]);
+      if (!renamed || !skills.has(renamed[2])) continue;
+      if (!skills.has(renamed[1])) skills.set(renamed[1], skills.get(renamed[2]));
+      skills.delete(renamed[2]);
     }
+    edit(skills, sql);
     const parts = sql.split(FOLDER);
     for (let i = 1; i < parts.length; i += 2) skills.set(parts[i], filesOf(parts[i + 1]));
   }

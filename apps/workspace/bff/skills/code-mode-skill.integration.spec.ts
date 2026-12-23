@@ -22,7 +22,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })

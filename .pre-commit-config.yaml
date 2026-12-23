@@ -32,10 +32,10 @@ repos:
         priority: 20
       - id: end-of-file-fixer
         priority: 3
-        exclude: (^|/)document-design/default/fonts/
+        exclude: (^|/)document-design/default/fonts/|^apps/workspace/shared/typefaces/
       - id: trailing-whitespace
         priority: 4
-        exclude: ^apps/workspace/bff/inbound-mail/__fixtures__/forwards/|(^|/)document-design/default/fonts/
+        exclude: ^apps/workspace/bff/inbound-mail/__fixtures__/forwards/|(^|/)document-design/default/fonts/|^apps/workspace/shared/typefaces/
 
   - repo: local
     hooks:

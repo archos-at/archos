@@ -1069,6 +1069,18 @@ export const chat = {
     },
   },
   agentPrompt: {
+    questions: {
+      progress: '{current} of {total}',
+      own: 'Something else …',
+      free: 'Your answer …',
+      recommended: 'Suggested',
+      back: 'Previous question',
+      next: 'Next question',
+      skip: 'Skip',
+      skipped: 'You decide',
+      skipRest: 'Leave all questions to {productName}',
+      upload: 'Upload a file',
+    },
     plan: {
       points: 'Sections',
       addPoint: 'Add a section',
@@ -1589,6 +1601,7 @@ export const chat = {
         designRead: { doing: 'Reads the design system', done: 'Design system read', name: 'Read the design system' },
         designCheck: { doing: 'Checks a design system', done: 'Design system checked', name: 'Check a design system' },
         designImport: { doing: 'Derives a design system from the office’s files', done: 'Design system derived', name: 'Derive a design system' },
+        designDraftPreview: { doing: 'Sets a sample in the draft look', done: 'Sample set in the draft look', name: 'Set a sample in the draft' },
         designPreview: { doing: 'Makes a sample in the design system', done: 'Sample made', name: 'Make a sample' },
         designCreate: { doing: 'Creates a design system', done: 'Design system created', name: 'Create a design system' },
         designUpdate: { doing: 'Changes the design system', done: 'Design system changed', name: 'Change the design system' },

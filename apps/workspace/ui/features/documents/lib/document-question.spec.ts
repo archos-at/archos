@@ -41,6 +41,14 @@ describe('a question about a document outside a project', () => {
     })
   })
 
+  it('arrives as a question alone where the link names no document', () => {
+    expect(documentQuestionArrival(new URLSearchParams({ new: '1', ask: 'Gestalte unser Erscheinungsbild.' }))).toEqual({
+      ask: 'Gestalte unser Erscheinungsbild.',
+      subject: null,
+    })
+    expect(documentQuestionArrival(new URLSearchParams({ new: '1' }))).toBeNull()
+  })
+
   it('takes no subject from a link without a shelf outside a project or with a malformed id', () => {
     expect(documentQuestionArrival(new URLSearchParams({ doc: DOC }))).toBeNull()
     expect(documentQuestionArrival(new URLSearchParams({ doc: DOC, shelf: 'project' }))).toBeNull()

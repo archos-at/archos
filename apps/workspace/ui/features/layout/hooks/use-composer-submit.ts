@@ -2,6 +2,7 @@ import { useCallback, useEffect, type KeyboardEvent, type RefObject } from 'reac
 import { toast } from 'sonner'
 import type { useWebSocketChat } from '@/features/chat'
 import { useChatStore } from '@/features/chat/store'
+import type { OpenQuestions } from '@/features/chat/agent-questions'
 import { excerptFor } from '@/features/chat/answer-excerpt'
 import { resolveAddressee, sendMessageOptions } from '@/features/collaboration/lib/composer-routing'
 import { joinTexts } from '@/features/chat/waiting-text'
@@ -34,8 +35,12 @@ interface ComposerSubmitInput {
   disabled: boolean
   steering: boolean
   isResponseMode: boolean
+  questions: OpenQuestions | null
   showStop: boolean
   pendingCount: number
+  uploadFailed: boolean
+  /** The file has been read and the agent can open it. */
+  isReady: (fileName: string) => boolean
   heldForUpload: HeldForUpload
   screeningHold: ScreeningHold | null
   setScreeningHold: (value: ScreeningHold | null) => void
@@ -77,8 +82,11 @@ export function useComposerSubmit({
   disabled,
   steering,
   isResponseMode,
+  questions,
   showStop,
   pendingCount,
+  uploadFailed,
+  isReady,
   heldForUpload,
   screeningHold,
   setScreeningHold,
@@ -93,7 +101,7 @@ export function useComposerSubmit({
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const { sendMessage, respondToInteraction, noteSendIntent, steer } = wsChat
-  const { held, holdForUpload, release, readyToSend } = heldForUpload
+  const { held, holdForUpload, release, fileFailed, readyToSend } = heldForUpload
 
   const restoreUnsent = useCallback(
     (text: string, chatId: string | undefined, isNewer: (draft: string) => boolean) => {
@@ -108,6 +116,8 @@ export function useComposerSubmit({
 
   const handleSubmit = useCallback(
     async (heldMessage?: TextToHold, maskedText?: string) => {
+      const waits = heldMessage?.reply === true && !heldMessage.withoutFiles && maskedText === undefined && pendingCount > 0
+      if (waits) return holdForUpload(heldMessage)
       const source = maskedText ?? heldMessage?.text ?? message
       if (!source.trim() || arriving || (disabled && !steering)) return
       noteSendIntent()
@@ -128,6 +138,12 @@ export function useComposerSubmit({
         setMentionQuery(null)
         onStoppedTyping()
         if (submittingSessionId) clearComposerDraft(submittingSessionId)
+        return
+      }
+
+      if (heldMessage?.reply) {
+        respondToInteraction?.(currentMessage)
+        questions?.forget()
         return
       }
 
@@ -203,6 +219,7 @@ export function useComposerSubmit({
       steer,
       pendingCount,
       isResponseMode,
+      questions,
       respondToInteraction,
       sendMessage,
       noteSendIntent,
@@ -220,19 +237,36 @@ export function useComposerSubmit({
     ]
   )
 
+  const sendReply = useCallback((text: string) => void handleSubmit({ text, mentions: [], reply: true }), [handleSubmit])
+
+  const submit = useCallback(() => {
+    if (!questions) return void handleSubmit()
+    if (!questions.isAnswered || arriving || disabled) return
+    setMentionQuery(null)
+    setScreeningHold(null)
+    onStoppedTyping()
+    const reply = questions.answer()
+    if (reply === null) return
+    releaseSoftKeyboard(textareaRef.current)
+    sendReply(reply)
+  }, [questions, handleSubmit, arriving, disabled, setScreeningHold, onStoppedTyping, sendReply])
+
   useEffect(() => {
     if (held === null || !readyToSend || disabled) return
     release()
-    void handleSubmit(held)
-  }, [held, readyToSend, disabled, release, handleSubmit])
+    if (!held.reply) return void handleSubmit(held)
+    if (questions && !fileFailed) sendReply(questions.reply())
+  }, [held, readyToSend, disabled, release, fileFailed, handleSubmit, questions, sendReply])
 
   const asked = useChatStore((state) => (state.composerPrefill?.send ? state.composerPrefill : null))
+  const filesComing = useChatStore((state) => state.filesOnTheirWay || state.filesToAttach.length > 0)
   const consumeComposerPrefill = useChatStore((state) => state.consumeComposerPrefill)
   useEffect(() => {
-    if (asked === null || arriving || consumeComposerPrefill() === null) return
-    if (disabled || isResponseMode || pendingCount > 0) return restoreUnsent(asked.text, currentConversationId, () => true)
+    if (asked === null || arriving || filesComing || consumeComposerPrefill() === null) return
+    if (disabled || isResponseMode || (asked.aboutFiles && uploadFailed)) return restoreUnsent(asked.text, currentConversationId, () => true)
+    if (pendingCount > 0) return holdForUpload({ text: asked.text, mentions: [] })
     void handleSubmit({ text: asked.text, mentions: [] })
-  }, [asked, arriving, consumeComposerPrefill, disabled, isResponseMode, pendingCount, restoreUnsent, currentConversationId, handleSubmit])
+  }, [asked, arriving, filesComing, consumeComposerPrefill, disabled, isResponseMode, uploadFailed, pendingCount, holdForUpload, restoreUnsent, currentConversationId, handleSubmit])
 
   const sendScreenedMasked = useCallback(() => {
     if (screeningHold === null) return
@@ -243,15 +277,17 @@ export function useComposerSubmit({
   const editScreened = useCallback(() => {
     if (screeningHold === null) return
     setScreeningHold(null)
-    if (screeningHold.held !== undefined && !message.trim()) setMessage(screeningHold.original)
+    if (screeningHold.held?.reply) questions?.goToWords((own) => screenChat(own).findings.length > 0)
+    else if (screeningHold.held !== undefined && !message.trim()) setMessage(screeningHold.original)
     textareaRef.current?.focus()
-  }, [screeningHold, setScreeningHold, message])
+  }, [screeningHold, setScreeningHold, message, questions, screenChat])
 
   const sendHeldNow = useCallback(() => {
     if (held === null || (disabled && !steering)) return
     release()
-    void handleSubmit(held)
-  }, [held, disabled, steering, release, handleSubmit])
+    if (!held.reply) return void handleSubmit(held)
+    if (questions) void handleSubmit({ ...held, text: questions.reply(isReady), withoutFiles: true })
+  }, [held, disabled, steering, release, handleSubmit, questions, isReady])
 
   const handleSendControlClick = useCallback(() => {
     if (performance.now() - sendControlSwappedAtRef.current < SEND_CONTROL_SWAP_GUARD_MS) return
@@ -259,15 +295,16 @@ export function useComposerSubmit({
       stopStreaming?.()
       return
     }
-    void handleSubmit()
-  }, [showStop, stopStreaming, handleSubmit])
+    submit()
+  }, [showStop, stopStreaming, submit])
 
   const handleSendControlKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.repeat && e.key === 'Enter') e.preventDefault()
   }, [])
 
   return {
-    handleSubmit,
+    handleSubmit: submit,
+    sendReply,
     sendScreenedMasked,
     editScreened,
     sendHeldNow,

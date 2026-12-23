@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { contrastProblems, faceProblems, fileSlotProblems, fontProblems } from './checks.mjs'
 import { FALLBACK_FOLDER, lookOf } from './look.mjs'
+import { languageJson } from './language-json.mjs'
 import { officeTheme } from './office-theme.mjs'
 import { printCss } from './print-css.mjs'
 import { FACE_SLOTS, shapeProblems } from './slots.mjs'
@@ -11,7 +12,9 @@ import { xlsxStyles } from './xlsx-styles.mjs'
 
 export { shapeProblems } from './slots.mjs'
 export { contrast, lift } from './color.mjs'
+export { accentText } from './look.mjs'
 export { readFont } from './font.mjs'
+export { HOUSE_LANGUAGE, LANGUAGE, LANGUAGE_AXES, findingTone, languageOf, languageProblems, logoPlace, rulesFor, toneOf, withUsage } from './language.mjs'
 
 export const SCOPES = ['platform', 'organization', 'project']
 export const MANIFEST = 'manifest.json'
@@ -23,6 +26,9 @@ export const BUILD = {
   typst: 'build/typst.typ',
   vega: 'build/vega.json',
 }
+
+/** Written only for a look that makes choices, and the picture only where its logo has one. */
+export const LANGUAGE_BUILD = { language: 'build/language.json', logo: 'build/logo.png' }
 
 export class DesignSystemRefused extends Error {
   constructor(problems) {
@@ -71,7 +77,7 @@ function check(design, readme, files, scope, fallback) {
   if (!SCOPES.includes(scope)) problems.push(`scope ${JSON.stringify(scope)} is not one of ${SCOPES.join(', ')}`)
   refuseIf(problems)
   refuseIf([
-    ...contrastProblems(design.color),
+    ...contrastProblems(design),
     ...fontProblems(design.type, files),
     ...fileSlotProblems(design, files, readme),
     ...fallbackProblems(design.type, fallback),
@@ -81,12 +87,12 @@ function check(design, readme, files, scope, fallback) {
 const asBytes = (files) => new Map([...files].map(([path, content]) => [path, typeof content === 'string' ? new TextEncoder().encode(content) : content]))
 const entry = ({ path, family, weight, style, office, licence, embed }) => ({ file: path, family, weight, style, office, licence, embed })
 
-/** Throws DesignSystemRefused listing every problem, or returns manifest.json and build/ as `files` (path to text or bytes). */
-export function compile({ design, readme, files = new Map(), scope = 'platform', fallback }) {
+/** Throws DesignSystemRefused listing every problem, or returns manifest.json and build/ as `files` (path to text or bytes). `logoPng` is the logo drawn as a picture, for the formats that take no SVG alone. */
+export function compile({ design, readme, files = new Map(), scope = 'platform', fallback, logoPng }) {
   const bytes = asBytes(files)
   const brand = fallback && { design: fallback.design, files: asBytes(fallback.files) }
   check(design, readme, bytes, scope, brand)
-  const look = lookOf(design, bytes, brand)
+  const look = lookOf(design, bytes, brand, logoPng)
   const borrowed = look.printFonts.filter((font) => font.path.startsWith(`${FALLBACK_FOLDER}/`))
   const manifest = {
     name: design.name,
@@ -103,6 +109,8 @@ export function compile({ design, readme, files = new Map(), scope = 'platform',
     [BUILD.printCss, printCss(look)],
     [BUILD.typst, typstPreamble(look)],
     [BUILD.vega, json(vegaConfig(look))],
+    ...(look.spoken ? [[LANGUAGE_BUILD.language, json(languageJson(look))]] : []),
+    ...(look.logo?.png ? [[LANGUAGE_BUILD.logo, look.logo.png]] : []),
     ...borrowed.map((font) => [font.path, font.bytes]),
   ])
   return { files: out, manifest }

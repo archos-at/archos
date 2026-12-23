@@ -9,6 +9,7 @@ import { FittedName } from '@/components/ui/fitted-name'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { AuthorshipLine } from '@/features/documents/chat-card-parts'
+import { LookOfferUnderFile } from '@/features/chat/look-offers'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { useChatStore } from '@/features/chat/store'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -57,6 +58,8 @@ export interface FileDraftCardProps {
 function askForExcel(prompt: string): void {
   useChatStore.getState().setComposerPrefill(prompt)
 }
+
+const LOOK_FORMATS: ReadonlySet<string> = new Set(['word', 'pdf', 'powerpoint', 'excel'])
 
 const FILE_ROW = 'grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end'
 
@@ -342,6 +345,10 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
           {filing.error}
         </p>
       )}
+
+      {LOOK_FORMATS.has(type.format) && !life.superseded ? (
+        <LookOfferUnderFile messageId={props.messageId} path={path} />
+      ) : null}
 
       <DraftConflictNotice filing={filing} />
       <ConfidentialReleaseNotice filing={filing} />

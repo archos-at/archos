@@ -37,7 +37,10 @@ export function pictureOf(result: CallToolResult): string | null {
   return null
 }
 
-/** Tells the assistant what the person did in the view, so its next words start from there. */
-export async function tellAssistant(app: Pick<App, 'updateModelContext'>, text: string): Promise<void> {
-  await app.updateModelContext({ content: [{ type: 'text', text }] }).catch(() => undefined)
+/** Tells the assistant what the person did in the view, so its next words start from there. Answers whether it was told. */
+export async function tellAssistant(app: Pick<App, 'updateModelContext'>, text: string): Promise<boolean> {
+  return app.updateModelContext({ content: [{ type: 'text', text }] }).then(
+    () => true,
+    () => false,
+  )
 }

@@ -1,3 +1,5 @@
+import { languageProblems } from './language.mjs'
+
 export const COLOR_SLOTS = ['paper', 'ink', 'text', 'muted', 'faint', 'line', 'lineStrong', 'band', 'accent', 'accentSoft']
 export const FACE_SLOTS = ['heading', 'body', 'mono']
 export const PRINT_SIZES = ['title', 'heading', 'subheading', 'body', 'figure', 'small', 'footer']
@@ -12,7 +14,7 @@ export const FONT_KEY = /^([1-9]00)(italic)?$/
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const TOP = ['schema', 'name', 'color', 'type', 'page', 'assets', 'templates']
-const OPTIONAL_TOP = ['slide']
+const OPTIONAL_TOP = ['slide', 'language']
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isText = (value) => typeof value === 'string' && value.trim() !== ''
@@ -129,6 +131,7 @@ export function shapeProblems(design) {
   type(problems, design.type)
   page(problems, design.page)
   if ('slide' in design) slide(problems, design.slide)
+  if ('language' in design) problems.push(...languageProblems(design.language))
   optionalPaths(problems, 'assets', design.assets, Object.fromEntries(ASSET_SLOTS.map((slot) => [slot, '.svg'])), 'assets')
   optionalPaths(problems, 'templates', design.templates, TEMPLATE_SLOTS, 'templates')
   return problems
