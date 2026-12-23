@@ -10,6 +10,7 @@ from agent.common.door_operations import LEGAL_DATABASE
 from agent.common.door_operations import WORKSPACE_CALL
 from agent.common.door_operations import as_handled
 from agent.common.door_operations import member_named
+from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.merged_routes import route_of
 from agent.common.status_keys import KEY_ACTION_CARD
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
@@ -142,7 +143,7 @@ def tool_fetches_evidence(base: str) -> bool:
     return bool(base) and _search_corpus(base) is not None
 
 
-SKILLS_ROOT = "/skills/"
+SKILLS_ROOT = AGENT_FILE_ROOTS["skills"]
 
 
 def is_skill_read(call: Any) -> bool:

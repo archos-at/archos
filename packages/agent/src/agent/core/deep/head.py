@@ -11,6 +11,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from langchain_core.messages import RemoveMessage
 
+from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.estate_paths import CONTEXT_ROOT
 from agent.common.law_gate import jurisdiction_note
 from agent.common.law_gate import turn_building_law_block
@@ -21,7 +22,7 @@ from agent.core.deep.context import ChatTurnContext
 from agent.knowledge.project_memory import turn_personal_memory
 from agent.skills.runtime import SkillRuntime
 
-SKILLS_SECTION = "/skills/"
+SKILLS_SECTION = AGENT_FILE_ROOTS["skills"]
 
 PERSONAL_MEMORY_KEY = "personal_memory"
 SKILLS_KEY = "skill_runtime"

@@ -4,11 +4,12 @@ import logging
 
 from langgraph.store.base import BaseStore
 
+from agent.common.estate_paths import AGENT_FILE_ROOTS
+from agent.common.estate_paths import LEGACY_DRAFT_ROOT
+
 logger = logging.getLogger(__name__)
 
-DRAFT_ROOT = "/drafts/"
-
-LEGACY_DRAFT_ROOT = "/entwuerfe/"
+DRAFT_ROOT = AGENT_FILE_ROOTS["drafts"]
 
 
 async def rename_legacy_draft_keys(store: BaseStore) -> int:
