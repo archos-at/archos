@@ -1,0 +1,55 @@
+---
+import { smooth, trace } from '../lib/contours';
+import { HEIGHT, HILLS, landscape, LEVELS, summit, WIDTH } from '../lib/memory-landscape';
+
+interface Props {
+  label: string;
+  places: string[];
+}
+
+const { label, places } = Astro.props;
+const ground = landscape();
+const lines = LEVELS.map((level) => trace(ground, level).map((line) => smooth(line, 2)).join(''));
+const names = places.map((place, i) => ({ place, at: summit(ground, HILLS[i]) }));
+---
+
+<figure class="land" role="img" aria-label={label} data-landscape>
+  <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice">
+    {lines.map((d, i) => <path d={d} style={`--from-top: ${LEVELS.length - 1 - i}`} class:list={[i % 5 === 0 && 'land-main']} />)}
+  </svg>
+  <canvas hidden></canvas>
+  {names.map(({ place, at: [x, y] }) => (
+    <span class:list={['land-place', 'small', Math.abs(x - WIDTH / 2) > 250 && 'is-far']} style={`--x: ${x - WIDTH / 2}; --y: ${y - HEIGHT / 2}`}>{place}</span>
+  ))}
+</figure>
+
+<style define:vars={{ width: WIDTH, height: HEIGHT }}>
+  .land { position: relative; container-type: size; height: clamp(340px, 43vw, 760px); margin: 0; overflow: clip; }
+  .land svg, .land canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .land path { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .land .land-main { stroke-width: 1.75; }
+  .land-place {
+    --unit: max(100cqw / var(--width), 100cqh / var(--height));
+    position: absolute;
+    left: calc(50% + var(--x) * var(--unit));
+    top: calc(50% + var(--y) * var(--unit));
+    padding: 0 var(--space-2);
+    background: var(--surface);
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+  }
+
+  @container (max-width: 599px) { .land-place.is-far { visibility: hidden; } }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .land path { animation: land-surface var(--duration-reveal) var(--ease-settle) calc(var(--from-top) * 36ms) backwards; }
+    .land-place { animation: land-surface var(--duration-reveal) var(--ease-settle) backwards; }
+  }
+  @keyframes land-surface { from { opacity: 0; } }
+</style>
+
+<script>
+  import { watchLandscape } from '../scripts/landscape';
+
+  document.querySelectorAll<HTMLElement>('[data-landscape]').forEach(watchLandscape);
+</script>

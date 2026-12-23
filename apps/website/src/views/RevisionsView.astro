@@ -4,14 +4,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import CTABand from '../components/CTABand.astro';
 import FAQ from '../components/FAQ.astro';
 import FeatureTiles from '../components/FeatureTiles.astro';
+import Compare from '../components/blocks/Compare.astro';
 import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import { navigation } from '../i18n/nav';
+import blocks from '../i18n/pages/blog-blocks';
 import copy from '../i18n/pages/revisions';
 import { localePath, type Locale } from '../i18n/paths';
 import { t } from '../i18n/ui';
 import { withName } from '../lib/identity';
+import revisionC from '../assets/media/example-module-plan-rev-c.svg?url';
+import revisionD from '../assets/media/example-module-plan-rev-d.svg?url';
 import { productImages, SCREENSHOT_QUALITY, SCREENSHOT_WIDTHS, SIZES } from '../lib/media';
 
 // Markup and structure only. Text comes from src/i18n/pages/revisions.ts, in both locales.
@@ -21,6 +25,7 @@ interface Props {
 
 const { locale } = Astro.props;
 const c = withName(copy[locale]);
+const { compare } = blocks[locale];
 const nav = navigation(locale);
 const ui = t(locale);
 const security = { label: ui.navSecurity, href: localePath('security', locale), key: 'security' };
@@ -42,6 +47,14 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
 
   <section class="ui-container ui-section">
     <SectionIntro layout="split" title={c.intro.title} text={c.intro.text} />
+    <Compare
+      class="revisions-compare"
+      locale={locale}
+      before={{ src: revisionC, alt: compare.beforeAlt, width: 1600, height: 1000 }}
+      after={{ src: revisionD, alt: compare.afterAlt, width: 1600, height: 1000 }}
+      beforeLabel={compare.beforeLabel}
+      afterLabel={compare.afterLabel}
+    />
     <FeatureTiles class="page-gap" items={c.items} columns={4} />
   </section>
 
@@ -54,7 +67,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
         sizes={SIZES.container}
         quality={SCREENSHOT_QUALITY}
         alt={c.requirements.imageAlt}
-        style="display: block; width: 100%; height: auto; margin-top: var(--space-16); background: var(--surface);"
+        class="revisions-check"
       />
     </div>
   </section>
@@ -71,3 +84,9 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
     <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={security} area="revisions_cta" />
   </section>
 </BaseLayout>
+
+<style>
+  :global(.ui-block.ui-block-wide.revisions-compare) { width: 100%; margin: var(--space-16) 0 0; }
+  .revisions-check { display: block; width: 100%; height: auto; aspect-ratio: 3840 / 1000; object-fit: cover; object-position: left bottom; margin-top: var(--space-12); }
+  @media (max-width: 767px) { .revisions-check { aspect-ratio: 5 / 4; } }
+</style>

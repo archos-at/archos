@@ -180,6 +180,10 @@
     "de": "Eine kurze Verbindungsunterbrechung beim Einlesen einer Datei führt nicht mehr dazu, dass Seitenvorschauen, Bilder oder Thumbnails fehlen. Bei großen Plänen und langen Dokumenten bleiben Dokumenttyp und wichtige Fakten erhalten, die {productName} daraus ausliest."
   },
   {
+    "en": "A building model in your files now shows a picture of the building itself, drawn like a white architectural model, instead of the same sketch for every model. Models you already have get theirs a moment after you first see them in the list of files.",
+    "de": "Ein Gebäudemodell in Ihren Dateien zeigt jetzt ein Bild des Gebäudes selbst, dargestellt als weißes Architekturmodell, statt bei jedem Modell dieselbe Skizze. Bei bereits vorhandenen Modellen wird das Bild kurz nachdem Sie sie zum ersten Mal in der Dateiliste sehen, angezeigt."
+  },
+  {
     "en": "A building you remove from the project brief stays removed. Before, open suggestions for it could bring it back when you saved.",
     "de": "Ein Gebäude, das Sie aus dem Projektbrief entfernen, bleibt entfernt. Zuvor konnten offene Vorschläge es beim Speichern wieder hinzufügen."
   },
@@ -2180,6 +2184,10 @@
     "de": "Eine Fassung lässt sich zur Freigabe einreichen: Die prüfende Person bekommt einen Eintrag im Posteingang und kann freigeben, Änderungen anfordern oder ablehnen, die beiden Letzteren mit Begründung. Wer eingereicht hat, kann nicht selbst freigeben."
   },
   {
+    "en": "A video on the website can be paused with the keyboard.",
+    "de": "Ein Video auf der Website lässt sich mit der Tastatur pausieren."
+  },
+  {
     "en": "A view in your own assistant now says that it is loading until its content is there, instead of starting empty.",
     "de": "Eine Ansicht in Ihrem eigenen Assistenten zeigt jetzt an, dass sie geladen wird, bis ihr Inhalt verfügbar ist, statt zunächst leer zu sein."
   },
@@ -3390,6 +3398,10 @@
   {
     "en": "Browsing your files is calmer: the overview of what Piloti has read now sits as one line above each folder and opens on a click, folder tiles show a coloured dot instead of a phrase, and file cards only mark a document while it is being read or could not be read. The list view spells out every state.",
     "de": "Das Durchsehen Ihrer Dateien ist jetzt übersichtlicher: Die Übersicht darüber, was Piloti gelesen hat, steht als einzelne Zeile über jedem Ordner und lässt sich per Klick öffnen. Ordnerkacheln zeigen statt eines Textes einen farbigen Punkt, und Dateikarten kennzeichnen ein Dokument nur, wenn es gerade gelesen wird oder nicht gelesen werden konnte. In der Listenansicht werden alle Status ausgeschrieben."
+  },
+  {
+    "en": "Building class 1 now holds two dwellings or one business unit, as the OIB definitions say. A small free-standing building with two offices, or with a dwelling and a shop, is class 2.",
+    "de": "Gebäudeklasse 1 umfasst jetzt zwei Wohneinheiten oder eine Betriebseinheit, wie in den OIB-Definitionen vorgesehen. Ein kleines freistehendes Gebäude mit zwei Büros oder einer Wohnung und einem Geschäft fällt in Gebäudeklasse 2."
   },
   {
     "en": "Building law now stays in the search when a question is about a specific file. „Erfüllt dieser Grundriss die Fluchtweganforderungen?“ used to search the floor plan and no Richtlinie.",
@@ -5848,6 +5860,10 @@
     "de": "Auf dem Plan bleibt der gedruckte Raumstempel lesbar: Die gemessene Fläche wird direkt darunter angezeigt, mit einem Häkchen, wenn sie mit dem gedruckten Wert übereinstimmt."
   },
   {
+    "en": "On the website you can now drag between two revisions of the same drawing, swipe through the product pictures and move from page to page without a hard cut.",
+    "de": "Auf der Website können Sie jetzt zwischen zwei Revisionen derselben Zeichnung hin- und herziehen, durch die Produktbilder wischen und ohne abrupte Übergänge von Seite zu Seite wechseln."
+  },
+  {
     "en": "On the website's home page, the feld72 quote is new and stands beside a photo of the whole feld72 team, credited to its photographer, and the founders row now says who the three people are. Large retina screens and phones can now be sent larger images, so screenshots and photos stay sharp there once their full-size originals are in.",
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
@@ -7680,6 +7696,10 @@
     "de": "Die Command-Palette öffnet sich sofort mit Cmd+K. Sobald ein Tooltip angezeigt wird, erscheint der nächste, sobald Sie mit dem Mauszeiger darüberfahren."
   },
   {
+    "en": "The company brain page on the website now shows what it says: drawings of lines follow a morning at the office and turn into one another as you scroll.",
+    "de": "Die Company-Brain-Seite auf der Website hält jetzt, was sie verspricht: Linienzeichnungen begleiten einen Morgen im Büro und gehen beim Scrollen ineinander über."
+  },
+  {
     "en": "The compliance check now takes requirements only from the Richtlinien and evidence only from your own documents, including the office archive. A requirement can no longer count as documented just because the Richtlinie states it.",
     "de": "Die Konformitätsprüfung nimmt Anforderungen jetzt nur aus den Richtlinien und Nachweise nur aus Ihren eigenen Unterlagen, einschließlich des Büroarchivs. Eine Anforderung gilt nicht mehr als nachgewiesen, bloß weil die Richtlinie sie nennt."
   },
@@ -8708,6 +8728,10 @@
     "de": "Der Ansichtswürfel in 3D beschriftet seine Seiten in der app-eigenen Schrift und wird unter dem Mauszeiger dunkler, wie jeder andere Button."
   },
   {
+    "en": "The website explains how an office can trust AI in the building model. A drawing shows changes running through five stages, where the wrong ones stop and a person decides last.",
+    "de": "Die Website erklärt, wie ein Büro der KI im Gebäudemodell vertrauen kann. Eine Grafik zeigt, wie Änderungen fünf Phasen durchlaufen: Fehlerhafte Änderungen werden gestoppt, und am Ende entscheidet ein Mensch."
+  },
+  {
     "en": "The website has three new pages, in German and English: what the workspace takes over for architecture and planning firms, comparing plan revisions, and searching building law. The footer lists them with the other product pages.",
     "de": "Die Website umfasst drei neue Seiten auf Deutsch und Englisch: dazu, was der Workspace für Architektur- und Planungsbüros übernimmt, zum Vergleichen von Planrevisionen und zur Suche im Bauordnungsrecht. Im Footer stehen sie neben den anderen Produktseiten."
   },
@@ -8722,6 +8746,10 @@
   {
     "en": "The website now shows what Piloti is worth to an office before anyone signs anything. Enter how many planners would use it and what they earn, and the calculation gives the value per year, the hours it hands back and how quickly a seat pays for itself.",
     "de": "Die Website zeigt jetzt, welchen Wert Piloti für ein Büro hat, bevor jemand etwas unterschreibt. Geben Sie ein, wie viele Planer:innen Piloti nutzen würden und wie viel sie verdienen. Die Berechnung zeigt den Wert pro Jahr, die zurückgewonnenen Stunden und wie schnell sich ein Seat amortisiert."
+  },
+  {
+    "en": "The website shows how the workspace works as the company brain of an architecture firm, told through one morning at the office.",
+    "de": "Die Website zeigt anhand eines Morgens im Büro, wie der Workspace als Unternehmensgehirn eines Architekturbüros funktioniert."
   },
   {
     "en": "The website shows sharp photos and screenshots in their true colours, a new film about how the workspace finds your office's knowledge, and calmer motion as you scroll. The blog is sorted into product features, practice and technology, and every article has its own cover drawing.",
@@ -9306,6 +9334,10 @@
   {
     "en": "When a search finds nothing because of a typo, ARCHOS offers the spelling that does find something, and Enter takes it.",
     "de": "Wenn eine Suche aufgrund eines Tippfehlers keine Treffer liefert, schlägt ARCHOS eine passende Schreibweise vor, die Sie mit Enter übernehmen."
+  },
+  {
+    "en": "When a search finds only the commentary on a rule, it now shows you the rule itself as well, right before the commentary. You can quote the binding text without looking it up separately.",
+    "de": "Wenn eine Suche nur den Kommentar zu einer Regel findet, wird Ihnen jetzt direkt davor auch die Regel selbst angezeigt. So können Sie den verbindlichen Wortlaut zitieren, ohne ihn separat nachschlagen zu müssen."
   },
   {
     "en": "When a search or a file list cannot reach part of your documents, {productName} now names the shelf it could not read. It used to answer as if nothing were there.",

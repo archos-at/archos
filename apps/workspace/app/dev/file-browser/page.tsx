@@ -20,7 +20,7 @@ import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-
 import { sortedFolderDestinations } from '@/features/documents/lib/folder-path-label'
 import { useFileSearch } from '@/features/documents/hooks/use-file-search'
 import { projectSearchScope } from '@/features/documents/lib/file-shelf'
-import { FILES, UPLOADING_FILES, FOLDERS, useFixtureFolderNav } from './fixtures'
+import { FILES, MODEL_FILES, UPLOADING_FILES, FOLDERS, useFixtureFolderNav } from './fixtures'
 import { RevisionsFixture } from './revisions-fixture'
 import { FolderBrief } from '@/features/documents/components/folder-brief'
 import { buildFolderBrief } from '@/features/documents/lib/folder-knowledge'
@@ -30,6 +30,7 @@ export default function FileBrowserDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') {
     notFound()
   }
+  if (variant === 'models') return <ModelsFixture />
   if (variant === 'uploading') return <JustUploadedFixture />
   if (variant === 'search-failed') return <SearchFailedFixture />
   if (variant === 'search-list') return <SearchInListViewFixture />
@@ -44,6 +45,18 @@ export default function FileBrowserDevPage(): JSX.Element {
   if (variant === 'select-list') return <SelectionFixture view="list" />
   if (variant === 'move-sheet') return <SelectionFixture view="cards" sheetOpen />
   return <FileBrowserFixtures />
+}
+
+function ModelsFixture(): JSX.Element {
+  const search = useFileSearch(projectSearchScope('proj-demo'))
+  return (
+    <main className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
+      <h1 className="text-lg font-semibold">Files browser — building models</h1>
+      <div className="overflow-hidden rounded-xl border" data-testid="file-browser-models">
+        <FileBrowserPane files={MODEL_FILES} selectedFileId={null} onSelectFile={() => {}} isLoading={false} search={search} />
+      </div>
+    </main>
+  )
 }
 
 function SelectionFixture({ view, sheetOpen = false }: { view: 'cards' | 'list'; sheetOpen?: boolean }): JSX.Element {

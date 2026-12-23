@@ -32,7 +32,7 @@ const ui = t(locale);
 ---
 
 <section class:list={['ui-gallery', className]} id={id} aria-roledescription={ui.galleryCarousel} aria-label={label} data-gallery>
-  <div class="ui-gallery-track" data-track>
+  <div class="ui-gallery-track" role="group" aria-label={label} tabindex="0" data-track>
     {
       items.map((item, i) => (
         <div
@@ -40,7 +40,6 @@ const ui = t(locale);
           role="group"
           aria-roledescription={ui.gallerySlide}
           aria-label={format(ui.galleryPosition, { index: i + 1, count: n })}
-          aria-hidden={i === 0 ? undefined : 'true'}
         >
           {item.image && (
             <div class="ui-gallery-media">
@@ -89,45 +88,43 @@ const ui = t(locale);
 </section>
 
 <script>
-  // Carousel: one card in view at a time, dots and arrows, swipe on touch (ported from the reference).
+  import { nearestCard } from '../lib/nearest-card';
+
+  // Carousel: the track scrolls and snaps by itself, so a finger, a trackpad and the arrow keys
+  // move it natively; the buttons and dots ask for a card, and the dots follow what is in view.
   function setupGallery(root: HTMLElement) {
     const track = root.querySelector<HTMLElement>('[data-track]');
     if (!track) return;
-    const cards = Array.from(track.children).filter((c): c is HTMLElement => c instanceof HTMLElement);
-    const dots = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-dot]'));
-    const n = cards.length;
-    let cur = 0;
-    let touchStart: [number, number] | null = null;
+    const cards = [...track.querySelectorAll<HTMLElement>(':scope > *')];
+    const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-dot]')];
+    const start = (card: HTMLElement) => card.offsetLeft - cards[0].offsetLeft;
+    let current = 0;
+    let asked = false;
+    let resting = 0;
 
-    const step = () => (cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 0);
+    const mark = (index: number) => {
+      current = index;
+      dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    };
+    const markNearest = () => mark(nearestCard(cards.map(start), track.scrollLeft));
+    const go = (index: number) => {
+      asked = true;
+      mark((index + cards.length) % cards.length);
+      track.scrollTo({ left: start(cards[current]) });
+    };
 
-    function show(i: number) {
-      cur = ((i % n) + n) % n;
-      track!.style.transform = `translateX(${-cur * step()}px)`;
-      cards.forEach((card, k) => {
-        if (k === cur) card.removeAttribute('aria-hidden');
-        else card.setAttribute('aria-hidden', 'true');
-      });
-      dots.forEach((dot, k) => dot.setAttribute('aria-current', String(k === cur)));
-    }
+    root.querySelector('[data-prev]')?.addEventListener('click', () => go(current - 1));
+    root.querySelector('[data-next]')?.addEventListener('click', () => go(current + 1));
+    dots.forEach((dot, index) => dot.addEventListener('click', () => go(index)));
 
-    root.querySelector('[data-prev]')?.addEventListener('click', () => show(cur - 1));
-    root.querySelector('[data-next]')?.addEventListener('click', () => show(cur + 1));
-    dots.forEach((dot, k) => dot.addEventListener('click', () => show(k)));
-
-    track.addEventListener('touchstart', (e) => {
-      touchStart = [e.touches[0].clientX, e.touches[0].clientY];
+    track.addEventListener('scroll', () => {
+      if (!asked) markNearest();
+      clearTimeout(resting);
+      resting = window.setTimeout(() => {
+        asked = false;
+        markNearest();
+      }, 120);
     }, { passive: true });
-    track.addEventListener('touchend', (e) => {
-      if (!touchStart) return;
-      const dx = e.changedTouches[0].clientX - touchStart[0];
-      const dy = e.changedTouches[0].clientY - touchStart[1];
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
-      touchStart = null;
-    });
-
-    window.addEventListener('resize', () => show(cur));
-    show(0);
   }
 
   document.querySelectorAll<HTMLElement>('[data-gallery]').forEach(setupGallery);

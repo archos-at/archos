@@ -9,6 +9,7 @@ run          bff/bim/query.compliance.integration.spec.ts
 run          bff/bim/query.confirmations.integration.spec.ts
 run          bff/bim/extraction-repository.integration.spec.ts
 run          bff/bim/filed-state.integration.spec.ts
+run          bff/bim/model-picture-store.integration.spec.ts
 run          bff/bim/model-shelf.integration.spec.ts
 run          bff/bim/model-kinds-repository.integration.spec.ts
 run          bff/cad/cad.integration.spec.ts

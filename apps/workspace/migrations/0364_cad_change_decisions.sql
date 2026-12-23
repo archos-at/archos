@@ -1,4 +1,4 @@
--- 0363: what a person decided about a change to the open model, and what can be taken back.
+-- 0364: what a person decided about a change to the open model, and what can be taken back.
 --
 -- `cad_changes` knew only previewed and applied. New columns say why a change was proposed and what
 -- it leaves out, which elements the person took out before applying, that a newer preview

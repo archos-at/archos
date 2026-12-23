@@ -1,61 +1,48 @@
 const de = {
-  title: 'KI für Architekturbüros',
+  title: 'Company Brain und KI für Architekturbüros',
   description:
-    '{name} ist der Workspace für Architekturbüros. Er durchsucht Baurecht, vergleicht Planstände und prüft Modelle. Entwerfen bleibt Ihre Sache.',
+    '{name} ist das Company Brain für Architekturbüros. Es arbeitet mit Ihren Projekten, Plänen, Modellen und Entscheidungen, dort, wo Sie gerade sind.',
   hero: {
-    title: 'KI für Architekturbüros. Dort, wo geplant wird.',
-    text: '{name} ist der Workspace für Architekturbüros. Pläne, Modelle, Unterlagen und Bürowissen liegen an einem Ort, und {name} übernimmt dort die regelgeleitete Arbeit.',
+    title: 'KI für Architekturbüros.\nMit Ihrem Bürowissen.',
+    text: '{name} ist das Company Brain Ihres Büros. Es arbeitet mit Ihren Projekten, Plänen und Entscheidungen, dort, wo Sie gerade sind.',
   },
-  today: {
-    title: 'Was {name} heute übernimmt.',
-    text: 'Baurecht durchsuchen. Planstände vergleichen. Modelle prüfen. Projektwissen finden. Jede Antwort zeigt, woher sie kommt.',
-    imageAlt:
-      '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
+  landscape: {
+    label: 'Das Gedächtnis eines Büros als Landschaft aus Höhenlinien. Pläne, Modelle, Entscheidungen, Protokolle und E-Mails sind Erhebungen darin, die ineinander übergehen.',
+    places: ['Pläne', 'Modelle', 'Entscheidungen', 'Protokolle', 'E-Mails'],
+  },
+  morning: {
+    title: 'Ein Vormittag im Büro.',
+    moments: [
+      { happens: 'Die Statik schickt einen neuen Plan.', answer: '{name} legt ihn neben den letzten und zeigt, was anders ist.', drawing: ['Neuer Stand', 'Letzter Stand', 'Anders'] },
+      { happens: 'Jemand fragt, warum die Loggia so tief ist.', answer: 'Die Bauherrschaft wollte es so. Es steht im Protokoll vom 12. März.', drawing: ['Protokoll, 12. März'] },
+      { happens: 'Sie brauchen den Anschluss an die Fassade.', answer: 'Ihr Büro hat ihn schon einmal gelöst. Hier ist das Blatt.', drawing: ['Fassadenanschluss'] },
+      { happens: 'Am Freitag wird eingereicht.', answer: 'Was nicht passt, ist im Plan markiert.', drawing: ['Passt nicht'] },
+    ],
+    close: 'Gesucht hat an diesem Vormittag niemand.',
+  },
+  growth: {
+    title: 'Mit jedem Projekt\nweiß Ihr Büro mehr.',
+    text: 'Was einmal geklärt ist, bleibt geklärt. Wer neu ins Projekt kommt, fragt {name} und ist im Bild.',
+    first: 'Erstes Projekt',
+    latest: 'Heute',
+  },
+  meaning: {
+    title: 'Was ist ein Company Brain?',
+    text: 'Ein Company Brain ist das gemeinsame Gedächtnis eines Büros, mit dem eine KI arbeiten kann. Es entsteht aus der Arbeit an den Projekten, aus Plänen, Modellen, Protokollen, E-Mails und Entscheidungen, und gehört dem ganzen Team.',
     items: [
-      {
-        title: 'Baurecht durchsuchen',
-        text: 'Bauordnung, OIB-Richtlinien und Projektunterlagen in einer Suche. Ein Klick öffnet die Stelle, aus der die Antwort stammt.',
-      },
-      {
-        title: 'Planstände vergleichen',
-        text: 'Zwei Fassungen nebeneinander, überlagert oder per Wischen. Auf Wunsch markiert {name}, was sich geändert hat.',
-      },
-      {
-        title: 'Modelle prüfen',
-        text: 'IFC-Modelle im Browser: Geschoße, Mengen, Schnitte. {name} misst Bauteile und prüft das Modell gegen Vorgaben und Baurecht.',
-      },
-      {
-        title: 'Projektwissen finden',
-        text: 'Was Ihr Büro schon gelöst hat, auffindbar nach Inhalt statt nach Dateiname, auch aus abgeschlossenen Projekten.',
-      },
+      { key: 'Büroserver', value: 'Findet, was jemand am Dateinamen erkennt.' },
+      { key: 'Wiki', value: 'Stimmt, solange es jemand pflegt.' },
+      { key: 'Chat-Assistent', value: 'Bleibt beim Gespräch mit einer Person.' },
+      { key: 'Company Brain', value: 'Wächst mit, weil das Büro darin arbeitet.' },
     ],
   },
-  roles: {
-    title: 'Wer was macht.',
-    items: [
-      { key: 'Planer:innen', value: 'Entwerfen, gewichten, entscheiden und zeichnen. Entwurf und Haltung bleiben beim Menschen.' },
-      { key: '{name}', value: 'Sucht, vergleicht und prüft. Bereitet vor, was sich nach Regeln erledigen lässt, und nennt die Quelle.' },
-      { key: 'Freigabe', value: 'Was {name} vorschlägt, ändert nichts im Projekt, bis eine Person es bestätigt.' },
-      { key: 'Entwürfe', value: '{name} erzeugt keine Entwürfe. Es übernimmt wiederkehrende Aufgaben im Planungsprozess.' },
-    ],
-  },
-  difference: {
-    title: 'Mehr als ein Chat.',
-    text: 'Allgemeine Chat-Assistenten helfen beim Formulieren. Für die Arbeit an einem Projekt braucht ein Büro mehr.',
+  trust: {
+    title: 'Ein Gedächtnis, dem Sie trauen können.',
     postLink: 'Im Blog: Sechs Fragen an jedes Werkzeug',
     items: [
-      {
-        title: 'Für das ganze Team',
-        text: 'Ein Projekt, ein Stand, für alle Beteiligten. Nicht ein Gespräch, das bei einer Person liegt.',
-      },
-      {
-        title: 'Versteht Pläne und Modelle',
-        text: '{name} liest Zeichnungen und IFC-Modelle, nicht nur Text.',
-      },
-      {
-        title: 'Belegt, nicht behauptet',
-        text: 'Jede Aussage nennt Paragraf, Seite oder Blatt. Was {name} nicht belegen kann, gibt es nicht als Tatsache aus.',
-      },
+      { title: 'Belegt, nicht behauptet', text: 'Jede Antwort nennt Protokoll, Seite oder Blatt. Was {name} nicht belegen kann, gibt es nicht als Tatsache aus.' },
+      { title: 'Nichts ohne Sie', text: 'Was {name} vorschlägt, ändert im Projekt nichts, bis eine Person es bestätigt.' },
+      { title: 'Ihr Wissen bleibt Ihres', text: 'Kein anderes Büro sieht Ihre Unterlagen, und kein KI-Modell wird damit trainiert.' },
     ],
   },
   offices: {
@@ -66,20 +53,28 @@ const de = {
   faqTitle: 'Häufige Fragen.',
   faq: [
     {
+      q: 'Müssen wir unsere Ablage umstellen?',
+      a: 'Nein. Sie laden Ordner so hoch, wie sie auf Ihrem Server liegen, samt Unterordnern. {name} findet nach dem, was in den Unterlagen steht, und braucht dafür keine neue Struktur.',
+    },
+    {
+      q: 'Was unterscheidet {name} von ChatGPT?',
+      a: 'ChatGPT ist ein allgemeiner Assistent. {name} ist der gemeinsame Workspace eines Architekturbüros. Es liest Pläne und IFC-Modelle, arbeitet mit der aktuellen Fassung jedes Dokuments und antwortet allen im Projekt aus denselben Unterlagen.',
+    },
+    {
       q: 'Erzeugt {name} Entwürfe?',
-      a: 'Nein. Entwurf, Haltung und Gestaltung bleiben bei Ihnen. {name} übernimmt die regelgeleitete Arbeit rund um die Planung: suchen, vergleichen, prüfen und vorbereiten.',
+      a: 'Nein. Entwurf, Haltung und Gestaltung bleiben bei Ihnen. {name} übernimmt die Arbeit rund um die Planung: suchen, vergleichen, prüfen und vorbereiten.',
     },
     {
       q: 'Welche Unterlagen kann {name} lesen?',
-      a: 'PDF, Word, Excel und PowerPoint sowie IFC-Modelle. Ganze Ordner und ZIP-Archive laden Sie so hoch, wie sie auf Ihrem Server liegen.',
+      a: 'PDF, Word, Excel und PowerPoint sowie IFC-Modelle, einzeln, als Ordner oder als ZIP-Archiv.',
     },
     {
       q: 'Wird mit unseren Daten ein KI-Modell trainiert?',
       a: 'Nein. Weder Fragen noch Antworten noch hochgeladene Unterlagen werden zum Training von KI-Modellen verwendet. Einzelheiten stehen auf der Seite Datensicherheit.',
     },
     {
-      q: 'Für welches Baurecht funktioniert {name}?',
-      a: 'Die Rechtstexte decken heute das österreichische Baurecht und die OIB-Richtlinien ab. Pläne, Modelle, Unterlagen und Bürowissen nutzt {name} unabhängig vom Land.',
+      q: 'In welchen Ländern funktioniert {name}?',
+      a: 'Pläne, Modelle, Unterlagen und Bürowissen nutzt {name} in jedem Land. Die Rechtstexte decken heute Österreich ab.',
     },
     {
       q: 'Wie fangen wir an?',
@@ -88,68 +83,55 @@ const de = {
   ],
   cta: {
     title: '{name} an Ihrem Projekt sehen.',
-    text: 'Wir zeigen Ihnen, was {name} in Ihrem Büro übernehmen kann, und beantworten Ihre Fragen.',
+    text: 'Bringen Sie die Frage mit, für die im Büro sonst immer dieselbe Person angerufen wird.',
   },
 };
 
 const en: typeof de = {
-  title: 'AI for architecture firms',
+  title: 'Company brain and AI for architecture firms',
   description:
-    '{name} is the workspace for architecture firms. It searches building law, compares plan revisions and checks models. Design stays with you.',
+    '{name} is the company brain for architecture firms. It works with your projects, plans, models and decisions, wherever you are working.',
   hero: {
-    title: 'AI for architecture firms. Where the planning happens.',
-    text: '{name} is the workspace for architecture firms. Plans, models, documents and office knowledge sit in one place, and {name} takes over the rule-based work there.',
+    title: 'AI for architecture firms.\nWith your knowledge.',
+    text: '{name} is the company brain of your firm. It works with your projects, plans and decisions, wherever you are working.',
   },
-  today: {
-    title: 'What {name} takes over today.',
-    text: 'Search building law. Compare plan revisions. Check models. Find project knowledge. Every answer shows where it comes from.',
-    imageAlt:
-      '{name} on the floor plan: a query from Tobias Kern, a task for Lena Hofer and a question to {name} about the escape route, which reads the plan and the fire safety concept',
+  landscape: {
+    label: 'The memory of a firm as a landscape of contour lines. Plans, models, decisions, minutes and emails are hills in it that run into each other.',
+    places: ['Plans', 'Models', 'Decisions', 'Minutes', 'Emails'],
+  },
+  morning: {
+    title: 'A morning at the office.',
+    moments: [
+      { happens: 'The structural engineer sends a new plan.', answer: '{name} lays it next to the last one and shows what is different.', drawing: ['New revision', 'Last revision', 'Different'] },
+      { happens: 'Someone asks why the loggia is so deep.', answer: 'The client wanted it that way. It is in the minutes of 12 March.', drawing: ['Minutes, 12 March'] },
+      { happens: 'You need the junction with the facade.', answer: 'Your firm has solved it before. Here is the sheet.', drawing: ['Facade junction'] },
+      { happens: 'The submission is due on Friday.', answer: 'What does not fit is marked on the plan.', drawing: ['Does not fit'] },
+    ],
+    close: 'Nobody searched for anything that morning.',
+  },
+  growth: {
+    title: 'With every project\nyour firm knows more.',
+    text: 'What has been settled once stays settled. Anyone who joins the project asks {name} and is up to date.',
+    first: 'First project',
+    latest: 'Today',
+  },
+  meaning: {
+    title: 'What is a company brain?',
+    text: 'A company brain is the shared memory of a firm that an AI can work with. It grows out of the work on projects, from plans, models, minutes, emails and decisions, and belongs to the whole team.',
     items: [
-      {
-        title: 'Search building law',
-        text: 'Building code, OIB guidelines and project documents in one search. One click opens the passage the answer comes from.',
-      },
-      {
-        title: 'Compare plan revisions',
-        text: 'Two revisions side by side, overlaid or with a swipe. On request, {name} marks what changed.',
-      },
-      {
-        title: 'Check models',
-        text: 'IFC models in the browser: storeys, quantities, sections. {name} measures elements and checks the model against requirements and building law.',
-      },
-      {
-        title: 'Find project knowledge',
-        text: 'What your office has already solved, found by content instead of file name, closed projects included.',
-      },
+      { key: 'File server', value: 'Finds what someone recognises by its file name.' },
+      { key: 'Wiki', value: 'Is right as long as someone maintains it.' },
+      { key: 'Chat assistant', value: 'Stays with the conversation of one person.' },
+      { key: 'Company brain', value: 'Grows with the firm, because the firm works in it.' },
     ],
   },
-  roles: {
-    title: 'Who does what.',
-    items: [
-      { key: 'Planners', value: 'Design, weigh, decide and sign. Design and judgement stay with people.' },
-      { key: '{name}', value: 'Searches, compares and checks. Prepares what follows rules, and names the source.' },
-      { key: 'Approval', value: 'What {name} suggests changes nothing in the project until a person confirms it.' },
-      { key: 'Designs', value: '{name} does not generate designs. It takes over recurring tasks in the planning process.' },
-    ],
-  },
-  difference: {
-    title: 'More than a chat.',
-    text: 'General chat assistants help with wording. Working on a project takes more.',
+  trust: {
+    title: 'A memory you can trust.',
     postLink: 'On the blog: six questions for any tool',
     items: [
-      {
-        title: 'For the whole team',
-        text: 'One project, one shared picture, for everyone involved. Not a conversation that sits with one person.',
-      },
-      {
-        title: 'Understands plans and models',
-        text: '{name} reads drawings and IFC models, not only text.',
-      },
-      {
-        title: 'Cited, not claimed',
-        text: 'Every statement names the section, page or sheet. What {name} cannot back up, it does not present as fact.',
-      },
+      { title: 'Cited, not claimed', text: 'Every answer names the minutes, page or sheet. What {name} cannot back up, it does not present as fact.' },
+      { title: 'Nothing without you', text: 'What {name} suggests changes nothing in the project until a person confirms it.' },
+      { title: 'Your knowledge stays yours', text: 'No other firm sees your documents, and no AI model is trained on them.' },
     ],
   },
   offices: {
@@ -160,20 +142,28 @@ const en: typeof de = {
   faqTitle: 'Frequently asked questions.',
   faq: [
     {
+      q: 'Do we have to reorganise our files?',
+      a: 'No. You upload folders as they sit on your server, subfolders included. {name} finds things by what the documents say and needs no new structure for it.',
+    },
+    {
+      q: 'How is {name} different from ChatGPT?',
+      a: 'ChatGPT is a general assistant. {name} is the shared workspace of an architecture firm. It reads plans and IFC models, works with the current revision of every document and answers everyone on the project from the same documents.',
+    },
+    {
       q: 'Does {name} generate designs?',
-      a: 'No. Design, judgement and form stay with you. {name} takes over the rule-based work around planning: searching, comparing, checking and preparing.',
+      a: 'No. Design, judgement and form stay with you. {name} takes over the work around planning: searching, comparing, checking and preparing.',
     },
     {
       q: 'Which documents can {name} read?',
-      a: 'PDF, Word, Excel and PowerPoint files, and IFC models. You upload whole folders and ZIP archives as they sit on your server.',
+      a: 'PDF, Word, Excel and PowerPoint files, and IFC models, one by one, as folders or as ZIP archives.',
     },
     {
       q: 'Is an AI model trained on our data?',
       a: 'No. Neither questions, answers nor uploaded documents are used to train AI models. The details are on the data security page.',
     },
     {
-      q: 'Which building law does {name} cover?',
-      a: 'The legal texts cover Austrian building law and the OIB guidelines today. {name} works with plans, models, documents and office knowledge in any country.',
+      q: 'In which countries does {name} work?',
+      a: '{name} works with plans, models, documents and office knowledge in any country. The legal texts cover Austria today.',
     },
     {
       q: 'How do we start?',
@@ -182,7 +172,7 @@ const en: typeof de = {
   ],
   cta: {
     title: 'See {name} on your project.',
-    text: 'We show you what {name} can take over in your firm and answer your questions.',
+    text: 'Bring the question for which everyone at the office calls the same person.',
   },
 };
 

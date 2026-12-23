@@ -1,4 +1,4 @@
--- 0366: a model that was read once stays readable while its next version is read: `reading`, `failed`, or nothing.
+-- 0367: a model that was read once stays readable while its next version is read: `reading`, `failed`, or nothing.
 --
 -- Locks: ACCESS EXCLUSIVE for the catalog update; the column is nullable, so no row is rewritten.
 ALTER TABLE "bim_models" ADD COLUMN IF NOT EXISTS "newer_version" text;

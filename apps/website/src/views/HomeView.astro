@@ -2,17 +2,22 @@
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
+import CheckFlow from '../components/CheckFlow.astro';
 import DuoCards, { type DuoItem } from '../components/DuoCards.astro';
 import FeatureTiles from '../components/FeatureTiles.astro';
 import Gallery from '../components/Gallery.astro';
 import Hero from '../components/Hero.astro';
 import LogoRow from '../components/LogoRow.astro';
+import MemoryLandscape from '../components/MemoryLandscape.astro';
 import Quote from '../components/Quote.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TeamRow from '../components/TeamRow.astro';
+import TextLink from '../components/TextLink.astro';
 import Timeline from '../components/Timeline.astro';
 import Video from '../components/Video.astro';
 import { navigation } from '../i18n/nav';
+import buildingModel from '../i18n/pages/building-model';
+import firms from '../i18n/pages/firms';
 import copy from '../i18n/pages/home';
 import { localePath, type Locale } from '../i18n/paths';
 import identity from '../lib/identity';
@@ -28,14 +33,15 @@ interface Props {
 
 const { locale } = Astro.props;
 const c = withName(copy[locale]);
+const { flow } = withName(buildingModel[locale]);
+const { landscape } = firms[locale];
 const nav = navigation(locale);
 const site = Astro.site ?? new URL(`https://${identity.domain}`);
 const product = softwareApplication(site, locale, c.meta.description, localePath('home', locale));
 
 const galleryImages = [productImages.searchDerivation, productImages.compareClearance, productImages.modelCheck];
 // The knowledge animation has German text baked into its frames and there is no English cut yet,
-// so only the German page plays it. Every product screenshot already appears on this page, and a
-// repeat reads as a fault, so the English section goes on to its next block without a visual.
+// so the English page shows the memory as the landscape of the company brain page instead.
 const showKnowledgeVideo = locale === 'de';
 // The photos show in their own colours and brightness: no filter. The text on them reaches its
 // contrast through the scrim behind the text (components.css, "Duo photo scrim").
@@ -78,23 +84,27 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
 
   <Gallery locale={locale} items={galleryItems} label={c.gallery.label} id="funktionen" />
 
-  <section class="ui-container ui-section">
-    <SectionIntro size="display" align="center" title={c.knowledge.title} text={c.knowledge.text} />
-    {
-      showKnowledgeVideo && (
-        <div style="margin-top: var(--space-16);">
-          <Video locale={locale} name="knowledge" sources={knowledgeVideo.sources} poster={knowledgeVideo.poster.src} label={c.knowledge.videoLabel} />
-        </div>
-      )
-    }
-    <div style="margin-top: var(--space-16);">
+  <section class="ui-section">
+    <div class="ui-container">
+      <SectionIntro size="display" align="center" title={c.knowledge.title} text={c.knowledge.text} />
+    </div>
+    <div class:list={['home-knowledge', showKnowledgeVideo && 'ui-container']}>
+      {showKnowledgeVideo ? (
+        <Video locale={locale} name="knowledge" sources={knowledgeVideo.sources} poster={knowledgeVideo.poster.src} label={c.knowledge.videoLabel} />
+      ) : (
+        <MemoryLandscape label={landscape.label} places={landscape.places} />
+      )}
+    </div>
+    <div class="ui-container">
       <SectionIntro
         layout="split"
         size="subheading"
         as="h3"
         title={c.knowledge.intelligence.title}
         text={c.knowledge.intelligence.text}
-      />
+      >
+        <TextLink href={localePath('firms', locale)} arrow cta="home_knowledge" ctaLabel="firms">{c.knowledge.link}</TextLink>
+      </SectionIntro>
     </div>
   </section>
 
@@ -105,6 +115,16 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
         <DuoCards locale={locale} items={duo} />
       </div>
     </div>
+  </section>
+
+  <section class="ui-section home-frontier">
+    <div class="ui-container">
+      <SectionIntro size="display" align="center" title={c.frontier.title} text={c.frontier.text} />
+    </div>
+    <CheckFlow words={flow} />
+    <p class="ui-container body">
+      <TextLink href={localePath('buildingModel', locale)} arrow cta="home_frontier" ctaLabel="building_model">{c.frontier.link}</TextLink>
+    </p>
   </section>
 
   <section class="ui-container ui-section">
@@ -164,3 +184,9 @@ const founders = c.founders.people.map((person, i) => ({ ...person, portrait: fo
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .home-knowledge { margin-block: var(--space-16); }
+  .home-frontier { display: grid; gap: var(--space-12); }
+  .home-frontier > p { margin-block: 0; text-align: center; }
+</style>

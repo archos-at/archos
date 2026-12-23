@@ -21,6 +21,7 @@ from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
 from .edition_changes import reads_changes
+from .explained_rules import with_explained_rules
 from .focus import turn_focus
 from .folder_channel import folder_lines
 from .page_furniture import page_furniture
@@ -85,6 +86,13 @@ class RankedSearch:
         if self.args.grouping:
             candidate_k = max(candidate_k, self.top_k * GROUP_OVERFETCH)
         return candidate_k
+
+    @property
+    def narrowed(self) -> bool:
+        args = self.args
+        return any(
+            (args.doc_class, args.title_contains, args.file_name, args.folder, args.document_type, args.refers_to)
+        )
 
     @property
     def query(self) -> str:
@@ -371,6 +379,8 @@ class RankedSearch:
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         ordered = list(merged.chunks)
+        if not (self.narrowed or self.args.grouping):
+            ordered = await with_explained_rules(self.engine.retriever, ordered)
         tables = await whole_tables(self.engine.retriever, ordered, self.query)
         return merged.model_copy(update={"chunks": in_reading_order(tables)}), groups_trailer
 

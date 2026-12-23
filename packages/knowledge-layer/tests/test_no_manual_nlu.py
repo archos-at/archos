@@ -8,6 +8,8 @@ from knowledge_layer.search import binding_editions_first
 from knowledge_layer.search import site_editions
 from knowledge_layer.search.edition_changes import only_change_documents
 from knowledge_layer.search.edition_changes import reads_changes
+from knowledge_layer.search.explained_rules import LEADING_HITS
+from knowledge_layer.search.explained_rules import with_explained_rules
 from knowledge_layer.search.folder_channel import folder_lines
 from knowledge_layer.search.scope import base_collection_filters
 from knowledge_layer.vector_store.folders import FolderHit
@@ -15,6 +17,8 @@ from knowledge_layer.vector_store.folders import FolderHit
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
 
 
 @pytest.fixture(autouse=True)
@@ -129,6 +133,71 @@ def test_two_passages_of_one_rule_keep_the_places_the_search_gave_them():
     set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
     ranked = _passages("rl2 5.1.1", "rl2 7.8.12", "rl2 5.1.1")
     assert binding_editions_first(ranked) == ranked
+
+
+class _StoredRules:
+    def __init__(self, *stored: str, broken: bool = False) -> None:
+        self.stored, self.broken, self.asked = stored, broken, []
+
+    async def fetch(self, collection_name, filters, limit, order_by=None):
+        if self.broken:
+            raise ConnectionError("no store")
+        edition, clauses = filters["$and"][0]["knowledge_edition_id"]["$eq"], filters["$and"][1]["clause_id"]["$in"]
+        self.asked.append((collection_name, edition, clauses))
+        wanted = [
+            name for name in self.stored if f"edition:{name.split()[0]}" == edition and name.split()[1] in clauses
+        ]
+        return _hits(*wanted)[: limit or None]
+
+
+def _hits(*named: str) -> list[Chunk]:
+    return [
+        Chunk(
+            chunk_id=f"{name} {place}",
+            content=name,
+            score=1 - place / 100,
+            file_name=f"{name.split()[0]}.pdf",
+            display_citation=name,
+            content_type=ContentType.TEXT,
+            metadata={
+                "knowledge_edition_id": f"edition:{name.split()[0]}",
+                "clause_id": name.split()[1],
+                "collection": "law",
+            },
+        )
+        for place, name in enumerate(named)
+    ]
+
+
+async def test_a_commentary_found_without_its_rule_brings_the_rule_with_it():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    store = _StoredRules("rl2 5.1.1", "rl2 5.1.1", "rl2 9.9", "rl2-3 4.1.5")
+    found = _hits("rl2-notes 5.1.1", "rl2 7.8.12", "rl2-notes 7.8.12", "rl2-3-notes 4.1.5")
+    shown = await with_explained_rules(store, found)
+    assert [hit.content for hit in shown] == [
+        "rl2 5.1.1",
+        "rl2-notes 5.1.1",
+        "rl2 7.8.12",
+        "rl2-notes 7.8.12",
+        "rl2-3-notes 4.1.5",
+    ]
+    assert shown[0].score == found[0].score
+    assert store.asked == [("law", "edition:rl2", ["5.1.1"])], "one read, and none for a guideline of open scope"
+
+
+async def test_only_the_leading_commentary_brings_its_rule():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    store = _StoredRules("rl2 5.1.1")
+    found = _hits(*(f"rl2 {number}" for number in range(LEADING_HITS)), "rl2-notes 5.1.1")
+    assert await with_explained_rules(store, found) == found
+    assert store.asked == []
+
+
+async def test_a_store_that_does_not_answer_leaves_the_hits_as_they_were():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
+    found = _hits("rl2-notes 5.1.1", "rl2 7.8.12")
+    assert await with_explained_rules(_StoredRules(broken=True), found) == found
+    assert await with_explained_rules(object(), found) == found
 
 
 def test_folder_hints_are_not_filtered_by_query_words():

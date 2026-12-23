@@ -5,6 +5,7 @@ const de = {
   hero: {
     title: 'Ihre Daten bleiben Ihre.',
     text: 'Pläne, Verträge und Bürowissen sind vertraulich. {name} ist so gebaut, dass Ihr Büro jederzeit die Kontrolle behält.',
+    drawing: 'Das Wissen eines Büros als geschlossene Insel aus Höhenlinien. Die Linien von außen ziehen daran vorbei.',
   },
   intro: {
     title: 'So schützen wir Ihre Daten.',
@@ -75,6 +76,7 @@ const en: typeof de = {
   hero: {
     title: 'Your data stays yours.',
     text: 'Plans, contracts and office knowledge are confidential. {name} is built so that your office keeps control at all times.',
+    drawing: 'The knowledge of an office as a closed island of contour lines. The lines from outside pass around it.',
   },
   intro: {
     title: 'How we protect your data.',
