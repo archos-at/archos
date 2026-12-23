@@ -111,6 +111,27 @@ export const ANSWER_TO_CHOICE = Array.from(
   (_, index) => `${index + 1}. Vorschlag für die Fassade: ein ruhiger, warmer Ton im Erdgeschoss und helle Laibungen.`
 ).join('\n')
 
+const CHANGE_ASKED = 'Gib den Außenwänden im 2. OG den neuen Aufbau.'
+const READ_FOR_CHANGE = [step('s1', { verb: 'workspace', status: 'ok', target: 'cad-read', query: 'Wall', counts: { items: 15 } })]
+const PROPOSED = 'Das würde ich ändern: Die Außenwände im 2. OG bekommen den neuen Aufbau, die Innenkante bleibt, wo sie ist.'
+
+const proposed = (content: string, isStreaming: boolean): ChatMessage[] => [
+  ask(CHANGE_ASKED, READ_FOR_CHANGE),
+  answer({
+    content,
+    isStreaming,
+    cards: [
+      {
+        type: 'operation_proposal',
+        proposal_id: proposalIdOf(CHAT_CHANGE.change),
+        title: CHAT_CHANGE.change.title,
+        operation: 'cad-change-apply',
+        input: { params: { id: PROJECT_ID, changeId: CHAT_CHANGE.change.id } },
+      },
+    ],
+  }),
+]
+
 export const CAD_TURNS: Record<string, ChatMessage[]> = {
   shown: [
     ask('Welche Außenwände im 2. OG haben keine Brandschutzangabe?', SHOWN_STEPS),
@@ -147,20 +168,11 @@ export const CAD_TURNS: Record<string, ChatMessage[]> = {
       },
     }),
   ],
-  change: [
-    ask('Gib den Außenwänden im 2. OG den neuen Aufbau.'),
-    answer({
-      content: 'Das würde ich ändern. Am Modell geschieht nichts, bis Sie zustimmen.',
-      cards: [
-        {
-          type: 'operation_proposal',
-          proposal_id: proposalIdOf(CHAT_CHANGE.change),
-          title: CHAT_CHANGE.change.title,
-          operation: 'cad-change-apply',
-          input: { params: { id: PROJECT_ID, changeId: CHAT_CHANGE.change.id } },
-        },
-      ],
-    }),
+  change: proposed(`${PROPOSED} Am Modell geschieht nichts, bis Sie zustimmen.`, false),
+  proposing: proposed(PROPOSED, true),
+  rehearsing: [
+    ask(CHANGE_ASKED, [...READ_FOR_CHANGE, { ...step('s2', { verb: 'workspace', status: 'running', target: 'cad-change-preview' }), isComplete: false }]),
+    answer({ isStreaming: true }),
   ],
   streaming: [
     ask('Prüfe das geöffnete Modell gegen die Bauvorschriften.'),

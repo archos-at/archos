@@ -21,6 +21,7 @@ import { remarkCitationMarkers } from '@/features/layout/lib/citation-markers'
 import { remarkFileReferences } from '@/features/layout/lib/file-reference-markers'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
 import { looksAtNothing } from '@/shared/cards/look'
+import { leadsAnswer } from '@/shared/cards/leading-cards'
 import { PagePlaceDialog } from '@/features/knowledge/page-clip'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import {
@@ -57,6 +58,7 @@ import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
+import { LeadingCards, StandaloneCards } from './standalone-cards'
 import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
@@ -267,7 +269,10 @@ export function useAgentResponseController({
     [citationNumbers, anchorPrefix]
   )
   const fallbackCardIndices = useMemo(
-    () => unplacedCardIndices(body, cardCount).filter((index) => !looksAtNothing(cards?.[index])),
+    () =>
+      unplacedCardIndices(body, cardCount).filter(
+        (index) => !looksAtNothing(cards?.[index]) && !leadsAnswer(cards?.[index])
+      ),
     [body, cardCount, cards]
   )
   const unplacedIsFinal =
@@ -297,7 +302,7 @@ export function useAgentResponseController({
       }
       const card = cards?.[index]
       const arrivalKey = `${arrivalPrefix}:${index}`
-      if (looksAtNothing(card)) return null
+      if (looksAtNothing(card) || leadsAnswer(card)) return null
       if (!card) return <CardSlot arrivalKey={arrivalKey} refused={index < (cards?.length ?? 0)} />
       return (
         <CardSlot arrivalKey={arrivalKey}>
@@ -514,6 +519,9 @@ export function useAgentResponseController({
     </AnimatePresence>
   )
 
+  const standalone = { cards, arrivalPrefix, arriving: mountedLive, projectId, messageId: cardMessageId, decisionsMustPersist: readOnly }
+  const leadingCards = <LeadingCards {...standalone} />
+
   const lateBlocks = (
     <AnimatePresence initial={false}>
       {!stripAbove && stripKeys.length > 0 && (
@@ -528,23 +536,9 @@ export function useAgentResponseController({
           ))}
         </HeightArrival>
       )}
-      {cards && unplacedShown.length > 0 && (
+      {unplacedShown.length > 0 && (
         <HeightArrival key="unplaced-cards" className="mt-1 [&>:last-child]:mb-0">
-          {unplacedShown.map((index) => {
-            const card = cards[index]
-            if (!card) return null
-            return (
-              <CardSlot key={index} arrivalKey={`${arrivalPrefix}:${index}`} arriving={mountedLive}>
-                <AnswerCardItem
-                  card={card}
-                  index={index}
-                  projectId={projectId}
-                  messageId={cardMessageId}
-                  decisionsMustPersist={readOnly}
-                />
-              </CardSlot>
-            )
-          })}
+          <StandaloneCards indices={unplacedShown} {...standalone} />
         </HeightArrival>
       )}
     </AnimatePresence>
@@ -655,6 +649,7 @@ export function useAgentResponseController({
     frameRef,
     footerReserved,
     masthead,
+    leadingCards,
     lateBlocks,
     dimmed,
     stoppedMarker,

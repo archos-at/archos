@@ -24,6 +24,11 @@ afterEach(() => spy?.mockRestore())
 const columnsOf = (container: HTMLElement) =>
   [...container.querySelectorAll('table > colgroup > col')].map((col) => (col as HTMLElement).style.width)
 
+const styledWith = (custom: Record<string, string>) =>
+  vi
+    .spyOn(window, 'getComputedStyle')
+    .mockImplementation(() => ({ display: 'table', getPropertyValue: (name: string) => custom[name] ?? '' }) as unknown as CSSStyleDeclaration)
+
 describe('a table that streams in', () => {
   it('holds the columns its header and first row laid out, so later rows cannot reflow them', () => {
     const { container, rerender } = render(<MarkdownRenderer content={[...HEAD, FIRST].join('\n')} isStreaming />)
@@ -60,16 +65,29 @@ describe('a table that streams in', () => {
     expect(opened.container.querySelector('table')!.dataset.stack).toBe('always')
   })
 
-  it('on a phone waits for the first row before it holds the columns, as the header alone says little about them', () => {
-    const style = vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      () => ({ display: 'table', getPropertyValue: (name: string) => (name === '--hold-columns-from' ? 'first-row' : '') }) as unknown as CSSStyleDeclaration
-    )
+  it('on a phone never holds the columns, since a width taken from the first rows breaks a longer word below them', () => {
+    const style = styledWith({ '--column-widths': 'by-content' })
     const { container, rerender } = render(<MarkdownRenderer content={[...HEAD, FIRST].join('\n')} isStreaming />)
+    rerender(<MarkdownRenderer content={[...HEAD, FIRST, LONG].join('\n')} isStreaming />)
     expect(columnsOf(container)).toEqual([])
-
-    rerender(<MarkdownRenderer content={[...HEAD, FIRST, '| B |'].join('\n')} isStreaming />)
-    expect(columnsOf(container)).toHaveLength(3)
+    rerender(<MarkdownRenderer content={[...HEAD, FIRST, LONG].join('\n')} />)
+    expect(columnsOf(container)).toEqual([])
     style.mockRestore()
+  })
+
+  it('becomes a list where the stylesheet asks for one and its columns need more room than there is', () => {
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(256)
+    const stackOf = (wanted: Record<string, string>) => {
+      const style = styledWith({ '--column-widths': 'by-content', ...wanted })
+      const { container } = render(<MarkdownRenderer content={[...HEAD, FIRST].join('\n')} />)
+      style.mockRestore()
+      return container.querySelector('table')!.dataset.stack
+    }
+    expect(stackOf({ '--when-cut': 'list' })).toBe('phone')
+    expect(stackOf({})).toBeUndefined()
+    room.mockReturnValue(600)
+    expect(stackOf({ '--when-cut': 'list' })).toBeUndefined()
+    room.mockRestore()
   })
 
   it('turns into a phone list as soon as its first row brings the sentences, and never at every width', () => {

@@ -76,5 +76,20 @@ describe('a proposal in a running answer', () => {
 
     expect(screen.getByTestId('prose').textContent!.length).toBeLessThan(sentence.length)
     expect(screen.getByTestId('card')).toBe(card)
+    expect(card.compareDocumentPosition(screen.getByTestId('prose')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('keeps its place before the text once the answer is done, for every proposal the call stored', () => {
+    const { rerender } = render(<AgentResponse content="Vorbereitet." cards={[proposal('folder-rename')]} isStreaming messageId="m-1" />)
+    const isFirst = () =>
+      Boolean(screen.getByTestId('card').compareDocumentPosition(screen.getByTestId('prose')) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(isFirst()).toBe(true)
+    rerender(<AgentResponse content="Vorbereitet." cards={[proposal('folder-rename')]} messageId="m-1" />)
+    expect(isFirst()).toBe(true)
+  })
+
+  test('is drawn once, before the text, even where the answer names its place', () => {
+    render(<AgentResponse content={'Vorbereitet.\n\n[[card:1]]\n\nBitte prüfen.'} cards={[change]} messageId="m-1" />)
+    expect(screen.getAllByTestId('card')).toHaveLength(1)
   })
 })

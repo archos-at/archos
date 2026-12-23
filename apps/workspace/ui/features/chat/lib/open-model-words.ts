@@ -2,11 +2,13 @@ import type { Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { ChatMessage } from '../types'
 import type { StoredAction } from '@/lib/conversations/message-provenance'
+import { operationWording } from './workspace-operations'
 
 const READ = 'cad-read'
 const SHOW = 'cad-show'
 const SELECTION = 'selected'
 const CLEARED = 'clear'
+const COMMANDS = 'commands'
 
 const KNOWN_TYPES = new Set(Object.keys(chatCopy.messages.en.thinking.work.openModel.types))
 
@@ -19,8 +21,20 @@ export const asItTurnedOut = (action: StoredAction): StoredAction =>
     ? { ...action, status: 'empty' }
     : action
 
+const WEIGHED = new Set(Object.keys(chatCopy.messages.en.thinking.work.openModel.weighing))
+
+export function openModelWeighing(t: Translator, action: StoredAction): string | null {
+  if (!isOpenModelCall(action) || asItTurnedOut(action).status !== 'ok') return null
+  if (action.target === READ) {
+    const named = openModelWords(t, action, 'weighing')
+    if (named) return named
+  }
+  const phrase = operationWording(action)?.phrase
+  return phrase && WEIGHED.has(phrase) ? t(`thinking.work.openModel.weighing.${phrase}`) : null
+}
+
 /** What a step in the open model reads or paints, where the call named it. */
-export function openModelWords(t: Translator, action: StoredAction, form: 'doing' | 'done'): string | null {
+export function openModelWords(t: Translator, action: StoredAction, form: 'doing' | 'done' | 'weighing'): string | null {
   if (!isOpenModelCall(action)) return null
   const words = (key: string, values?: Record<string, string>) => t(`thinking.work.openModel.${key}.${form}`, values)
   if (action.target === SHOW) {
@@ -30,6 +44,7 @@ export function openModelWords(t: Translator, action: StoredAction, form: 'doing
   if (action.target !== READ) return null
   if (action.title) return words('looksUp', { property: action.title })
   if (action.query === SELECTION) return words('readsSelection')
+  if (action.query === COMMANDS) return words('findsCommand')
   const types = action.query?.split(', ') ?? []
   if (types.length === 0 || !types.every((type) => KNOWN_TYPES.has(type))) return null
   return words('reads', { what: types.map((type) => t(`thinking.work.openModel.types.${type}`)).join(', ') })

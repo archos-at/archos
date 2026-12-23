@@ -53,6 +53,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                 data-testid={controller.failed ? 'answer-failed' : undefined}
                 lang="de"
               >
+                {controller.leadingCards}
                 {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                 {controller.masthead}
                 {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
@@ -203,6 +204,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                     controller.dimmed
                   )}
                 >
+                  {controller.leadingCards}
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
                   {!props.readOnly && <AnswerInModel answerId={controller.messageId} />}

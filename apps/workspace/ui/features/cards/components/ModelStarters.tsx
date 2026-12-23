@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { DOORWAY_PATH, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
+import { useLastChat } from '@/features/chat/hooks/use-last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
 import { useLocale, useTranslations } from '@/i18n'
@@ -50,6 +51,7 @@ const FILED_ICONS = { overview: Layers, rooms: SquareDashed } as const
 export function ModelStart({ projectId, filed, children }: { projectId?: string; filed?: FiledModel | null; children?: ReactNode }): JSX.Element {
   const open = useOpenModel()
   const model = open?.model ?? null
+  const isAwaited = !model && open?.inside === true && open.stillLooking
   return (
     <div className="flex flex-col gap-4">
       {model?.highlighted && model.linkedProjectId && <ColoursInProgram projectId={model.linkedProjectId} projectKey={model.projectKey} />}
@@ -58,9 +60,14 @@ export function ModelStart({ projectId, filed, children }: { projectId?: string;
           <FiledModelStarters projectId={projectId} model={filed} />
         </div>
       )}
-      {model ? <ModelStarters model={model} /> : children}
-      {model?.linkedProjectId && <OpenModelMarks projectId={model.linkedProjectId} />}
-      {model && <Elsewhere />}
+      {!model && !isAwaited && children}
+      {(model || isAwaited) && (
+        <div className={cn('flex flex-col gap-4', isAwaited && 'invisible')} data-testid="model-start-place">
+          <ModelStarters model={model} />
+          {model?.linkedProjectId && <OpenModelMarks projectId={model.linkedProjectId} />}
+          <Elsewhere />
+        </div>
+      )}
     </div>
   )
 }
@@ -126,18 +133,18 @@ export function FiledModelStarters({ projectId, model }: { projectId: string; mo
   )
 }
 
-/** First questions about the open model and what is selected in it; one press asks. */
+/** First questions about the open model and what is selected in it; one press asks. Null while the model is looked for. */
 export function ModelStarters({
   model,
 }: {
-  model: Pick<CadModelView, 'projectName' | 'selection'>
+  model: Pick<CadModelView, 'projectName' | 'selection'> | null
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const inside = useOpenModel()?.inside ?? false
-  const { selection } = model
+  const selection = model?.selection ?? null
   const count = selection?.count ?? 0
-  const name = model.projectName || t('connect.untitled')
+  const name = model?.projectName || t('connect.untitled')
   return (
     <div
       role="group"
@@ -147,7 +154,7 @@ export function ModelStarters({
     >
       <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">
         {!inside && <span className="block text-xs">{t('starters.openInProgram')}</span>}
-        <span className="text-foreground font-medium">{name}</span>
+        {model ? <span className="text-foreground font-medium">{name}</span> : <span className="visible">{t('station.states.loading')}</span>}
         {count > 0 && (
           <span className="block">
             {t('starters.selected', { elements: words.count(selectedType(selection), count) })}
@@ -169,20 +176,14 @@ function Elsewhere(): JSX.Element {
   const t = useTranslations(cadCopy)
   const open = useOpenModel()
   const projectId = open?.projectId ?? null
-  const last = useChatStore((state) => {
-    const [latest] = state.conversations
-      .filter((one) => one.userId === state.currentUserId && (one.projectId ?? null) === projectId && !one.jobId)
-      .filter((one) => one.id !== state.currentConversation?.id && (one.messages.length > 0 || new Date(one.updatedAt) > new Date(one.createdAt)))
-      .sort((a, b) => new Date(b.updatedAt ?? 0).getTime() - new Date(a.updatedAt ?? 0).getTime())
-    return latest
-  })
+  const last = useLastChat(projectId)
   return (
     <div className="flex flex-wrap justify-center gap-x-1 gap-y-1">
       {last && projectId && (
-        <Button asChild variant="ghost" size="sm" className="max-w-full" data-attr="cad-last-chat">
-          <Link href={`/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(last.id)}`}>
+        <Button asChild variant="ghost" size="sm" className={cn('max-w-full', !last.isConfirmed && 'invisible')} data-attr="cad-last-chat">
+          <Link href={`/app/projects/${encodeURIComponent(projectId)}/chat?session=${encodeURIComponent(last.chat.id)}`}>
             <MessageSquare aria-hidden />
-            <span className="truncate">{t('starters.lastChat', { title: last.title ?? '' })}</span>
+            <span className="truncate">{t('starters.lastChat', { title: last.chat.title })}</span>
           </Link>
         </Button>
       )}

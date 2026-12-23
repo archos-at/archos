@@ -14,6 +14,8 @@ from agent.tools.workspace.open_model_rows import row_words
         ("cad-read", {"view": "elements", "types": ["Wall", "Door"]}, {"query": "Wall, Door"}),
         ("cad-read", {"body": {"view": "elements", "selected": True}}, {"query": "selected"}),
         ("cad-read", {"view": "properties", "search": "Brandschutz"}, {"title": "Brandschutz"}),
+        ("cad-read", {"view": "commands", "search": "Zone"}, {"query": "commands"}),
+        ("cad-read", {"view": "command", "name": "SetZones"}, {"query": "commands"}),
         ("cad-read", {"view": "overview"}, {}),
         ("cad-show", {"act": "show", "mode": "clear"}, {"query": "clear"}),
         ("cad-show", {"act": "show", "groups": []}, {}),

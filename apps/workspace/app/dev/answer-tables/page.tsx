@@ -38,6 +38,17 @@ const TABLES: { id: string; title: string; source: string }[] = [
 | **Summe** | **70,65 m²** | | **7,50 m²** |`,
   },
   {
+    id: 'storeys',
+    title: 'Geschoße, Räume und zwei Maße',
+    source: `| Geschoß | Raum | Breite | Länge |
+|---|---|---:|---:|
+| Tiefgarage | U01.06 Gang | **1,30 m** | 4,37 m |
+| Erdgeschoß | E00.15 Vorraum | 1,36 m | 5,53 m |
+| 1. Obergeschoß | E01.13 Vorraum | 1,63 m | 5,99 m |
+| 2. Obergeschoß | E02.09 Gang | 1,55 m | 17,32 m |
+| Dachgeschoß | E03.11 Gang | 1,55 m | 3,00 m |`,
+  },
+  {
     id: 'mixed',
     title: 'Vier Spalten mit Text',
     source: `| Anforderung | Wert im Projekt | Grenzwert | Fundstelle |
