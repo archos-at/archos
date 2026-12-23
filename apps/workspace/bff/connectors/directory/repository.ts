@@ -1,5 +1,6 @@
 import 'server-only'
-import { and, asc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { refusesTheValues } from '@/lib/db/errors'
 import {
@@ -39,23 +40,27 @@ const shown = {
   iconVersion: icons.version,
 }
 
-/** One entry a domain: a rank belongs to one domain alone, so it stands for it. */
-export async function selectBestKnown({ offset, limit }: Page): Promise<FoundEntry[]> {
+function selectFirstOfEach(place: PgColumn, listed: SQL, { offset, limit }: Page): Promise<FoundEntry[]> {
   const firstOfEach = getDb()
-    .selectDistinctOn([entries.popularity], { id: entries.id, popularity: entries.popularity })
+    .selectDistinctOn([place], { id: entries.id, place: sql`${place}`.as('place') })
     .from(entries)
-    .where(sql`${entries.popularity} is not null`)
-    .orderBy(asc(entries.popularity), asc(entries.orderInDomain))
+    .where(listed)
+    .orderBy(asc(place), asc(entries.orderInDomain))
     .offset(offset)
     .limit(limit)
-    .as('best_known')
+    .as('first_of_each')
   return getDb()
     .select(shown)
     .from(firstOfEach)
     .innerJoin(entries, eq(entries.id, firstOfEach.id))
     .leftJoin(icons, itsPicture)
-    .orderBy(asc(firstOfEach.popularity))
+    .orderBy(asc(firstOfEach.place))
 }
+
+/** One entry a domain: a rank belongs to one domain alone, so it stands for it. */
+export const selectBestKnown = (page: Page): Promise<FoundEntry[]> => selectFirstOfEach(entries.popularity, isNotNull(entries.popularity), page)
+
+export const selectByDomain = (page: Page): Promise<FoundEntry[]> => selectFirstOfEach(entries.domain, eq(entries.publisherProven, true), page)
 
 export interface Wanted {
   readonly label: string
