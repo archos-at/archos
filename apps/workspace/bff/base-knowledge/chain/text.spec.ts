@@ -160,7 +160,7 @@ describe('the chain text', () => {
     const at = (inputs: BuildingInputs['inputs']) =>
       renderChainText(scoped, resolveChain(scoped, 'AT-9', '2026-11-10', { buildings: [{ buildingId: 'bldg1', inputs }] }), 'AT-9')
     expect(at({})).toContain(
-      "(§ 1 WBTV 2023) since 2024-02-23; applies only if the building's escape_level_m put it in scope, which the project does not state yet; route address „Wiener Bautechnikverordnung, § 1 WBTV 2023“",
+      "(§ 1 WBTV 2023) since 2024-02-23; applies only if the building's escape_level_m put it in scope, which nobody has confirmed for the project yet; route address „Wiener Bautechnikverordnung, § 1 WBTV 2023“",
     )
     expect(at({ escape_level_m: 30 })).toContain("(§ 1 WBTV 2023) since 2024-02-23; applies to this project by its building's escape_level_m")
     expect(at({ escape_level_m: 9 })).not.toContain('Ausgabe Mai 2023')

@@ -309,10 +309,14 @@ function unroutedUses(graph: KnowledgeGraph, work: GraphWork, context: UnroutedC
 export const roleRank = (role: EditionRole) => ROLE_ORDER.indexOf(role)
 
 function narrowed(graph: KnowledgeGraph, uses: readonly EditionUse[], scope: BuildingScope): EditionUse[] {
+  const applicabilityOfEdition = (editionId: string | null) => {
+    const table = editionId ? graph.editions.get(editionId)?.appliesWhen : null
+    return table ? applicabilityOf(table, scope) : null
+  }
   return uses.flatMap((use) => {
-    const table = use.editionId ? graph.editions.get(use.editionId)?.appliesWhen : null
-    if (!table) return [use]
-    const applicability = applicabilityOf(table, scope)
+    const applicability =
+      applicabilityOfEdition(use.editionId) ?? (use.role === 'interpretation' ? applicabilityOfEdition(use.relatedEditionId) : null)
+    if (!applicability) return [use]
     return applicability.verdict === 'not_applicable' ? [] : [{ ...use, applicability }]
   })
 }

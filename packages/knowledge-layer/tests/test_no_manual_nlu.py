@@ -158,6 +158,15 @@ def test_the_rule_the_leading_passage_builds_on_stands_before_it():
     assert _led(longer, ("rl2 5.1.1", 0.95, "40 m.")) == ["rl2 5.1.5", "rl2 5.1.1"], "another number"
 
 
+def test_a_commentary_the_leading_passage_cites_is_no_rule_to_put_before_it():
+    leader = ("rl2-notes 7.1.7", 0.98, "As explained on 5.1.4.")
+    assert _led(leader, ("rl2 7.1.2", 0.97, ""), ("rl2-notes 5.1.4", 0.96, "")) == [
+        "rl2-notes 7.1.7",
+        "rl2 7.1.2",
+        "rl2-notes 5.1.4",
+    ]
+
+
 def test_a_guideline_of_open_scope_is_still_searched_for():
     set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
     assert searched_editions() == ["edition:rl2", "edition:rl2-3", "edition:rl2-3-notes", "edition:rl2-notes"]
@@ -232,10 +241,19 @@ async def test_a_commentary_found_without_its_rule_brings_the_rule_with_it():
         "rl2-notes 5.1.1",
         "rl2 7.8.12",
         "rl2-notes 7.8.12",
+        "rl2-3 4.1.5",
         "rl2-3-notes 4.1.5",
     ]
     assert shown[0].score == found[0].score
-    assert store.asked == [("law", "edition:rl2", ["5.1.1"])], "one read, and none for a guideline of open scope"
+    assert store.asked == [("law", "edition:rl2", ["5.1.1"]), ("law", "edition:rl2-3", ["4.1.5"])]
+
+
+async def test_a_commentary_on_a_guideline_that_does_not_apply_here_brings_no_rule():
+    uses = tuple(use for use in _open_scope_uses() if use.edition_id != "edition:rl2-3")
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses))
+    store, found = _StoredRules("rl2-3 4.1.5"), _hits("rl2-3-notes 4.1.5")
+    assert await with_explained_rules(store, found) == found
+    assert store.asked == []
 
 
 async def test_only_the_leading_commentary_brings_its_rule():

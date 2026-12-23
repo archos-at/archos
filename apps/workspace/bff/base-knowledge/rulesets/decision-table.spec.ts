@@ -181,6 +181,13 @@ describe('a small table by hand', () => {
     expect(failingExamples(wrong)).toHaveLength(1)
   })
 
+  it('takes an example no row settles, with nothing left to ask', () => {
+    const open = { ...decision, otherwise: { undetermined: true as const } }
+    const settledByNoRow = { facts: { storeys: 5, detached: false }, expect: { undeterminedBy: [] } }
+    expect(failingExamples({ ...open, examples: [settledByNoRow] })).toEqual([])
+    expect(failingExamples({ ...open, examples: [{ facts: { storeys: 5 }, expect: { undeterminedBy: [] } }] })).toHaveLength(1)
+  })
+
   it('compares an example by value, whatever the order of its keys', () => {
     const bodies = decisionTableSchema.parse({
       inputs: [{ key: 'storeys', type: 'number' }],

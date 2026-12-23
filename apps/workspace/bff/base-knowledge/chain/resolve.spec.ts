@@ -324,6 +324,28 @@ describe('law and routes', () => {
     expect(bindingAt('2026-07-15', 23)).toEqual([])
     expect(bindingAt('2026-07-15', 26)).toMatchObject([{ editionId: 'edition:oib-rl-6-2025', applicability: { verdict: 'applies' } }])
   })
+
+  it('gives a commentary the scope of the edition it explains: gone with it, open with it', () => {
+    const towers = {
+      inputs: [{ key: 'escape_level_m', type: 'number' }],
+      output: { type: 'boolean' },
+      rows: [{ id: 'above', when: { '>': [{ var: 'escape_level_m' }, 22] }, then: true }],
+      otherwise: { then: false },
+    }
+    const explained = graphFromProposals(
+      parse([
+        ...AUSTRIA.map((record) => ('key' in record && record.key === 'oib-rl-2-2023' ? { ...record, appliesWhen: towers } : record)),
+        work('rl2-notes', 'commentary'),
+        edition('rl2-notes-2023', 'rl2-notes', '2023-05-25'),
+        { type: 'relation', key: 'notes-on-rl2', relationType: 'interprets', from: { type: 'work', key: 'rl2-notes' }, to: { type: 'work', key: 'oib-rl-2' } },
+      ]),
+    )
+    const notesFor = (inputs: Record<string, number>) =>
+      usesOf(resolveChain(explained, 'AT-9', '2026-11-10', { buildings: [{ buildingId: 'bldg1', inputs }] }), 'work:rl2-notes')
+    expect(notesFor({ escape_level_m: 9 })).toEqual([])
+    expect(notesFor({})).toMatchObject([{ role: 'interpretation', applicability: { verdict: 'check', open: ['escape_level_m'] } }])
+    expect(notesFor({ escape_level_m: 30 })).toMatchObject([{ role: 'interpretation', applicability: { verdict: 'applies' } }])
+  })
 })
 
 describe('deviations, precedence and packs', () => {

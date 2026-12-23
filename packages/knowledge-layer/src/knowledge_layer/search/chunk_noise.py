@@ -168,6 +168,10 @@ def hollow_last(chunks, furniture: Furniture | None = None) -> list:
     ]
 
 
+def readable_first(chunks, furniture: Furniture | None = None) -> list:
+    return hollow_last(drawings_after_text(chunks), furniture)
+
+
 def noise_notice(dropped: int) -> str:
     if dropped <= 0:
         return ""

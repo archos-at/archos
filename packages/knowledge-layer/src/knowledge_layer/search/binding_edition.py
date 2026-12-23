@@ -47,11 +47,11 @@ def searched_editions() -> list[str]:
 
 
 def explained_editions() -> dict[str, str]:
-    settled = frozenset(site_editions())
+    searched = frozenset(searched_editions())
     return {
         use.edition_id: use.related_edition_id
-        for use in _site_uses()
-        if use.role == "interpretation" and use.related_edition_id in settled
+        for use in _uses_with_a_site_role()
+        if use.role == "interpretation" and use.related_edition_id in searched
     }
 
 
@@ -115,25 +115,20 @@ def _cites(chunk, other) -> bool:
 def _cited_rule_before_the_leader(chunks: list) -> list:
     if not chunks:
         return chunks
-    leader = chunks[0]
+    leader, commentary = chunks[0], explained_editions()
     cited = [
         chunk
         for chunk in chunks[1:]
-        if _within(CITED_RULE_REACH, chunk, leader) and _cites(leader, chunk) and not _cites(chunk, leader)
+        if edition_of(chunk) not in commentary
+        and _within(CITED_RULE_REACH, chunk, leader)
+        and _cites(leader, chunk)
+        and not _cites(chunk, leader)
     ]
     return cited + [chunk for chunk in chunks if not any(chunk is rule for rule in cited)]
 
 
-def _explained_editions_of_the_site() -> dict[str, str]:
-    return {
-        use.edition_id: use.related_edition_id
-        for use in _uses_with_a_site_role()
-        if use.role == "interpretation" and use.related_edition_id
-    }
-
-
 def _rule_before_commentary(chunks: list) -> list:
-    explained = _explained_editions_of_the_site()
+    explained = explained_editions()
     rules: dict[tuple[str, str], object] = {}
     for chunk in chunks:
         if edition_of(chunk) not in explained and clause_of(chunk):

@@ -343,7 +343,7 @@ describe('ProfileStep', () => {
       expect(chip).toHaveTextContent('OIB-RL 2.3 2023, binding, to check')
       chip.focus()
       expect(await screen.findByTestId('profile-rule-applicability')).toHaveTextContent(
-        'Whether it applies to this project depends on: Fluchtniveau. Once that is known, it shows here.',
+        'Whether it applies to this project depends on: Fluchtniveau. Once that is confirmed, it shows here.',
       )
     })
 
