@@ -36,6 +36,7 @@ class NewAttributes:
 @asynccontextmanager
 async def new_attributes(instance: Instance, steps: Sequence[Step]) -> AsyncIterator[NewAttributes]:
     """The attributes a change brings along. Archicad makes them outside the batch it rolls back, so they go again."""
+    refuse_wrong_references(steps)
     found = NewAttributes()
     try:
         for number, step in enumerate(steps):
@@ -57,7 +58,6 @@ def _makes(step: Step, found: NewAttributes) -> str | None:
 async def _make(instance: Instance, number: int, step: Step, kind: str, found: NewAttributes) -> None:
     said = f"Step {number + 1}, {step.command}"
     command_policy().allowed(step.command, ("change",), instance.version)
-    refuse_wrong_references(said, number, step.params)
     if problem := params_problem(await reviewed_schema(instance, step.command), step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
     items = next(one for one in step.params.values() if isinstance(one, list))

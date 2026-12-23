@@ -38038,7 +38038,7 @@
                   },
                   "steps": {
                     "default": [],
-                    "description": "Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. A later step names what an earlier one makes with `{\"resultOf\": {\"commandIndex\": 0, \"path\": \"elements[0].elementId\"}}` in place of the value.",
+                    "description": "Everything else Archicad can do: any command with access `change`, run in order, each with the params `view: command` shows. A later step names what an earlier one makes with `{\"resultOf\": {\"commandIndex\": 0, \"path\": \"elements[0].elementId\"}}` in place of the value; `view: command` lists the paths of a command as `answers`.",
                     "maxItems": 25,
                     "type": "array",
                     "items": {

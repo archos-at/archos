@@ -5,7 +5,7 @@ from typing import Any
 
 from cad_connector.archicad_port import canonical
 from cad_connector.change_plan import Plan
-from cad_connector.change_rows import AnnouncedRow, element_row, elements_in
+from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in
 from cad_connector.change_stages import Ran
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
@@ -200,7 +200,8 @@ def _judge(
             measured.answered += 1
         elif not came_true:
             failed[at] = why_not
-    measured.missed = [_missed(measured.rows[at], why) for at, why in failed.items() if why]
+    notes = {step.number: step.note for step in plan.run}
+    measured.missed = [_missed(measured.rows[at], why, notes, rows[at].places) for at, why in failed.items() if why]
     return failed
 
 
@@ -219,8 +220,9 @@ def _tell_in_detail(
     return facts
 
 
-def _missed(row: ChangeRow, why: str) -> Missed:
-    return Missed(guid=row.guid, field=row.field, message=why)
+def _missed(row: ChangeRow, why: str, notes: Mapping[int, str | None], places: Sequence[Place]) -> Missed:
+    note = next((notes.get(step) for step, _ in places), None)
+    return Missed(guid=row.guid, field=row.field, message=why, note=note)
 
 
 async def _attributes_there(instance: Instance, plan: Plan) -> frozenset[str]:

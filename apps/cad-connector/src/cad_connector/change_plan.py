@@ -20,7 +20,7 @@ from cad_connector.new_attributes import OVERWRITES, Made, NewAttributes
 from cad_connector.property_catalogue import Property
 from cad_connector.property_states import PropertyState, read_states, with_calculated
 from cad_connector.shown_fields import refuse_unknown_attributes
-from cad_connector.step_references import at_path, refuse_wrong_references, with_references
+from cad_connector.step_references import at_path, with_references
 from cad_connector.step_schema import REFERENCE, holds_reference, params_of, params_problem
 from cad_connector.typed_thickness import refuse_typed_thickness
 from cad_connector.wire import CallFailed, ChangeInput, ElementRow, PropertyValue, Step, ValueStatus
@@ -239,7 +239,6 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
     said = f"Step {number + 1}, {step.command}"
     if DRY_RUN in step.params:
         raise CallFailed("invalid", f"{said}: leave out {DRY_RUN}, the preview does that.")
-    refuse_wrong_references(said, number, step.params)
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
     allowed = params_of(schema)

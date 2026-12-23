@@ -157,7 +157,11 @@ export const cad: typeof en.cad = {
     verified: '{verified} von {total} Werten nachgemessen.',
     unverified:
       '{count, plural, one {# Wert ließ sich nicht bestätigen. Sehen Sie ihn in Archicad an.} other {# Werte ließen sich nicht bestätigen. Sehen Sie sie in Archicad an.}}',
+    notDone: 'Nicht ausgeführt: {what}',
+    notDoneCount:
+      '{count, plural, one {# Teil der Änderung wurde nicht ausgeführt.} other {# Teile der Änderung wurden nicht ausgeführt.}}',
     details: 'Details',
+    donePartly: 'Nur teilweise übernommen',
     done: 'Fertig, {elements}',
     doneAll: 'Fertig',
     undo: 'Rückgängig in Archicad mit {keys}',
@@ -179,6 +183,9 @@ export const cad: typeof en.cad = {
     lookUp: 'Nachsehen lassen',
     lookUpAsk:
       'Bitte sieh im Modell nach, ob die Änderung „{title}“ übernommen wurde. Ändere dabei nichts.',
+    finish: 'Rest nachholen',
+    finishAsk:
+      'Bei der Änderung „{title}“ wurde nicht alles ausgeführt. Bitte schlage vor, was noch fehlt.',
     accept: '{elements} ändern',
     acceptAll: 'Übernehmen',
     acceptCreate: '{elements} anlegen',

@@ -148,7 +148,11 @@ export const cad = {
     verified: '{verified} of {total} values measured again.',
     unverified:
       '{count, plural, one {# value could not be confirmed. Look at it in Archicad.} other {# values could not be confirmed. Look at them in Archicad.}}',
+    notDone: 'Not carried out: {what}',
+    notDoneCount:
+      '{count, plural, one {# part of the change was not carried out.} other {# parts of the change were not carried out.}}',
     details: 'Details',
+    donePartly: 'Only partly applied',
     done: 'Done, {elements}',
     doneAll: 'Done',
     undo: 'Undo in Archicad with {keys}',
@@ -167,6 +171,9 @@ export const cad = {
     lookUp: 'Have it checked',
     lookUpAsk:
       'Please check in the model whether the change “{title}” was applied. Do not change anything.',
+    finish: 'Do the rest',
+    finishAsk:
+      'Not all of the change “{title}” was carried out. Please propose what is still missing.',
     accept: 'Change {elements}',
     acceptAll: 'Apply',
     acceptCreate: 'Add {elements}',

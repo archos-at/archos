@@ -4,6 +4,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from cad_connector.command_answers import answer_paths
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
 from cad_connector.instances import Instance
 from cad_connector.official_server import ToolAnswer, ToolRefused
@@ -73,7 +74,9 @@ async def describe_command(instance: Instance, wanted: CommandInput) -> dict:
     whole = await reviewed_schema(instance, wanted.name)
     params = whole["properties"].get("params", {"type": "object", "properties": {}, "additionalProperties": False})
     schema = {**_resolved(params, whole), "$defs": whole["$defs"]} if "$defs" in whole else params
-    return {"name": command.name, "access": command.access, **_unrehearsed(command), "schema": schema}
+    answers = answer_paths(command.title) if command.access == "change" else None
+    told = {"answers": answers} if answers else {}
+    return {"name": command.name, "access": command.access, **_unrehearsed(command), "schema": schema, **told}
 
 
 def _resolved(params: dict, whole: dict) -> dict:

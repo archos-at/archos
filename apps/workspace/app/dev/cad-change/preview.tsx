@@ -60,6 +60,18 @@ const SHOWN: (DecidedChange & { name: string })[] = [
     }),
     decided: 'applied',
   },
+  {
+    name: 'unrehearsed-partly',
+    change: change('applied', {
+      id: 'unrehearsed-partly',
+      title: 'Die Wohnungstüren werden breiter, die Einreichung bekommt einen Ordner',
+      changes: UNREHEARSED_ROWS,
+      rehearsed: false,
+      unrehearsed: UNREHEARSED_STEPS,
+      outcome: { verified: 4, unverified: 1, undoName: '', missed: [{ guid: null, field: null, message: '', note: UNREHEARSED_STEPS[1].note }] },
+    }),
+    decided: 'applied',
+  },
   { name: 'doors-applied', change: drawn(DOOR_SCENE, 'applied', { id: 'numbered' }), decided: 'applied' },
   { name: 'rooms', change: drawn(ROOM_SCENE, 'previewed', { id: 'rooms' }), decided: 'proposed' },
   { name: 'walls-applied', change: drawn(WALL_SCENE, 'applied', { id: 'done' }), decided: 'applied' },
