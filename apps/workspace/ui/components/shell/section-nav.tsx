@@ -64,7 +64,7 @@ export function SectionNav({
   const picked = items.length > STRIP_FITS_A_PHONE
 
   return (
-    <nav aria-label={label} data-testid={testId}>
+    <nav aria-label={label} data-testid={testId} className={cn(orientation === 'rail' && 'lg:sticky lg:top-9')}>
       {picked && (
         <SectionPicker label={label} items={items} isActive={(href) => isSectionActive(pathname, href, rootHref)} />
       )}
@@ -82,7 +82,7 @@ export function SectionNav({
 
       {/* Desktop: a sticky rail beside the content. */}
       {orientation === 'rail' && (
-        <ul className="hidden lg:sticky lg:top-9 lg:-ml-3 lg:flex lg:flex-col lg:gap-0.5">
+        <ul className="hidden lg:-ml-3 lg:flex lg:flex-col lg:gap-0.5">
           {items.map((item) => (
             <li key={item.key}>
               <SectionNavLink
