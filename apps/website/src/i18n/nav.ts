@@ -34,7 +34,7 @@ export function navigation(locale: Locale) {
           link('changelog', ui.changelog),
         ],
       },
-      { title: ui.footerKnowledge, links: [link('blog', ui.navBlog)] },
+      { title: ui.footerKnowledge, links: [link('threeHouses', ui.navThreeHouses), link('blog', ui.navBlog)] },
       {
         title: ui.footerCompany,
         links: [

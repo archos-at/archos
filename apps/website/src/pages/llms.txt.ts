@@ -7,6 +7,7 @@ import llms from '../i18n/pages/llms';
 import projectMail from '../i18n/pages/project-mail';
 import revisions from '../i18n/pages/revisions';
 import security from '../i18n/pages/security';
+import threeHouses from '../i18n/pages/three-houses';
 import { ROUTES, type Locale } from '../i18n/paths';
 import identity, { withName } from '../lib/identity';
 import { getBlogPosts, postPath } from '../lib/posts';
@@ -24,6 +25,7 @@ const PRODUCT_PAGES: Entry[] = [
   { path: ROUTES.home, copy: { de: home.de.meta, en: home.en.meta } },
   { path: ROUTES.firms, copy: firms },
   { path: ROUTES.buildingModel, copy: buildingModel },
+  { path: ROUTES.threeHouses, copy: threeHouses },
   { path: ROUTES.buildingLaw, copy: buildingLaw },
   { path: ROUTES.revisions, copy: revisions },
   { path: ROUTES.security, copy: security },

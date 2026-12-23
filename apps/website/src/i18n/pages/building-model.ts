@@ -66,6 +66,7 @@ const de = {
     title: 'Aus Ihrer Korrektur\nwird eine Prüfung.',
     lead: 'Trennwände enden am Pfeiler, nie im Fenster.',
     text: 'Korrigieren Sie immer wieder dasselbe, schlägt {name} die Regel dazu vor. Sie bestätigen sie, und ab dann prüft der Code. So lernt das System mit jedem Projekt dazu, und das Wissen bleibt im Büro.',
+    experiment: 'Der Versuch mit drei KIs',
   },
   autonomy: {
     title: 'Autonomie kommt mit Vertrauen.',
@@ -199,6 +200,7 @@ const en: typeof de = {
     title: 'Your correction\nbecomes a check.',
     lead: 'Partitions end at a pier, never in a window.',
     text: 'If you keep making the same correction, {name} proposes the rule for it. You confirm it, and from then on code checks it. The system learns with every project, and the knowledge stays in the office.',
+    experiment: 'The experiment with three AIs',
   },
   autonomy: {
     title: 'Autonomy comes with trust.',

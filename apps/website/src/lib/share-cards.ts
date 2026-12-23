@@ -1,7 +1,11 @@
 import buildingModel from '../i18n/pages/building-model'
+import threeHouses from '../i18n/pages/three-houses'
 import type { Locale } from '../i18n/paths'
 import { curve, GATES, HEIGHT, strands, WIDTH } from './check-flow'
+import { compare } from './house-differences'
+import { firstOrder } from './houses'
 import identity from './identity'
+import { sheet } from './plan-sheet'
 import type { SharePage } from './share-card-path'
 import { outlined, wrapped } from './text-outline'
 
@@ -27,8 +31,23 @@ const flowDrawing = (): string => {
   ].join('')
 }
 
+const housesDrawing = (): string => {
+  const houses = firstOrder.order
+  const apart = new Set(compare(houses.map(({ elements }) => elements)).differences.map(({ id }) => id))
+  const plan = sheet(houses.map(({ storeys }) => storeys[0]), apart, true)
+  const layers = [
+    ['card-ink', plan.walls],
+    ['plan-apart', plan.wallsApart],
+    ['card-paper', plan.openings],
+    ['plan-line', plan.lines],
+    ['plan-line plan-line-apart', plan.linesApart],
+  ]
+  return `<g transform="translate(480 104) scale(52)">${layers.map(([kind, d]) => `<path class="${kind}" d="${d}"/>`).join('')}</g>`
+}
+
 const CARDS: Record<SharePage, (locale: Locale) => string> = {
   buildingModel: (locale) => flowDrawing() + headline(buildingModel[locale].hero.title, 1000),
+  threeHouses: (locale) => housesDrawing() + headline(threeHouses[locale].hero.title, 400),
 }
 
 export function shareCard(page: SharePage, locale: Locale): string {

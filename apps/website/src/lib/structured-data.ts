@@ -65,6 +65,24 @@ export function softwareApplication(site: URL, locale: Locale, description: stri
   };
 }
 
+export function dataset(
+  site: URL,
+  path: string,
+  locale: Locale,
+  { name, description, file }: { name: string; description: string; file: string },
+): GraphNode {
+  return {
+    '@type': 'Dataset',
+    name,
+    description,
+    url: new URL(path, site).href,
+    inLanguage: locale,
+    isAccessibleForFree: true,
+    creator: { '@id': organizationId(site) },
+    distribution: { '@type': 'DataDownload', encodingFormat: 'application/zip', contentUrl: new URL(file, site).href },
+  };
+}
+
 export interface Crumb {
   name: string;
   path: string;

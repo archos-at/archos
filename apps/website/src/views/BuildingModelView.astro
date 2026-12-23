@@ -6,6 +6,7 @@ import FAQ from '../components/FAQ.astro';
 import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
+import TextLink from '../components/TextLink.astro';
 import { navigation } from '../i18n/nav';
 import copy from '../i18n/pages/building-model';
 import { localePath, type Locale } from '../i18n/paths';
@@ -62,7 +63,9 @@ const checks = [law, geometry, standard, decisions];
 
   <section class="ui-band">
     <div class="ui-container ui-section">
-      <SectionIntro size="display" align="center" title={c.rule.title} lead={quoted(c.rule.lead)} text={c.rule.text} />
+      <SectionIntro size="display" align="center" title={c.rule.title} lead={quoted(c.rule.lead)} text={c.rule.text}>
+        <TextLink href={localePath('threeHouses', locale)} arrow>{c.rule.experiment}</TextLink>
+      </SectionIntro>
     </div>
   </section>
 
