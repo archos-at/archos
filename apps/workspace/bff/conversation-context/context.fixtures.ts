@@ -22,7 +22,7 @@ export function closedContext(kind: ContextKind, conversationId: string | null):
       workspaceRead: 'none',
       features: { deepResearch: false, tasks: false },
     },
-    recorded: { folders: [], projects: [], personalShelf: false },
+    recorded: { folders: [], projects: [], personalShelf: false, connectors: false },
   }
 }
 

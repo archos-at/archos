@@ -2,21 +2,10 @@
 
 import { Fragment, useId, useMemo, useState, type FC } from 'react'
 import {
-  BookOpen,
-  Boxes,
   ChevronDown,
   Circle,
   CircleDashed,
-  FolderOpen,
-  FolderSearch,
-  Globe,
-  LayoutGrid,
-  Ruler,
-  Scale,
-  ScanSearch,
-  Search,
   TriangleAlert,
-  type LucideIcon,
 } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import {
@@ -52,19 +41,7 @@ import {
 } from '../../lib/work-sentence'
 import { LookStrip, STRIP_MAX_HEIGHT, STRIP_WIDTH } from './LookStrip'
 import { MeasuredOnPage, MeasureStepRow } from './MeasureStepRow'
-
-const VERB_ICONS: Record<ActionVerb, LucideIcon> = {
-  search: Search,
-  list: FolderOpen,
-  read: BookOpen,
-  look: ScanSearch,
-  lookup: FolderSearch,
-  law: Scale,
-  web: Globe,
-  model: Boxes,
-  workspace: LayoutGrid,
-  measure: Ruler,
-}
+import { StepIcon } from './StepIcon'
 
 const PLACED_VERBS: ReadonlySet<ActionVerb> = new Set(['read', 'look', 'search', 'measure'])
 
@@ -186,7 +163,6 @@ export const WorkRowView: FC<{
   const { action } = row
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const measured = useMemo(() => measureStepPlace(action), [action])
-  const Icon = VERB_ICONS[action.verb]
   const look = row.looks[0]
   const named = action.target ? linking?.nameOf?.(action.target) : undefined
   const parts = workParts(t, named ? { ...action, title: named } : action, {
@@ -225,11 +201,7 @@ export const WorkRowView: FC<{
   )
   const body = (
     <>
-      <Icon
-        aria-hidden
-        strokeWidth={1.8}
-        className={'text-muted-foreground mt-0.5 size-4 shrink-0'}
-      />
+      <StepIcon action={action} className="mt-0.5 size-4" />
       {text}
       {!compact && (
         <span className="justify-self-end text-right">
@@ -452,10 +424,9 @@ export const RoundCalls: FC<{
         )}
       >
         <span aria-hidden className="flex shrink-0 items-center gap-1">
-          {gist.verbs.slice(0, 3).map((verb) => {
-            const Icon = VERB_ICONS[verb]
-            return <Icon key={verb} strokeWidth={1.8} className="size-3.5" />
-          })}
+          {gist.marks.slice(0, 3).map((action) => (
+            <StepIcon key={`${action.verb}:${action.connectorId ?? action.target ?? ''}`} action={action} className="size-3.5" />
+          ))}
         </span>
         <span className="min-w-0">
           {leads && round.rows[0] ? (

@@ -140,6 +140,14 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.sweepSourceMonitors,
   },
   {
+    name: 'connector-directory',
+    cron: '11 * * * *',
+    reason:
+      'keeps the copy of the public registry of MCP servers that every office searches: the registry asks for one reading an ' +
+      'hour at most, an unfinished pass goes on with the next run, and a server withdrawn there is gone here within the hour',
+    run: sweeps.sweepConnectorDirectory,
+  },
+  {
     name: 'agent-ask-expiry',
     cron: '*/5 * * * *',
     reason:

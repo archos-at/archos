@@ -51,6 +51,7 @@ from .client import ToolResult
 from .client import WorkspaceError
 from .client import ask_as_program
 from .client import call_tool_result
+from .connector_calls import asked_connector
 from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
 from .door_facts import rate_limited
@@ -372,7 +373,13 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
     route = route_of(name, input)
-    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route, **row_words(route, input or {}))
+    row = (
+        own_row(input or {})
+        if own_row
+        else ActionRow(
+            "workspace", target=route, **{**row_words(route, input or {}), **asked_connector(name, input).on_the_row()}
+        )
+    )
     operation = operation_named(name)
     refused = withheld_notice(name) or refused_door_call(name, input)
     if refused is not None:

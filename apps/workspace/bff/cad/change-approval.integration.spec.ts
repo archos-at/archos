@@ -140,7 +140,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   }
 
   const inTurn = <T>(run: () => Promise<T>, conversationId = CHAT): Promise<T> =>
-    acting.runAsActingSession(ANNA, run, 'agent', { turn: { conversationId, answerMessageId: randomUUID(), focus: null } })
+    acting.runAsActingSession(ANNA, run, 'agent', { turn: { conversationId, answerMessageId: randomUUID(), focus: null, kind: null } })
 
   const asRequest = <T>(session: AuthorizedSession, run: () => Promise<T>): Promise<T> =>
     withTenant({ organizationId: ORG, userId: session.userId }, run)
@@ -760,7 +760,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('is seen as it is, not through what an earlier answer highlighted', async () => {
       await open()
       const highlight = () =>
-        acting.runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups: [{ color: '#d92d20', guids: [W2], ifcGlobalIds: [] }], zoom: true, window: 'current' }), 'agent', { turn: { conversationId: CHAT, answerMessageId: randomUUID(), focus: null } })
+        acting.runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups: [{ color: '#d92d20', guids: [W2], ifcGlobalIds: [] }], zoom: true, window: 'current' }), 'agent', { turn: { conversationId: CHAT, answerMessageId: randomUUID(), focus: null, kind: null } })
       const modes = () => program.asked.filter(({ kind }) => kind === 'show').map(({ input }) => input.mode)
       const { proposal, view } = await ask(fire([W1]))
       await highlight()

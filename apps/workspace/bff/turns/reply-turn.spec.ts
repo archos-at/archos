@@ -25,12 +25,12 @@ const listed = (steps: StoredThinkingStep[]) => steps.map(({ id, userMessageId }
 
 describe('questionOfTurn', () => {
   const first = promptOf('q-1', 'int-1')
-  const firstReply = replyTurnId(CONVERSATION, first.id, 'int-1')
+  const firstReply = replyTurnId(CONVERSATION, { turnId: first.id, interactionId: 'int-1' })
   const second = promptOf(firstReply, 'int-2')
-  const secondReply = replyTurnId(CONVERSATION, second.id, 'int-2')
+  const secondReply = replyTurnId(CONVERSATION, { turnId: second.id, interactionId: 'int-2' })
 
   it('names the same turn as the agent host does', () => {
-    expect(replyTurnId('conv_1', 'answer-1', 'int-1')).toBe('bf1b3b18-bf98-573b-8e22-6db79bf4f639')
+    expect(replyTurnId('conv_1', { turnId: 'answer-1', interactionId: 'int-1' })).toBe('bf1b3b18-bf98-573b-8e22-6db79bf4f639')
   })
 
   it('is the message itself for a turn a person asked', () => {

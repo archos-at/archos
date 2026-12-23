@@ -19,6 +19,7 @@ import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { buildFolderDescriptionBlocks } from '@/lib/filing/folder-descriptions-block'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { promptFacts, type PromptFacts } from '@/lib/conversation-context'
+import type { ContextKind } from '@/lib/conversation-context/types'
 import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { recordDecidedAnswer } from '@/lib/conversation-context/record'
 import { markAnswerRestrictedUse } from '@/lib/conversations/restricted-use-repository'
@@ -27,6 +28,8 @@ import { countInboxBadge, EVERY_INBOX_TYPE } from '@/lib/inbox/repository'
 import { listConversationProposals } from '@/lib/proposals/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countActiveRunsInProject } from '@/lib/tasks/repository'
+import { isConnectorsEnabled } from '@/lib/authz/feature-flags'
+import { connectorsForTurn } from '@/lib/connectors/turn-facts'
 import { officeConventionsForTurn } from '@/lib/office-conventions/service'
 import { baseKnowledgeForTurn, type TurnKnowledge } from '@/lib/base-knowledge/office/service'
 import { officeStandardsEnabled } from '@/lib/base-knowledge/office/access'
@@ -85,9 +88,11 @@ async function loadWorkspaceBlock(
   projectAccess: ProjectAccess | null,
   query: string | undefined,
   decided: PromptFacts,
+  kind: ContextKind | null,
 ): Promise<{ workspace: string; openModelHelp: string | null }> {
   const { organizationId, projectId, conversationId, userId } = context
-  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding] = await Promise.all([
+  const ownChat = conversationId && decided.solo && kind === 'chat' && isConnectorsEnabled(session) ? conversationId : null
+  const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, connectors] = await Promise.all([
     projectId ? advisory('load the project', () => findProjectInOrg(projectId, organizationId)) : Promise.resolve(null),
     advisory('count the inbox', async () => (await countInboxBadge(organizationId, userId, EVERY_INBOX_TYPE)).pending),
     projectId
@@ -106,6 +111,7 @@ async function loadWorkspaceBlock(
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
       : Promise.resolve(null),
     advisory('see how the asker stands with the CAD program', () => cadStandingForTurn(session, decided.workspaceRead === 'all')),
+    ownChat ? advisory('list the connectors', () => connectorsForTurn(session, ownChat)) : Promise.resolve(null),
   ])
   const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
@@ -116,6 +122,7 @@ async function loadWorkspaceBlock(
     conversation: conversationId ? { id: conversationId, workspaceRead: decided.workspaceRead } : null,
     inboxWaiting,
     activeRuns,
+    connectors,
     proposals: (proposals ?? [])
       .slice(0, MAX_WORKSPACE_PROPOSALS)
       .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))
@@ -232,7 +239,7 @@ export async function loadTurnContext(
       ? Promise.resolve(null)
       : timed('references', () => advisory('load reference projects', () => loadReferenceBrief(organizationId, projectId ?? null))),
     timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
-    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided))),
+    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided, decision?.kind ?? null))),
     timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
     knowledge,
     projectId

@@ -42,6 +42,7 @@ export interface AppShellChromeProps {
   canManageOrganization: boolean
   canViewOrganization: boolean
   canManagePlatform: boolean
+  showConnectors?: boolean
   canAccessOfficeShelf: boolean
   canAccessOfficeStandards?: boolean
   canAccessInbox: boolean

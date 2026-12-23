@@ -109,7 +109,10 @@ export function useServerProposal<K extends ProposedChangeKind>(
         if (was.status === 'failed') {
           if (was.conflict && next.status !== 'proposed') settle(next)
           else setRead({ status: 'loaded', proposal: next })
-        } else if (wasOpen && next.status !== 'proposed') settle(next)
+          return
+        }
+        if (wasOpen && next.status !== 'proposed') settle(next)
+        else if (wasOpen && was.status === 'loaded' && next.canDecide !== was.proposal.canDecide) setRead({ status: 'loaded', proposal: next })
       },
       () => undefined
     )

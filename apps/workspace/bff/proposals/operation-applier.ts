@@ -1,4 +1,5 @@
 import 'server-only'
+import { z } from 'zod'
 import { ApiError, UnprocessableError } from '@/lib/api/errors'
 import { callOperation, checkedInput, OperationInputError, type OperationResult, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
@@ -6,6 +7,7 @@ import { isRecord } from '@/lib/agent-api/json-record'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf, type AgentOperation, type ProposalEnd } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
+import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { applierOrigin, type AppliedProposal } from './applier-origin'
@@ -80,7 +82,29 @@ export async function dismissOperation(payload: OperationPayload, session: Autho
 const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
   op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
 
-const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
+const routeError = z.object({ details: z.object({ reason: z.string().trim().min(1) }) })
+
+function routeReasonCode(body: unknown): string | undefined {
+  return routeError.safeParse(body).data?.details.reason
+}
+
+const failed = (label: string, reason: string, reasonCode?: string): ProposedChangeResult[] => [
+  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}) },
+]
+
+export const MAX_KEPT_ANSWER_CHARS = 30_000
+const MAX_KEPT_FAILURE_CHARS = 500
+
+function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
+  if (op.keepsAnswerOnProposal && isRecord(body)) return [{ label, ok: true, keptAnswer: body }]
+  const outside = op.outsideAnswer?.(body)
+  if (!outside) return [{ label, ok: true }]
+  if (outside.failed) return failed(label, clip(`${oneLine(outside.from)} reports that it did not work: ${oneLine(outside.text)}`, MAX_KEPT_FAILURE_CHARS))
+  const said = outside.text.trim()
+  const answer = clip(said, MAX_KEPT_ANSWER_CHARS)
+  const cut = outside.cut || answer !== said
+  return [{ label, ok: true, from: oneLine(outside.from), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
+}
 
 export async function applyOperation(
   payload: OperationPayload,
@@ -95,8 +119,7 @@ export async function applyOperation(
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
     const end = endOf(found.op, result)
     if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
-    const answer = found.op.keepsAnswerOnProposal && isRecord(result.body) ? { answer: result.body } : {}
-    return end.as === 'done' ? [{ label, ok: true, ...answer }] : failed(label, end.reason)
+    return end.as === 'done' ? applied(label, found.op, result.body) : failed(label, end.reason, routeReasonCode(result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error

@@ -120,7 +120,7 @@ describe.skipIf(!url)('a turn’s Herleitung, stored by the server', () => {
   it('keeps the question’s steps and adds those of the reply to a prompt, once, for this organization only', async () => {
     const asked = steps.foldedTurnSteps(THREAD, QUESTION, FRAMES)
     const prompt = askAnswerMessageId(THREAD, QUESTION)
-    const reply = replyTurnId(THREAD, prompt, 'int-1')
+    const reply = replyTurnId(THREAD, { turnId: prompt, interactionId: 'int-1' })
     const replied = FRAMES.map((frame) => ({ ...frame, turn_id: reply }))
     await as(ORG, () => steps.recordTurnSteps(ORG, THREAD, QUESTION, FRAMES))
     await as(ORG, () =>

@@ -8,7 +8,8 @@ import { narrowedByDecision, readContextAudience, workspaceReadUnder } from '@/l
 import type { ContextAudience, WorkspaceRead } from '@/lib/conversation-context/types'
 import { audienceReachAmong } from '@/lib/cross-project/audience-reach'
 import { withTenant } from '@/lib/db/tenant-context'
-import { decisionAllowsPersonalShelf, personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
+import { decisionAllowsPersonalShelf } from '@/lib/conversations/personal-shelf-use'
+import { personalUseOf } from '@/lib/conversations/personal-use'
 import { type AgentOperation, servesOwnShelf } from './operation'
 import {
   type OperationTarget,
@@ -85,6 +86,9 @@ export const READ_REFUSALS = {
   personalShelf:
     'That reads the person’s own shelf of files, which ' + PRODUCT_NAME + ' reads only in a conversation without a project ' +
     'that is theirs alone. Tell the person to open it themselves, or to ask in such a conversation.',
+  connectors:
+    'That conversation read from one of the person’s connectors, through their own sign-in, so ' + PRODUCT_NAME + ' does not ' +
+    'read it from another conversation. Tell the person to open it themselves, or to go on in that conversation.',
   ownProjectOnly:
     'This turn runs without a conversation, so ' + PRODUCT_NAME + ' reads only the project it was started in: no other ' +
     'project, no conversation and no one\'s own shelf. Name something in this project, or ask the person in a conversation.',
@@ -154,9 +158,9 @@ export async function judgeWorkspaceRead(
       }
       const refused = await placeRefusal(principal, audience, place, organizationId)
       if (refused) return refuse(refused)
-      const shelf = await otherChatShelfRefusal(principal, place, organizationId)
-      if (shelf === 'refused') return refuse(READ_REFUSALS.personalShelf)
-      readsShelf ||= shelf === 'owner'
+      const personal = await otherChatPersonalUse(principal, place, organizationId)
+      if ('refusal' in personal) return personal
+      readsShelf ||= personal.ownerShelf
       const own = place.conversationId === principal.conversationId || place.projectId === (principal.projectId ?? null)
       if (own || !place.projectId) {
         touchesOwn = true
@@ -232,25 +236,26 @@ export async function shelfUseSinceJudged(
         if (target?.type === 'conversation' && target.id === principal.conversationId) continue
         return { refusal: READ_REFUSALS.unknown }
       }
-      const shelf = await otherChatShelfRefusal(principal, place, organizationId)
-      if (shelf === 'refused') return { refusal: READ_REFUSALS.personalShelf }
-      ownerShelf ||= shelf === 'owner'
+      const personal = await otherChatPersonalUse(principal, place, organizationId)
+      if ('refusal' in personal) return personal
+      ownerShelf ||= personal.ownerShelf
     }
     return ownerShelf ? { ownerShelf: true } : null
   })
 }
 
-async function otherChatShelfRefusal(
+async function otherChatPersonalUse(
   principal: AgentPrincipal,
   place: TargetPlace,
   organizationId: string,
-): Promise<'none' | 'owner' | 'refused'> {
-  if (place.conversationId === null || place.conversationId === principal.conversationId) return 'none'
-  const used = await personalShelfUseOf(organizationId, place.conversationId)
-  if (!used) return 'none'
+): Promise<{ refusal: string } | { ownerShelf: boolean }> {
+  if (place.conversationId === null || place.conversationId === principal.conversationId) return { ownerShelf: false }
+  const used = await personalUseOf(organizationId, place.conversationId)
+  if (!used) return { ownerShelf: false }
+  if (used.connectors) return { refusal: READ_REFUSALS.connectors }
   const request = { organizationId, conversationId: principal.conversationId ?? '', userId: principal.session.userId }
   const mayDrawOnIt = used.ownerId === principal.session.userId && decisionAllowsPersonalShelf(principal.decision ?? null, request)
-  return mayDrawOnIt ? 'owner' : 'refused'
+  return mayDrawOnIt ? { ownerShelf: true } : { refusal: READ_REFUSALS.personalShelf }
 }
 
 async function placeRefusal(

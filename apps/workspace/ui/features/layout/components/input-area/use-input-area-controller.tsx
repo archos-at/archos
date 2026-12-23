@@ -38,7 +38,7 @@ import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { useLayoutStore } from '../../store'
 import { selectKnowledgeLayerOpen } from '../../source-catalog'
-import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
+import { useFieldHeight } from './use-field-height'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
 import { useArrivingText } from '../../hooks/use-arriving-text'
@@ -49,6 +49,7 @@ import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
 import { isBeingRead, useHeldMessage, useReadyFiles, usePerChat } from '../../hooks/use-held-message'
 import { useComposerQuestions } from '../../hooks/use-composer-questions'
+import { useComposerApproval } from '../../hooks/use-composer-approval'
 import { useComposerFocus } from '../../hooks/use-composer-focus'
 import { useComposerSubmit } from '../../hooks/use-composer-submit'
 import { useComposerKeyboard } from '../../hooks/use-composer-keyboard'
@@ -237,7 +238,10 @@ export function useInputAreaController({
   const isViewerInSharedThread = capabilities.deniedBy === 'read-only-role'
   const cannotChatInProject = capabilities.deniedBy === 'no-project-chat-permission'
   const cannotContribute = !capabilities.canContribute
-  const disabled = !capabilities.canCompose
+  const { approvalPanel, coversField } = useComposerApproval({
+    viewerId: user?.id, mayDecide: !cannotContribute, respond: respondToInteraction, textareaRef,
+  })
+  const disabled = !capabilities.canCompose || coversField
   const draftLocked = !capabilities.canDraft
   const typingAhead = disabled && !draftLocked
   const steering = typingAhead && showStop && Boolean(canSteer)
@@ -265,13 +269,7 @@ export function useInputAreaController({
   const answering = stillArriving ? null : questions
   const message = answering ? answering.draft.own : chatMessage
 
-  useLayoutEffect(() => {
-    if (FIELD_SIZING_CONTENT) return
-    const el = textareaRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
-  }, [message])
+  useFieldHeight(textareaRef, message, !coversField)
 
   useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving || questions !== null, message, setMessage, setMentions })
 
@@ -559,6 +557,7 @@ export function useInputAreaController({
     cannotContribute,
     isBusy,
     isResponseMode,
+    awaitsApproval: coversField,
     questions,
     upload,
     setComposerNote,
@@ -625,6 +624,8 @@ export function useInputAreaController({
     projectId,
     isResponseMode,
     ...questionSteps,
+    approvalPanel,
+    coversField,
     showStop,
     sendGlyph,
     glyphEnter,

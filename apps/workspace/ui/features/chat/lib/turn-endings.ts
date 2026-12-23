@@ -1,5 +1,6 @@
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { runErrorCard, type RunErrorCard } from './run-error'
+import { endsOnApproval, startsTurn, turnStartedBy } from './turn-row'
 import { mapServerMessagesToChatMessages } from './server-message-mapper'
 import { questionIdOfTurn } from './turn-selectors'
 import { useChatStore } from '../store'
@@ -37,9 +38,11 @@ const storedAnswerOf = async (view: TurnView): Promise<ChatMessage | null | unde
   }
 }
 
-const isNewestQuestion = (view: TurnView): boolean => {
+const newestRowOf = (view: TurnView): ChatMessage | undefined => {
   const owner = ownerOf(view)
-  return owner?.messages.findLast((message) => message.messageType === 'user')?.id === questionIdOfTurn(owner, view.turnId)
+  const newest = owner?.messages.findLast(startsTurn)
+  const started = newest && (turnStartedBy(view.conversationId, newest) === view.turnId || newest.id === questionIdOfTurn(owner, view.turnId))
+  return started ? newest : undefined
 }
 
 const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {
@@ -48,7 +51,9 @@ const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {
     ._awaitServerAnswer(view.conversationId, view.turnId)
     .then((outcome) => {
       if (outcome !== 'nothing' || !ownerOf(view)) return
-      if (partial && isNewestQuestion(view)) {
+      const newest = newestRowOf(view)
+      if (newest && !partial && endsOnApproval(newest)) return
+      if (newest && partial) {
         store().adoptRunMessage(view.conversationId, { ...partial, isStreaming: undefined, failed: true })
       }
       store().addErrorCard('agent.response_interrupted', undefined, undefined, view.conversationId)

@@ -1,7 +1,7 @@
 import { sanitizeQuestions } from '@/lib/conversations/message-prompt'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
-import { questionOfTurn, withTurnSteps } from '@/lib/turns/reply-turn'
+import { withTurnSteps } from '@/lib/turns/reply-turn'
 import type { StageId, TurnView } from '@/lib/turns/turn-fold'
 import type { ChatMessage } from '../types'
 import { citationsFromWireList } from './wire-citation'
@@ -20,6 +20,7 @@ import {
   type MessageStages,
 } from '@/lib/conversations/message-stages'
 import { landedConfidence, unavailableConfidence } from './confidence-stage'
+import { isQuestion, turnRowIndex } from './turn-row'
 
 const STAGES: { [K in StageId]: { key: keyof MessageStages; sanitize: (payload: unknown) => MessageStages[keyof MessageStages] | null } } = {
   follow_ups: { key: 'followUps', sanitize: sanitizeFollowUpsStage },
@@ -152,6 +153,7 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
     promptOptions: nonEmpty(request.options),
     promptQuestions: sanitizeQuestions(request.questions),
     promptPlaceholder: request.placeholder ?? undefined,
+    ...(request.proposal_id ? { promptProposalId: request.proposal_id } : {}),
     isPromptResponded: false,
   }
 }
@@ -206,8 +208,8 @@ export const projectTurn = (
   const edit = (): ChatMessage[] => (next === messages ? (next = [...messages]) : next)
   const projection: TurnProjection = { messages, stageWrites: [] }
 
-  const asked = questionOfTurn(messages, view.conversationId, view.turnId)
-  const question = asked ? messages.indexOf(asked) : -1
+  const question = turnRowIndex(messages, view)
+  const asked = question >= 0 ? messages[question] : undefined
   const stepsMoved = view.steps !== previous?.steps || view.stepOrder !== previous?.stepOrder
   if (asked && view.stepOrder.length > 0 && stepsMoved) {
     const held = asked.thinkingSteps
@@ -223,7 +225,7 @@ export const projectTurn = (
   if (run) {
     const runAt = next.findIndex((message) => message.id === run.run_message_id)
     if (runAt < 0) {
-      const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked?.content)
+      const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked && isQuestion(asked) ? asked.content : undefined)
       if (answerAt >= 0) edit()[answerAt] = provisional
       else edit().push(provisional)
     } else if (answerAt >= 0) edit().splice(answerAt, 1)

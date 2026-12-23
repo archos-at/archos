@@ -5,6 +5,8 @@ import uuid
 from typing import TYPE_CHECKING
 from typing import Any
 
+from langchain_core.messages import ToolMessage
+
 from agent.common.canned_replies import NO_RESPONSE_TEXT
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
@@ -36,9 +38,10 @@ def turn_answer_message_id(conversation_id: str | None) -> str:
 
 
 def answer_text(state: ConversationState) -> str:
-    if not state.messages:
+    said = next((message for message in reversed(state.messages) if not isinstance(message, ToolMessage)), None)
+    if said is None:
         return NO_RESPONSE_TEXT
-    content = state.messages[-1].content
+    content = said.content
     return content if isinstance(content, str) else str(content)
 
 

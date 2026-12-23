@@ -5,6 +5,7 @@ import Link from 'next/link'
 import {
   Brain,
   Building2,
+  Cable,
   Check,
   ChevronsUpDown,
   Compass,
@@ -70,6 +71,7 @@ export interface SidebarUserMenuProps {
   canManageOrganization?: boolean
   canViewOrganization?: boolean
   canManagePlatform?: boolean
+  showConnectors?: boolean
   organizations?: readonly SwitchableOrganization[]
   avatarSizeClass?: string
   organizationName?: string | null
@@ -95,6 +97,7 @@ export function SidebarUserMenu({
   canManageOrganization = false,
   canViewOrganization = false,
   canManagePlatform = false,
+  showConnectors = false,
   organizations = [],
   avatarSizeClass = 'size-[30px]',
   organizationName = null,
@@ -218,6 +221,14 @@ export function SidebarUserMenu({
             <Link href={cadPagePath()} data-attr="user-menu-cad">
               <Laptop className="size-4 text-muted-foreground" aria-hidden />
               {tCad('setup.title')}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {showConnectors && (
+          <DropdownMenuItem asChild className="gap-2">
+            <Link href="/app/connectors" data-testid="user-menu-connectors">
+              <Cable className="size-4 text-muted-foreground" aria-hidden />
+              {t('userMenu.connectors')}
             </Link>
           </DropdownMenuItem>
         )}

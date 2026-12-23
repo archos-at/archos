@@ -1,7 +1,7 @@
 'use client'
 
-import { useId, useRef, type ChangeEvent, type FC } from 'react'
-import { Camera, FileText, Gauge, Images, Paperclip } from 'lucide-react'
+import { useId, useRef, type ChangeEvent, type FC, type ReactNode } from 'react'
+import { Camera, FileText, Gauge, Images, Paperclip, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -32,6 +32,8 @@ export interface ComposerAttachProps {
   personal: boolean
   onFiles: (files: File[], source: AttachSource) => void
   effort?: ComposerEffortEntry | null
+  /** The menu entry that switches connectors for this chat; with it, a mouse gets the menu too. */
+  connectors?: ReactNode
 }
 
 export const ComposerAttach: FC<ComposerAttachProps> = ({
@@ -42,6 +44,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   personal,
   onFiles,
   effort,
+  connectors,
 }) => {
   const t = useTranslations(researchCopy)
   const tCapture = useTranslations(captureCopy)
@@ -54,8 +57,9 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const effortDescriptionId = useId()
   const refusalId = useId()
   const effortHere = effort ?? null
-  const menu = touch || effortHere !== null
   const refused = refusal !== null
+  const opensMenu = touch || effortHere !== null || Boolean(connectors)
+  const Glyph = connectors ? Plus : Paperclip
 
   const handleChange = (source: AttachSource) => (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? [])
@@ -70,14 +74,14 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
       variant="ghost"
       size="icon"
       className="text-subtle size-[34px] rounded-lg"
-      disabled={menu ? disabled : disabled || refused}
-      aria-label={t('inputArea.attachFiles')}
+      disabled={opensMenu ? disabled : disabled || refused}
+      aria-label={connectors ? tCapture('attach.menuLabel') : t('inputArea.attachFiles')}
       aria-describedby={effortHere ? effortDescriptionId : undefined}
-      title={refusal ?? t('inputArea.selectFiles')}
-      onClick={menu ? undefined : () => fileInputRef.current?.click()}
+      title={refusal ?? (connectors ? tCapture('attach.menuLabel') : t('inputArea.selectFiles'))}
+      onClick={opensMenu ? undefined : () => fileInputRef.current?.click()}
       data-testid="composer-attach"
     >
-      <Paperclip className="size-4" aria-hidden="true" />
+      <Glyph className="size-4" aria-hidden="true" />
     </Button>
   )
 
@@ -126,7 +130,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
         </span>
       )}
 
-      {menu ? (
+      {opensMenu ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild disabled={disabled}>
             {paperclip}
@@ -148,40 +152,40 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
           >
             {touch && (
               <>
-            <DropdownMenuItem
-              disabled={refused || !photos.available}
-              onSelect={() => cameraInputRef.current?.click()}
-              data-testid="composer-attach-camera"
-            >
-              <Camera aria-hidden="true" />
-              <DropdownMenuItemText
-                title={tCapture('attach.takePhoto')}
-                hint={tCapture('attach.takePhotoHint')}
-              />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={refused || !photos.available}
-              onSelect={() => libraryInputRef.current?.click()}
-              data-testid="composer-attach-library"
-            >
-              <Images aria-hidden="true" />
-              <DropdownMenuItemText
-                title={tCapture('attach.photoLibrary')}
-                hint={tCapture('attach.photoLibraryHint')}
-              />
-            </DropdownMenuItem>
-            {!refused && !photos.available && (
-              <p
-                className="text-muted-foreground px-2.5 pb-1.5 pt-0.5 text-xs leading-snug"
-                role="note"
-              >
-                {tCapture(
-                  photos.reason === 'vlm-unavailable'
-                    ? 'photos.unavailableVision'
-                    : 'photos.unavailableNotEnabled'
+                <DropdownMenuItem
+                  disabled={refused || !photos.available}
+                  onSelect={() => cameraInputRef.current?.click()}
+                  data-testid="composer-attach-camera"
+                >
+                  <Camera aria-hidden="true" />
+                  <DropdownMenuItemText
+                    title={tCapture('attach.takePhoto')}
+                    hint={tCapture('attach.takePhotoHint')}
+                  />
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={refused || !photos.available}
+                  onSelect={() => libraryInputRef.current?.click()}
+                  data-testid="composer-attach-library"
+                >
+                  <Images aria-hidden="true" />
+                  <DropdownMenuItemText
+                    title={tCapture('attach.photoLibrary')}
+                    hint={tCapture('attach.photoLibraryHint')}
+                  />
+                </DropdownMenuItem>
+                {!refused && !photos.available && (
+                  <p
+                    className="text-muted-foreground px-2.5 pb-1.5 pt-0.5 text-xs leading-snug"
+                    role="note"
+                  >
+                    {tCapture(
+                      photos.reason === 'vlm-unavailable'
+                        ? 'photos.unavailableVision'
+                        : 'photos.unavailableNotEnabled'
+                    )}
+                  </p>
                 )}
-              </p>
-            )}
               </>
             )}
             <DropdownMenuItem
@@ -209,6 +213,12 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
               <p className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug">
                 {tCapture(personal ? 'attach.destinationPersonalChat' : 'attach.destinationChat')}
               </p>
+            )}
+            {connectors && (
+              <>
+                <DropdownMenuSeparator />
+                {connectors}
+              </>
             )}
             {effortHere && (
               <>

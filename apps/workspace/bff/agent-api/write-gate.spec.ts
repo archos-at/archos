@@ -39,7 +39,7 @@ const agent: AgentPrincipal = { actor: LEGACY_AGENT_KIND, credential: 'turn', se
 
 const write = (name: string): Pick<AgentOperation, 'name' | 'path'> => ({ name, path: '/api/documents/[id]/annotations' })
 const onDocument = { params: { id: 'doc_1' }, body: { text: 'Fluchtweg zu schmal' } }
-const nothingRecorded = { folders: [], otherProjects: [], personalShelf: false }
+const nothingRecorded = { folders: [], otherProjects: [], personalShelf: false, connectors: false }
 
 beforeEach(() => {
   vi.mocked(requireTargetsReadable).mockResolvedValue(undefined)
@@ -83,6 +83,7 @@ describe('a write the agent makes directly', () => {
       ['a restricted folder', { ...nothingRecorded, folders: ['folder_r'] }],
       ['another project', { ...nothingRecorded, otherProjects: ['proj_2'] }],
       ['the person’s own shelf', { ...nothingRecorded, personalShelf: true }],
+      ['a connector', { ...nothingRecorded, connectors: true }],
     ])('is refused once the conversation drew on %s', async (_what, record) => {
       vi.mocked(conversationRecord).mockResolvedValue(record)
 

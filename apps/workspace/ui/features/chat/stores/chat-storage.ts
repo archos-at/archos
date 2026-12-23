@@ -2,6 +2,7 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { pruneMessageForStorage } from '../lib/prune-message-for-storage'
 import { hasLiveRun } from '../lib/session-activity'
+import { startsTurn } from '../lib/turn-row'
 import {
   logStorageAvailability,
   logStorageEviction,
@@ -89,14 +90,6 @@ function sameExcept(
   return true
 }
 
-const lastUserMessageIndex = (messages: readonly ChatMessage[]): number => {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]!
-    if (message.messageType === 'user' || message.role === 'user') return i
-  }
-  return -1
-}
-
 export const onlyTheLiveTurnGrewIn = (
   was: readonly ChatMessage[],
   now: readonly ChatMessage[]
@@ -104,13 +97,13 @@ export const onlyTheLiveTurnGrewIn = (
   if (now.length !== was.length && now.length !== was.length + 1) return false
   const last = now[now.length - 1]
   if (now.length === was.length + 1 && !last?.isStreaming) return false
-  const question = lastUserMessageIndex(now)
+  const liveRow = now.findLastIndex(startsTurn)
   for (let i = 0; i < now.length; i++) {
     const message = now[i]!
     const previous = was[i]
     if (message === previous) continue
     if (i === now.length - 1 && message.isStreaming) continue
-    if (i === question && previous && sameExcept(previous, message, 'thinkingSteps')) continue
+    if (i === liveRow && previous && sameExcept(previous, message, 'thinkingSteps')) continue
     return false
   }
   return true

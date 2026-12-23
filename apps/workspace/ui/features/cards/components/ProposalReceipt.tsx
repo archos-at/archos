@@ -35,6 +35,7 @@ const HEADLINE_CLASS: Record<ProposedChangeStatus, string> = {
 export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   server: ServerProposal<K>
   eyebrow?: ReactNode
+  leadingIcon?: ReactNode
   title?: string
   open: ReactNode
   headline: (proposal: ProposalOfKind<K>) => string
@@ -52,13 +53,25 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   /** For a proposal that is its own picture: no fill around it, and its decision under the title. */
   bare?: boolean
   dismissLabel?: string
+  decidedLine?: (proposal: ProposalOfKind<K>, by: { name: string; when: string }) => string
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode
 }
 
+const WithIcon = ({ icon, children }: { icon: ReactNode; children: string }): ReactNode =>
+  icon ? (
+    <span className="flex items-start gap-2">
+      {icon}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </span>
+  ) : (
+    children
+  )
+
 export function ProposalReceipt<K extends ProposedChangeKind>({
   server,
   eyebrow,
+  leadingIcon,
   title,
   open,
   headline,
@@ -74,6 +87,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   after,
   bare = false,
   dismissLabel,
+  decidedLine,
   beside,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
@@ -85,10 +99,14 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   if (proposal && proposal.status !== 'proposed') {
     const { status } = proposal
     const attempted = status === 'applied' && decidedTone === 'dismissed' ? 'failed' : status
+    const by = proposal.decidedAt && {
+      name: proposal.decidedByName ?? t('cards.proposalReceipt.someone'),
+      when: formatAbsoluteTime(proposal.decidedAt, locale),
+    }
     return (
       <ProposalShell tone={decidedTone ?? STATUS_TONE[status]} className={shell}>
         <p className={HEADLINE_CLASS[status]} data-testid="proposal-status" data-status={status}>
-          {headline(proposal)}
+          <WithIcon icon={leadingIcon}>{headline(proposal)}</WithIcon>
         </p>
         {decidedBody?.(proposal)}
         {overtaken && (
@@ -96,12 +114,9 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
             {t('cards.proposalReceipt.overtaken')}
           </p>
         )}
-        {proposal.decidedAt && (
+        {by && (
           <p className={cn('card-caption text-muted-foreground', bare && 'mt-3')} data-testid="proposal-decided-by">
-            {t(`cards.proposalReceipt.decidedBy.${attempted}`, {
-              name: proposal.decidedByName ?? t('cards.proposalReceipt.someone'),
-              when: formatAbsoluteTime(proposal.decidedAt, locale),
-            })}
+            {decidedLine?.(proposal, by) ?? t(`cards.proposalReceipt.decidedBy.${attempted}`, by)}
           </p>
         )}
       </ProposalShell>
@@ -130,7 +145,11 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   return (
     <ProposalShell tone="pending" className={shell}>
       {eyebrow}
-      {title && <p className="text-foreground text-sm font-medium">{title}</p>}
+      {title && (
+        <p className="text-foreground text-sm font-medium">
+          <WithIcon icon={leadingIcon}>{title}</WithIcon>
+        </p>
+      )}
       {open}
 
       {/* Why there is nothing to press, stated where the buttons would be:

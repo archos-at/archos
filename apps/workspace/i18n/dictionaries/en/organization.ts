@@ -641,6 +641,16 @@ export const organization = {
     loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
+  memberConnectors: {
+    title: 'Members’ own connectors',
+    description:
+      'Members can connect services with an MCP server themselves. {productName} uses them only for the person who added the connector. That person confirms that they are responsible for it.',
+    label: 'Members may add their own connectors',
+    hint: 'Off, the ones already added are paused. Connectors the office adds for everybody stay.',
+    saved: 'Saved.',
+    saveError: 'The setting could not be saved. Please try again.',
+    readOnly: 'Only organization admins can change this.',
+  },
   deletedFolderContent: {
     title: 'Content from deleted folders',
     description:

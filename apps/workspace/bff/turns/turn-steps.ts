@@ -2,6 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
 import { NotFoundError } from '@/lib/api/errors'
+import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
 import { sanitizeThinkingSteps, type StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { sanitizePromptDetail } from '@/lib/conversations/message-prompt'
 import {
@@ -11,7 +12,7 @@ import {
   mergeMessageMetadata,
 } from '@/lib/conversations/repository'
 import type { Message } from '@/lib/db/schema/messages'
-import { questionOfTurn, withTurnSteps, type ThreadMessage } from './reply-turn'
+import { questionOfTurn, replyTurnId, withTurnSteps, type ThreadMessage } from './reply-turn'
 import { closeSteps, foldTurnEvents, initialTurnView } from './turn-fold'
 
 export const MAX_TURN_STEP_FRAMES = 7200
@@ -42,11 +43,19 @@ const inThread = (row: Message): ThreadMessage => {
   return { id: row.id, role: row.role, ...(prompt?.promptId && { ...prompt, messageType: 'prompt' }) }
 }
 
-async function questionIdOf(conversationId: string, turnId: string): Promise<string> {
+type TurnRow = { approvalId: string } | { questionId: string }
+
+async function turnRowOf(organizationId: string, conversationId: string, turnId: string): Promise<TurnRow> {
   const asked = await findMessageInConversation(conversationId, turnId)
+  const approval = asked
+    ? undefined
+    : (await listApprovalPrompts(organizationId, conversationId)).find(
+        ({ messageId, interactionId }) => replyTurnId(conversationId, { turnId: messageId, interactionId }) === turnId
+      )
+  if (approval) return { approvalId: approval.messageId }
   const question = asked ?? questionOfTurn((await listMessagesForConversation(conversationId)).map(inThread), conversationId, turnId)
   if (question?.role !== 'user') throw new NotFoundError()
-  return question.id
+  return { questionId: question.id }
 }
 
 const storedStepsOf = (metadata: Record<string, unknown>): StoredThinkingStep[] => {
@@ -63,16 +72,20 @@ export async function recordTurnSteps(
 ): Promise<{ stored: number }> {
   const conversation = await findConversationInOrg(conversationId, organizationId)
   if (!conversation) throw new NotFoundError()
-  const questionId = await questionIdOf(conversationId, turnId)
+  const turnRow = await turnRowOf(organizationId, conversationId, turnId)
   const thinkingSteps = sanitizeThinkingSteps(foldedTurnSteps(conversationId, turnId, frames))
   if (!thinkingSteps && !interrupted) return { stored: 0 }
-  const withThisTurn = (current: Record<string, unknown>) => ({
+  const withThisTurn = (questionId: string) => (current: Record<string, unknown>) => ({
     provenance: {
       ...(thinkingSteps && { thinkingSteps: withTurnSteps(storedStepsOf(current), thinkingSteps, { turnId, questionId }) }),
       ...(interrupted && { interrupted }),
     },
   })
-  const row: Message | null = await mergeMessageMetadata(conversationId, questionId, withThisTurn, ['provenance'])
+  const onApproval = { provenance: { ...(thinkingSteps && { thinkingSteps }), ...(interrupted && { interrupted }) } }
+  const row: Message | null =
+    'approvalId' in turnRow
+      ? await mergeMessageMetadata(conversationId, turnRow.approvalId, onApproval, ['provenance'])
+      : await mergeMessageMetadata(conversationId, turnRow.questionId, withThisTurn(turnRow.questionId), ['provenance'])
   if (!row) throw new NotFoundError()
   return { stored: thinkingSteps?.length ?? 0 }
 }

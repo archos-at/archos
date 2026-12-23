@@ -1,11 +1,11 @@
 const de = {
-  title: 'KI im BIM-Modell, der Büros vertrauen können',
+  title: 'KI-Agent für Archicad und BIM-Modelle',
   shortTitle: 'KI im BIM-Modell',
   description:
-    '{name} baut den Weg, KI im BIM-Modell zu vertrauen: Prüfungen für Baurecht, Geometrie und Bürostandard nach jedem Schritt. Und am Ende entscheiden Sie.',
+    '{name} baut den KI-Agenten für Archicad und BIM-Modelle, dem Büros vertrauen können: mit Prüfungen für Baurecht, Geometrie und Bürostandard nach jedem Schritt.',
   hero: {
     title: 'KI, der Sie Ihr Modell\nanvertrauen können.',
-    text: 'KI-Agenten bearbeiten inzwischen Gebäudemodelle. Verlassen kann man sich darauf noch nicht. Wir bauen die Prüfungen, die das ändern.',
+    text: 'KI-Agenten bearbeiten inzwischen Gebäudemodelle, auch in Archicad. Verlassen kann man sich darauf noch nicht. Wir bauen die Prüfungen, die das ändern.',
   },
   flow: {
     drawing: 'Viele Linien laufen von links durch fünf Prüfungen. Die roten bleiben an einer Prüfung hängen, die übrigen kommen rechts geordnet an',
@@ -132,13 +132,13 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'AI in the BIM model that offices can trust',
+  title: 'AI agent for Archicad and BIM models',
   shortTitle: 'AI in the BIM model',
   description:
-    '{name} is building the way to trust AI in your BIM model: checks for building law, geometry and office standard after every step. And the decision stays yours.',
+    '{name} is building the AI agent for Archicad and BIM models that offices can trust, with checks for building law, geometry and office standard after every step.',
   hero: {
     title: 'AI you can trust\nwith your model.',
-    text: 'AI agents can already edit building models. You cannot rely on them yet. We are building the checks that change that.',
+    text: 'AI agents can already edit building models, in Archicad too. You cannot rely on them yet. We are building the checks that change that.',
   },
   flow: {
     drawing: 'Many lines run from the left through five checks. The red ones stop at a check, the others arrive in order on the right',

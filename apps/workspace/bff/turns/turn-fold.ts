@@ -170,6 +170,7 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('operation', step.operation),
           ...some('title', step.title),
           ...some('documentId', step.document_id),
+          ...some('connectorId', step.connector_id),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),
           ...some('mount', step.mount),

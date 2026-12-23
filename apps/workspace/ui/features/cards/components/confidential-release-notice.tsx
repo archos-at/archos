@@ -12,12 +12,13 @@ import { DRAFT_ACTION } from './draft-filing-parts'
 
 function useSourceLabel(): (source: ConfidentialSource) => string {
   const t = useTranslations(chatCopy)
-  return (source) =>
-    source.kind === 'project'
-      ? t('cards.documentDraft.release.project', { name: source.name })
-      : source.project
-        ? t('cards.documentDraft.release.folderIn', { name: source.name, project: source.project })
-        : t('cards.documentDraft.release.folder', { name: source.name })
+  return (source) => {
+    if (source.kind === 'connector') return t('cards.documentDraft.release.connector')
+    if (source.kind === 'project') return t('cards.documentDraft.release.project', { name: source.name })
+    return source.project
+      ? t('cards.documentDraft.release.folderIn', { name: source.name, project: source.project })
+      : t('cards.documentDraft.release.folder', { name: source.name })
+  }
 }
 
 export const ConfidentialReleaseNotice: FC<{ filing: DraftFiling }> = ({ filing }) =>
@@ -38,7 +39,7 @@ const ReleaseRequest: FC<{ filing: DraftFiling; sources: ConfidentialSource[] }>
         <p>{t('cards.documentDraft.release.body')}</p>
         <ul className="list-disc pl-4" data-testid="draft-confidential-sources">
           {sources.map((source) => (
-            <li key={`${source.kind}:${source.project ?? ''}:${source.name}`}>{label(source)}</li>
+            <li key={`${source.kind}:${label(source)}`}>{label(source)}</li>
           ))}
         </ul>
         <label htmlFor={confirmId} className="flex items-start gap-2 text-foreground">

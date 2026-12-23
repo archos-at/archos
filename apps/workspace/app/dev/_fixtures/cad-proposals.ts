@@ -59,7 +59,7 @@ export const filingProposal = (id: string, answer: CadWorkView): ProposedChangeV
     status: 'applied',
     canDecide: false,
     payload: { operation: 'cad-publish', input: { params: { id: PROJECT_ID } }, summary: 'IFC' },
-    results: [{ label: 'IFC', ok: true, answer }],
+    results: [{ label: 'IFC', ok: true, keptAnswer: answer }],
     decidedAt: new Date().toISOString(),
     decidedByName: 'Anna Berger',
   }) as unknown as ProposedChangeView

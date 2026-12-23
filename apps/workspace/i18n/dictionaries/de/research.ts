@@ -223,6 +223,7 @@ export const research: typeof en.research = {
     dropRefusedReadOnly: 'Sie können diesen Chat lesen, aber keine Dateien hinzufügen.',
     dropRefusedAnswering: '{productName} antwortet gerade. Dateien können Sie anhängen, sobald die Antwort fertig ist.',
     dropRefusedQuestion: 'Beantworten Sie zuerst die Rückfrage von {productName}, dann können Sie Dateien anhängen.',
+    dropRefusedApproval: 'Entscheiden Sie zuerst, was {productName} tun darf, dann können Sie Dateien anhängen.',
     dropRefusedUploading: 'Warten Sie, bis der laufende Upload abgeschlossen ist.',
     selectFiles: 'Dateien zum Hochladen auswählen',
     sendResponse: 'Antwort senden',

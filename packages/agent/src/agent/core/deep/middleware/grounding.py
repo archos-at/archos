@@ -74,6 +74,13 @@ def with_full_results(messages: Sequence[Any]) -> list[Any]:
     return out
 
 
+def with_result_replaced(message: ToolMessage) -> ToolMessage:
+    held = _held.get()
+    if held is not None:
+        held.full[message.tool_call_id] = message
+    return _kept(message)
+
+
 def is_measured(message: Any) -> bool:
     return facts_of(message).measured
 

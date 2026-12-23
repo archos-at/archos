@@ -4,6 +4,7 @@ import { callOfRoute } from './call'
 import { cadChange, cadCheck, cadRead, cadShow } from './cad'
 import { isEmpty, type Row } from './cell'
 import { connectedComputers, modelCopies, modelSharing } from './connected-models'
+import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
@@ -338,5 +339,11 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'organization-model-sharing-get': modelSharing,
   'organization-computers-get': connectedComputers,
   'organization-model-copies-get': modelCopies,
+  'connector-overview-get': connectors,
+  'connector-get': connector,
+  'connector-chat-get': connectorsInChat,
+  'connector-tool-find': foundTools,
+  'connector-directory-search': connectorDirectory,
+  'organization-member-connectors-get': memberConnectors,
   'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

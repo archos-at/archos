@@ -6,7 +6,7 @@ import { useThreadPhase } from '../../hooks/use-thread-phase'
 
 import { filesArrivedWith } from '@/features/chat/message-files'
 import { withoutReplacedQuestions } from '@/features/chat/replaced-questions'
-import type { ChatMessage } from '@/features/chat/types'
+import { startsTurn } from '@/features/chat/turn-rows'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
 import { useSharedThread } from '@/features/collaboration/hooks/use-shared-thread'
@@ -26,6 +26,7 @@ import {
   isDisplayableMessage,
   isTransientConnectionError,
 } from '../../lib/thread-phase'
+import { goesOnUnder, threadTurns } from '../../lib/thread-turns'
 import { ROW_GAP_PX } from './chat-area-helpers'
 import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-scroll'
 import { useAnsweredQuestion } from '../../hooks/use-answered-question'
@@ -288,27 +289,11 @@ export function useChatAreaController({
   const hydratedIds = hydratedIdsRef.current
   if (spectatedTurn?.messageId) hydratedIds.add(spectatedTurn.messageId)
 
-  const threadLayout = useMemo(() => {
-    const turnOf = new Map<string, ChatMessage[]>()
-    const rowKeyOf = new Map<string, string>()
-    let question: ChatMessage | null = null
-    let answerKeyed = false
-    for (const message of displayableMessages) {
-      if (message.messageType === 'user' || message.role === 'user') {
-        question = message
-        answerKeyed = false
-        turnOf.set(message.id, [])
-        continue
-      }
-      if (!question) continue
-      turnOf.get(question.id)?.push(message)
-      if (message.messageType === 'agent_response' && !answerKeyed) {
-        answerKeyed = true
-        rowKeyOf.set(message.id, `answer:${question.id}`)
-      }
-    }
-    return { turnOf, rowKeyOf, lastQuestionId: question?.id ?? null }
-  }, [displayableMessages])
+  const conversationId = currentConversation?.id
+  const threadLayout = useMemo(
+    () => threadTurns(displayableMessages, conversationId ?? ''),
+    [displayableMessages, conversationId]
+  )
 
   const {
     getStepsForUserMessage,
@@ -344,11 +329,13 @@ export function useChatAreaController({
     ownTurnRunning: isStreaming && !isForeignTurn,
     scrollToLatest: handleScrollToLatest,
   })
+  const lastAnchorRef = useRef<string | null | undefined>(null)
+  const heldAnchorId = goesOnUnder(threadLayout, currentUserMessageId, lastAnchorRef.current)
   const { anchorId } = useThreadAnchor(scroll, {
     conversationId: currentConversation?.id,
     listReady,
     isEmpty,
-    currentUserMessageId,
+    currentUserMessageId: heldAnchorId,
     lastQuestionId: threadLayout.lastQuestionId,
     answerId,
     unreadDividerBeforeId,
@@ -359,6 +346,10 @@ export function useChatAreaController({
     isTargetPending,
     fitAnchorSpacer,
   })
+
+  useEffect(() => {
+    lastAnchorRef.current = anchorId
+  }, [anchorId])
 
   const handleContinue = useCallback(() => sendOrPrefill(tChat('thinking.continuePrompt')), [sendOrPrefill, tChat])
 
@@ -381,7 +372,7 @@ export function useChatAreaController({
     if (!isStreaming) return false
     const last = displayableMessages[displayableMessages.length - 1]
     if (!last) return false
-    return last.messageType === 'prompt' && !!last.isPromptResponded
+    return last.messageType === 'prompt' && !!last.isPromptResponded && !startsTurn(last)
   }, [isStreaming, displayableMessages])
 
   return {

@@ -1,6 +1,5 @@
 import {
   boolean,
-  customType,
   index,
   integer,
   jsonb,
@@ -11,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { bytea } from './bytea'
 import { skillCategories } from './skill-categories'
 
 export const PLATFORM_SKILL_DELIVERIES = ['offer', 'always'] as const
@@ -18,12 +18,6 @@ export type PlatformSkillDelivery = (typeof PLATFORM_SKILL_DELIVERIES)[number]
 
 export const PLATFORM_SKILL_AUDIT_ACTIONS = ['create', 'update', 'files', 'import', 'publish', 'unpublish', 'delete'] as const
 export type PlatformSkillAuditAction = (typeof PLATFORM_SKILL_AUDIT_ACTIONS)[number]
-
-const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
-  dataType: () => 'bytea',
-  toDriver: (value) => Buffer.from(value.buffer, value.byteOffset, value.byteLength),
-  fromDriver: (value) => new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
-})
 
 export const platformSkills = pgTable(
   'platform_skills',

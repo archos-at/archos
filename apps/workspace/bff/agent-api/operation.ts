@@ -54,7 +54,6 @@ export interface AgentOperation {
   readonly personDecidesWhen?: (input: OperationInput) => boolean
   /** The write this answer prepared: the door puts it before the person at once, instead of waiting for the agent to ask. */
   readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
-  /** The same thing proposed twice in a conversation is one proposal. */
   readonly proposedOnceAs?: (input: OperationInput) => string | undefined
   readonly takesWithout?: true
   readonly onlyAskerDecides?: true
@@ -78,6 +77,16 @@ export interface AgentOperation {
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
   readonly picturesIn?: (answer: unknown) => PicturedAnswer
+  readonly outsideFields?: readonly string[]
+  readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
+}
+
+/** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
+export interface OutsideAnswer {
+  readonly from: string
+  readonly text: string
+  readonly failed: boolean
+  readonly cut: boolean
 }
 
 export interface PicturedAnswer {

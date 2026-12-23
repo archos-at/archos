@@ -13,6 +13,11 @@ export const profile: typeof en.profile = {
     description: 'Was {productName} sich über Sie und Ihre Arbeitsweise merkt. Nur Sie sehen diese Notizen.',
     open: 'Öffnen',
   },
+  connectors: {
+    title: 'Konnektoren',
+    description: 'Dienste, die {productName} für Sie verwenden darf, und was es dort ohne Nachfrage tun darf.',
+    open: 'Öffnen',
+  },
   account: {
     title: 'Konto',
     description: 'Ihre Identität innerhalb von {productName}.',

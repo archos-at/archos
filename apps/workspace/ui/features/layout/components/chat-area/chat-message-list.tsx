@@ -5,6 +5,7 @@ import { holdsDrawnDesign } from '@/features/design-systems/drawn-design'
 import { FollowUpsRail } from '@/features/chat/components/FollowUpsRail'
 import { offersFileNote } from '@/features/chat/lib/file-note-chip'
 import { proposesModelChange } from '@/shared/cards/model-change'
+import { endsOnApproval } from '@/features/chat/turn-rows'
 import { previousRunFindings } from '@/features/runs/lib/carry-forward'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
@@ -120,24 +121,23 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   {controller.displayableMessages.map((message) => {
                     if (saidByNotice.has(message.id)) return null
                     const isUserMessage = message.messageType === 'user' || message.role === 'user'
-                    const messageSteps = isUserMessage
-                      ? controller.getStepsForUserMessage(message.id)
-                      : []
+                    const turn = controller.threadLayout.byRow.get(message.id)
+                    const messageSteps = turn ? controller.getStepsForUserMessage(message.id) : []
                     const hasThinkingSteps = messageSteps.length > 0
 
                     const isCurrentlyStreaming =
-                      isUserMessage &&
+                      turn !== undefined &&
                       controller.turnLive &&
-                      message.id === controller.currentUserMessageId
+                      turn.turnId === controller.currentUserMessageId
                     if (isCurrentlyStreaming) controller.liveShownIdsRef.current.add(message.id)
-                    const turnMessages =
-                      (isUserMessage && controller.threadLayout.turnOf.get(message.id)) ||
-                      NO_MESSAGES
+                    const turnMessages = turn?.messages ?? NO_MESSAGES
 
-                    const shouldCheckPostState = isUserMessage && !isCurrentlyStreaming
+                    const shouldCheckPostState = turn !== undefined && !isCurrentlyStreaming
 
+                    const asksForYes = turnMessages.some(endsOnApproval)
                     const isWaiting =
                       shouldCheckPostState &&
+                      !asksForYes &&
                       turnMessages.some((m) => m.messageType === 'prompt' && !m.isPromptResponded)
 
                     const agentMsg = shouldCheckPostState
@@ -146,18 +146,18 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         )
                       : undefined
 
-                    const turnView = controller.turns?.[message.id]
+                    const turnView = turn && controller.turns?.[turn.turnId]
                     const explainedByError = turnMessages.some(
                       (m) =>
                         m.messageType === 'error' &&
                         m.errorData?.errorCode !== 'agent.response_interrupted'
                     )
                     const hasResponse =
-                      agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
+                      asksForYes || agentMsg !== undefined || turnMessages.some((m) => m.runLedger)
                     const failedHere =
                       Boolean(agentMsg?.failed) ||
                       turnView?.phase === 'failed' ||
-                      controller.failedTurnIdsRef.current.has(message.id)
+                      (turn !== undefined && controller.failedTurnIdsRef.current.has(turn.turnId))
                     const restarted =
                       shouldCheckPostState &&
                       (agentMsg?.interrupted === true ||
@@ -166,6 +166,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                     const isInterrupted =
                       restarted ||
                       (shouldCheckPostState &&
+                        (isUserMessage || (controller.isRecoveryPending && message.isPromptResponded === true)) &&
                         !isWaiting &&
                         !hasResponse &&
                         turnView === undefined &&
@@ -174,11 +175,15 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                     const askedAgent = message.addressees
                       ? message.addressees.agent
                       : message.mentions === undefined
+                    const answering = isCurrentlyStreaming && controller.answerHasBegun
+                    const answersRightAway =
+                      !isUserMessage && !hasThinkingSteps && (answering || agentMsg !== undefined)
                     const showDerivation =
-                      isUserMessage &&
+                      turn !== undefined &&
+                      !answersRightAway &&
                       (hasThinkingSteps ||
                         controller.liveShownIdsRef.current.has(message.id) ||
-                        (isInterrupted && askedAgent && message.id === controller.threadLayout.lastQuestionId))
+                        (isInterrupted && askedAgent && message.id === controller.threadLayout.lastRowId))
                     if (showDerivation && isInterrupted) {
                       for (const { id, errorData } of turnMessages) {
                         if (errorData?.errorCode === 'agent.response_interrupted') saidByNotice.add(id)
@@ -191,8 +196,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                     const endedAs = shouldCheckPostState
                       ? turnEnding(turnView, turnMessages, failedHere || explainedByError)
                       : undefined
-
-                    const answering = isCurrentlyStreaming && controller.answerHasBegun
 
                     const answerSettled =
                       message.messageType === 'agent_response' &&
@@ -270,22 +273,23 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               steps={messageSteps}
                               isThinking={isCurrentlyStreaming}
                               answering={answering}
-                              since={message.timestamp}
+                              since={message.promptRespondedAt ?? message.timestamp}
                               answerDurationMs={agentMsg?.answerDurationMs}
                               isWaiting={isWaiting}
                               isInterrupted={isInterrupted}
                               isStopped={isStopped}
                               restarted={restarted}
                               onContinue={
-                                isInterrupted && message.id === controller.threadLayout.lastQuestionId
+                                isInterrupted && isUserMessage && message.id === controller.threadLayout.lastRowId
                                   ? controller.handleContinue
                                   : undefined
                               }
                               endedAs={endedAs}
                               isRecoveryPending={controller.isRecoveryPending}
-                              enabledDataSources={message.enabledDataSources}
-                              messageFiles={message.messageFiles}
-                              userQuestion={message.content}
+                              enabledDataSources={turn?.question.enabledDataSources}
+                              messageFiles={turn?.question.messageFiles}
+                              userQuestion={turn?.question.content}
+                              besideApproval={asksForYes || endsOnApproval(message)}
                               answerConfidence={agentMsg?.answerConfidence}
                               citations={agentMsg?.citations}
                               confidenceCheck={agentMsg?.confidenceCheck}

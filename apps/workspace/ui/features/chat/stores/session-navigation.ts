@@ -23,14 +23,18 @@ const answeredSince = (conversation: Conversation, resumable: SessionsSlice['res
   return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
 }
 
-const turnOfPrompt = (conversationId: string, prompt: ChatMessage): string | undefined =>
+const isAskedOf = ({ promptFor }: ChatMessage, userId: string | null): boolean => !promptFor || promptFor === userId
+
+const turnOfPrompt = (conversationId: string, prompt: ChatMessage, userId: string | null): string | undefined =>
   prompt.promptParentId ??
-  (prompt.isPromptResponded && prompt.promptId ? replyTurnId(conversationId, prompt.id, prompt.promptId) : undefined)
+  (prompt.isPromptResponded && prompt.promptId && isAskedOf(prompt, userId)
+    ? replyTurnId(conversationId, { turnId: prompt.id, interactionId: prompt.promptId })
+    : undefined)
 
 const unansweredTurnIn = ({ id, messages }: Conversation, userId: string | null): string | undefined => {
   const last = messages.findLast((m) => MEANINGFUL.has(m.messageType ?? ''))
   if (last?.unsent) return undefined
-  const turnId = last?.messageType === 'user' ? last.id : last?.messageType === 'prompt' ? turnOfPrompt(id, last) : undefined
+  const turnId = last?.messageType === 'user' ? last.id : last?.messageType === 'prompt' ? turnOfPrompt(id, last, userId) : undefined
   const asker = turnId && questionOfTurn(messages, id, turnId)?.authorUserId
   return asker && asker !== userId ? undefined : turnId
 }

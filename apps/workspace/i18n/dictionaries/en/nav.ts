@@ -133,6 +133,7 @@ export const nav = {
     authNotConfigured: 'Authentication not configured',
     profile: 'Profile',
     memory: 'My memory',
+    connectors: 'Connectors',
     organization: 'Organization',
     platform: 'Platform',
     switchOrganization: 'Switch organization',

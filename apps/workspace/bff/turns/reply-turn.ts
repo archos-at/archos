@@ -10,12 +10,18 @@ export interface ThreadMessage {
   promptParentId?: string
 }
 
-export const replyTurnId = (conversationId: string, askedTurnId: string, interactionId: string): string =>
-  uuidv5(`grid:reply:${conversationId}:${askedTurnId}:${interactionId}`, uuidv5.URL)
+export interface AskedInTurn {
+  turnId: string
+  interactionId: string
+}
+
+/** The turn a reply starts, by the id the agent host gives it too. */
+export const replyTurnId = (conversationId: string, { turnId, interactionId }: AskedInTurn): string =>
+  uuidv5(`grid:reply:${conversationId}:${turnId}:${interactionId}`, uuidv5.URL)
 
 const replyTurnTo = (conversationId: string, message: ThreadMessage): string | undefined =>
   message.messageType === 'prompt' && message.promptId
-    ? replyTurnId(conversationId, message.promptParentId ?? message.id, message.promptId)
+    ? replyTurnId(conversationId, { turnId: message.promptParentId ?? message.id, interactionId: message.promptId })
     : undefined
 
 export const promptAnsweredBy = <M extends ThreadMessage>(

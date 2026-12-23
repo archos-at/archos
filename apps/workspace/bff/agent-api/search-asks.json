@@ -3334,6 +3334,78 @@
       "de": [
         "in allen Unterlagen nach dem Brandschutzkonzept suchen"
       ]
+    },
+    "preference-get#connectors": {
+      "en": [
+        "which outside services have I connected"
+      ],
+      "de": [
+        "welche Konnektoren habe ich verbunden"
+      ]
+    },
+    "preference-get#connector": {
+      "en": [
+        "the tools of one connector and what each may do"
+      ],
+      "de": [
+        "Werkzeuge eines Konnektors ansehen"
+      ]
+    },
+    "preference-get#connector-chat": {
+      "en": [
+        "which connectors may this chat use"
+      ],
+      "de": [
+        "welche Konnektoren sind in diesem Chat eingeschaltet"
+      ]
+    },
+    "preference-get#connector-tools": {
+      "en": [
+        "find a tool of a connected service"
+      ],
+      "de": [
+        "Werkzeug eines verbundenen Dienstes finden"
+      ]
+    },
+    "preference-get#connector-directory": {
+      "en": [
+        "which services could I still connect"
+      ],
+      "de": [
+        "welche Dienste kann ich noch verbinden"
+      ]
+    },
+    "preference-change#connector-call": {
+      "en": [
+        "use a tool of a connected service"
+      ],
+      "de": [
+        "Werkzeug eines Konnektors ausführen"
+      ]
+    },
+    "preference-change#connector-tools-refresh": {
+      "en": [
+        "read the tools of a connector from the service again"
+      ],
+      "de": [
+        "Werkzeuge des Konnektors neu einlesen"
+      ]
+    },
+    "preference-change#connector-sign-out": {
+      "en": [
+        "sign out of a connected service"
+      ],
+      "de": [
+        "vom verbundenen Dienst abmelden"
+      ]
+    },
+    "preference-change#connector-remove": {
+      "en": [
+        "remove a connector"
+      ],
+      "de": [
+        "Konnektor entfernen"
+      ]
     }
   },
   "persons": {

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable
+from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
@@ -13,9 +15,11 @@ class BuildContext:
     tools: tuple[Any, ...]
     backend: Any
     models: Mapping[str, Any] = field(default_factory=dict)
+    evict: Callable[[Any], Awaitable[Any]] | None = None
 
 
 def our_middleware(build: BuildContext) -> list[Any]:
+    from .middleware import approval
     from .middleware import cite
     from .middleware import empty_reply
     from .middleware import grounding
@@ -31,6 +35,7 @@ def our_middleware(build: BuildContext) -> list[Any]:
     return [
         *turn.middleware(build),
         *resume.middleware(build),
+        *approval.middleware(build),
         *prompt.middleware(build),
         *rounds.middleware(build),
         *cite.middleware(build),

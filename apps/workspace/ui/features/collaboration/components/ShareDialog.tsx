@@ -136,11 +136,19 @@ export function ShareDialog({
     if (value.reason === SHARING_ERROR_REASONS.personalShelfContent) {
       return value.confirmable ? t('sharing.errors.personalShelfContent') : t('sharing.errors.personalShelfContentNotOwner')
     }
+    if (value.reason === SHARING_ERROR_REASONS.connectorContent) {
+      return value.confirmable ? t('sharing.errors.connectorContent') : t('sharing.errors.connectorContentNotOwner')
+    }
+    if (value.reason === SHARING_ERROR_REASONS.personalShelfAndConnectorContent) {
+      return value.confirmable
+        ? t('sharing.errors.personalShelfAndConnectorContent')
+        : t('sharing.errors.personalShelfAndConnectorContentNotOwner')
+    }
     return t('sharing.errors.saveFailed')
   }
 
   const confirmPersonalShelf = (value: SharingFailure): ReactNode =>
-    value.reason === SHARING_ERROR_REASONS.personalShelfContent && value.confirmable ? (
+    value.confirmable ? (
       <Button
         variant="secondary"
         size="sm"

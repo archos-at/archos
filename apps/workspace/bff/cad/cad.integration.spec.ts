@@ -480,7 +480,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const asked = { mode: 'highlight' as const, groups, zoom: true }
     const plan = { story: 0, storyName: 'EG', shapes: [{ guid: DOOR, type: 'Door', points: [[0, 0], [1, 0]], closed: false, role: 'changed' }] }
     const [told] = await Promise.all([
-      runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: answerId, focus: null } }),
+      runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: answerId, focus: null, kind: null } }),
       machine.work(() => completed({ shown: 57, notFound: [], plan })),
     ])
     expect(told).toEqual({ shown: 57, notFound: [] })
@@ -510,7 +510,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await connection.linkModel(ANNA, projectId, KEY)
     const [first, second] = [randomUUID(), randomUUID()]
     const during = <Result>(answerMessageId: string, act: () => Promise<Result>) =>
-      runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null } })
+      runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null, kind: null } })
     const fit = { view: 'call' as const, name: 'navigator_fit_in_window', arguments: {}, pageToken: null }
     const opened = () => machine.work(() => completed({ answer: { success: true }, nextPageToken: null, screen: true }))
     const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]

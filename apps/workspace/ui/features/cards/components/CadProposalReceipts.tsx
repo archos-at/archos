@@ -177,7 +177,7 @@ export function CadPublishReceipt({ proposalId, input }: OperationReceiptProps):
   const tChat = useTranslations(chatCopy)
   const server = useServerProposal(proposalId, 'operation')
   const { proposal } = server
-  const answered = filingAnswerOf(proposal?.results?.[0]?.answer)
+  const answered = filingAnswerOf(proposal?.results?.[0]?.keptAnswer)
   const callId = answered?.status === 'running' ? answered.callId : null
   const { work, problem: lost } = useCadWork(filingOf(proposal?.payload.input ?? input).projectId, callId)
   const filing = work ?? answered

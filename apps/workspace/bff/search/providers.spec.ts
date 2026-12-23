@@ -142,13 +142,14 @@ describe('conversationReachOf', () => {
 })
 
 describe('searchConversations', () => {
-  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null } = {}) => ({
+  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null; connectorsUsedAt?: Date | null } = {}) => ({
     id,
     projectId,
     title,
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     createdBy: 'user_me',
     personalShelfUsedAt: null,
+    connectorsUsedAt: null,
     matchedMessage: null,
     ...extra,
   })

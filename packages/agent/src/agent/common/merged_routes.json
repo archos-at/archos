@@ -113,6 +113,16 @@
         "copies-delete": "cad-copies-delete"
       }
     },
+    "connector-setup-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "add": "connector-add",
+        "sign-in": "connector-sign-in",
+        "tool-setting": "connector-setting-set",
+        "chat-switch": "connector-chat-set"
+      }
+    },
     "control-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -125,6 +135,7 @@
         "upload-screening": "organization-upload-screening-set",
         "project-upload-screening": "project-upload-screening-set",
         "confidential-release": "organization-confidential-release-set",
+        "member-connectors": "organization-member-connectors-set",
         "deleted-folder-content": "organization-deleted-folder-content-set",
         "model-sharing": "organization-model-sharing-set",
         "download-log-retention": "organization-download-log-retention-set",
@@ -728,6 +739,7 @@
         "upload-screening": "organization-upload-screening-get",
         "project-upload-screening": "project-upload-screening-get",
         "confidential-release": "organization-confidential-release-get",
+        "member-connectors": "organization-member-connectors-get",
         "deleted-folder-content": "organization-deleted-folder-content-get",
         "model-sharing": "organization-model-sharing-get",
         "widget-token": "widget-token-get"
@@ -775,7 +787,11 @@
         "push": "push-preference-update",
         "push-device-remove": "push-device-remove",
         "release-notice": "release-summary-notice-set",
-        "release-seen": "release-summary-seen-mark"
+        "release-seen": "release-summary-seen-mark",
+        "connector-call": "connector-call",
+        "connector-tools-refresh": "connector-tools-refresh",
+        "connector-sign-out": "connector-sign-out",
+        "connector-remove": "connector-remove"
       }
     },
     "preference-get": {
@@ -788,7 +804,12 @@
         "push": "push-preference-get",
         "push-devices": "push-device-list",
         "release-notice": "release-summary-notice-get",
-        "release-unseen": "release-summary-unseen-get"
+        "release-unseen": "release-summary-unseen-get",
+        "connectors": "connector-overview-get",
+        "connector": "connector-get",
+        "connector-chat": "connector-chat-get",
+        "connector-tools": "connector-tool-find",
+        "connector-directory": "connector-directory-search"
       }
     },
     "project-check": {
@@ -3627,6 +3648,73 @@
       ],
       "body": true
     },
+    "connector-add": {
+      "body": true
+    },
+    "connector-call": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-chat-get": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-chat-set": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-directory-search": {
+      "query": [
+        "query",
+        "offset",
+        "limit"
+      ]
+    },
+    "connector-get": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-overview-get": {},
+    "connector-remove": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-setting-set": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-sign-in": {
+      "params": [
+        "id"
+      ],
+      "body": true
+    },
+    "connector-sign-out": {
+      "params": [
+        "id"
+      ]
+    },
+    "connector-tool-find": {
+      "query": [
+        "query",
+        "connectorId",
+        "limit"
+      ]
+    },
+    "connector-tools-refresh": {
+      "params": [
+        "id"
+      ]
+    },
     "design-system-check": {
       "body": true
     },
@@ -3754,6 +3842,10 @@
       ]
     },
     "organization-llm-provider-mode-set": {
+      "body": true
+    },
+    "organization-member-connectors-get": {},
+    "organization-member-connectors-set": {
       "body": true
     },
     "organization-member-list": {},

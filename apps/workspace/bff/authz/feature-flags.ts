@@ -38,6 +38,7 @@ export const FEATURE_FLAGS = {
   reviewInvites: 'review-invites',
   reviewMeetings: 'review-meetings',
   cadConnector: 'cad-connector',
+  connectors: 'connectors',
 } as const
 
 export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS]
@@ -69,6 +70,7 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'office-standards': 'entitlement',
   'review-invites': 'entitlement',
   'review-meetings': 'entitlement',
+  connectors: 'entitlement',
   'web-search': 'rollout',
   'project-knowledge-page': 'rollout',
   'image-upload': 'rollout',
@@ -125,6 +127,10 @@ export function isReviewMeetingsEnabled(session: Pick<UserSession, 'featureFlags
 
 export function isCadConnectorEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.cadConnector)
+}
+
+export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.connectors)
 }
 
 export function isAgentWakesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

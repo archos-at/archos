@@ -40398,6 +40398,903 @@
         }
       }
     },
+    "/api/connectors": {
+      "post": {
+        "operationId": "connector-add",
+        "summary": "Connect an outside service by its MCP server’s address",
+        "description": "Adds an MCP server for the caller alone, or with `forOffice` for every member, who each sign in themselves. The person confirms that they are responsible for the server and for what is sent there.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "What the person calls it, e.g. \"Notion\"."
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The MCP server’s address, https."
+                  },
+                  "forOffice": {
+                    "description": "True offers it to every member, who each sign in themselves; needs org:settings:manage. Default: only the person.",
+                    "type": "boolean"
+                  },
+                  "signIn": {
+                    "description": "`key` where the service takes an API key instead of a sign-in. Default `automatic`: found at the address.",
+                    "type": "string",
+                    "enum": [
+                      "automatic",
+                      "key"
+                    ]
+                  },
+                  "clientId": {
+                    "description": "Only where the service wants a registered app.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "clientSecret": {
+                    "description": "The registered app’s secret, with `clientId`.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "responsibilityConfirmed": {
+                    "const": true,
+                    "description": "The person confirmed that they are responsible for this server and for what is sent there."
+                  }
+                },
+                "required": [
+                  "name",
+                  "url",
+                  "responsibilityConfirmed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "access",
+        "x-mcp-annotations": {
+          "title": "Connect an outside service by its MCP server’s address",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "get": {
+        "operationId": "connector-overview-get",
+        "summary": "List the person’s connectors, the outside services they connected",
+        "description": "The caller’s connectors: the MCP servers they added themselves and those the office offers every member. Each has its `id`, `name`, `url`, `status` (whether the caller is signed in), and its `tools` with the caller’s `setting` for each. `paused` is true while the office lets nobody use connectors they added themselves. The person adds one, signs in and sets what a tool may do in the Connectors window; no agent does.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List the person’s connectors, the outside services they connected",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/{id}/call": {
+      "post": {
+        "operationId": "connector-call",
+        "summary": "Use a tool of one of the person’s connectors",
+        "description": "Runs one tool of a connector with the `arguments` its `inputSchema` asks for and answers what the service said. Where the person wants to be asked first, they are asked, and the answer comes once they decided.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The tool’s name, from connector-tool-find."
+                  },
+                  "arguments": {
+                    "description": "What the tool takes, by the `inputSchema` connector-tool-find gave.",
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "tool"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Use a tool of one of the person’s connectors",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/conversations/{id}/connectors": {
+      "get": {
+        "operationId": "connector-chat-get",
+        "summary": "Read which connectors one chat may use",
+        "description": "The caller’s connectors with `on`: whether the agent may use each in this chat (`id`, a conversation id). The person switches them in the chat.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The conversation id, from conversation-get `view: list`."
+            },
+            "description": "The conversation id, from conversation-get `view: list`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read which connectors one chat may use",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "connector-chat-set",
+        "summary": "Switch a connector on or off for one chat",
+        "description": "Switches one of the caller’s connectors on or off for one chat (`id`, a conversation id).",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The conversation id, from conversation-get `view: list`."
+            },
+            "description": "The conversation id, from conversation-get `view: list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectorId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The connector, from preference-get `view: connectors`."
+                  },
+                  "on": {
+                    "type": "boolean",
+                    "description": "False: the agent does not use it in this chat."
+                  }
+                },
+                "required": [
+                  "connectorId",
+                  "on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "control",
+        "x-mcp-annotations": {
+          "title": "Switch a connector on or off for one chat",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/directory": {
+      "get": {
+        "operationId": "connector-directory-search",
+        "summary": "Search the public services a person could connect to",
+        "description": "Searches the public registry of MCP servers for a service the person does not have yet, ranked by `query`; without one it lists the best known. `domain` is whose service it is, `signIn` whether it takes an API key, and `connectorId` the person’s connector where they have it already. Titles and descriptions are the publishers’ own words. The person adds a service themselves on the Connectors page; no agent does.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A service, a company or what it is for. Empty lists the best known first.",
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "A service, a company or what it is for. Empty lists the best known first."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Skip this many, for the next page.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "description": "Skip this many, for the next page."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "At most this many (default 24).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "description": "At most this many (default 24)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Search the public services a person could connect to",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/{id}": {
+      "get": {
+        "operationId": "connector-get",
+        "summary": "Read one connector with its tools",
+        "description": "One of the caller’s connectors by its `id` from `view: connectors`, with every tool and the caller’s `setting` for it.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one connector with its tools",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "delete": {
+        "operationId": "connector-remove",
+        "summary": "Remove a connector with its sign-in and its tool settings",
+        "description": "Removes one of the caller’s own connectors for good, with the stored sign-in and the settings of its tools. One the office offers goes for every member and needs org:settings:manage.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Remove a connector with its sign-in and its tool settings",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/{id}/settings": {
+      "put": {
+        "operationId": "connector-setting-set",
+        "summary": "Set whether the agent may use a connector’s tools, and whether it asks first",
+        "description": "Sets for the caller whether named tools of a connector run without asking, wait for their yes, or stay hidden from the agent.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tools": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "description": "Tool names, from preference-get `view: connector`."
+                  },
+                  "setting": {
+                    "type": "string",
+                    "enum": [
+                      "allow",
+                      "approval",
+                      "ask",
+                      "blocked"
+                    ],
+                    "description": "`allow` runs without asking; `approval` and `ask` wait for a yes; `blocked` hides the tool from the agent."
+                  }
+                },
+                "required": [
+                  "tools",
+                  "setting"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "control",
+        "x-mcp-annotations": {
+          "title": "Set whether the agent may use a connector’s tools, and whether it asks first",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/{id}/sign-in": {
+      "post": {
+        "operationId": "connector-sign-in",
+        "summary": "Sign in to a connector’s service",
+        "description": "Starts the caller’s sign-in to the service: answers the address of its consent page, or stores the API key where the service takes one.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "description": "The person’s API key, only for a connector whose `signIn` is `key`.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Sign in to a connector’s service",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "delete": {
+        "operationId": "connector-sign-out",
+        "summary": "Sign out of a connector’s service",
+        "description": "Forgets the caller’s sign-in to the service. The connector and the settings of its tools stay; signing in again is the person’s act.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Sign out of a connector’s service",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/tools": {
+      "get": {
+        "operationId": "connector-tool-find",
+        "summary": "Find a tool of the person’s connectors for what the question needs",
+        "description": "Searches the tools of the connectors this chat may use, ranked by `query`; without one it lists them. Each comes with the connector’s `id`, the `tool` name and the `inputSchema` a call has to fit; `waitsForPerson` says that the person is asked before it runs. `unavailable` names the person’s connectors this chat cannot use now, and why.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "What to do or find, in a few plain words. Empty lists every tool.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "What to do or find, in a few plain words. Empty lists every tool."
+          },
+          {
+            "name": "connectorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this connector’s tools.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only this connector’s tools."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "At most this many (default 6).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "description": "At most this many (default 6)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Find a tool of the person’s connectors for what the question needs",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/connectors/{id}/tools": {
+      "post": {
+        "operationId": "connector-tools-refresh",
+        "summary": "Read a connector’s tools from the service again",
+        "description": "Asks the service which tools it has now and answers the connector with them. The caller’s settings stay as they are.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+            },
+            "description": "The connector’s `id`, from preference-get `view: connectors` or `view: connector-tools`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read a connector’s tools from the service again",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/design-systems/check": {
       "post": {
         "operationId": "design-system-check",
@@ -42911,6 +43808,109 @@
         "x-sensitivity": "secret",
         "x-mcp-annotations": {
           "title": "Choose between the organization’s key and the platform",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/connectors": {
+      "get": {
+        "operationId": "organization-member-connectors-get",
+        "summary": "Read whether members may add connectors of their own",
+        "description": "Whether the office lets its members add and use connectors of their own, beside those it offers everyone. Any member may read. Change with control-change `act: member-connectors`.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read whether members may add connectors of their own",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "organization-member-connectors-set",
+        "summary": "Let members add connectors of their own, or stop it",
+        "description": "Switches whether members may add and use connectors of their own. Off, the ones they added pause and those the office offers go on. Needs org:settings:manage. Read the current choice with organization-settings-get `view: member-connectors`.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "allowed": {
+                    "type": "boolean",
+                    "description": "Whether members may add and use connectors of their own."
+                  }
+                },
+                "required": [
+                  "allowed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-sensitivity": "control",
+        "x-mcp-annotations": {
+          "title": "Let members add connectors of their own, or stop it",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,

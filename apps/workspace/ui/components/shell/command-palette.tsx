@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, FolderKanban, Laptop, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, FolderKanban, Laptop, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -91,6 +91,7 @@ export interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void
   authRequired: boolean
   canViewOrganization: boolean
+  showConnectors?: boolean
   destinations?: readonly JumpTarget[]
   projectId?: string | null
 }
@@ -122,7 +123,7 @@ interface PaletteEntry {
 
 const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
 
-export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization, destinations = [], projectId = null }: CommandPaletteProps) {
+export function CommandPalette({ open, instant = true, onOpenChange, authRequired, canViewOrganization, showConnectors = false, destinations = [], projectId = null }: CommandPaletteProps) {
   const router = useRouter()
   const tNav = useTranslations(navCopy)
   const cadWayIn = useCadWayIn()
@@ -198,6 +199,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
     ...(cadWayIn ? [{ key: 'cad', label: tCad('setup.title'), icon: Laptop, run: () => router.push(cadPagePath()) }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
+    ...(showConnectors ? [{ key: 'connectors', label: tNav('userMenu.connectors'), icon: Cable, run: () => router.push('/app/connectors') }] : []),
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
   ]

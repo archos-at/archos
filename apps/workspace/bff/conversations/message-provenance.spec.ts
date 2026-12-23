@@ -79,6 +79,14 @@ describe('sanitizeProvenance', () => {
     expect(kept.map((s) => s.id)).toEqual(steps.map((s) => s.id).filter((id) => ids.has(id)))
   })
 
+  it('keeps the connector a call used, and only as an id', () => {
+    const id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const stored = (connectorId: string) =>
+      sanitizeThinkingSteps([step({ id: 'c', kind: 'action', action: { verb: 'workspace', status: 'ok', connectorId } })])?.[0]?.action?.connectorId
+    expect(stored(id)).toBe(id)
+    expect(stored('../organizations')).toBeUndefined()
+  })
+
   it('drops a call row only when nothing technical is left, oldest first', () => {
     const steps = Array.from({ length: MAX_THINKING_STEPS + 5 }, (_, n) =>
       step({ id: `call:${n}`, kind: 'action', action: { verb: 'read', status: 'ok' } })

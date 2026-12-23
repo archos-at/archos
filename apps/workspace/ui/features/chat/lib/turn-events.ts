@@ -1,10 +1,12 @@
 import {
   LEGACY_DEGRADED_REASON,
+  type StoredAction,
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
 import { openModelWeighing } from './open-model-words'
 import { workParts } from './work-sentence'
+import { isConnectorStep } from './workspace-operations'
 
 type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
 
@@ -22,8 +24,16 @@ const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
   return line ? `${line} …` : null
 }
 
+const runningStep = (steps: readonly LiveStep[]): LiveStep | undefined =>
+  steps.findLast((step) => isAction(step) && !step.isComplete)
+
+export const runningConnectorCall = (steps: readonly LiveStep[]): StoredAction | null => {
+  const action = runningStep(steps)?.action
+  return action && isConnectorStep(action) ? action : null
+}
+
 export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
-  const running = steps.findLast((step) => isAction(step) && !step.isComplete)
+  const running = runningStep(steps)
   const line = running && actionLine(running, t)
   if (line) return line
   for (let i = steps.length - 1; i >= 0; i -= 1) {

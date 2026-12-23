@@ -11,6 +11,11 @@ export const profile = {
     description: 'What {productName} keeps about you and how you want to work. Only you see these notes.',
     open: 'Open',
   },
+  connectors: {
+    title: 'Connectors',
+    description: 'Services {productName} may use for you, and what it may do there without asking.',
+    open: 'Open',
+  },
   account: {
     title: 'Account',
     description: 'Your identity within {productName}.',

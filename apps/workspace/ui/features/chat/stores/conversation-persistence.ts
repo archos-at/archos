@@ -1,4 +1,3 @@
-import { questionOfTurn } from '@/lib/turns/reply-turn'
 import type { StateCreator } from 'zustand'
 import type { ChatMessage, ChatStore, Conversation } from '../types'
 import type { SessionsSlice } from './sessions-store'
@@ -6,6 +5,7 @@ import type { CardInteractions } from '@/features/cards/card-decision'
 import type { MessageStages } from '@/lib/conversations/message-stages'
 import { ANSWER_PROVENANCE_FIELDS } from '@/lib/conversations/message-provenance'
 import { encodeCitations } from '../lib/citations'
+import { turnRowIndex } from '../lib/turn-row'
 import { isConfirmedOnServer, markConversationOnServer } from '../conversation-on-server'
 import { addUnsaved, forgetUnsaved, type ChatWrite, type NewChat } from '../lib/unsaved-chats'
 import { pageOwner } from '@/shared/session/page-owner'
@@ -132,6 +132,7 @@ export const createConversationPersistenceSlice: StateCreator<
                   ...(message.promptPlaceholder && {
                     promptPlaceholder: message.promptPlaceholder,
                   }),
+                  ...(message.promptProposalId && { promptProposalId: message.promptProposalId }),
                   ...(get().currentUserId ? { promptFor: get().currentUserId } : {}),
                 },
               }
@@ -177,15 +178,15 @@ export const createConversationPersistenceSlice: StateCreator<
     if (!currentConversation) return
 
     const messages = currentConversation.messages
-    const userMessage = currentUserMessageId
-      ? questionOfTurn(messages, currentConversation.id, currentUserMessageId)
+    const turnRow = currentUserMessageId
+      ? messages[turnRowIndex(messages, { conversationId: currentConversation.id, turnId: currentUserMessageId })]
       : undefined
     const assistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
 
     const targets: Array<[string, Record<string, unknown>]> = []
 
-    if (userMessage?.thinkingSteps?.length) {
-      targets.push([userMessage.id, { thinkingSteps: userMessage.thinkingSteps }])
+    if (turnRow?.thinkingSteps?.length) {
+      targets.push([turnRow.id, { thinkingSteps: turnRow.thinkingSteps }])
     }
 
     if (assistantMessage) {

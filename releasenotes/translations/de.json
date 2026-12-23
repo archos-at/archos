@@ -5976,6 +5976,10 @@
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
   {
+    "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
+    "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
+  },
+  {
     "en": "Once a newer version is published, Piloti stops answering from the replaced one. The older version stays in the version list and can still be opened.",
     "de": "Sobald eine neuere Fassung veröffentlicht ist, antwortet Piloti nicht mehr aus der ersetzten Fassung. Die ältere Fassung bleibt im Fassungsverlauf und lässt sich weiter öffnen."
   },
@@ -7254,6 +7258,10 @@
   {
     "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
     "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
+  },
+  {
+    "en": "The AI settings say in one plain sentence that AI providers keep nothing of your office's questions, documents and answers. The full detail opens under \"What exactly?\".",
+    "de": "In den KI-Einstellungen steht in einem einfachen Satz, dass KI-Anbieter keine Fragen, Dokumente oder Antworten Ihres Büros speichern. Die vollständigen Details finden Sie unter „Was genau?“"
   },
   {
     "en": "The ARCHOS agent can now create tasks, read the office's skills, correct a room outline, add a photo to an issue comment and import an Outlook archive. Each of its changes still arrives as a card you accept.",
@@ -10200,6 +10208,10 @@
     "de": "Wenn Wände und Linienstärken einen Raum unterschiedlich abgrenzen und das Modell nicht erkennen kann, welche Abgrenzung stimmt, kennzeichnet der Raum seinen Umriss als unsicher und behält den anderen Umriss daneben bei."
   },
   {
+    "en": "Where your office has connectors switched on, you can connect Notion, Canva and other programs under your own account and work with them in your chats. Pick one from a searchable list or enter its address yourself.",
+    "de": "Wenn in Ihrem Büro Konnektoren aktiviert sind, können Sie Notion, Canva und andere Programme mit Ihrem eigenen Konto verbinden und in Ihren Chats damit arbeiten. Wählen Sie eines aus der durchsuchbaren Liste aus oder geben Sie dessen Adresse selbst ein."
+  },
+  {
     "en": "Where your office has switched it on, Piloti now checks a newly uploaded document against the project's other documents. If a key figure disagrees, for example the number of dwellings, it marks the place as a proposal with both sources; when everything agrees it says nothing.",
     "de": "Wenn Ihr Büro die Funktion aktiviert hat, gleicht Piloti ein neu hochgeladenes Dokument jetzt mit den übrigen Projektdokumenten ab. Weicht eine Kennzahl ab, etwa die Anzahl der Wohneinheiten, markiert Piloti die betreffende Stelle als Vorschlag und nennt beide Quellen; stimmen alle Angaben überein, gibt es keinen Hinweis."
   },
@@ -10474,6 +10486,10 @@
   {
     "en": "You can write your next question while Piloti is still answering and send it as soon as the answer is complete; Escape stops the answer without touching your draft.",
     "de": "Sie können Ihre nächste Frage verfassen, während Piloti noch antwortet, und sie absenden, sobald die Antwort vollständig ist; mit Escape stoppen Sie die Antwort, ohne Ihren Entwurf zu verändern."
+  },
+  {
+    "en": "You choose for each tool whether the agent may use it at once, asks you first or never uses it. When it asks, the work pauses at the message field and goes on after your answer.",
+    "de": "Sie wählen für jedes Tool, ob der Agent es sofort verwenden darf, Sie vorher fragen muss oder es nie verwendet. Wenn er Sie fragt, pausiert die Arbeit im Nachrichtenfeld und wird nach Ihrer Antwort fortgesetzt."
   },
   {
     "en": "You confirm a finding or dismiss it with a reason, and once all are decided the cover sheet is one click away.",

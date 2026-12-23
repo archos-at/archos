@@ -10,6 +10,7 @@ vi.mock('@/lib/conversations/repository', () => ({
   listMessagesForConversation: vi.fn(async () => []),
   mergeMessageMetadata: vi.fn(),
 }))
+vi.mock('@/lib/conversations/approval-prompts', () => ({ listApprovalPrompts: vi.fn(async () => []) }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import {
@@ -19,6 +20,7 @@ import {
   mergeMessageMetadata,
   type MetadataPatch,
 } from '@/lib/conversations/repository'
+import { listApprovalPrompts } from '@/lib/conversations/approval-prompts'
 import { askAnswerMessageId } from './answer-ids'
 import { replyTurnId } from './reply-turn'
 import { foldTurnEvents } from './turn-fold'
@@ -153,7 +155,7 @@ describe('recordTurnSteps', () => {
 
   it('adds the steps of a reply to the question the exchange began with, behind those already there', async () => {
     const prompt = askAnswerMessageId('conv_1', QUESTION)
-    const reply = replyTurnId('conv_1', prompt, 'int-1')
+    const reply = replyTurnId('conv_1', { turnId: prompt, interactionId: 'int-1' })
     vi.mocked(findMessageInConversation).mockResolvedValue(null)
     vi.mocked(listMessagesForConversation).mockResolvedValue([
       { id: QUESTION, role: 'user', metadata: {} },
@@ -174,6 +176,22 @@ describe('recordTurnSteps', () => {
         ],
       },
     })
+  })
+
+  it('keeps the steps of a turn a decision started on the approval, which has no question of its own', async () => {
+    const goesOn = replyTurnId('conv_1', { turnId: 'answer-1', interactionId: 'int-1' })
+    vi.mocked(findMessageInConversation).mockResolvedValue(null)
+    vi.mocked(listApprovalPrompts).mockResolvedValue([
+      { messageId: 'answer-2', interactionId: 'int-2' },
+      { messageId: 'answer-1', interactionId: 'int-1' },
+    ])
+
+    const own = frames.map((frame) => ({ ...frame, turn_id: goesOn }))
+    await expect(recordTurnSteps('org_1', 'conv_1', goesOn, own)).resolves.toEqual({ stored: 1 })
+
+    expect(listApprovalPrompts).toHaveBeenCalledWith('org_1', 'conv_1')
+    expect(mergeMessageMetadata).toHaveBeenCalledWith('conv_1', 'answer-1', expect.anything(), ['provenance'])
+    await expect(recordTurnSteps('org_1', 'conv_1', 'another-turn', own)).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('writes nothing for a turn that took no step', async () => {
