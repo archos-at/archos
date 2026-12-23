@@ -45,4 +45,24 @@ describe('an install that is not this checkout\'s own', () => {
 
     expect(installProblem(root)).toMatch(/behind bun\.lock \(mailauth, ts\)/)
   })
+
+  it('names a dependency installed without the patch package.json names for it', () => {
+    install('mailauth', '8.2.1')
+    install('ts', 'v6.0.3')
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ dependencies: { mailauth: '^8.0.0' }, devDependencies: { ts: 'npm:typescript@6' }, patchedDependencies: { 'mailauth@8.2.1': 'mailauth.patch' } }),
+    )
+    writeFileSync(
+      path.join(root, 'mailauth.patch'),
+      'diff --git a/lib/a.js b/lib/a.js\n--- a/lib/a.js\n+++ b/lib/a.js\n@@ -1 +1 @@\n-const age = 1\n+const age = 0\n',
+    )
+    mkdirSync(path.join(root, 'node_modules', 'mailauth', 'lib'))
+    writeFileSync(path.join(root, 'node_modules', 'mailauth', 'lib', 'a.js'), 'const age = 1\n')
+
+    expect(installProblem(root)).toMatch(/holds mailauth@8\.2\.1 without the patch.*task setup/)
+
+    writeFileSync(path.join(root, 'node_modules', 'mailauth', 'lib', 'a.js'), 'const age = 0\n')
+    expect(installProblem(root)).toBeNull()
+  })
 })
