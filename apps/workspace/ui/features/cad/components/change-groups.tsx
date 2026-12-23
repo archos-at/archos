@@ -153,8 +153,12 @@ function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; co
               <Line {...shared} id={`${group.key}:each:${row.guid ?? index}`} rows={[row]} name={row.elementId ?? undefined}>
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 tabular-nums [overflow-wrap:anywhere]">
                   {name && <span>{name}</span>}
-                  <span className="text-muted-foreground">{before}</span>
-                  <ArrowRight className="text-muted-foreground size-3.5 shrink-0 self-center" aria-hidden />
+                  {before && (
+                    <>
+                      <span className="text-muted-foreground">{before}</span>
+                      <ArrowRight className="text-muted-foreground size-3.5 shrink-0 self-center" aria-hidden />
+                    </>
+                  )}
                   <span className="sr-only">{t('table.after')}</span>
                   <span className="font-medium">{after}</span>
                 </span>
@@ -194,10 +198,12 @@ function Before({
     <>
       <span className="shrink-0 tabular-nums">{t('change.times', { count: rows.length })}</span>
       <span className="flex min-w-0 flex-wrap items-start gap-x-1.5">
-        <span className="text-muted-foreground flex min-w-0 gap-x-1">
-          <span className="shrink-0">{t('change.was')}</span>
-          <Values {...commonest(pairs.map(({ before }) => before))} />
-        </span>
+        {pairs.some(({ before }) => before) && (
+          <span className="text-muted-foreground flex min-w-0 gap-x-1">
+            <span className="shrink-0">{t('change.was')}</span>
+            <Values {...commonest(pairs.map(({ before }) => before))} />
+          </span>
+        )}
         {withAfter && (
           <span className="flex min-w-0 items-start gap-x-1.5">
             <ArrowRight className="text-muted-foreground mt-[3px] size-3.5 shrink-0" aria-hidden />

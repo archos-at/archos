@@ -56,7 +56,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instance = {
       instanceId: randomUUID(), projectName: 'Haus', projectKey: KEY, projectKind: 'solo' as const, archicadVersion: '29', tapirVersion: '3.0.0',
-      warning: null, modelRevision: '1', selection: null, waiting: null, stateHash: null,
+      warning: null, modelRevision: '1', selection: null, waiting: null, highlighted: false, stateHash: null,
     }
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
       connector.sync(

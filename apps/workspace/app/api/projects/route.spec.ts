@@ -65,4 +65,18 @@ describe('GET /api/projects', () => {
     expect(rows[0]).toHaveProperty('profile')
     expect(rows[0]).toHaveProperty('profilePromptView')
   })
+
+  it('names the nearest projects when no name contains the text, and says they are no matches', async () => {
+    const found = await (await get('?nameContains=Kelermangasse')).json()
+    expect(found.result).toEqual([])
+    expect(found.note).toBe('No project name contains "Kelermangasse". These names are similar, not matches.')
+    expect(found.similar.map((row: { name: string }) => row.name)).toEqual(['Wohnhaus Kellermanngasse'])
+    expect(found.similar[0]).not.toHaveProperty('profile')
+  })
+
+  it('compares only names of the projects the person may open', async () => {
+    service.listProjects.mockResolvedValue([makeProject({ id: 'p2', name: 'Bürohaus Nord' })])
+    expect(await (await get('?nameContains=Kelermangasse')).json()).toEqual([])
+    expect(service.listProjects).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1', organizationId: 'org_1' }))
+  })
 })

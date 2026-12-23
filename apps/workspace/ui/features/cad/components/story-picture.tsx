@@ -27,8 +27,8 @@ export function StoryPicture({
   action,
   ...picture
 }: StoryPlanProps & {
-  /** Beside the switch. */
-  action?: ReactNode
+  /** Beside the switch, for the view that is open. */
+  action?: (view: StoryView) => ReactNode
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
@@ -39,14 +39,14 @@ export function StoryPicture({
   if (!rises)
     return (
       <div className="flex min-w-0 flex-col gap-1.5">
-        {action}
+        {action?.('plan')}
         <StoryPlan {...picture} />
       </div>
     )
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0 grow basis-40">{action}</div>
+      <div className="min-w-0 grow basis-40">{action?.(view)}</div>
       <ToggleGroup
         type="single"
         segmented

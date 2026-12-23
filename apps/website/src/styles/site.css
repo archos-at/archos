@@ -10,6 +10,71 @@ video {
   display: none !important;
 }
 
+/* From page to page: the header stands, the line under the current page glides to the next,
+   a post's cover grows out of its card and the rest changes softly. */
+.ui-nav .ui-nav-link[aria-current="page"] {
+  position: relative;
+  text-decoration-line: none;
+}
+
+.ui-nav .ui-nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--stroke-hairline);
+  background: var(--ink);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  .ui-header {
+    view-transition-name: ui-header;
+  }
+
+  .ui-nav .ui-nav-link[aria-current="page"]::after {
+    view-transition-name: ui-current;
+  }
+
+  .ui-cover-banner {
+    view-transition-name: ui-cover;
+  }
+
+  ::view-transition-old(root) {
+    animation: site-leave var(--duration-tick) ease-out both;
+  }
+
+  ::view-transition-new(root) {
+    animation: site-enter var(--duration-base) ease-out both;
+  }
+
+  ::view-transition-old(ui-cover),
+  ::view-transition-new(ui-cover) {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  ::view-transition-group(ui-current),
+  ::view-transition-group(ui-cover) {
+    animation-duration: var(--duration-slow);
+    animation-timing-function: var(--ease-settle);
+  }
+}
+
+@keyframes site-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes site-enter {
+  from {
+    opacity: 0;
+  }
+}
+
 .site-skip {
   position: absolute;
   left: var(--space-4);

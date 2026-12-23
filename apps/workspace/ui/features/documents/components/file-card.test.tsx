@@ -28,7 +28,10 @@ function file(id: string, filename: string, contentType: string | null): FileIte
   }
 }
 
-afterEach(() => resetThumbnailCache())
+afterEach(() => {
+  resetThumbnailCache()
+  vi.useRealTimers()
+})
 
 describe('ThumbnailWithFallback', () => {
   it('falls back to a WARM image placeholder with a format chip when no thumbnail exists', async () => {
@@ -197,6 +200,46 @@ describe('ThumbnailWithFallback', () => {
 
     rerender(<ThumbnailWithFallback file={{ ...settled }} />)
     await waitFor(() => expect(hits).toBe(1))
+  })
+
+  it('shows a building model whole, once the server has drawn it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let hits = 0
+    server.use(
+      http.get('/api/documents/:id/thumbnail', () => {
+        hits += 1
+        return HttpResponse.json(hits === 1 ? { url: null, pending: true } : { url: '/api/documents/m1/image?v=thumb&sig=a' })
+      })
+    )
+
+    const { container } = render(<ThumbnailWithFallback file={file('m1', 'Haus.ifc', 'application/x-step')} />)
+
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-kind', 'model'))
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => expect(container.querySelector('img')).toHaveClass('object-contain'))
+    expect(hits).toBe(2)
+  })
+
+  it('stops asking for a picture that does not come, and when the card is gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const hits = vi.fn()
+    server.use(
+      http.get('/api/documents/:id/thumbnail', () => {
+        hits()
+        return HttpResponse.json({ url: null, pending: true })
+      })
+    )
+
+    const gone = render(<ThumbnailWithFallback file={file('m2', 'Haus.ifc', null)} />)
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toBeInTheDocument())
+    gone.unmount()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(hits).toHaveBeenCalledTimes(1)
+
+    render(<ThumbnailWithFallback file={file('m3', 'Haus.ifc', null)} />)
+    for (let minute = 0; minute < 10; minute += 1) await vi.advanceTimersByTimeAsync(60_000)
+    expect(hits).toHaveBeenCalledTimes(1 + 7)
+    expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
   })
 
   it('does not fetch for a type that cannot have a thumbnail — warm sketch immediately', async () => {

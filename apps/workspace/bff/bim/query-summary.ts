@@ -1,5 +1,6 @@
 import 'server-only'
 import { renderComparison } from './compare'
+import { ERROR_FREE_MINIMUM_SCORE } from './health-score'
 import { renderProfileSuggestions } from './profile'
 import { renderBimComplianceDiff, renderBimRules } from './rules'
 import type { BimQuery } from './query-schema'
@@ -56,7 +57,11 @@ export function renderSummary(request: BimQuery, result: Omit<BimQueryResult, 's
           return `${issue.rule}${detail} (${issue.severity}, ${scope})`
         })
         .join('; ')
-      return `Modellprüfung ${health.score}/100 — ${rendered}.`
+      const openErrors =
+        health.totals.error === 0
+          ? 'kein Fehler offen'
+          : `${health.totals.error} Fehler offen, daher unter ${ERROR_FREE_MINIMUM_SCORE}`
+      return `Modellprüfung ${health.score}/100 (${openErrors}): ${rendered}.`
     }
     case 'schedule': {
       const schedule = result.schedule

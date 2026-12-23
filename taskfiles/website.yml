@@ -41,6 +41,12 @@ tasks:
       - bun run check:routes
       - bun run check:structured-data
 
+  website:index:
+    desc: 'List every address of the live site for IndexNow (Bing and the answer engines that read it); send them after a deploy with: task website:index -- --apply'
+    dir: '{{.WEBSITE}}'
+    cmds:
+      - node scripts/submit-to-search.mjs {{.CLI_ARGS}}
+
   website:test:
     desc: The website's unit tests (runtime specs and src/**/*.test.ts)
     dir: '{{.WEBSITE}}'

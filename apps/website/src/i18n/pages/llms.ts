@@ -1,6 +1,6 @@
 const de = {
   summary:
-    '{name} ist der Workspace für Architekturbüros. Pläne, Modelle, Unterlagen und Bürowissen liegen an einem Ort. {name} durchsucht Baurecht, vergleicht Planstände und prüft Modelle. Planer:innen entwerfen und entscheiden. {name} erzeugt keine Entwürfe.',
+    '{name} ist das Company Brain für Architekturbüros. In einem Workspace kommen Pläne, Modelle, Protokolle, E-Mails und Entscheidungen zusammen, und eine KI arbeitet damit am Projekt mit. {name} beantwortet Fragen mit Quelle, vergleicht Planstände und prüft Modelle. {name} baut den Weg, KI im Gebäudemodell zu vertrauen: Geändert wird zuerst eine Kopie, Code prüft nach jedem Schritt Baurecht, Geometrie und Bürostandard, das Ergebnis wird nachgemessen, und ein Mensch entscheidet.',
   language: 'Sprache: Deutsch, Englisch unter /en/.',
   seat: 'Sitz',
   contact: 'Kontakt',
@@ -12,7 +12,7 @@ const de = {
 
 const en: typeof de = {
   summary:
-    '{name} is the workspace for architecture firms. Plans, models, documents and office knowledge sit in one place. {name} searches building law, compares plan revisions and checks models. Planners design and decide. {name} does not generate designs.',
+    '{name} is the company brain for architecture firms. Plans, models, minutes, emails and decisions come together in one workspace, and an AI works with all of it on the project. {name} answers with sources, compares plan revisions and checks models. {name} is building the way to trust AI in a building model: a copy is changed first, code checks building law, geometry and office standard after every step, the result is measured, and a person decides.',
   language: 'Language: German, English under /en/.',
   seat: 'Based in',
   contact: 'Contact',

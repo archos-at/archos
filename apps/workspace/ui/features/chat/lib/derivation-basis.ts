@@ -15,7 +15,6 @@ import {
   allRows,
   isInterrupted,
   prefetchRounds,
-  recoveredFailures,
   withActionRounds,
   workRounds,
   type WorkRound,
@@ -33,7 +32,7 @@ import {
   sentenceKind,
   workParts,
 } from './work-sentence'
-import { operationWording, outcomeUnclear } from './workspace-operations'
+import { isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 const SHELF_KEYS: Record<string, string> = {
   project: 'project',
@@ -293,6 +292,10 @@ const openPoint = (
   if (outcomeUnclear(action)) return t('thinking.node.basis.openUnclear', { name: operationName(t, action) })
   if (action.failure === 'not_open') return t('thinking.node.basis.openModelNotOpen')
   if (action.failure === 'not_answering') return t('thinking.node.basis.openModelNotAnswering')
+  if (action.failure === 'misfit')
+    return isKnownChange(action)
+      ? t('thinking.node.basis.openMisfitChange', { name: operationName(t, action) })
+      : t('thinking.node.basis.openMisfit', { call: callNoun(t, action) })
   if (action.status === 'error' && operationWording(action))
     return t('thinking.node.basis.openFailedOperation', { name: operationName(t, action) })
   if (action.status === 'error') return t('thinking.node.basis.openFailed', { call: callNoun(t, action) })
@@ -405,12 +408,11 @@ const settledBy = (row: WorkRow, rows: readonly WorkRow[], cited: readonly Cited
 export function openPoints(
   t: Translator,
   rounds: readonly WorkRound[],
-  cards: readonly CitedDocument[] = [],
-  recovered: ReadonlySet<string> = new Set()
+  cards: readonly CitedDocument[] = []
 ): string[] {
   const all = rounds.flatMap(allRows)
   const cited = cards.filter(isCited)
-  const rows = all.filter((row) => !recovered.has(row.id) && !settledBy(row, all, cited))
+  const rows = all.filter((row) => !row.recovered && !settledBy(row, all, cited))
   const ordered = [
     ...rows.filter((row) => row.action.status === 'error'),
     ...rows.filter((row) => row.action.status === 'empty' || isInterrupted(row)),
@@ -439,8 +441,7 @@ export function derivationOverview(
     (round) => !prefetch.has(round.index)
   )
   const rows = work.flatMap(allRows)
-  const recovered = recoveredFailures(steps)
-  const settled = rows.filter((row) => !row.running && !recovered.has(row.id))
+  const settled = rows.filter((row) => !row.running && !row.recovered)
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
   return {
     steps: rounds.length,

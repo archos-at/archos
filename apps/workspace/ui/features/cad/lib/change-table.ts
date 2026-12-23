@@ -97,7 +97,6 @@ export const guidsOf = (rows: readonly CadChangeRow[]): string[] => [
   ...new Set(rows.flatMap((row) => (row.guid ? [row.guid] : []))),
 ]
 
-/** The type every element of the group has, or null when it holds several. */
 export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(rows)
 
 export const commonType = (rows: readonly CadChangeRow[]): string | null => common(rows, 'type')
@@ -194,8 +193,11 @@ export function onlyAfter(rows: readonly CadChangeRow[]): string | null {
 
 const WRITES: ReadonlySet<CadChangeRow['action']> = new Set(['modify', 'set'])
 
+export const writtenRows = (rows: readonly CadChangeRow[]): CadChangeRow[] =>
+  rows.filter((row) => row.field && row.type && WRITES.has(row.action))
+
 export const writtenFields = (rows: readonly CadChangeRow[]): string[] => [
-  ...new Set(rows.flatMap((row) => (row.field && row.type && WRITES.has(row.action) ? [row.field] : []))),
+  ...new Set(writtenRows(rows).flatMap(({ field }) => field ?? [])),
 ]
 
 export function withoutFlagsBeside(rows: readonly CadChangeRow[]): CadChangeRow[] {
@@ -204,6 +206,49 @@ export function withoutFlagsBeside(rows: readonly CadChangeRow[]): CadChangeRow[
     ({ guid, field }) => !field || !isFlagBeside(field) || !said.has(`${guid} ${fieldBehindFlag(field)}`)
   )
 }
+
+const COORDINATE = /^(.+)\.[xy]$/
+const WHOLE_ELEMENT = 'moveVector'
+const ENDS: ReadonlySet<string> = new Set(['begCoordinate', 'endCoordinate'])
+const SAME_WAY = 0.0005
+
+interface Shift {
+  x: number
+  y: number
+}
+
+const pointOf = ({ guid, field, before, after }: CadChangeRow): string | null =>
+  guid && typeof before === 'number' && typeof after === 'number' ? (COORDINATE.exec(field ?? '')?.[1] ?? null) : null
+
+const isSameWay = (one: Shift, other: Shift): boolean => Math.hypot(one.x - other.x, one.y - other.y) < SAME_WAY
+
+/** One row per element that goes somewhere, with how far it goes, instead of one per coordinate; a wall of which only one end moves keeps that end. */
+export function withPlacesTogether(rows: readonly CadChangeRow[]): CadChangeRow[] {
+  const shifts = new Map<string, Map<string, Shift>>()
+  for (const row of rows) {
+    const point = pointOf(row)
+    if (!row.guid || !point) continue
+    const points = shifts.get(row.guid) ?? new Map<string, Shift>()
+    const shift = points.get(point) ?? { x: 0, y: 0 }
+    points.set(point, { ...shift, [row.field?.endsWith('.x') ? 'x' : 'y']: Number(row.after) - Number(row.before) })
+    shifts.set(row.guid, points)
+  }
+  const told = new Set<string>()
+  return rows.flatMap((row) => {
+    const point = pointOf(row)
+    if (!row.guid || !point) return [row]
+    const points = shifts.get(row.guid) ?? new Map<string, Shift>()
+    const [first, ...others] = points.values()
+    const goesAsAWhole = others.length > 0 ? others.every((one) => isSameWay(one, first)) : !ENDS.has(point)
+    const field = goesAsAWhole ? WHOLE_ELEMENT : point
+    const shift = goesAsAWhole ? first : points.get(point)
+    if (!shift || told.has(`${row.guid} ${field}`)) return []
+    told.add(`${row.guid} ${field}`)
+    return [{ ...row, field, before: 0, after: Math.hypot(shift.x, shift.y) }]
+  })
+}
+
+export const readable = (rows: readonly CadChangeRow[]): CadChangeRow[] => withPlacesTogether(withoutFlagsBeside(rows))
 
 export const EACH_AT_FIRST = 8
 export const EACH_AT_MOST = 60

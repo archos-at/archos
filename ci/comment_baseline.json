@@ -1,6 +1,6 @@
 {
   ".github/dependabot.yml": 88,
-  ".github/filters.yml": 144,
+  ".github/filters.yml": 143,
   ".gitleaks.toml": 71,
   ".trivyignore.yaml": 90,
   "apps/cms/scripts/lib/blog-posts.mjs": 20,

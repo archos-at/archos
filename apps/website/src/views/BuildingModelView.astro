@@ -1,0 +1,173 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CheckFlow from '../components/CheckFlow.astro';
+import CTABand from '../components/CTABand.astro';
+import FAQ from '../components/FAQ.astro';
+import Hero from '../components/Hero.astro';
+import InfoList from '../components/InfoList.astro';
+import SectionIntro from '../components/SectionIntro.astro';
+import { navigation } from '../i18n/nav';
+import copy from '../i18n/pages/building-model';
+import { localePath, type Locale } from '../i18n/paths';
+import { t } from '../i18n/ui';
+import { shareCardPath } from '../lib/share-card-path';
+import { withName } from '../lib/identity';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = withName(copy[locale]);
+const nav = navigation(locale);
+const firms = { label: t(locale).navFirms, href: localePath('firms', locale), key: 'firms' };
+const quoted = (sentence: string) => (locale === 'de' ? `„${sentence}“` : `“${sentence}”`);
+const { law, geometry, standard, decisions } = c.checks;
+const checks = [law, geometry, standard, decisions];
+---
+
+<BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq} image={{ path: shareCardPath('buildingModel', locale), alt: c.flow.drawing }}>
+  <Hero title={c.hero.title} text={c.hero.text} />
+
+  <CheckFlow words={c.flow} />
+
+  <section class="ui-container ui-section">
+    <SectionIntro layout="split" title={c.problem.title} lead={c.problem.lead} text={c.problem.text} />
+    <ul class="model-figures" role="list">
+      {c.problem.figures.map((figure) => (
+        <li>
+          <p class="display">{figure.value}</p>
+          <p class="body">{figure.text}</p>
+          <p class="small"><a class="ui-link" href={figure.source.href} rel="noopener">{figure.source.text}</a></p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="ui-container page-section">
+    <SectionIntro layout="split" title={c.stages.title} text={c.stages.text} />
+    <ol class="model-stages">
+      {c.stages.items.map((stage, i) => (
+        <li>
+          <span class="heading-2" aria-hidden="true">{i + 1}</span>
+          <h3 class="heading-2">{stage.title}</h3>
+          <div>
+            <p class="body">{stage.text}</p>
+            <p class="small model-by">{c.stages.by}: <strong>{stage.by}</strong></p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="ui-band">
+    <div class="ui-container ui-section">
+      <SectionIntro size="display" align="center" title={c.rule.title} lead={quoted(c.rule.lead)} text={c.rule.text} />
+    </div>
+  </section>
+
+  <section class="ui-container ui-section">
+    <SectionIntro layout="split" title={c.autonomy.title} text={c.autonomy.text} />
+    <ol class="model-levels" data-reveal="draw">
+      {c.autonomy.levels.map((level, i) => (
+        <li style={`--level: ${i}`}>
+          <h3 class="heading-3">{level.title}</h3>
+          <p class="body">{level.agent}</p>
+          <p class="body">{level.person}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="ui-container page-section">
+    <SectionIntro layout="split" title={c.checks.title} lead={c.checks.lead} text={c.checks.text} />
+    <InfoList class="page-gap" items={checks} />
+  </section>
+
+  <section class="ui-container page-section">
+    <SectionIntro layout="split" title={c.orders.title} text={c.orders.text} />
+    <ul class="model-orders" role="list">
+      {c.orders.rows.map((row) => (
+        <li>
+          <p class="heading-3">{quoted(row.say)}</p>
+          <dl class="body">
+            <div>
+              <dt>{c.orders.columns.takes}</dt>
+              <dd>{row.takes}</dd>
+            </div>
+            <div>
+              <dt>{c.orders.columns.checks}</dt>
+              <dd>{row.checks}</dd>
+            </div>
+          </dl>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="ui-container page-section">
+    <FAQ title={c.faqTitle} items={c.faq} />
+  </section>
+
+  <section class="ui-container page-section">
+    <CTABand title={c.cta.title} text={c.cta.text} primary={nav.demo} secondary={firms} area="building_model_cta" />
+    <p class="small model-trademarks">{c.trademarks}</p>
+  </section>
+</BaseLayout>
+
+<style>
+  .model-figures { list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12) var(--space-16); }
+  .model-figures li { padding-top: var(--space-6); border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .model-figures p { margin: 0; font-variant-numeric: tabular-nums; }
+  .model-figures .body { max-width: 48ch; margin-top: var(--space-3); }
+  .model-figures .small { margin-top: var(--space-3); color: var(--ink-muted); }
+
+  .model-stages { list-style: none; margin: var(--space-12) 0 0; padding: 0; }
+  .model-stages li { display: grid; grid-template-columns: var(--space-12) minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-2) var(--space-8); padding: var(--space-8) 0; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .model-stages li:last-child { border-bottom: var(--stroke-hairline) solid var(--line-strong); }
+  .model-stages li > span { color: var(--ink-faint); }
+  .model-stages h3, .model-stages p { margin: 0; text-wrap: pretty; }
+  .model-stages .model-by { margin-top: var(--space-3); color: var(--ink-muted); }
+  .model-by strong { font-weight: inherit; color: var(--ink); }
+
+  .model-levels { --rise: var(--space-12); list-style: none; margin: var(--space-16) 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .model-levels li { position: relative; margin-top: calc((3 - var(--level)) * var(--rise)); padding: calc(var(--space-6) + var(--stroke-strong)) var(--space-6) 0; }
+  .model-levels li::after { content: ''; position: absolute; inset: 0 0 auto; height: var(--stroke-strong); background: var(--ink); }
+  .model-levels li:not(:first-child)::before { content: ''; position: absolute; left: 0; top: 0; width: var(--stroke-strong); height: calc(var(--rise) + var(--stroke-strong)); background: var(--ink); }
+  .model-levels h3, .model-levels p { margin: 0; }
+  .model-levels p { margin-top: var(--space-3); color: var(--ink-muted); }
+  .model-levels p:last-child { color: var(--ink); }
+
+  @media screen and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .model-levels li { --turn: calc(var(--level) * 420ms); }
+    .model-levels li::before { transform-origin: 0 100%; animation: model-climb 140ms linear var(--turn) backwards; }
+    .model-levels li::after { transform-origin: 0 0; animation: model-walk 280ms linear calc(var(--turn) + 140ms) backwards; }
+    .model-levels li > * { animation: ui-arrive var(--duration-slow) var(--ease-settle) calc(var(--turn) + 200ms) backwards; }
+    .model-levels.is-pending *, .model-levels.is-pending li::before, .model-levels.is-pending li::after, .model-levels.is-instant *, .model-levels.is-instant li::before, .model-levels.is-instant li::after { animation: none; }
+    .model-levels.is-pending { opacity: 0; }
+  }
+  @keyframes model-climb { from { transform: scaleY(0); } }
+  @keyframes model-walk { from { transform: scaleX(0); } }
+
+  .model-orders { list-style: none; margin: var(--space-12) 0 0; padding: 0; }
+  .model-orders li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-4) var(--space-16); padding: var(--space-6) 0; border-top: var(--stroke-hairline) solid var(--line); }
+  .model-orders li:last-child { border-bottom: var(--stroke-hairline) solid var(--line); }
+  .model-orders p { margin: 0; text-wrap: balance; }
+  .model-orders dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-8); margin: 0; }
+  .model-orders dt { color: var(--ink-muted); }
+  .model-orders dd { margin: 0; }
+  .model-trademarks { margin: var(--space-8) 0 0; color: var(--ink-muted); }
+
+  @media (max-width: 1023px) {
+    .model-orders li { grid-template-columns: minmax(0, 1fr); }
+    .model-stages li { grid-template-columns: var(--space-8) minmax(0, 1fr); }
+    .model-stages li > div { grid-column: 2; }
+    .model-levels { grid-template-columns: minmax(0, 1fr); }
+    .model-levels li { margin-top: 0; margin-left: calc(var(--level) * var(--space-6)); padding: var(--space-4) 0 var(--space-8) var(--space-4); }
+    .model-levels li:not(:first-child)::before { display: none; }
+  }
+
+  @media (max-width: 767px) {
+    .model-figures, .model-orders dl { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

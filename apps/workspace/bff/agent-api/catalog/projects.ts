@@ -13,6 +13,7 @@ import {
 import { confirmCleanupSchema, proposeCleanupSchema } from '@/lib/projects/cleanup-wire'
 import { createProjectSchema } from '@/lib/projects/create-project-schema'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
+import { projectOverviewQuerySchema } from '@/lib/projects/overview-wire'
 import { addMemberSchema, listMembersQuerySchema } from '@/lib/projects/project-members-wire'
 import {
   listMemoryQuerySchema,
@@ -58,7 +59,7 @@ export const projectsOperations = [
     summary: 'List the projects the person can see',
     description:
       'The projects the person may open, one short row each: `id`, `name`, `status`, `projectName` (the profile’s name for it), ' +
-      '`siteAddress` and dates. `nameContains` finds one by either name; `view: "full"` adds the profile (large). ' +
+      '`siteAddress` and dates. `nameContains` finds one by either name (when none holds it, `similar` lists the nearest names); `view: "full"` adds the profile (large). ' +
       'Start here: most other operations take a project id from this list.',
     method: 'GET',
     path: '/api/projects',
@@ -143,10 +144,13 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Read a project’s overview',
     description:
-      'The project’s overview as its home page shows it: profile summary, counts and the latest activity. A good first read.',
+      'The project’s overview as its home page shows it: profile summary, counts and the latest activity; ' +
+      '`include: ["members"]` adds who is on the project, each with their role, as `members` (`people`, `total`), or ' +
+      '`membersWithheld`, why the person may not see them. A good first read.',
     method: 'GET',
     path: '/api/projects/[id]/overview',
     params: projectParams,
+    query: projectOverviewQuerySchema,
     load: () => import('@/app/api/projects/[id]/overview/route'),
   },
   {
@@ -194,7 +198,7 @@ export const projectsOperations = [
     summary: 'List a project’s members',
     description:
       'The people holding a project role: `userId`, `name`, `email`, `role`, `organizationMembershipId`, `roleAssignmentId` (null when access comes through a group or an ' +
-      'organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: "organization"` lists everyone, `role` null for those without one. Needs project:members:manage.',
+      'organization-wide right), plus `viewerUserId` and `nextCursor`. `scope: "organization"` lists everyone, `role` null for those without one; the text prints `email` and the two ids only there. Needs project:members:manage.',
     method: 'GET',
     path: '/api/projects/[id]/members',
     params: projectParams,
@@ -222,7 +226,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Remove a member’s project role',
     description:
-      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. ' +
+      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members` with `scope: "organization"`. ' +
       'Needs project:members:manage. Re-adding is access-change `act: member-add`.',
     method: 'DELETE',
     path: '/api/projects/[id]/members/[assignmentId]',

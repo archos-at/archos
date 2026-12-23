@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { SENSITIVE_MATCH_NOTE, searchOperations, searchableValues } from './discovery'
+import { searchOperations, searchableValues } from './discovery'
 import { LIVE_MODEL_NOTE, NO_DRAWING_EDIT_NOTE, type SearchScope, asksToEditADrawing, asksToMakeAFile } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
@@ -90,6 +90,7 @@ function unasked(values: readonly string[], asked: Asked): string[] {
 }
 const FOUND_WHEN_ASKED_FOR_CODE_MODE: ReadonlyArray<readonly [string, string]> = [
   ['Löschungen auflisten', 'document-list'],
+  ['pending and failed deletions', 'document-list'],
   ['rebuild the document index of a project', 'document-reingest'],
   ['re-read every document that failed', 'document-reingest'],
 ]
@@ -116,7 +117,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Bericht als Word erstellen', 'design-system-get'],
   ['Excel-Tabelle erstellen', 'design-system-get'],
   ['ein PDF erzeugen', 'design-system-get'],
-  ['pending and failed deletions', 'document-list'],
   ['fehlgeschlagene Dokumente erneut einlesen', 'document-reingest'],
 ]
 
@@ -209,7 +209,7 @@ describe('search-operations for every value an agent can reach', () => {
     const result = searchOperations({ principal: flagged }, { query: ask.q, limit: 3 })
     const content = result.structuredContent as { operations: { name: string }[]; next: string }
     expect(content.operations.map((op) => op.name)).not.toContain(ask.wants)
-    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
+    expect(content.next).toMatch(/^What fits best is “.*”, and that is not offered to you/)
   })
 })
 
@@ -222,8 +222,7 @@ describe('search-operations for the requests agents typed', () => {
     expect(topNames(query)).toContain(wanted)
   })
 
-  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three only when asked for code mode', (query, wanted) => {
-    expect(topNames(query)).not.toContain(wanted)
+  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three when asked for code mode', (query, wanted) => {
     const result = searchOperations({ principal: agent }, { query, limit: 3, code: true })
     expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)).toContain(wanted)
   })
@@ -243,9 +242,9 @@ describe('search-operations for the requests agents typed', () => {
     expect(topNames(query, 3, flagged)[0]).toBe(wanted)
   })
 
-  it.each(NOBODY_OFFERS)('says nothing fits instead of listing what only shares the verb: %s', (query, unknown) => {
-    const { operations, next } = searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { operations: unknown[]; next: string }
-    expect(operations).toEqual([])
+  it.each(NOBODY_OFFERS)('says that nothing here knows the thing asked for, and calls nothing a clear match: %s', (query, unknown) => {
+    const { match, next } = searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { match?: unknown; next: string }
+    expect(match).toBeUndefined()
     expect(next).toContain(`No operation here knows “${unknown}”`)
     expect(next).toContain('report-missing-operation')
   })

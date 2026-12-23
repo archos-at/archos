@@ -7,7 +7,9 @@ from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow
 from cad_connector.element_details import same
 from cad_connector.element_drafts import ElementDraft
+from cad_connector.hosted_openings import HOSTED, hosted_openings
 from cad_connector.instances import Instance
+from cad_connector.property_catalogue import UNITS
 from cad_connector.story_plans import (
     named_zones,
     read_builds,
@@ -22,7 +24,8 @@ SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMa
 THICK = ("thickness", "begThickness", "endThickness", "offsetFromOutside")
 FACES = ("outerFace", "innerFace")
 MOVED = 0.0005
-STANDS = ("begCoordinate.x", "begCoordinate.y", "endCoordinate.x", "endCoordinate.y", "arcAngle")
+BEGINS = ("begCoordinate.x", "begCoordinate.y")
+STANDS = (*BEGINS, "endCoordinate.x", "endCoordinate.y", "arcAngle")
 
 
 async def with_sections(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> list[AnnouncedRow]:
@@ -65,11 +68,34 @@ async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[Annou
 def _displaced(plan: Plan, rows: Sequence[AnnouncedRow]) -> list[ElementDraft]:
     gone = {one.row.guid for one in rows if one.row.action == "delete"}
     return [
-        one
-        for guid, one in plan.drafts.items()
-        if one.kind == "Wall"
-        and (guid in gone or not all(same(one.before.get(name), one.after.get(name)) for name in STANDS))
+        one for guid, one in plan.drafts.items() if one.kind == "Wall" and (guid in gone or not _keeps(one, STANDS))
     ]
+
+
+def _keeps(one: ElementDraft, names: Sequence[str]) -> bool:
+    return all(same(one.before.get(name), one.after.get(name)) for name in names)
+
+
+async def _carried(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> list[dict]:
+    told = {one.row.guid for one in rows}
+    gone = {one.row.guid for one in rows if one.row.action == "delete"}
+    hosts = {
+        guid: one
+        for guid, one in plan.drafts.items()
+        if one.kind in HOSTED and guid not in gone and (any(one.shift) or one.turned or not _keeps(one, BEGINS))
+    }
+    found = await hosted_openings(instance, hosts) if hosts else {}
+    counts = {kind: len(set(guids) - told) for kind, guids in found.items()}
+    return [{"type": kind, "count": count} for kind, count in counts.items() if count]
+
+
+def _named_fields(plan: Plan) -> dict[str, dict]:
+    """What Archicad calls the properties the change writes, and what it measures them in."""
+    written = {one.prop.key: one.prop for one in plan.changing}
+    return {
+        key: {"name": key if one.custom else one.name, "measure": one.base_type if one.base_type in UNITS else None}
+        for key, one in written.items()
+    }
 
 
 def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
@@ -87,10 +113,13 @@ async def pictures_of(
     }
     drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations, there))
     composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
+    carried = await unless_it_fails("the openings that go along", _carried(instance, plan, rows))
     found = {
         "plan": drawn and drawn.plan,
         "unlike": drawn.unlike if drawn else unlike_others(plan.details, marked),
         "composites": composites or None,
+        "fields": _named_fields(plan) or None,
+        "carried": carried or None,
         "outdatedZones": None if zones is None else named_zones(zones),
     }
     return {name: value for name, value in found.items() if value is not None}

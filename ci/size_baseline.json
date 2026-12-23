@@ -1,10 +1,9 @@
 {
   "files": {
-    "packages/agent/src/agent/common/wire_v2.py": 790,
+    "packages/agent/src/agent/common/wire_v2.py": 768,
     "packages/ris-adapter/src/ris_adapter/register.py": 610
   },
   "functions": {
-    "apps/agent-host/src/agent_host/internal_api.py::post_internal_conversation_message": 63,
     "apps/agent-host/src/agent_host/jobs/conversation_output.py::write_job_turn": 69,
     "apps/agent-host/src/agent_host/jobs/submit.py::_build_run_agent_payload": 69,
     "apps/agent-host/src/agent_host/jobs/submit.py::submit_agent_job": 112,

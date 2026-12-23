@@ -152,7 +152,8 @@ class Archicad:
     def undo(self) -> UndoStep:
         step = self.undo_steps.pop()
         self.undone.append((step, self.elements))
-        self.elements = step.before
+        given_back = [guid for guid, one in step.before.items() if self.elements.get(guid) != one]
+        self.elements, self.selection = step.before, tuple(given_back)
         return step
 
     def redo(self) -> UndoStep:

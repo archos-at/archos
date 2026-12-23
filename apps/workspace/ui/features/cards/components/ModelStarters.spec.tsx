@@ -1,8 +1,9 @@
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import { render, screen } from '@/test-utils'
-import { ModelStarters } from './ModelStarters'
+import { CadClientProvider, type CadClient } from '@/features/cad'
+import { ColoursInProgram, ModelStarters } from './ModelStarters'
 
 const send = vi.fn()
 beforeEach(() => {
@@ -28,4 +29,17 @@ test('says what is selected and starts with it', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: { count: 4, guids: [], types: { Wall: 4 } } }} />)
   expect(screen.getByTestId('model-starters').textContent).toMatch(/4 walls/i)
   expect(screen.getAllByRole('button')).toHaveLength(3)
+})
+
+test('ends the colours an earlier chat left over the drawing', async () => {
+  const show = vi.fn((..._asked: unknown[]) => Promise.resolve({ shown: 0, notFound: 0 }))
+  render(
+    <CadClientProvider value={{ show } as unknown as CadClient}>
+      <ColoursInProgram projectId="p1" projectKey="key" />
+    </CadClientProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Remove colours' }))
+  await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
+  expect(show.mock.calls[0][0]).toBe('p1')
+  expect(show.mock.calls[0][1]).toMatchObject({ mode: 'clear', projectKey: 'key' })
 })

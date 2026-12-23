@@ -92,6 +92,7 @@
             }
           },
           "waiting": null,
+          "highlighted": true,
           "stateHash": "7755380b5fef6b15316f98e5dfeb457a5849799a2d6dc8f3addd6f4641b76051"
         }
       ],

@@ -407,7 +407,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             type="button"
             data-derivation-trigger
             className={cn(
-              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left transition-colors duration-snap ease-out motion-reduce:transition-none',
+              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left @max-xs:px-3 transition-colors duration-snap ease-out motion-reduce:transition-none',
               FOCUS_RING_INSET
             )}
           >
@@ -421,7 +421,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the reader's eye. The label gives way (ellipsis) instead; the
                 trigger's `sr-only` name above carries it whole. */}
             <span
-              className="relative flex min-w-0 flex-nowrap items-center gap-x-2"
+              className="relative flex min-w-0 flex-nowrap items-center gap-x-2 @max-xs:gap-x-1.5"
               aria-hidden="true"
             >
               {/* Fixed icon slot, shared by every state: without it the text
@@ -441,7 +441,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     key={labelKey}
                     data-derivation-label
                     className={cn(
-                      'block truncate text-sm font-medium',
+                      'block truncate text-sm font-medium @max-xs:text-[13px]/5',
                       shimmer
                         ? undefined
                         : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'

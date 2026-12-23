@@ -29,6 +29,8 @@ const inOffice = (children: ReactNode, own: CadClient) => (
 )
 const draw = (children: ReactNode, own = client()) => ({ own, ...render(inOffice(children, own)) })
 
+const readAs = (testId: string) => screen.getByTestId(testId).textContent?.replaceAll('\u00A0', ' ')
+
 beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
 
 describe('the card of a change', () => {
@@ -55,6 +57,24 @@ describe('the card of a change', () => {
     expect(tones('previewed')).toEqual(['changes', 'removed'])
     expect(tones('applied')).toEqual(['done', 'removed'])
     expect(tones('applied', { revertedBy: 'back' })).toEqual(['quiet'])
+  })
+
+  it('says how far a wall moves and what goes along, and shows no coordinate', () => {
+    const moved = drawn(MOVED_SCENE, 'previewed', { id: 'moved' })
+    draw(<><ChangeBody change={moved} /><ChangeDetails change={moved} /></>)
+    expect(readAs('cad-written-fields')).toBe('Ändert: Lage (um 30 cm verschoben)')
+    expect(screen.getByTestId('cad-carried').textContent).toBe('1 Tür geht mit')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(readAs('cad-change-groups')).toContain('um 30 cm verschoben')
+    expect(document.body.textContent).not.toMatch(/4,45|4,75/)
+  })
+
+  it('names a property as the CAD program does, with its unit, and says from what to what', () => {
+    const [row] = DOOR_SCENE.changes
+    const picture = { plan: null, composites: {}, fields: { WindowDoor_SomeDepthInside: { name: 'F/T Einbautiefe', measure: 'length' as const } } }
+    const rows = [{ ...row, field: 'WindowDoor_SomeDepthInside', before: 0.12, after: 0.2 }, { ...row, guid: 'other', field: 'WindowDoor_SillHeightFromAnchor', before: 0.2, after: 0.9 }]
+    draw(<ChangeBody change={change('previewed', { id: 'sills', changes: rows, picture })} />)
+    expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe (12 cm → 20 cm), Parapethöhe (20 cm → 90 cm)')
   })
 
   it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {
@@ -179,6 +199,6 @@ describe('the picture above an answer', () => {
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ mode: 'highlight' })
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Aufheben' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Farben entfernen' })).toBeNull()
   })
 })

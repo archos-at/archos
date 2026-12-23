@@ -79,6 +79,7 @@ class SearchArgs:
     shelf: str | None
     document_type: str | None
     refers_to: str | None
+    limit: int | None = None
 
 
 def parse_args(
@@ -96,6 +97,7 @@ def parse_args(
     shelf: str | None,
     document_type: str | None,
     refers_to: str | None,
+    limit: int | None = None,
 ) -> SearchArgs | str:
     query = (query or "").strip()
     if not query:
@@ -138,6 +140,7 @@ def parse_args(
         shelf=shelf,
         document_type=document_type,
         refers_to=refers_to,
+        limit=limit,
     )
 
 
@@ -301,6 +304,7 @@ class KnowledgeSearch:
             regex_mode=args.mode == "regex",
             context=args.context,
             stemmed=bool(args.stemmed),
+            limit=args.limit,
             shelf=None,  # already applied to ``targets``
             outcome=outcome,
         )

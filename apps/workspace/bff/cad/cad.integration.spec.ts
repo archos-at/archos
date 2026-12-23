@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The connection to a person's CAD program against a REAL Postgres (migrations 0358 to 0361), through the
+ * The connection to a person's CAD program against a REAL Postgres (the cad migrations), through the
  * restricted runtime role:
  *
  *   scripts/rls-test-db.sh --only bff/cad/cad.integration.spec.ts
@@ -75,6 +75,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
         modelRevision: '1',
         selection: { count: 1, guids: [DOOR] },
         waiting: null,
+        highlighted: false,
         stateHash: null,
       },
     ],
@@ -175,6 +176,17 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect((await connection.getConnection(ANNA)).devices[0].problems).toMatchObject([{ reason: 'missing_tapir' }])
     await machine.sync()
     expect((await connection.getConnection(ANNA)).devices[0].problems).toEqual([])
+  })
+
+  it('says whether colours still lie over the drawing', async () => {
+    const machine = await machineOf(ANNA)
+    const [own] = report(randomUUID(), {}).instances
+    const instances = (highlighted: boolean) => [{ ...own, highlighted }]
+    const standing = async () => (await connection.getConnection(ANNA)).models.some(({ instanceId, highlighted }) => instanceId === own.instanceId && highlighted)
+    await machine.sync({ instances: instances(true) })
+    expect(await standing()).toBe(true)
+    await machine.sync({ instances: instances(false) })
+    expect(await standing()).toBe(false)
   })
 
   it('offers a model for linking again once its project is closed to the person', async () => {

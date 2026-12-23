@@ -19,5 +19,5 @@ const { href, arrow = false, cta, ctaLabel, class: className } = Astro.props;
   data-ph-capture-attribute-cta-label={ctaLabel}
 >
   <slot />
-  {arrow && ' →'}
+  {arrow && <>&nbsp;<span class="ui-link-arrow">→</span></>}
 </a>

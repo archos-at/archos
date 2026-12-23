@@ -91,6 +91,7 @@ class InstanceReport(Wire):
     model_revision: str | None
     selection: Selection | None
     waiting: Waiting | None
+    highlighted: bool = False
     state_hash: str | None = None
 
 

@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 
 import pytest
+from langchain_core.tools import StructuredTool
 
 from agent.cards.models import answer_card_adapter
 from agent.cards.registry import CardRegistry
@@ -13,6 +14,7 @@ from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.common.tool_facts import collecting_facts
+from agent.tools.execute.code_tools import CodeTools
 from agent.tools.workspace import cards
 from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
@@ -465,6 +467,90 @@ async def test_no_access_and_not_there_are_one_reason(server, registry, emitted,
     await workspace.run_call("folder-rename", CALL_INPUT)
 
     assert _action_row(emitted)[1].failure == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (400, "VALIDATION_ERROR"),
+        (400, "CODE_MODE_ONLY"),
+        (404, "UNKNOWN_OPERATION"),
+        (422, "invalid_input"),
+        (422, "IDEMPOTENCY_KEY_REUSED"),
+    ],
+)
+async def test_an_input_the_door_refused_is_a_misfit(server, registry, emitted, status, code) -> None:
+    server.append(structured_answer({"problem": {"status": status, "code": code}}, "Not run: x", is_error=True))
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    finished = _action_row(emitted)[1]
+    assert (finished.status, finished.failure) == ("error", "misfit")
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "failure"),
+    [
+        (400, "BAD_REQUEST", None),
+        (422, "NOT_A_PDF", None),
+        (403, "UNKNOWN_OPERATION", "unavailable"),
+        (404, "VALIDATION_ERROR", "unavailable"),
+        (500, "VALIDATION_ERROR", None),
+    ],
+)
+async def test_a_refusal_of_the_thing_itself_is_no_misfit(server, registry, emitted, status, code, failure) -> None:
+    server.append(structured_answer({"problem": {"status": status, "code": code}}, "Not run: x", is_error=True))
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert _action_row(emitted)[1].failure == failure
+
+
+async def test_a_refusal_without_a_code_is_never_read_from_its_text(server, registry, emitted) -> None:
+    server.append(structured_answer(None, "Not run: VALIDATION_ERROR (HTTP 400)", is_error=True))
+
+    await workspace.run_call("folder-rename", CALL_INPUT)
+
+    assert _action_row(emitted)[1].failure is None
+
+
+async def test_a_refused_call_and_its_correction_name_one_operation(server, registry, emitted) -> None:
+    server.append(structured_answer({"problem": {"status": 400, "code": "VALIDATION_ERROR"}}, "x", is_error=True))
+    server.append(structured_answer({"projects": []}, "none"))
+
+    await workspace.run_call("project-update", {"id": "p1", "name": "Haus A"})
+    await workspace.run_call("project-update", {"id": "p1", "set": "name", "name": "Haus A"})
+
+    refused, corrected = [step for step in emitted.steps if step.kind == "action" and step.status != "running"]
+    assert refused.target != corrected.target
+    assert refused.operation == corrected.operation == "project-update"
+
+
+async def test_a_row_of_its_own_kind_names_its_operation_too(server, registry, emitted) -> None:
+    server.append(structured_answer({"problem": {"status": 400, "code": "VALIDATION_ERROR"}}, "x", is_error=True))
+
+    await workspace.run_call("ifc-measure", {})
+
+    finished = _action_row(emitted)[1]
+    assert (finished.verb, finished.operation, finished.failure) == ("model", "ifc-measure", "misfit")
+
+
+async def test_the_calls_of_a_script_say_the_same(server, registry, emitted) -> None:
+    server.append(structured_answer({"problem": {"status": 400, "code": "VALIDATION_ERROR"}}, "x", is_error=True))
+    tool = StructuredTool.from_function(coroutine=workspace.call_operation, name="call_operation", description="x")
+
+    await CodeTools({"call_operation": tool}, "c1").call("call_operation", {"name": "project-list", "input": {}})
+
+    finished = _action_row(emitted)[1]
+    assert (finished.operation, finished.failure) == ("project-list", "misfit")
+
+
+async def test_an_operation_name_too_long_for_the_row_keeps_the_row(server, registry, emitted) -> None:
+    server.append(structured_answer({"problem": {"status": 404, "code": "UNKNOWN_OPERATION"}}, "x", is_error=True))
+
+    await workspace.run_call("x" * 400, {})
+
+    assert _action_row(emitted)[1].failure == "misfit"
 
 
 async def test_a_rate_limited_call_is_an_error_row(server, registry, emitted) -> None:

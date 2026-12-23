@@ -59,14 +59,14 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
   const layout = useMemo(() => planFan(sheetRoom(width || FALLBACK_W), cards.length), [width, cards.length])
 
   const [foldOverrides, setFoldOverrides] = useState<ReadonlyMap<number, boolean>>(new Map())
-  const rounds = useMemo(() => withActionRounds(retrievalRounds(steps), steps), [steps])
+  const rounds = useMemo(() => withActionRounds(retrievalRounds(steps), steps, live), [steps, live])
   const roundCount = rounds.length
   const unplacedSteps = useMemo(() => {
-    const placed = placedLookIds(workRounds(steps))
+    const placed = placedLookIds(workRounds(steps, live))
     return placed.size === 0
       ? steps
       : steps.filter((step) => !(step.kind === 'look' && placed.has(step.id)))
-  }, [steps])
+  }, [steps, live])
   const roundCountRef = useRef(roundCount)
   useEffect(() => {
     roundCountRef.current = roundCount

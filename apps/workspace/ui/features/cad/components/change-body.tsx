@@ -18,6 +18,7 @@ import type { CadChangeState } from '@/lib/cad/wire'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
+import { ToldFieldsProvider } from '../hooks/told-fields'
 import { useElementWords } from '../hooks/use-element-words'
 import { alsoChangedOf, decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import {
@@ -27,7 +28,7 @@ import {
   guidsOf,
   summarize,
   toldOneByOne,
-  withoutFlagsBeside,
+  readable,
 } from '../lib/change-table'
 import { ChangeGroups } from './change-groups'
 import { ChangePicture, TakeAllIn } from './change-picture'
@@ -35,6 +36,9 @@ import { LeftOutList } from './change-reasons'
 import { AppliedReport, BeforeApplying, ConflictList, ConflictNames, Measured } from './change-report'
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
+import type { StoryView } from './story-picture'
+
+const NOTHING_TOLD = {}
 
 export type AskAgent = (text: string) => void
 
@@ -80,24 +84,26 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   const { status, changes } = change
   const pictured = isPictured(change)
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
-      <ChangeHeadline change={change} selection={selection} />
-      {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
-      <WaitingForPerson change={change} />
-      {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
-      {pictured && (
-        <ChangePicture
-          change={change}
-          selection={selection}
-          action={<ShowChange change={change} selection={selection} inSpace />}
-        />
-      )}
-      {status === 'previewed' && (
-        <BeforeApplying change={change} rows={selection?.kept ?? changes} />
-      )}
-      <Outcome change={change} onChanged={onChanged} />
-      <NextStep change={change} onAsk={onAsk} />
-    </div>
+    <ToldFieldsProvider value={change.picture?.fields ?? NOTHING_TOLD}>
+      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
+        <ChangeHeadline change={change} selection={selection} />
+        {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
+        <WaitingForPerson change={change} />
+        {changes.length === 0 && <p className="text-sm">{t('change.none')}</p>}
+        {pictured && (
+          <ChangePicture
+            change={change}
+            selection={selection}
+            action={(view) => <ShowChange change={change} selection={selection} view={view} />}
+          />
+        )}
+        {status === 'previewed' && (
+          <BeforeApplying change={change} rows={selection?.kept ?? changes} />
+        )}
+        <Outcome change={change} onChanged={onChanged} />
+        <NextStep change={change} onAsk={onAsk} />
+      </div>
+    </ToldFieldsProvider>
   )
 }
 
@@ -120,14 +126,14 @@ const isPictured = (change: ChangeOnCard): boolean =>
 function ShowChange({
   change: { projectId, id, status, changes },
   selection,
-  inSpace,
-}: Pick<ChangeBodyProps, 'change' | 'selection'> & { inSpace?: boolean }): JSX.Element {
+  view,
+}: Pick<ChangeBodyProps, 'change' | 'selection'> & { view?: StoryView }): JSX.Element {
   const kept = selection?.kept ?? changes
   const guids = useMemo(
     () => guidsOf(kept.filter((row) => status !== 'applied' || row.action !== 'delete')),
     [kept, status]
   )
-  return <ShowInModel projectId={projectId} changeId={id} guids={guids} inSpace={inSpace} />
+  return <ShowInModel projectId={projectId} changeId={id} guids={guids} view={view} />
 }
 
 const STATE_LINE = 'scroll-mb-4 scroll-mt-[calc(var(--chat-toolbar-clear,4.5rem)+1rem)]'
@@ -198,89 +204,91 @@ export function ChangeDetails({
   const { id, projectId, status, changes, title, outcome } = change
   const { leftOut, revertedBy, reason, conflicts, plan } = decisionOf(change)
   const planned = isPictured(change) && plan !== null
-  const rows = useMemo(() => withoutFlagsBeside(changes), [changes])
+  const rows = useMemo(() => readable(changes), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
   const { along, also } = useMemo(() => {
     const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
     return {
-      along: groupChanges(withoutFlagsBeside(followed)),
-      also: groupChanges(withoutFlagsBeside([...own, ...unexpected])),
+      along: groupChanges(readable(followed)),
+      also: groupChanges(readable([...own, ...unexpected])),
     }
   }, [change])
   if (changes.length === 0) return null
   return (
-    <Collapsible className="group/details flex min-w-0 flex-col">
-      <CollapsibleTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground -ml-2 self-start px-2"
-          data-attr="cad-change-details"
-        >
-          <ChevronRight
-            className="duration-quick transition-transform ease-out group-data-[state=open]/details:rotate-90 motion-reduce:transition-none"
-            aria-hidden
-          />
-          {t('change.details')}
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="flex min-w-0 flex-col gap-3 pt-2">
-          {status !== 'previewed' && !titleTellsMore(change) && (
-            <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
-          )}
-          {reason && (
-            <p className="text-muted-foreground text-sm [overflow-wrap:anywhere] text-pretty">
-              {reason}
-            </p>
-          )}
-          <ConflictList conflicts={conflicts} />
-          {status === 'applied' && !revertedBy && <Measured change={change} />}
-          <ChangeGroups
-            projectId={projectId}
-            changeId={id}
-            groups={groups}
-            status={status}
-            selection={selection}
-          />
-          <LeftOutList leftOut={leftOut} />
-          {!planned && <ShowChange change={change} selection={selection} />}
-          {!groups.every((group) => toldOneByOne(group) && group.rows.length <= EACH_AT_MOST) && (
-            <ChangeRows
+    <ToldFieldsProvider value={change.picture?.fields ?? NOTHING_TOLD}>
+      <Collapsible className="group/details flex min-w-0 flex-col">
+        <CollapsibleTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:text-foreground -ml-2 self-start px-2"
+            data-attr="cad-change-details"
+          >
+            <ChevronRight
+              className="duration-quick transition-transform ease-out group-data-[state=open]/details:rotate-90 motion-reduce:transition-none"
+              aria-hidden
+            />
+            {t('change.details')}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="flex min-w-0 flex-col gap-3 pt-2">
+            {status !== 'previewed' && !titleTellsMore(change) && (
+              <p className="text-sm [overflow-wrap:anywhere] text-pretty">{title}</p>
+            )}
+            {reason && (
+              <p className="text-muted-foreground text-sm [overflow-wrap:anywhere] text-pretty">
+                {reason}
+              </p>
+            )}
+            <ConflictList conflicts={conflicts} />
+            {status === 'applied' && !revertedBy && <Measured change={change} />}
+            <ChangeGroups
               projectId={projectId}
               changeId={id}
               groups={groups}
-              count={rows.length}
+              status={status}
               selection={selection}
             />
-          )}
-          {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
-          {[
-            { head: t('change.followedHead'), key: 'along', groups: along },
-            { head: t('change.alsoChangedHead'), key: 'also', groups: also },
-          ].map(
-            (part) =>
-              part.groups.length > 0 && (
-                <div key={part.key} className="flex flex-col gap-2">
-                  <p className="text-name">{part.head}</p>
-                  <ChangeGroups
-                    projectId={projectId}
-                    changeId={`${id}:${part.key}`}
-                    groups={part.groups}
-                    status={status}
-                  />
-                </div>
-              )
-          )}
-          {outcome?.undoName && !revertedBy && (
-            <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">
-              {t('change.undoName', { name: outcome.undoName })}
-            </p>
-          )}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+            <LeftOutList leftOut={leftOut} />
+            {!planned && <ShowChange change={change} selection={selection} />}
+            {!groups.every((group) => toldOneByOne(group) && group.rows.length <= EACH_AT_MOST) && (
+              <ChangeRows
+                projectId={projectId}
+                changeId={id}
+                groups={groups}
+                count={rows.length}
+                selection={selection}
+              />
+            )}
+            {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
+            {[
+              { head: t('change.followedHead'), key: 'along', groups: along },
+              { head: t('change.alsoChangedHead'), key: 'also', groups: also },
+            ].map(
+              (part) =>
+                part.groups.length > 0 && (
+                  <div key={part.key} className="flex flex-col gap-2">
+                    <p className="text-name">{part.head}</p>
+                    <ChangeGroups
+                      projectId={projectId}
+                      changeId={`${id}:${part.key}`}
+                      groups={part.groups}
+                      status={status}
+                    />
+                  </div>
+                )
+            )}
+            {outcome?.undoName && !revertedBy && (
+              <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">
+                {t('change.undoName', { name: outcome.undoName })}
+              </p>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </ToldFieldsProvider>
   )
 }
 

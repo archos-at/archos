@@ -3,7 +3,7 @@ import 'server-only'
 export { fromOperationResult } from './discovery-results'
 export { RECORDS_META_KEY } from './records-meta'
 export { inputSchemaOf } from './discovery-input-schema'
-export { MAX_SEARCH_QUERY_LENGTH, SENSITIVE_MATCH_NOTE, nothingMatched, searchOperations, searchableValues } from './discovery-search'
+export { MAX_SEARCH_QUERY_LENGTH, nothingMatched, personsMatchNote, searchOperations, searchableValues } from './discovery-search'
 export { describeOperation } from './discovery-describe'
 export {
   type OperationRefusal,

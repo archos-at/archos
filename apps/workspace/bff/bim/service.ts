@@ -7,6 +7,7 @@ import { files } from '@/lib/files/client'
 import { declareDocuments } from '@/lib/files/declaration'
 import type { FilesPriority } from '@/lib/files-contract/types.generated'
 import { completeBimModel, failBimModel, startBimModel, type BimModelFiles } from './extraction-repository'
+import { queueModelPicture } from './model-picture-store'
 import { IfcArchiveError, unwrapIfcArchive } from './ifc-archive'
 import { isIfcFilename, maxIfcBytesFrom, type ElementBounds } from './types'
 
@@ -132,6 +133,10 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
 
     await declareDocuments(organizationId, [input.documentId], { priority: input.priority }).catch((error: unknown) =>
       console.warn('[bim extraction] the model’s document was not declared on its digest:', error)
+    )
+
+    await queueModelPicture(organizationId, input.documentId, run).catch((error: unknown) =>
+      console.warn('[bim extraction] the model’s picture was not queued; the first card that shows it asks again:', error)
     )
 
     return { modelId, status: 'ready', elementCount: elements.length }

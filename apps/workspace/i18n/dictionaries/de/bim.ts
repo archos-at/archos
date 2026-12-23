@@ -52,6 +52,8 @@ export const bim: typeof en.bim = {
   health: {
     title: 'Modellprüfung',
     score: 'Modellqualität {score}/100',
+    scoreRule:
+      'Unter {errorFreeMinimum} Punkten ist mindestens ein Fehler offen. Je mehr Bauteile ein Befund betrifft, desto mehr Punkte kostet er.',
     clean:
       'In diesen Prüfpunkten wurden keine Auffälligkeiten gefunden. Bei den geprüften Bauteilen ist jedes verortet, eindeutig identifiziert und benannt.',
     showElements: 'Bauteile zeigen',
@@ -324,6 +326,7 @@ export const bim: typeof en.bim = {
     revision: 'Fassung {index}',
     latest: 'Aktuell',
     compare: 'Mit {previous} vergleichen',
+    openErrors: '{count} Fehler offen',
     noDelta: 'Für diese Fassung liegen keine vergleichbaren Kennzahlen vor.',
     delta: {
       elements: 'Bauteile',
@@ -337,7 +340,7 @@ export const bim: typeof en.bim = {
     notFound: 'Dieses Bauteil ist im Modell nicht enthalten.',
   },
   link: {
-    copy: 'Link zur Ansicht kopieren',
+    copy: 'Link für Personen im Projekt kopieren',
     copied: 'Link kopiert',
     failed: 'Der Link konnte nicht kopiert werden',
   },

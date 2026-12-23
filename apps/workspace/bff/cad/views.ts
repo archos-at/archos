@@ -17,6 +17,7 @@ export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   cadVersion: instance.cadVersion,
   warning: instance.warning,
   selection: instance.selection,
+  highlighted: instance.highlighted,
   linkedProjectId: model.linkedProjectId,
   linkedProjectName: model.linkedProjectName,
   linkedModelId: model.linkedModelId,
@@ -53,7 +54,7 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
 
 /** An agent reads what the build-ups are made of and what stands out, and leaves the drawings, thousands of points, to the person. */
 const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
-  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null } : null
+  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null, fields: undefined } : null
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({
   id: change.id,

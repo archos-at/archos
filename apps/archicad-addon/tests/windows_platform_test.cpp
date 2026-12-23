@@ -80,6 +80,34 @@ void runsTasksOnTheMainThreadInOrder ()
     CHECK_EQUAL (order, "abc");
 }
 
+void keepsThePointerItHadOverItsOwnWindow ()
+{
+    const HWND window = CreateWindowExW (WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP | WS_VISIBLE, 0, 0, 200, 200, nullptr, nullptr, nullptr, nullptr);
+    CURSORINFO shown = {};
+    shown.cbSize = sizeof (shown);
+    if (window == nullptr || !SetCursorPos (100, 100) || !GetCursorInfo (&shown) || shown.flags != CURSOR_SHOWING || WindowFromPoint (shown.ptScreenPos) != window) {
+        DestroyWindow (window);
+        return;
+    }
+    const HCURSOR hand = LoadCursor (nullptr, IDC_HAND);
+    const HCURSOR busy = LoadCursor (nullptr, IDC_WAIT);
+    const std::unique_ptr<PointerShape> pointer = PointerShape::create ();
+    SetCursor (hand);
+    pointer->keepOver (window);
+    SetCursor (busy);
+    pointer->keepOver (window);
+    CHECK (GetCursor () == hand);
+    pointer->keepOver (GetDesktopWindow ());
+    SetCursor (busy);
+    pointer->keepOver (window);
+    CHECK (GetCursor () == LoadCursor (nullptr, IDC_ARROW));
+    pointer->keepOver (nullptr);
+    SetCursor (busy);
+    pointer->keepOver (nullptr);
+    CHECK (GetCursor () == busy);
+    DestroyWindow (window);
+}
+
 }
 
 int main ()
@@ -89,6 +117,7 @@ int main ()
     closesQuicklyWithoutReportingAnExit ();
     refusesWhatItCannotStart ();
     runsTasksOnTheMainThreadInOrder ();
+    keepsThePointerItHadOverItsOwnWindow ();
     CHECK (fileExists (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })));
     CHECK (!fileExists (addOnFolder ()));
     CHECK (fileChangedAt (pathInFolder (addOnFolder (), { FAKE_CONNECTOR })) > 0);

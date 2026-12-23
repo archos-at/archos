@@ -245,19 +245,10 @@ function NoticeFill() {
 function ModelFill() {
   return (
     <FillSvg>
-      <path d="M100 8 168 42v38L100 114 32 80V42z" strokeWidth={1.6} strokeOpacity={0.85} />
-      <path d="M100 8v42l68 30M100 50 32 42" strokeWidth={1.5} strokeOpacity={0.5} />
-      <path d="M32 62l68 34 68-34" strokeWidth={1.3} strokeOpacity={0.3} strokeDasharray="4 4" />
-      <rect
-        x={86}
-        y={66}
-        width={28}
-        height={26}
-        fill="currentColor"
-        fillOpacity={0.07}
-        strokeWidth={1.4}
-        strokeOpacity={0.55}
-      />
+      <path d="M100 6l56 22v38l-56 22-56-22V28z" strokeWidth={1.6} strokeOpacity={0.85} />
+      <path d="M44 28l56 22 56-22M100 50v38" strokeWidth={1.5} strokeOpacity={0.5} />
+      <path d="M44 47l56 22 56-22" strokeWidth={1.3} strokeOpacity={0.3} strokeDasharray="4 4" />
+      <path d="M118 81V65l14-5.5v16z" fill="currentColor" fillOpacity={0.07} strokeWidth={1.4} strokeOpacity={0.55} />
     </FillSvg>
   )
 }

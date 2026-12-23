@@ -12,16 +12,17 @@ import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
 import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
-import { writtenFields } from '../lib/change-table'
+import { readable, writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
 import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
 import type { PlanElement } from './plan-presses'
-import { StoryPicture } from './story-picture'
+import { StoryPicture, type StoryView } from './story-picture'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
+type StoryPictureAction = (view: StoryView) => ReactNode
 
 const MARKS = [
   { mark: 'left', ink: 'bg-(--data-series-4)', says: 'plan.left' },
@@ -44,7 +45,7 @@ export function ChangePicture({
   change: ChangeOnCard
   selection?: ChangeSelection
   /** Beside the plan, to see the same in the CAD program. */
-  action?: ReactNode
+  action?: StoryPictureAction
 }): JSX.Element | null {
   const { plan, composites, revertedBy } = decisionOf(change)
   const rows = selection?.kept ?? change.changes
@@ -67,7 +68,7 @@ function ChangePlan({
   change: ChangeOnCard
   plan: Plan
   selection?: ChangeSelection
-  action?: ReactNode
+  action?: StoryPictureAction
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
@@ -87,7 +88,7 @@ function ChangePlan({
   const atElements = useMemo(
     () =>
       wordsAtElements(
-        changes,
+        readable(changes),
         (row) => words.pair(row.before, row.after, row.field).after
       ),
     [changes, words]

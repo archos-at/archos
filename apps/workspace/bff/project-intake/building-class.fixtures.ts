@@ -36,6 +36,21 @@ export const known = (value: BuildingClassResult['value']) => ({
 export const BUILDING_CLASS_CASES: [string, Inputs, BuildingClassResult][] = [
   ['an EFH, freistehend and reachable from three sides, is GK 1', singleFamilyHouse, known(1)],
   [
+    'the same house with two dwellings and a garage is GK 1',
+    { ...singleFamilyHouse, use_units: 2, uses: ['residential', 'garage'] },
+    known(1),
+  ],
+  [
+    'the same house with two offices is GK 2: GK 1 holds two dwellings or one business unit',
+    { ...singleFamilyHouse, use_units: 2, uses: ['office'] },
+    known(2),
+  ],
+  [
+    'the same house with a dwelling and a shop is GK 2',
+    { ...singleFamilyHouse, use_units: 2, uses: ['residential', 'retail'] },
+    known(2),
+  ],
+  [
     'the same EFH without three-side access is GK 2',
     { ...singleFamilyHouse, access_three_sides: 'no' },
     known(2),

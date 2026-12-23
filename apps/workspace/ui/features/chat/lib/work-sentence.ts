@@ -4,7 +4,7 @@ import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
 import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
-import { operationWording, outcomeUnclear } from './workspace-operations'
+import { isKnownChange, operationWording, outcomeUnclear } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -405,6 +405,7 @@ const failedWord = (action: StoredAction): 'notOpen' | 'noReply' | 'failed' => {
 const failureNote = (t: Translator, action: StoredAction): string => {
   if (outcomeUnclear(action)) return t('thinking.work.failure.unclear')
   if (!action.failure) return t(isOpenModelCall(action) ? 'thinking.work.failure.openModel' : 'thinking.work.failedNote')
+  if (action.failure === 'misfit' && isKnownChange(action)) return t('thinking.work.failure.misfitChange')
   return t(`thinking.work.failure.${action.failure === 'unclear' ? 'unreachable' : action.failure}`)
 }
 

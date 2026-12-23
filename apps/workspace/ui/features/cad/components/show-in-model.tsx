@@ -5,19 +5,22 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
 import { HighlightToggle } from './highlight-toggle'
+import type { StoryView } from './story-picture'
+
+const WINDOWS = { plan: 'plan', space: '3d' } as const
 
 /** Shows every element of a change in the CAD program. */
 export function ShowInModel({
   projectId,
   changeId,
   guids,
-  inSpace = false,
+  view,
 }: {
   projectId: string
   changeId: string
   guids: readonly string[]
-  /** Opens the 3D window, where an element is seen whatever story the person has open. */
-  inSpace?: boolean
+  /** The picture the person looks at: the CAD program opens the same view. */
+  view?: StoryView
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
@@ -41,9 +44,9 @@ export function ShowInModel({
       problem={failed ? (problem ?? 'internal') : null}
       note={active ? t(`shown.${state}`) : null}
       onToggle={() =>
-        active ? clear() : show({ key: all, guids }, { zoom: true, window: inSpace ? '3d' : undefined })
+        active ? clear() : show({ key: all, guids }, { zoom: true, window: view && WINDOWS[view] })
       }
-      label={inSpace ? t('shown.inSpace') : undefined}
+      label={view ? t('shown.inProgram') : undefined}
       dataAttr="cad-change-show-all"
       state={mine ? state : 'rest'}
     />

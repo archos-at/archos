@@ -21,6 +21,7 @@ from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
 from .edition_changes import reads_changes
+from .explained_rules import with_explained_rules
 from .focus import turn_focus
 from .folder_channel import folder_lines
 from .page_furniture import page_furniture
@@ -53,7 +54,9 @@ class RankedSearch:
         self.args = args
         self.targets = targets
         self.base_collection = base_collection
-        self.top_k, self.max_per_document = budgets
+        configured_top_k, self.max_per_document = budgets
+        self.answer_k = args.limit or configured_top_k
+        self.top_k = max(configured_top_k, self.answer_k)
         self.pushdown = qdrant_plan(
             doc_class=args.doc_class,
             folder=args.folder,
@@ -85,6 +88,13 @@ class RankedSearch:
         if self.args.grouping:
             candidate_k = max(candidate_k, self.top_k * GROUP_OVERFETCH)
         return candidate_k
+
+    @property
+    def narrowed(self) -> bool:
+        args = self.args
+        return any(
+            (args.doc_class, args.title_contains, args.file_name, args.folder, args.document_type, args.refers_to)
+        )
 
     @property
     def query(self) -> str:
@@ -371,6 +381,8 @@ class RankedSearch:
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         ordered = list(merged.chunks)
+        if not (self.narrowed or self.args.grouping):
+            ordered = (await with_explained_rules(self.engine.retriever, ordered))[: self.args.limit]
         tables = await whole_tables(self.engine.retriever, ordered, self.query)
         return merged.model_copy(update={"chunks": in_reading_order(tables)}), groups_trailer
 
@@ -380,11 +392,11 @@ class RankedSearch:
         ordered = fusion.open_file_first(merged.chunks, self.max_per_document, reserve=pool)
         if self.args.grouping:
             every_group = group_by_document(ordered, pool)
-            groups = every_group[: self.top_k]
+            groups = every_group[: self.answer_k]
             capped = [group.best for group in groups]
             groups_trailer = render_document_groups(groups, sum(group.passages for group in every_group))
         else:
-            capped = fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document)
+            capped = fusion.apply_diversity_cap(ordered, self.answer_k, self.max_per_document)
         self.dropped_by_cap = max(0, pre_cap_count - len(capped))
         return merged.model_copy(update={"chunks": capped}), groups_trailer
 
@@ -419,7 +431,7 @@ class RankedSearch:
         )
 
     async def _rendered(self, merged, coverage, groups_trailer: str) -> str:
-        from agent.common.passage_excerpts import places_only_unless_asked
+        from agent.common.passage_excerpts import places_only
         from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
         from agent.common.turn_status import lane_tool_scope
 
@@ -446,7 +458,7 @@ class RankedSearch:
             )
             return "\n\n".join(part for part in (notice + empty, folders_trailer) if part)
         trailer = "\n\n".join(part for part in (groups_trailer, folders_trailer) if part)
-        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(False):
+        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only(coverage is not None):
             formatted = await asyncio.to_thread(
                 search_results.format_results,
                 merged,

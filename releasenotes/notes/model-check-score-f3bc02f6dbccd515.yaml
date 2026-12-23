@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    The model check no longer gives a high score to a model with an open error. Below 70 points at
+    least one error is open, and the list of revisions shows how many.

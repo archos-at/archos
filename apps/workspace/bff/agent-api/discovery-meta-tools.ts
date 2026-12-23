@@ -49,21 +49,21 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
   const writes = inProduct
     ? 'Most writes answer "Waits for the person": nothing changed until the person accepts the card, so say in one sentence what is ' +
       `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
-      'Two more operations run by name through call-operation: describe-operation with input { name } returns an operation\'s input schema that ' +
-      'search did not hand over; report-missing-operation with input { description, category } counts a gap after two ' +
+      'Two more operations run by name through call-operation: describe-operation with input { name, variant } explains a field you do not ' +
+      'understand, or the input of one variant where search lists only the choices; report-missing-operation with input { description, category } counts a gap after two ' +
       'phrasings found nothing, or friction with an operation, without names or document contents.'
     : 'Destructive operations are marked in search and describe results; confirm those with the person first. Where one names ' +
       '`destructiveWhen`, only those values destroy something: run the others without asking.'
   const searchDescription = inProduct
     ? 'Finds workspace operations by plain words: projects and members, folders, document versions and review, the ' +
       'inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office\'s base knowledge, the ' +
-      'organization. Answers names, one line each, marked reads, writes or destroys; a clear match brings its ' +
-      'description and input schema as `match`. Run one with call-operation. Reading a ' +
+      'organization. Answers names, one line each with the input it takes, marked reads, writes or destroys; a clear match ' +
+      'brings its description and input schema as `match`. Run one with call-operation. Reading a ' +
       'document\'s text and listing files is your own tools\' work; an operation that duplicates one is refused with that ' +
       'tool\'s name.'
     : `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
-      'operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its ' +
-      'description and input schema come with it as `match`. Then call-operation.'
+      'operation names with one line each, the input each takes and whether it reads, writes or destroys; when one clearly ' +
+      'matches, its description and input schema come with it as `match`. Then call-operation with the input shown.'
   return {
     'search-operations': {
       title: 'Search operations',
@@ -94,7 +94,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       title: 'Describe an operation',
       description:
         'One operation\'s description, annotations and input JSON Schema, by the exact name ' +
-        'search-operations returned. Call it before the first call of an operation whose input you do not know. An ' +
+        'search-operations returned. Call it for a field you do not understand; search-operations already shows the input. An ' +
         'operation with variants (its `act`, `view` or `kind` picks one) lists them; pass variant to see one\'s input. An unknown ' +
         'name comes back with similar names. A very large input comes back as an outline; pass field to open one part.',
       inputSchema: {
@@ -121,7 +121,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       title: 'Call an operation',
       description:
         'Run one operation as the signed-in person, with that person\'s rights. All fields stand at the top ' +
-        'of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the ' +
+        'of `input`, as search-operations shows them, beside the `act`, `view` or `kind` of an operation with variants and the ' +
         '`shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the ' +
         'corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. ' +
         `Do not repeat a refused call unchanged. ${writes}`,
@@ -129,7 +129,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
         type: 'object',
         properties: {
           name: { type: 'string', description: 'An operation name from search-operations.' },
-          input: { type: 'object', description: 'The operation\'s input, as describe-operation shows it.' },
+          input: { type: 'object', description: 'The operation\'s input, as search-operations or describe-operation shows it.' },
         },
         required: ['name'],
         additionalProperties: false,
