@@ -1,4 +1,4 @@
-import { ApiRequestError } from './api-error'
+import { cadJson, cadPathOf, cadRequest } from './cad-request'
 import type { OfficeComputerView, OfficeModelView } from '@/lib/cad/office-wire'
 
 export interface OfficeModels {
@@ -14,35 +14,17 @@ export interface OfficeCadClient {
   deleteCopies(projectId: string, modelId: string): Promise<void>
 }
 
-async function ask(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(path, init)
-  if (response.ok) return response
-  const body = (await response.json().catch(() => null)) as { details?: { reason?: unknown } } | null
-  const reason = body?.details?.reason
-  throw new ApiRequestError(`Request failed: ${response.status}`, response.status, typeof reason === 'string' ? reason : null)
-}
-
-const sent = (method: string, body: object): RequestInit => ({
-  method,
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-})
-
-const ofProject = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}/cad`
-
 export const HTTP_OFFICE_CAD_CLIENT: OfficeCadClient = {
-  computers: async (signal) => {
-    const answer = (await (await ask('/api/organization/computers', { signal })).json()) as { computers: OfficeComputerView[] }
-    return answer.computers
-  },
+  computers: async (signal) =>
+    (await cadJson<{ computers: OfficeComputerView[] }>('/api/organization/computers', { signal })).computers,
   endComputer: async (deviceId) => {
-    await ask(`/api/organization/computers/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
+    await cadRequest(`/api/organization/computers/${encodeURIComponent(deviceId)}`, { method: 'DELETE' })
   },
-  models: async (signal) => (await (await ask('/api/organization/model-copies', { signal })).json()) as OfficeModels,
+  models: (signal) => cadJson('/api/organization/model-copies', { signal }),
   pause: async (projectId, modelId, paused) => {
-    await ask(`${ofProject(projectId)}/sharing`, sent('PUT', { modelId, paused }))
+    await cadRequest(`${cadPathOf(projectId)}/sharing`, { method: 'PUT', body: { modelId, paused } })
   },
   deleteCopies: async (projectId, modelId) => {
-    await ask(`${ofProject(projectId)}/copies`, sent('DELETE', { modelId }))
+    await cadRequest(`${cadPathOf(projectId)}/copies`, { method: 'DELETE', body: { modelId } })
   },
 }
