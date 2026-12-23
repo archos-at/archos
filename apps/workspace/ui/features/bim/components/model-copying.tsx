@@ -21,15 +21,15 @@ export function ModelCopying({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const client = useCadClient()
-  const { shared, replace } = useSharedModel(projectId, documentId, null)
+  const { shared, tell } = useSharedModel(projectId, documentId, null)
   const [problem, setProblem] = useState<string | null>(null)
   if (!shared || !projectId) return null
 
   const copy = async (on: boolean): Promise<void> => {
     setProblem(null)
     try {
-      const models = await client.pause(projectId, shared.id, !on)
-      replace(models.find(({ id }) => id === shared.id) ?? null)
+      const next = (await client.pause(projectId, shared.id, !on)).find(({ id }) => id === shared.id)
+      if (next) tell(next)
     } catch (error) {
       setProblem(problemOf(error))
     }

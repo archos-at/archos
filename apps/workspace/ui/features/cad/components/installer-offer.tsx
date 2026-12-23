@@ -152,6 +152,7 @@ function Steps({ first, started }: { first: CadInstaller | null; started: boolea
         )}
         <span className="mt-1 block">{t('install.stepInstall')}</span>
         <Aside>{t('install.whileOpen')}</Aside>
+        <Aside>{t('install.tapir')}</Aside>
         {started && first && <Aside>{t(`install.asks.${first.system}`)}</Aside>}
       </Step>
       <Step number={2}>{t('install.stepStart')}</Step>

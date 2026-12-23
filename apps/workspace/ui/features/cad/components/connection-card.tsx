@@ -156,10 +156,10 @@ function OnThisComputer({ systems }: { systems: ReadonlySet<string | null> }): J
   return (
     <section className="flex flex-col gap-2" data-testid="cad-about">
       <SectionLabel as="h3">{t('connect.about.title')}</SectionLabel>
-      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+      <dl className="flex flex-col gap-3 text-sm">
         {facts.map(({ key, text }) => (
-          <div key={key} className="grid gap-0.5 sm:col-span-2 sm:grid-cols-subgrid">
-            <dt className="font-medium">{t(`connect.about.${key}.label`)}</dt>
+          <div key={key} className="flex flex-col gap-0.5 sm:flex-row sm:gap-6">
+            <dt className="font-medium sm:w-24 sm:shrink-0">{t(`connect.about.${key}.label`)}</dt>
             <dd className="text-muted-foreground text-pretty">{text}</dd>
           </div>
         ))}

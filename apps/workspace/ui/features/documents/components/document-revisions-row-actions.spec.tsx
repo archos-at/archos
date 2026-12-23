@@ -116,6 +116,16 @@ describe('DocumentRevisions — one visible action per row, the rest behind ⋯'
     )
   })
 
+  it('offers no comparison of texts between two versions of a building model', async () => {
+    await renderOpen({
+      file: fileFixture({ versionCount: 2, filename: 'Haus.ifc' }),
+      viewer: reviewer,
+      client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'published')]),
+    })
+    const [newest] = await screen.findAllByTestId('revision-timeline-row')
+    expect(within(newest).queryByTestId('revision-row-menu')).toBeNull()
+  })
+
   it('opens a version that was never published as text, and offers no download of it', async () => {
     await renderOpen({ viewer: reviewer, client: clientOf([makeVersion(1, 'published'), reviewed(2, 'draft')]) })
 

@@ -15,6 +15,7 @@ export const cadInstall: typeof en = {
   stepOpen: 'Datei öffnen.',
   stepInstall: 'Danach „Installieren“ wählen.',
   whileOpen: 'Ist Archicad noch offen, wartet die Installation, bis Sie es schließen.',
+  tapir: 'Mit dabei ist „Tapir“, die kostenlose Erweiterung, über die {productName} mit Archicad spricht.',
   stepStart: 'Archicad starten und ein Projekt öffnen. {productName} erscheint darin von selbst.',
   stepSignIn: 'Dort einmal anmelden.',
   warning: {

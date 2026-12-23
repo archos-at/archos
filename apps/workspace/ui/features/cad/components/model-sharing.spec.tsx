@@ -130,7 +130,7 @@ describe('a linked model', () => {
   it('says when copies come and who sees them, and what stays to be seen without', async () => {
     const pause = vi.fn<CadClient['pause']>(() => Promise.resolve([shared({ sharing: 'paused' })]))
     draw(row, { models: () => Promise.resolve([shared()]), pause })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/von selbst als neue Fassung ins Projekt, für alle dort sichtbar/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/jede Änderung als neue Fassung ins Projekt.+Sehen kann sie nur, wer Zugang zum Projekt hat/)
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() =>
       expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Fassung ins Projekt\. Die letzte \(.+\) sehen dort weiterhin alle/)
