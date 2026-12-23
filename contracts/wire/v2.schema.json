@@ -146,7 +146,8 @@
                 "unavailable",
                 "unreachable",
                 "busy",
-                "unclear"
+                "unclear",
+                "misfit"
               ],
               "type": "string"
             },
@@ -155,7 +156,7 @@
             }
           ],
           "default": null,
-          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made.",
+          "description": "Why a call failed, never its text: `unavailable` is a thing that is not there or that the person may not see (one word for both, ADR-0088), `unclear` a change that may have been made, `misfit` a call refused before it ran because its input did not fit.",
           "title": "Failure",
           "x-unknown-as-null": true
         },
@@ -246,6 +247,20 @@
           "default": null,
           "description": "The place a path-based call reached (ADR-0133), `estate` for every place the person may see. With it, `target` is the folder inside that place, absent at its root.",
           "title": "Mount"
+        },
+        "operation": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The workspace operation the call named, one name for all its variants; absent on other tools.",
+          "title": "Operation"
         },
         "pages": {
           "anyOf": [

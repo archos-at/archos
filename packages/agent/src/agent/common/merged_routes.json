@@ -1123,6 +1123,9 @@
       }
     },
     "project-overview-get": {
+      "query": [
+        "include"
+      ],
       "renamed": {
         "projectId": "params.id"
       }

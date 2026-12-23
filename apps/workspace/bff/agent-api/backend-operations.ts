@@ -114,8 +114,9 @@ const ENTRIES = [
       'document) narrow to the documents the reading of each upload found to be that kind or to refer to that, inside the search. ' +
       'A search that stops at its limit says its counts are lower bounds. `group_by: "document"` (ranked search only) returns one ' +
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
-      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
+      'Returns the platform’s configured number of hits (16 unless raised; the first line counts them) or at most `limit` (1 to 50), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
       `In a ranked search the first ${DEFAULT_EXCERPTS} carry their text and the rest are listed by clause and page; \`excerpts\` sets how many carry it. ` +
+      'An answer that says its coverage is insufficient lists every hit by place, without text. ' +
       'A `folder` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
       'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +

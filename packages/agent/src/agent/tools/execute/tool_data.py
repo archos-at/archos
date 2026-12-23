@@ -28,6 +28,8 @@ MAX_DATA_BYTES = 8 * 1024 * 1024
 
 ERASED_KEY = "erased"
 
+CUT_VALUE = "execute-value"
+
 WORKSPACE_ABOUT: dict[str, str] = {
     "project-profile-get": "Projektprofil",
     "project-get": "Projektdaten",
@@ -107,6 +109,31 @@ def scratch_result_path(data: ToolData) -> str:
     return f"{LARGE_RESULTS_ROOT}{data.tool}-{operation}-{uuid.uuid4().hex[:8]}.json"
 
 
+async def _written(conversation_id: str, path: str, text: str) -> bool:
+    store = await draft_store.get_draft_store()
+    if await is_erased(conversation_id):
+        return False
+    refused = await write_scratch(store, conversation_id, path, text)
+    if refused:
+        logger.warning("A result could not be kept at %s: %s", path, refused)
+        return False
+    if await is_erased(conversation_id):
+        await delete_conversation_scratch(store, conversation_id)
+        return False
+    return True
+
+
+async def keep_cut_text(conversation_id: str, text: str) -> str | None:
+    path = f"{LARGE_RESULTS_ROOT}{CUT_VALUE}-{uuid.uuid4().hex[:8]}.txt"
+    if len(text.encode("utf-8")) > MAX_DATA_BYTES:
+        return None
+    try:
+        return path if await _written(conversation_id, path, text) else None
+    except Exception:
+        logger.warning("The cut part of a run's value could not be kept", exc_info=True)
+        return None
+
+
 async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
     path = scratch_result_path(data)
     body = _document(data, path)
@@ -115,15 +142,7 @@ async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
             f"This result is too large to hand to execute ({_size(len(body))}, at most "
             f"{MAX_DATA_BYTES // (1024 * 1024)} MB): narrow the query to hand it over."
         )
-    store = await draft_store.get_draft_store()
-    if await is_erased(conversation_id):
-        return ""
-    refused = await write_scratch(store, conversation_id, path, body.decode())
-    if refused:
-        logger.warning("A %s result could not be kept at %s: %s", data.tool, path, refused)
-        return ""
-    if await is_erased(conversation_id):
-        await delete_conversation_scratch(store, conversation_id)
+    if not await _written(conversation_id, path, body.decode()):
         return ""
     noted_facts().data_path = path
     return (

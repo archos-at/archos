@@ -6,6 +6,10 @@ import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
   PROTOCOL_VERSION_META_KEY,
+  ProtocolError,
+  ProtocolErrorCode,
+  SERVER_INFO_META_KEY,
+  SUBSCRIPTION_ID_META_KEY,
   type AuthInfo,
 } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -267,6 +271,94 @@ describe('listening to tasks and resources in one stream', () => {
     vi.spyOn(askCalls, 'readDoorTask').mockResolvedValue(task('working'))
     vi.mocked(discovery.readOperationBody).mockResolvedValue({ refusal: 'Failed on our side.', status: 503 })
     expect(await (await both(['workspace://project/p-1'])).json()).toMatchObject({ id: 7, error: { code: -32603 } })
+  })
+})
+
+describe('a listen for tasks passes the same door as every other request', () => {
+  const working = { ended: false, task: { taskId: 't-1', status: 'working', lastUpdatedAt: '2026-12-01T10:00:00.000Z' } } as unknown as DoorTask
+  const completed = { ended: true, task: { ...working.task, status: 'completed' } } as unknown as DoorTask
+  const declaresTasks = { extensions: { [askCalls.TASKS_EXTENSION]: {} } }
+
+  interface Wire {
+    headers?: Record<string, string | null>
+    meta?: Record<string, unknown> | null
+  }
+
+  async function listenToTasks(notifications: Record<string, unknown>, { headers = {}, meta }: Wire = {}) {
+    const wellFormed = modernRequest('subscriptions/listen', { notifications }, undefined, declaresTasks)
+    const sent = new Headers(wellFormed.headers)
+    for (const [name, value] of Object.entries(headers)) {
+      if (value === null) sent.delete(name)
+      else sent.set(name, value)
+    }
+    const body = (await wellFormed.json()) as { params: { _meta?: Record<string, unknown> } }
+    if (meta === null) delete body.params._meta
+    else body.params._meta = { ...body.params._meta, ...meta }
+    return createAgentDoorHandler(() => undefined).fetch(new Request(wellFormed.url, { method: 'POST', headers: sent, body: JSON.stringify(body) }), {
+      authInfo: authInfoFor(outside),
+    })
+  }
+
+  const HEADER_MISMATCH = -32020
+  const malformed: [string, Wire, number][] = [
+    ['a version header that names another revision than the body', { headers: { 'mcp-protocol-version': '2025-11-25' } }, HEADER_MISMATCH],
+    ['a body that names another revision than the version header', { meta: { [PROTOCOL_VERSION_META_KEY]: '2025-11-25' } }, HEADER_MISMATCH],
+    ['no version header', { headers: { 'mcp-protocol-version': null } }, HEADER_MISMATCH],
+    ['a method header that names another method', { headers: { 'mcp-method': 'tools/list' } }, HEADER_MISMATCH],
+    ['no method header', { headers: { 'mcp-method': null } }, HEADER_MISMATCH],
+    ['no protocol version in its _meta', { meta: { [PROTOCOL_VERSION_META_KEY]: undefined } }, ProtocolErrorCode.InvalidParams],
+    ['no client capabilities in its _meta', { meta: { [CLIENT_CAPABILITIES_META_KEY]: undefined } }, ProtocolErrorCode.InvalidParams],
+    ['no _meta', { meta: null }, ProtocolErrorCode.InvalidParams],
+  ]
+
+  for (const [what, wire, code] of malformed) {
+    for (const beside of [{}, { resourceSubscriptions: ['workspace://inbox'] }]) {
+      it(`answers HTTP 400 and ${code} to a listen for tasks ${'resourceSubscriptions' in beside ? 'and resources' : 'alone'} with ${what}, and reads no task`, async () => {
+        const read = vi.spyOn(askCalls, 'readDoorTask').mockResolvedValue(completed)
+        const before = { hub: hubStats(), streams: openStreamsOf(outside.session) }
+        const response = await listenToTasks({ taskIds: ['t-1'], ...beside }, wire)
+        expect(response.status).toBe(400)
+        expect(await response.json()).toMatchObject({ jsonrpc: '2.0', id: 7, error: { code } })
+        expect(read).not.toHaveBeenCalled()
+        expect({ hub: hubStats(), streams: openStreamsOf(outside.session) }).toEqual(before)
+      })
+    }
+  }
+
+  it('closes with the result every other listen closes with: its subscription and the server’s identity', async () => {
+    vi.spyOn(askCalls, 'readDoorTask').mockResolvedValue(completed)
+    const closingOf = async (response: Response) => (await framesOf(response).until((all) => all.some((frame) => 'result' in frame))).at(-1)
+    const ofTasks = await closingOf(await listenToTasks({ taskIds: ['t-1'] }))
+    const ofResources = await closingOf(await listen(createAgentDoorHandler(), outside, { resourceSubscriptions: ['workspace://project/p-2'] }))
+    expect(ofTasks).toEqual(ofResources)
+    expect(ofTasks).toMatchObject({
+      id: 7,
+      result: { resultType: 'complete', _meta: { [SUBSCRIPTION_ID_META_KEY]: 7, [SERVER_INFO_META_KEY]: { name: expect.any(String), version: expect.any(String) } } },
+    })
+  })
+
+  it('goes on with one task when another can no longer be read, and then ends without a result', async () => {
+    vi.spyOn(pinnedSession, 'membershipNow').mockResolvedValue('member')
+    vi.spyOn(askCalls, 'readDoorTask').mockImplementation(async (_ctx, taskId, waitSeconds) => {
+      if (waitSeconds === 0) return { ...working, task: { ...working.task, taskId } }
+      if (taskId === 't-gone') throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Unknown task')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return { ...completed, task: { ...completed.task, taskId } }
+    })
+    const heard = await (await listenToTasks({ taskIds: ['t-gone', 't-1'] })).text()
+    expect(heard).toContain('"status":"completed"')
+    expect(heard).not.toContain('"result"')
+  })
+
+  it('leaves no subscription behind when the tasks are refused after the resources were granted', async () => {
+    const before = { hub: hubStats(), streams: openStreamsOf(outside.session) }
+    vi.spyOn(askCalls, 'readDoorTask').mockRejectedValue(new Error('database unavailable'))
+    const undeclared = await listenToTasks({ taskIds: ['t-1'], resourceSubscriptions: ['workspace://inbox'] }, { meta: { [CLIENT_CAPABILITIES_META_KEY]: {} } })
+    expect(undeclared.status).toBe(400)
+    expect(await undeclared.json()).toMatchObject({ id: 7, error: { code: ProtocolErrorCode.MissingRequiredClientCapability } })
+    const unread = await listenToTasks({ taskIds: ['t-1'], resourceSubscriptions: ['workspace://inbox'] })
+    expect(await unread.json()).toMatchObject({ id: 7, error: { code: ProtocolErrorCode.InternalError } })
+    await vi.waitFor(() => expect({ hub: hubStats(), streams: openStreamsOf(outside.session) }).toEqual(before))
   })
 })
 

@@ -5,11 +5,14 @@ import math
 import re
 import threading
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from fixture_bff import ROOT
 from fixture_bff import _fold
+from phrase_likeness import PhraseLikeness
+from phrase_likeness import likeness_of
 
 from agent.common.merged_routes import SLOTS
 
@@ -22,6 +25,8 @@ MAX_SEARCH_QUERY_LENGTH = 200
 PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
+PHRASE_WEIGHT = 4
+LIKE_ENOUGH_TO_LIST = 0.3
 PROPOSED_TEXT = "Waits for the person: {summary} (proposal {proposal_id}). Nothing has changed yet."
 OFFICE_SHELF = "office_shelf"
 SHELF_ROUTE = {OFFICE_SHELF: "office", "personal": "personal"}
@@ -141,6 +146,28 @@ def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
         [op["description"], *(json.loads(variant["describe"])["description"] for variant in variants)]
     )
     return _words(name), _words(summary), _words(description)
+
+
+def _without_code_values(op: dict[str, Any]) -> dict[str, Any]:
+    described = json.loads(op["describe"])
+    code = op.get("variants", {}) if described.get("tier") == "code" else described.get("codeOnly", ())
+    if not code:
+        return op
+    return {**op, "variants": {value: variant for value, variant in op["variants"].items() if value not in code}}
+
+
+def _names(op: dict[str, Any]) -> list[str]:
+    return [op["name"], *(name for variant in op.get("variants", {}).values() for name in variant["routes"].values())]
+
+
+def _summaries(op: dict[str, Any]) -> dict[str, str]:
+    if "variants" not in op:
+        return {op["name"]: op["summary"]}
+    return {f"{op['name']}#{value}": variant["summary"] for value, variant in op["variants"].items()}
+
+
+def _values(op: dict[str, Any]) -> list[str]:
+    return list(_summaries(op))
 
 
 def _variant_indexes(op: dict[str, Any]) -> list[tuple[list[str], list[str], list[str]]]:
@@ -264,12 +291,16 @@ class FixtureWorkspace:
         rendered = directory / "rendered.json"
         self.rendered: dict[str, Any] = json.loads(rendered.read_text(encoding="utf-8")) if rendered.exists() else {}
         self.vocabulary = Vocabulary()
+        self.searched = [_without_code_values(op) for op in self.operations]
+        offered = {value: summary for op in self.operations for value, summary in _summaries(op).items()}
+        self.likeness = PhraseLikeness({**catalog["notOffered"], **offered})
         self._filed: dict[str, list[tuple[str, str]]] = {}
         self._lock = threading.Lock()
 
     def rank(self, query: str, domain: str | None = None) -> list[dict[str, Any]]:
         query = query[:MAX_SEARCH_QUERY_LENGTH]
-        score = _scorer(query, self.vocabulary.groups(query), self.operations)
+        operations = self._ranked(query)
+        score = self._standing(query, operations)
         hits = [
             {
                 "name": op["name"],
@@ -280,8 +311,8 @@ class FixtureWorkspace:
                 **_destructive_when(op),
                 "score": score(op),
             }
-            for op in self.operations
-            if not domain or domain in _domains(op)
+            for op in operations
+            if (not domain or domain in _domains(op)) and _values(op)
         ]
         groups = self.vocabulary.groups(query)
         asked = [group for group in groups if group[0] not in STOPWORDS] or groups
@@ -291,6 +322,25 @@ class FixtureWorkspace:
             return sum(1 for group in asked if any(word in tokens for word in group))
 
         return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: (-hit["score"], -coverage(hit)))
+
+    def _ranked(self, query: str) -> list[dict[str, Any]]:
+        named = query.strip().lower()
+        return [
+            op if named in _names(op) else searched for op, searched in zip(self.operations, self.searched, strict=True)
+        ]
+
+    def _standing(self, query: str, operations: list[dict[str, Any]]) -> Callable[[dict[str, Any]], float]:
+        words = _scorer(query, self.vocabulary.groups(query), operations)
+        most = max(map(words, operations)) or 1
+        is_a_name = any(query.strip().lower() in _names(op) for op in self.operations)
+        similar = self.likeness.similar("" if is_a_name else query)
+
+        def score(op: dict[str, Any]) -> float:
+            said = words(op)
+            nearest, likeness = likeness_of(similar, _values(op))
+            return 0 if said == 0 and nearest < LIKE_ENOUGH_TO_LIST else said / most + PHRASE_WEIGHT * likeness
+
+        return score
 
     def search(self, arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments.get("query") or "")

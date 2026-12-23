@@ -16,6 +16,7 @@ const OPERATION_COLUMNS = [
   column('name', (op) => op.name),
   column('effect', effectOf),
   column('what it does', (op) => op.summary),
+  column('input', (op) => op.input),
   column('area', (op) => op.domain),
   column('runs', codeOf),
 ]
@@ -34,7 +35,7 @@ export function foundText({ total, operations, match, next }: Found): string {
   return [
     head,
     ...(operations.length > 0 ? [[section.lead, ...section.blocks].join('\n')] : []),
-    ...(match ? [`Clear match: ${String(match.name)}.`, describedBody(match)] : []),
+    ...(match ? [`Clear match: ${String(match.name)}${typeof match.variant === 'string' ? `, ${match.variant}` : ''}.`, describedBody(match)] : []),
     next,
   ].join('\n\n')
 }

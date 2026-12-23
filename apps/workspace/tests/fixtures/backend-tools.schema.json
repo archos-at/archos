@@ -124,6 +124,21 @@
             "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names.",
             "title": "Jurisdiction"
           },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents; with `exact` and `regex` the passages shown, never the counts or the list of files.",
+            "title": "Limit"
+          },
           "match": {
             "default": "meaning",
             "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
