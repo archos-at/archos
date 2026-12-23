@@ -10,6 +10,7 @@ export const ROUTES = {
   buildingLaw: { de: '/baurecht/', en: '/en/building-law/' },
   revisions: { de: '/planstaende-vergleichen/', en: '/en/comparing-plan-revisions/' },
   buildingModel: { de: '/ki-im-bim-modell/', en: '/en/ai-in-the-bim-model/' },
+  assistants: { de: '/claude-und-chatgpt-im-architekturbuero/', en: '/en/claude-and-chatgpt-for-architecture-firms/' },
   security: { de: '/datensicherheit/', en: '/en/security/' },
   projectMail: { de: '/e-mail-eingang/', en: '/en/project-mail/' },
   blog: { de: '/blog/', en: '/en/blog/' },

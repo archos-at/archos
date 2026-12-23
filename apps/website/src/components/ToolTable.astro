@@ -1,0 +1,89 @@
+---
+import { DRAFTING_TOOLS, type DraftingTool } from '../lib/drafting-tools';
+
+interface Props {
+  words: Record<DraftingTool, string>;
+}
+
+const { words } = Astro.props;
+const WIDE = { width: 1216, height: 690 };
+const NARROW = { width: 358, height: 852 };
+type Place = [x: number, y: number, width: number];
+
+const TABLE: Record<DraftingTool, { wide: Place; narrow?: Place; turn: number }> = {
+  plans: { wide: [0, 0, 440], narrow: [0, 0, 358], turn: -4 },
+  notebook: { wide: [488, 0, 200], narrow: [0, 322, 150], turn: 5 },
+  model: { wide: [736, 0, 220], turn: -7 },
+  loupe: { wide: [1004, 0, 124], narrow: [202, 322, 80], turn: 14 },
+  compass: { wide: [1152, 0, 64], turn: -11 },
+  envelope: { wide: [0, 400, 200], narrow: [0, 594, 156], turn: 8 },
+  clips: { wide: [248, 400, 192], turn: -16 },
+  stamp: { wide: [488, 410, 200], narrow: [202, 604, 156], turn: 12 },
+  square: { wide: [736, 310, 220], turn: 9 },
+  roll: { wide: [1004, 437, 212], turn: -9 },
+  ruler: { wide: [0, 606, 688], narrow: [0, 742, 358], turn: 3 },
+  pencil: { wide: [736, 619, 480], narrow: [0, 806, 358], turn: -5 },
+};
+const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(3)}%`;
+const at = (name: string, [x, y, width]: Place, table: typeof WIDE) =>
+  `--${name}-x:${percent(x, table.width)};--${name}-y:${percent(y, table.height)};--${name}-w:${percent(width, table.width)};`;
+const tools = (Object.keys(TABLE) as DraftingTool[]).map((name, i) => {
+  const { wide, narrow, turn } = TABLE[name];
+  return { name, drawing: DRAFTING_TOOLS[name], look: name === 'compass' ? 'only-largest' : narrow ? undefined : 'only-wide', style: `${at('wide', wide, WIDE)}${narrow ? at('narrow', narrow, NARROW) : ''}--turn:${turn};--i:${i}` };
+});
+---
+
+<ul class="tool-table" style={`--wide:${WIDE.width}/${WIDE.height};--narrow:${NARROW.width}/${NARROW.height}`} role="list" data-reveal="draw">
+  {tools.map(({ name, drawing, look, style }) => (
+    <li class={look} style={style}>
+      <svg viewBox={`0 0 ${drawing.width} ${drawing.height}`} aria-hidden="true" set:html={drawing.marks} />
+      <span class="small">{words[name]}</span>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .tool-table { position: relative; aspect-ratio: var(--wide); list-style: none; margin: 0; padding: 0; }
+  .tool-table li { position: absolute; left: var(--wide-x); top: var(--wide-y); width: var(--wide-w); }
+  .tool-table svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tool-table span { position: absolute; top: 100%; left: 0; margin-top: var(--space-2); white-space: nowrap; color: var(--ink-muted); }
+
+  .tool-table .only-largest span { left: auto; right: 0; }
+
+  .tool-table svg :global(*) { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .tool-table svg :global(.tool-paper) { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+  .tool-table svg :global(.tool-glass) { fill: var(--surface-sunken); }
+  .tool-table svg :global(.tool-ink) { fill: var(--ink); }
+  .tool-table svg :global(.tool-gap) { fill: var(--surface); }
+  .tool-table svg :global(.tool-red) { fill: var(--markup); }
+  .tool-table svg :global(:is(.tool-line, .tool-fine, .tool-wall, .tool-former, .tool-change, .tool-changeline, .tool-wire, .tool-ring, .tool-cut)) { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+  .tool-table svg :global(.tool-fine) { stroke: var(--line-strong); }
+  .tool-table svg :global(.tool-wall) { stroke-width: 6; stroke-linejoin: miter; vector-effect: none; }
+  .tool-table svg :global(.tool-former) { stroke: var(--line-strong); stroke-dasharray: 4 4; }
+  .tool-table svg :global(.tool-change) { stroke: var(--markup); stroke-width: 6; vector-effect: none; }
+  .tool-table svg :global(.tool-changeline) { stroke: var(--markup); }
+  .tool-table svg :global(.tool-wire) { stroke-width: 2.4; }
+  .tool-table svg :global(.tool-ring) { stroke-width: 9; vector-effect: none; }
+  .tool-table svg :global(.tool-cut) { stroke: var(--surface); stroke-width: 1; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tool-table svg { transition: transform 1100ms var(--ease-settle) calc(var(--i) * 45ms); }
+    .tool-table span { transition: opacity var(--duration-base) var(--ease-settle) calc(700ms + var(--i) * 45ms); }
+    .tool-table.is-pending svg { transform: translate(calc(var(--turn) * 3px), 28px) rotate(calc(var(--turn) * 1deg)); }
+    .tool-table.is-pending span { opacity: 0; }
+    .tool-table.is-instant :is(svg, span) { transition: none; }
+  }
+
+  @media (max-width: 1279px) {
+    .tool-table span { white-space: normal; text-wrap: balance; }
+    .tool-table .only-largest { display: none; }
+  }
+  @media (max-width: 1023px) {
+    .tool-table { aspect-ratio: 1216 / 800; }
+  }
+  @media (max-width: 767px) {
+    .tool-table { aspect-ratio: var(--narrow); }
+    .tool-table li { left: var(--narrow-x); top: var(--narrow-y); width: var(--narrow-w); }
+    .tool-table .only-wide { display: none; }
+  }
+</style>

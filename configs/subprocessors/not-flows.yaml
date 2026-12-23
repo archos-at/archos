@@ -44,6 +44,11 @@ hosts:
   feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
   arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
+  support.claude.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
+  help.openai.com: the maker's instructions, linked where the website explains connecting an assistant; the page loads nothing from it
+  help.graphisoft.com: the maker's help page, linked where the website names its MCP server; the page loads nothing from it
+  help.autodesk.com: the maker's help page, linked where the website names its MCP server; the page loads nothing from it
+  help.planradar.com: the maker's help page, linked where the website names its MCP server; the page loads nothing from it
   api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
   a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
