@@ -42,10 +42,10 @@ const RESOURCE = '`resourceType` and `resourceId` name a conversation, document 
 export const proposalGet = mergeOperations({
   name: 'proposal-get',
   domain: 'collaboration',
-  summary: 'Read the open proposed changes on a project or shelf, or one',
+  summary: 'Read the open proposed changes, everywhere or of one project or shelf, or one',
   description:
     'Proposals are changes the agent suggested (file operations, notes, profile changes) that wait for the ' +
-    'person on their card. `view`: `list` the open ones with the documents they name, newest first, by `projectId` ' +
+    'person on their card. `view`: `list` the open ones with the documents they name, newest first, everywhere the person can open or of one `projectId` ' +
     '(from project-list) or `shelf`, optionally one `kind`, paged by `nextCursor`; `one` (the default) one proposal ' +
     '(`id` from the list or the answer’s card) with `canDecide`, whether the person may apply or dismiss it. ' +
     'Decide one with proposal-change.',

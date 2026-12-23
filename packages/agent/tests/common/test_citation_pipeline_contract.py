@@ -35,8 +35,8 @@ from agent.knowledge.law_lookup.render import format_passages as _format_passage
 from agent.knowledge.law_lookup.source import law_source
 
 
-def format_passages(passages, ingested_name, address):
-    return _format_passages(passages, ingested_name, address, law_source("at-ris"), "ris_lookup")
+def format_passages(passages, address):
+    return _format_passages(passages, address, law_source("at-ris"), "ris_lookup")
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -446,7 +446,7 @@ class TestTheRecordsCarryTheSources:
         texts = {
             "golden": format_hits(GOLDEN_HITS),
             "rich": format_hits(self.RICH_HITS),
-            "ris": format_passages(self.RIS_PASSAGES, None, address),
+            "ris": format_passages(self.RIS_PASSAGES, address),
         }
         blocks = {name: get_grounding_block(text) for name, text in texts.items()}
         return {name: door_sources(block.hits) for name, block in blocks.items() if block is not None}
@@ -498,7 +498,7 @@ class TestTheRecordsCarryTheSources:
 
     def read_ris(self) -> tuple[str, list[SourceEntry]]:
         address = Address(kind="§", number="63", subsection="1", territory="W", territory_source="the question")
-        text = format_passages(self.RIS_PASSAGES, None, address)
+        text = format_passages(self.RIS_PASSAGES, address)
         return text, extract_sources_from_tool_result("ris_lookup", text)
 
     def test_the_public_address_travels_on_the_record_and_is_printed_nowhere(self):

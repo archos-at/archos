@@ -310,6 +310,15 @@ describe('the issue list print', () => {
   })
 })
 
+describe('the open proposals print', () => {
+  it('says what each would do, where, and whether the person may decide it', () => {
+    const proposal = { id: 'pr-1', kind: 'file_operation', status: 'proposed', onBehalfOfName: 'Anna Weber', createdAt: '2026-11-20T13:41:16.682Z', canDecide: true, payload: { operation: 'move' } }
+    const text = printed('proposal-list', { proposals: [{ proposal, documents: [], summary: 'Plan.pdf → Einreichung', projectName: 'School' }], nextCursor: null }, {})
+    expect(text).toContain('id | kind | what it would do | project | asked for by | proposed | the person may decide')
+    expect(text).toContain('pr-1 | file_operation | Plan.pdf → Einreichung | School | Anna Weber | 2026-11-20 | true')
+  })
+})
+
 describe('the print of what came lately', () => {
   const batch = {
     id: 'b-1',

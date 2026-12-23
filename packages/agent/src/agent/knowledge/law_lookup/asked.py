@@ -14,7 +14,7 @@ from agent.knowledge.law_lookup.named_law import replaced_note
 from agent.knowledge.law_lookup.passages import IN_FORCE_TODAY
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.passages import document_title
-from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
+from agent.knowledge.law_lookup.sections import WHOLE_SECTION_MAX_CHARS
 from agent.knowledge.law_lookup.sections import Section
 from agent.knowledge.law_lookup.sections import subsection_numbers
 from agent.knowledge.law_lookup.source import LawSource
@@ -106,7 +106,7 @@ def _other_subsections_line(section: Section, selection: Selection, title: str, 
     if "" in printed or not others:
         return ""
     name = f"{law.display_sign(section.kind)} {section.number}"
-    whole = f", or for {name} whole" if len(section.body) <= SECTION_MAX_CHARS else ""
+    whole = f", or for {name} whole" if len(section.body) <= WHOLE_SECTION_MAX_CHARS else ""
     return (
         f"[{name} of {named(title)} also has {law.grammar.subsection_label} {', '.join(others)}, not printed: "
         f"ask for those you need in one call{whole}.]"

@@ -8,6 +8,7 @@ from knowledge_layer.search import PASSAGE_MAX_CHARS
 from agent.knowledge.law_lookup.locus import Grammar
 
 SECTION_MAX_CHARS = 8000
+WHOLE_SECTION_MAX_CHARS = 30_000
 
 MAX_HEADINGS = 120
 CONTENTS_MAX_HEADINGS = 300
@@ -20,6 +21,7 @@ __all__ = [
     "MAX_HEADINGS",
     "PASSAGE_MAX_CHARS",
     "SECTION_MAX_CHARS",
+    "WHOLE_SECTION_MAX_CHARS",
     "Section",
     "cut_on_subsection",
     "headings_index",

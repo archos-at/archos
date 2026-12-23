@@ -320,6 +320,7 @@ export const filesProjectSchema = z.object({
 });
 
 export const filesFactsSchema = z.object({
+    added: z.iso.datetime({ offset: true }).nullish().default(null),
     ai_processing_attested: z.boolean().nullish().default(null),
     country: filesCountrySchema.nullish().default(null),
     doc_class: z.string().nullish().default(null),

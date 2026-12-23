@@ -21,7 +21,7 @@ export async function suggestedNormDocuments(
 ): Promise<Map<string, string>> {
   const rows = await listShelfProposals(
     organizationId,
-    { scope: 'project', projectId },
+    [{ scope: 'project', projectId }],
     { statuses, kind: 'office_shelf_norm', limit: 500 }
   )
   const byDocument = new Map<string, string>()

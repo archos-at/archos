@@ -275,6 +275,8 @@ pub(crate) struct Facts {
     pub(crate) topics: Option<Vec<String>>,
     pub(crate) type_tag: Option<String>,
     pub(crate) superseded: bool,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub(crate) added: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -939,6 +941,7 @@ mod index_rules {
         let facts: Facts = serde_json::from_value(json!({
             "licence": "public_restricted", "quote_limit": 300, "country": "AT", "released": true,
             "project": { "facts": { "federal_state": "wien", "building_class": [4, 2] }, "status": "active" },
+            "added": "2026-10-19T10:49:00Z",
         }))?;
         assert_eq!(serde_json::from_value::<Facts>(serde_json::to_value(&facts)?)?, facts);
         assert!(serde_json::from_value::<Facts>(json!({ "country": "at" })).is_err());

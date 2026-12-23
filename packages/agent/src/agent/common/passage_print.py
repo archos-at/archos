@@ -210,6 +210,8 @@ def _read_call(document: str | None, page: int | None) -> str | None:
 def _goes_on(hit: GroundingHit) -> list[str]:
     if not hit.body_truncated:
         return []
+    if hit.read_on:
+        return [f"(the passage goes on: {hit.read_on})"]
     document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
     if hit.content_type == "table" and hit.clause and document:
         return [

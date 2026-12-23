@@ -204,8 +204,8 @@ beforeEach(() => {
           JSON.stringify((row.payload as { input: unknown }).input) === JSON.stringify(call.input)
       ) ?? null
   )
-  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelf) =>
-    [...store.values()].filter((row) => row.status === 'proposed' && row.scope === shelf.scope)
+  vi.mocked(listShelfProposals).mockImplementation(async (_org, shelves) =>
+    [...store.values()].filter((row) => row.status === 'proposed' && shelves.some(({ scope }) => row.scope === scope))
   )
   vi.mocked(claimProposedChange).mockImplementation(async (_org, id, userId) => {
     const current = store.get(id)
@@ -510,7 +510,7 @@ describe('an organization-scoped operation proposal (a turn in no project)', () 
     const forColleague = await listOpenProposals(ACCEPTER, { shelf: 'organization', limit: 50 })
     expect(listShelfProposals).toHaveBeenCalledWith(
       'org_1',
-      { scope: 'organization' },
+      [{ scope: 'organization' }],
       expect.objectContaining({ statuses: ['proposed'] })
     )
     expect(forColleague.proposals.map((entry) => entry.proposal.id)).toEqual([withChat.proposalId])

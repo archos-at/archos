@@ -29947,8 +29947,8 @@
       },
       "get": {
         "operationId": "proposal-list",
-        "summary": "List open proposed changes on a shelf",
-        "description": "ARCHOS’s open proposals (file operations, notes, profile changes) with the documents they name, newest first. Give `projectId` (from project-list) or `shelf`, and optionally `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.",
+        "summary": "List the open proposed changes, everywhere or of one project or shelf",
+        "description": "ARCHOS’s open proposals (file operations, notes, profile changes) with the documents they name, newest first: everywhere the person can open, or of one `projectId` (from project-list) or `shelf`, optionally of one `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.",
         "tags": [
           "collaboration"
         ],
@@ -29958,11 +29958,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The project whose open proposals to list, from project-list.",
+              "description": "Only the proposals of this project, from project-list. Without it and without `shelf`: every project the person can open, and the office.",
               "type": "string",
               "format": "uuid"
             },
-            "description": "The project whose open proposals to list, from project-list."
+            "description": "Only the proposals of this project, from project-list. Without it and without `shelf`: every project the person can open, and the office."
           },
           {
             "name": "shelf",
@@ -29974,9 +29974,9 @@
                 "office_shelf",
                 "organization"
               ],
-              "description": "`office_shelf` or `organization` instead of a project."
+              "description": "Only the proposals of `office_shelf` or `organization`, instead of a project."
             },
-            "description": "`office_shelf` or `organization` instead of a project."
+            "description": "Only the proposals of `office_shelf` or `organization`, instead of a project."
           },
           {
             "name": "kind",
@@ -30046,7 +30046,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List open proposed changes on a shelf",
+          "title": "List the open proposed changes, everywhere or of one project or shelf",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
