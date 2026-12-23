@@ -3,9 +3,8 @@ import { AnimatePresence } from 'motion/react'
 import { useId, useState, type JSX } from 'react'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
-import { AnswerCardItem } from '@/features/cards'
+import { AnswerCardItem, proposedChangeOf } from '@/features/cards'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
-import { proposedChangeOf } from '@/features/cards/lib/cad-proposal'
 import { useMovedOn } from '@/features/cad'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -48,7 +47,7 @@ export interface TextBeforeDecision {
 }
 
 const changeOf = (card: AnswerCard | null | undefined): string | null =>
-  card?.type === 'operation_proposal' ? (proposedChangeOf(card.input)?.changeId ?? null) : null
+  card?.type === 'operation_proposal' && card.input ? (proposedChangeOf(card.input)?.changeId ?? null) : null
 
 /** The text written before the model or the person moved on folds: every leading proposal decided or its change no longer waiting, or the highlight it made ended. */
 export function useTextBeforeDecision(cards: StandaloneCardsProps['cards'], hasText: boolean, answerId?: string): TextBeforeDecision {
