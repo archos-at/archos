@@ -5976,6 +5976,10 @@
     "de": "Auf der Startseite ist das Zitat von feld72 neu und steht neben einem Foto des gesamten feld72-Teams mit Fotograf:innen-Credit; in der Gründer:innen-Zeile steht nun, wer die drei Personen sind. Große Retina-Displays und Smartphones können nun größere Bilder erhalten, damit Screenshots und Fotos scharf bleiben, sobald die Originale in voller Größe vorliegen."
   },
   {
+    "en": "On the website, the page about comparing plan revisions no longer scrolls sideways on a phone. The round handle of the comparison stays inside the drawing.",
+    "de": "Auf der Website lässt sich die Seite zum Vergleichen von Planrevisionen auf dem Smartphone nicht mehr horizontal scrollen. Der runde Schieber für den Vergleich bleibt innerhalb der Zeichnung."
+  },
+  {
     "en": "Once a newer version is published, Piloti stops answering from the replaced one. The older version stays in the version list and can still be opened.",
     "de": "Sobald eine neuere Fassung veröffentlicht ist, antwortet Piloti nicht mehr aus der ersetzten Fassung. Die ältere Fassung bleibt im Fassungsverlauf und lässt sich weiter öffnen."
   },
