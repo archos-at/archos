@@ -3,27 +3,38 @@ import { Bold } from '@tiptap/extension-bold'
 import { Italic } from '@tiptap/extension-italic'
 import { Strike } from '@tiptap/extension-strike'
 
-type Sign = '*' | '_' | '**' | '__' | '~~'
-
-const escaped = (text: string): string => text.replace(/[*]/g, '\\$&')
-
 /** A sign opens right before a word and closes right behind one, so `3 * 4 * 2,5` and `A_1` stay what they are. */
-function between(sign: Sign): string {
-  const [one, whole] = [escaped(sign.charAt(0)), escaped(sign)]
-  const alone = `(?<=\\s)${one}+(?=\\s)`
-  const closed = sign.startsWith('_') ? '(?![\\p{L}\\p{N}])' : ''
-  return `(?<=^|[\\s\\p{P}\\p{S}])(?<!${one})${whole}(?=[^\\s${one}])((?:[^${one}]|${alone})+)(?<=[^\\s${one}])${whole}(?!${one})${closed}`
+export const SIGNS = {
+  '**': {
+    typed: /(?<=^|[\s\p{P}\p{S}])(?<!\*)\*\*(?=[^\s*])((?:[^*]|(?<=\s)\*+(?=\s))+)(?<=[^\s*])\*\*(?!\*)$/u,
+    pasted: /(?<=^|[\s\p{P}\p{S}])(?<!\*)\*\*(?=[^\s*])((?:[^*]|(?<=\s)\*+(?=\s))+)(?<=[^\s*])\*\*(?!\*)/gu,
+  },
+  __: {
+    typed: /(?<=^|[\s\p{P}\p{S}])(?<!_)__(?=[^\s_])((?:[^_]|(?<=\s)_+(?=\s))+)(?<=[^\s_])__(?!_)(?![\p{L}\p{N}])$/u,
+    pasted: /(?<=^|[\s\p{P}\p{S}])(?<!_)__(?=[^\s_])((?:[^_]|(?<=\s)_+(?=\s))+)(?<=[^\s_])__(?!_)(?![\p{L}\p{N}])/gu,
+  },
+  '*': {
+    typed: /(?<=^|[\s\p{P}\p{S}])(?<!\*)\*(?=[^\s*])((?:[^*]|(?<=\s)\*+(?=\s))+)(?<=[^\s*])\*(?!\*)$/u,
+    pasted: /(?<=^|[\s\p{P}\p{S}])(?<!\*)\*(?=[^\s*])((?:[^*]|(?<=\s)\*+(?=\s))+)(?<=[^\s*])\*(?!\*)/gu,
+  },
+  _: {
+    typed: /(?<=^|[\s\p{P}\p{S}])(?<!_)_(?=[^\s_])((?:[^_]|(?<=\s)_+(?=\s))+)(?<=[^\s_])_(?!_)(?![\p{L}\p{N}])$/u,
+    pasted: /(?<=^|[\s\p{P}\p{S}])(?<!_)_(?=[^\s_])((?:[^_]|(?<=\s)_+(?=\s))+)(?<=[^\s_])_(?!_)(?![\p{L}\p{N}])/gu,
+  },
+  '~~': {
+    typed: /(?<=^|[\s\p{P}\p{S}])(?<!~)~~(?=[^\s~])((?:[^~]|(?<=\s)~+(?=\s))+)(?<=[^\s~])~~(?!~)$/u,
+    pasted: /(?<=^|[\s\p{P}\p{S}])(?<!~)~~(?=[^\s~])((?:[^~]|(?<=\s)~+(?=\s))+)(?<=[^\s~])~~(?!~)/gu,
+  },
 }
 
-const typed = (sign: Sign): RegExp => new RegExp(`${between(sign)}$`, 'u')
-const pasted = (sign: Sign): RegExp => new RegExp(between(sign), 'gu')
+type Sign = keyof typeof SIGNS
 
 const writtenWith = (...signs: Sign[]) => ({
   addInputRules(this: { type: Parameters<typeof markInputRule>[0]['type'] }) {
-    return signs.map((sign) => markInputRule({ find: typed(sign), type: this.type }))
+    return signs.map((sign) => markInputRule({ find: SIGNS[sign].typed, type: this.type }))
   },
   addPasteRules(this: { type: Parameters<typeof markPasteRule>[0]['type'] }) {
-    return signs.map((sign) => markPasteRule({ find: pasted(sign), type: this.type }))
+    return signs.map((sign) => markPasteRule({ find: SIGNS[sign].pasted, type: this.type }))
   },
 })
 
