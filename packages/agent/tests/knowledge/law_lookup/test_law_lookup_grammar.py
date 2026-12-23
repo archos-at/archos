@@ -121,6 +121,15 @@ class TestAbsaetze:
         assert "Nachweis des Eigentums" in body
         assert "Die Baupläne" not in body
 
+    def test_a_first_subsection_on_a_line_of_its_own_keeps_its_text(self):
+        section = split_sections("§ 81.\n(1)\nBei Gebäuden gilt die Höhe.\n(2)\nAnsonsten der Umriss.")[0]
+
+        body, subsection = subsection_body(section, "1")
+
+        assert subsection == "1"
+        assert "Bei Gebäuden gilt die Höhe." in body
+        assert "Ansonsten" not in body
+
     def test_a_subsection_the_section_does_not_have_returns_the_whole_section(self):
         body, subsection = subsection_body(split_sections(_LAW)[0], "9")
 

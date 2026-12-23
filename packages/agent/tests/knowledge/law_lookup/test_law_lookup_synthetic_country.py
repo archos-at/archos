@@ -60,7 +60,7 @@ async def test_a_provision_the_gazette_does_not_hold_is_a_miss_in_its_own_words(
 
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
-    assert result.output.startswith("No Gazette passage answered")
+    assert result.output.startswith('"Building Code" has no § 9 in force today.')
 
 
 _NUMBERED_URL = f"{_CODE_URL}?nr=42"

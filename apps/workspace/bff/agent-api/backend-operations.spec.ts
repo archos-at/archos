@@ -633,7 +633,9 @@ describe('explicit jurisdiction on document and law operations', () => {
       expect(resolveJurisdiction).toHaveBeenCalledWith(RELEASED, KNOWLEDGE_CONTEXT, 'Steiermark')
       expect(knowledgeContextForJurisdiction).toHaveBeenCalledWith('org_1', PROJECT, 'AT-6')
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-      expect(JSON.parse(init.body as string).knowledge_context).toEqual(STYRIA_CONTEXT)
+      const sent = JSON.parse(init.body as string)
+      expect(sent.knowledge_context).toEqual(STYRIA_CONTEXT)
+      expect(sent.arguments.jurisdiction).toBe('AT-6')
     }
   )
 

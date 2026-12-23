@@ -1,5 +1,6 @@
 import 'server-only'
 import { sql, type SQL } from 'drizzle-orm'
+import { officeDay } from '@/lib/format'
 import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -42,7 +43,7 @@ function holdingIn(chain: readonly string[] | null): SQL {
 export async function listWorks(session: AuthorizedSession, query: WorksQuery, now: Date = new Date()): Promise<WorkList> {
   const organizationId = session.organizationId
   const chain = query.territoryId
-    ? await readTerritoryChain(organizationId, query.territoryId, now.toISOString().slice(0, 10))
+    ? await readTerritoryChain(organizationId, query.territoryId, officeDay(now))
     : null
   const rows = await withTenant({ organizationId }, () =>
     getDb().execute<ListedWorkRow>(sql`

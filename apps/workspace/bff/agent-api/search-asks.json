@@ -1990,7 +1990,8 @@
     },
     "law-lookup": {
       "en": [
-        "Austrian law paragraph Bauordnung"
+        "Austrian law paragraph Bauordnung",
+        "look up a paragraph of the building code"
       ],
       "de": [
         "Paragraph der Bauordnung nachschlagen"
