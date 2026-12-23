@@ -262,6 +262,7 @@
               "enum": [
                 "project",
                 "office",
+                "personal",
                 "chat",
                 "law",
                 "estate"
@@ -3963,6 +3964,7 @@
                 "skills",
                 "project",
                 "office",
+                "personal",
                 "chat",
                 "law",
                 "estate",

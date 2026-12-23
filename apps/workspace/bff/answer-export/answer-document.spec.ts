@@ -568,6 +568,12 @@ describe('every string in the document comes from a dictionary', () => {
       reference: { document: 'TRVB F 134' },
     },
     {
+      type: 'page',
+      document_id: '00000000-0000-4000-8000-000000000001',
+      change: 'made',
+      title: 'Bauherrengespräch',
+    },
+    {
       type: 'document_grid',
       title: 'Dokumente',
       query: 'Fluchtwege',

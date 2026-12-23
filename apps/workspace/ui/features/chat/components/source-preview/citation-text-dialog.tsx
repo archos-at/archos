@@ -1,34 +1,18 @@
 'use client'
 
 import type { FC } from 'react'
-import { Download, MoreHorizontal, X } from 'lucide-react'
-import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import {
-  DOCUMENT_DIALOG_FRAME,
-  DOCUMENT_FRAME_ROOT,
-  DOCUMENT_HEADER_ICON,
-  DOCUMENT_HEADER_NAME,
-  DocumentHeader,
-} from '@/components/ui/document-frame'
-import { InsetStage } from '@/components/ui/inset-stage'
-import { MiddleTruncate } from '@/components/ui/middle-truncate'
-import { FileTextPage } from '@/features/documents/chat-card-parts'
-import { useBackCloses } from '@/hooks/use-back-closes'
+import { Download } from 'lucide-react'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { commonCopy } from '@/i18n/namespaces/common'
-import { filesCopy } from '@/i18n/namespaces/files'
-import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
 import type { DocumentText } from '@/lib/documents/text-client'
 import type { SourceTint } from '@/lib/source-kinds'
-import { cn } from '@/lib/utils'
 import { passageInWords } from '@/lib/documents/passage-in-words'
 import { textTypeNamed } from '@/lib/documents/text-file-name'
 import type { CitationLocus, CitationRef } from '../../lib/citations'
 import { CitedPassageBox } from './cited-passage-box'
 import { asDownloadTarget, type DocumentTarget } from './document-target'
+import { DocumentTextDialog } from './document-text-dialog'
 import { useBesideChatEntries, useCitationCopyEntries } from './use-citation-dialog-entries'
 import { useCitationDownload } from './use-citation-download'
 
@@ -40,10 +24,6 @@ export const CitationTextDialog: FC<{
   onClose: () => void
 }> = ({ target, citation, activeLocus, text, onClose }) => {
   const t = useTranslations(chatCopy)
-  const tCommon = useTranslations(commonCopy)
-  const tFiles = useTranslations(filesCopy)
-  const tKnowledge = useTranslations(knowledgeCopy)
-  useBackCloses(true, onClose)
   const { document } = target
   const fileName = document.type === 'stored' ? document.filename : document.fileName
   const contentType = document.type === 'stored' ? document.contentType : textTypeNamed(fileName)
@@ -73,56 +53,13 @@ export const CitationTextDialog: FC<{
   ]
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent mobilePresentation="none" showCloseButton={false} data-testid="citation-text-dialog" className={DOCUMENT_DIALOG_FRAME}>
-        <div className={DOCUMENT_FRAME_ROOT}>
-          <DocumentHeader>
-            <DialogTitle className={cn(DOCUMENT_HEADER_NAME, 'flex flex-1 leading-normal')}>
-              <MiddleTruncate text={target.title || fileName} />
-            </DialogTitle>
-            {entries.length > 0 && (
-              <ActionMenu
-                mode="dropdown"
-                entries={entries}
-                align="end"
-                trigger={
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    className={DOCUMENT_HEADER_ICON}
-                    aria-label={tKnowledge('viewer.actions', { name: target.title || fileName })}
-                    title={tKnowledge('viewer.actionsMenu')}
-                    data-testid="citation-text-actions"
-                  >
-                    <MoreHorizontal className="size-4" aria-hidden />
-                  </Button>
-                }
-              />
-            )}
-            <DialogClose asChild>
-              <Button variant="ghost" size="icon" className={DOCUMENT_HEADER_ICON} aria-label={tCommon('actions.close')} data-testid="citation-text-close">
-                <X className="size-4" aria-hidden />
-              </Button>
-            </DialogClose>
-          </DocumentHeader>
-          <DialogDescription className="sr-only">{tKnowledge('viewer.description')}</DialogDescription>
-          {passage && (
-            <div className="shrink-0 px-4 pb-2.5 @max-sm:px-3">
-              <CitedPassageBox snippet={passageInWords(fileName, passage)} signal={signal} reading={activeLocus?.snippet ? activeLocus.reading : undefined} />
-            </div>
-          )}
-          <InsetStage className="min-h-0 w-full flex-1 overflow-auto overscroll-contain p-3">
-            <FileTextPage
-              text={text.text}
-              truncated={text.truncated}
-              contentType={contentType}
-              truncatedLabel={tFiles('preview.textTruncated')}
-              className="mx-auto"
-            />
-          </InsetStage>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <DocumentTextDialog
+      title={target.title || fileName}
+      text={text}
+      contentType={contentType}
+      entries={entries}
+      above={passage && <CitedPassageBox snippet={passageInWords(fileName, passage)} signal={signal} reading={activeLocus?.snippet ? activeLocus.reading : undefined} />}
+      onClose={onClose}
+    />
   )
 }

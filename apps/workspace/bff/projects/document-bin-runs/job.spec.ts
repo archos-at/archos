@@ -8,7 +8,7 @@ import type { Document } from '@/lib/db/schema/documents'
 
 vi.mock('./repository', () => ({ findDocumentBinRun: vi.fn(), updateDocumentBinRun: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
-vi.mock('@/lib/projects/document-bin', () => ({ moveDocumentToBin: vi.fn(), restoreDocumentFromBin: vi.fn() }))
+vi.mock('@/lib/projects/document-bin', () => ({ binnedWithDocument: vi.fn(async () => null), moveDocumentToBin: vi.fn(), restoreDocumentFromBin: vi.fn() }))
 vi.mock('@/lib/projects/folder-service', () => ({ deleteProjectFolder: vi.fn() }))
 vi.mock('@/lib/personal-shelf/folder-service', () => ({ deletePersonalShelfFolder: vi.fn() }))
 vi.mock('@/lib/projects/folder-bin', () => ({ restoreFolderFromBin: vi.fn() }))
@@ -17,7 +17,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { getTenantContext } from '@/lib/db/tenant-context'
-import { moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
+import { binnedWithDocument, moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
 import { restoreFolderFromBin } from '@/lib/projects/folder-bin'
 import { deleteProjectFolder } from '@/lib/projects/folder-service'
 import { deletePersonalShelfFolder } from '@/lib/personal-shelf/folder-service'
@@ -87,7 +87,7 @@ describe('runBinDocumentsSlice', () => {
       if (id === 'readonly') throw new ForbiddenError()
       if (id === 'hold') throw new ConflictError('held', { reason: LEGAL_HOLD_REASON })
       if (id === 'broken') throw new Error('index down')
-      return { documentId: id, binEntryId: 'holder', purgeAfter: '2026-12-16T09:00:00.000Z' }
+      return { documentId: id, binEntryId: 'holder', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 0, stayed: [] }
     })
 
     const result = await runBinDocumentsSlice(session, payload)
@@ -118,7 +118,7 @@ describe('runBinDocumentsSlice', () => {
   it('works a bounded slice and asks for the next', async () => {
     const ids = Array.from({ length: BIN_SLICE_DOCUMENTS + 3 }, (_, index) => `d${index}`)
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ documentIds: ids }))
-    vi.mocked(moveDocumentToBin).mockResolvedValue({ documentId: 'x', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z' })
+    vi.mocked(moveDocumentToBin).mockResolvedValue({ documentId: 'x', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 0, stayed: [] })
 
     const result = await runBinDocumentsSlice(session, payload)
 
@@ -129,13 +129,30 @@ describe('runBinDocumentsSlice', () => {
     expect(patch).not.toHaveProperty('status')
   })
 
+  it('counts a page that already went along with a page of the same run, and asks for it no second time', async () => {
+    vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ documentIds: ['manual', 'inside', 'elsewhere'] }))
+    vi.mocked(binnedWithDocument).mockImplementation(async (_session, id) => (id === 'inside' ? 'manual' : id === 'elsewhere' ? 'another-page' : null))
+    vi.mocked(moveDocumentToBin).mockImplementation(async (_session, id) => {
+      if (id === 'elsewhere') throw new NotFoundError()
+      return { documentId: id, binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 1, stayed: [] }
+    })
+
+    await runBinDocumentsSlice(session, payload)
+
+    expect(vi.mocked(moveDocumentToBin).mock.calls.map(([, id]) => id)).toEqual(['manual', 'elsewhere'])
+    expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({
+      binnedIds: ['manual', 'inside'],
+      refusals: [{ documentId: 'elsewhere', reason: 'gone' }],
+    })
+  })
+
   it('bins on the personal shelf as everywhere else, as its owner and never erases', async () => {
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ scope: 'personal', projectId: null, documentIds: ['mine'] }))
     vi.mocked(findDocumentForSession).mockResolvedValue({ id: 'mine', status: 'completed' } as Document)
     let tenant: ReturnType<typeof getTenantContext>
     vi.mocked(moveDocumentToBin).mockImplementation(async () => {
       tenant = getTenantContext()
-      return { documentId: 'mine', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z' }
+      return { documentId: 'mine', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 0, stayed: [] }
     })
     await runBinDocumentsSlice(session, payload)
     expect(moveDocumentToBin).toHaveBeenCalledWith(session, 'mine')
@@ -152,7 +169,7 @@ describe('runBinDocumentsSlice', () => {
       if (input.folderId === 'locked') throw new ForbiddenError()
       return { documentsBinned: 2, foldersBinned: 1, purgeAfter: new Date('2026-12-10T09:00:00.000Z') }
     })
-    vi.mocked(moveDocumentToBin).mockResolvedValue({ documentId: 'ok', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z' })
+    vi.mocked(moveDocumentToBin).mockResolvedValue({ documentId: 'ok', binEntryId: 'h', purgeAfter: '2026-12-16T09:00:00.000Z', subpages: 0, stayed: [] })
 
     await runBinDocumentsSlice(session, payload)
 
@@ -198,7 +215,7 @@ describe('runRestoreBinnedDocumentsSlice', () => {
     )
     vi.mocked(restoreDocumentFromBin).mockImplementation(async (_session, id) => {
       if (id === 'c') throw new NotFoundError()
-      return { documentId: id, folderId: null, restoredTo: 'original' }
+      return { documentId: id, folderId: null, restoredTo: 'original', subpages: 0 }
     })
 
     expect((await runRestoreBinnedDocumentsSlice(session, payload)).done).toBe(true)
@@ -215,7 +232,7 @@ describe('runRestoreBinnedDocumentsSlice', () => {
   it('restores the binned folders through the single folder restore', async () => {
     vi.mocked(findDocumentBinRun).mockResolvedValue(runRow({ status: 'restoring', binnedFolderIds: ['plans'], binnedIds: ['a'] }))
     vi.mocked(restoreFolderFromBin).mockResolvedValue({ restoredTo: 'original', folders: 1, documents: 2 })
-    vi.mocked(restoreDocumentFromBin).mockResolvedValue({ documentId: 'a', folderId: null, restoredTo: 'original' })
+    vi.mocked(restoreDocumentFromBin).mockResolvedValue({ documentId: 'a', folderId: null, restoredTo: 'original', subpages: 0 })
     await runRestoreBinnedDocumentsSlice(session, payload)
     expect(restoreFolderFromBin).toHaveBeenCalledWith(session, { shelf: { kind: 'project', projectId: 'p1' }, folderId: 'plans' })
     expect(vi.mocked(updateDocumentBinRun).mock.calls[0][3]).toMatchObject({

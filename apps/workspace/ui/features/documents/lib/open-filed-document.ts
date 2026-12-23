@@ -3,6 +3,7 @@
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
+import type { FilePreviewMode } from '../stores/file-preview-store'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
@@ -92,6 +93,7 @@ export interface DocumentPeekTarget {
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
+  presentation?: FilePreviewMode
   stillWanted?: () => boolean
   /** False when the caller shows the document another way once it is read: the peek stays closed. */
   beforeOpen?: (row: DocumentStatusRow) => boolean
@@ -121,6 +123,7 @@ export async function openDocumentPeek(target: DocumentPeekTarget): Promise<bool
     projectId: target.projectId,
     projectName: target.projectName,
     canCollaborate: target.canCollaborate,
+    presentation: target.presentation,
     bindComposerSubject: false,
   })
   return true

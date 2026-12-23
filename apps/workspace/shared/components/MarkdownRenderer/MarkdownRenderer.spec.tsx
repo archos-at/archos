@@ -6,6 +6,13 @@ import { I18nProvider } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 
 describe('MarkdownRenderer', () => {
+  test('shows the lines of a cell as lines and no tag', () => {
+    render(<MarkdownRenderer content={'| Raum |\n| - |\n| Aula<br>Nord `<br>` |'} />)
+    const cell = screen.getByRole('cell')
+    expect(cell).toHaveTextContent('Aula Nord <br>')
+    expect(cell.querySelectorAll('br')).toHaveLength(1)
+  })
+
   describe('headings', () => {
     test('headings have slugified id attributes for anchor navigation', () => {
       render(<MarkdownRenderer content={`# Introduction\n\n## Key Findings\n\n### Next Steps`} />)

@@ -72,6 +72,8 @@ export interface DocumentActionsMenuProps {
   onMoved?: (documentId: string, folderId: string | null) => void
   onCopy?: (keys: readonly SelectionKey[], folderId: string | null, folderName?: string, place?: CopyPlace) => unknown
   pages?: PageMenuHost
+  /** Read for its folders when a move is asked for, where the host has none at hand. */
+  shelf?: PageMenuHost['shelf']
   onOpen?: () => void
   onAsk?: () => void
   onSelectMode?: () => void
@@ -99,6 +101,7 @@ export function useDocumentActionMenu({
   onMoved,
   onCopy,
   pages,
+  shelf,
   onOpen,
   onAsk,
   onSelectMode,
@@ -152,6 +155,7 @@ export function useDocumentActionMenu({
   const fetching = downloads ?? documentActions
   const isPage = isPageFile(document)
   const page = isPage ? pages : undefined
+  const shelfToRead = destinations || folders ? undefined : (page?.shelf ?? shelf)
   const parentPage = document.pageFacts?.parent ?? null
   const pageActions = usePageActions({ id: document.id, title: documentActions.name, parent: parentPage }, page)
 
@@ -231,7 +235,7 @@ export function useDocumentActionMenu({
     canManage,
     folders,
     destinations,
-    readsFoldersWhenAsked: page !== undefined && !destinations && !folders,
+    readsFoldersWhenAsked: shelfToRead !== undefined,
     isDownloading: fetching.isDownloading,
     isReingesting: documentActions.isReingesting,
     isCancelling: documentActions.isCancelling,
@@ -315,8 +319,8 @@ export function useDocumentActionMenu({
         />
       )}
       {entries.some((entry) => entry.type === 'item' && entry.id === 'move') &&
-        (page && !destinations && !folders ? (
-          <ShelfFolderPickerSheet {...moveSheet} shelf={page.shelf} />
+        (shelfToRead ? (
+          <ShelfFolderPickerSheet {...moveSheet} shelf={shelfToRead} />
         ) : (
           <FolderPickerSheet {...moveSheet} destinations={destinations ?? sortedFolderDestinations(folders ?? [])} />
         ))}

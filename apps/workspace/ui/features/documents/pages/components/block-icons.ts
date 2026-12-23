@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   CalendarDays,
   CheckSquare,
   ChevronRight,
@@ -48,6 +49,7 @@ export const BLOCK_ICONS: Record<BlockId, LucideIcon> = {
   contents: ListTree,
   image: ImageIcon,
   code: Code,
+  citation: BookMarked,
   subpage: NotebookText,
   link: Link2,
   date: CalendarDays,

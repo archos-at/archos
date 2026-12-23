@@ -13,6 +13,7 @@ import {
   type CalloutTone,
   type ToggleLevel,
 } from '@/lib/text/page-directives'
+import { CITE_DIRECTIVE } from '@/lib/text/page-citations'
 
 export { CALLOUT_TONES, MAX_COLUMNS, toggleLevel, type CalloutTone, type ToggleLevel }
 export const isCalloutTone = (value: unknown): value is CalloutTone => (CALLOUT_TONES as readonly unknown[]).includes(value)
@@ -28,6 +29,7 @@ export const CONTENTS = CONTENTS_DIRECTIVE
 export const OPEN_POINTS = OPEN_POINTS_DIRECTIVE
 
 export const PERSON = PERSON_DIRECTIVE
+export const CITE = CITE_DIRECTIVE
 
 export const RENDERED_FENCES = ['mermaid', 'excalidraw', 'html'] as const
 export const isRenderedFence = (language: string | null | undefined): boolean =>

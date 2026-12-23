@@ -53,7 +53,7 @@ const PAGE: ReadPage = {
   contentHash: 'abc',
   standing: 'typing',
   draftVersionId: null,
-  baseMarkdown: null,
+  agentEdit: null,
   held: [],
   mayEdit: true,
   editRefusal: null,
@@ -115,11 +115,26 @@ describe('how an agent sees that a page of another tool fits', () => {
     expect(text).toContain('look its `source` up there and write the name in')
   })
 
-  it('is told that a person keeps what it wrote, not that nothing takes it back', () => {
-    const text = printed('wiki-edit', 200, { saved: { id: ID, standing: 'agent_edit', held: [], contentHash: 'h', draftVersionId: 'v' } }, { params: { id: ID } })
-    expect(text).toContain('once a person presses Keep there')
-    expect(text).toContain('To undo it, use Undo on the page')
-    expect(text).not.toContain('no call that takes this back')
+  describe('once it wrote', () => {
+    const afterEditing = (held: ReadPage['held']) =>
+      printed('wiki-edit', 200, { saved: { id: ID, standing: 'agent_edit', held, contentHash: 'h', draftVersionId: 'v' } }, { params: { id: ID } })
+
+    it('is told that its words are on the page, when search uses them, and that the person can undo them', () => {
+      const text = afterEditing([])
+      expect(text).toContain('on the page now. Search and answers use it after about two minutes')
+      expect(text).toContain('The person can undo it on the page')
+      expect(text).not.toContain('no call that takes this back')
+    })
+
+    it('is told that the office holds them back, not that search will use them', () => {
+      const text = afterEditing([{ kind: 'iban' }])
+      expect(text).toContain('upload screening holds it back')
+      expect(text).not.toContain('two minutes')
+    })
+
+    it('is not told anywhere that they wait for somebody to keep them', () => {
+      for (const name of ['wiki-read', 'wiki-add', 'wiki-edit'] as const) expect(operation(name).description).not.toMatch(/\bkeeps?\b/i)
+    })
   })
 
   it('gets on one page what stayed behind of a long text, not the text again', () => {
@@ -144,6 +159,23 @@ describe('what an agent reads of a page', () => {
     expect(text).toContain(PAGE.href)
     expect(text).toContain('It may be edited.')
     for (const line of ['parent | Handbuch | p', 'child | Kapitel | c', '"links to" | Wand | t', '"linked from" | Schule | l']) expect(text).toContain(line)
+  })
+
+  it('says whether the agent wrote it, which is never a source for a normative value', () => {
+    const byAgent = { ...PAGE, agentEdit: { versionId: 'v2', beforeVersionId: 'v1' } }
+    expect(printed('wiki-read', 200, { page: byAgent }, { params: { id: ID } })).toContain('written by the agent, no person has edited it since')
+    expect(printed('wiki-read', 200, { page: PAGE }, { params: { id: ID } })).not.toContain('written by the agent')
+  })
+
+  it('lists the sources the page cites, with what still stands there and where each opens', () => {
+    const nowhere = { documentId: null, fileName: null, collection: null, shelf: null, projectId: null, href: null, publicUrl: null, page: null, clause: null, quote: null }
+    const sources = [
+      { ...nowhere, key: 'a', title: 'Konzept', kind: 'project', documentId: ID, page: 3, quote: 'höchstens 40 m', standing: 'absent' },
+      { ...nowhere, key: 'b', title: 'Baugesetz, § 88', kind: 'building_law', publicUrl: 'https://example.org/a', clause: '§ 88', standing: 'unquoted' },
+    ]
+    const text = printed('wiki-sources-get', 200, { contentHash: 'abc', sources }, { params: { id: ID } })
+    expect(text).toContain('2 sources the page cites')
+    for (const words of ['absent', 'höchstens 40 m', ID, 'https://example.org/a']) expect(text).toContain(words)
   })
 
   it('says why it cannot be edited, and that an empty page is empty', () => {

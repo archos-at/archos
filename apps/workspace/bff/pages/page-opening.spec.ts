@@ -31,6 +31,16 @@ describe('openingOf', () => {
     ])
   })
 
+  it('keeps the lines of a cell and of a line apart', () => {
+    expect(openingOf('Dach<br>Nord')).toEqual([{ kind: 'text', runs: [{ text: 'Dach\nNord' }] }])
+    expect(JSON.stringify(openingOf('| Raum |\n| - |\n| Aula<br>Nord |'))).not.toContain('AulaNord')
+  })
+
+  it('leaves the sources out, whose numbers mean nothing in a preview', () => {
+    const cite = ':cite[Richtlinie, S. 5]{document="a.pdf" page="5" quote="mindestens {1,20} m"}'
+    expect(openingOf(`Breite 1,20 m ${cite}. **Höhe**${cite} 2 m`)).toEqual([{ kind: 'text', runs: [{ text: 'Breite 1,20 m. ' }, { text: 'Höhe', look: 'strong' }, { text: ' 2 m' }] }])
+  })
+
   it('keeps what is ticked, counted and nested in a list', () => {
     expect(openingOf('- [x] Prüfen\n- [ ] Beauftragen\n\n3. Drei\n   - Darunter')).toEqual([
       { kind: 'item', mark: 'done', depth: 0, runs: [{ text: 'Prüfen' }] },

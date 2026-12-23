@@ -151,7 +151,7 @@ export function reachWhere(reach: SearchReach, includeArchived: boolean): SQL | 
   const shelves = or(
     projectIds.length > 0 ? and(eq(documents.scope, 'project'), inArray(documents.projectId, projectIds)) : undefined,
     reach.officeShelf ? and(eq(documents.scope, 'office_shelf'), outsideTheBin()) : undefined,
-    reach.personal ? and(eq(documents.scope, 'personal'), eq(documents.ownerUserId, reach.personal.userId)) : undefined
+    reach.personal ? and(eq(documents.scope, 'personal'), eq(documents.ownerUserId, reach.personal.userId), outsideTheBin()) : undefined
   )
   return and(
     eq(documents.organizationId, reach.organizationId),

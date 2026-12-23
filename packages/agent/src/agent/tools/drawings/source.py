@@ -58,7 +58,7 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
     if isinstance(resolved, str):
         return resolved
     if not resolved.collection:
-        return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
+        return f"'{resolved.file_name}' is a base-corpus document, not a drawing the office has filed."
     if not resolved.file_name.lower().endswith(".dxf"):
         return (
             f"'{resolved.file_name}' is no DXF. dxf_measure reads .dxf files; for an IFC model use ifc_measure, "

@@ -1,3 +1,4 @@
+import { withoutCitations } from '@/lib/text/page-citations'
 import { withPersonsNamed } from '@/lib/text/page-directives'
 import { headingAnchorId } from './utils'
 
@@ -41,7 +42,7 @@ const stripHtmlTags = (text: string): string => {
 }
 
 const headingDisplayText = (raw: string): string =>
-  stripHtmlTags(withPersonsNamed(raw).replace(INLINE_LINK_RE, '$1'))
+  stripHtmlTags(withPersonsNamed(withoutCitations(raw)).replace(INLINE_LINK_RE, '$1'))
     .replace(CODE_SPAN_RE, '$1')
     .replace(STRIKE_RE, '$1')
     .replace(STAR_EMPHASIS_RE, '$1')

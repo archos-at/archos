@@ -3,21 +3,19 @@
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
 import Link from 'next/link'
-import { FolderPlus, LayoutGrid, List, ListTodo, Mail, MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { LayoutGrid, List, ListTodo, Mail, MoreHorizontal, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { FolderTreeToggle } from './folder-tree-column'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { SectionLevelTools, useSectionNewFolder, useSectionToolTier } from '@/components/shell/project-section-frame'
+import { SectionLevelTools, useSectionToolTier } from '@/components/shell/project-section-frame'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileView } from '../hooks/use-view-preference'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from './file-search-bar'
 import type { FileFilterMenuProps } from './file-filter-menu'
-import { NewPageButton } from './new-page-button'
 
 export interface FilesHeaderControlsProps {
   phone: boolean
@@ -36,8 +34,7 @@ export interface FilesHeaderControlsProps {
     placeholder?: string
     within?: ReactNode
   }
-  newPage?: NewPage
-  upload?: ReactNode
+  add?: ReactNode
   tree?: { shown: boolean; onShownChange: (next: boolean) => void }
   moreEntries?: readonly ActionMenuEntry[]
   levelEntries?: readonly ActionMenuEntry[]
@@ -54,8 +51,7 @@ export function FilesHeaderControls({
   renderFilter,
   filterCount = 0,
   search,
-  newPage,
-  upload,
+  add,
   tree,
   moreEntries,
   levelEntries,
@@ -63,7 +59,6 @@ export function FilesHeaderControls({
 }: FilesHeaderControlsProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const tier = useSectionToolTier()
-  const newFolder = useSectionNewFolder()
   const [filterOpen, setFilterOpen] = useState(false)
   const choose = (value: string): void => {
     if (value === 'cards' || value === 'list') onViewChange(value)
@@ -83,7 +78,7 @@ export function FilesHeaderControls({
       value={view}
       onValueChange={choose}
       segmented
-      size="icon-sm" /* 28px squares on the track's 2px: 32px, the search field's and Hochladen's height */
+      size="icon-sm" /* 28px squares on the track's 2px: 32px, the search field's and Neu's height */
       aria-label={t('workspace.view.label')}
     >
       <ToggleGroupItem value="cards" aria-label={t('workspace.view.cards')} title={t('workspace.view.cards')}>
@@ -205,9 +200,6 @@ export function FilesHeaderControls({
         onSelect: () => setFilterOpen(true),
         testId: 'files-filter-open',
       },
-      ...(newFolder
-        ? [{ type: 'item' as const, id: 'new-folder', label: t('folders.newFolder'), icon: FolderPlus, onSelect: newFolder, testId: 'files-new-folder' }]
-        : []),
       ...(advancedEntries && advancedEntries.length > 0 ? [{ type: 'separator' as const }, ...advancedEntries] : []),
     ]
     const moreTrigger = (
@@ -242,8 +234,7 @@ export function FilesHeaderControls({
               </Link>
             </Button>
           )}
-          {newPage && <NewPageButton newPage={newPage} glyphOnly={narrow} attr="files-new-page" />}
-          {upload}
+          {add}
           {renderFilter(true, { anchor: moreTrigger, open: filterOpen, onOpenChange: setFilterOpen })}
         </div>
       </div>
@@ -294,8 +285,7 @@ export function FilesHeaderControls({
       {renderFilter(false)}
       {searchField('w-full sm:w-64 lg:w-72')}
       {search.within}
-      {newPage && <NewPageButton newPage={newPage} attr="files-new-page" />}
-      {upload}
+      {add}
       {advancedEntries && advancedEntries.length > 0 && moreMenu(advancedEntries, 'files-advanced')}
     </div>
   )

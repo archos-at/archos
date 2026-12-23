@@ -15,10 +15,12 @@ import {
   toggleLevel,
   type CalloutTone,
 } from '@/lib/text/page-directives'
+import { CITE_DIRECTIVE, citationOf, type PageCitation } from '@/lib/text/page-citations'
 import { widthsWritten } from '@/lib/text/markdown-table'
 import { pageTree } from '@/lib/text/page-tree'
 import { pageIconIn } from '../page-icon'
 import { documentsNamedIn } from '../page-text'
+import { CitedPlaces, type SourceOnPaper } from './cited'
 import { INK, SHEET, SMALL, TEXT, TINY } from './look'
 import { ALL_EDGES, PictureParts, TAB, gap, grid, inset, line, within, words, type Frame, type LineLook, type Look, type Picture } from './parts'
 import { SIGNS, toneSign } from './signs'
@@ -41,6 +43,7 @@ export interface PaperWords {
   readonly gone: string
   readonly awaited: string
   readonly inside: string
+  readonly sources: string
   readonly diagram: string
   readonly openPoints: string
   readonly noOpenPoints: string
@@ -56,6 +59,8 @@ export interface PageOnPaper {
   readonly pictures: ReadonlyMap<string, Picture>
   /** By project; null where they could not be read. */
   readonly openPoints: ReadonlyMap<string, readonly OpenPoint[] | null>
+  /** By `citationKey`. */
+  readonly sources: ReadonlyMap<string, SourceOnPaper>
   readonly words: PaperWords
 }
 
@@ -74,7 +79,6 @@ const TALLEST_PICTURE = 640
 const ALERT_TONES: Readonly<Record<string, CalloutTone>> = { NOTE: 'note', TIP: 'tip', WARNING: 'warning', CAUTION: 'warning', IMPORTANT: 'important' }
 const ALERT = /^\[!(NOTE|TIP|WARNING|CAUTION|IMPORTANT)\][ \t]*(?:\n|$)/
 const EMPTY_BOX = /^\[([ xX])\]$/
-const HTML_BREAK = /^<br\s*\/?>$/i
 const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g
 const DRAWN_FENCES: Readonly<Record<string, 'told' | 'named'>> = { mermaid: 'told', excalidraw: 'named', html: 'named' }
 
@@ -96,6 +100,7 @@ const withFace = (look: Look, face: 'medium' | 'mono'): Look => ({ ...look, face
 
 class Paper {
   private readonly parts = new PictureParts()
+  private readonly cited: CitedPlaces
   private readonly definitions: ReadonlyMap<string, Definition>
   private readonly tree: ReturnType<typeof pageTree>['tree']
   private readonly source: string
@@ -104,6 +109,7 @@ class Paper {
     const { source, tree } = pageTree(page.markdown)
     this.source = source
     this.tree = tree
+    this.cited = new CitedPlaces(page.sources)
     this.definitions = new Map(tree.children.flatMap((node) => (node.type === 'definition' ? [[node.identifier, node] as const] : [])).reverse())
   }
 
@@ -115,7 +121,8 @@ class Paper {
       line(words(title || said.untitled, { face: 'medium', size: 30, ink: title ? INK.text : INK.muted }), { size: 26, after: 16 }),
     ]
     const rest = inside.length > 0 ? [gap(24), line(words(said.inside, { size: TINY, ink: INK.muted }), { size: TINY, after: 4 }), ...inside.map((one) => this.pageRow(one, frame))] : []
-    return this.parts.wordFile([...head, this.blocks(this.tree.children, frame), ...rest].join(''))
+    const text = this.blocks(this.tree.children, frame)
+    return this.parts.wordFile([...head, text, this.cited.list(said.sources, this.parts, frame), ...rest].join(''))
   }
 
   private blocks(nodes: readonly RootContent[], frame: Frame): string {
@@ -128,7 +135,7 @@ class Paper {
 
   private plain(node: Nodes): string {
     if (node.type === 'break') return ' '
-    if (node.type === 'html') return ''
+    if (node.type === 'html' || this.citationIn(node)) return ''
     if (node.type === 'textDirective' && node.name !== PERSON_DIRECTIVE) return this.markerWords(node)
     if ('value' in node) return node.value
     return 'children' in node ? node.children.map((child) => this.plain(child)).join('') : ''
@@ -142,7 +149,19 @@ class Paper {
   }
 
   private inline(nodes: readonly PhrasingContent[], look: Look = {}): string {
-    return nodes.map((node) => this.run(node, look)).join('')
+    return nodes
+      .map((node, at) => {
+        const citation = this.citationIn(node)
+        if (citation) return words(`${this.citationIn(nodes[at - 1]) ? ', ' : ''}${this.cited.numberOf(citation)}`, { ...look, raised: true })
+        const isBeforeCitation = node.type === 'text' && this.citationIn(nodes[at + 1]) !== null
+        return this.run(isBeforeCitation ? { ...node, value: node.value.trimEnd() } : node, look)
+      })
+      .join('')
+  }
+
+  private citationIn(node: Nodes | undefined): PageCitation | null {
+    if (node?.type !== 'textDirective' || node.name !== CITE_DIRECTIVE) return null
+    return citationOf(node.children.map((child) => this.plain(child)).join(''), node.attributes ?? {})
   }
 
   private run(node: PhrasingContent, look: Look): string {
@@ -173,7 +192,7 @@ class Paper {
         return node.name === PERSON_DIRECTIVE && label ? words(`@${label}`, { ...withFace(look, 'medium'), fill: INK.desk }) : words(this.markerWords(node), look)
       }
       case 'html':
-        return HTML_BREAK.test(node.value) ? words('\n', look) : words(node.value.replace(HTML_COMMENT, ''), { ...look, face: 'mono', ink: INK.muted })
+        return words(node.value.replace(HTML_COMMENT, ''), { ...look, face: 'mono', ink: INK.muted })
       default:
         return words(this.writtenAs(node), look)
     }
@@ -388,12 +407,12 @@ class Paper {
   private contents(frame: Frame): string {
     const headings = eachIn(this.tree)
       .flatMap((node) => {
-        if (node.type === 'heading') return [{ depth: Number(node.depth), text: this.plain(node) }]
+        if (node.type === 'heading') return [{ depth: Number(node.depth), text: this.plain(node).trim() }]
         const depth = node.type === 'containerDirective' && node.name === TOGGLE_DIRECTIVE ? toggleLevel(node.attributes?.level) : null
         const label = node.type === 'containerDirective' ? node.children[0] : undefined
-        return depth && label && isLabel(label) ? [{ depth, text: this.plain(label) }] : []
+        return depth && label && isLabel(label) ? [{ depth, text: this.plain(label).trim() }] : []
       })
-      .filter(({ text }) => text.trim() !== '')
+      .filter(({ text }) => text !== '')
     const top = Math.min(...headings.map(({ depth }) => depth))
     return headings.map(({ depth, text }) => line(words(text, { size: SMALL, ink: INK.muted }), { frame: inset(frame, 8 + 16 * Math.min(depth - top, 3)), size: SMALL, before: 4, after: 4 })).join('')
   }

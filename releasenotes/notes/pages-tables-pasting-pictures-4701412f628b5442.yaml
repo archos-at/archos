@@ -1,0 +1,18 @@
+---
+# area: documents
+# date: 2026-12-23
+improvements:
+  - >
+    What you paste into a page from Word, Excel, Google Docs, Notion or a mail
+    keeps its lists, tables, to-dos and callouts. What you copy out of a page
+    reads as plain text in a mail.
+  - >
+    You can move a row or a column of a table from the menu of its cells, and
+    Enter starts a new line inside a cell.
+fixes:
+  - >
+    A picture you paste or drop stands where you put it and no longer cuts a
+    sentence or a table in two, even when you go on writing while it uploads.
+  - >
+    Several lines pasted into a cell stay in that cell and no longer overwrite
+    the cells around it.

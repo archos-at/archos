@@ -9,6 +9,7 @@
 - **Documents and versions.** Every upload is a document. A new version of it is a version of the same document, not a new one. A version is a draft, in review, approved or published.
 - **Pages.** What people write here themselves, as in Notion: minutes, a handbook, a decision, nested in each other and linked. A page is a document of the project, the office shelf or the person's own files. Notes people go on writing are a page, not a Word file. A Notion page comes over whole: fetch it with Notion's own tools, then send its title and the text that answered, unchanged, to `document-upload` `as: page`. `document-look` shows you a page as people see it, with its pictures and columns.
 - **The office shelf.** The office's own documents and models, visible in every project. A shelf item is not the project's own, and an answer that treats it as the project's misleads: say which it is.
+- **The person's own shelf.** Their own files, folders and pages, which no colleague sees. It works like a project's files: `shelf: "personal"` wherever an operation takes a shelf, `/personal/` as a path. Without a project, a search reads it too.
 - **Review.** A person submits a version for approval; reviewers approve it, reject it or ask for changes. Annotations are the marks and threads on a document.
 - **Tasks and task runs.** A task is a standing or one-off assignment for {productName}; a task run is one attempt at it, with a report a person accepts or rejects. A client that declares the MCP tasks extension gets a started run, a question to {productName} and a long script as an MCP task, to read, follow or cancel; schedules stay with `task-change`.
 - **Memory and skills.** Project and organization memory is what the office asked {productName} to keep. Skills are the office's written procedures and the platform's ways of making files (PowerPoint, Word, Excel, PDF), the same ones {productName} follows. Before you act on office work or make a file, load the skill for it and follow it.
@@ -24,7 +25,7 @@ This server serves every skill you may read as an MCP skill: `skills/list` lists
 
 The catalog lists actions. What a document or the law says is read with:
 
-- `knowledge-search`: quotable passages from the project, the office shelf and the building-law corpus. The documents are mostly German, so query in German. The first six hits carry their text, the rest are listed by place under their document; `excerpts` asks for more. Lines that start with `> ` are the documents' own words.
+- `knowledge-search`: quotable passages from the project or the person's own shelf, the office shelf and the building-law corpus. The documents are mostly German, so query in German. The first six hits carry their text, the rest are listed by place under their document; `excerpts` asks for more. Lines that start with `> ` are the documents' own words.
 - `passage-read`: one passage you already know (document and clause or page), in reading order.
 - `files-browse`: the documents as files by path, the way a coding agent works through a repository: `how: "list"` shows a folder, `tree` what a project holds folder by folder with the current revision, `revisions` a document's revisions and what changed, `glob` finds file names, `grep` finds a word with its count and pages, `read` reads a page by path.
 - `law-lookup`: a provision of Austrian law, from RIS.

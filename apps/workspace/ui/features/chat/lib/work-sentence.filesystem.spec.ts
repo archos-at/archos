@@ -144,6 +144,12 @@ describe('a filesystem row names a place, never a path', () => {
     ).toBe('Sucht in allen Ablagen nach DWG-Dateien: keine Datei')
   })
 
+  test('the person’s own shelf is named as they know it, with and without a folder', () => {
+    expect(sentence({ verb: 'list', status: 'ok', mount: 'personal' })).toBe('Öffnet Meine Ablage')
+    expect(sentence({ verb: 'list', status: 'ok', mount: 'personal', target: 'Skizzen' })).toBe(`Öffnet Meine Ablage ›${NB}Skizzen`)
+    expect(sentence({ verb: 'search', mode: 'exact', status: 'ok', query: 'Attika', mount: 'personal' })).toBe('Durchsucht Meine Ablage wörtlich nach „Attika“')
+  })
+
   test('no row draws a mount word, a slash or a raw .md path', () => {
     const rows = [...workRounds(foldScene(filesystemScene())), ...workRounds(foldScene(filesystemEdgesScene()))]
       .flatMap((round) => [...round.rows, ...round.more])
@@ -323,6 +329,7 @@ describe('a row stored before the wire carried `mount`', () => {
       query: '*.pdf',
     })
     expect(legacyPlace({ verb: 'list', status: 'ok', target: '/law/oib/' })).toEqual({ mount: 'law' })
+    expect(legacyPlace({ verb: 'list', status: 'ok', target: '/personal/Skizzen/' })).toEqual({ mount: 'personal', target: 'Skizzen' })
     expect(legacyPlace({ verb: 'search', status: 'ok', target: '03 Einreichung/Pläne' })).toBeNull()
     expect(legacyPlace({ verb: 'read', status: 'ok', target: 'Plan.pdf' })).toBeNull()
   })

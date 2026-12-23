@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useSyncExternalStore, type FC, type ReactNode } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { InPageAnchorProvider } from '@/shared/components/MarkdownRenderer/anchor-context'
 import {
@@ -31,6 +30,7 @@ import {
   FileReferenceProvider,
   type FileReferenceResolver,
 } from './FileReference'
+import { InAppLink } from './InAppLink'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useChatStore } from '../store'
 import { draftDownloadHref, draftFileName, draftLinkPath } from '../lib/draft-links'
@@ -89,7 +89,7 @@ export const AnswerCitations: FC<{
         {/*
           A link the answer wrote into the app. A model deep link becomes an
           element chip — the answer names a wall and the reader can open it —
-          and every other in-app link at least stops opening a second tab.
+          a document opens beside the chat, any other link opens no second tab.
         */}
         <ExcerptSourceProvider render={renderExcerptSource}>
         <MarkdownRowActionProvider render={renderRowAction}>
@@ -119,11 +119,7 @@ export const AnswerCitations: FC<{
                 </a>
               )
             }
-            return (
-              <Link href={href} className="text-brand duration-quick underline underline-offset-2 transition-opacity ease-out hover:opacity-80">
-                {label}
-              </Link>
-            )
+            return <InAppLink href={href}>{label}</InAppLink>
           }}
         >
           {children}

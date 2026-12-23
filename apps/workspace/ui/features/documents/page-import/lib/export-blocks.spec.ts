@@ -126,6 +126,10 @@ describe('blocksOfExport', () => {
     expect(importedText('$$\nE = mc^2\n$$')).toBe('$$\nE = mc^2\n$$\n')
   })
 
+  it('keeps the lines of a cell in the cell', () => {
+    expect(importedText('| Raum | Notiz |\n| --- | --- |\n| Aula<br>Nord | hell<br/> |')).toContain('| Aula<br>Nord | hell |')
+  })
+
   it('keeps every line break somebody made', () => {
     expect(contentOf(importedText('Bauherr\nAdresse')).at(0)?.content?.map(({ type }) => type)).toEqual(['text', 'hardBreak', 'text'])
   })

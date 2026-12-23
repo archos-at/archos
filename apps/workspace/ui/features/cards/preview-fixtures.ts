@@ -15,6 +15,7 @@ export const PREVIEW_EXCLUDED: Record<string, 'needsModel' | 'needsDocuments'> =
   ifc_diff: 'needsModel',
   ifc_model_picker: 'needsModel',
   document_grid: 'needsDocuments',
+  page: 'needsDocuments',
 }
 
 const RAW_FIXTURES: CardInput[] = [

@@ -2,10 +2,12 @@ import type { JSONContent } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 import { CALLOUT_TONES, MAX_COLUMNS, isRenderedFence } from '@/features/documents/pages/lib/page-elements'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
+import { citationsIn } from '@/lib/text/page-citations'
 import { PAGE_BLOCK_SYNTAX } from './block-syntax'
 
 const HREF = '/app/projects/p1/files?doc=0f8fad5b-d9cb-469f-a165-70867728950e'
 const [ordinary = '', ...own] = PAGE_BLOCK_SYNTAX.replaceAll('/app/…?doc=…', HREF).replace('<project id>', 'p1').replace('user_…', 'user_1').split('\n')
+const sources = own.pop() ?? ''
 
 const blocksOf = (markdown: string): JSONContent[] => readPageSource(markdown).blocks.map(({ content }) => content)
 const typesIn = (content: JSONContent): string[] => [content.type ?? '', ...(content.content ?? []).flatMap(typesIn)]
@@ -27,6 +29,15 @@ describe('the block syntax an agent is taught', () => {
     const line = blocksOf(own.at(-1) ?? '')[0]?.content ?? []
     expect(line.find(({ type }) => type === 'documentLink')?.attrs).toEqual({ href: HREF, label: 'Title' })
     expect(line.find(({ type }) => type === 'person')?.attrs).toEqual({ user: 'user_1', label: 'Name' })
+  })
+
+  it('puts a source behind a sentence, by document or by address', () => {
+    const [byDocument = '', byAddress = ''] = [...sources.matchAll(/`([^`]+)`/g)].map(([, written]) => written)
+    const [cited] = citationsIn(`Die Breite beträgt 1,20 m.${byDocument}`)
+    expect(cited).toMatchObject({ label: 'Title, clause, page', page: 5, clause: '3.1', quote: 'words exactly as printed' })
+    expect(citationsIn(byDocument.replace(/document="[^"]*"/, byAddress))).toEqual([{ ...cited, document: null, url: 'https://…' }])
+    const line = blocksOf(`Die Breite beträgt 1,20 m.${byDocument}`)[0]?.content ?? []
+    expect(line.at(-1)).toEqual({ type: 'citation', attrs: { ...cited } })
   })
 
   it('names every tone, and as many columns as a page takes', () => {

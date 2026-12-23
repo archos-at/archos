@@ -89,6 +89,7 @@ export function useDocumentReview(
   const [tool, setToolState] = useState<ReviewTool>('select')
   const { draft, setDraft, sent, sendDraft, askedWith, comeBack, work: draftWork } = useDraftWork(documentId)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [timesSought, setTimesSought] = useState(0)
   const { sendSelection } = room
   useEffect(() => sendSelection(selectedId), [selectedId, sendSelection])
 
@@ -130,7 +131,10 @@ export function useDocumentReview(
   const closeAskCard = canvas.open
   const select = useCallback(
     (annotationId: string | null) => {
-      if (annotationId) closeAskCard(null)
+      if (annotationId) {
+        closeAskCard(null)
+        setTimesSought((times) => times + 1)
+      }
       setSelectedId(annotationId)
     },
     [closeAskCard]
@@ -474,6 +478,7 @@ export function useDocumentReview(
       setDraft: placeDraft,
       draftWork,
       selectedId,
+      timesSought,
       select,
       hoveredId,
       hover: setHoveredId,
@@ -535,6 +540,7 @@ export function useDocumentReview(
       placeDraft,
       draftWork,
       selectedId,
+      timesSought,
       select,
       hoveredId,
       balls,

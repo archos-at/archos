@@ -150,7 +150,7 @@ export const searchBodySchema = z.object({
 })
 export type SearchBody = z.infer<typeof searchBodySchema>
 
-export const SEARCH_SCOPES = ['office', 'project', 'office_shelf', 'personal'] as const
+export const SEARCH_SCOPES = ['office', 'project', 'office_shelf', 'personal', 'office_and_own'] as const
 
 export type SearchShelf = 'project' | 'office_shelf' | 'personal'
 
@@ -161,14 +161,14 @@ export const searchScopeQuerySchema = z.object({
   scope: z
     .enum(SEARCH_SCOPES)
     .optional()
-    .describe('Default `office`: every shared shelf. `personal`: the caller’s own.'),
+    .describe('Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.'),
   projectId: z.guid().optional(),
   folderId: z.guid().optional().describe('A folder of the project or the office shelf, its subfolders included.'),
 })
 export type SearchScopeQuery = z.infer<typeof searchScopeQuerySchema>
 
 export type SearchScope =
-  | { kind: 'office' }
+  | { kind: 'office'; withOwn?: true }
   | { kind: 'project'; projectId: string; folderId?: string }
   | { kind: 'office_shelf'; folderId?: string }
   | { kind: 'personal'; folderId?: string }

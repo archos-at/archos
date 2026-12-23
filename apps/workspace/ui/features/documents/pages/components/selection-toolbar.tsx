@@ -15,7 +15,9 @@ import { useCoarsePointer } from '../../hooks/use-coarse-pointer'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { Passage } from '@/lib/annotations/passage-wire'
 import { BlockSelection } from '../lib/block-selection'
+import { keepSelectionShown } from '../lib/kept-selection'
 import { quoteAt, wordsOf } from '../lib/page-words'
+import { backToText } from '../lib/still-focus'
 import type { TurnInto } from '../lib/turn-into'
 import { LinkField, type PageLink } from './link-field'
 import { mayTurnSelected, TurnIntoItems } from './block-actions'
@@ -79,6 +81,7 @@ export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Edit
   const reads = useReadersSelection(editor)
   const pressed = useSelectingText(editor)
   const [linking, setLinking] = useState(false)
+  const [turning, setTurning] = useState(false)
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -103,8 +106,16 @@ export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Edit
   })
   const { from, to } = state
   const offers = state.formats || onMark !== null || onAsk !== null
-  const shown = (state.text && offers && !pressed && (state.isWriting ? state.isFocused : reads)) || linking
-  useEffect(() => setLinking(false), [from, to])
+  const shown = (state.text && offers && !pressed && (state.isWriting ? state.isFocused || turning : reads)) || linking
+  useEffect(() => {
+    if (editor.isFocused) setLinking(false)
+  }, [editor, from, to])
+  const isElsewhere = linking || turning
+  useEffect(() => {
+    if (!isElsewhere) return
+    keepSelectionShown(editor, true)
+    return () => keepSelectionShown(editor, false)
+  }, [editor, isElsewhere])
   const mayLink = state.text && state.formats
   useEffect(() => {
     const field = editor.view.dom
@@ -129,13 +140,17 @@ export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Edit
     [editor, from, to]
   )
   if (!shown) return null
-  const setLink = ({ href, title }: PageLink): void => {
-    editor.chain().focus().extendMarkRange('link').unsetLink().setMark('link', { href, title: title ?? null }).run()
+  const leaveField = (): void => {
     setLinking(false)
+    backToText(editor)()
+  }
+  const setLink = ({ href, title }: PageLink): void => {
+    editor.chain().extendMarkRange('link').unsetLink().setMark('link', { href, title: title ?? null }).run()
+    leaveField()
   }
   const removeLink = (): void => {
-    editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    setLinking(false)
+    editor.chain().extendMarkRange('link').unsetLink().run()
+    leaveField()
   }
   const withPassage = (act: (passage: Passage) => void) => (): void => {
     const passage = quoteAt(wordsOf(editor.state.doc), { from, to })
@@ -149,10 +164,7 @@ export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Edit
           page={page}
           onLink={setLink}
           onRemove={removeLink}
-          onLeave={() => {
-            setLinking(false)
-            editor.commands.focus(null, { scrollIntoView: false })
-          }}
+          onLeave={leaveField}
         />
       </ToolbarPopover>
     )
@@ -169,12 +181,12 @@ export function SelectionToolbar({ editor, page, onMark, onAsk }: { editor: Edit
               <>
                 {state.turns && (
                   <>
-                    <Menu>
+                    <Menu onOpenChange={(isOpen) => isOpen && setTurning(true)} onOpenChangeComplete={setTurning}>
                       <ToolbarButton word render={<MenuTrigger />} data-attr="page-turn-into" data-testid="page-turn-into">
                         {t(`blocks.${state.kind}.name`)}
                         <ChevronDown className="size-3" aria-hidden />
                       </ToolbarButton>
-                      <MenuContent align="start" aria-label={t('block.turnInto')} finalFocus={() => editor.view.dom}>
+                      <MenuContent align="start" aria-label={t('block.turnInto')} finalFocus={backToText(editor)}>
                         <TurnIntoItems editor={editor} />
                       </MenuContent>
                     </Menu>

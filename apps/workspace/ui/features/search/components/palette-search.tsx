@@ -225,7 +225,7 @@ export function PaletteSearchStatus({
   const older = SEARCH_KINDS.some((kind) => response?.sections[kind]?.olderHidden)
   const reading = response?.stillReading ?? 0
   const readingHint = reading > 0 ? t('stillReading.none', { count: reading }) : null
-  const narrowed = scope.scope !== undefined && scope.scope !== 'office'
+  const narrowed = scope.scope !== undefined && scope.scope !== 'office' && scope.scope !== 'office_and_own'
   return (
     <PaletteEmpty
       title={t('palette.noHitsFor', { text: words })}

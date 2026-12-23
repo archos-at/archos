@@ -29,9 +29,11 @@ import type { PageRef, PageView } from '@/lib/pages/page-wire'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { cn } from '@/lib/utils'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
+import { useAwaitedEnter } from '../hooks/use-awaited-enter'
 import { useLinkSearch } from '../hooks/use-link-search'
 import { isPageHit, titleOfHit } from '../lib/link-address'
 import { blocksOffered, matchesBlock, placeBlocks, runBlock, type BlockHost, type InsertAs } from '../lib/page-blocks'
+import { withdrawMenu } from '../lib/offered-menu'
 import { datesFor } from '../lib/page-dates'
 import { pageTextAdapter } from '../lib/text-adapter'
 import { BLOCK_ICONS } from './block-icons'
@@ -60,16 +62,17 @@ const LINKS: TriggerDefinition[] = [
   { char: '@', ...LONGEST },
   { char: '[[', boundary: 'anywhere', ...LONGEST },
 ]
+const CREATE = 'create'
 const NO_BLOCKS_IN = ['toggleSummary', 'tableCell', 'tableHeader']
 
-function triggersAt({ state, isEditable }: Editor): 'none' | 'links' | 'all' {
-  if (!isEditable) return 'none'
+function holdsTextOnly({ state }: Editor): boolean {
   const { $from } = state.selection
-  for (let depth = $from.depth; depth > 0; depth -= 1) if (NO_BLOCKS_IN.includes($from.node(depth).type.name)) return 'links'
-  return 'all'
+  for (let depth = $from.depth; depth > 0; depth -= 1) if (NO_BLOCKS_IN.includes($from.node(depth).type.name)) return true
+  return false
 }
 
-const TRIGGERS = { none: [], links: LINKS, all: [BLOCKS, ...LINKS] } satisfies Record<string, TriggerDefinition[]>
+const NO_TRIGGERS: TriggerDefinition[] = []
+const TRIGGERS: TriggerDefinition[] = [BLOCKS, ...LINKS]
 
 function Choices({ groups, areNamesShort = false }: { groups: readonly ChoiceGroup[]; areNamesShort?: boolean }): JSX.Element {
   return (
@@ -104,7 +107,7 @@ function Choices({ groups, areNamesShort = false }: { groups: readonly ChoiceGro
 
 function BlockChoices({ editor, host, query }: { editor: Editor; host: BlockHost; query: string }): JSX.Element {
   const t = useTranslations(pagesCopy)
-  const groups = blocksOffered(host.projectId !== null, editor.isActive('columns')).map(
+  const groups = blocksOffered({ inProject: host.projectId !== null, insideColumns: editor.isActive('columns'), inLineOnly: holdsTextOnly(editor) }).map(
     ({ group, ids }): ChoiceGroup => ({
       id: group,
       title: t(`menu.groups.${group}`),
@@ -129,6 +132,7 @@ function useNameable(others: readonly DirectoryPerson[]): { readonly others: rea
 function LinkChoices({
   editor,
   page,
+  trigger,
   query: typed,
   people,
   insertAs,
@@ -136,7 +140,8 @@ function LinkChoices({
   onBusy,
 }: {
   editor: Editor
-  page: Pick<PageView, 'id' | 'projectId' | 'links' | 'linkedFrom' | 'parent'>
+  page: Pick<PageView, 'id' | 'scope' | 'projectId' | 'links' | 'linkedFrom' | 'parent'>
+  trigger: string
   query: string
   people: ReturnType<typeof useMentionablePeople>
   insertAs: InsertAs
@@ -147,7 +152,7 @@ function LinkChoices({
   const { locale } = useLocale()
   const query = typed.trim()
   const asCard = insertAs === 'card'
-  const { documents, projects, isLoading } = useLinkSearch(query, page.projectId, MANY)
+  const { documents, projects, isLoading } = useLinkSearch(query, page.projectId, MANY, page.scope === 'personal')
   const { others, self } = useNameable(people.people)
   const busy = insertAs !== 'date' && (isLoading || people.loading)
   useEffect(() => {
@@ -181,14 +186,14 @@ function LinkChoices({
       choices: [
         ...nearby.map((one) => documentChoice(one, !readsAsFileName(one.title))),
         ...documents
-          .filter(({ id }) => id !== page.id)
+          .filter((hit) => hit.id !== page.id && (!isLoading || matchesBlock(query, [titleOfHit(hit)])))
           .map((hit) => {
             const href = documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId })
             return documentChoice({ id: hit.id, title: titleOfHit(hit), href, icon: hit.pageIcon ?? null }, isPageHit(hit), hit.projectName ?? undefined)
           }),
-        ...(query === '' || isLoading
+        ...(query === '' || busy
           ? []
-          : [{ id: 'create', icon: <FilePlus2 aria-hidden />, name: t('menu.createNamed', { title: query }), choose: (range: Range) => onCreate(query, range, insertAs) }]),
+          : [{ id: CREATE, icon: <FilePlus2 aria-hidden />, name: t('menu.createNamed', { title: query }), choose: (range: Range) => onCreate(query, range, insertAs) }]),
       ],
     }
     if (asCard) return [documentGroup]
@@ -231,9 +236,37 @@ function LinkChoices({
         })),
       },
     ]
-  }, [asCard, editor, insertAs, locale, onCreate, others, page, self, documents, isLoading, projects, query, t])
+  }, [asCard, busy, editor, insertAs, locale, onCreate, others, page, self, documents, isLoading, projects, query, t])
+
+  const choices = groups.flatMap((group) => group.choices)
+  const first = choices.find(({ id }) => id !== CREATE)
+  useAwaitedEnter(editor, {
+    isSearching: busy,
+    hasChoices: choices.length > 0,
+    takeFirst: () => {
+      const to = editor.state.selection.from
+      const from = to - trigger.length - typed.length
+      const isStillAsked = from >= 0 && editor.state.doc.textBetween(from, to) === trigger + typed
+      if (first && isStillAsked) first.choose({ from, to })
+      return first !== undefined && isStillAsked
+    },
+  })
 
   return <Choices groups={groups} />
+}
+
+interface Asked {
+  readonly trigger: string | null
+  readonly query: string
+  readonly insertAs: InsertAs
+}
+
+/** The menu forgets what it was asked before it has faded out; until then it keeps showing the answer. */
+function LastAsked({ trigger, query, insertAs, children }: Asked & { children: (asked: Asked) => ReactNode }): ReactNode {
+  const now = { trigger, query, insertAs }
+  const [last, setLast] = useState<Asked>(now)
+  if (trigger !== null && (trigger !== last.trigger || query !== last.query || insertAs !== last.insertAs)) setLast(now)
+  return children(trigger === null ? last : now)
 }
 
 export function CaretMenu({
@@ -258,31 +291,37 @@ export function CaretMenu({
   const [busy, setBusy] = useState(false)
   const [mentions, setMentions] = useState(0)
   const people = useMentionablePeople(page.id, mentions)
-  const place = useEditorState({ editor, selector: ({ editor: current }) => triggersAt(current) })
+  const isEditable = useEditorState({ editor, selector: ({ editor: current }) => current.isEditable })
   return (
     <TriggerMenu
       editor={adapter}
       controller={controller}
-      triggers={TRIGGERS[place]}
+      triggers={isEditable ? TRIGGERS : NO_TRIGGERS}
       status={busy ? 'loading' : 'idle'}
       onOpenChange={(open, { trigger }) => {
-        if (!open) onClosed()
-        else if (trigger !== BLOCKS.char) setMentions((count) => count + 1)
+        if (!open) {
+          withdrawMenu(editor)
+          onClosed()
+        } else if (trigger !== BLOCKS.char) setMentions((count) => count + 1)
       }}
     >
       <TriggerMenuContent className="w-96 max-w-(--available-width)" data-testid="page-caret-menu">
-        {({ trigger, query }) => (
-          <>
-            <TriggerMenuList className="peer" aria-label={t(trigger === BLOCKS.char ? 'menu.blocks' : 'menu.links')}>
-              {trigger === BLOCKS.char ? (
-                <BlockChoices editor={editor} host={host} query={query} />
-              ) : (
-                <LinkChoices editor={editor} page={page} query={query} people={people} insertAs={insertAs} onCreate={onCreate} onBusy={setBusy} />
-              )}
-            </TriggerMenuList>
-            {busy && <p className="text-muted-foreground hidden px-2.5 py-2 text-sm peer-empty:block">{t('menu.searching')}</p>}
-            {trigger !== BLOCKS.char && <TriggerMenuEmpty>{t(insertAs === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
-          </>
+        {({ trigger: now, query: typed }) => (
+          <LastAsked trigger={now} query={typed} insertAs={insertAs}>
+            {({ trigger, query, insertAs: as }) => (
+              <>
+                <TriggerMenuList className="peer" aria-label={t(trigger === BLOCKS.char ? 'menu.blocks' : 'menu.links')}>
+                  {trigger === BLOCKS.char ? (
+                    <BlockChoices editor={editor} host={host} query={query} />
+                  ) : (
+                    <LinkChoices editor={editor} page={page} trigger={trigger ?? ''} query={query} people={people} insertAs={as} onCreate={onCreate} onBusy={setBusy} />
+                  )}
+                </TriggerMenuList>
+                {busy && <p className="text-muted-foreground hidden px-2.5 py-2 text-sm peer-empty:block">{t('menu.searching')}</p>}
+                {trigger !== BLOCKS.char && <TriggerMenuEmpty>{t(as === 'date' ? 'menu.dateExamples' : query.trim() === '' ? 'filePicker.empty' : 'menu.empty')}</TriggerMenuEmpty>}
+              </>
+            )}
+          </LastAsked>
         )}
       </TriggerMenuContent>
       <TriggerMenuStatus>{({ open, count, loading }) => (open && !loading ? t('menu.count', { count }) : '')}</TriggerMenuStatus>

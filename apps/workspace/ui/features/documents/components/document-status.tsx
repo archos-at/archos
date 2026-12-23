@@ -75,6 +75,11 @@ export function isCitable(file: { status?: string | null }): boolean {
   return isCitableStatus(file.status)
 }
 
+/** A page is read by whoever opens it, so nobody waits for the agent to have read it first. */
+export function isReadyToAskAbout(file: ListedDocument & { status?: string | null }): boolean {
+  return isCitable(file) || (isPageFile(file) && !isHeldStatus(file.status))
+}
+
 export function isNeverIndexedStatus(status: string | null | undefined): boolean {
   const facts = documentStatusFacts(status)
   return facts !== null && facts.variant === 'secondary' && facts.phase === 'terminal'

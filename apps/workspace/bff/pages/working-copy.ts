@@ -1,14 +1,16 @@
 import 'server-only'
-import type { DocumentVersion } from '@/lib/db/schema/document-versions'
+import type { DocumentSubmitActor, DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import type { PageRow } from '@/lib/db/schema/pages'
 import { answered } from '@/lib/documents/file-answers'
 import { fileOf } from '@/lib/documents/file-of'
+import { readNewestFile } from '@/lib/documents/read-newest-file'
 import { findOpenVersion, findPublishedVersion, latestRoundOf } from '@/lib/documents/version-repository'
 import { files } from '@/lib/files/client'
 import { isPage } from './page-document'
-import type { PageStanding } from './page-wire'
-import { findPage } from './repository'
+import { EMPTY_PAGE_HASH } from './empty-page'
+import { settlesByItself, type AgentEdit, type PageStanding } from './page-wire'
+import { findPage, findVersionByPersonBefore } from './repository'
 
 export interface WorkingCopy {
   document: Document
@@ -47,11 +49,40 @@ export async function workingCopyOf(document: Document): Promise<WorkingCopy> {
   }
 }
 
-export async function newestBytesOf(document: Document): Promise<{ fileId: string; size: number }> {
-  const working = isPage(document) ? await workingCopyOf(document) : null
-  const newest = (working?.standing === 'typing' && !working.page?.held && working.draft) || document
-  return { fileId: fileOf(newest), size: newest.fileSize ?? 0 }
+/** The text the agent's edits were made over: null where a person wrote last, `before` null where there was no text. */
+export async function agentEditOf({ document, draft, published }: WorkingCopy): Promise<{ made: DocumentVersion; before: DocumentVersion | null } | null> {
+  const made = draft ?? published
+  if (made?.createdByActor !== 'agent') return null
+  const before = await findVersionByPersonBefore(document.id, document.organizationId, made.versionNumber)
+  return { made, before: before?.contentHash === EMPTY_PAGE_HASH ? null : before }
 }
+
+export async function agentEditView(working: WorkingCopy): Promise<AgentEdit | null> {
+  const edit = await agentEditOf(working)
+  return edit && { versionId: edit.made.id, beforeVersionId: edit.before?.id ?? null }
+}
+
+export const readWorkingCopy = <Read>(document: Document, read: (working: WorkingCopy) => Promise<Read>): Promise<Read> =>
+  readNewestFile(() => workingCopyOf(document), read)
+
+export const writtenBy = (copied: DocumentVersion | null): DocumentSubmitActor => copied?.createdByActor ?? 'human'
+
+export interface NewestBytes {
+  fileId: string
+  size: number
+  writtenBy: DocumentSubmitActor
+}
+
+async function newestBytesOf(document: Document): Promise<NewestBytes> {
+  const working = isPage(document) ? await workingCopyOf(document) : null
+  const typed = working?.page?.settlesAt && settlesByItself(working.standing) ? working.draft : null
+  const version = typed ?? working?.published ?? null
+  const newest = version ?? document
+  return { fileId: fileOf(newest), size: newest.fileSize ?? 0, writtenBy: writtenBy(version) }
+}
+
+export const withNewestBytes = <Made>(document: Document, make: (bytes: NewestBytes) => Promise<Made>): Promise<Made> =>
+  readNewestFile(() => newestBytesOf(document), make)
 
 export async function storedText(organizationId: string, fileId: string): Promise<string> {
   return (await answered(files.bytes(organizationId, fileId))).text()

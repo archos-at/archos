@@ -62,6 +62,27 @@ describe('a click on a link in the text of a page', () => {
     expect(openTab).not.toHaveBeenCalled()
   })
 
+  it('waits for a second click of the mouse, which selects the word and opens nothing', async () => {
+    vi.useFakeTimers()
+    open('[Bauordnung](https://example.org/bauordnung)')
+    expect(click('a', { detail: 1 })).toBe(true)
+    expect(openTab).not.toHaveBeenCalled()
+    click('a', { detail: 2 })
+    vi.advanceTimersByTime(1000)
+    expect(openTab).not.toHaveBeenCalled()
+    click('a', { detail: 1 })
+    vi.advanceTimersByTime(1000)
+    expect(openTab).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
+  it('keeps the browser from following the second click on a page that is only read', () => {
+    open('[Bauordnung](https://example.org/bauordnung)')
+    editor.setEditable(false)
+    expect(click('a', { detail: 2 })).toBe(true)
+    expect(openTab).not.toHaveBeenCalled()
+  })
+
   it('leaves a click alone that marked words', () => {
     open('[Bauordnung](https://example.org/bauordnung)')
     editor.commands.setTextSelection({ from: 2, to: 6 })

@@ -7,7 +7,9 @@ import {
   CircleDashed,
   TriangleAlert,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { useOpenDocument } from '@/features/documents/chat-card-parts'
 import {
   PagePlaceDialog,
   draftPreviewKind,
@@ -31,6 +33,7 @@ import {
   type WorkRow,
 } from '../../lib/work-list'
 import { draftLinkPath } from '../../lib/draft-links'
+import { pageOfStep } from '../../lib/workspace-operations'
 import { useChatStore } from '../../store'
 import {
   documentName,
@@ -177,6 +180,11 @@ export const WorkRowView: FC<{
     Boolean(linking) && row.callIds.some((id) => (linking?.carded ? linking.carded.has(id) : true))
   const place = linkable ? null : (measured?.place ?? placeOfAction(action, conversationId))
   const opening = useOpenPlace(place, { drawsOwn: Boolean(measured) })
+  const pageId = linkable || row.running ? null : pageOfStep(action)
+  const openPage = useOpenDocument({
+    onGone: () => toast.error(t('cards.page.gone')),
+    onUnread: () => toast.error(t('cards.page.unread')),
+  })
   const pressed = linkable && linking ? isLinked(linking.selection, row.callIds) : false
   const times = row.fold ? t('thinking.work.times', { count: row.fold.count }) : ''
 
@@ -251,6 +259,16 @@ export const WorkRowView: FC<{
             )
           }
           className={cn(interactive, pressed && 'bg-muted')}
+        >
+          {body}
+        </button>
+      ) : pageId ? (
+        <button data-attr="work-row-open"
+          type="button"
+          data-testid="work-row-open"
+          aria-label={t('thinking.work.open', { target: sentence })}
+          onClick={() => openPage(pageId)}
+          className={interactive}
         >
           {body}
         </button>

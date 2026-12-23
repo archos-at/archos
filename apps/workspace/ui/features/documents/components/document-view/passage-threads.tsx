@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type JSX, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type JSX, type ReactNode, type Ref } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isLive } from '@/lib/annotations/types'
@@ -10,6 +10,7 @@ import type { PassageMarks } from '../../hooks/use-passage-marks'
 import { useCopyLink } from '../review/document-review/copy-link'
 import { DraftCard, ThreadCard } from '../review/thread-card'
 import { markInk } from '../review/review-page-layer/page-marks'
+import { useCardInView } from './use-card-in-view'
 
 const CARD_WIDTH = 448
 const EDGE = 8
@@ -27,6 +28,7 @@ export function PassageThreads({
   marks,
   spots,
   draftSpot,
+  isPlaced,
   width,
   linkBase,
   children,
@@ -35,6 +37,7 @@ export function PassageThreads({
   marks: PassageMarks
   spots: ReadonlyMap<string, PassageSpot>
   draftSpot: PassageSpot | null
+  isPlaced: boolean
   width: number
   linkBase: string | null
   children?: ReactNode
@@ -46,13 +49,14 @@ export function PassageThreads({
   const { copyLink } = useCopyLink({ popoutHref: linkBase, documentId: review.documentId })
   const draft = review.draft?.passage ?? null
   const selected = marks.marks.find((mark) => mark.id === review.selectedId) ?? null
-  const shown = draft ? draftSpot : selected ? (spots.get(selected.id) ?? null) : null
+  const known = draft ? draftSpot : selected ? (spots.get(selected.id) ?? null) : null
+  const [stood, setStood] = useState<PassageSpot | null>(null)
+  if (known && known !== stood) setStood(known)
+  const shown = known ?? (isPlaced ? null : stood)
   const cardLeft = shown ? Math.max(EDGE, Math.min(shown.left, width - CARD_WIDTH - EDGE)) : EDGE
   const cardTop = shown ? shown.foot + EDGE : EDGE
   const opened = review.draft && draft ? 'draft' : (selected?.id ?? null)
-  useEffect(() => {
-    if (opened) cardRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [opened, cardTop])
+  useCardInView(cardRef, { opened, timesSought: review.timesSought, isPlaced })
   const card =
     review.draft && draft ? (
       <DraftCard review={review} draft={review.draft} placement="detached" />
@@ -92,7 +96,10 @@ export function PassageThreads({
       {card && (
         <div
           ref={cardRef}
-          className="pointer-events-auto absolute z-30 w-[min(28rem,calc(100%-1rem))] [&>[data-review-card]]:w-full"
+          className={cn(
+            'pointer-events-auto absolute z-30 scroll-my-2 w-[min(28rem,calc(100%-1rem))] [&>[data-review-card]]:w-full',
+            !shown && !isPlaced && 'opacity-0'
+          )}
           style={{ left: cardLeft, top: cardTop }}
         >
           {card}

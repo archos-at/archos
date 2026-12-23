@@ -2,6 +2,7 @@ import { getTextSerializersFromSchema } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { MAX_PASSAGE_CHARS, quoteOf, type Passage } from '@/lib/annotations/passage-wire'
 import type { TextSpan } from '../../lib/passage-anchor'
+import { CITATION } from './page-citations'
 
 export interface PagePlace {
   readonly from: number
@@ -25,7 +26,7 @@ export function wordsOf(page: PageNode): PageWords {
   let text = ''
   page.descendants((node, pos, parent, index) => {
     if (text !== '' && (node.isTextblock || (node.isLeaf && node.isBlock))) text += '\n'
-    if (!node.isLeaf) return
+    if (!node.isLeaf || node.type.name === CITATION) return
     const words = node.isText ? (node.text ?? '') : (spoken[node.type.name]?.({ node, pos, parent: parent ?? page, index, range: { from: pos, to: pos + node.nodeSize } }) ?? '')
     if (words === '') return
     stretches.push({ at: text.length, length: words.length, from: pos, to: pos + node.nodeSize, isWhole: !node.isText })

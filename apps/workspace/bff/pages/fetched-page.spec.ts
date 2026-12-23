@@ -55,6 +55,13 @@ describe('a page fetched from another tool', () => {
     expect(peopleNamedIn(content)).toEqual([])
   })
 
+  it('makes a source of each citation, named after its site, and keeps an address without https a link', () => {
+    expect(over('Quelle [^https://www.example.com/x?a=1&b=2]. Gut:[^https://example.org/y]<br/>Alt [^http://example.net/z].')).toBe(
+      'Quelle :cite[example.com]{url="https://www.example.com/x?a=1&amp;b=2"}. Gut: :cite[example.org]{url="https://example.org/y"}\\\nAlt [example.net](http://example.net/z).'
+    )
+    expect(blocksOf(over('Quelle [^https://example.com/x].')).flatMap(typesIn)).toContain('citation')
+  })
+
   it('stays as it is when it is taken over again', () => {
     expect(takeOverPage(content)).toEqual({ content, leftOut: [] })
   })
@@ -204,7 +211,8 @@ describe('one element', () => {
     ['tabs', '<tabs>\n<tab icon="x">\nEins\n\na\n</tab>\n<tab>\nZwei\n\nb\n</tab>\n</tabs>', ':::details[Eins]\na\n:::\n\n:::details[Zwei]\nb\n:::'],
     ['five columns, more than a page has', `<columns>${'<column>\nx\n</column>'.repeat(5)}</columns>`, 'x\n\nx\n\nx\n\nx\n\nx'],
     ['a table without a header row', '<table header-row="false">\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</table>', '|  |  |\n| --- | --- |\n| a | b |'],
-    ['a break in a pipe table', '| a<br />b |\n| --- |', '| a b |\n| --- |'],
+    ['a break in a pipe table', '| a<br />b |\n| --- |', '| a<br>b |\n| --- |'],
+    ['a break in a table of tags', '<table><tr><td>a<br />b</td></tr></table>', '| a<br>b |\n| --- |'],
     ['a mentioned page', 'Siehe <mention url="https://app.example.com/p/1">Dach (neu)</mention>', 'Siehe [Dach (neu)](https://app.example.com/p/1)'],
     ['a span of time', '<date start="2026-12-17" end="2026-12-18" start-time="09:00" />', '2026-12-17 09:00 – 2026-12-18'],
     ['a synced block', '<synced-block url="https://x.example/1">\nText\n</synced-block>', 'Text'],
