@@ -26,6 +26,7 @@ import { organization } from './organization'
 import { platform } from './platform'
 import { presence } from './presence'
 import { capture } from './capture'
+import { connectorChat } from './connector-chat'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
 import { answerExport } from './answer-export'
@@ -57,6 +58,7 @@ import { reviewMeetings } from './review-meetings'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
+import { connectors } from './connectors'
 import type { Dictionary } from '../index'
 
 export const de: Dictionary = {
@@ -64,6 +66,7 @@ export const de: Dictionary = {
   nav,
   presence,
   capture,
+  connectorChat,
   profile,
   shortcuts,
   settings,
@@ -119,4 +122,5 @@ export const de: Dictionary = {
   personalMemory,
   memoryNotes,
   memoryTopics,
+  connectors,
 }

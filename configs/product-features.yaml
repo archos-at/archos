@@ -454,6 +454,12 @@ features:
       - event: whats_new_opted_out
       - event: whats_new_opted_in
     visits: [/app/profile]
+  - id: person.connectors
+    capability: The person
+    label: Konnektoren
+    visits: [/app/connectors]
+    agent_tools: [ops__connector_tool_find, ops__connector_call]
+    clicks: [add-connector-open, add-connector-browse, add-connector-own, directory-entry, connector-store-own, connector-store-address, connector-store-by-hand, connector-form-submit, connector-sign-in, connector-disconnect, connector-tools-reload, connector-call-allow-always]
   - id: person.whats_new
     capability: The person
     label: Neuigkeiten

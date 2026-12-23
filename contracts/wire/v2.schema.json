@@ -102,6 +102,20 @@
           "title": "Call Id",
           "type": "string"
         },
+        "connector_id": {
+          "anyOf": [
+            {
+              "maxLength": 36,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The connector a workspace call used or searched, for its icon; absent where it was several.",
+          "title": "Connector Id"
+        },
         "counts": {
           "anyOf": [
             {

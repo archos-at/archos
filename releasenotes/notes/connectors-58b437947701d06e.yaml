@@ -1,0 +1,13 @@
+---
+# area: agents
+# date: 2026-12-23
+features:
+  - >
+    Where your office has connectors switched on, you can connect Notion, Canva and other programs you use to ARCHOS
+    under your own account and work with them in your chats. Pick a service from a searchable list or enter its address
+    yourself. You choose for each tool whether ARCHOS may use it at once, asks you first or never uses it.
+operators:
+  - >
+    Connectors need the feature flag "connectors" in WorkOS (off until it exists and an organization holds it),
+    migrations 0362 and 0363 and the new audit actions for connectors. The list of services comes from an hourly job
+    that needs outbound access to registry.modelcontextprotocol.io and downloads.majestic.com.

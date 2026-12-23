@@ -6,9 +6,6 @@ import { cn } from '@/lib/utils'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import {
   ChevronDown,
-  CheckCircle2,
-  CircleHelp,
-  CircleMinus,
   Circle,
   TriangleAlert,
 } from 'lucide-react'
@@ -27,30 +24,29 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useLayoutStore } from '@/features/layout/store'
 import type { CitationSource } from '../types'
-import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import { deriveTraceLanes } from '../lib/trace-lanes'
 import { buildCitationModel } from '../lib/citations'
-import { liveLine } from '../lib/turn-events'
+import { liveLine, runningConnectorCall } from '../lib/turn-events'
 import { deriveExecutedSteps } from '../lib/executed-steps'
 import { fileWork } from '../lib/file-work'
 import { useConnectionRestoring } from '../connection-restoring'
 import { useChatStore } from '../store'
 import { hasOpenTodo, latestTodos } from '../lib/todos'
 import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/use-elapsed-seconds'
-import { useThrottledText } from '../hooks/use-throttled-text'
+import { useThrottled, useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
+import { StepIcon } from './reasoning/StepIcon'
 import { SubagentGroups } from './reasoning/SubagentGroups'
 import { TodoList } from './reasoning/TodoList'
-import { derivationOverview, documentLocation } from '../lib/derivation-basis'
+import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
-import { settledHead, workParts } from '../lib/work-sentence'
-import { answerSourceAnchorPrefix, citationNumbers, isCited } from '../lib/citations'
+import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
-import { CitationMarkers } from './CitationMarker'
-import { documentEdition, documentShortName } from '../lib/document-names'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import {
+  JOIN,
   type HeaderStatus,
   type ThinkingEnding,
   answerAsksBack,
@@ -64,6 +60,7 @@ import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
 import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
 import { RollingCount } from './chat-thinking/rolling-count'
+import { NoResearchLine, SingleStepLine } from './chat-thinking/settled-line'
 import { StatusIcon } from './chat-thinking/status-icon'
 
 export type { ThinkingEnding }
@@ -94,16 +91,18 @@ export interface ChatThinkingProps {
   defaultOpen?: boolean
 }
 
-const JOIN = '\u00A0· '
-
 const PHASE_NOTE_MIN_GAP_MS = 3000
 const ACTIVITY_MIN_HOLD_MS = 1200
 const CLOCK_FROM_SECONDS = 15
 
-type SettleVariant = 'panel' | 'single' | 'no-research'
+interface Activity {
+  text: string
+  connectorCall: StoredAction | null
+}
 
-// No box: only the Herleitung that opens wears the grey sheet and its chevron.
-const ONE_LINER = 'w-full px-4 py-1.5'
+const activityKey = ({ text, connectorCall }: Activity): string => `${connectorCall?.connectorId ?? ''}:${text}`
+
+type SettleVariant = 'panel' | 'single' | 'no-research'
 
 const SettleFrame: FC<{ variant: SettleVariant; children: ReactNode }> = ({ variant, children }) => {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -181,7 +180,14 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const liveActivity = liveLine(steps, t, userQuestion || null)
   const restoring = useConnectionRestoring(useChatStore((s) => s.currentConversation?.id)) && isThinking
-  const activityLabel = useThrottledText((restoring ? t('connection.restoring') : liveActivity) ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
+  const activity = useThrottled(
+    {
+      text: (restoring ? t('connection.restoring') : liveActivity) ?? t('thinking.working'),
+      connectorCall: restoring ? null : runningConnectorCall(steps),
+    },
+    ACTIVITY_MIN_HOLD_MS,
+    activityKey
+  )
   const elapsedSeconds = useElapsedSeconds(isThinking || isWaiting, since)
   const [sawLive, setSawLive] = useState(isThinking)
   if (isThinking && !sawLive) setSawLive(true)
@@ -261,10 +267,10 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     done: t('thinking.done'),
   }
   const shimmer = status === 'live' && !answering
-  const label = shimmer ? activityLabel : summaryLabel
+  const label = shimmer ? activity.text : summaryLabel
   const countParts = shimmer ? null : splitCount(summaryLabel)
   const labelKey = shimmer
-    ? `live:${label}`
+    ? `live:${activityKey(activity)}`
     : countParts
       ? `summary:${countParts.before}#${countParts.after}`
       : `summary:${label}`
@@ -310,24 +316,9 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !escalationReason?.trim() &&
     !showTechnicalSteps
   ) {
-    const askedBack = status === 'askedBack'
-    const Glyph = askedBack ? CircleHelp : status === 'flagged' ? TriangleAlert : CircleMinus
-    const tone = askedBack ? 'text-brand' : status === 'flagged' ? 'text-warning' : 'text-muted-foreground'
     return (
       <SettleFrame variant="no-research">
-        <div
-          data-testid={askedBack ? 'derivation-asked-back' : 'derivation-no-research'}
-          className={ONE_LINER}
-        >
-          <p className="text-foreground flex min-h-6 items-center gap-2 text-sm font-medium">
-            <Glyph aria-hidden className={cn('size-5 shrink-0', tone)} />
-            {t(askedBack ? 'thinking.askedBackHeadline' : 'thinking.noResearch')}
-            {warning && JOIN + warning.text}
-          </p>
-          <p className="text-muted-foreground pl-7 text-[13px] leading-[19px]">
-            {t(askedBack ? 'thinking.askedBackNote' : 'thinking.noResearchNote')}
-          </p>
-        </div>
+        <NoResearchLine status={status} warning={warning?.text} />
       </SettleFrame>
     )
   }
@@ -339,44 +330,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     todos.length === 0 &&
     !showTechnicalSteps
   ) {
-    const call = overview.single
-    const parts = workParts(t, call.action)
-    const card = sourceCards[0]
-    const cited = card && isCited(card) ? citationNumbers(card) : []
-    const name = card ? documentShortName(card.fileName ?? card.title, card.title) : ''
-    const head = settledHead(t, call.action, name)
-    const detail = [
-      card ? documentEdition(card.fileName ?? card.title, card.title) : undefined,
-      card ? documentLocation(t, card) : parts.result || undefined,
-    ].filter(Boolean)
-    const [citedBefore = '', citedAfter = ''] = t('thinking.singleCited').split('{markers}')
-    const citedPart =
-      cited.length > 0 ? (
-        <>
-          {citedBefore}
-          <CitationMarkers numbers={cited} />
-          {citedAfter}
-        </>
-      ) : null
-    return citationScope(
-      <div
-        data-testid="derivation-single"
-        className={cn(ONE_LINER, 'grid grid-cols-[20px_minmax(0,1fr)] gap-x-2')}
-      >
-        <CheckCircle2 aria-hidden className="text-success size-5" />
-        <p className="text-sm leading-5 [overflow-wrap:anywhere]">
-          <span className="text-foreground font-medium">{head}</span>
-          {(detail.length > 0 || citedPart) && (
-            <span className="text-muted-foreground block text-[13px] leading-[19px]">
-              {detail.join(JOIN)}
-              {detail.length > 0 && citedPart && JOIN}
-              {citedPart}
-            </span>
-          )}
-        </p>
-      </div>,
-      'single'
-    )
+    return citationScope(<SingleStepLine step={overview.single} card={sourceCards[0]} />, 'single')
   }
 
   return citationScope(
@@ -443,7 +397,10 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                         inner element that moves by transform only, since the
                         roll owns this span's opacity. */}
                     {shimmer ? (
-                      <ShimmerText className="block">{label}</ShimmerText>
+                      <span className={cn('flex min-w-0 items-center gap-1.5', activity.connectorCall && 'pl-0.5')}>
+                        {activity.connectorCall && <StepIcon action={activity.connectorCall} className="size-4" />}
+                        <ShimmerText className="block min-w-0">{label}</ShimmerText>
+                      </span>
                     ) : countParts ? (
                       <>
                         {countParts.before}

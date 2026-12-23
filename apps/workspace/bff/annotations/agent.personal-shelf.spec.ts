@@ -10,11 +10,11 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 
 vi.mock('@/lib/conversations/restricted-egress', () => ({
   AGENT_REFUSAL_LOCALE: 'de',
-  requireNoPersonalShelfEgress: vi.fn(async () => undefined),
+  requireNoPersonalEgress: vi.fn(async () => undefined),
 }))
 
 import { ConversationConfinedError } from '@/lib/api/errors'
-import { requireNoPersonalShelfEgress } from '@/lib/conversations/restricted-egress'
+import { requireNoPersonalEgress } from '@/lib/conversations/restricted-egress'
 import { runAgentAnnotationRequest, type AgentDocument } from './agent'
 
 const session = { organizationId: 'org_1', userId: 'user_owner', email: 'o@example.test' } as AuthorizedSession
@@ -28,31 +28,31 @@ beforeEach(() => vi.clearAllMocks())
 describe('a gesture from a chat that read Meine Ablage', () => {
   it('is refused on a document others read, before anything is shown', async () => {
     const refused = new ConversationConfinedError('personalShelf', 'nein')
-    vi.mocked(requireNoPersonalShelfEgress).mockRejectedValueOnce(refused)
+    vi.mocked(requireNoPersonalEgress).mockRejectedValueOnce(refused)
 
     await expect(runAgentAnnotationRequest(session, office, labelled, agent)).rejects.toBe(refused)
-    expect(requireNoPersonalShelfEgress).toHaveBeenCalledWith({ conversationId: 's_conv_1', locale: 'de' }, 'org_1')
+    expect(requireNoPersonalEgress).toHaveBeenCalledWith({ conversationId: 's_conv_1', locale: 'de' }, 'org_1')
   })
 
   it('refuses a labelled point or highlight, whose label every reader of the document sees', async () => {
     const refused = new ConversationConfinedError('personalShelf', 'nein')
-    vi.mocked(requireNoPersonalShelfEgress).mockRejectedValue(refused)
+    vi.mocked(requireNoPersonalEgress).mockRejectedValue(refused)
 
     for (const op of ['point', 'highlight'] as const) {
       const request = { op, page: 1, x: 0.1, y: 0.1, w: 0.2, h: 0.2, label: 'aus meiner Notiz' } as never
       await expect(runAgentAnnotationRequest(session, office, request, agent)).rejects.toBe(refused)
     }
-    vi.mocked(requireNoPersonalShelfEgress).mockReset()
+    vi.mocked(requireNoPersonalEgress).mockReset()
   })
 
   it('is not asked on the owner’s own document, nor for an unlabelled pointer', async () => {
-    vi.mocked(requireNoPersonalShelfEgress).mockRejectedValue(new ConversationConfinedError('personalShelf', 'nein'))
+    vi.mocked(requireNoPersonalEgress).mockRejectedValue(new ConversationConfinedError('personalShelf', 'nein'))
 
     await runAgentAnnotationRequest(session, office, { op: 'point', page: 1, x: 0, y: 0 } as never, agent).catch(() => undefined)
-    expect(requireNoPersonalShelfEgress).not.toHaveBeenCalled()
+    expect(requireNoPersonalEgress).not.toHaveBeenCalled()
     await runAgentAnnotationRequest(session, own, labelled, agent).catch((error: unknown) => {
       expect(error).not.toBeInstanceOf(ConversationConfinedError)
     })
-    expect(requireNoPersonalShelfEgress).not.toHaveBeenCalled()
+    expect(requireNoPersonalEgress).not.toHaveBeenCalled()
   })
 })

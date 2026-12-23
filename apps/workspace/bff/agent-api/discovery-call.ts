@@ -6,6 +6,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { ApiError } from '@/lib/api/errors'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
 import { actingDoorOf } from './call-origin'
+import { needsPersonDetailsSchema } from '@/lib/connectors/wire'
 import { kindOf } from '@/lib/conversation-context/types'
 import { NOT_AGENT_OWN } from '@/lib/documents/lifecycle-types'
 import { doorCallTrace, traceparentOf } from '@/lib/langfuse/tool-call-trace'
@@ -63,6 +64,7 @@ function turnOf(principal: AgentPrincipal): ActingTurn | undefined {
     conversationId: principal.conversationId,
     answerMessageId: principal.answerMessageId ?? null,
     focus: principal.decision?.focus ?? null,
+    kind: principal.decision?.kind ?? null,
   }
 }
 
@@ -255,13 +257,15 @@ export async function runRoute(
   const before = faultsOf(op, checkedInput(op, input)).length === 0 ? await valuesBefore(ctx, op, input) : undefined
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
-  if (isOthersWorkRefusal(ctx.principal, outcome.result)) {
+  const waiting = waitsForPerson(ctx.principal, outcome.result)
+  if (waiting) {
     return proposeCall(
       ctx,
       op,
       input,
       (status) => recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
       calledAs,
+      waiting.summary,
     )
   }
   if (!outcome.result.ok) {
@@ -301,10 +305,12 @@ export function codeRunOf(ctx: McpCallContext, meta: Readonly<Record<string, unk
   return meta?.[CODE_RUN_META_KEY] === true ? { ...ctx, codeRun: true } : ctx
 }
 
-function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {
-  if (principal.credential !== 'turn' || result.status !== 403 || !isRecord(result.body)) return false
-  const details = result.body.details
-  return isRecord(details) && details.reason === NOT_AGENT_OWN
+function waitsForPerson(principal: AgentPrincipal, result: OperationResult): { summary?: string } | null {
+  if (principal.credential !== 'turn' || result.status !== 403 || !isRecord(result.body)) return null
+  const { details } = result.body
+  if (isRecord(details) && details.reason === NOT_AGENT_OWN) return {}
+  const asked = needsPersonDetailsSchema.safeParse(details)
+  return asked.success ? { summary: asked.data.summary } : null
 }
 
 async function filedWithinBudget(budget: ProposalBudget | undefined, file: () => ReturnType<typeof proposeOperation>): Promise<OperationResult> {
@@ -323,13 +329,14 @@ async function proposeCall(
   input: OperationInput,
   record: (status: number) => void,
   called: string,
+  given?: string,
 ): Promise<CallToolResult> {
   const { principal } = ctx
   const budget = ctx.proposals ?? principal.runProposals
   try {
     const parsed = validateOperationInput(op, input)
-    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed }))
-    const filed = await oncePerKey(op, parsed, principal.session, false, file, principal.conversationId ?? '')
+    const file = () => filedWithinBudget(budget, () => proposeOperation({ principal, op, input: parsed, summary: given }))
+    const filed = await oncePerKey(op, parsed, principal.session, false, file, `proposal:${principal.conversationId ?? ''}`)
     record(filed.status)
     if (!filed.ok) {
       const { error, code } = filed.body as { error: string; code: string }

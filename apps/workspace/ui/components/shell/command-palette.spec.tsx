@@ -357,6 +357,20 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/profile')
   })
 
+  it('offers the connectors only where they are switched on', async () => {
+    const { rerender } = render(palette())
+    await userEvent.type(field(), 'Konnektoren')
+    expect(screen.queryByRole('option', { name: 'Konnektoren' })).not.toBeInTheDocument()
+
+    rerender(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization showConnectors />
+      </I18nProvider>,
+    )
+    await userEvent.click(await screen.findByRole('option', { name: 'Konnektoren' }))
+    expect(push).toHaveBeenCalledWith('/app/connectors')
+  })
+
   it('offers where to go next before anything is typed, and signs out only for who types it', async () => {
     render(inProject())
     expect(optionNames()).toEqual(['Chat', 'Automatisierung', 'Postfach', 'Neues Projekt', 'Alle Projekte'])

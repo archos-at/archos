@@ -8,6 +8,8 @@ hosts:
   cv.iptc.org: an IPTC digital-source-type vocabulary term in AI provenance metadata, never fetched
   iptc.org: an XMP namespace in AI provenance metadata, never fetched
   ns.adobe.com: an XMP namespace in AI provenance metadata, never fetched
+  majestic.com: "a link to the ranking of websites, beside the credit its licence asks for (CC BY 3.0); a person's click opens it"
+  creativecommons.org: "the licence of that ranking, a link in the same credit; a person's click opens it"
   www.geonames.org: the attribution of the bundled postal-code data (CC BY 4.0), never fetched
   budurl.com: a URL shortener the citation sanitizer strips, never fetched
   short.io: a URL shortener the citation sanitizer strips, never fetched
@@ -109,6 +111,7 @@ env:
   FILES_SIGNING_KEY: the key our own BFF signs its file service tokens with
   FILES_MODEL_CALLS_PER_KEY: how many model calls the file service has in flight on one key, a count
   FILING_CHOICE_METADATA_KEY: a constant's name (a key in a document's metadata), not a variable
+  MAX_CONNECTOR_URL: a constant's name (the longest address of a connector), not a variable
   PHONE_AUDIT_BASE_URL: the phone audit script's target, our own app
   ENCRYPTION_KEY: Langfuse's encryption key, in the cluster
   HATCHET_CLIENT_TOKEN: the token of our own Hatchet
@@ -167,6 +170,7 @@ packages:
     - 'js:remark-mdx'
     - 'js:remark-parse'
     - 'js:safe-regex2'
+    - 'js:tldts'
     - 'js:unified'
     - 'js:@xstate/react'
     - 'js:xstate'

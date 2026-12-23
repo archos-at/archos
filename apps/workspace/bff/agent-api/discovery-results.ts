@@ -22,7 +22,7 @@ import { isRecord } from './json-record'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
 import { RECORDS_META_KEY } from './records-meta'
-import { type Asked, type Receipt, callOfRoute, printAnswer, printReceipt, printText } from './print'
+import { type Asked, type Receipt, callOfRoute, printAnswer, printOutsideAnswer, printReceipt, printText } from './print'
 
 type Structured = Record<string, unknown>
 
@@ -108,6 +108,8 @@ export function fromOperationResult(
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
   const body = withLinks(op, input, result.body, origin)
   const asked = { call: callOfRoute(op.name, input), page }
+  const outside = op.outsideAnswer?.(result.body)
+  if (outside) return said(printOutsideAnswer(asked, outside, input.idempotencyKey !== undefined), result.body)
   const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
   const answer = said(text, body)
   const evidence = evidenceOf(result.body)

@@ -30,6 +30,8 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'web search is switched through PUT /api/organization/web-search, which takes a boolean and audits it',
   confidentialReleaseForbidden:
     'whether the office forbids releasing a draft drawn from restricted folders or other projects is switched through PUT /api/organization/confidential-release, which takes a boolean and audits it',
+  memberConnectorsForbidden:
+    'whether the office forbids members to add their own connectors is switched through PUT /api/organization/connectors, which takes a boolean and audits it',
   deletedFolderContent:
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
 } as const

@@ -47,6 +47,8 @@ SELECT
         tool = 'ops__memory_note_create', 'memory.project',
         tool = 'ops__project_memory_create', 'memory.project',
         tool = 'ops__organization_memory_create', 'memory.project',
+        tool = 'ops__connector_tool_find', 'person.connectors',
+        tool = 'ops__connector_call', 'person.connectors',
         NULL
     ) AS feature,
     JSONExtractString(e.properties, 'langfuse_user_id') AS langfuse_user_id,

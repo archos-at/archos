@@ -44,6 +44,12 @@ from .cards import emit_revision_compare_card
 from .cards import emit_task_card
 from .cards import proposal_from
 from .client import ToolResult
+from .connector_calls import CONNECTOR_CALL
+from .connector_calls import CONNECTOR_TOOL_FIND
+from .connector_calls import OUTSIDE_PROVENANCE
+from .connector_calls import answering_connector
+from .connector_calls import only_manages_connectors
+from .connector_calls import service_failed
 
 WORKSPACE_SHELF = "workspace"
 
@@ -92,12 +98,20 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     return text if shown else text + _PROPOSED_WITHOUT_CARD
 
 
-def _record_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> None:
+def _record_read(
+    result: ToolResult,
+    arguments: dict[str, Any],
+    outcome: dict[str, Any],
+    *,
+    title: str | None = None,
+    connector_id: str | None = None,
+) -> None:
     if "proposed" in outcome or result.is_error:
         return
     operation = str(arguments.get("name") or "").strip()
-    if operation:
-        record_lane_hit(route_of(operation, arguments.get("input")), shelf=WORKSPACE_SHELF)
+    route = route_of(operation, arguments.get("input")) if operation else ""
+    if route and not only_manages_connectors(route):
+        record_lane_hit(route, title=title, shelf=WORKSPACE_SHELF, connector_id=connector_id)
 
 
 def _count_read(result: ToolResult, outcome: dict[str, Any]) -> None:
@@ -109,7 +123,12 @@ def _count_read(result: ToolResult, outcome: dict[str, Any]) -> None:
         outcome[door_records.COUNTS_KEY] = {"items": len(lists[0])}
 
 
-async def _hand_over_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
+_WORKSPACE_PROVENANCE = "As the workspace answered the operation for the signed-in person; nothing was computed."
+
+
+async def _hand_over_read(
+    result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any], *, provenance: str = _WORKSPACE_PROVENANCE
+) -> str:
     structured = result.structured
     operation = str(arguments.get("name") or "").strip()
     if "proposed" in outcome or result.is_error or not structured or not operation:
@@ -120,7 +139,7 @@ async def _hand_over_read(result: ToolResult, arguments: dict[str, Any], outcome
             operation=operation,
             about=WORKSPACE_ABOUT.get(route_of(operation, arguments.get("input")), operation),
             content=structured,
-            provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
+            provenance=provenance,
         )
     )
 
@@ -149,6 +168,21 @@ def _presenting(show_card: ShowCard) -> Present:
         return f"{text}\n\n{handed}" if handed else text
 
     return present
+
+
+async def _present_outside(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
+    text = _show_proposal(result, arguments, result.text, outcome)
+    connector = answering_connector(result.structured)
+    if placed := connector.on_the_row():
+        outcome["placed"] = placed
+    if service_failed(result.structured):
+        outcome["settled"] = "error"
+        return text
+    _record_read(result, arguments, outcome, title=connector.name, connector_id=connector.id)
+    if not result.is_error:
+        door_records.replay_evidence(result.records)
+    handed = await _hand_over_read(result, arguments, outcome, provenance=OUTSIDE_PROVENANCE)
+    return f"{text}\n\n{handed}" if handed else text
 
 
 _NO_PROJECT = (
@@ -251,6 +285,8 @@ PRESENTERS: dict[str, Presenter] = {
     cross_project.CROSS_PROJECT_BRIEF: Presenter(
         prepare=cross_project.prepare_lookup, present=cross_project.present_lookup
     ),
+    CONNECTOR_CALL: Presenter(prepare=_as_asked, present=_present_outside),
+    CONNECTOR_TOOL_FIND: Presenter(prepare=_as_asked, present=_present_outside),
     IFC_MEASURE: Presenter(prepare=_as_asked, present=door_records.present, row=ifc_row),
     DXF_MEASURE: Presenter(prepare=_as_asked, present=door_records.present, row=dxf_row),
     search_door.KNOWLEDGE_SEARCH_OPERATION: Presenter(

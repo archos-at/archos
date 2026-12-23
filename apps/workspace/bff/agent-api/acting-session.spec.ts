@@ -70,6 +70,7 @@ describe('the acting session', () => {
       conversationId: 'conv_1',
       answerMessageId: '5a5a5a5a-0000-4000-8000-000000000001',
       focus: { documentId: '5a5a5a5a-0000-4000-8000-0000000000d1', versionId: null, region: { page: 1, x: 0, y: 0, w: 0.5, h: 0.5 } },
+      kind: 'chat' as const,
     }
     await runAsActingSession(session, async () => expect(actingTurn()).toEqual(turn), 'agent', { turn })
     await runAsActingSession(session, async () => expect(actingTurn()).toBeUndefined(), 'agent')

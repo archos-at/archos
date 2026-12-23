@@ -18,7 +18,8 @@ import { SourcePreviewChip } from '../SourcePreview'
 import { CitationMarkers } from '../CitationMarker'
 import { documentEdition, documentShortName } from '../../lib/document-names'
 import { documentLocation, documentLocationDetail, locusLabel } from '../../lib/derivation-basis'
-import { operationWording } from '../../lib/workspace-operations'
+import { isConnectorStep, operationPhrase } from '../../lib/workspace-operations'
+import { StepIcon } from './StepIcon'
 
 const SHOWN_MARKERS = 3
 
@@ -219,15 +220,20 @@ export const SourceCard: FC<{
   )
 }
 
-const WorkspaceRead: FC<{ operation: string; title?: string }> = ({ operation, title }) => {
+const WorkspaceRead: FC<{ operation: string; title?: string; connectorId?: string }> = ({ operation, title, connectorId }) => {
   const t = useTranslations(chatCopy)
-  const wording = operationWording({ verb: 'workspace', target: operation })
+  const read = { verb: 'workspace', status: 'ok', target: operation, title, connectorId } as const
+  if (isConnectorStep(read))
+    return (
+      <p className="text-foreground flex items-start gap-2 text-sm leading-snug">
+        <StepIcon action={read} className="mt-0.5 size-4" />
+        <span className="line-clamp-2 min-w-0">{operationPhrase(t, read, 'done')}</span>
+      </p>
+    )
   return (
     <>
       <p className="text-foreground line-clamp-2 text-sm leading-snug">
-        {wording
-          ? t(`thinking.work.operation.${wording.phrase}.done`)
-          : t('thinking.node.workspaceRead')}
+        {operationPhrase(t, { verb: 'workspace', target: operation }, 'done') ?? t('thinking.node.workspaceRead')}
       </p>
       {title && <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{title}</p>}
     </>
@@ -239,7 +245,8 @@ export const BareSourceCard: FC<{
   title?: string
   loci?: RoundLocus[]
   workspace?: boolean
-}> = ({ name, title, loci, workspace }) => {
+  connectorId?: string
+}> = ({ name, title, loci, workspace, connectorId }) => {
   const t = useTranslations(chatCopy)
   const allRepeat = !!loci && loci.length > 0 && loci.every((locus) => locus.repeat)
   return (
@@ -251,11 +258,11 @@ export const BareSourceCard: FC<{
         )}
       >
         {workspace ? (
-          <WorkspaceRead operation={name} {...(title ? { title } : {})} />
+          <WorkspaceRead operation={name} title={title} connectorId={connectorId} />
         ) : (
           <p className="text-foreground line-clamp-2 text-sm leading-snug">{name}</p>
         )}
-        {loci && loci.length > 0 && (
+        {loci && (allRepeat || loci.some((locus) => locus.detail)) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {/* No hit tally to stand in for: a bare slot has no card, so the
                 pill appears only when there is a repeat to declare. */}

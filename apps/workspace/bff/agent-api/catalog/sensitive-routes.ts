@@ -23,6 +23,7 @@ export const SENSITIVE_ROUTES = {
     'upload-screening': 'organization-upload-screening-set',
     'project-upload-screening': 'project-upload-screening-set',
     'confidential-release': 'organization-confidential-release-set',
+    'member-connectors': 'organization-member-connectors-set',
     'deleted-folder-content': 'organization-deleted-folder-content-set',
     'download-log-retention': 'organization-download-log-retention-set',
     'web-search': 'organization-web-search-set',

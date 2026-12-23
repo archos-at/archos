@@ -4,6 +4,7 @@ import { exportUsageToPosthog } from '@/lib/analytics/usage-export'
 import { enqueueDueReminders } from '@/lib/annotations/due-reminders'
 import { sweepOrphanedCollaborationRows } from '@/lib/collaboration/cleanup'
 import { pruneExpiredInboxItems } from '@/lib/collaboration/retention'
+import { readDirectorySources } from '@/lib/connectors/directory/reading'
 import { reconcileStalePending } from '@/lib/documents/stale-pending'
 import { recoverStuckProcessing } from '@/lib/documents/stuck-processing'
 import { sweepInboundMail, type InboundMailSweepResult, type SweepCounts } from '@/lib/inbound-mail/sweep'
@@ -101,6 +102,11 @@ export async function sweepSourceMonitors(): Promise<void> {
     const { checked, changed, failed, opened } = outcome.run
     report(`source monitor: ${JSON.stringify({ checked, changed, failed, opened })}`)
   }
+}
+
+export async function sweepConnectorDirectory(): Promise<void> {
+  const reading = await readDirectorySources()
+  report(`connector directory: ${JSON.stringify(reading)}`)
 }
 
 export async function sweepNewEditions(): Promise<void> {

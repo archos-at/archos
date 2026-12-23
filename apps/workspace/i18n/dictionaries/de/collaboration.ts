@@ -123,6 +123,14 @@ export const collaboration: typeof en.collaboration = {
         'Dieser Chat hat aus „Meine Ablage“ gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage.',
       personalShelfContentNotOwner:
         'Dieser Chat hat aus der persönlichen Ablage der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
+      connectorContent:
+        'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Wer ihn sieht, sieht seine Antworten und was darin aus diesem Dienst stammt. Danach verwendet er keine Konnektoren mehr.',
+      connectorContentNotOwner:
+        'Dieser Chat hat mit dem Konto der Person, die ihn begonnen hat, aus einem Konnektor gelesen. Nur sie kann ihn weiter teilen.',
+      personalShelfAndConnectorContent:
+        'Dieser Chat hat aus „Meine Ablage“ und mit Ihrem Konto aus einem Konnektor gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage und verwendet keine Konnektoren mehr.',
+      personalShelfAndConnectorContentNotOwner:
+        'Dieser Chat hat aus „Meine Ablage“ und aus einem Konnektor der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
       personalShelfConfirm: 'Trotzdem teilen',
       restrictedContentProject:
         'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff und kann deshalb nicht für das ganze Projekt sichtbar gemacht werden. Teilen Sie ihn mit einzelnen Personen, die den Ordner lesen dürfen.',

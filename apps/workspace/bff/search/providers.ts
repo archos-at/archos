@@ -20,7 +20,7 @@ import {
 } from './providers-repository'
 import type { DocumentQuery } from './document-repository'
 import type { ReachedProject, SearchReach } from './reach'
-import { hidesShelfChatFromAgent } from '@/lib/conversations/shelf-titles'
+import { hidesPersonalUseFromAgent } from '@/lib/conversations/shelf-titles'
 import {
   SEARCH_LIMIT_MAX,
   type AnnotationFilters,
@@ -203,7 +203,7 @@ export async function searchConversations(
         candidates.map((row) => ({ id: row.id, projectId: row.projectId }))
       )
   )
-  const seen = candidates.filter((row) => !locked.has(row.id) && !hidesShelfChatFromAgent(row, reach.userId))
+  const seen = candidates.filter((row) => !locked.has(row.id) && !hidesPersonalUseFromAgent(row, reach.userId))
   const inNear = (row: { projectId: string | null }): boolean => page.nearProjectId !== undefined && row.projectId === page.nearProjectId
   const readable = [...seen.filter(inNear), ...seen.filter((row) => !inNear(row))]
   const names = new Map(reach.projects.map((reached) => [reached.project.id, reached.project.name]))

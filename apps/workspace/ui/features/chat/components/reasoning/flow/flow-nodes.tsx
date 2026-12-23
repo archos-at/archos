@@ -207,7 +207,7 @@ const FanSlotCard: FC<{
   ) : (
     <BareSourceCard
       name={fan.workspace ? fan.name : fanName(fan, t)}
-      {...(fan.workspace ? { workspace: true, ...(fan.title ? { title: fan.title } : {}) } : {})}
+      {...(fan.workspace ? { workspace: true, title: fan.title, connectorId: fan.connectorId } : {})}
       {...(fan.loci ? { loci: fan.loci } : {})}
     />
   )

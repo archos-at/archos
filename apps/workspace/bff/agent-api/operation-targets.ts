@@ -133,10 +133,17 @@ function movedTargets(op: Pick<AgentOperation, 'path'>, body: unknown): Operatio
 
 const isFile = (target: OperationTarget) => target.type === 'document' || target.type === 'folder'
 
-export function targetsOf(op: Pick<AgentOperation, 'path'>, input: TargetInput): OperationTarget[] {
+type Targeted = Pick<AgentOperation, 'path' | 'outsideFields'>
+
+function ownBody({ outsideFields }: Targeted, body: unknown): unknown {
+  if (!outsideFields || !isRecord(body)) return body
+  return Object.fromEntries(Object.entries(body).filter(([key]) => !outsideFields.includes(key)))
+}
+
+export function targetsOf(op: Targeted, input: TargetInput): OperationTarget[] {
   const found = pathTargets(op, input.params)
   valueTargets(input.query, 0, found)
-  valueTargets(input.body, 0, found)
+  valueTargets(ownBody(op, input.body), 0, found)
   found.push(...movedTargets(op, input.body))
   const seen = new Set<string>()
   const unique = found.filter((target) => {
@@ -264,7 +271,7 @@ export type PersonNames = ReadonlyMap<string, { name: string }>
 
 export async function describeTargets(
   session: AuthorizedSession,
-  op: Pick<AgentOperation, 'path'>,
+  op: Targeted,
   input: TargetInput,
   people?: PersonNames,
 ): Promise<OperationTargetView[]> {
@@ -277,7 +284,7 @@ export async function describeTargets(
   const named = await Promise.all(targets.map(async (target) => ({ ...target, name: await readableName(session, target) })))
   if (!people) return named
   const ids = new Set<string>()
-  for (const part of [input.params, input.query, input.body]) personIds(part, 0, ids)
+  for (const part of [input.params, input.query, ownBody(op, input.body)]) personIds(part, 0, ids)
   const persons = [...ids]
     .slice(0, MAX_TARGETS)
     .map((id): OperationTargetView => ({ type: 'member', id, name: people.get(id)?.name ?? null }))

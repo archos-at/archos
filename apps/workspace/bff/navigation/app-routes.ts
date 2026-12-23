@@ -3,6 +3,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/office-shelf',
   '/app/base-knowledge',
   '/app/chat',
+  '/app/connectors',
   '/app/inbox',
   '/app/memory',
   '/app/minutes/[documentId]',

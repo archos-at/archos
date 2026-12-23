@@ -17,7 +17,8 @@ export const SHARED_WRITES: ReadonlySet<string> = new Set([
 ])
 
 export const SHARED_WRITE_REFUSAL =
-  'Not possible: this conversation has used content from a folder with restricted access or from another project. ' +
+  'Not possible: this conversation has used content from a folder with restricted access, from another project, ' +
+  'from the person’s own shelf or from one of their connectors. ' +
   'What ' + PRODUCT_NAME + ' writes there is seen by everyone who opens it, so it stays here in the chat. Tell the person ' +
   'you can answer it only here; do not retry.'
 
@@ -25,7 +26,7 @@ async function sharedWriteRefusal(principal: AgentPrincipal): Promise<string | n
   const conversationId = principal.conversationId
   if (!conversationId) return null
   const record = await conversationRecord(principal.session.organizationId, conversationId, principal.projectId ?? null)
-  const confined = record.folders.length > 0 || record.otherProjects.length > 0 || record.personalShelf
+  const confined = record.folders.length > 0 || record.otherProjects.length > 0 || record.personalShelf || record.connectors
   return confined ? SHARED_WRITE_REFUSAL : null
 }
 

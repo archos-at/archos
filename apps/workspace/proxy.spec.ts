@@ -1,6 +1,10 @@
+// @disk-inputs: app/**
 /**
  * @vitest-environment node
  */
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 import { artImage } from '@/lib/art'
@@ -38,6 +42,7 @@ describe('AuthKit v4 proxy', () => {
             '/api/mcp/server-card',
             '/api/a2a',
             '/api/platform/mcp',
+            '/api/connectors/client-metadata',
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
@@ -67,6 +72,22 @@ describe('AuthKit v4 proxy', () => {
 
     for (const path of publicFiles) expect(matcher.test(path), path).toBe(false)
     expect(matcher.test('/app/projects')).toBe(true)
+  })
+
+  test('lets a request without a session through to every route that is made for one', async () => {
+    const { config } = await import('./proxy')
+    const [[options]] = mockAuthkitMiddleware.mock.calls as unknown as [[{ middlewareAuth: { unauthenticatedPaths: string[] } }]]
+    const open = options.middlewareAuth.unauthenticatedPaths.map((path) => new RegExp(`^${path.replaceAll('.well', '\\.well')}$`))
+    const guarded = new RegExp(`^${config.matcher[0]}$`)
+    const needsASignInThatHasNoOffice = ['/api/organizations']
+
+    const app = fileURLToPath(new URL('./app', import.meta.url))
+    const madeForNoSession = readdirSync(app, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('/route.ts') && readFileSync(join(app, file), 'utf8').includes('publicApiRoute'))
+      .map((file) => `/${file.replace('/route.ts', '')}`.replaceAll(/\[[^\]]+\]/g, 'x'))
+    expect(madeForNoSession.length).toBeGreaterThan(5)
+    const turnedAway = madeForNoSession.filter((path) => guarded.test(path) && !open.some((pattern) => pattern.test(path)))
+    expect(turnedAway).toEqual(needsASignInThatHasNoOffice)
   })
 
   test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {

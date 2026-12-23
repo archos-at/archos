@@ -117,6 +117,14 @@ export const collaboration = {
         'This chat read from your own files. Whoever sees it sees its answers, never the files. After that it no longer reads from them.',
       personalShelfContentNotOwner:
         'This chat read from the own files of the person who started it. Only they can share it further.',
+      connectorContent:
+        'This chat read from a connector, with your account there. Whoever sees it sees its answers and what they took from that service. After that it no longer uses connectors.',
+      connectorContentNotOwner:
+        'This chat read from a connector with the account of the person who started it. Only they can share it further.',
+      personalShelfAndConnectorContent:
+        'This chat read from your own files and, with your account, from a connector. Whoever sees it sees its answers, never the files. After that it no longer reads your files or uses connectors.',
+      personalShelfAndConnectorContentNotOwner:
+        'This chat read the own files and a connector of the person who started it. Only they can share it further.',
       personalShelfConfirm: 'Share anyway',
       restrictedContentProject:
         'This conversation draws on a folder with restricted access, so it cannot be made visible to the whole project. Share it with individual people who may read that folder instead.',
