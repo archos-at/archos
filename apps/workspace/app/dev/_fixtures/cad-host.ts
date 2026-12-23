@@ -24,7 +24,6 @@ export function useSceneHost(scene: CadScene | null): boolean {
       window.CadHost = {
         getStatus: () => Promise.resolve(line),
         connect: () => Promise.resolve(null),
-        disconnect: () => Promise.resolve(null),
         openInBrowser: () => Promise.resolve(null),
       }
     }

@@ -29,7 +29,6 @@ export interface HostStatus {
 export interface CadHostBridge {
   getStatus(): Promise<string>
   connect(code: string): Promise<unknown>
-  disconnect(): Promise<unknown>
   openInBrowser(path: string): Promise<unknown>
 }
 

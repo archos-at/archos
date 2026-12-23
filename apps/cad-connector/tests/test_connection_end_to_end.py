@@ -248,13 +248,6 @@ def test_an_ended_computer_comes_back_only_with_a_new_code(office):
     assert "stories" in office.workspace.result("overview")
 
 
-def test_leaving_tells_the_workspace(office):
-    office.connector.say(type="leave")
-    office.connector.reaches("not-connected")
-    wait_until(lambda: office.workspace.tokens == set())
-    assert ("DELETE", "/api/cad/connector/enroll") in office.workspace.requests
-
-
 @pytest.mark.parametrize("ending", ["end of the pipe", "quit", "killed"])
 def test_no_child_outlives_the_connector(office, ending):
     process, children = office.connector.process, office.connector.children()

@@ -26,10 +26,6 @@ class Confirmed(Answer):
     yes: bool
 
 
-class Leave(Answer):
-    type: Literal["leave"]
-
-
 class Quit(Answer):
     type: Literal["quit"]
 
@@ -50,7 +46,7 @@ class ConfirmLine(Wire):
     organization_name: str
 
 
-FromAddon = TypeAdapter(Enroll | Confirmed | Leave | Quit)
+FromAddon = TypeAdapter(Enroll | Confirmed | Quit)
 
 
 def take_over_stdout() -> IO[bytes]:
@@ -103,12 +99,8 @@ class AddonPipe:
             except NotEnrolled as error:
                 self.tell(Status("not-connected", message=str(error)))
 
-    async def _answer(self, message: Enroll | Confirmed | Leave) -> None:
+    async def _answer(self, message: Enroll | Confirmed) -> None:
         enrolment = self.connector.enrolment
-        if isinstance(message, Leave):
-            await enrolment.leave()
-            self.tell(Status("not-connected"))
-            return
         if isinstance(message, Enroll):
             self.tell(Status("connecting"))
             redeemed = await enrolment.redeem(message.code)

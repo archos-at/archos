@@ -391,7 +391,6 @@ describe('the doorway', () => {
     window.CadHost = {
       getStatus: () => Promise.resolve(JSON.stringify({ type: 'status', state: 'connected' })),
       connect: () => Promise.resolve(null),
-      disconnect: () => Promise.resolve(null),
       openInBrowser: () => Promise.resolve(null),
     }
   })
@@ -478,7 +477,6 @@ describe('the first start in the CAD program', () => {
     window.CadHost = {
       getStatus: () => Promise.resolve(status),
       connect,
-      disconnect: () => Promise.resolve(null),
       openInBrowser: () => Promise.resolve(null),
     }
     const createCode = () => Promise.resolve({ code: 'c', expiresAt: '2026-12-22T10:00:00Z' })

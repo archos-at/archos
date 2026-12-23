@@ -1,6 +1,6 @@
 file (READ ${CONTRACT} contractJson)
 set (examples "#pragma once\n\nnamespace contract {\n\n")
-foreach (name enroll confirmed leave quit)
+foreach (name enroll confirmed quit)
     string (JSON example GET "${contractJson}" toConnector ${name})
     string (APPEND examples "const char* const ${name} = R\"json(${example})json\";\n")
 endforeach ()

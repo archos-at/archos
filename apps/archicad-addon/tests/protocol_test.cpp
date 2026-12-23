@@ -33,7 +33,6 @@ void sendsWhatTheContractDocuments ()
 {
     CHECK (sameLine (enrollLine ("the one-time code, opaque"), contract::enroll));
     CHECK (sameLine (confirmedLine (true), contract::confirmed));
-    CHECK (sameLine (leaveLine (), contract::leave));
     CHECK (sameLine (quitLine (), contract::quit));
 }
 
