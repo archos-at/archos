@@ -3,6 +3,7 @@
  */
 import type { Tool } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
+import { MAX_OUTSIDE_ANSWER_CHARS } from '@/lib/agent-api/operation'
 import { foundIn } from './errors'
 import { uncompressed } from './outbound'
 import { SERVICE_URL, outsideService } from './outside-service.fixtures'
@@ -59,6 +60,15 @@ describe('an MCP server', () => {
     it('data of a kind the protocol does not name, after the call ran', async () => {
       expect(await answer({ content: [text('Created.')], structuredContent: [1, 2] })).toBe('Created.\n\n[1,2]')
       expect(await answer({ content: null, structuredContent: null, isError: null })).toBe('')
+    })
+
+    it('a long page whole, and says where one is cut', async () => {
+      const call = (length: number) =>
+        callTool(SERVICE_URL, ANONYMOUS, outboundOf(outsideService({ signIn: false, answer: { content: [text('x'.repeat(length))] } })), { tool: 'a', arguments: {} })
+      expect(await call(MAX_OUTSIDE_ANSWER_CHARS)).toMatchObject({ text: 'x'.repeat(MAX_OUTSIDE_ANSWER_CHARS), cut: false })
+      const cut = await call(MAX_OUTSIDE_ANSWER_CHARS + 1)
+      expect(cut.text.length).toBeLessThanOrEqual(MAX_OUTSIDE_ANSWER_CHARS)
+      expect(cut.cut).toBe(true)
     })
 
     it('blocks of every kind, also one nobody knows yet', async () => {

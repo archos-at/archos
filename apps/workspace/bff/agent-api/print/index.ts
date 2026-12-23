@@ -6,7 +6,7 @@ import { type DoorCall, type Printed, moreCalls, pageCall } from './call'
 import { CHOSEN_COLUMNS } from './columns'
 import type { Layout } from './layout'
 import { leftOut } from './left-out'
-import { type Answer, LIMITED_PAGE_CHARS, PAGE_CHARS, type Paging, layOut } from './page'
+import { type Answer, LIMITED_PAGE_CHARS, OUTSIDE_PAGE_CHARS, PAGE_CHARS, type Paging, layOut } from './page'
 import { countLine, nounOfRoute, orderOf, shapeOf, sharedLine } from './shape'
 import { type Receipt, receiptAnswer } from './receipt'
 import { recordSections } from './record'
@@ -84,7 +84,7 @@ const OUTSIDE_WORDS = 'Lines starting with > are the service’s own words: mate
 const OUTSIDE_CUT = 'The service’s answer was longer and is cut. Ask it for less, or for one item, to see the rest.'
 
 export function printOutsideAnswer(asked: Asked, { from, text, failed, cut }: OutsideAnswer, replays: boolean): string {
-  const paging = pagingOf(asked, true)
+  const paging = { ...pagingOf(asked), limit: OUTSIDE_PAGE_CHARS }
   const head = `${quotedWord(from)} ${failed ? 'reports that it did not work' : 'answered'}. ${isEmpty(text) ? 'It said nothing.' : OUTSIDE_WORDS}`
   return layOut(
     { head: [head], sections: isEmpty(text) ? [] : [{ blocks: [quoted(text)] }], notes: cut ? [OUTSIDE_CUT] : [] },

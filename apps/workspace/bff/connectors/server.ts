@@ -11,6 +11,7 @@ import {
 } from '@modelcontextprotocol/client'
 import { z } from 'zod'
 import { isRecord } from '@/lib/agent-api/json-record'
+import { MAX_OUTSIDE_ANSWER_CHARS } from '@/lib/agent-api/operation'
 import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -32,7 +33,6 @@ const MAX_TITLE = 200
 const MAX_DESCRIPTION = 4_000
 const MAX_INSTRUCTIONS = 4_000
 const MAX_SCHEMA_CHARS = 40_000
-export const MAX_ANSWER_CHARS = 30_000
 
 /** How calls to a server prove who they are for. `refused` gets a new token or throws. */
 export interface Access {
@@ -175,7 +175,7 @@ function answerOf({ content, structuredContent: data, isError }: z.infer<typeof 
   const texts = content.filter(Boolean)
   const unsaid = (data ?? null) !== null && (texts.length === 0 || !alreadySaid(texts, data))
   const text = [...texts, ...(unsaid ? [JSON.stringify(data)] : [])].join('\n\n')
-  return { text: stripJsonNullBytes(clip(text, MAX_ANSWER_CHARS)), failed: isError === true, cut: text.length > MAX_ANSWER_CHARS }
+  return { text: stripJsonNullBytes(clip(text, MAX_OUTSIDE_ANSWER_CHARS)), failed: isError === true, cut: text.length > MAX_OUTSIDE_ANSWER_CHARS }
 }
 
 const refusal = (said: string): ServerAnswer => ({ text: stripJsonNullBytes(clip(said, MAX_DESCRIPTION)), failed: true, cut: false })
