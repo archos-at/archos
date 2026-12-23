@@ -291,6 +291,13 @@ describe('sourceListEntries', () => {
     expect(entries[2]?.label).toMatch(/^Quelle ohne Titel, S\. 2/)
   })
 
+  it('shows the start of a file name that is only a hash, so the person finds the file', () => {
+    const cited = { v: 1, sources: [{ number: 1, file_name: '1f62109e63909745b0d5364047f9cbb1.jpg', content: '1f62109e63909745b0d5364047f9cbb1.jpg' }] }
+    const docs = buildCitationModel({ citations: decodeCitations(cited, ANSWERED_AT) })
+
+    expect(sourceListEntries(docs, { ...labels, now: ANSWERED_AT })[0]?.label).toMatch(/^Quelle ohne Titel \(1f62109e….jpg\)/)
+  })
+
   it('lists every number of a passage the answer cited twice', () => {
     const first = CITATIONS.sources[0]!
     const merged = { v: 1, sources: [first, { ...first, number: 2 }] }

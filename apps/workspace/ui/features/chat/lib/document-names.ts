@@ -113,6 +113,13 @@ export function personDocumentName(name: string | null | undefined): string | nu
   return documentDisplayName(ext ? `${stem}.${ext}` : stem)
 }
 
+const HASH_STEM_RE = /^(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{16,}$/i
+
+export function hashNamedFile(name: string | null | undefined): string | null {
+  const [stem, ext] = splitExtension(baseName(name?.trim() ?? ''))
+  return ext && HASH_STEM_RE.test(stem) ? `${stem.slice(0, 8)}….${ext}` : null
+}
+
 export function looksLikeFileName(name: string | null | undefined): boolean {
   const raw = name?.trim().replace(/…$/, '') ?? ''
   if (!raw) return false

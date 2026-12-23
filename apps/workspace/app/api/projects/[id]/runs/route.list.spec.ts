@@ -24,6 +24,8 @@ vi.mock('@/lib/tasks/service', () => ({
   listTaskRunViews: vi.fn(),
 }))
 
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
+
 import { FEATURE_FLAGS, requireAutomationEnabled, requireFeature } from '@/lib/authz/feature-flags'
 import { listTaskRunViews } from '@/lib/tasks/service'
 import { GET } from './route'
@@ -51,7 +53,14 @@ describe('GET /api/projects/[id]/runs', () => {
       taskId: TASK,
       status: 'failed',
       review: 'none',
+      since: null,
     })
+  })
+
+  it('reads the runs since a day of the office', async () => {
+    await get('?since=2026-10-01')
+
+    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
   })
 
   it('refuses a status outside the run vocabulary, a limit past the ceiling and an offset-era id', async () => {
@@ -77,7 +86,7 @@ describe('GET /api/projects/[id]/runs', () => {
 
     expect((await get('?kind=deep-research')).status).toBe(200)
     expect(requireFeature).toHaveBeenCalledWith(expect.anything(), FEATURE_FLAGS.deepResearch)
-    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, kind: 'deep-research' })
+    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, kind: 'deep-research', since: null })
   })
 
   it('answers 403 for deep-research runs where the organization has no deep research', async () => {

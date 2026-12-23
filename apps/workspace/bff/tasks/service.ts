@@ -25,7 +25,6 @@ import {
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { internalRead } from '@/lib/documents/document-reader'
 import { openDraftForRevision } from '@/lib/documents/revision'
-import { officeSince } from '@/lib/organizations/office-since'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
@@ -304,9 +303,8 @@ export async function toTaskRunViews(
 export async function listTaskRunViews(
   session: AuthorizedSession,
   projectId: string,
-  query: TaskRunListQuery,
+  { since, ...query }: Omit<TaskRunListQuery, 'since'> & { since: DayInZone | null },
 ): Promise<TaskRunPage> {
-  const since = await officeSince(session.organizationId, query.since)
   const page = await listTaskRuns(session, projectId, { ...query, since })
   return {
     runs: await toTaskRunViews(session, projectId, page.rows),

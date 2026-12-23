@@ -1,8 +1,8 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItem, InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
-import { officeSince } from '@/lib/organizations/office-since'
 import { listProjectNamesInOrg } from '@/lib/projects/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { INBOX_LIST_LIMIT, listInboxItems, listUnreadAnchors } from './repository'
@@ -28,7 +28,7 @@ export interface ListInboxParams {
   cursor?: string | null
   type?: InboxItemType
   projectId?: string
-  since?: string
+  since?: DayInZone | null
   limit?: number
 }
 
@@ -39,7 +39,8 @@ export async function listInbox(
   const filter: InboxListFilter = params.filter ?? 'all'
   const cursor = params.cursor ? decodeInboxCursor(params.cursor) : null
   const pageSize = Math.min(Math.max(1, Math.trunc(params.limit ?? INBOX_LIST_LIMIT)), INBOX_LIST_LIMIT)
-  const [lanes, since] = await Promise.all([lanesFor(session), officeSince(session.organizationId, params.since)])
+  const since = params.since ?? null
+  const lanes = await lanesFor(session)
   const listed = params.type
     ? lanes.map((lane) => ({ ...lane, types: lane.types.filter((type) => type === params.type) }))
     : lanes

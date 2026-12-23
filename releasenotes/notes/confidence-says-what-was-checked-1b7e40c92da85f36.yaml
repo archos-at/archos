@@ -5,3 +5,7 @@ improvements:
   - >
     The confidence under an answer now says what was checked. A condition the answer leaves out
     appears as a note, and an answer with nothing to check says "Not checked" instead of "high".
+fixes:
+  - >
+    A source whose file name is only a string of digits and letters now shows the start of that name,
+    so you can find the file.

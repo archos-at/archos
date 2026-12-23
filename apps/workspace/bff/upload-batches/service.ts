@@ -14,6 +14,7 @@ import {
 } from '@/lib/authz/folder-access'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import type { DayInZone } from '@/lib/day-bound'
 import type { Document } from '@/lib/db/schema/documents'
 import {
   DEFAULT_UPLOAD_BATCH_EFFECTS,
@@ -26,7 +27,6 @@ import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
 import { encodeDocumentListCursor, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { findFolderPathsInProject } from '@/lib/documents/repository'
-import { officeSince } from '@/lib/organizations/office-since'
 import { memberReader } from '@/lib/documents/document-reader'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findProjectInOrg } from '@/lib/projects/repository'
@@ -346,10 +346,9 @@ export interface UploadHistoryPage {
 export async function listProjectUploadHistory(
   session: AuthorizedSession,
   projectId: string,
-  { cursor, since: bound }: { cursor?: DocumentListCursor; since?: string } = {}
+  { cursor, since = null }: { cursor?: DocumentListCursor; since?: DayInZone | null } = {}
 ): Promise<UploadHistoryPage> {
   await requireProjectAccess(session, projectId, 'project:view')
-  const since = await officeSince(session.organizationId, bound)
   const [{ batches, nextCursor }, folders] = await Promise.all([
     listProjectUploadBatchPage(session.organizationId, projectId, { cursor, since }),
     readerFolders(session, projectId),

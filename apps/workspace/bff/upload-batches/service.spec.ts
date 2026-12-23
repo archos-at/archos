@@ -28,7 +28,6 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async () => ({ kind: 'member', userId: 'user-1' })),
 }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn() }))
-vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -652,7 +651,7 @@ describe('listProjectUploadHistory', () => {
 
   it('reads the uploads since a day of the office and answers the day', async () => {
     vi.mocked(listProjectUploadBatchPage).mockResolvedValue({ batches: [], nextCursor: null })
-    expect(await listProjectUploadHistory(session, 'proj-1', { since: '2026-10-01' })).toEqual({ uploads: [], nextCursor: null, since: '2026-10-01' })
+    expect(await listProjectUploadHistory(session, 'proj-1', { since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })).toEqual({ uploads: [], nextCursor: null, since: '2026-10-01' })
     expect(listProjectUploadBatchPage).toHaveBeenLastCalledWith('org-1', 'proj-1', {
       cursor: undefined,
       since: { day: '2026-10-01', timeZone: 'Europe/Vienna' },
