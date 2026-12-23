@@ -32,6 +32,8 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
   const t = useTranslations(cadCopy, 'install.office.where')
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
+  const by = facts.answeredBy
+  const answeredBy = by ? [by.maker ? t('models.answeredBy', { model: by.model, maker: by.maker }) : t('models.answeredByModel', { model: by.model })] : []
   return (
     <OfficeQuestion title={t('title')}>
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
@@ -46,7 +48,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
             </More>
           )}
         </Place>
-        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
+        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...answeredBy, t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
           <More href={MODELS_PATH} data-attr="cad-rollout-models">
             {t('models.more')}
           </More>

@@ -16,6 +16,7 @@ export interface OfficeFacts {
   storedIn: string
   /** Whether the providers of the language models may keep nothing of what they are sent. */
   providersKeepNothing: boolean
+  answeredBy: { model: string; maker: string | null } | null
 }
 
 export const OFFER_ENDED_KEY = 'cadOfferEndedAt'

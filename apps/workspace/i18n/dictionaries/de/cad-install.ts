@@ -63,6 +63,8 @@ export const cadInstall: typeof en = {
       models: {
         name: 'Beim Anbieter der künstlichen Intelligenz, auch außerhalb der EU',
         asked: 'Jede Frage geht hierher, mit den nötigen Angaben aus dem Modell und bei Bedarf einem Bild der Ansicht.',
+        answeredBy: 'Ihre Fragen beantwortet derzeit {model} von {maker}, über OpenRouter.',
+        answeredByModel: 'Ihre Fragen beantwortet derzeit {model}, über OpenRouter.',
         keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
         kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
         more: 'Einstellungen dazu',

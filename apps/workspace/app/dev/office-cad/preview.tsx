@@ -21,7 +21,7 @@ export function OfficeCadPreview(): JSX.Element {
     <CadFrame>
       <main className="bg-background flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-6">
         <Heading />
-        <OfficeRolloutCard installers={INSTALLERS.slice(0, 1)} facts={{ storedIn: 'Österreich (Wien)', providersKeepNothing: true }} />
+        <OfficeRolloutCard installers={INSTALLERS.slice(0, 1)} facts={{ storedIn: 'Österreich (Wien)', providersKeepNothing: true, answeredBy: { model: 'Claude Opus 5.5', maker: 'Anthropic' } }} />
         <OfficeComputersCard seesAll={as !== 'member'} client={client} />
         <OfficeCopiesCard canEdit={as !== 'member'} initial storedIn="Österreich (Wien)" client={client} save={(on) => Promise.resolve(on)} />
       </main>
