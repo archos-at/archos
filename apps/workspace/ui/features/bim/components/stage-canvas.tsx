@@ -14,6 +14,7 @@ import type { IfcViewerCanvasProps } from './ifc-viewer-canvas-contract'
 import {
   IfcViewerCanvasLazy,
   ModelViewportProgress,
+  SeeElements,
   ViewerRetry,
   viewportNotice,
 } from './ifc-model-viewer'
@@ -100,7 +101,12 @@ export function StageCanvas({
         title={t('viewer.unavailable.title')}
         description={t('viewer.unavailable.description')}
         detail={t('viewer.unavailable.cause.download')}
-        action={<ViewerRetry onClick={source.reload} />}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <ViewerRetry onClick={source.reload} />
+            {onSeeElements && <SeeElements onSee={onSeeElements} />}
+          </div>
+        }
       />
     )
   }

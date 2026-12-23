@@ -38,7 +38,24 @@ vi.mock('./revision-compare', async (importOriginal) => {
   }
 })
 
+vi.mock('./document-view/ifc-viewers', () => ({
+  EarlierModel: ({ address }: { address: string }) => <div data-testid="earlier-model">{address}</div>,
+}))
+
 describe('DocumentRevisions — one visible action per row, the rest behind ⋯', () => {
+  it('shows the building of an earlier version of a model here, and leaves the file itself to Herunterladen', async () => {
+    await renderOpen({
+      file: { ...fileFixture({ versionCount: 2 }), filename: 'Haus.ifc', contentType: 'application/x-step' },
+      viewer: reviewer,
+      client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'published')]),
+    })
+
+    const rows = await screen.findAllByTestId('revision-timeline-row')
+    expect(within(rows[1]).getByTestId('revision-version-open')).not.toHaveAttribute('href')
+    await userEvent.click(within(rows[1]).getByTestId('revision-version-open'))
+    expect(within(await screen.findByRole('dialog')).getByTestId('earlier-model')).toHaveTextContent('/api/documents/doc_1/file?versionId=ver_1')
+  })
+
   it('shows Öffnen on an earlier upload and keeps Herunterladen behind its ⋯; the current one has no Öffnen', async () => {
     await renderOpen({
       file: fileFixture({ versionCount: 2 }),
