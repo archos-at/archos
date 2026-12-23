@@ -1,0 +1,13 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    The agent now reads long pages from connected apps to the end, about sixty pages of text instead of ten. When an
+    app says why something did not work, the agent and you see the whole reason.
+fixes:
+  - >
+    Links from a connected app now stay in the answer when they stand in quotation marks, and they open exactly what
+    the app gave.
+  - >
+    One tool that a connected app describes wrongly no longer hides all its other tools.
