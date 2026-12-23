@@ -7,9 +7,11 @@ from agent_testing import law_lookup_portal as xa
 from agent_testing.passages import grounding_capture  # noqa: F401
 
 from agent.citations.extraction import extract_sources_from_tool_result
+from agent.common.door_calls import door_call
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.passage_print import LAW_GOES_ON_NOTE
 from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
+from agent.knowledge.law_lookup.sections import WHOLE_SECTION_MAX_CHARS
 
 pytestmark = pytest.mark.asyncio
 
@@ -27,6 +29,10 @@ async def _ask(
         if provisions:
             args["provisions"] = list(provisions)
         return await lookup.call(**args)
+
+
+def _call(**arguments) -> str:
+    return door_call("law-lookup", **arguments)
 
 
 async def test_the_block_carries_every_field_the_grounding_grammar_needs():
@@ -114,12 +120,32 @@ async def test_a_named_provision_arrives_whole():
     assert LAW_GOES_ON_NOTE not in output
 
 
-async def test_a_named_provision_is_still_bounded():
+async def test_a_long_provision_asked_for_alone_comes_whole():
     long_parts = "\n".join(f"({index}) " + "Text " * 200 for index in range(1, 12))
+    assert len(long_parts) > SECTION_MAX_CHARS
+    output = await _ask(f"Permit application\n§ 63. {long_parts}\n(12) Last part.", provisions=("§ 63",))
+
+    assert "(12) Last part." in xa.body_of(output)
+    assert "goes on" not in output
+
+
+async def test_a_provision_longer_than_an_answer_names_the_call_for_its_next_parts():
+    long_parts = "\n".join(f"({index}) " + "Text " * 700 for index in range(1, 18))
     output = await _ask(f"Permit application\n§ 63. {long_parts}", provisions=("§ 63",))
 
-    assert len(xa.body_of(output)) <= SECTION_MAX_CHARS
-    assert LAW_GOES_ON_NOTE in output
+    assert len(xa.body_of(output)) <= WHOLE_SECTION_MAX_CHARS
+    parts = [f"§ 63 para {number}" for number in range(9, 15)]
+    assert f"(the passage goes on: {_call(instrument='Building Code', provisions=parts)})" in output
+
+
+async def test_a_provision_cut_in_a_list_names_the_call_that_reads_it_whole():
+    long_parts = "\n".join(f"({index}) " + "Text " * 200 for index in range(1, 12))
+    text = f"Permit application\n§ 63. {long_parts}\n§ 64. {long_parts}\n§ 65. Short."
+    output = await _ask(text, provisions=("§ 63", "§ 64", "§ 65"))
+
+    for provision in ("§ 63", "§ 64"):
+        assert f"(the passage goes on: {_call(instrument='Building Code', provisions=[provision])})" in output
+    assert "§ 65\n> § 65" in output and output.count("goes on") == 2
 
 
 async def test_a_named_part_comes_alone_and_names_the_others_of_its_provision():
@@ -133,8 +159,8 @@ async def test_a_named_part_comes_alone_and_names_the_others_of_its_provision():
 
 
 async def test_a_part_of_a_provision_too_long_to_hand_over_does_not_offer_it_whole():
-    parts = "\n".join(f"({index}) " + "Text " * 300 for index in range(1, 12))
-    assert len(parts) > SECTION_MAX_CHARS
+    parts = "\n".join(f"({index}) " + "Text " * 700 for index in range(1, 12))
+    assert len(parts) > WHOLE_SECTION_MAX_CHARS
 
     output = await _ask(f"Permit application\n§ 63. {parts}", instrument="§ 63 para 2 Building Code", provisions=())
 

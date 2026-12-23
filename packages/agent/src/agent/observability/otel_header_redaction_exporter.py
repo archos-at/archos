@@ -4,7 +4,6 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import Field
 
-from agent.observability.graph_state_spans import GraphStateProcessor
 from agent.observability.langfuse_trace_attributes import InlineImageRedactionProcessor
 from agent.observability.langfuse_trace_attributes import LangfuseTraceAttributeProcessor
 from agent.observability.langfuse_trace_attributes import PromptLinkProcessor
@@ -170,7 +169,6 @@ async def otelcollector_redaction_telemetry_exporter(
                 exc_info=True,
             )
 
-    exporter.add_processor(GraphStateProcessor(), name="graph_state", position=0)
     if InlineImageRedactionProcessor is not None:
         exporter.add_processor(InlineImageRedactionProcessor(), name="inline_image_redaction", position=0)
 

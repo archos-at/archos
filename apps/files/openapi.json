@@ -2818,6 +2818,14 @@
       "Facts": {
         "type": "object",
         "properties": {
+          "added": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "default": null
+          },
           "ai_processing_attested": {
             "type": [
               "boolean",

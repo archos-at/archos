@@ -57,6 +57,8 @@ const ORG = 'org-1'
 const DIGEST = '00000000-0000-4000-8000-0000000000d1'
 const PUBLISHED = '00000000-0000-4000-8000-0000000000e1'
 
+const ADDED = '2026-10-19T10:49:00.000Z'
+
 function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument, 'document'>> = {}): DeclarableDocument {
   return {
     document: makeDocument({
@@ -67,6 +69,7 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
       status: 'uploaded',
       contentHash: 'sha256:aa',
       authoredBy: 'user',
+      createdAt: new Date(ADDED),
       ...document,
     }),
     inTheBin: false,
@@ -105,7 +108,7 @@ describe('declareDocuments', () => {
         folder: 'Pläne',
         wanted: 'searchable',
         round: 0,
-        reading: { priority: 'normal', facts: { filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
+        reading: { priority: 'normal', facts: { added: ADDED, filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
@@ -343,7 +346,7 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['doc-1'])
 
-    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, superseded: false, project })
+    expect(declared()[0].reading.facts).toEqual({ added: ADDED, filed_mail: true, superseded: false, project })
   })
 
   it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {
