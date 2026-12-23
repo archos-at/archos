@@ -15,13 +15,19 @@ import { canTakeOut, decisionOf, unlikeBy, unlikeOthers, type ChangeOnCard } fro
 import { writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
-import type { PlanShape, StoryPlan as Plan } from '../lib/plan-shapes'
+import { onlyWhereItStays, type PlanShape, type StoryPlan as Plan } from '../lib/plan-shapes'
 import type { PlanTone } from '../lib/plan-tones'
 import type { PlanElement } from './plan-presses'
 import { StoryPicture } from './story-picture'
 import { WallLayers } from './wall-layers'
 
 type Change = 'changes' | 'removed' | 'added'
+
+const MARKS = [
+  { mark: 'left', ink: 'bg-(--data-series-4)', says: 'plan.left' },
+  { mark: 'removed', ink: 'bg-(--data-series-4)', says: 'plan.deleted' },
+  { mark: 'added', ink: 'bg-(--data-series-8)', says: 'plan.added' },
+] as const
 
 /** What is new has no guid until Archicad has made it. */
 function changeOf(guid: string | null, row: CadChangeRow | undefined): Change {
@@ -103,6 +109,7 @@ function ChangePlan({
   const conflicting = new Set(conflicts.flatMap(({ guid }) => (guid ? [sameElement(guid)] : [])))
   const toneOf = (shape: PlanShape): PlanTone | null => {
     if (shape.role === 'context') return null
+    if (shape.role === 'left') return 'removed'
     const guid = shape.guid ? sameElement(shape.guid) : null
     const row = guid ? rowOf.get(guid) : undefined
     if (status === 'refused' && guid && conflicting.has(guid)) return 'conflict'
@@ -116,7 +123,12 @@ function ChangePlan({
     if (confirmed && guid && !confirmed.has(guid)) return 'stays'
     return painted ? 'plain' : 'done'
   }
-  const told = plan.shapes.map(toneOf).find((tone) => tone === 'removed' || tone === 'added')
+  const drawn = useMemo(() => {
+    const goesNowhere = Boolean(revertedBy) || status === 'refused'
+    const stays = (guid: string): boolean => goesNowhere || elements?.get(sameElement(guid))?.ticked === false
+    return { ...plan, shapes: onlyWhereItStays(plan.shapes, stays) }
+  }, [elements, plan, revertedBy, status])
+  const marks = new Set(drawn.shapes.map((shape) => (shape.role === 'left' ? 'left' : toneOf(shape))))
   const unlikeWords = useMemo(() => {
     const count = unlike.size
     const told = unlikeBy(change, [...unlike])
@@ -141,7 +153,7 @@ function ChangePlan({
   return (
     <StoryPicture
         action={action}
-        plan={plan}
+        plan={drawn}
         label={words.plan(plan)}
         toneOf={toneOf}
         words={revertedBy || status === 'refused' ? undefined : atElements}
@@ -162,11 +174,11 @@ function ChangePlan({
             <span className="text-foreground min-w-0 [overflow-wrap:anywhere]">{element.name}</span>
           ) : (
             <>
-              {told && (
-                <Key className={told === 'added' ? 'bg-(--data-series-8)' : 'bg-(--data-series-4)'}>
-                  {t(told === 'added' ? 'plan.added' : 'plan.deleted')}
+              {MARKS.filter(({ mark }) => marks.has(mark)).map(({ mark, ink, says }) => (
+                <Key key={mark} className={ink}>
+                  {t(says)}
                 </Key>
-              )}
+              ))}
               {selection.takenOut === 0 && unlike.size > 0 && (
                 <span className="flex min-w-0 flex-wrap items-center justify-center gap-x-1">
                   <Key className="border-info border-[1.5px]">

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE, LEFT_ZONES, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, LEFT_ZONES, MOVED_SCENE, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -42,6 +42,19 @@ describe('the card of a change', () => {
     const numbers = DOOR_SCENE.changes.map(({ after }) => String(after)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
     lines.forEach((line, index) => expect(line).toContain(numbers[index]))
     expect(lines.length).toBeGreaterThan(1)
+  })
+
+  it('draws what moves where it goes and where it stood, and only there once it is taken back', () => {
+    const tones = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard> = {}) => {
+      const { unmount } = draw(<ChangeBody change={drawn(MOVED_SCENE, status, { id: `moved-${status}`, ...over })} />)
+      const drawnAs = [...screen.getByTestId('cad-story-plan').querySelectorAll('[data-tone]')]
+      const found = drawnAs.map((one) => one.getAttribute('data-tone'))
+      unmount()
+      return [...new Set(found)].sort()
+    }
+    expect(tones('previewed')).toEqual(['changes', 'removed'])
+    expect(tones('applied')).toEqual(['done', 'removed'])
+    expect(tones('applied', { revertedBy: 'back' })).toEqual(['quiet'])
   })
 
   it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {

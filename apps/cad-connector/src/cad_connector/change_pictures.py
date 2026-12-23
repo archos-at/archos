@@ -19,6 +19,7 @@ from cad_connector.story_plans import (
 from cad_connector.wall_sections import section_after, section_of
 
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
+THICK = ("thickness", "begThickness", "endThickness", "offsetFromOutside")
 FACES = ("outerFace", "innerFace")
 MOVED = 0.0005
 STANDS = ("begCoordinate.x", "begCoordinate.y", "endCoordinate.x", "endCoordinate.y", "arcAngle")
@@ -80,7 +81,11 @@ async def pictures_of(
     instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow], zones: Mapping[str, dict] | None
 ) -> dict[str, Any]:
     marked = {one.row.guid: one.row.story for one in rows if one.row.guid}
-    drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations))
+    there = {
+        guid: one.after | {name: one.before[name] for name in THICK if name in one.before}
+        for guid, one in plan.drafts.items()
+    }
+    drawn = await unless_it_fails("the floor plan", read_plan(instance, marked, plan.details, plan.creations, there))
     composites = await unless_it_fails("the composites", _named_composites(instance, plan, rows))
     found = {
         "plan": drawn and drawn.plan,

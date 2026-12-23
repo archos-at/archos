@@ -4,6 +4,7 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Awaitable, Iterable, Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 from cad_connector.attribute_names import read_composites
@@ -12,9 +13,10 @@ from cad_connector.created_elements import Creation
 from cad_connector.element_details import exists, flattened, leaves_of, read_details, row_of, same
 from cad_connector.element_reads import rows_of_story
 from cad_connector.instances import Cached, Instance, Story
-from cad_connector.plan_shapes import Outline, Spot, faces_of, lies_on, odd_ones, outline_of
+from cad_connector.plan_shapes import Leaves, Outline, Spot, faces_of, lies_on, odd_ones, outline_of
 from cad_connector.story_elements import DRAWN_TYPES, StoryElements
 from cad_connector.story_heights import UPRIGHT, Rise, rise_of, silhouettes, storey_height, storeys_under
+from cad_connector.wall_sections import faces_of_new
 
 log = logging.getLogger(__name__)
 SHAPES = 1500
@@ -24,6 +26,7 @@ DETAILS_AT_ONCE = 100
 SURROUNDINGS_SECONDS = 0.8
 BELOW_SECONDS = 0.8
 PICTURE_SECONDS = 2.5
+ROLES = ("context", "left", "changed")
 BACK_TO_FRONT = ("Slab", "Zone", "Roof", "Column", "Wall", "Door", "Window")
 
 
@@ -53,6 +56,7 @@ async def read_plan(
     marked: Mapping[str, int | None],
     known: Mapping[str, dict],
     creations: Sequence[Creation] = (),
+    afterwards: Mapping[str, Leaves] = MappingProxyType({}),
 ) -> Drawn | None:
     counted = Counter(one for one in [*marked.values(), *(one.story for one in creations)] if one is not None)
     if not counted:
@@ -75,13 +79,19 @@ async def read_plan(
     rises = {
         guid: rise_of(details[guid]["type"], one, owned[guid], own.elevation) for guid, one in leaves.items() if own
     }
-    new = [_drawn_where_it_goes_or_what_it_is_put_to(one, own, details) for one in added]
+    builds = await _builds_of_new(instance, added)
+    new = [_drawn_where_it_goes_or_what_it_is_put_to(one, own, stories, details, builds) for one in added]
 
     def placed(guid: str, role: str) -> dict | None:
         one = details[guid]
         return _shape(guid, one["type"], drawn[guid], role, zone_name_or_number(one), rises.get(guid))
 
-    affected = [placed(guid, "changed") for guid in here if guid in leaves]
+    affected: list[dict | None] = []
+    for guid in (one for one in here if one in leaves):
+        there = _at_another_place(guid, details[guid], drawn[guid], afterwards.get(guid), owned[guid], own)
+        affected += (
+            [placed(guid, "left") | {"guid": None, "leftBy": guid}, there] if there else [placed(guid, "changed")]
+        )
     context = [
         placed(one.guid, "context")
         for kind in DRAWN_TYPES
@@ -94,6 +104,16 @@ async def read_plan(
     plan = {"story": story, "storyName": own.name if own else None, "shapes": shapes}
     around_it = await _building_around(instance, stories, own, shapes) if own else {}
     return Drawn(plan | around_it, unlike_others(details, marked))
+
+
+def _at_another_place(
+    guid: str, detail: Mapping, here: Outline | None, after: Leaves | None, host: Leaves, own: Story | None
+) -> dict | None:
+    kind, outline = detail["type"], outline_of(detail["type"], after, host) if after else None
+    if outline is None or here is None or outline == here:
+        return None
+    rise = rise_of(kind, after, host, own.elevation) if own else None
+    return _shape(guid, kind, outline, "changed", zone_name_or_number(detail), rise)
 
 
 async def _building_around(instance: Instance, stories: Sequence[Story], own: Story, shapes: list[dict]) -> dict:
@@ -144,10 +164,29 @@ def _owner(detail: Mapping) -> str | None:
     return owner["guid"].upper() if owner else None
 
 
+async def _builds_of_new(instance: Instance, creations: Sequence[Creation]) -> Mapping[str, CompositeBuild]:
+    named = {flattened(one.given).get("compositeId") for one in creations if one.type == "Wall" and one.place is None}
+    guids = sorted(one for one in named if isinstance(one, str))
+    return await unless_it_fails("the layers of a new wall", read_builds(instance, guids)) or {} if guids else {}
+
+
+def _new_wall(given: Leaves, own: Story, stories: Sequence[Story], builds: Mapping[str, CompositeBuild]) -> Leaves:
+    foot, above = own.elevation + given.get("zCoordinate", 0.0), given.get("relativeTopStory")
+    top = next((one.elevation for one in stories if above and one.index == own.index + above), None)
+    height = {} if top is None else {"height": top + given.get("topOffset", 0.0) - foot}
+    return {**given, "zCoordinate": foot, **height, **faces_of_new(given, builds)}
+
+
 def _drawn_where_it_goes_or_what_it_is_put_to(
-    one: Creation, own: Story | None, details: Mapping[str, dict]
+    one: Creation,
+    own: Story | None,
+    stories: Sequence[Story],
+    details: Mapping[str, dict],
+    builds: Mapping[str, CompositeBuild],
 ) -> dict | None:
     given = one.place if one.place is not None else flattened(one.given)
+    if own and one.place is None and one.type == "Wall":
+        given = _new_wall(given, own, stories, builds)
     host = leaves_of(one.host) or flattened(one.host)
     if outline := outline_of(one.type, given, host):
         return _shape(None, one.type, outline, "changed", rise=_rise_of_new(one.type, given, host, own))
@@ -195,7 +234,7 @@ def _within_limits(shapes: Iterable[dict | None]) -> list[dict]:
             break
         kept.append(one)
     depth = {kind: at for at, kind in enumerate(BACK_TO_FRONT)}
-    return sorted(kept, key=lambda one: (one["role"] != "context", depth.get(one["type"], len(depth))))
+    return sorted(kept, key=lambda one: (ROLES.index(one["role"]), depth.get(one["type"], len(depth))))
 
 
 async def read_builds(instance: Instance, guids: Iterable[str]) -> dict[str, CompositeBuild]:
