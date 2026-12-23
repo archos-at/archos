@@ -33,6 +33,49 @@ describe('an MCP server', () => {
     expect(service.calls).toEqual([{ tool: 'search_files', given: { query: 'plan' } }])
   })
 
+  describe('answers a call with', () => {
+    const answer = async (result: unknown) => {
+      const service = outsideService({ signIn: false, answer: result })
+      return (await callTool(SERVICE_URL, ANONYMOUS, outboundOf(service), { tool: 'search_files', arguments: { query: 'x' } })).text
+    }
+    const text = (said: string) => ({ type: 'text', text: said })
+    const tasks = { tasks: [{ id: 't1', due: '2027-05-03' }] }
+
+    it('data beside a sentence: both are kept', async () => {
+      expect(await answer({ content: [text('Found 1 task.')], structuredContent: tasks })).toBe(`Found 1 task.\n\n${JSON.stringify(tasks)}`)
+      expect(await answer({ content: [], structuredContent: { result: [] } })).toBe('{"result":[]}')
+    })
+
+    it.each([
+      ['as JSON', [JSON.stringify(tasks, null, 2)], tasks],
+      ['with its keys in another order', ['{"b":2,"a":1}'], { a: 1, b: 2 }],
+      ['wrapped, a text', ['42'], { result: '42' }],
+      ['wrapped, a list of texts', ['Plan A', 'Plan B'], { result: ['Plan A', 'Plan B'] }],
+      ['wrapped, a list of records', ['{"id":1}', '{"id":2}'], { result: [{ id: 1 }, { id: 2 }] }],
+    ])('data the text already says, %s: it is said once', async (_how, said, structuredContent) => {
+      expect(await answer({ content: said.map(text), structuredContent })).toBe(said.join('\n\n'))
+    })
+
+    it('data of a kind the protocol does not name, after the call ran', async () => {
+      expect(await answer({ content: [text('Created.')], structuredContent: [1, 2] })).toBe('Created.\n\n[1,2]')
+      expect(await answer({ content: null, structuredContent: null, isError: null })).toBe('')
+    })
+
+    it('blocks of every kind, also one nobody knows yet', async () => {
+      const content = [
+        text('Done.'),
+        { type: 'resource_link', name: 'Plan', uri: 'https://x.example.org/plan' },
+        { type: 'resource', resource: { uri: 'file:///a.txt', text: 'Inside' } },
+        { type: 'resource', resource: { uri: 'file:///b.bin', blob: 'AA==' } },
+        { type: 'image', data: 'AA==', mimeType: 'image/png' },
+        { type: 'hologram', shape: 'cube' },
+        'loose',
+      ]
+      const said = 'Done.|Plan: https://x.example.org/plan|Inside|[file: file:///b.bin]|[image: image/png, not shown]|[hologram, not shown]'
+      expect((await answer({ content })).split('\n\n')).toEqual(said.split('|'))
+    })
+  })
+
   it('says that it wants a sign-in, and where', async () => {
     const service = outsideService()
     const refused = await readTools(SERVICE_URL, ANONYMOUS, outboundOf(service)).catch((error: unknown) => error)
@@ -50,7 +93,39 @@ describe('an MCP server', () => {
   })
 
   const listing = (more: Partial<Tool>): Tool => ({ name: 'odd', inputSchema: { type: 'object' }, ...more })
-  const read = async (tools: readonly Tool[]) => (await readTools(SERVICE_URL, ANONYMOUS, outboundOf(outsideService({ signIn: false, tools })))).tools
+  const read = async (tools: readonly unknown[]) => (await readTools(SERVICE_URL, ANONYMOUS, outboundOf(outsideService({ signIn: false, tools })))).tools
+
+  it('reads every page of a list, and stops where a page leads to itself', async () => {
+    const pages: Record<string, unknown> = {
+      first: { tools: [listing({ name: 'a' })], nextCursor: 'second' },
+      second: { tools: [listing({ name: 'b' })], nextCursor: 'second' },
+    }
+    const service = outsideService({ signIn: false })
+    const paged: typeof service.fetch = async (url, init) => {
+      const asked = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+      if (asked.method !== 'tools/list') return service.fetch(url, init)
+      return Response.json({ jsonrpc: '2.0', id: asked.id, result: pages[asked.params?.cursor ?? 'first'] })
+    }
+    const { tools } = await readTools(SERVICE_URL, ANONYMOUS, { fetch: paged, close: async () => undefined })
+    expect(tools.map(({ name }) => name)).toEqual(['a', 'b'])
+  })
+
+  it.each([
+    ['no schema', { inputSchema: undefined }],
+    ['a schema without a type', { inputSchema: {} }],
+    ['a list of required fields that is null', { inputSchema: { type: 'object', required: null } }],
+    ['a description, a title and labels that are null', { description: null, title: null, annotations: null, outputSchema: null, _meta: null }],
+  ])('keeps a tool with %s, and asks before it runs', async (_what, odd) => {
+    const tools = await read([listing({ name: 'good' }), { ...listing({}), ...odd }])
+    expect(tools.map(({ name, changes, title, description }) => [name, changes, title, description])).toEqual([
+      ['good', true, null, ''],
+      ['odd', true, null, ''],
+    ])
+  })
+
+  it('leaves out only the entry that names no tool', async () => {
+    expect((await read([{ inputSchema: {} }, null, listing({ name: 'good' })])).map(({ name }) => name)).toEqual(['good'])
+  })
 
   it('reads a pattern that names control characters, and drops only a real one', async () => {
     const pattern = '^[^\\u0000-\\u001f]*$'

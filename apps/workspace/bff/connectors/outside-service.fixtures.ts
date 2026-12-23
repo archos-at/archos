@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { McpServer, createMcpHandler, type Tool } from '@modelcontextprotocol/server'
+import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 export const SERVICE_URL = 'https://service.example/mcp'
@@ -14,7 +14,8 @@ interface Behaviour {
   key?: string
   icons?: { src: string }[]
   instructions?: string
-  tools?: readonly Tool[]
+  tools?: readonly unknown[]
+  answer?: unknown
 }
 
 interface Grant {
@@ -36,6 +37,7 @@ export function outsideService({
   icons,
   instructions,
   tools,
+  answer: answered,
 }: Behaviour = {}) {
   const access = new Set<string>()
   const renewals = new Set<string>()
@@ -109,7 +111,9 @@ export function outsideService({
       const challenge = key ? 'Bearer' : `Bearer resource_metadata="${RESOURCE_METADATA}", scope="files"`
       return json({ error: 'unauthorized' }, 401, { 'www-authenticate': challenge })
     }
-    if (tools && body.includes('"tools/list"')) return json({ jsonrpc: '2.0', id: JSON.parse(body).id, result: { tools } })
+    const resultOf = (result: unknown) => json({ jsonrpc: '2.0', id: JSON.parse(body).id, result })
+    if (tools && body.includes('"tools/list"')) return resultOf({ tools })
+    if (answered && body.includes('"tools/call"')) return resultOf(answered)
     return handler.fetch(request)
   }
 
