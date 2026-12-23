@@ -84,13 +84,14 @@ export function standingOf(row: ProposedChangeRow | 'late'): Standing {
   return row.status === 'failed' || row.status === 'dismissed' ? 'failed' : 'done'
 }
 
-const said = ({ code, count, type, fields = [] }: AskReason & Pick<Difference, 'fields'> | Difference): string => {
-  const more = [count, type, ...fields].filter(Boolean).join(' ')
+const said = ({ code, count, type }: AskReason | Difference): string => {
+  const more = [count, type].filter(Boolean).join(' ')
   return `${code.replaceAll('_', ' ')}${more ? ` (${more})` : ''}`
 }
 const list = (reasons: readonly (AskReason | Difference)[]): string => reasons.map(said).join('; ')
 
-const REPORTED = 'The card tells it in one line with “Take back” beside it: say in one short sentence what was done, ask nothing about it.'
+const REPORTED =
+  'The card tells it with “Take back” beside it and names what changed along with it: say in one short sentence what was done, claim nothing about the rest, ask nothing about it.'
 const ASKS_AGAIN = 'Because of that the switch is back on asking first: say that too.'
 
 export function standingWords(summary: string, proposalId: string, row: ProposedChangeRow | 'late'): string {
@@ -108,5 +109,5 @@ export function standingWords(summary: string, proposalId: string, row: Proposed
   if (standing === 'failed') return `NOT done: ${what}. ${oneLine(reason ?? 'It could not be carried out.')} Nothing was changed.`
   if (measured === 'otherwise') return `Carried out, but NOT as announced, and it could not be taken back: ${what}. ${list(differs)}. Say so first. ${ASKS_AGAIN}`
   if (row.decisionSource !== 'mode') return `Already decided by the person and done: ${what}.`
-  return `Done and read back as announced, on the person’s standing yes: ${what}. ${REPORTED}`
+  return `Done on the person’s standing yes, and what was asked for is confirmed: ${what}. ${REPORTED}`
 }

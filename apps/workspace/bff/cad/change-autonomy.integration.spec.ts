@@ -212,7 +212,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     it('is done, read back, told as done and kept with who decided it and on which facts', async () => {
       const { said, row } = await preview(fire([W1, W2]))
       expect([fireOf(W1), fireOf(W2), fireOf(W3)]).toEqual(['EI 90', 'EI 90', 'EI 60'])
-      expect(said).toContain('Done and read back as announced')
+      expect(said).toContain('what was asked for is confirmed')
       expect(row).toMatchObject({ status: 'applied', decision_source: 'mode', decided_by: ANNA.userId })
       expect(row.decision_facts).toMatchObject({ asks: [], measured: 'as_announced', facts: { elements: 2, rehearsed: true, takeBack: 'whole', deleted: 0 } })
       expect(waitingToldOf).not.toHaveBeenCalled()
@@ -378,12 +378,16 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(row.decision_facts).toMatchObject({ measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'not_confirmed', count: 1 }] })
     })
 
-    it('names the field when Archicad changed more on the same element, and takes that back too', async () => {
+    it('is not what Archicad adjusted on the same element: that stands, and the next one runs too', async () => {
       program.alsoChanged = [{ ...NEIGHBOUR, guid: W1, type: 'Wall', field: 'referenceLineLocation' }]
       const { said, row } = await preview(heights([W1], 3))
-      expect(row.decision_facts).toMatchObject({ measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'more_on_same_elements', fields: ['referenceLineLocation'] }] })
-      expect(said).toContain('more on same elements (referenceLineLocation)')
-      expect(program.undoSteps).toEqual([])
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'as_announced', differs: [] } })
+      expect(row.decision_facts?.takenBack).toBeUndefined()
+      expect(program.elements.get(W1)?.details.height).toBe(3)
+      expect(said).toContain('what was asked for is confirmed')
+      expect(said).toContain('claim nothing about the rest')
+      program.alsoChanged = []
+      expect((await preview(fire([W2]))).row).toMatchObject({ status: 'applied', decision_source: 'mode' })
     })
 
     it('leaves alone what somebody worked on in between, says it stands, and asks from then on', async () => {
@@ -440,14 +444,14 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(await modeNow()).toBe('report')
     })
 
-    it('have it taken back when they stay behind, and the next change asks', async () => {
+    it('are no reason to take it back when they keep their old area, and the next one runs too', async () => {
       roomsEnd(false)
-      const { said, row } = await preview(fire([W1]))
-      expect(row).toMatchObject({ status: 'failed', decision_facts: { measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'rooms_outdated', count: 1 }] } })
-      expect(fireOf(W1)).toBe('EI 60')
-      expect(said).toContain('rooms outdated (1)')
+      const { row } = await preview(fire([W1]))
+      expect(row).toMatchObject({ status: 'applied', decision_facts: { measured: 'as_announced', differs: [] } })
+      expect(fireOf(W1)).toBe('EI 90')
+      expect(await modeNow()).toBe('report')
       program.zonesBeside = []
-      expect((await preview(fire([W2]))).row).toMatchObject({ status: 'proposed', decision_source: null })
+      expect((await preview(fire([W2]))).row).toMatchObject({ status: 'applied', decision_source: 'mode' })
     })
   })
 

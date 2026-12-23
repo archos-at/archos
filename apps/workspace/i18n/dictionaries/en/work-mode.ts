@@ -39,7 +39,7 @@ export const workMode = {
     running: 'Being done: {what}',
     runningNote: 'The result is checked afterwards.',
     done: 'Done: {what}',
-    checked: 'Checked: as announced.',
+    checked: 'What was asked for is confirmed.',
     unchecked: 'Could not be checked. Please have a look.',
     unclear: 'Unclear whether it was done: {what}',
     otherwise: 'Came out differently: {what}',
@@ -57,8 +57,6 @@ export const workMode = {
   differs: {
     not_confirmed: '{count, plural, one {# value could not be confirmed} other {# values could not be confirmed}}',
     touched_more: '{elements} changed as well',
-    more_on_same_elements: 'Archicad also changed {fields} on the same elements',
-    rooms_outdated: '{count, plural, one {# room kept its old area} other {# rooms kept their old area}}',
     no_way_back: 'it cannot be taken back completely',
     not_as_asked: 'it does not read as requested',
   },

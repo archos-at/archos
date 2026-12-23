@@ -78,8 +78,6 @@ describe('what became of a change that ran on its own', () => {
     ['an element that was missed', { ...FINE, missed: [{ guid: 'w-1' }] }, {}, 'not_confirmed'],
     ['a value read back as something else', { ...FINE, notConfirmed: [{ guid: 'w-1', found: 2 }] }, {}, 'not_confirmed'],
     ['an element nobody announced', { ...FINE, alsoChanged: [row({ guid: 'c-1', type: 'Column' })] }, {}, 'touched_more'],
-    ['another field of the very elements it changed', { ...FINE, alsoChanged: [row({ field: 'referenceLineLocation' })] }, {}, 'more_on_same_elements'],
-    ['a room that kept its old area', { ...FINE, zonesFollow: false, outdatedZones: [{ guid: 'z-1' }] }, {}, 'rooms_outdated'],
     ['a way back that is gone', FINE, { takeBack: 'not' }, 'no_way_back'],
     ['something that stays when it is taken back', { ...FINE, zonesFollow: false }, { takeBack: 'partly' }, 'no_way_back'],
   ])('is not as announced with %s', (_what, outcome, over, code) => {
@@ -87,17 +85,28 @@ describe('what became of a change that ran on its own', () => {
     expect([measured, differs.map((one) => one.code)]).toEqual(['otherwise', [code]])
   })
 
-  it('says once which fields changed along on the same elements, and never counts them as other elements', () => {
-    const along = ['referenceLineLocation', 'offset'].flatMap((field) => [row({ field }), row({ field, guid: 'w-2' })])
-    const { differs } = measureChange(after({ ...FINE, alsoChanged: along }, { changes: [row(), row({ guid: 'w-2' })] }))
-    expect(differs).toEqual([{ code: 'more_on_same_elements', fields: ['referenceLineLocation', 'offset'] }])
+  const ALONG = { alsoChanged: ['referenceLineLocation', 'offset'].map((field) => row({ field })) }
+  const ROOMS = { outdatedZones: [{ guid: 'z-1' }] }
+
+  it.each<[string, object]>([
+    ['other fields the program adjusted on the same elements', ALONG],
+    ['a room that kept its old area', { ...ROOMS, zonesFollow: false }],
+    ['a room still being worked out when the time to wait is over', { ...ROOMS, zonesFollow: true }],
+    ['all of these', { ...ALONG, ...ROOMS }],
+  ])('stays as announced with %s', (_what, outcome) => {
+    expect(measureChange(after({ ...FINE, ...outcome }))).toEqual({ measured: 'as_announced', differs: [] })
+  })
+
+  it('finds a miss beside them, and says only the miss', () => {
+    const other = row({ guid: 'c-1', type: 'Column', field: 'referenceLineLocation' })
+    expect(measureChange(after({ ...FINE, ...ROOMS, alsoChanged: [...ALONG.alsoChanged, other] })).differs).toEqual([{ code: 'touched_more', count: 1, type: 'Column' }])
+    expect(measureChange(after({ ...FINE, ...ROOMS, ...ALONG, unverified: 1 })).differs).toEqual([{ code: 'not_confirmed', count: 1 }])
   })
 
   it('is never called done without a measurement', () => {
     expect(measureChange(after(null)).measured).toBe('unknown')
     expect(measureChange(after(FINE, { status: 'applying' })).measured).toBe('unknown')
     expect(measureChange(after(FINE, { status: 'unknown' })).measured).toBe('unknown')
-    expect(measureChange(after({ ...FINE, zonesFollow: true }, { takeBack: 'not' })).measured).toBe('unknown')
     expect(measureChange(after(null, { status: 'refused' })).measured).toBe('nothing_changed')
   })
 })

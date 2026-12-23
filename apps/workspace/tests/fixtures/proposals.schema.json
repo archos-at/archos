@@ -983,8 +983,6 @@
                             "enum": [
                               "not_confirmed",
                               "touched_more",
-                              "more_on_same_elements",
-                              "rooms_outdated",
                               "no_way_back",
                               "not_as_asked"
                             ]
@@ -1003,12 +1001,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "fields": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
                           }
                         },
                         "required": [
@@ -1522,8 +1514,6 @@
                             "enum": [
                               "not_confirmed",
                               "touched_more",
-                              "more_on_same_elements",
-                              "rooms_outdated",
                               "no_way_back",
                               "not_as_asked"
                             ]
@@ -1542,12 +1532,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "fields": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
                           }
                         },
                         "required": [
@@ -1922,8 +1906,6 @@
                             "enum": [
                               "not_confirmed",
                               "touched_more",
-                              "more_on_same_elements",
-                              "rooms_outdated",
                               "no_way_back",
                               "not_as_asked"
                             ]
@@ -1942,12 +1924,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "fields": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
                           }
                         },
                         "required": [
@@ -2309,8 +2285,6 @@
                             "enum": [
                               "not_confirmed",
                               "touched_more",
-                              "more_on_same_elements",
-                              "rooms_outdated",
                               "no_way_back",
                               "not_as_asked"
                             ]
@@ -2329,12 +2303,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "fields": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
                           }
                         },
                         "required": [
@@ -2719,8 +2687,6 @@
                             "enum": [
                               "not_confirmed",
                               "touched_more",
-                              "more_on_same_elements",
-                              "rooms_outdated",
                               "no_way_back",
                               "not_as_asked"
                             ]
@@ -2739,12 +2705,6 @@
                                 "type": "null"
                               }
                             ]
-                          },
-                          "fields": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
                           }
                         },
                         "required": [
@@ -3130,8 +3090,6 @@
                                 "enum": [
                                   "not_confirmed",
                                   "touched_more",
-                                  "more_on_same_elements",
-                                  "rooms_outdated",
                                   "no_way_back",
                                   "not_as_asked"
                                 ]
@@ -3150,12 +3108,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "fields": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
                               }
                             },
                             "required": [
@@ -3669,8 +3621,6 @@
                                 "enum": [
                                   "not_confirmed",
                                   "touched_more",
-                                  "more_on_same_elements",
-                                  "rooms_outdated",
                                   "no_way_back",
                                   "not_as_asked"
                                 ]
@@ -3689,12 +3639,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "fields": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
                               }
                             },
                             "required": [
@@ -4069,8 +4013,6 @@
                                 "enum": [
                                   "not_confirmed",
                                   "touched_more",
-                                  "more_on_same_elements",
-                                  "rooms_outdated",
                                   "no_way_back",
                                   "not_as_asked"
                                 ]
@@ -4089,12 +4031,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "fields": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
                               }
                             },
                             "required": [
@@ -4456,8 +4392,6 @@
                                 "enum": [
                                   "not_confirmed",
                                   "touched_more",
-                                  "more_on_same_elements",
-                                  "rooms_outdated",
                                   "no_way_back",
                                   "not_as_asked"
                                 ]
@@ -4476,12 +4410,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "fields": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
                               }
                             },
                             "required": [
@@ -4866,8 +4794,6 @@
                                 "enum": [
                                   "not_confirmed",
                                   "touched_more",
-                                  "more_on_same_elements",
-                                  "rooms_outdated",
                                   "no_way_back",
                                   "not_as_asked"
                                 ]
@@ -4886,12 +4812,6 @@
                                     "type": "null"
                                   }
                                 ]
-                              },
-                              "fields": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
                               }
                             },
                             "required": [

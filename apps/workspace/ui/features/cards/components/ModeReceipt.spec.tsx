@@ -47,6 +47,8 @@ describe('what was done without asking', () => {
     ['model-running', 'running', /^Wird gemacht: 15 Außenwände/],
     ['model-rooms-follow', 'running', /^Wird gemacht: 15 Außenwände/],
     ['model-done', 'done', /^Erledigt: 15 Außenwände/],
+    ['model-adjusted-along', 'done', /^Erledigt: 15 Außenwände/],
+    ['model-rooms-old', 'done', /^Erledigt: 15 Außenwände/],
     ['model-taken-back-by-itself', 'takenBack', /^Zurückgenommen: 12 Türen/],
     ['model-taken-back-by-person', 'takenBack', /^Zurückgenommen: 15 Außenwände/],
     ['model-otherwise', 'otherwise', /^Anders herausgekommen: 12 Türen/],
@@ -100,15 +102,19 @@ describe('what was done without asking', () => {
   })
 
   it.each([
-    ['model-more-on-same-elements', 'Archicad hat an denselben Elementen auch Referenzlinie und Lage geändert.'],
-    ['model-rooms-outdated', '2 Räume behielten die alte Raumfläche.'],
-  ])('%s says what came out differently in the words of the card', async (name, said) => {
+    ['model-adjusted-along', 'cad-own-changed', 'Archicad hat dabei an denselben Elementen angepasst: Referenzlinie, Lage'],
+    ['model-rooms-old', 'cad-zones-left', '2.03 Wohnküche, 2.06 Wohnküche haben noch die alte Raumfläche.'],
+  ])('%s confirms only what was asked for, names the rest beside it, and can be taken back', async (name, where, said) => {
     draw([name])
-    expect((await line()).textContent).toContain(said)
+    const { textContent } = await line()
+    expect(textContent).toContain('Was verlangt war, ist bestätigt.')
+    expect(textContent).not.toMatch(/angekündigt|Erst fragen/)
+    expect(screen.getByTestId(where).textContent).toContain(said)
+    expect(button('Zurücknehmen')).toBeTruthy()
   })
 
   it('names what Archicad kept although it was taken back', async () => {
-    draw(['model-rooms-outdated'])
+    draw(['model-taken-back-by-person'])
     await line()
     expect(within(screen.getByTestId('cad-stays')).getByText('Referenzlinie')).toBeTruthy()
   })

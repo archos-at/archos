@@ -73,6 +73,10 @@ const DELETED: ChangeOnCard['changes'] = WALL_SCENE.changes
   .slice(0, 3)
   .map((row) => ({ ...row, action: 'delete', field: null, before: null, after: null, section: undefined }))
 
+const ADJUSTED: ChangeOnCard['changes'] = ['referenceLineLocation', 'offset'].flatMap((field) =>
+  WALL_SCENE.changes.slice(0, 14).map((row) => ({ ...row, field, before: null, after: null, section: undefined }))
+)
+
 export const MODE_SCENES: readonly ModeScene[] = [
   model('model-running', 'proposed', drawn(WALL_SCENE, 'applying', { id: 'running' }), said({ through: 'mode', running: true })),
   model(
@@ -104,21 +108,21 @@ export const MODE_SCENES: readonly ModeScene[] = [
     said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'not_confirmed', count: 2 }], takenBack: 'by_mode' })
   ),
   model(
-    'model-more-on-same-elements',
-    'failed',
-    drawn(WALL_SCENE, 'applied', { id: 'more', revertible: false, revertedBy: 'later' }),
-    said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'more_on_same_elements', fields: ['referenceLineLocation', 'offset'] }], takenBack: 'by_mode' })
+    'model-adjusted-along',
+    'applied',
+    drawn(WALL_SCENE, 'applied', { id: 'along', outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', alsoChanged: ADJUSTED } }),
+    DONE
   ),
   model(
-    'model-rooms-outdated',
-    'failed',
-    drawn(WALL_SCENE, 'applied', { id: 'outdated', revertible: false, revertedBy: 'later', stays: ['referenceLineLocation'] }),
-    said({ through: 'mode', measured: 'otherwise', differs: [{ code: 'rooms_outdated', count: 2 }], takenBack: 'by_mode' })
+    'model-rooms-old',
+    'applied',
+    drawn(WALL_SCENE, 'applied', { id: 'old', outcome: { verified: 15, unverified: 0, undoName: 'Außenwände', outdatedZones: LEFT_ZONES, zonesFollow: false } }),
+    DONE
   ),
   model(
     'model-taken-back-by-person',
     'applied',
-    drawn(WALL_SCENE, 'applied', { id: 'person', revertible: false, revertedBy: 'later' }),
+    drawn(WALL_SCENE, 'applied', { id: 'person', revertible: false, revertedBy: 'later', stays: ['referenceLineLocation'] }),
     DONE
   ),
   model(

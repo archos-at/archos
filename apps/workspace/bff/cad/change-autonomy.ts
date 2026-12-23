@@ -42,19 +42,17 @@ export function weighChange({ status, changes, rehearsed, unrehearsed, takeBack,
 
 const isUnderway = ({ status, outcome }: Pick<CadChangeView, 'status' | 'outcome'>): boolean => status === 'applying' || outcome?.zonesFollow === true
 
-export function measureChange(change: Pick<CadChangeView, 'status' | 'changes' | 'outcome' | 'takeBack'>): MeasuredResult {
-  const { status, changes, outcome, takeBack } = change
-  if (isUnderway(change) || status === 'unknown') return cannotTell
+/** What the program adjusted on the same elements, and rooms still showing their old area, are told on the card and are no miss. */
+export function measureChange({ status, changes, outcome, takeBack }: Pick<CadChangeView, 'status' | 'changes' | 'outcome' | 'takeBack'>): MeasuredResult {
+  if (status === 'applying' || status === 'unknown') return cannotTell
   if (status !== 'applied') return nothingChanged
-  const { verified, unverified = 0, missed = [], notConfirmed = [], alsoChanged = [], outdatedZones = [] } = outcome ?? {}
+  const { verified, unverified = 0, missed = [], notConfirmed = [], alsoChanged = [] } = outcome ?? {}
   if (verified === undefined) return cannotTell
-  const { unexpected, moreOfTheChangedElements: own } = sortAlsoChanged(changes, alsoChanged)
+  const { unexpected } = sortAlsoChanged(changes, alsoChanged)
   const unread = Math.max(unverified, missed.length, notConfirmed.length)
   const differs: Difference[] = []
   if (unread > 0) differs.push({ code: 'not_confirmed', count: unread })
   if (unexpected.length > 0) differs.push({ code: 'touched_more', count: elementsIn(unexpected), type: commonType(unexpected) })
-  if (own.length > 0) differs.push({ code: 'more_on_same_elements', fields: [...new Set(own.flatMap(({ field }) => field ?? []))] })
-  if (outdatedZones.length > 0) differs.push({ code: 'rooms_outdated', count: outdatedZones.length })
   if (takeBack !== 'whole') differs.push({ code: 'no_way_back' })
   return resultOf(differs)
 }

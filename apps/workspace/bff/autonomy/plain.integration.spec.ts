@@ -125,7 +125,7 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
     const id = await file('Schnitt A-A.pdf', plans)
     const { said, row } = await call('document-update', { act: 'rename', id, displayName: 'Schnitt Stiegenhaus' })
     expect(row).toMatchObject(DONE)
-    expect(said).toContain('Done and read back as announced')
+    expect(said).toContain('what was asked for is confirmed')
     expect((await documentNow(id)).display_name).toBe('Schnitt Stiegenhaus')
     await back(row.id)
     expect((await documentNow(id)).display_name).toBeNull()
