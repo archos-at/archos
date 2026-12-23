@@ -14,6 +14,7 @@ from cad_simulator.building import FIRST_DOOR
 from cad_simulator.server import FIRST_PORT
 from change_requests import change, moving, setting
 from fake_workspace import FakeWorkspace
+from own_network import keep_away_from_archicad
 from running_connector import RunningConnector
 
 ELEMENTS, ROUNDS, SELECTIONS = 20_000, 12, 20
@@ -85,6 +86,7 @@ def measure_selection(workspace: FakeWorkspace) -> None:
 
 
 def main() -> None:
+    keep_away_from_archicad()
     simulator = [sys.executable, "-m", "cad_simulator.cli", "run", "--port", str(FIRST_PORT)]
     options = ["--elements", str(ELEMENTS), "--without-schema-check"]
     with subprocess.Popen([*simulator, *options], stdout=subprocess.PIPE, text=True) as running:

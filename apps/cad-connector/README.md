@@ -61,18 +61,15 @@ export PYTHONPATH=tests PYTHON_KEYRING_BACKEND=file_keyring.FileKeyring TEST_KEY
 ## Test it
 
 ```bash
-uv run pytest                                 # not with a simulator or an Archicad open
+uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run python benchmarks/overhead.py          # 20,000 elements, about half a minute
 ```
 
 The end-to-end tests run a workspace, the connector, the official server and the
-simulator. The connector looks at every port from 19723 to 19743, so two runs at
-once disturb each other. On Linux, give each its own network:
-
-```bash
-unshare -rn sh -c 'ip link set lo up; .venv/bin/pytest tests/test_reading_end_to_end.py'
-```
+simulator. The connector works in every Archicad it finds on this computer, so a
+run moves into a network of its own on Linux, and elsewhere refuses to start while
+an Archicad or a simulator is open.
 
 ## Raise the official server's version
 

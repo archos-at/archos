@@ -6,7 +6,15 @@ import pytest
 from cad_simulator.archicad import Archicad
 from cad_simulator.server import ArchicadServer, start_server
 from fake_workspace import FakeWorkspace
+from own_network import keep_away_from_archicad
 from running_connector import RunningConnector
+
+
+def pytest_sessionstart() -> None:
+    try:
+        keep_away_from_archicad()
+    except RuntimeError as error:
+        pytest.exit(str(error), returncode=2)
 
 
 @dataclass
