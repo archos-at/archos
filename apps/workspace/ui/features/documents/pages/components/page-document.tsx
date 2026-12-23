@@ -10,6 +10,7 @@ import { formatRelativeTime } from '@/lib/format'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
 import { PageSurroundingsContext, type PageSurroundings } from '../blocks/page-context'
+import { usePageName } from '../hooks/use-page-name'
 import { usePageWriting } from '../hooks/use-page-writing'
 import { pageJustMade, pageJustMadeOpened } from '../lib/new-page-opening'
 import { PageRequestError, pageClient } from '../lib/page-client'
@@ -87,7 +88,8 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     onReturned: (rest: string) => titleHandle.current?.takeBack(rest),
     onTakenAgain: (rest: string) => titleHandle.current?.giveAgain(rest),
   }))
-  const [title, setTitle] = useState(page.title)
+  const { title, isSaved: isNamed, type: typeName, rename } = usePageName(page, () => toast.error(t('renameFailed')))
+  const shownSaving = saving === 'saved' && !isNamed ? 'unsaved' : saving
   const [icon, setIcon] = useState(page.icon)
   const [fresh] = useState(() => page.mayEdit && isUntitled(page.title) && page.markdown.trim() === '')
   const backToTitle = (): void => {
@@ -142,16 +144,6 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     })
   }
 
-  const rename = (next: string): void => {
-    pageClient.rename(page.id, `${next}.md`).then(
-      () => {
-        setTitle(next)
-        notifyDocumentsChanged()
-      },
-      () => toast.error(t('renameFailed'))
-    )
-  }
-
   const nameIfUnnamed = (proposed: string): void => {
     if (isUntitled(title) && titleField.current?.value === '') rename(proposed)
   }
@@ -160,15 +152,15 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     <PageSurroundingsContext.Provider value={surroundings}>
       <div className={cn(PAGE_GUTTER, 'text-muted-foreground mb-1 flex min-h-6 items-center justify-between gap-4 text-xs')}>
         {view.parent ? <PagesBeside page={view} parent={view.parent} openDocument={openDocument} /> : <span />}
-        <span aria-live="polite" data-testid="page-saving" data-state={saving} className={cn(saving === 'refused' && 'text-destructive', saving === 'offline' && 'text-warning')}>
-          {mayEdit || saving !== 'saved' ? t(`saving.${saving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
+        <span aria-live="polite" data-testid="page-saving" data-state={shownSaving} className={cn(saving === 'refused' && 'text-destructive', saving === 'offline' && 'text-warning')}>
+          {mayEdit || shownSaving !== 'saved' ? t(`saving.${shownSaving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
         </span>
       </div>
       <div className="group/head">
         <div className={PAGE_GUTTER}>
           <PageIconField icon={icon} editable={mayEdit} onChange={mark} />
         </div>
-        <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
+        <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onType={typeName} onRename={rename} onDone={intoText} />
       </div>
       {(held.length > 0 || standing === 'agent_edit') && (
         <div className={cn(PAGE_GUTTER, 'contents')}>

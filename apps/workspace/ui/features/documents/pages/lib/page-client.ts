@@ -58,8 +58,8 @@ export const pageClient = {
   decide: (documentId: string, keep: boolean, ifMatch: string): Promise<PageSaved> =>
     request(`${pagePath(documentId)}/decision`, sending('POST', { keep, ifMatch }), savedIn),
   duplicate: (documentId: string): Promise<PageView> => request(`${pagePath(documentId)}/duplicate`, { method: 'POST' }, viewIn),
-  rename: (documentId: string, displayName: string): Promise<void> =>
-    request(`/api/documents/${encodeURIComponent(documentId)}`, sending('PATCH', { displayName }), () => undefined),
+  rename: (documentId: string, displayName: string, { leaving = false } = {}): Promise<void> =>
+    request(`/api/documents/${encodeURIComponent(documentId)}`, sending('PATCH', { displayName }, { keepalive: leaving }), () => undefined),
 }
 
 export function changedPageIn(error: unknown): { markdown: string; contentHash: string } | null {

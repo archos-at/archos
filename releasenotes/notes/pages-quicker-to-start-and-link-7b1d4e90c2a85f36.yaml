@@ -19,6 +19,9 @@ improvements:
     You see who else is in a page while you write.
 fixes:
   - >
+    The title of a page saves itself while you type, like its text. Before, it
+    was lost when you left the page straight from the title.
+  - >
     Undo in a page also gives back a title you changed.
   - >
     Lines and tables pasted into a page keep their shape.

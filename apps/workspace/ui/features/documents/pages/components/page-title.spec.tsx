@@ -7,15 +7,17 @@ import { PageTitle, type PageTitleHandle } from './page-title'
 
 function open(title: string, handle?: RefObject<PageTitleHandle | null>) {
   const onRename = vi.fn()
+  const onType = vi.fn()
   const onDone = vi.fn(() => (document.activeElement as HTMLElement | null)?.blur())
   render(
     <I18nProvider initialLocale="de">
-      <PageTitle field={createRef<HTMLTextAreaElement>()} handle={handle} title={title} editable autoFocus onRename={onRename} onDone={onDone} />
+      <PageTitle field={createRef<HTMLTextAreaElement>()} handle={handle} title={title} editable autoFocus onType={onType} onRename={onRename} onDone={onDone} />
     </I18nProvider>
   )
   const field = screen.getByTestId<HTMLTextAreaElement>('page-title')
   return {
     field,
+    onType,
     onRename,
     onDone,
     write: (value: string, caret = value.length) => {
@@ -73,6 +75,14 @@ describe('PageTitle', () => {
     expect(document.activeElement).toBe(field)
     write('  ')
     fireEvent.blur(field)
+    expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('tells every name as it is typed, so that it can be saved before somebody leaves the field', () => {
+    const { write, onType, onRename } = open('Unbenannte Seite')
+    write('Besprechung')
+    write('Besprechung  Haustechnik ')
+    expect(onType.mock.calls).toEqual([['Besprechung'], ['Besprechung Haustechnik']])
     expect(onRename).not.toHaveBeenCalled()
   })
 

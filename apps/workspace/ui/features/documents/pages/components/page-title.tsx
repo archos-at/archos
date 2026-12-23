@@ -29,6 +29,7 @@ export function PageTitle({
   title,
   editable,
   autoFocus,
+  onType,
   onRename,
   onDone,
 }: {
@@ -37,6 +38,7 @@ export function PageTitle({
   title: string
   editable: boolean
   autoFocus: boolean
+  onType: (title: string) => void
   onRename: (title: string) => void
   onDone: (carried: string, caret?: CaretBeside) => void
 }): JSX.Element {
@@ -57,6 +59,7 @@ export function PageTitle({
     if (ahead.title) {
       writing.current = true
       show(ahead.title.slice(0, MAX_PAGE_TITLE))
+      onType(nameTyped())
     }
     if (ahead.text !== null) onDone(ahead.text, 'after')
   })
@@ -78,16 +81,18 @@ export function PageTitle({
     observer.observe(element)
     return () => observer.disconnect()
   }, [field])
+  const nameTyped = (): string => latest.current.replace(/\s+/g, ' ').trim()
   const finish = (): void => {
     writing.current = false
-    const next = latest.current.replace(/\s+/g, ' ').trim()
+    const next = nameTyped()
     if (next === '') show(typed(title))
-    else if (next !== title) onRename(next)
+    else onRename(next)
   }
   useImperativeHandle(handle, () => {
     const write = (next: string, caret: number): void => {
       writing.current = true
       flushSync(() => show(next))
+      onType(nameTyped())
       field.current?.focus()
       field.current?.setSelectionRange(caret, caret)
     }
@@ -117,6 +122,7 @@ export function PageTitle({
         onChange={(event) => {
           writing.current = true
           show(event.target.value.replace(/\n/g, ' '))
+          onType(nameTyped())
         }}
         onBlur={finish}
         onKeyDown={(event) => {
