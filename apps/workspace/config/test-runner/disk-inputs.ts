@@ -102,7 +102,9 @@ export function globMatcher(glob: string): (path: string) => boolean {
 
 export function directoriesOf(glob: string): string[] {
   const segments = glob.split('/')
-  return segments.slice(1).map((_, end) => segments.slice(0, end + 1).join('/'))
+  const deep = segments.indexOf('**')
+  const parents = segments.slice(0, deep === -1 ? -1 : deep)
+  return parents.map((_, end) => parents.slice(0, end + 1).join('/'))
 }
 
 export function uncovered(reads: Iterable<string>, globs: string[]): string[] {

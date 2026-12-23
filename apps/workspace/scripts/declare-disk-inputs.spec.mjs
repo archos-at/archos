@@ -40,4 +40,9 @@ describe('the disk-inputs check', () => {
     const reads = ['backfills', 'backfills/a', 'backfills/a/up.sql', 'backfills/a/notes.md', 'migrations']
     expect(uncovered(reads, ['backfills/*/*.sql'])).toEqual(['backfills/a/notes.md', 'migrations'])
   })
+
+  it('stops the directories a glob reaches through at its first **, which would cover any read below', () => {
+    expect(uncovered(['app', 'app/x/helpers.ts'], ['app/**/loading.tsx'])).toEqual(['app/x/helpers.ts'])
+    expect(uncovered(['ui/a.ts'], ['**/shared/cards/generated.ts'])).toEqual(['ui/a.ts'])
+  })
 })
