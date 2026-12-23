@@ -420,7 +420,7 @@ export const cad = {
   sharing: {
     sentence:
       'While the model is open, each change goes to the project as a new version, hidden layers included. Only people with access to the project can see it. You can switch that off at any time in your profile.',
-    sentenceOff: 'Nothing goes to the project. You can still ask, and only what you ask for is changed. You can switch it on later in your profile.',
+    sentenceOff: 'Nothing goes to the project. You can still ask, and only what you confirm, or allow beforehand, is changed. You can switch it on later in your profile.',
     asks:
       'New: while “{model}” is open in Archicad, each new version of it can be copied to the project by itself. All members of the project can then open it.',
     share: 'Copy to the project',
