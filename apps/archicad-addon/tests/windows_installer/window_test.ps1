@@ -78,7 +78,7 @@ Press 'Install'
 See 'Archicad is still open'
 Stop-Process $running -Force
 See 'Done' 60
-Assert (Test-Path (Join-Path $panel 'WorkspacePanel_AC30.apx')) 'it went on by itself and the add-on is there'
+Assert (Test-Path (Join-Path $panel "$product.apx")) 'it went on by itself and the add-on is there'
 Assert ([bool] (Says 'Open Archicad 30')) 'and it offers to open Archicad'
 Press 'Close'
 Start-Sleep 1
