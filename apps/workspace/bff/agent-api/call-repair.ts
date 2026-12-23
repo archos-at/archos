@@ -6,7 +6,7 @@ import { type Fault, IF_MATCH_FIELD, faultsOf } from './input-faults'
 import { type Field, type Fields, isObject } from './input-fields'
 import { type Repaired, repairOnce } from './input-repair'
 import { foldedName, nearName, wordsOf } from './near-name'
-import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, isDestructiveVariant, isMerged } from './operation'
+import { type AgentOperation, type DoorOperation, type MergedOperation, OFFICE_SHELF, annotationsOf, isDestructiveVariant, isMerged } from './operation'
 import { SHELF_WORD, isShelfValue } from './shelf-word'
 import { type CallRefusal, type ShownValue, routeCall } from './variants'
 
@@ -85,12 +85,14 @@ function nearValue(op: MergedOperation, given: string, values: readonly string[]
 }
 
 function valueFromFields(op: MergedOperation, given: Flat, values: readonly string[]): Flat | null {
+  const { [op.discriminator]: _value, ...fields } = given
+  const named = Object.keys(fields).length
   const fitting = values.filter((value) => {
     if (destroys(op, value)) return false
-    const result = judged(op, { ...given, [op.discriminator]: value })
-    return 'faults' in result && result.faults.length === 0 && Object.keys(given).length > 1
+    const result = judged(op, { ...fields, [op.discriminator]: value })
+    return 'faults' in result && result.faults.length === 0 && named >= (annotationsOf(result.route).readOnlyHint ? 1 : 2)
   })
-  return fitting.length === 1 ? { [op.discriminator]: fitting[0], ...given } : null
+  return fitting.length === 1 ? { [op.discriminator]: fitting[0], ...fields } : null
 }
 
 function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Flat | null {
@@ -109,7 +111,7 @@ function repairedValue(op: MergedOperation, given: Flat, shows: ShownValue): Fla
 }
 
 function withFittingValue(op: DoorOperation, given: Flat, shows: ShownValue): Flat {
-  if (!isMerged(op) || op.defaultValue === undefined || given[op.discriminator] !== undefined) return given
+  if (!isMerged(op) || (given[op.discriminator] ?? op.defaultValue) !== op.defaultValue) return given
   const result = judged(op, given, shows)
   if (!('faults' in result) || result.faults.length === 0) return given
   return valueFromFields(op, given, Object.keys(op.variants).filter(shows)) ?? given

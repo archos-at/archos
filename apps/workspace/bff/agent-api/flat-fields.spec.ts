@@ -2,10 +2,10 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, doorCallOf, findDoorOperation, variantOfRoute } from './catalog'
 import { flatInputSchemaOf, flatVariantSchemaOf } from './discovery-input-schema'
-import { PROJECT_ID, SLOTS, flatFieldsOf, flatNameOf, laidFlat, placeFields, slotFieldsOf } from './flat-input'
+import { fieldDescription } from './field-description'
+import { PROJECT_ID, SLOTS, type Slot, flatFieldsOf, flatNameOf, laidFlat, placeFields, slotFieldsOf } from './flat-input'
 import { faultsOf } from './input-faults'
 import { isIdField, sourceWords } from './id-sources'
 import { describedWords } from './input-words'
@@ -51,17 +51,17 @@ describe('every field has one flat name', () => {
 })
 
 describe('a project goes by one name', () => {
-  const saysProject = (text: string | undefined): boolean => /^the project(?:’s)? id\b/i.test(text ?? '')
+  const saysProject = (op: AgentOperation, slot: Slot, key: string): boolean => {
+    const schema = op[slot]
+    return schema !== undefined && /^the project(?:’s)? id\b/i.test(fieldDescription(schema, [key]) ?? '')
+  }
 
   it('no operation asks for a project’s id under another name than projectId', () => {
-    const others = routes.flatMap(([name, op]) =>
-      SLOTS.flatMap((slot) =>
-        [...(slotFieldsOf(op, slot)?.known ?? [])]
-          .filter(([key, { schemas }]) => flatNameOf(op, slot, key) !== PROJECT_ID && schemas.some((schema) => saysProject(z.globalRegistry.get(schema)?.description)))
-          .map(([key]) => `${name}: ${slot}.${key}`),
-      ),
+    const asked = routes.flatMap(([name, op]) =>
+      keysOf(op).flatMap(({ slot, key, flat }) => (saysProject(op, slot, key) ? [{ name, flat }] : [])),
     )
-    expect(others).toEqual([])
+    expect(asked.length).toBeGreaterThan(50)
+    expect(asked.filter(({ flat }) => flat !== PROJECT_ID)).toEqual([])
   })
 
   it('no description calls a project’s id anything else', () => {
