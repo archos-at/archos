@@ -45,6 +45,14 @@ describe('the copying of a model, at the model itself', () => {
     expect(pause).toHaveBeenCalledExactlyOnceWith('p1', 'm1', true)
   })
 
+  it('says at once wherever the page shows the model that it was switched off', async () => {
+    draw(true, () => Promise.resolve([{ ...shared, sharing: 'paused' }]))
+    draw(false)
+    await waitFor(() => expect(screen.getAllByText(/wer Zugang zum Projekt hat/)).toHaveLength(2))
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() => expect(screen.getAllByText(/sehen dort weiterhin alle/)).toHaveLength(2))
+  })
+
   it('shows on an open page that somebody else has switched it off', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -60,7 +68,7 @@ describe('the copying of a model, at the model itself', () => {
 
   it('explains itself without a switch to somebody who may not change it', async () => {
     draw(false)
-    expect(await screen.findByText(/für alle dort sichtbar/)).toBeInTheDocument()
+    expect(await screen.findByText(/wer Zugang zum Projekt hat/)).toBeInTheDocument()
     expect(screen.queryByRole('switch')).toBeNull()
   })
 

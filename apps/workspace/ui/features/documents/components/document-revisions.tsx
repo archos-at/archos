@@ -48,6 +48,7 @@ import {
   type VersionAct,
   type VersionRow,
 } from '@/lib/documents/revision-timeline'
+import { isIfcFilename } from '@/lib/bim/types'
 import { requestRevisionLink } from '../lib/revision-request'
 import { isModelRead } from '../lib/in-flight-wording'
 import { changeCaptionFor, copiedFrom, keepTogether } from '../lib/revision-rail-copy'
@@ -315,7 +316,7 @@ export function DocumentRevisions({
         attr: 'document-version-download',
       })
     }
-    if (row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
+    if (!isIfcFilename(file.filename) && row.predecessor && predecessorNumber !== null && openable && row.predecessor.bytesReadable !== false) {
       const predecessor = row.predecessor
       menu.push({
         type: 'item',

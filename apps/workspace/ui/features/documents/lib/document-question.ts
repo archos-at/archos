@@ -2,6 +2,7 @@ import type { ComposerSubject } from '@/features/chat/composer-types'
 import { PERSONAL_CHAT_PATH } from '@/components/shell/rail-mode'
 import { isUuid } from '@/lib/ids'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { ModelCopy } from '@/lib/documents/model-copy'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
@@ -72,6 +73,7 @@ export function fileItemFromStatus(body: {
   filename: string
   displayName?: string | null
   modelCopy?: ModelCopy | null
+  inFlight?: InFlight | null
   fileSize?: number | null
   contentType?: string | null
   contentHash?: string | null
@@ -94,6 +96,7 @@ export function fileItemFromStatus(body: {
   filename: string
   displayName: string | null
   modelCopy: ModelCopy | null
+  inFlight: InFlight | null
   fileSize: number | null
   contentType: string | null
   contentHash?: string | null
@@ -118,6 +121,7 @@ export function fileItemFromStatus(body: {
     filename: body.filename,
     displayName: body.displayName ?? null,
     modelCopy: body.modelCopy ?? null,
+    inFlight: body.inFlight ?? null,
     fileSize: body.fileSize ?? null,
     contentType: body.contentType ?? null,
     ...(body.contentHash !== undefined ? { contentHash: body.contentHash } : {}),

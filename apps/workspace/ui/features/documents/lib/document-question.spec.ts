@@ -1,12 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { documentAskQuestion, documentQuestionArrival, documentQuestionHref } from './document-question'
+import { documentAskQuestion, documentQuestionArrival, documentQuestionHref, fileItemFromStatus } from './document-question'
 
 describe('documentAskQuestion', () => {
   it('names the file so the agent can retrieve it', () => {
     expect(documentAskQuestion('Brandschutz.pdf')).toContain('Brandschutz.pdf')
     expect(documentAskQuestion('Brandschutz.pdf', 'keyPoints')).toContain('Brandschutz.pdf')
     expect(documentAskQuestion('Brandschutz.pdf', 'oib')).toContain('Brandschutz.pdf')
+  })
+})
+
+describe('fileItemFromStatus', () => {
+  it('keeps that a model can be asked about while its text is still read', () => {
+    const file = fileItemFromStatus({ id: 'doc-1', filename: 'Haus.ifc', status: 'pending', inFlight: { stage: 'model-read' } })
+    expect(file.inFlight).toEqual({ stage: 'model-read' })
   })
 })
 
