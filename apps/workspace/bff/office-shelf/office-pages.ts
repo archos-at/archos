@@ -1,14 +1,14 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
-import { entryIdsForDocuments } from '@/lib/base-knowledge/store/repository'
+import { entryIdsForDocuments } from '@/lib/base-knowledge/store/document-entries'
 import { withTenant } from '@/lib/db/tenant-context'
 import { storedContentType } from '@/lib/documents/preview-types'
 import type { ShelvedDocument } from '@/lib/documents/shelved-document'
 import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
 import { isPage } from '@/lib/pages/page-document'
 import { isPictureType } from '@/lib/pages/page-pictures'
-import { officeFolderPaths } from './repository'
+import { officeFolderPaths } from './folder-paths'
 import { isUnderStandardsRoot } from './standards-folder'
 
 export interface ArrivingFile {

@@ -35,7 +35,7 @@ vi.mock('@/lib/documents/document-edits', () => ({
     return true
   }),
 }))
-vi.mock('@/lib/base-knowledge/store/repository', () => ({
+vi.mock('@/lib/base-knowledge/store/document-entries', () => ({
   entryIdsForDocuments: vi.fn(async (_org: string, documentIds: readonly string[]) =>
     new Map(documentIds.filter((id) => norms.listed.has(id)).map((id) => [id, `entry-${id}`]))
   ),

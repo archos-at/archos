@@ -16,7 +16,7 @@ import {
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { entryIdsForDocuments } from '@/lib/base-knowledge/store/repository'
+import { entryIdsForDocuments } from '@/lib/base-knowledge/store/document-entries'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import { getDb } from '@/lib/db'
 import type { Document } from '@/lib/db/schema/documents'
