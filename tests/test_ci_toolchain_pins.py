@@ -107,6 +107,6 @@ def test_a_fresh_checkout_names_the_toolchains_ci_installs():
 
     assert pins == {
         "bun": action_default("setup-bun"),
-        "node": read(".node-version").strip(),
+        "nodejs": read(".node-version").strip(),
         "task": action_default("setup-task"),
     }, "mise and asdf read .tool-versions in every checkout: bump it with the setup action or .node-version"

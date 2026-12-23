@@ -25,9 +25,9 @@
 # lockfile stays here, in the hook.
 set -euo pipefail
 
-# Local runs keep whatever the developer set up; only a fresh git worktree,
-# which starts with nothing installed, gets `task setup` once (checkout.sh
-# first-session). The web container is the one that starts from nothing.
+# Local runs keep whatever the developer set up; a fresh git worktree, which
+# starts with nothing installed, is only told so (checkout.sh first-session).
+# The web container is the one that starts from nothing.
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
   bash "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/checkout.sh" first-session 2>&1 || true
   exit 0

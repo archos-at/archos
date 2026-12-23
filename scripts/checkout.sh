@@ -47,19 +47,10 @@ drop_link() {
 installed() { [ -d "$root/.venv" ] && [ -d "$root/apps/workspace/node_modules" ]; }
 
 first_session() {
-  local git_dir log started
+  local git_dir
   git_dir="$(git -C "$root" rev-parse --absolute-git-dir)"
   [ "$git_dir" != "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)" ] || return 0
-  ! installed || return 0
-  command -v task >/dev/null ||
-    { say "$root is a fresh worktree and no task is on PATH. Fix: install go-task (.tool-versions pins it), then task setup"; return 0; }
-  log="$git_dir/setup.log"
-  started=$SECONDS
-  if (cd "$root" && task setup) >"$log" 2>&1 && installed; then
-    say "$root was a fresh worktree: task setup made it whole in $((SECONDS - started)) s (log $log)"
-  else
-    say "$root is a fresh worktree and task setup did not finish (log $log). Fix what the log names, then task setup"
-  fi
+  installed || say "$root is a fresh worktree with nothing installed (.venv, node_modules): run task setup before tests or a commit"
 }
 
 hook_names=(pre-commit reference-transaction)
