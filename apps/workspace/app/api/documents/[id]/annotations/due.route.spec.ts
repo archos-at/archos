@@ -90,6 +90,7 @@ const run = async (path: string, init?: RequestInit) => {
 const DOC = {
   id: 'doc_1',
   organizationId: 'org_1',
+  filename: 'Plan.pdf',
   scope: 'project',
   projectId: 'proj_1',
   publishedVersionId: 'ver_2',

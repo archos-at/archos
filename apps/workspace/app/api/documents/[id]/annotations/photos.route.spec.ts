@@ -83,7 +83,7 @@ const run = async (path: string, init?: RequestInit) => {
 const TX = { transaction: 'of the message' } as unknown as DbTransaction
 const PARAPET = '2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11'
 const SITE = '7d0b9a51-3c2e-4f6a-8b1d-5e4f3a2b1c0d'
-const DOC = { id: 'doc_1', organizationId: 'org_1', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
+const DOC = { id: 'doc_1', organizationId: 'org_1', filename: 'Plan.pdf', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
   ...noRoundFacts(),

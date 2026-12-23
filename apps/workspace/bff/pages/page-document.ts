@@ -18,4 +18,3 @@ export function isPage(document: PageFacts): boolean {
   const type = mediaTypeOf(document.contentType ?? '')
   return MARKDOWN_TYPES.has(type) || ((type === '' || type === 'application/octet-stream') && MARKDOWN_NAME.test(document.filename))
 }
-

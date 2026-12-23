@@ -19,10 +19,10 @@ const LISTS = cn(
 )
 /** 24 px to click, 44 px to touch, around a box as small as the text. */
 const CHECKBOXES = cn(
-  '[&_li[data-checked]_input]:relative [&_li[data-checked]_input]:size-6 [&_li[data-checked]_input]:cursor-pointer [&_li[data-checked]_input]:appearance-none [&_li[data-checked]_input]:outline-none',
+  '[&_li[data-checked]_input]:relative [&_li[data-checked]_input]:rounded-control [&_li[data-checked]_input]:size-6 [&_li[data-checked]_input]:cursor-pointer [&_li[data-checked]_input]:appearance-none',
   "[&_li[data-checked]_input]:before:absolute [&_li[data-checked]_input]:before:inset-1 [&_li[data-checked]_input]:before:content-[''] pointer-coarse:[&_li[data-checked]_input]:before:inset-0.5",
   '[&_li[data-checked]_input]:before:rounded-inline [&_li[data-checked]_input]:before:border [&_li[data-checked]_input]:before:border-(--ds-line-strong) [&_li[data-checked]_input:hover]:before:bg-hover',
-  '[&_li[data-checked]_input:checked]:before:border-primary [&_li[data-checked]_input:checked]:before:bg-primary [&_li[data-checked]_input:focus-visible]:before:outline-ring [&_li[data-checked]_input:focus-visible]:before:outline-2 [&_li[data-checked]_input:focus-visible]:before:outline-offset-2',
+  '[&_li[data-checked]_input:checked]:before:border-primary [&_li[data-checked]_input:checked]:before:bg-primary',
   "[&_li[data-checked]_input:checked]:after:absolute [&_li[data-checked]_input:checked]:after:top-1/2 [&_li[data-checked]_input:checked]:after:left-1/2 [&_li[data-checked]_input:checked]:after:h-2 [&_li[data-checked]_input:checked]:after:w-1 [&_li[data-checked]_input:checked]:after:content-['']",
   '[&_li[data-checked]_input:checked]:after:border-primary-foreground [&_li[data-checked]_input:checked]:after:-translate-x-1/2 [&_li[data-checked]_input:checked]:after:-translate-y-[60%] [&_li[data-checked]_input:checked]:after:rotate-45 [&_li[data-checked]_input:checked]:after:border-r-[1.5px] [&_li[data-checked]_input:checked]:after:border-b-[1.5px]'
 )

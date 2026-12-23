@@ -1,3 +1,5 @@
+import { documentTitle } from '@/lib/documents/display-name'
+
 export type DocumentShelf = 'project' | 'office'
 
 export interface PickableDocument {
@@ -69,5 +71,4 @@ export async function searchNorms(q: string, signal?: AbortSignal): Promise<Pick
   if (!response.ok) throw new Error(`Failed to list norms: ${response.status}`)
   const body = (await response.json()) as { norms?: PickableNorm[] }
   return (body.norms ?? []).map((norm) => ({ id: norm.id, short: norm.short, title: norm.title }))
-}import { documentTitle } from '@/lib/documents/display-name'
-
+}

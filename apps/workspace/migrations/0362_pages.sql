@@ -1,4 +1,4 @@
--- 0361: pages people write in the workspace.
+-- 0362: pages people write in the workspace.
 --
 -- A page is an ordinary Markdown document. `pages` holds what only a page has:
 -- the page it was made in, when its working draft settles into the current

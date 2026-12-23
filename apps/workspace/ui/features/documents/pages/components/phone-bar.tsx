@@ -18,7 +18,7 @@ export function PhoneBar({ editor, isMenuOpen, onMenu }: { editor: Editor; isMen
   })
   if (!focused && !isMenuOpen) return null
   return (
-    <div className="pointer-events-none sticky bottom-3 z-20 hidden justify-center pointer-coarse:flex">
+    <div className="pointer-events-none sticky bottom-3 z-20 mb-4 hidden justify-center pointer-coarse:flex">
       <Toolbar className="pointer-events-auto" aria-label={t('handle.bar')} onMouseDown={(event) => event.preventDefault()} data-testid="page-phone-bar">
         <ToolbarButton aria-label={t('handle.add')} data-attr="page-block-add" onClick={() => at !== null && addLineBelow(editor, at)}>
           <Plus aria-hidden />
