@@ -1,6 +1,6 @@
 import { apiRoute, parseQuery } from '@/lib/api/handler'
 import { nextOffsetCursor, offsetPageOf } from '@/lib/api/offset-page'
-import { withFiledState } from '@/lib/bim/filed-state'
+import { withFiledState } from '@/lib/bim/with-filed-state'
 import { bimModelListQuerySchema, listedModels } from '@/lib/bim/model-list'
 import { listAccessibleModels } from '@/lib/bim/model-service'
 

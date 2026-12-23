@@ -1,5 +1,4 @@
 import 'server-only'
-import type { AuthorizedSession } from '@/lib/auth/types'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { cadStates } from '@/lib/db/schema/cad'
@@ -9,7 +8,6 @@ import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibili
 import { withTenant } from '@/lib/db/tenant-context'
 import { resolvePeople } from '@/lib/sharing/directory'
 import type { BimModelHeader } from './model-queries'
-import { modelListReader } from './model-service'
 import type { FiledState } from './types'
 
 const copiedOrFiledAt = sql`coalesce(${cadStates.createdAt}, ${documentVersions.publishedAt}, ${documentVersions.createdAt}, ${documents.createdAt})`.mapWith(documents.createdAt)
@@ -17,7 +15,7 @@ const ofItsState = and(eq(cadStates.versionId, documentVersions.id), eq(cadState
 const filedBy = sql<string>`coalesce(${documentVersions.createdBy}, ${documents.createdBy})`
 const cameByItself = sql<boolean>`${cadStates.id} IS NOT NULL`.mapWith(Boolean)
 
-type Read = Pick<BimModelHeader, 'documentId' | 'extractedAt' | 'newerVersion'>
+export type Read = Pick<BimModelHeader, 'documentId' | 'extractedAt' | 'newerVersion'>
 type Filed = { version: number | null; at: Date; by: string; copied: boolean }
 
 /** Of the versions of a file the one a model was read from, while a newer one is not read yet. */
@@ -73,14 +71,4 @@ export async function filedStates(organizationId: string, reader: DocumentReader
       { version: version ?? 1, at: at.toISOString(), by: people.get(by)?.name ?? null, copied },
     ])
   )
-}
-
-/** Adds to models the state each one is of. */
-export async function withFiledState<Model extends Read>(
-  session: AuthorizedSession,
-  projectId: string,
-  models: readonly Model[]
-): Promise<(Model & { filed: FiledState | null })[]> {
-  const states = await filedStates(session.organizationId, await modelListReader(session, projectId), models)
-  return models.map((model) => ({ ...model, filed: states.get(model.documentId) ?? null }))
 }
