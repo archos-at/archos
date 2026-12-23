@@ -15,7 +15,7 @@ import type {
   QuarantineDecisions,
 } from './decisions-wire'
 import { mayReviewQuarantine } from './quarantine-reviewers'
-import { NO_DIGEST_DETAILS, releaseQuarantinedDocument, settleReleaseRequests } from './review'
+import { NO_DIGEST_DETAILS, releaseQuarantinedDocument, settleFinishedReviewers, settleQuarantineNotices } from './review'
 
 export async function decideQuarantinedDocuments(
   session: AuthorizedSession,
@@ -49,7 +49,7 @@ async function remove(
   if (!isHeldAtRest(doc)) return 'changed'
   if (doc.scope === 'session') await deleteSessionDocument(session, id, request)
   else await deleteDocument(session, id, request)
-  await settleReleaseRequests(session.organizationId, id)
+  await settleQuarantineNotices(session.organizationId, id)
   return 'deleted'
 }
 
@@ -59,6 +59,7 @@ async function recheck(session: AuthorizedSession, id: string): Promise<Quaranti
   if (!isHeldAtRest(doc) || !doc.contentHash) return 'changed'
   if (!(await markForRescreening(doc.id, session.organizationId, doc.contentHash))) return 'changed'
   publishShelfChanged(session.organizationId, documentShelf(doc))
+  await settleFinishedReviewers(session.organizationId)
   await declareDocuments(session.organizationId, [doc.id], { readAgain: true })
   return 'rechecking'
 }

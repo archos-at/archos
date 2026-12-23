@@ -65,16 +65,18 @@ export interface UseInboxListResult {
   loadMoreFailed: boolean
   loadMore: () => void
   markRead: (itemIds: string[]) => Promise<void>
-  markNewsRead: () => Promise<void>
   markUnread: (itemIds: string[]) => Promise<void>
-  archiveAll: () => Promise<string | null>
+  /** Puts exactly these away in one write; the moment it answers undoes it. */
+  archiveMany: (itemIds: readonly string[]) => Promise<string | null>
+  snooze: (itemId: string, until: string) => Promise<boolean>
+  unsnooze: (itemId: string) => Promise<boolean>
   unarchiveAll: (archivedAt: string) => Promise<boolean>
   archive: (itemId: string) => Promise<void>
   unarchive: (itemId: string) => Promise<boolean>
 }
 
 const NO_ITEMS: InboxItemView[] = []
-const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, news: 0, unread: 0 }
+const NO_COUNTS: InboxListResponse['counts'] = { requests: 0, news: 0, unread: 0, later: 0 }
 
 export function useInboxList(
   enabled: boolean,
@@ -230,14 +232,6 @@ export function useInboxList(
     [optimistic, client],
   )
 
-  const markNewsRead = useCallback(async () => {
-    const shown = itemsRef.current
-    const upTo = shown.map((item) => item.updatedAt).sort().at(-1)
-    if (!upTo) return
-    const itemIds = shown.filter((item) => !item.read).map((item) => item.id)
-    await optimistic((item) => ({ ...item, read: true, state: item.state === 'unread' ? 'read' : item.state }), itemIds, () => client.markNewsRead(upTo), { itemIds })
-  }, [optimistic, client])
-
   const markUnread = useCallback(
     async (itemIds: string[]) => {
       if (itemIds.length === 0) return
@@ -250,18 +244,32 @@ export function useInboxList(
     [optimistic, client],
   )
 
-  const archiveAll = useCallback(async (): Promise<string | null> => {
-    let archivedAt: string | null = null
-    const ok = await optimistic(
-      () => null,
-      'all',
-      async () => {
-        archivedAt = (await client.archiveAll()).archivedAt
-      },
-      { all: true },
-    )
-    return ok ? archivedAt : null
-  }, [optimistic, client])
+  const archiveMany = useCallback(
+    async (itemIds: readonly string[]): Promise<string | null> => {
+      let archivedAt: string | null = null
+      const ok = await optimistic(
+        () => null,
+        itemIds,
+        async () => {
+          archivedAt = (await client.archiveMany(itemIds)).archivedAt
+        },
+        { itemIds: [...itemIds] },
+      )
+      return ok ? archivedAt : null
+    },
+    [optimistic, client],
+  )
+
+  const snooze = useCallback(
+    async (itemId: string, until: string): Promise<boolean> =>
+      optimistic((item) => (loadedFilterRef.current === 'later' ? { ...item, snoozedUntil: until } : null), [itemId], () => client.snooze(itemId, until), { itemIds: [itemId] }),
+    [optimistic, client],
+  )
+
+  const unsnooze = useCallback(
+    async (itemId: string): Promise<boolean> => optimistic(() => null, [itemId], () => client.unsnooze(itemId)),
+    [optimistic, client],
+  )
 
   const unarchiveAll = useCallback(
     async (archivedAt: string): Promise<boolean> => mutate(() => client.unarchiveAll(archivedAt)),
@@ -297,9 +305,10 @@ export function useInboxList(
     loadMoreFailed,
     loadMore: () => void loadMore(),
     markRead,
-    markNewsRead,
     markUnread,
-    archiveAll,
+    archiveMany,
+    snooze,
+    unsnooze,
     unarchiveAll,
     archive,
     unarchive,

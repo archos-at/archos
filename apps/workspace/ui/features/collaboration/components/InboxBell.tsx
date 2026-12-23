@@ -12,36 +12,37 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { cn } from '@/lib/utils'
 import { useInboxBadge, useInboxList } from '../hooks/use-inbox'
 import { isOverdue } from '../lib/inbox-due'
-import { earliestDueFirst } from '../lib/inbox-entry-order'
+import { askersOf } from '../lib/inbox-askers'
+import { headlineOf } from '../lib/inbox-headline'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { InboxBadge } from './InboxBadge'
 import { InboxEntry } from './InboxEntry'
 import { InboxNewsDot } from './InboxNewsDot'
 
 export const INBOX_HREF = '/app/inbox'
-const INBOX_NEWS_HREF = `${INBOX_HREF}?tab=news`
+const INBOX_NEWS_HREF = `${INBOX_HREF}#inbox-changed`
 export const INBOX_GLANCE_LIMIT = 4
 
 function Glance({ onLeave }: { onLeave: (href: string) => void }): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const list = useInboxList(true, 'requests')
-  const waiting = earliestDueFirst(list.items)
-  const late = waiting.filter((item) => isOverdue(item)).length
+  const askers = askersOf(list.items, [])
+  const waiting = askers.flatMap((asker) => asker.matters)
+  const late = waiting.filter((matter) => matter.requests.some((item) => isOverdue(item))).length
   const open = (item: InboxItemView): void => onLeave(`${INBOX_HREF}?item=${encodeURIComponent(item.id)}`)
   return (
     <div className="flex flex-col" data-testid="inbox-glance">
       <p className="border-base flex items-baseline gap-2 border-b px-4 py-3">
-        <span className="text-foreground text-base font-semibold">{t('inbox.queue.waiting')}</span>
-        <span className="text-muted-foreground text-sm tabular-nums" data-testid="inbox-glance-count">{list.counts.requests}</span>
-        {late > 0 && <span className="text-warning text-sm font-medium">{t('inbox.bell.late', { count: late })}</span>}
+        <span className="text-foreground text-base font-semibold" data-testid="inbox-glance-head">{list.loading ? t('inbox.title') : headlineOf(askers, t)}</span>
+        {late > 0 && <span className="text-error text-sm font-medium">{t('inbox.bell.late', { count: late })}</span>}
       </p>
       {waiting.length === 0 && !list.loading ? (
-        <p className="text-muted-foreground px-4 py-4 text-sm">{t('inbox.empty.needsMeDescription')}</p>
+        <p className="text-muted-foreground px-4 py-4 text-sm">{t('inbox.askers.nobody')}</p>
       ) : (
         <ul className="divide-base flex flex-col divide-y">
-          {waiting.slice(0, INBOX_GLANCE_LIMIT).map((item) => (
-            <li key={item.id}>
-              <InboxEntry item={item} onPick={open} />
+          {waiting.slice(0, INBOX_GLANCE_LIMIT).map(({ key, requests: [item, ...rest] }) => (
+            <li key={key}>
+              <InboxEntry item={item} more={rest.length} onPick={open} />
             </li>
           ))}
         </ul>

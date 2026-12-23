@@ -112,3 +112,8 @@ describe('the agent’s Rückfrage, by where it is answered', () => {
     )
   })
 })
+
+it('never puts a hidden name into a sentence', () => {
+  const hidden = quarantined({ type: 'document.assigned_to_you', resourceType: 'conversation', href: null, subject: null, variant: null })
+  expect(inboxItemCopy(hidden, t, dictionary)).toEqual({ title: collaborationCopy.messages.de.inbox.inert, body: null })
+})

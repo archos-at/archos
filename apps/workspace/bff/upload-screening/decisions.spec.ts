@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./review', () => ({
   NO_DIGEST_DETAILS: { reason: 'no_digest' },
   releaseQuarantinedDocument: vi.fn(),
-  settleReleaseRequests: vi.fn(),
+  settleFinishedReviewers: vi.fn(),
+  settleQuarantineNotices: vi.fn(),
 }))
 vi.mock('./quarantine-reviewers', () => ({ mayReviewQuarantine: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ findDocumentForSession: vi.fn() }))
@@ -25,7 +26,7 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { decideQuarantinedDocuments } from './decisions'
 import { quarantineDecisionsSchema, QUARANTINE_DECISION_LIMIT } from './decisions-wire'
 import { mayReviewQuarantine } from './quarantine-reviewers'
-import { NO_DIGEST_DETAILS, releaseQuarantinedDocument, settleReleaseRequests } from './review'
+import { NO_DIGEST_DETAILS, releaseQuarantinedDocument, settleFinishedReviewers, settleQuarantineNotices } from './review'
 
 const reviewer: AuthorizedSession = {
   userId: 'user-admin',
@@ -98,7 +99,7 @@ describe('decideQuarantinedDocuments', () => {
     ])
     expect(deleteDocument).toHaveBeenCalledWith(reviewer, 'p', request)
     expect(deleteSessionDocument).toHaveBeenCalledWith(reviewer, 's', request)
-    expect(settleReleaseRequests).toHaveBeenCalledWith('org-1', 'p')
+    expect(settleQuarantineNotices).toHaveBeenCalledWith('org-1', 'p')
   })
 
   it('deletes nothing that is no longer held, nor what the session does not review', async () => {
@@ -142,7 +143,8 @@ describe('recheck', () => {
     expect(markForRescreening).toHaveBeenCalledWith('q', 'org-1', 'sha256:abc')
     expect(declareDocuments).toHaveBeenCalledWith('org-1', ['q'], { readAgain: true })
     expect(releaseQuarantinedDocument).not.toHaveBeenCalled()
-    expect(settleReleaseRequests).not.toHaveBeenCalled()
+    expect(settleQuarantineNotices).not.toHaveBeenCalled()
+    expect(settleFinishedReviewers).toHaveBeenCalledExactlyOnceWith('org-1')
   })
 
   it('dispatches nothing when the row moved on, nor for a document the session does not review', async () => {

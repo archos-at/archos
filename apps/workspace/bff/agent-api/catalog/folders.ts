@@ -313,6 +313,18 @@ export const foldersOperations = [
     load: () => import('@/app/api/projects/[id]/uploads/route'),
   },
   {
+    name: 'upload-arriving-get',
+    domain: 'documents',
+    summary: 'Read which of the person’s uploads are still being read',
+    description:
+      'The person’s own uploads of the last two days that are not finished: `arriving`, each with how many files are `expected`, ' +
+      '`read`, `failed` and `held`, and whether files are still being sent. A finished one is an `upload.completed` item in the inbox.',
+    method: 'GET',
+    path: '/api/upload-batches',
+    spansProjects: 'always',
+    load: () => import('@/app/api/upload-batches/route'),
+  },
+  {
     name: 'upload-batch-open',
     domain: 'documents',
     summary: 'Open an upload batch',

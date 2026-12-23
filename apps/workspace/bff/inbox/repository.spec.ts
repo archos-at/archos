@@ -22,6 +22,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => proxyDb }))
 import {
   EVERY_INBOX_TYPE,
   archiveInboxItemsOfType,
+  countInboxBadge,
   countInboxFilters,
   listInboxItems,
   markAnchorItemsRead,
@@ -47,7 +48,7 @@ function onlyQuery(): CapturedQuery {
 }
 
 function conflictSet(sql: string): string {
-  const match = /do update set (.+?) returning /.exec(sql)
+  const match = /do update set ([\s\S]+?) returning /.exec(sql)
   expect(match, sql).not.toBeNull()
   return match![1]
 }
@@ -362,10 +363,7 @@ describe('listInboxItems — the filters and the page after a cursor', () => {
   it('„requests“ is an open request: actionable, unresolved, not redacted, not archived', async () => {
     await listInboxItems('org_1', 'user_me', { filter: 'requests', types: EVERY_INBOX_TYPE })
     const clause = where(onlyQuery().sql)
-    expect(clause).toContain('"archived_at" is null')
-    expect(clause).toContain('"inert_at" is null')
-    expect(clause).toContain('"actionable"')
-    expect(clause).toContain('"resolved_at" is null')
+    expect(clause).toContain("end) = 'todo')")
     expect(clause).not.toContain('"read_at"')
   })
 
@@ -373,8 +371,8 @@ describe('listInboxItems — the filters and the page after a cursor', () => {
     await listInboxItems('org_1', 'user_me', { filter: 'unread', types: EVERY_INBOX_TYPE })
     const clause = where(onlyQuery().sql)
     expect(clause).toContain('"read_at" is null')
-    expect(clause).toContain('"inert_at" is null')
-    expect(clause).not.toContain('"actionable"')
+    expect(clause).toContain("end) = 'news')")
+    expect(clause).toContain("end) = 'todo')")
   })
 
   it('„archived“ is only what was put away', async () => {
@@ -400,12 +398,21 @@ describe('listInboxItems — the filters and the page after a cursor', () => {
 })
 
 describe('countInboxFilters', () => {
-  it('counts what waits, the news and the unread in one statement over every row not put away', async () => {
+  it('counts what waits, the news, the unread and what was put off in one statement over every row not put away', async () => {
     await countInboxFilters('org_1', 'user_me', EVERY_INBOX_TYPE)
     const { sql } = onlyQuery()
-    expect(sql).toContain('count(*) filter (where')
-    expect(sql.match(/count\(\*\) filter/g)).toHaveLength(3)
+    expect(sql.match(/count\(distinct coalesce\("inbox_items"\."matter_key", "inbox_items"\."group_key"\)\) filter/g)).toHaveLength(4)
     expect(sql).toContain('"archived_at" is null')
+  })
+})
+
+describe('countInboxBadge', () => {
+  it('counts who waits, not how much they ask, with what nobody asked for as one', async () => {
+    await countInboxBadge('org_1', 'user_me', EVERY_INBOX_TYPE)
+    const { sql, params } = onlyQuery()
+    expect(sql).toContain('count(distinct coalesce("inbox_items"."asked_by", \'\')) filter')
+    for (const column of ['organization_id', 'recipient_user_id']) expect(sql).toContain(`"inbox_items"."${column}" = $`)
+    expect(params).toEqual(expect.arrayContaining(['org_1', 'user_me']))
   })
 })
 

@@ -16,11 +16,13 @@ import { internalRead, isHeldAtRest } from '@/lib/documents/document-reader'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
+import { emitInboxItems, openRecipientsOf, resolveInboxItemsAnchoredOn, resolveInboxItemsFor } from '@/lib/inbox/service'
 import { quarantineReviewersOf } from '@/lib/upload-batches/settle'
 import { declareDocuments } from '../files/declaration'
 import { quarantineNoticePayload, quarantineVerdictOf, type QuarantineVerdict } from './quarantine'
+import { isQuarantineReviewer } from '@/lib/documents/quarantine-reviewers'
 import { mayReviewQuarantine } from './quarantine-reviewers'
 
 export { mayReviewQuarantine }
@@ -58,7 +60,7 @@ export async function releaseQuarantinedDocument(
   })
   if (!took) throw new ConflictError('The document changed while it was being released; open it again')
   publishShelfChanged(session.organizationId, documentShelf(doc))
-  await settleReleaseRequests(session.organizationId, doc.id)
+  await settleQuarantineNotices(session.organizationId, doc.id)
 
   const reasons = quarantineVerdictOf(doc)?.reasons ?? []
   await recordAuditEvent({
@@ -84,8 +86,29 @@ export async function releaseQuarantinedDocument(
   return { id: doc.id, status: after?.status ?? 'uploaded' }
 }
 
-export async function settleReleaseRequests(organizationId: string, documentId: string): Promise<void> {
+/** One document is decided: who was asked about it is done, and so is each reviewer with nothing held left to decide. */
+export async function settleQuarantineNotices(organizationId: string, documentId: string): Promise<void> {
   await resolveInboxItemsAnchoredOn({ organizationId, types: ['document.release_requested'], anchorId: documentId })
+  await settleFinishedReviewers(organizationId)
+}
+
+/** A document sent back to screening is off the reviewers' list, while its uploader's request for a release still stands. */
+export async function settleFinishedReviewers(organizationId: string): Promise<void> {
+  await bestEffortInbox('document.quarantined after a decision', organizationId, () => settleReviewersWithNothingHeld(organizationId))
+}
+
+async function settleReviewersWithNothingHeld(organizationId: string): Promise<void> {
+  const groupKey = inboxGroupKey('document.quarantined', 'organization', organizationId)
+  const told = await openRecipientsOf(organizationId, groupKey)
+  if (told.length === 0) return
+  const held = await listQuarantinedDocuments(organizationId, null)
+  if (held.length === QUARANTINE_LIST_LIMIT) return
+  const finished: string[] = []
+  for (const userId of told) {
+    const theirs = await Promise.all(held.map((document) => isQuarantineReviewer(organizationId, document, userId)))
+    if (!theirs.includes(true)) finished.push(userId)
+  }
+  await resolveInboxItemsFor(finished.map((recipientUserId) => ({ organizationId, recipientUserId, groupKey })))
 }
 
 export interface ReleaseRequestResult {

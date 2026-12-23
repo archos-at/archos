@@ -12,6 +12,7 @@ export {
   reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   resolveInboxItemsFor,
+  resolveInboxItemsOfMatter,
   resolveInboxItemsOfType,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -33,6 +34,7 @@ export {
   markResourceItemsReadFor,
   markRevisionReadFor,
   markUnread,
+  unsnoozeItem,
   unarchiveAll,
   unarchiveItem,
 } from './inbox-mutations'

@@ -119,6 +119,15 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
     expect(Number(Array.from(seen)[0]?.n)).toBe(0)
   })
 
+  it('lists an unfinished upload to the one who started it alone, and only a recent one', async () => {
+    const yesterday = new Date(Date.now() - 86_400_000)
+    const listed = async (organizationId: string, userId: string, since = yesterday) => (await repo.listOwnOpenBatches(organizationId, userId, since, 10)).map((row) => row.id)
+    expect(await listed(ORG, USER)).toContain(BATCH)
+    expect(await listed(ORG, 'user_colleague')).toEqual([])
+    expect(await listed(OTHER_ORG, USER)).toEqual([])
+    expect(await listed(ORG, USER, new Date(Date.now() + 60_000))).toEqual([])
+  })
+
   it('does not complete while unsealed, nor while a document is in flight, and completes once', async () => {
     const reading = await insertDocument('a.pdf', 'pending')
     await insertDocument('b.pdf', 'completed')

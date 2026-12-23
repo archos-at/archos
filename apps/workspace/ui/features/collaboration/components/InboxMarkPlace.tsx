@@ -8,9 +8,8 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { MarkBody, MarkPlace } from '@/features/documents'
-import { cn } from '@/lib/utils'
 
-const PLACE_MAX_HEIGHT = 280
+const PLACE_MAX_HEIGHT = 440
 
 export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationView; documentName: string; href: string }): JSX.Element {
   const t = useTranslations(collaborationCopy)
@@ -25,16 +24,13 @@ export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationV
   return (
     <Link
       href={href}
-      className={cn(
-        'group/place border-base bg-card block overflow-hidden rounded-surface border',
-        'hover:bg-sheet-hover focus-visible:ring-2 focus-visible:ring-ring/50'
-      )}
+      className="group/place border-base bg-card block overflow-hidden border-b focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
       aria-label={t('inbox.page.openPlace', { sheet, number: mark.number })}
       data-testid="inbox-mark-place"
     >
-      <MarkPlace mark={mark} documentName={documentName} label={sheet} maxHeight={PLACE_MAX_HEIGHT} className="bg-sheet" />
-      <span className="text-muted-foreground flex items-center justify-between gap-3 border-t border-base px-3 py-2 text-xs">
-        <span className="min-w-0 truncate">{[documentName, sheet].filter(Boolean).join(' · ')}</span>
+      <MarkPlace mark={mark} documentName={documentName} label={sheet} maxHeight={PLACE_MAX_HEIGHT} className="bg-sheet *:rounded-none *:border-0 *:shadow-none *:ring-0" />
+      <span className="text-muted-foreground flex items-center justify-between gap-3 border-t border-base px-5 py-2.5 text-sm md:px-10">
+        <span className="min-w-0 truncate">{[documentName, sheet].filter(Boolean).join(', ')}</span>
         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 group-hover/place:text-foreground" />
       </span>
     </Link>
@@ -53,7 +49,7 @@ export function InboxMarkThread({ mark, viewerId }: { mark: AnnotationView; view
             <span className="text-foreground font-medium">
               {reply.authorKind === 'person' ? (reply.createdByName ?? t('inbox.unknownActor')) : t('mentions.picker.agentName')}
             </span>
-            {' · '}
+            {', '}
             <time dateTime={reply.createdAt} title={formatAbsoluteTime(reply.createdAt, locale)}>
               {formatRelativeTime(reply.createdAt, locale)}
             </time>
