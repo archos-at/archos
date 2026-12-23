@@ -68,16 +68,6 @@ async function statusOf(path) {
   return targetStatus.get(path)
 }
 
-const pageAnchors = new Map()
-
-async function anchorsOf(path) {
-  if (!pageAnchors.has(path)) {
-    const html = await (await fetch(`${base}${path}`)).text()
-    pageAnchors.set(path, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1])))
-  }
-  return pageAnchors.get(path)
-}
-
 async function expect(path, fate) {
   checked += 1
   const response = await fetch(`${base}${path}`, { redirect: 'manual' })
@@ -90,18 +80,39 @@ async function expect(path, fate) {
     return
   }
   const location = response.headers.get('location')
-  const address = location && new URL(location, base)
-  const target = address && address.pathname + address.hash
+  const target = location && new URL(location, base).pathname
   if (response.status !== 301) return problems.push(`${path}: ${response.status}, expected 301 to ${fate}`)
   if (target !== fate) return problems.push(`${path}: 301 to ${target}, expected ${fate}`)
-  const status = await statusOf(address.pathname)
-  if (status === 200) {
-    if (address.hash && !(await anchorsOf(address.pathname)).has(address.hash.slice(1))) problems.push(`${path}: ${target} names a part the page does not have`)
-    return
-  }
+  const status = await statusOf(target)
+  if (status === 200) return
   if (status === 404 && PENDING_TARGETS.has(target)) return pending.add(target)
   problems.push(`${path}: target ${target} answers ${status}, expected 200 (one hop)`)
 }
+
+async function sitemapPaths() {
+  const read = async (path) => {
+    const response = await fetch(`${base}${path}`)
+    if (!response.ok) throw new Error(`${path}: ${response.status}`)
+    return [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname)
+  }
+  const named = (await (await fetch(`${base}/robots.txt`)).text()).matchAll(/^Sitemap: (\S+)$/gm)
+  const paths = []
+  for (const [, address] of named) {
+    for (const path of await read(new URL(address).pathname)) paths.push(...(path.endsWith('.xml') ? await read(path) : [path]))
+  }
+  return paths
+}
+
+async function expectListable(path) {
+  const response = await fetch(`${base}${path}`, { redirect: 'manual' })
+  if (response.status !== 200) return problems.push(`${path}: in the sitemap and answers ${response.status}`)
+  const html = await response.text()
+  if (/<meta name="robots" content="[^"]*noindex/.test(html)) return problems.push(`${path}: in the sitemap and noindex`)
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1]
+  if (!canonical || new URL(canonical).pathname !== path) problems.push(`${path}: in the sitemap, canonical address ${canonical}`)
+}
+
+let listed = 0
 
 try {
   await waitFor(`${base}/healthz`)
@@ -115,14 +126,19 @@ try {
     if (JSON.stringify(expected) !== JSON.stringify(want)) problems.push(`fateOf(${path}) is ${JSON.stringify(expected)}, expected ${JSON.stringify(want)}`)
     await expect(path, fate)
   }
+  for (const path of await sitemapPaths()) {
+    listed += 1
+    await expectListable(path)
+  }
+  if (listed === 0) problems.push('the sitemaps name no page')
 } finally {
   server.kill()
 }
 
 for (const target of pending) console.warn(`pending: ${target} answers 404 until the work that adds it is merged`)
 if (problems.length > 0) {
-  console.error(`route fates: ${problems.length} problem(s) of ${checked} requests`)
+  console.error(`route fates: ${problems.length} problem(s) of ${checked + listed} requests`)
   for (const p of problems) console.error(`  ${p}`)
   process.exit(1)
 }
-console.log(`route fates hold: ${checked} old addresses answer 301 in one hop to a page, or 410`)
+console.log(`route fates hold: ${checked} old addresses answer 301 in one hop to a page, or 410; all ${listed} addresses in the sitemaps may be listed`)
