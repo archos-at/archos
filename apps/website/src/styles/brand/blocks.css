@@ -141,7 +141,7 @@
 .ui-compare-range::-webkit-slider-thumb { width: 44px; height: 100vh; -webkit-appearance: none; appearance: none; }
 .ui-compare-range::-moz-range-thumb { width: 44px; height: 100vh; border: 0; }
 .ui-compare[data-ready] .ui-compare-handle { display: block; position: absolute; inset-block: 0; left: var(--at); z-index: 1; width: 0; border-left: var(--stroke-strong) solid var(--ink); transform: translateX(-50%); pointer-events: none; }
-.ui-compare-knob { position: absolute; top: 50%; left: calc(var(--stroke-strong) / -2); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; border: var(--stroke-strong) solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); transform: translate(-50%, -50%); transition: background-color var(--duration-quick) ease-out, color var(--duration-quick) ease-out; }
+.ui-compare-knob { position: absolute; top: 50%; left: calc(var(--stroke-strong) / -2); display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; border: var(--stroke-strong) solid var(--ink); border-radius: 50%; background: var(--surface); color: var(--ink); transform: translate(calc(-1 * var(--at)), -50%); transition: background-color var(--duration-quick) ease-out, color var(--duration-quick) ease-out; }
 .ui-compare-knob svg { display: block; width: 22px; height: 12px; }
 .ui-compare-range:active + .ui-compare-handle .ui-compare-knob { background: var(--ink); color: var(--on-ink); }
 .ui-compare-range:focus-visible + .ui-compare-handle .ui-compare-knob { box-shadow: var(--focus-ring); }
