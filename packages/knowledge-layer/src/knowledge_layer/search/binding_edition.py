@@ -18,14 +18,21 @@ def _binding_uses() -> tuple:
     return tuple(use for use in _context_uses() if use.role == "binding")
 
 
+def _site_uses() -> list:
+    uses = _context_uses()
+    unsettled = {use.edition_id for use in uses if use.scope_unsettled}
+    return [
+        use
+        for use in uses
+        if use.role in SITE_ROLES
+        and use.edition_id
+        and use.edition_id not in unsettled
+        and (use.related_edition_id is None or use.related_edition_id not in unsettled)
+    ]
+
+
 def site_editions() -> list[str]:
-    return sorted(
-        {
-            use.edition_id
-            for use in _context_uses()
-            if use.role in SITE_ROLES and use.edition_id and not use.scope_unsettled
-        }
-    )
+    return sorted({use.edition_id for use in _site_uses()})
 
 
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
@@ -47,4 +54,22 @@ def binding_editions_first(chunks: list) -> list:
     if not editions:
         return list(chunks)
     first = [chunk for chunk in chunks if _edition(chunk) in editions]
-    return first + [chunk for chunk in chunks if _edition(chunk) not in editions]
+    return _rule_before_commentary(first) + [chunk for chunk in chunks if _edition(chunk) not in editions]
+
+
+def _clause(chunk) -> str | None:
+    return (getattr(chunk, "metadata", None) or {}).get(CLAUSE_FIELD)
+
+
+def _rule_before_commentary(chunks: list) -> list:
+    explained = {use.edition_id: use.related_edition_id for use in _site_uses() if use.role == "interpretation"}
+    rules: dict[tuple[str, str], object] = {}
+    for chunk in chunks:
+        if _edition(chunk) not in explained and _clause(chunk):
+            rules.setdefault((_edition(chunk), _clause(chunk)), chunk)
+    ordered: dict[int, object] = {}
+    for chunk in chunks:
+        rule = rules.get((explained.get(_edition(chunk)), _clause(chunk)), chunk)
+        ordered.setdefault(id(rule), rule)
+        ordered.setdefault(id(chunk), chunk)
+    return list(ordered.values())
