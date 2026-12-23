@@ -120,7 +120,8 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
             </ul>
           </section>
         )}
-        {(data !== null || offersHost) && (
+        {devices.length > 0 && <OnThisComputer systems={new Set(devices.map((device) => device.platform))} />}
+        {(offersHost || (data !== null && !(host.inside && devices.length > 0))) && (
         <section className="flex flex-col gap-3">
           {offersHost ? (
             <HostPairing />
@@ -141,6 +142,29 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
       </CardContent>
       <EndConnectionDialog leaving={leaving} onClose={() => setLeaving(null)} onEnd={disconnect} />
     </Card>
+  )
+}
+
+/** What a person asks once it runs: what happens to the model, what was installed, and how it goes away again. */
+function OnThisComputer({ systems }: { systems: ReadonlySet<string | null> }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const facts = [
+    { key: 'model', text: t('connect.about.model.text') },
+    { key: 'installed', text: t('connect.about.installed.text') },
+    { key: 'removal', text: [systems.has('windows') && t('connect.about.removal.windows'), systems.has('macos') && t('connect.about.removal.macos'), t('connect.about.removal.text')].filter(Boolean).join(' ') },
+  ] as const
+  return (
+    <section className="flex flex-col gap-2" data-testid="cad-about">
+      <SectionLabel as="h3">{t('connect.about.title')}</SectionLabel>
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+        {facts.map(({ key, text }) => (
+          <div key={key} className="grid gap-0.5 sm:col-span-2 sm:grid-cols-subgrid">
+            <dt className="font-medium">{t(`connect.about.${key}.label`)}</dt>
+            <dd className="text-muted-foreground text-pretty">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 

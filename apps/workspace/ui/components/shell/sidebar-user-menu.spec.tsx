@@ -28,6 +28,14 @@ describe('SidebarUserMenu', () => {
     expect(screen.queryByRole('menuitem', { name: /in Archicad$/ })?.getAttribute('href') ?? null).toBe(available ? '/app/cad' : null)
   })
 
+  test('leads to what a person can look up there when the CAD program itself shows the page', async () => {
+    vi.stubGlobal('CadHost', {})
+    render(<CadWayIn open><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadWayIn>)
+    await userEvent.click(screen.getByRole('button'))
+    expect(await screen.findByRole('menuitem', { name: /in Archicad$/ })).toHaveAttribute('href', '/app/profile#cad-connection')
+    vi.unstubAllGlobals()
+  })
+
   test('offers the switch to someone in several organizations', async () => {
     await openMenu([
       { id: 'org_1', name: 'Test Office', current: true },

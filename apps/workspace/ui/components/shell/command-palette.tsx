@@ -47,10 +47,10 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
-import { useCadWayIn } from './cad-way-in'
+import { cadPagePath, useCadWayIn } from './cad-way-in'
 import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
-import { CAD_PAGE_PATH, NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
+import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
 
 export function projectIdFromPathname(pathname: string): string | null {
@@ -196,7 +196,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
-    ...(cadWayIn ? [{ key: 'cad', label: tCad('setup.title'), icon: Laptop, run: () => router.push(CAD_PAGE_PATH) }] : []),
+    ...(cadWayIn ? [{ key: 'cad', label: tCad('setup.title'), icon: Laptop, run: () => router.push(cadPagePath()) }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
     ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),

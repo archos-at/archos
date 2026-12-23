@@ -26,6 +26,7 @@ namespace PanelSetup
             Tapir.Remove();
             progress.Report(0.6);
             foreach (Archicad archicad in archicads) Disk.DeleteFolder(archicad.Workshop);
+            DemoShortcut.DeleteAll();
             RemoveProgram();
             UninstallEntry.Delete();
             progress.Report(1);

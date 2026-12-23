@@ -118,6 +118,7 @@ namespace PanelSetup
             else if (here.Installed == null) Offer(Screen.Ready(texts, archicads, here.OldTapir), Work);
             else if (age > 0) Offer(Screen.Newer(texts, archicads[0].Version), OpenArchicad);
             else if (age < 0 || !here.Complete || here.OldTapir) Offer(Screen.Update(texts, archicads, here.OldTapir), Work);
+            else if (Facts.OnlyInDemoMode) Offer(Screen.InstalledDemo(texts, archicads[0].Version), OpenArchicad);
             else Offer(Screen.Repair(texts), Work);
         }
 

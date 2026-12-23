@@ -55,6 +55,7 @@ namespace PanelSetup
             yield return Moment("31-update", Screen.Update(texts, one, false));
             yield return Moment("32-repair", Screen.Repair(texts));
             yield return Moment("33-newer-installed", Screen.Newer(texts, 30));
+            yield return Moment("34-installed-demo", Screen.InstalledDemo(texts, 30));
             yield return Moment("40-remove", Screen.AskRemove(texts));
             yield return Moment("41-remove-archicad-open", Screen.Open(texts, true, true));
             yield return Moment("42-removing", Screen.Working(texts, true, 0.5));

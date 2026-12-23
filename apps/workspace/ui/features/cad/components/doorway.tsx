@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { useTranslations } from '@/i18n'
@@ -85,12 +85,9 @@ function Step({
   loadProjects,
 }: CadDoorwayProps & { cad: CadStation; office: CadOffice; relink: boolean }): JSX.Element {
   const projectId = station.kind === 'linked' && !relink ? station.projectId : null
-  const entered = useRef<string | null>(null)
 
   useEffect(() => {
-    if (projectId === null || entered.current === projectId) return
-    entered.current = projectId
-    onProject(projectId)
+    if (projectId !== null) onProject(projectId)
   }, [projectId, onProject])
 
   switch (station.kind) {

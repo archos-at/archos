@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, type JSX, type ReactNode } from 'react'
+import { CAD_PAGE_PATH, OWN_COMPUTERS_PATH } from './landing'
 
 const WayInContext = createContext(false)
 
@@ -10,3 +11,6 @@ export const CadWayIn = ({ open, children }: { open: boolean; children: ReactNod
 )
 
 export const useCadWayIn = (): boolean => useContext(WayInContext)
+
+/** Inside the program its page is the door a person already came through; what they look for there stands in their profile. */
+export const cadPagePath = (): string => (typeof window !== 'undefined' && 'CadHost' in window ? OWN_COMPUTERS_PATH : CAD_PAGE_PATH)

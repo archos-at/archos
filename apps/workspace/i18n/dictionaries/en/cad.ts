@@ -455,6 +455,20 @@ export const cad = {
     untitled: 'Untitled',
     onlyYours: 'Only your own computers are listed here. Whoever manages the people of the office sees them too, with the last connection.',
     allOfOffice: 'All computers of the office',
+    about: {
+      title: 'Good to know',
+      model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
+      installed: {
+        label: 'Installed',
+        text: '“{productName} in Archicad” and Tapir, the open-source extension {productName} uses to talk to Archicad. That is why Archicad has the menus “{productName}” and “Tapir”.',
+      },
+      removal: {
+        label: 'Removing',
+        windows: 'In the Windows settings under “Installed apps”.',
+        macos: 'On a Mac your IT can help.',
+        text: 'Archicad is then as it was before. Your Archicad files and everything already in the project stay.',
+      },
+    },
     description:
       'Connect Archicad on your computer, so {productName} can read, check and change the open model. Every change waits for your yes.',
     here: 'Connect here',
