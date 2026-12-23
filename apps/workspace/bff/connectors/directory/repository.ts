@@ -84,16 +84,17 @@ export async function selectMatching({ label, domain, words }: Wanted, { offset,
       .select({
         id: matching.id,
         publisherProven: matching.publisherProven,
+        orderInDomain: matching.orderInDomain,
         popularity: matching.popularity,
         fit: matching.fit,
         place: sql<number>`row_number() over (partition by ${matching.domain} order by ${matching.fit}, ${matching.orderInDomain})`.as('place'),
       })
       .from(matching),
   )
-  const order = [asc(placed.fit), sql`${placed.popularity} asc nulls last`, asc(placed.id)]
+  const order = [asc(placed.fit), sql`${placed.popularity} asc nulls last`, asc(placed.orderInDomain)]
   const page = db.$with('page').as(
     db
-      .select({ id: placed.id, popularity: placed.popularity, fit: placed.fit })
+      .select({ id: placed.id, orderInDomain: placed.orderInDomain, popularity: placed.popularity, fit: placed.fit })
       .from(placed)
       .where(sql`${placed.place} <= case when ${placed.publisherProven} then ${MAX_PER_DOMAIN}::int else 1 end`)
       .orderBy(...order)
@@ -106,7 +107,7 @@ export async function selectMatching({ label, domain, words }: Wanted, { offset,
     .from(page)
     .innerJoin(entries, eq(entries.id, page.id))
     .leftJoin(icons, itsPicture)
-    .orderBy(asc(page.fit), sql`${page.popularity} asc nulls last`, asc(page.id))
+    .orderBy(asc(page.fit), sql`${page.popularity} asc nulls last`, asc(page.orderInDomain))
 }
 
 const valuesOf = ({ id, publisherProven, title, description, domain, label, url, signIn, websiteUrl, icons: pictures }: Listing) => ({
@@ -120,7 +121,7 @@ const valuesOf = ({ id, publisherProven, title, description, domain, label, url,
   signIn,
   websiteUrl,
   icons: pictures,
-  orderInDomain: orderInDomain({ publisherProven, id, url }),
+  orderInDomain: orderInDomain({ publisherProven, id, domain, url }),
   words: searchVector(`${title} ${domainWords(domain)}`, description),
   popularity: sql<number | null>`(select min(known.popularity) from ${entries} known where known.domain = ${domain})`,
 })

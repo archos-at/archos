@@ -224,6 +224,22 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     })
   })
 
+  it('lets nobody below a domain stand for it: the owner comes first, and a host of its own has no rank', async () => {
+    sources.servers = [
+      { name: 'com.drive.customer/tools', title: 'Drive', remotes: [{ type: 'streamable-http', url: 'https://customer.drive.com/mcp' }] },
+      { name: 'com.drive.mcp/tools', title: 'Drive Tools' },
+      { name: 'com.drive/mcp', title: 'Drive' },
+      { name: 'com.known.supplier/mcp', title: 'Known Supplier' },
+      { name: 'com.unranked.customer/tools', title: 'Unranked' },
+      { name: 'com.unranked/mcp', title: 'Unranked' },
+    ]
+    await read()
+    expect(await found('')).toEqual(['com.drive/mcp'])
+    expect(await found('drive')).toEqual(['com.drive/mcp', 'com.drive.mcp/tools', 'com.drive.customer/tools'])
+    expect(await found('unranked')).toEqual(['com.unranked/mcp', 'com.unranked.customer/tools'])
+    expect((await search('known')).entries).toMatchObject([{ id: 'com.known.supplier/mcp', domain: 'supplier.known.com' }])
+  })
+
   it('puts whose name it is before whose title it is in, and both before who only mentions it', async () => {
     await read()
     expect(await found('Notion')).toEqual(['com.notion/mcp', 'app.notion/clips', 'com.planner/mcp', 'com.known/mcp', 'com.busy/mcp'])
