@@ -197,6 +197,12 @@ function wayBackFacts({ takeBack, stays }: Row): string[] {
   return [`stays when the change is taken back, and the card says so: ${stays.map((one) => oneLine(String(one))).join(', ')}`]
 }
 
+function cautionFacts({ cautions, status }: Row): string[] {
+  if (!Array.isArray(cautions) || cautions.length === 0) return []
+  const lead = status === 'previewed' ? 'the card warns above its button' : 'the card warned before the person decided'
+  return [`${lead}: ${cautions.map((one) => oneLine(String(one))).join(' ')}`]
+}
+
 const previewFacts = (rows: readonly Row[], body: Row): string[] => [
   ...unrehearsedFacts(body),
   ...newFacts(rows),
@@ -222,6 +228,7 @@ export function cadChange(body: Row): Layout | null {
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
+      ...cautionFacts(body),
       ...(body.status === 'previewed' ? previewFacts(recordsIn(body.changes), body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),

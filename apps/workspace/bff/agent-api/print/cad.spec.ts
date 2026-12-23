@@ -146,6 +146,14 @@ describe('the change print', () => {
     expect(text).toContain('"Liftwand W-09" | hat keinen mehrschichtigen Aufbau')
   })
 
+  it('reads back what the card warned of, and says nothing where nobody wrote a caution', () => {
+    const change = { id: GUID, title: 'Wände', cadProjectName: 'Haus', changes: [], outcome: null }
+    const cautions = ['Vor dem Lift bleiben 1,13 m.', 'Zwei Beschriftungen nennen noch 45 cm.']
+    expect(said(cadChange({ ...change, status: 'previewed', cautions }))).toContain(`the card warns above its button: ${cautions.join(' ')}`)
+    expect(said(cadChange({ ...change, status: 'applied', cautions }))).toContain(`the card warned before the person decided: ${cautions.join(' ')}`)
+    expect(said(cadChange({ ...change, status: 'previewed', cautions: [] }))).not.toContain('warn')
+  })
+
   it('says when typed values replace a formula', () => {
     const numbered = { guid: GUID, type: 'Door', elementId: 'T-01', story: 2, action: 'set', field: 'Doors/Number', before: '7', after: 'T2.01' }
     const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [], outcome: null }

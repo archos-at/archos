@@ -161,6 +161,7 @@ export const change = (
   outdatedZones: [],
   waiting: null,
   reason: null,
+  cautions: [],
   leftOut: [],
   leftOutByPerson: [],
   revertible: false,

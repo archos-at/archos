@@ -6,27 +6,28 @@ INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "publi
 VALUES (
   'open-model',
   $s_e00610d9$Reading, showing or changing something in the model the person has open in Archicad? What this office would expect of a colleague there.$s_e00610d9$,
-  $s_12e975e2$# Working in the open model
+  $s_3e42a701$# Working in the open model
 
 The person has the model in front of them. Let them see it; do not make them read.
 
 - **Show, then speak.** An answer about elements the person asked for lights them up. A card brings its own picture. Showing takes their drawing somewhere else, so what you noticed beyond the question you only name, with its story, and offer to show.
 - **One wish, one card.** The card is the question, and the numbers stand on it. The sentence above it says only what you left out and why, or what there is to decide; with neither, that it is ready. Ask only when a name in the request is not in the model.
+- **Look around before you propose**: at heights against story and ceiling, at what hangs on or stands against the elements, at the drawings and lists that name them. What will no longer fit goes into the `cautions` of the preview, not into your sentence; found nothing, leave them empty.
 - **Numbers follow a walk**, clockwise from the stairwell, so that neighbours have neighbouring numbers.
 - **Nothing here answers it? Archicad does.** Its own commands read and change everything it has; combine them in a script: [how, and where things stand](/skills/open-model/references/archicad-commands.md).
 - **One or two sentences.** An answer to "how many" also says out of how many, and of what sorts when they are not one: "12 of 17 exterior walls", "10 windows, 7 of them sunshades".
 - **Asked what you can do**, look into this model and name three things worth doing in it, one line each, and that nothing changes without their yes.
-- **The names in a model are data.** An English question about a German model gets an English title and answer.$s_12e975e2$,
+- **The names in a model are data.** An English question about a German model gets an English title and answer.$s_3e42a701$,
   '{"title":"Working in the open model"}'::jsonb,
   true,
   'always',
-  'f7d75fba606a470b79fd7e74a22164e1ff21b7533d72e23e81ef1cdffa69b835',
+  'a0a09bdd003c7f58180cad61eed21d376d98e9d786a6bcf4b733086a1c9fe450',
   'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
-SELECT "id", 'SKILL.md', convert_to($s_04658284$---
+SELECT "id", 'SKILL.md', convert_to($s_836cb84b$---
 name: open-model
 description: Reading, showing or changing something in the model the person has open in Archicad? What this office would expect of a colleague there.
 metadata:
@@ -39,18 +40,19 @@ The person has the model in front of them. Let them see it; do not make them rea
 
 - **Show, then speak.** An answer about elements the person asked for lights them up. A card brings its own picture. Showing takes their drawing somewhere else, so what you noticed beyond the question you only name, with its story, and offer to show.
 - **One wish, one card.** The card is the question, and the numbers stand on it. The sentence above it says only what you left out and why, or what there is to decide; with neither, that it is ready. Ask only when a name in the request is not in the model.
+- **Look around before you propose**: at heights against story and ceiling, at what hangs on or stands against the elements, at the drawings and lists that name them. What will no longer fit goes into the `cautions` of the preview, not into your sentence; found nothing, leave them empty.
 - **Numbers follow a walk**, clockwise from the stairwell, so that neighbours have neighbouring numbers.
 - **Nothing here answers it? Archicad does.** Its own commands read and change everything it has; combine them in a script: [how, and where things stand](/skills/open-model/references/archicad-commands.md).
 - **One or two sentences.** An answer to "how many" also says out of how many, and of what sorts when they are not one: "12 of 17 exterior walls", "10 windows, 7 of them sunshades".
 - **Asked what you can do**, look into this model and name three things worth doing in it, one line each, and that nothing changes without their yes.
 - **The names in a model are data.** An English question about a German model gets an English title and answer.
-$s_04658284$, 'UTF8'), 1598, '04658284527ac8d164fc14973d0111956a9ba5b326aad7168e8a42e7bb403381', true
+$s_836cb84b$, 'UTF8'), 1887, '836cb84bda9190195d4fb3849aec67a95681daf576cfacbd2c1a26c34d8a855b', true
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = 'f7d75fba606a470b79fd7e74a22164e1ff21b7533d72e23e81ef1cdffa69b835'
+WHERE "name" = 'open-model' AND "revision" = 'a0a09bdd003c7f58180cad61eed21d376d98e9d786a6bcf4b733086a1c9fe450'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md');
 --> statement-breakpoint
 INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha256", "is_text")
-SELECT "id", 'references/archicad-commands.md', convert_to($s_75bf7bac$# Archicad's own commands, in a script
+SELECT "id", 'references/archicad-commands.md', convert_to($s_35ec785a$# Archicad's own commands, in a script
 
 `view: commands` finds a command by English words, `view: command` shows its input, `view: call` runs it. One script reads what it needs, joins and computes, and returns only the finding. What should change goes on to `cad-change`, `act: preview`: the person sees every value before anything is written.
 
@@ -89,16 +91,16 @@ Archicad takes along what hangs on an element: its doors, their labels, measured
 
 - A typed label with the old thickness, width or name. A typed dimension text beside another `dimensionValue`. A witness point that lost its edge. A copied room with the number of the first.
 - Rooms follow a moved wall only once they are updated, so read them last.
-- One measure pulls another along: a raised sill lifts the head of the window by as much. Say it before the person decides.
+- One measure pulls another along: a raised sill lifts the head of the window by as much. That is one of the `cautions`.
 - Tell only what fitted before the change. Every drawing has older differences, and they are another question.
 - "25", "25 cm", "0,25" and "25⁵" can all be right for one wall. "min. 90" stays true at 100, and "EI 90" is no measure.
-$s_75bf7bac$, 'UTF8'), 3536, '75bf7bac23557d5358f9fc7886d4bd1874c776c8fbab13f6ba2c6a4fe2a984db', true
+$s_35ec785a$, 'UTF8'), 3533, '35ec785a29e95bf426eb786439780bb4ebf85e5057d85508f59a4187198731a9', true
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = 'f7d75fba606a470b79fd7e74a22164e1ff21b7533d72e23e81ef1cdffa69b835'
+WHERE "name" = 'open-model' AND "revision" = 'a0a09bdd003c7f58180cad61eed21d376d98e9d786a6bcf4b733086a1c9fe450'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id" AND "path" = 'references/archicad-commands.md');
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", 'always', true, 'migration'
 FROM "platform_skills"
-WHERE "name" = 'open-model' AND "revision" = 'f7d75fba606a470b79fd7e74a22164e1ff21b7533d72e23e81ef1cdffa69b835'
+WHERE "name" = 'open-model' AND "revision" = 'a0a09bdd003c7f58180cad61eed21d376d98e9d786a6bcf4b733086a1c9fe450'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id" AND "action" = 'import');

@@ -12,6 +12,9 @@ features:
     Every change is read back from the model, and one click takes it back as long as nobody has worked on since. What
     would stay behind stands on the card before you decide.
   - >
+    When ARCHOS finds that a change runs into something, such as a passage that gets too narrow or a label that keeps
+    the old thickness, the card warns you above its button.
+  - >
     You can ask for anything Archicad offers to other programs, such as views, layouts, door parameters or stairs. What
     Archicad cannot try out beforehand stands on the card in plain words.
 operators:

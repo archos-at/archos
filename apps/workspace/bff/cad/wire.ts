@@ -253,6 +253,11 @@ export const cadChangeProposalSchema = changeFields.extend({
     .describe('Numbers every element that matches in one line: which ones, the first number and where the walk starts.'),
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
+  cautions: z
+    .array(text(160))
+    .max(3)
+    .default([])
+    .describe('What the change runs into, breaks or leaves behind: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. Before you propose, look at what surrounds the elements: their heights against story and ceiling, what hangs on them or stands against them, which drawings and lists refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.'),
   replaces: z
     .array(guid)
     .max(20)
@@ -402,6 +407,7 @@ export interface CadChangeView {
   createdAt: string
   finishedAt: string | null
   reason: string | null
+  cautions: string[]
   leftOut: CadLeftOut[]
   leftOutByPerson: string[]
   revertible: boolean

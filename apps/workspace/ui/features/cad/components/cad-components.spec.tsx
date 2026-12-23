@@ -47,6 +47,7 @@ const change = (over: Partial<ChangeOnCard> = {}): ChangeOnCard => ({
   outdatedZones: [],
   waiting: null,
   reason: null,
+  cautions: [],
   leftOut: [],
   leftOutByPerson: [],
   revertible: false,

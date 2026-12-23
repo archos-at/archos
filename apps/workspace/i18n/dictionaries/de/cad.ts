@@ -162,6 +162,7 @@ export const cad: typeof en.cad = {
       publishes: 'Veröffentlicht:',
     },
     newInProject: 'Neu im Projekt: {names}',
+    cautions: 'Hinweise vor der Änderung',
     staysAll: 'Lässt sich danach nicht zurücknehmen.',
     staysSome: 'Bleibt, auch wenn Sie die Änderung zurücknehmen:',
     stayed: 'Geblieben ist:',
