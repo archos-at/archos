@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
 vi.mock('@/lib/sharing/access', () => ({ resolveResourceAccess: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
 vi.mock('@/lib/sharing/registry', () => ({ describeResource: vi.fn() }))
@@ -370,7 +371,20 @@ describe('listInbox — projection', () => {
       cursor: null,
       limit: 51,
       types: [...ALL_TYPES],
+      since: null,
     })
+  })
+
+  it('reads from the day it is given and answers it', async () => {
+    const page = await listInbox(session, { filter: 'all', since: '2026-10-01' })
+
+    expect(page.since).toBe('2026-10-01')
+    expect(repository.listInboxItems).toHaveBeenLastCalledWith(
+      'org_1',
+      'user_1',
+      expect.objectContaining({ since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
+    )
+    expect(await listInbox(session, { filter: 'all' })).not.toHaveProperty('since')
   })
 
   it('keeps a read-but-unresolved actionable request in the pending page', async () => {

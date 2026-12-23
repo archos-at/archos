@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { narrowedTo, structuredQuery } from './document-search'
+import { filtersInReach } from './filter-values'
 import { reachFor, resolveScope } from './reach'
 import {
   SUGGEST_LIMIT,
@@ -39,8 +40,9 @@ export async function runSuggest(
   scopeQuery: SearchScopeQuery,
   body: SuggestBody
 ): Promise<SuggestResponse> {
-  const filters = filtersBeside(body.filters ?? {}, body.dimension, body.factKey)
-  const reach = narrowedTo(await reachFor(session, resolveScope(scopeQuery)), { filters })
+  const reached = await reachFor(session, resolveScope(scopeQuery))
+  const filters = filtersBeside(filtersInReach(reached, body.filters).filters ?? {}, body.dimension, body.factKey)
+  const reach = narrowedTo(reached, { filters })
   const documents = await structuredQuery(reach, filters)
   if (!documents) return { dimension: body.dimension, values: [] }
   const values = await suggestValues(

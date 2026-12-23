@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from agent.knowledge.law_lookup import sections as _sections
 from agent.knowledge.law_lookup.sections import PASSAGE_MAX_CHARS
-from agent.knowledge.law_lookup.sections import cut_on_subsection
 from agent.knowledge.law_lookup.source import law_source
 
 _LAW_SOURCE = law_source("at-ris")
@@ -14,6 +13,10 @@ def split_sections(text):
 
 def subsection_body(section, subsection):
     return _sections.subsection_body(section, subsection, _LAW_SOURCE.grammar)
+
+
+def cut_on_subsection(text):
+    return _sections.cut_on_subsection(text, _LAW_SOURCE.grammar)
 
 
 def headings_index(sections):

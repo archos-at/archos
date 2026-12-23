@@ -1,7 +1,8 @@
 import 'server-only'
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, type SQLWrapper } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import { isNotTrue } from '@/lib/db/predicates'
+import type { DayInZone } from '@/lib/day-bound'
+import { fromDayOn, isNotTrue } from '@/lib/db/predicates'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
@@ -130,6 +131,7 @@ export interface ListInboxOptions {
   cursor?: InboxCursor | null
   limit?: number
   projectId?: string
+  since?: DayInZone | null
   types: InboxTypeScope
 }
 
@@ -179,7 +181,7 @@ export async function listInboxItems(
   recipientUserId: string,
   options: ListInboxOptions,
 ): Promise<ListedInboxItem[]> {
-  const { filter = 'all', cursor = null, limit = INBOX_LIST_LIMIT, types, projectId } = options
+  const { filter = 'all', cursor = null, limit = INBOX_LIST_LIMIT, types, projectId, since } = options
   const key = isListedByKey(filter) ? (filter === 'later' ? listedReturn : listedDue) : null
   const at = listedAt(filter)
   const listedAtMicros = sql<string>`(extract(epoch from ${at}) * 1000000)::bigint::text`
@@ -201,6 +203,7 @@ export async function listInboxItems(
         filterPredicate(filter),
         typeFilter(types),
         projectId ? projectScopePredicate(organizationId, projectId) : undefined,
+        since ? fromDayOn(at, since) : undefined,
         afterCursor ?? undefined,
       ),
     )
@@ -259,6 +262,41 @@ export async function countInboxFilters(
       ),
     )
   return { requests: Number(row?.requests ?? 0), news: Number(row?.news ?? 0), unread: Number(row?.unread ?? 0), later: Number(row?.later ?? 0) }
+}
+
+const REVIEW_REQUEST_TYPES = ['document.review_requested', 'drawing_review.response_requested'] as const satisfies readonly InboxItemType[]
+const TASK_RUN_REQUEST_TYPES = ['task_run.waiting'] as const satisfies readonly InboxItemType[]
+const ISSUE_REQUEST_TYPES = ['annotation.assigned_to_you'] as const satisfies readonly InboxItemType[]
+
+export interface RequestsByWork {
+  reviews: number
+  taskRuns: number
+  otherRequests: number
+}
+
+export async function countRequestsByWork(
+  organizationId: string,
+  recipientUserId: string,
+  { types, projectId }: { types: InboxTypeScope; projectId?: string },
+): Promise<RequestsByWork> {
+  const named = [...REVIEW_REQUEST_TYPES, ...TASK_RUN_REQUEST_TYPES, ...ISSUE_REQUEST_TYPES]
+  const [row] = await getDb()
+    .select({
+      reviews: mattersOf(typeFilter(REVIEW_REQUEST_TYPES)),
+      taskRuns: mattersOf(typeFilter(TASK_RUN_REQUEST_TYPES)),
+      otherRequests: mattersOf(notInArray(inboxItems.type, storedInboxTypesOf(named))),
+    })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.organizationId, organizationId),
+        eq(inboxItems.recipientUserId, recipientUserId),
+        isIn('todo'),
+        typeFilter(types),
+        projectId ? projectScopePredicate(organizationId, projectId) : undefined,
+      ),
+    )
+  return { reviews: Number(row?.reviews ?? 0), taskRuns: Number(row?.taskRuns ?? 0), otherRequests: Number(row?.otherRequests ?? 0) }
 }
 
 export const UNREAD_ANCHORS_LIMIT = 500

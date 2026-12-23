@@ -47,11 +47,11 @@ export const documentList = mergeOperations({
   description:
     'What a project, the office shelf or the person’s own shelf holds, a page at a time (pass `nextCursor` back as ' +
     '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, of one ' +
-    '`shelf`, narrowed by `folderId`, `q` ' +
-    'or `state`; their ids feed document-get, document-read and document-update. `summary` counts them per folder ' +
+    '`shelf`, narrowed by `folderId`, `q`, `state` ' +
+    'or `since` (added from a day on, or days back such as -7d); their ids feed document-get, document-read and document-update. `summary` counts them per folder ' +
     'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`projectId`): ' +
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
-    '`uploads` says who brought how many files into a project and when; `upload-batch` what one upload held and what ' +
+    '`uploads` names the files that came into a project lately, who uploaded them, where to and when, also `since` a day; `upload-batch` what one upload held and what ' +
     'the screening kept back (`id`, the batch id; only its uploader reads it); `arriving` which of the person’s uploads are still being read. `quarantine` lists the ' +
     'documents upload screening holds back that the person may allow or delete. To find documents by what they say, ' +
     'use workspace-search.',

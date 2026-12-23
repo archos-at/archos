@@ -125,6 +125,13 @@ describe('saved searches', () => {
     expect(view).toMatchObject({ name: 'Brandschutz', shared: true, ownedByMe: true, ownerName: null })
   })
 
+  it('keeps "me" as the owner’s id, so a colleague who runs it finds the same files', async () => {
+    vi.mocked(countOwnedSavedSearches).mockResolvedValue(0)
+    vi.mocked(insertSavedSearch).mockResolvedValue(row({ shared: true }))
+    await createSavedSearch(lena, { name: 'Meine Pläne', scope: {}, query: { filters: { uploadedBy: ['me'] } }, shared: true })
+    expect(insertSavedSearch).toHaveBeenLastCalledWith(lena, expect.objectContaining({ query: { filters: { uploadedBy: ['user-lena'] } } }))
+  })
+
   it('answers 409 for a name the caller already uses', async () => {
     vi.mocked(countOwnedSavedSearches).mockResolvedValue(3)
     vi.mocked(insertSavedSearch).mockRejectedValue(uniqueViolation())

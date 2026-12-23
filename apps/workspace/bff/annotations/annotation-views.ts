@@ -2,7 +2,7 @@ import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentAnnotationReplyRow, AgentWakeRow } from '@/lib/db/schema/document-annotations'
-import type { Document } from '@/lib/db/schema/documents'
+import { modernizeDocumentScope, type Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
@@ -127,6 +127,8 @@ export function toView(
   return {
     id: record.id,
     documentId: record.documentId,
+    projectId: doc.projectId,
+    shelf: modernizeDocumentScope(doc.scope),
     number: record.number,
     page: record.page,
     shape: record.shape,

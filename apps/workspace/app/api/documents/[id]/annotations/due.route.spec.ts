@@ -172,6 +172,14 @@ describe('a mark’s date and its Zuständige', () => {
     ])
   })
 
+  it('reads the assignee "me" as the person who sets or changes the mark', async () => {
+    await createAnnotation('doc_1', { page: 1, shape: 'point', x: 0.5, y: 0.5, kind: 'defect', body: 'Brüstung', assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(insertDocumentAnnotations).mock.calls[0]?.[0].marks[0]).toMatchObject({ assigneeUserId: 'user_me' })
+
+    await updateAnnotation('doc_1', 'ann_1', { assigneeUserId: 'me' }, { run })
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0]?.[4]).toMatchObject({ assigneeUserId: 'user_me' })
+  })
+
   it('tells the Zuständige who stays that the date moved, in the row they have for the mark', async () => {
     await updateAnnotation('doc_1', 'ann_1', { dueOn: '2026-10-31' }, { run })
 

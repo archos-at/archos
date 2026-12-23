@@ -31,7 +31,8 @@ def _collections_line(law: LawSource) -> str:
 def _document_host(law: LawSource) -> str:
     access = law.access
     operation = access.operation(law.lookup.document)
-    return urlparse(operation.base_url or access.config.base_url).hostname or law.source.hosts[0]
+    base_url = (operation.base_url or access.config.base_url) if operation else ""
+    return urlparse(base_url).hostname or law.source.hosts[0]
 
 
 def describe(law: LawSource) -> str:

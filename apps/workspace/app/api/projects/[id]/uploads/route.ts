@@ -7,9 +7,10 @@ type Params = { id: string }
 
 export const GET = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { cursor } = parseQuery(request, uploadHistoryQuerySchema)
+    const { cursor, since } = parseQuery(request, uploadHistoryQuerySchema)
     return listProjectUploadHistory(session, params.id, {
       cursor: cursor ? (decodeDocumentListCursor(cursor) ?? undefined) : undefined,
+      since,
     })
   },
   { authz: { enforcedBy: 'listProjectUploadHistory -> requireProjectAccess (project:view)' } }

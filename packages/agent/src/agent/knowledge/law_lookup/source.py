@@ -80,9 +80,9 @@ class LawSource:
         return self.access.url(self.lookup.document, {spec.prefix_argument: placed, spec.argument: reference})
 
     def document_path_pattern(self) -> re.Pattern[str] | None:
-        template = self.access.operation(self.lookup.document).path
+        operation = self.access.operation(self.lookup.document)
         marker = "{" + self.lookup.reference.argument + "}"
-        head, found, _rest = template.partition(marker)
+        head, found, _rest = operation.path.partition(marker) if operation else ("", "", "")
         if not found:
             return None
         literal = re.sub(r"\\\{[^}]*\\\}", "[^/]+", re.escape(head))

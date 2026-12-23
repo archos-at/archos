@@ -78,6 +78,7 @@ def _passages_for(
     candidate = selection.fetched.candidate
     document = selection.fetched.document
     title = document_title(candidate, document, law)
+    url = document.url if law.engine.opens_as_page else candidate.citation_url or document.url
     status_note = (law.wording.consolidated_note if law.is_consolidated_url(document.url) else "") or ""
     collection = collection_for(candidate, law)
     out: list[Passage] = []
@@ -88,11 +89,11 @@ def _passages_for(
         out.append(
             Passage(
                 title=title,
-                url=document.url,
+                url=url,
                 collection=collection,
                 clause_label=label,
                 citation=citation_for(title, label, version_date, law),
-                body=cut_on_subsection(body, limit),
+                body=cut_on_subsection(body, law.grammar, limit),
                 score=score_for(rank, address.has_section),
                 status_note=status_note,
                 version_date=version_date,

@@ -1325,6 +1325,7 @@
         "dir",
         "q",
         "state",
+        "since",
         "limit",
         "scope",
         "projectId",
@@ -1489,7 +1490,8 @@
     },
     "project-upload-list": {
       "query": [
-        "cursor"
+        "cursor",
+        "since"
       ],
       "renamed": {
         "projectId": "params.id"
@@ -2396,12 +2398,11 @@
         "assignee",
         "due",
         "order",
+        "projectId",
+        "since",
         "limit",
         "cursor"
-      ],
-      "renamed": {
-        "projectId": "params.id"
-      }
+      ]
     },
     "project-annotations-export": {
       "query": [
@@ -2875,6 +2876,7 @@
         "filter",
         "type",
         "projectId",
+        "since",
         "limit",
         "cursor"
       ]
@@ -3040,7 +3042,8 @@
         "taskId",
         "kind",
         "status",
-        "review"
+        "review",
+        "since"
       ],
       "renamed": {
         "projectId": "params.id"

@@ -21,7 +21,7 @@ export const inboxOperations = [
     description:
       'The person’s own inbox. Every item is in one place: `requests` (or `pending`) waits on them, `news` only tells them, ' +
       '`later` is postponed until its `snoozedUntil`, `done` (or `archived`) is over. `unread` is what of the first two is unread, ' +
-      '`all` (default) everything not over; `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` ' +
+      '`all` (default) everything not over; `type`, `projectId` and `since` (a day, or days back such as -7d) narrow it. Page with `nextCursor`. An `upload.completed` ' +
       'item of a project upload carries `uploadReport`: documents read by document type, new findings (read them ' +
       'with project-get `view: findings`), references the project cannot resolve and pages not read in full.',
     method: 'GET',

@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    The confidence under an answer now says what was checked. A condition the answer leaves out
+    appears as a note, and an answer with nothing to check says "Not checked" instead of "high".

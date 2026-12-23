@@ -4,6 +4,10 @@ import pytest
 from agent_testing.law_lookup_parity import Case
 from agent_testing.law_lookup_parity import Upstream
 from agent_testing.law_lookup_parity import run_law_lookup
+from public_sources.source import parse_released_source
+
+from agent.knowledge.law_lookup.ingest import safe_document_name
+from agent.knowledge.law_lookup.source import law_source_from_record
 
 pytestmark = pytest.mark.asyncio
 
@@ -61,6 +65,12 @@ async def test_a_provision_the_gazette_does_not_hold_is_a_miss_in_its_own_words(
     result = await run_law_lookup(case, _upstream(), turn_record=XA_GAZETTE)
 
     assert result.output.startswith('"Building Code" has no § 9 in force today.')
+
+
+async def test_a_text_kept_for_the_conversation_is_named_without_a_document_path():
+    law = law_source_from_record(parse_released_source(XA_GAZETTE))
+
+    assert safe_document_name(_CODE_URL, "Building Code", law) == "xa-gazette_Building_Code.txt"
 
 
 _NUMBERED_URL = f"{_CODE_URL}?nr=42"

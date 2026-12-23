@@ -908,7 +908,9 @@
         "problem": {
           "enum": [
             "unbacked",
-            "contradicted"
+            "contradicted",
+            "omitted",
+            "uncovered"
           ],
           "title": "Problem",
           "type": "string"

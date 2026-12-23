@@ -2384,7 +2384,7 @@ export const chat: typeof en.chat = {
         'Mittlere Sicherheit: die angeführte Quelle wurde ergänzt, nicht von der Antwort selbst zitiert.',
     },
     cited: {
-      ariaLabel: 'Quellenprüfung der Antwort: {level}',
+      ariaLabel: 'Einschätzung: {level}, Quellenprüfung der Antwort',
       tooltip:
         'Ein Prüfmodell liest jede zitierte Stelle gegen ihre Quelle und sucht Rechtsaussagen ohne Fundstelle. Angaben über Sie, Ihr Büro oder das Projekt prüft es nicht. Es kann irren.',
       sourcesChecked:
@@ -2402,6 +2402,32 @@ export const chat: typeof en.chat = {
         contradicted: 'Die Quelle sagt etwas anderes',
         sourceSilent: 'Die Quelle sagt dazu nichts',
         lawUncited: 'Rechtsaussage ohne Fundstelle',
+      },
+      checkedAgainst: 'Geprüft gegen {source}',
+    },
+    againstRead: {
+      ariaLabel: 'Einschätzung: {level}, Quellenprüfung der Antwort',
+      tooltip:
+        'Ein Prüfmodell liest die Antwort gegen das, was für sie gelesen wurde: zitierte Stellen, Rechtsaussagen ohne Fundstelle und Aussagen, dass etwas fehlt oder vollständig ist. Es kann irren.',
+      sourcesChecked:
+        '{count, plural, one {Gegen #\u00A0Quelle geprüft.} other {Gegen #\u00A0Quellen geprüft.}}',
+      noSource: 'Keine Quelle, gegen die sich prüfen ließ.',
+      notChecked: 'Nicht geprüft',
+      notCheckedTooltip:
+        'In dieser Antwort ließ sich nichts gegen eine gelesene Quelle oder einen Eintrag prüfen. {productName} zeigt deshalb keine Einschätzung.',
+      levelMeanings: {
+        high: 'Hoch: was sich an den gelesenen Quellen prüfen ließ, stimmt mit ihnen überein.',
+        medium: 'Mittel: keine Quelle sagt etwas anderes, aber ein Punkt ist nicht belegt oder noch offen.',
+        low: 'Niedrig: eine Quelle sagt etwas anderes als die Antwort.',
+      },
+      findingsLabel: 'Bitte prüfen',
+      notesLabel: 'Auch zu beachten',
+      problems: {
+        contradicted: 'Die Quelle sagt etwas anderes',
+        sourceSilent: 'Die Quelle belegt das nicht',
+        lawUncited: 'Rechtsaussage ohne Fundstelle',
+        uncovered: 'Dafür wurde nicht alles gelesen',
+        omitted: 'Bedingung, die die Antwort nicht nennt',
       },
       checkedAgainst: 'Geprüft gegen {source}',
     },

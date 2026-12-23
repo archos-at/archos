@@ -26,10 +26,12 @@ import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
 import { encodeDocumentListCursor, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { findFolderPathsInProject } from '@/lib/documents/repository'
+import { officeSince } from '@/lib/organizations/office-since'
 import { memberReader } from '@/lib/documents/document-reader'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { describeResource } from '@/lib/sharing/registry'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import {
   addUploadBatchExclusions,
@@ -37,6 +39,7 @@ import {
   findUploadBatch,
   insertUploadBatch,
   listBatchDocuments,
+  listFirstBatchFiles,
   listOwnOpenBatches,
   listProjectUploadBatchPage,
   sealUploadBatch,
@@ -317,7 +320,18 @@ export interface UploadHistoryEntry {
   failedCount: number
   excludedCount: number
   counts: Record<UploadSummaryDocument['outcome'], number>
+  files: UploadedFile[]
+  moreFiles: number
 }
+
+export interface UploadedFile {
+  id: string
+  name: string
+  folder: string | null
+  href: string
+}
+
+export const UPLOAD_HISTORY_FILES_NAMED = 20
 
 function foldersClosedToReader(tree: FolderTree, access: ProjectFolderAccess): string[] {
   return unreadableFolderIds(access).filter((folderId) => !tree.get(folderId)?.purgedAt)
@@ -326,29 +340,34 @@ function foldersClosedToReader(tree: FolderTree, access: ProjectFolderAccess): s
 export interface UploadHistoryPage {
   uploads: UploadHistoryEntry[]
   nextCursor: string | null
+  since?: string
 }
 
 export async function listProjectUploadHistory(
   session: AuthorizedSession,
   projectId: string,
-  { cursor }: { cursor?: DocumentListCursor } = {}
+  { cursor, since: bound }: { cursor?: DocumentListCursor; since?: string } = {}
 ): Promise<UploadHistoryPage> {
   await requireProjectAccess(session, projectId, 'project:view')
+  const since = await officeSince(session.organizationId, bound)
   const [{ batches, nextCursor }, folders] = await Promise.all([
-    listProjectUploadBatchPage(session.organizationId, projectId, { cursor }),
+    listProjectUploadBatchPage(session.organizationId, projectId, { cursor, since }),
     readerFolders(session, projectId),
   ])
   const hiddenFolderIds = folders ? [...folders.access.hiddenFolderIds] : []
   const reader = await shelfReaderFor(session, { scope: 'project', projectId })
   const filesHiddenFromReader = folders !== null && foldersClosedToReader(folders.tree, folders.access).length > 0
-  const [counts, directory] = await Promise.all([
-    countBatchDocumentsByStatus(
-      session.organizationId,
-      batches.map((batch) => batch.id),
-      { hiddenFolderIds, reader }
-    ),
+  const batchIds = batches.map((batch) => batch.id)
+  const [counts, firstFiles, directory] = await Promise.all([
+    countBatchDocumentsByStatus(session.organizationId, batchIds, { hiddenFolderIds, reader }),
+    listFirstBatchFiles(session.organizationId, batchIds, { hiddenFolderIds, reader, perBatch: UPLOAD_HISTORY_FILES_NAMED }),
     loadOrganizationDirectory(session.organizationId),
   ])
+  const folderPaths = await findFolderPathsInProject(
+    [...new Set(firstFiles.flatMap((file) => file.folderId ?? []))],
+    projectId,
+    session.organizationId
+  )
   const uploads = batches.flatMap((batch): UploadHistoryEntry[] => {
     const tally: UploadHistoryEntry['counts'] = { ready: 0, reading: 0, quarantined: 0, failed: 0, stored: 0 }
     for (const row of counts) {
@@ -357,6 +376,11 @@ export async function listProjectUploadHistory(
     const placed = Object.values(tally).reduce((sum, count) => sum + count, 0)
     if (filesHiddenFromReader && placed === 0) return []
     const own = batchCounts(batch, filesHiddenFromReader ? placed : null)
+    const files = firstFiles.flatMap(({ batchId, id, name, folderId }): UploadedFile[] =>
+      batchId === batch.id
+        ? [{ id, name, folder: folderId ? (folderPaths.get(folderId) ?? null) : null, href: describeResource('document').deepLink(id, { projectId }) }]
+        : []
+    )
     return [
       {
         id: batch.id,
@@ -369,10 +393,16 @@ export async function listProjectUploadHistory(
         failedCount: own.failedCount,
         excludedCount: own.excluded.reduce((sum, entry) => sum + entry.count, 0),
         counts: tally,
+        files,
+        moreFiles: Math.max(0, placed - files.length),
       },
     ]
   })
-  return { uploads, nextCursor: nextCursor ? encodeDocumentListCursor(nextCursor) : null }
+  return {
+    uploads,
+    nextCursor: nextCursor ? encodeDocumentListCursor(nextCursor) : null,
+    ...(since ? { since: since.day } : {}),
+  }
 }
 
 export interface ArrivingUpload {
