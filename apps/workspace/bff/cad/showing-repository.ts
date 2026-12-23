@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, lt } from 'drizzle-orm'
+import { and, eq, lt, ne } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { cadShowings, type CadShowing } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -34,6 +34,13 @@ export async function replaceShowing(owner: CadOwner, next: NewShowing | null, n
         .onConflictDoUpdate({ target: [cadShowings.organizationId, cadShowings.userId, cadShowings.answerId], set: kept })
     })
   )
+}
+
+/** True where another answer's highlight stood. */
+export async function endOtherShowing(owner: CadOwner, answerId?: string | null): Promise<boolean> {
+  const others = and(showingsOf(owner), eq(cadShowings.showing, true), answerId ? ne(cadShowings.answerId, answerId) : undefined)
+  const ended = await withTenant(owner, () => getDb().update(cadShowings).set({ showing: false }).where(others).returning({ answerId: cadShowings.answerId }))
+  return ended.length > 0
 }
 
 export async function findShowing(owner: CadOwner, projectId: string, answerId: string): Promise<CadShowing | null> {

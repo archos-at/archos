@@ -7,7 +7,7 @@ import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
-import { findShowing, replaceShowing } from './showing-repository'
+import { endOtherShowing, findShowing, replaceShowing } from './showing-repository'
 import { namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
 import type { CadShowInput, CadShowRequest } from './show-wire'
@@ -39,6 +39,13 @@ export async function showInModel(
   await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   return plan && !actingReaderIsAgent() ? { ...answer, plan } : answer
+}
+
+/** A view the agent opens is seen as it is, not through what an earlier answer dimmed. */
+export async function endEarlierHighlight(owner: CadOwner, model: LiveModel, signal?: AbortSignal): Promise<void> {
+  if (!(await endOtherShowing(owner, actingTurn()?.answerMessageId))) return
+  await askToShow(owner, model, { mode: 'clear', groups: [], zoom: false }, signal)
+  await tellPerson(owner, { kind: 'cad.shown' })
 }
 
 const isRefusedInput = (details: unknown): boolean =>

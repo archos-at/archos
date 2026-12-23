@@ -113,6 +113,17 @@ describe('the card of a change', () => {
 })
 
 describe('the picture above an answer', () => {
+  it('paints each element in the colour it has in the CAD program', async () => {
+    const plan = WALL_SCENE.picture.plans[0]
+    const [first] = plan.shapes.filter(({ role }) => role === 'changed')
+    const shapes = plan.shapes.map((shape) => (shape === first ? { ...shape, color: '#12b76a' } : shape))
+    const shown = () => Promise.resolve({ elements: 10, showing: true, plan: { ...plan, shapes } }) as ReturnType<CadClient['shown']>
+    const { container } = draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
+    await waitFor(() => expect(container.querySelector('[data-tone="changes"]')).not.toBeNull())
+    const colours = [...container.querySelectorAll<SVGElement>('[data-tone="changes"]')].map(({ style }) => style.color)
+    expect(new Set(colours)).toEqual(new Set(['#12b76a', '']))
+  })
+
   it('shows a pressed element alone in the CAD program, and nothing while the pointer only rests', async () => {
     const plan = WALL_SCENE.picture.plans[0]
     const named = plan.shapes.map((shape, index) => (shape.role === 'changed' ? { ...shape, name: `Raum ${index}` } : shape))

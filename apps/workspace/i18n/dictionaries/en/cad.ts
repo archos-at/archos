@@ -177,6 +177,7 @@ export const cad = {
     takeAllIn: 'Include all again',
     withdrawn: 'Withdrawn. The model stays as it is.',
     superseded: 'A newer proposal has replaced this one.',
+    ownChanged: 'Archicad also adjusted on the same elements: {fields}',
     alsoChanged: 'Not announced, but also changed: {elements}',
     followed:
       '{count, plural, one {{elements} moved along} other {{elements} moved along}}',

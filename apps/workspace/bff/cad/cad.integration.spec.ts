@@ -479,6 +479,31 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
   })
 
+  it('ends the highlight of an earlier answer once the agent opens another view, and never its own', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const [first, second] = [randomUUID(), randomUUID()]
+    const during = <Result>(answerMessageId: string, act: () => Promise<Result>) =>
+      runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null } })
+    const fit = { view: 'call' as const, name: 'navigator_fit_in_window', arguments: {}, pageToken: null }
+    const opened = () => machine.work(() => completed({ answer: { success: true }, nextPageToken: null, screen: true }))
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    await Promise.all([
+      during(first, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups, zoom: true })),
+      machine.work(() => completed({ shown: 1, notFound: [] })),
+    ])
+    const [told] = await Promise.all([during(first, () => model.readModel(ANNA, projectId, fit)), opened()])
+    expect(told).toMatchObject({ answer: { success: true }, next: expect.stringContaining('Look') })
+    expect(await showing.getShown(ANNA, projectId, first)).toMatchObject({ showing: true })
+
+    const [, cleared] = await Promise.all([
+      during(second, () => model.readModel(ANNA, projectId, fit)),
+      opened().then(() => machine.work(() => completed({ shown: 0, notFound: [] }))),
+    ])
+    expect(cleared).toMatchObject({ kind: 'show', input: { mode: 'clear' } })
+    expect(await showing.getShown(ANNA, projectId, first)).toMatchObject({ showing: false })
+  })
+
   it('shows elements of the filed model by their IFC ids to a person who may only read, and says what the open one lacks', async () => {
     const { requireProjectAccess } = await import('@/lib/authz/projects')
     vi.mocked(requireProjectAccess).mockClear()

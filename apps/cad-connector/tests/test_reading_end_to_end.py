@@ -178,6 +178,12 @@ def test_a_read_command_answers_its_whole_list_at_once(shared_office):
     assert "next_page_token" not in found["answer"]
 
 
+def test_a_command_that_changes_the_view_says_so(shared_office):
+    ask = shared_office.workspace.result
+    assert ask("call", {"name": "app_change_window", "params": {"windowType": "FloorPlan"}})["screen"] is True
+    assert "screen" not in ask("call", {"name": "project_get_stories"})
+
+
 def test_a_picture_comes_as_one_and_no_larger_than_it_can_be_looked_at(shared_office):
     asked = {"elementId": {"guid": FIRST_DOOR}, "imageType": "3D", "width": 3000, "height": 2000}
     found = shared_office.workspace.result("call", {"name": "elements_get_element_preview_image", "params": asked})

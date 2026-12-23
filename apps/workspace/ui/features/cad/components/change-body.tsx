@@ -199,10 +199,10 @@ export function ChangeDetails({
   const rows = useMemo(() => withoutFlagsBeside(changes), [changes])
   const groups = useMemo(() => groupChanges(rows), [rows])
   const { along, also } = useMemo(() => {
-    const { followed, unexpected } = alsoChangedOf(change)
+    const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
     return {
       along: groupChanges(withoutFlagsBeside(followed)),
-      also: groupChanges(withoutFlagsBeside(unexpected)),
+      also: groupChanges(withoutFlagsBeside([...own, ...unexpected])),
     }
   }, [change])
   if (changes.length === 0) return null

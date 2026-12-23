@@ -17,7 +17,7 @@ import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel 
 import { installerAddress, listInstallers } from './installers'
 import { tellPerson, type CadOwner } from './live'
 import { linkToModel, type LinkChoice } from './states/model-link'
-import { checkView, deviceView, listedChangeView, modelView, stateOf } from './views'
+import { checkView, deviceView, listedChangeView, modelView, stateOf, staysOf } from './views'
 import { OFFER_ENDED_KEY } from './setup-wire'
 import { cadOverviewSchema, type CadConnectionView, type CadModelNames, type CadProjectView } from './wire'
 
@@ -127,7 +127,10 @@ export async function changesForTurn(session: AuthorizedSession, conversationId:
   const owner = personOf(session)
   const changes = await listConversationChanges(owner, conversationId, CHANGES_PER_TURN)
   const reverts = await latestReverts(owner, changes.map((change) => change.id))
-  return changes.map((change) => ({ changeId: change.id, fact: changeFact({ ...change, status: stateOf(change) }, reverts.get(change.id)) }))
+  return changes.map((change) => {
+    const revert = reverts.get(change.id)
+    return { changeId: change.id, fact: changeFact({ ...change, status: stateOf(change), stays: staysOf(change, revert) }, revert) }
+  })
 }
 
 export async function getProjectCad(session: AuthorizedSession, projectId: string): Promise<CadProjectView> {

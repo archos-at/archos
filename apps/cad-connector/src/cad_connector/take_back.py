@@ -7,7 +7,7 @@ from cad_connector.element_reads import named_properties
 from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.seen_previews import digest
-from cad_connector.undo_history import top_step, undo_steps
+from cad_connector.undo_history import REDO, menu_text, redo_steps, undo_steps
 from cad_connector.visible_story import same_view
 from cad_connector.wire import TakenBack, Trail
 
@@ -42,19 +42,27 @@ def looks_of(details: Mapping[str, dict | None], states: Mapping[tuple[str, str]
 
 
 async def take_back(instance: Instance, trail: Trail, before_writing: BeforeWriting) -> TakenBack:
-    """Has Archicad undo a change that is still its last step, and says so only when the elements read as before."""
+    """Has Archicad undo a change that is still its last step, and do it again when it was another one's step."""
     now = await _looks_now(instance, trail.before)
-    if trail.before != trail.after and not _other(trail.before, now):
+    does_something = trail.before != trail.after
+    if does_something and not _other(trail.before, now):
         return TakenBack(taken_back=True)
-    if not trail.steps or await top_step(instance) != trail.steps[-1]:
-        return TakenBack(taken_back=False, why="not_last", elements=_other(trail.after, now))
+    not_last = TakenBack(taken_back=False, why="not_last", elements=_other(trail.after, now))
+    if not trail.steps or await menu_text(instance) != trail.steps[-1]:
+        return not_last
     await before_writing()
     async with same_view(instance):
-        all_undone = await undo_steps(instance, trail.steps)
+        next_redo = await menu_text(instance, REDO) or ""
+        undone = await undo_steps(instance, trail.steps)
         instance.changed()
-    left = _other(trail.before, await _looks_now(instance, trail.before))
-    done = all_undone and not left
-    return TakenBack(taken_back=done, why=None if done else "differs", elements=left)
+        now = await _looks_now(instance, trail.before)
+        is_whole = len(undone) == len(trail.steps) and await menu_text(instance) == trail.below
+        if not is_whole or (does_something and not _other(trail.after, now)):
+            await redo_steps(instance, undone, next_redo)
+            instance.changed()
+            return not_last
+    left = _other(trail.before, now)
+    return TakenBack(taken_back=not left, why="differs" if left else None, elements=left)
 
 
 async def _looks_now(instance: Instance, known: Iterable[str]) -> Looks:

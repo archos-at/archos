@@ -37,11 +37,11 @@ export function AppliedReport({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const { revertible, revertedBy, stays } = decisionOf(change)
-  const { followed, unexpected } = alsoChangedOf(change)
+  const { followed, moreOfTheChangedElements: own, unexpected } = alsoChangedOf(change)
   const unverified = change.outcome?.unverified ?? 0
   const followedWords = useFollowedWords(followed)
   const takingBack = useTakingBack(change)
-  if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays} /> : null
+  if (revertedBy) return stays.length > 0 ? <Remains lead={t('change.stayed')} what={stays.map(words.field)} /> : null
   return (
     <div className="flex flex-col items-start gap-2">
       {unverified > 0 && (
@@ -57,6 +57,11 @@ export function AppliedReport({
       {followed.length > 0 && (
         <FactLine icon={Link2} testId="cad-followed">
           {followedWords}
+        </FactLine>
+      )}
+      {own.length > 0 && (
+        <FactLine icon={PencilLine} testId="cad-own-changed">
+          {t('change.ownChanged', { fields: [...new Set(own.map(({ field }) => words.field(field ?? '')))].join(', ') })}
         </FactLine>
       )}
       {unexpected.length > 0 && (

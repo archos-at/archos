@@ -1,7 +1,7 @@
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import type { CadChange, CadCheck, CadDevice } from '@/lib/db/schema/cad'
 import { standsAsRevert } from './change-repository'
-import { inverseOf, isOnUndoList } from './change-undo'
+import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-undo'
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import type { CadPicture } from './picture'
@@ -41,6 +41,9 @@ export const isRevertible = (change: CadChange, latestRevert: CadChange | undefi
   !standsAsRevert(latestRevert) &&
   (isOnUndoList(change) || typeof inverseOf(change) !== 'string')
 
+export const staysOf = (change: CadChange, latestRevert: CadChange | undefined): string[] =>
+  latestRevert?.status === 'applied' ? [...change.stays, ...changedAlongAndNotRestored(change, latestRevert)] : change.stays
+
 export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dismissedAt' | 'withdrawnAt'>): CadChangeState {
   if (change.status !== 'previewed') return change.status
   if (change.supersededBy) return 'superseded'
@@ -63,7 +66,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   rehearsed: change.rehearsed,
   unrehearsed: change.unrehearsed,
   takeBack: change.takeBack,
-  stays: change.stays,
+  stays: staysOf(change, latestRevert),
   outdatedZones: change.outdatedZones,
   outcome: change.outcome,
   waiting,

@@ -271,7 +271,8 @@ describe('the decision about a change', () => {
   })
 
   it('shows what changed without being announced, and names the undo step where it cannot take it back', () => {
-    const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: rows(2) }
+    const alsoChanged = rows(2).map((row) => ({ ...row, guid: `other-${row.guid}` }))
+    const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged }
     draw(<Opened change={change({ status: 'applied', outcome })} onChanged={vi.fn()} />)
     expect(screen.getByText('Nicht angekündigt, aber auch geändert: 2 Wände')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Zurücknehmen/ })).toBeNull()
@@ -279,11 +280,22 @@ describe('the decision about a change', () => {
   })
 
   it('tells calmly, by kind, which openings went along with their wall', () => {
-    const along = rows(3).map((row, index) => ({ ...row, action: 'modify' as const, type: index < 2 ? 'Window' : 'Door' }))
+    const along = rows(3).map((row, index) => ({ ...row, guid: `opening-${index}`, action: 'modify' as const, type: index < 2 ? 'Window' : 'Door' }))
     const outcome = { verified: 3, unverified: 0, undoName: 'Schritt X', alsoChanged: along }
     draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
     expect(screen.getByTestId('cad-followed').textContent).toBe('2 Fenster und 1 Tür sind mitgegangen')
     expect(screen.queryByTestId('cad-also-changed')).toBeNull()
+  })
+
+  it('names what else changed on the elements of the change, and never as if it were other elements', () => {
+    const own = rows(2).map((row) => ({ ...row, action: 'modify' as const, field: 'referenceLineLocation' }))
+    const outcome = { verified: 3, unverified: 0, undoName: '', alsoChanged: own }
+    const { unmount } = draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
+    expect(screen.getByTestId('cad-own-changed').textContent).toBe('Archicad hat dabei an denselben Elementen angepasst: Referenzlinie')
+    expect(screen.queryByTestId('cad-also-changed')).toBeNull()
+    unmount()
+    draw(<ChangeBody change={change({ status: 'applied', outcome, revertedBy: 'back', stays: ['referenceLineLocation'] })} />)
+    expect(screen.getByTestId('cad-stays').textContent).toBe('Geblieben ist:Referenzlinie')
   })
 
   it('names before the button the field it writes, so that an ID is not taken for a door number', () => {

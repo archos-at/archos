@@ -8,6 +8,7 @@ export interface PlanShape {
   points: readonly Point[]
   closed: boolean
   role: PlanRole
+  color?: string
   name?: string | null
   base?: number
   height?: number

@@ -12,6 +12,7 @@ pytestmark = pytest.mark.e2e
 INFO, NOTE = "project_set_project_info_field", "Der Bauherr steht dann auf jedem Plan."
 CLIENT = {"command": INFO, "params": {"projectInfoId": "client", "projectInfoValue": "Berger"}, "note": NOTE}
 BACK = {"takenBack": True, "why": None, "elements": []}
+NOT_LAST = {"takenBack": False, "why": "not_last", "elements": []}
 
 
 @pytest.fixture
@@ -70,9 +71,9 @@ def test_whatever_archicad_can_undo_is_taken_back_whole(office, case):
     assert names(office) == ["Person"]
 
 
-def test_a_step_that_archicad_names_itself_is_signed(office):
-    _, found = applied(office, steps=(widening(1.0),))
-    assert names(office) == ["Person", "Modify Doors", found["trail"]["name"]]
+def test_nothing_is_put_on_the_undo_list_beside_the_change(office):
+    applied(office, steps=(widening(1.0),))
+    assert names(office) == ["Person", "Modify Doors"]
 
 
 def test_the_person_sees_what_they_saw_before_it_was_taken_back(office):
@@ -94,7 +95,7 @@ def test_what_undo_does_not_bring_back_is_named_before_anybody_decides(office):
 def test_steps_of_the_same_name_are_told_apart_across_one_that_leaves_none(office):
     before = office.archicad.elements
     _, found = applied(office, steps=(widening(1.0), CLIENT, widening(1.1)))
-    assert (found["takeBack"], len(found["trail"]["steps"])) == ("partly", 3)
+    assert (found["takeBack"], len(found["trail"]["steps"])) == ("partly", 2)
     assert undone(office, found) == BACK
     assert office.archicad.elements == before
 
@@ -109,9 +110,9 @@ def test_a_step_the_person_did_since_is_never_undone(office):
     _, found = applied(office, setting(), steps=(moving(),))
     office.archicad.person_edits(wall_of_the_door(office), height=2.2)
     standing = office.archicad.elements
-    assert undone(office, found) == {"takenBack": False, "why": "not_last", "elements": []}
+    assert undone(office, found) == NOT_LAST
     office.archicad.person_edits(FIRST_DOOR, height=2.2)
-    assert undone(office, found) == {"takenBack": False, "why": "not_last", "elements": [FIRST_DOOR]}
+    assert undone(office, found) == NOT_LAST | {"elements": [FIRST_DOOR]}
     assert office.archicad.elements[FIRST_DOOR].details["height"] == 2.2
     assert office.archicad.elements != standing
 
@@ -139,28 +140,35 @@ def doors_modified(archicad, given, first=lambda: None, then=lambda: None) -> di
     return answer
 
 
-def test_a_step_of_the_person_right_after_ours_breaks_the_proof(office, monkeypatch):
+@pytest.mark.parametrize("when", ["first", "then"])
+def test_a_step_of_the_person_between_ours_is_never_taken_back(office, monkeypatch, when):
     their = partial(office.archicad.person_edits, wall_of_the_door(office), height=2.2)
-    monkeypatch.setitem(TAPIR, "ModifyDoors", partial(doors_modified, then=their))
+    monkeypatch.setitem(TAPIR, "ModifyDoors", partial(doors_modified, **{when: their}))
     _, found = applied(office, steps=(moving(), widening(1.0)))
-    assert (found["takeBack"], found["stays"]) == ("not", ["Türen EG"])
-    assert "trail" not in found
+    elements, steps = office.archicad.elements, names(office)
+    assert undone(office, found) == NOT_LAST
+    assert (office.archicad.elements, names(office)) == (elements, steps)
 
 
-def test_a_step_of_the_person_right_before_ours_stays(office, monkeypatch):
-    wall = wall_of_the_door(office)
-    monkeypatch.setitem(
-        TAPIR, "ModifyDoors", partial(doors_modified, first=partial(office.archicad.person_edits, wall, height=2.2))
-    )
-    _, found = applied(office, steps=(moving(), widening(1.0)))
-    assert undone(office, found)["why"] == "differs"
-    assert names(office)[-1] == "Person"
-    assert office.archicad.elements[wall].details["height"] == 2.2
+def test_of_three_steps_with_one_name_only_the_last_can_be_taken_back(office):
+    _, second, third = (applied(office, steps=(widening(width),))[1] for width in (1.0, 1.1, 1.2))
+    elements, steps = office.archicad.elements, names(office)
+    assert undone(office, second) == NOT_LAST | {"elements": [FIRST_DOOR]}
+    assert (office.archicad.elements, names(office)) == (elements, steps)
+    assert undone(office, third) == undone(office, second) == BACK
+
+
+def undone_with_another_height(archicad, undo):
+    step = undo()
+    archicad.put(archicad.element(FIRST_DOOR).with_details(height=1.9))
+    return step
 
 
 def test_an_undo_that_leaves_something_different_says_so(office, monkeypatch):
     _, found = applied(office, setting())
-    monkeypatch.setattr(office.archicad, "undo", office.archicad.undo_steps.pop)
+    monkeypatch.setattr(
+        office.archicad, "undo", partial(undone_with_another_height, office.archicad, office.archicad.undo)
+    )
     assert undone(office, found) == {"takenBack": False, "why": "differs", "elements": [FIRST_DOOR]}
 
 

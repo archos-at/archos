@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    The picture above an answer now shows rooms and elements in the colours they have in Archicad. Elements that
+    Archicad does not let you change are named all at once.
+fixes:
+  - >
+    A view that ARCHOS opens in Archicad is no longer dimmed by the highlight of an earlier answer.

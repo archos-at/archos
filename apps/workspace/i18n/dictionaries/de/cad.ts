@@ -189,6 +189,7 @@ export const cad: typeof en.cad = {
     takeAllIn: 'Alle wieder aufnehmen',
     withdrawn: 'Zurückgezogen. Das Modell bleibt, wie es ist.',
     superseded: 'Ein neuerer Vorschlag hat diesen ersetzt.',
+    ownChanged: 'Archicad hat dabei an denselben Elementen angepasst: {fields}',
     alsoChanged: 'Nicht angekündigt, aber auch geändert: {elements}',
     followed:
       '{count, plural, one {{elements} ist mitgegangen} other {{elements} sind mitgegangen}}',

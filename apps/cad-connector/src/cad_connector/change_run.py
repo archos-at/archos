@@ -178,20 +178,18 @@ async def _written(
         answered=measured.answered or None,
         missed=measured.missed or None,
         rehearsed=False if rehearsal.tried.left_out else None,
-        **await _way_back(history, plan, wanted.title, ran, baseline, measured),
+        **_way_back(history, plan, wanted.title, ran, baseline, measured),
     ).model_dump(by_alias=True)
 
 
-async def _way_back(
+def _way_back(
     history: History, plan: Plan, title: str, ran: Ran, baseline: Baseline, measured: Measured
 ) -> dict[str, Any]:
-    with phase("way back"):
-        steps = await history.proven_steps()
     told = prospect(plan, title, ran.answers.keys())
-    if not steps:
+    if not history.steps:
         return told if told["takeBack"] == "not" else {"takeBack": "not", "stays": [title]}
-    made = {one: GONE for one in measured.looks if " " not in one}
-    trail = Trail(name=history.name, steps=steps, before=made | baseline.looks, after=measured.looks)
+    before = {one: GONE for one in measured.looks if " " not in one} | baseline.looks
+    trail = Trail(name=history.name, steps=history.steps, below=history.below, before=before, after=measured.looks)
     return {"trail": trail} | told
 
 

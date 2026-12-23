@@ -23,6 +23,7 @@ export const cadPlanSchema = z.object({
         points: outline,
         closed: z.boolean(),
         role: z.enum(['changed', 'odd', 'context', 'demolished', 'new']),
+        color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
         name: z.string().max(300).nullish(),
         base: metres.optional(),
         height: metres.optional(),

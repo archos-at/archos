@@ -76,6 +76,19 @@ def test_an_element_on_a_hidden_layer_is_named_and_nothing_is_written(open_offic
     assert open_office.archicad.elements == before
 
 
+def test_all_elements_archicad_refuses_are_named_at_once(open_office):
+    doors = [one.guid for one in open_office.archicad.elements.values() if one.kind == "Door"]
+    for guid in doors[1:]:
+        open_office.archicad.person_hides(guid)
+    vectors = [one for guid in doors for one in moving(guid)["params"]["elementsWithMoveVectors"]]
+    step = {**moving(), "params": {"elementsWithMoveVectors": vectors}}
+    error = open_office.workspace.error("rehearse", change(steps=(step,)))
+    assert doors[0] not in error["message"]
+    assert error["message"].count("layer is hidden") == 1
+    assert all(guid in error["message"] for guid in doors[1:4])
+    assert len(error["message"]) < 2_000
+
+
 @pytest.mark.parametrize("edit", ["value", "geometry"])
 def test_a_change_by_the_person_in_between_is_drift(open_office, edit):
     archicad = open_office.archicad

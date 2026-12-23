@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guidKey } from './change-selection'
-import { type AppliedChange, elementsToRemember, inverseOf, sameValue, stepsNow, undoStepsFor } from './change-undo'
+import { type AppliedChange, elementsToRemember, inverseOf, sameValue, stepsNow, changedAlongAndNotRestored, undoStepsFor } from './change-undo'
 import type { CadChangeRow } from './wire'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -65,6 +65,15 @@ describe('inverseOf', () => {
     expect(inverseOf(applied({ changes: [row({ before: null })] }))).toBe('former_values_unknown')
     expect(inverseOf(applied({ input: { title: 'T', properties: [], steps: [modify({ height: 3 })] }, changes: [row({ action: 'modify' })], undoSteps: null }))).toBe('former_values_unknown')
   })
+})
+
+it('names what writing the former values did not bring back, and nothing Archicad undid itself', () => {
+  const composite = row({ action: 'modify', field: 'compositeId' })
+  const along = ['referenceLineLocation', 'revealDepthFromSide'].map((field) => row({ action: 'modify', field }))
+  const change = applied({ changes: [composite], outcome: { alsoChanged: along } })
+  expect(changedAlongAndNotRestored(change, { changes: [composite], outcome: { alsoChanged: [along[1]] } })).toEqual(['referenceLineLocation'])
+  expect(changedAlongAndNotRestored(change, { changes: [], outcome: null })).toEqual([])
+  expect(changedAlongAndNotRestored(change, undefined)).toEqual([])
 })
 
 it('tells an edited element from one that is as the change left it, or as it was before', () => {

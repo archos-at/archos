@@ -111,6 +111,7 @@ export function StorySpace({
                 d={pathOf(outlineOf(shape), true)}
                 data-tone={tone ?? undefined}
                 className={cn(FADE, tone && INK[tone])}
+                style={{ color: shape.color }}
                 fill="currentColor"
                 fillOpacity={tone === 'stays' ? 0.07 : isHollow(tone) ? 0.12 : 0.5}
                 stroke="currentColor"
@@ -123,7 +124,7 @@ export function StorySpace({
             isHollow(tone) ? (
               <Hollow key={index} faces={facesOf(block, camera)} tone={tone} guid={shape.guid} />
             ) : (
-              <Solid key={index} faces={facesOf(block, camera)} tone={tone} guid={shape.guid} />
+              <Solid key={index} faces={facesOf(block, camera)} tone={tone} shape={shape} />
             )
           )}
           <Ticks ticks={ticks} />
@@ -280,10 +281,10 @@ function Glass({
   )
 }
 
-function Solid({ faces, tone, guid }: { faces: readonly Face[]; tone: PlanTone; guid: string | null }): JSX.Element {
+function Solid({ faces, tone, shape }: { faces: readonly Face[]; tone: PlanTone; shape: PlanShape }): JSX.Element {
   const seen = faces.filter(({ towards }) => towards)
   return (
-    <g className={cn(FADE, INK[tone])} data-tone={tone} data-guid={guid ?? undefined}>
+    <g className={cn(FADE, INK[tone])} style={{ color: shape.color }} data-tone={tone} data-guid={shape.guid ?? undefined}>
       <path d={drawnBy(seen)} fill="currentColor" stroke="currentColor" strokeWidth="0.5" strokeLinejoin="round" />
       {seen.map(({ points, shade }, index) =>
         shade > 0 ? <path key={index} d={pathOf(points, true)} fill="black" fillOpacity={(shade * 0.42).toFixed(2)} /> : null

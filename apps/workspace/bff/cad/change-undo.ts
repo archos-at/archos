@@ -194,6 +194,15 @@ export function inverseOf(change: AppliedChange): Inverse | NotRevertible {
   }
 }
 
+type Reverted = Pick<AppliedChange, 'changes' | 'outcome'>
+
+export function changedAlongAndNotRestored(change: Reverted, revert: Reverted | undefined): string[] {
+  if (!revert?.changes.length) return []
+  const back = new Set([...revert.changes, ...(revert.outcome?.alsoChanged ?? [])].map(settingKey))
+  const along = (change.outcome?.alsoChanged ?? []).filter((row) => !back.has(settingKey(row)))
+  return [...new Set(along.flatMap(({ field }) => field ?? []))]
+}
+
 const settingKey = (row: Pick<CadChangeRow, 'guid' | 'field'>): string => JSON.stringify([row.guid && guidKey(row.guid), row.field])
 
 export function editedSince(change: Pick<AppliedChange, 'changes'>, inverse: Inverse, wouldChange: readonly CadChangeRow[], now: StepsNow): CadConflict[] {

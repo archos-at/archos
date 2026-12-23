@@ -103,6 +103,7 @@ class Archicad:
     view_folders: dict[str, str] = field(default_factory=dict)
     layer_combination: str | None = None
     undo_steps: list[UndoStep] = field(default_factory=list)
+    undone: list[tuple[UndoStep, dict[str, Element]]] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     restless: set[str] = field(default_factory=set)
@@ -140,11 +141,18 @@ class Archicad:
     def undoable(self, name: str, before: dict[str, Element]) -> None:
         if before is not self.elements:
             self.undo_steps.append(UndoStep(name, before, self.active_story))
+            self.undone = []
 
-    def undo(self) -> str:
+    def undo(self) -> UndoStep:
         step = self.undo_steps.pop()
+        self.undone.append((step, self.elements))
         self.elements = step.before
-        return step.name
+        return step
+
+    def redo(self) -> UndoStep:
+        step, self.elements = self.undone.pop()
+        self.undo_steps.append(step)
+        return step
 
     def person_edits(self, guid: str, **details: Any) -> None:
         with self.main_thread:

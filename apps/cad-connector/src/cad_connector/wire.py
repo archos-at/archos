@@ -249,6 +249,7 @@ class Trail(Wire):
 
     name: str
     steps: list[str] = []
+    below: str = ""
     before: dict[str, str] = {}
     after: dict[str, str] = {}
 
