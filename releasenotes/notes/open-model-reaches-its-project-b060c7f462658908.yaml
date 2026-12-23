@@ -13,7 +13,7 @@ features:
 improvements:
   - >
     A building model now says from when it is, who filed it and whether it is the current one. It stays on screen while
-    its next version is being read, and changes over without moving your view.
+    its next version is being read.
 fixes:
   - >
     When a model cannot be drawn in 3D, the page now says why and leads you to its rooms and elements.

@@ -1,6 +1,6 @@
 'use client'
 
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, type RefObject, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { ExtraProps } from 'react-markdown'
 import { Chip } from '@/components/ui/chip'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
@@ -27,8 +27,9 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
     node?.properties?.dataCollapsed === 'true' && !streaming && !streamedHere ? Number(node.properties.dataPassCount) : 0
   const reserve = node?.properties?.dataTallyReserve
   const reserved = tally.length === 0 && (reserve === 'true' || (reserve === 'closed' && streamedHere))
-  const stack = useHeldStack(shaped, settled, streamedHere)
-  const { tableRef, columns } = useStreamedColumns(streamedHere, settled)
+  const { tableRef, columns } = useStreamedColumns(streamedHere)
+  const isCut = useIsCut(tableRef)
+  const stack = useHeldStack(shaped, settled, streamedHere) ?? (isCut ? 'phone' : undefined)
   const frame = (
     <div className={tableFrameClass(variant)} data-variant={variant === 'plain' ? undefined : variant}>
       {tally.length > 0 && !passed && (
@@ -49,7 +50,7 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
           <Chip size="sm" variant="muted">0</Chip>
         </p>
       )}
-      <HorizontalScroll className={TABLE_SCROLLER} aria-label={t('markdown.scrollTable')}>
+      <HorizontalScroll className={TABLE_SCROLLER} data-table-scroller="" aria-label={t('markdown.scrollTable')}>
         <table
           ref={tableRef}
           data-stack={stack}
@@ -80,11 +81,37 @@ function useHeldStack(shaped: TableStack | undefined, settled: boolean, streamed
   return held === 'none' || held === null ? undefined : held
 }
 
-const HOLD_COLUMNS_FROM = '--hold-columns-from'
+const COLUMN_WIDTHS = '--column-widths'
+const WHEN_CUT = '--when-cut'
+
+const styleOf = (table: HTMLElement, name: string): string => getComputedStyle(table).getPropertyValue(name).trim()
+
+/** Whether the frame has less room than the columns need, where the stylesheet turns such a table into a list. */
+export function useIsCut(tableRef: RefObject<HTMLTableElement | null>): boolean {
+  const [needed, setNeeded] = useState(0)
+  const [room, setRoom] = useState(Infinity)
+  const measure = useCallback(() => {
+    const table = tableRef.current
+    const scroller = table?.closest<HTMLElement>('[data-table-scroller]')
+    if (!table || !scroller) return
+    const width = scroller.clientWidth
+    setRoom(styleOf(table, WHEN_CUT) === 'list' ? width : Infinity)
+    if (table.offsetWidth > width) setNeeded(table.offsetWidth)
+  }, [tableRef])
+  useLayoutEffect(measure)
+  useLayoutEffect(() => {
+    const scroller = tableRef.current?.closest('[data-table-scroller]')
+    if (!scroller || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [tableRef, measure])
+  return needed > room
+}
 
 type HeldColumns = { widths: number[]; style: CSSProperties }
 
-export function useStreamedColumns(streamedHere: boolean, settled: boolean) {
+export function useStreamedColumns(streamedHere: boolean) {
   const tableRef = useRef<HTMLTableElement>(null)
   const [columns, setColumns] = useState<HeldColumns | null>(null)
   useLayoutEffect(() => {
@@ -92,14 +119,13 @@ export function useStreamedColumns(streamedHere: boolean, settled: boolean) {
     if (!streamedHere || columns || !table) return
     const cells = [...(table.querySelector('tr')?.children ?? [])] as HTMLElement[]
     const total = table.offsetWidth
-    const style = getComputedStyle(table)
-    if (cells.length === 0 || total <= 0 || style.display !== 'table') return
-    if (!settled && style.getPropertyValue(HOLD_COLUMNS_FROM).trim() === 'first-row') return
+    if (cells.length === 0 || total <= 0 || getComputedStyle(table).display !== 'table') return
+    if (styleOf(table, COLUMN_WIDTHS) === 'by-content') return
     setColumns({
       widths: cells.map((cell) => (cell.offsetWidth / total) * 100),
       style: { tableLayout: 'fixed', width: `max(100%, ${total}px)` },
     })
-  }, [streamedHere, settled, columns])
+  }, [streamedHere, columns])
   return { tableRef, columns }
 }
 

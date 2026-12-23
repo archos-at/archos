@@ -90,6 +90,7 @@ export interface DocumentActionLabels {
   copyTo?: string
   copyOriginPath: string
   copyLink?: string
+  linkOpensFor?: string
   openNewTab?: string
   tags?: string
   showInFolder?: string
@@ -395,6 +396,7 @@ export function documentActionEntries({
       type: 'item',
       id: 'copy-link',
       label: labels.copyLink,
+      hint: labels.linkOpensFor,
       icon: Link2,
       onSelect: onCopyLink,
       testId: 'document-action-copy-link',

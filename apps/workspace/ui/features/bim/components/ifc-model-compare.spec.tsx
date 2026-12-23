@@ -99,7 +99,7 @@ describe('IfcModelCompare', () => {
 
     expect(await screen.findByText('Shape or position')).toBeInTheDocument()
     expect(screen.queryByText('—')).not.toBeInTheDocument()
-    expect(screen.getByText(/Compared against As of .*, Anna · Fire doors/)).toBeInTheDocument()
+    expect(screen.getByText(/Compared against Version: .*, Anna · Fire doors/)).toBeInTheDocument()
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ op: 'compare', baseStateId: 's1', limit: 20_000 })
   })
 

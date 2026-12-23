@@ -159,7 +159,7 @@ export const cadOperations = [
     summary: 'Take back a preview before the person decides it',
     description:
       'Closes a preview nobody applied, together with its button. Do it in the same turn when you advise against a change you previewed: ' +
-      'no button may stand under a warning. A correction needs no withdrawal: name the old preview in `replaces` of the new one. ' +
+      'no button may stand under advice not to press it. What the person should know and may still want belongs into `cautions` of the preview. A correction needs no withdrawal: name the old preview in `replaces` of the new one. ' +
       'The model is not touched. Refused when the change was already applied: then propose `act: revert`.',
     method: 'POST',
     path: '/api/projects/[id]/cad/changes/[changeId]/withdraw',
@@ -288,7 +288,7 @@ export const cadMergedOperations = [
       'previewed change once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `check` runs the building rules over the open model, ' +
       '`show` highlights or selects elements on the person’s screen, `publish` files the model as IFC, `link` and `unlink` ' +
       'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. ' +
-      'What a wish names by type, story or condition goes straight into `preview` or `show`; cad-read only for what the answer still needs.',
+      'What a wish names by type, story or condition goes straight into `preview` or `show`; cad-read only for what surrounds the elements of a change and what the answer still needs.',
     discriminator: 'act',
     variants: {
       preview: route('cad-change-preview'),

@@ -7,10 +7,11 @@ import { CopyableValue } from '@/components/ui/copyable-value'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
-import { cn } from '@/lib/utils'
 import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { DOORWAY_PATH } from '../lib/office'
 import { fileAddress } from '../lib/office-rollout'
+import { InstallerWarning } from './installer-warning'
+import { Step } from './step'
 
 /** The file for the computer the person sits at, or a choice where the browser does not say which that is. */
 export function InstallerOffer({ installers }: { installers: readonly CadInstaller[] }): JSX.Element | null {
@@ -144,9 +145,13 @@ function Steps({ first, started }: { first: CadInstaller | null; started: boolea
             <span className="min-w-0 [overflow-wrap:anywhere]">{first.fileName}</span>
           </span>
         )}
-        {first && !first.signed && <Aside>{t(`install.warning.${first.system}`)}</Aside>}
         <Aside>{t('install.whileOpen')}</Aside>
         {started && first && <Aside>{t(`install.asks.${first.system}`)}</Aside>}
+        {first && !first.signed && (
+          <div className="mt-3">
+            <InstallerWarning installer={first} />
+          </div>
+        )}
       </Step>
       <Step number={2}>{t('install.stepStart')}</Step>
       <Step number={3}>{t('install.stepSignIn')}</Step>
@@ -155,18 +160,3 @@ function Steps({ first, started }: { first: CadInstaller | null; started: boolea
 }
 
 const Aside = ({ children }: { children: ReactNode }): JSX.Element => <span className="text-muted-foreground mt-1 block">{children}</span>
-
-const Step = ({ number, now = false, children }: { number: number; now?: boolean; children: ReactNode }): JSX.Element => (
-  <li className="flex gap-3 text-sm text-pretty" aria-current={now ? 'step' : undefined}>
-    <span
-      className={cn(
-        'text-meta flex size-6 shrink-0 items-center justify-center rounded-full font-medium tabular-nums',
-        now ? 'bg-foreground text-background' : 'bg-desk'
-      )}
-      aria-hidden
-    >
-      {number}
-    </span>
-    <span className="min-w-0 pt-0.5">{children}</span>
-  </li>
-)

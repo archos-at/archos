@@ -73,6 +73,8 @@ export interface ActOptions {
 
 export interface UseDocumentLifecycleOptions {
   documentId: string
+  /** The bytes on the shelf: other ones mean a version came, and the list is read again. */
+  contentHash?: string | null
   enabled?: boolean
   withReviewers?: boolean
   client?: DocumentLifecycleClient
@@ -91,6 +93,7 @@ export interface DocumentLifecyclePosition {
 
 export function useDocumentLifecycle({
   documentId,
+  contentHash = null,
   enabled = true,
   withReviewers = false,
   client = documentLifecycleClient,
@@ -131,6 +134,14 @@ export function useDocumentLifecycle({
     }
     void load()
   }, [enabled, load])
+
+  const listedFor = useRef({ documentId, contentHash })
+  useEffect(() => {
+    const before = listedFor.current
+    listedFor.current = { documentId, contentHash }
+    const versionCame = before.documentId === documentId && before.contentHash !== null && before.contentHash !== contentHash
+    if (enabled && versionCame) void load()
+  }, [enabled, documentId, contentHash, load])
 
   useEffect(() => {
     setReviewers([])

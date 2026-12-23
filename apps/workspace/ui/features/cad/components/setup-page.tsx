@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
-import { DEVICES_PATH, OFFICE_CAD_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
+import { DEVICES_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
 import { InstallerOffer } from './installer-offer'
 import { LinkStep } from './link-step'
@@ -61,7 +61,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
               {t('setup.copies')}{' '}
-              <Link href={office.managesOffice ? OFFICE_CAD_PATH : DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-more">
+              <Link href={office.managesOffice ? OFFICE_COPIES_PATH : DEVICES_PATH} className="text-foreground underline underline-offset-4" data-attr="cad-setup-copies-more">
                 {t('setup.copiesMore')}
               </Link>
             </p>
@@ -112,7 +112,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
             </Onward>
           )}
           {known.devices.length > 0 && (
-            <Onward href={office.managesOffice ? OFFICE_CAD_PATH : DEVICES_PATH} data-attr="cad-devices-open">
+            <Onward href={office.managesOffice ? OFFICE_COMPUTERS_PATH : DEVICES_PATH} data-attr="cad-devices-open">
               {t('setup.devices')}
             </Onward>
           )}

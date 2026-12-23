@@ -120,7 +120,7 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
-  { projectKey, reason, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
+  { projectKey, reason, cautions, replaces, title, steps, ...given }: CadChangeProposal & { projectKey?: string },
   signal?: AbortSignal
 ): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
@@ -134,7 +134,7 @@ export async function previewChange(
   const input = { ...planned, title: withWholeNames(title.replaceAll(COUNT, String(elementsIn(changes))), changes) }
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
-  if (same) return changeView(same)
+  if (same && cautions.every((caution) => same.cautions.includes(caution))) return changeView(same)
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -150,9 +150,10 @@ export async function previewChange(
     outdatedZones,
     undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
+    cautions,
     leftOut: given.leftOut,
     conversationId,
-  }, replaces)
+  }, same ? [same.id] : replaces)
   await withdrawProposalsOf(owner, superseded)
   for (const id of [...superseded, change.id]) await tellChange(owner, { id, projectId })
   return changeView(change)

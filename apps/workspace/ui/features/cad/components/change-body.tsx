@@ -33,7 +33,7 @@ import {
 import { ChangeGroups } from './change-groups'
 import { ChangePicture, TakeAllIn } from './change-picture'
 import { LeftOutList } from './change-reasons'
-import { AppliedReport, BeforeApplying, ConflictList, ConflictNames, Measured } from './change-report'
+import { AppliedReport, BeforeApplying, Cautions, ConflictList, ConflictNames, Measured } from './change-report'
 import { ChangeRows } from './change-table'
 import { ShowInModel } from './show-in-model'
 import type { StoryView } from './story-picture'
@@ -245,6 +245,14 @@ export function ChangeDetails({
               <p className="text-muted-foreground text-sm [overflow-wrap:anywhere] text-pretty">
                 {reason}
               </p>
+            )}
+            {status !== 'previewed' && change.cautions.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <p className="text-meta text-muted-foreground" aria-hidden>
+                  {t('change.cautions')}
+                </p>
+                <Cautions cautions={change.cautions} />
+              </div>
             )}
             <ConflictList conflicts={conflicts} />
             {status === 'applied' && !revertedBy && <Measured change={change} />}

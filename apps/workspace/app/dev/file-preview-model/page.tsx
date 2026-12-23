@@ -7,6 +7,7 @@ import { FilePreviewDialog } from '@/features/documents/components/file-preview-
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import type { BimModelSummary } from '@/lib/bim/types'
+import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { SAMPLE_IFC } from './sample-model'
 
 const PROJECT_ID = 'proj-demo'
@@ -52,7 +53,10 @@ const SUMMARY: BimModelSummary = {
   projectName: 'Wohnhaus Grungasse 14',
   siteName: null,
   buildingNames: ['Bauteil A'],
-  storeys: [],
+  storeys: [
+    { globalId: 'storey-ground', expressId: 25, name: 'Erdgeschoss', elevation: 0, elementCount: 921 },
+    { globalId: 'storey-upper', expressId: 29, name: 'Obergeschoss mit Galerie und Terrasse', elevation: 3, elementCount: 921 },
+  ],
   spatial: null,
   typeCounts: {},
   propertySetNames: [],
@@ -82,6 +86,39 @@ const MODEL: BimModelHeaderView = {
   updatedAt: '2026-08-04T08:34:00Z',
 }
 
+const NEWER_COMES_AFTER_MS = 20_000
+const FIRST_AT = new Date(Date.now() - 120_000).toISOString()
+const NEWER_AT = new Date().toISOString()
+const TALLER_WINDOWS_IFC = SAMPLE_IFC.replaceAll(',1200.0);', ',2000.0);')
+
+/** `?scene=newer`: a newer version of the model comes while somebody looks at it. */
+const FOLLOWED: BimModelHeaderView = {
+  ...MODEL,
+  extractedAt: FIRST_AT,
+  filed: { version: 1, at: FIRST_AT, by: 'Anna Berger' },
+  newerVersion: 'reading',
+}
+const NEWER: BimModelHeaderView = {
+  ...FOLLOWED,
+  extractedAt: NEWER_AT,
+  filed: { version: 2, at: NEWER_AT, by: 'Anna Berger' },
+  newerVersion: null,
+}
+const SHARED: CadSharedModelView = {
+  id: 'dev-shared-1',
+  name: 'Wohnhaus Grungasse 14',
+  documentId: FIXTURE.id,
+  sharing: 'on',
+  newest: { at: NEWER_AT, by: 'Anna Berger', message: null },
+  switchedOff: null,
+  current: null,
+  fileShowsNewest: true,
+}
+
+const followed = (): boolean => new URLSearchParams(window.location.search).get('scene') === 'newer'
+const newerIsThere = (): boolean => performance.now() > NEWER_COMES_AFTER_MS
+const listed = (): BimModelHeaderView => (followed() ? (newerIsThere() ? NEWER : FOLLOWED) : MODEL)
+
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __filePreviewModelShim?: boolean }
   if (!w.__filePreviewModelShim) {
@@ -90,7 +127,10 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       if (url.includes(`/api/projects/${PROJECT_ID}/bim/models`)) {
-        return Response.json({ models: [MODEL] })
+        return Response.json({ models: [listed()] })
+      }
+      if (followed() && url.includes(`/api/projects/${PROJECT_ID}/cad`)) {
+        return Response.json([SHARED])
       }
       if (url.includes(`/api/documents/${FIXTURE.id}/model`)) {
         return Response.json({ model: { ...MODEL, projectId: null } })
@@ -99,7 +139,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         return Response.json({ elements: [], total: 0 })
       }
       if (/\/api\/bim\/models\/dev-bim-1\/source$/.test(url)) {
-        return Response.json({ url: URL.createObjectURL(new Blob([SAMPLE_IFC])) })
+        return Response.json({ url: URL.createObjectURL(new Blob([listed() === NEWER ? TALLER_WINDOWS_IFC : SAMPLE_IFC])) })
       }
       return real(input, init)
     }

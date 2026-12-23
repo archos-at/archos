@@ -29,6 +29,7 @@ export interface NewChange {
   outdatedZones?: CadOutdatedZone[]
   undoSteps?: CadChangeInput['steps'] | null
   reason?: string | null
+  cautions?: string[]
   leftOut?: CadLeftOut[]
   conversationId?: string | null
   revertOf?: string

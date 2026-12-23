@@ -40,6 +40,7 @@ export interface UseModelViewportOptions {
   sourceUrl: string | null
   newerSourceUrl?: string | null
   onNewerShown?: () => void
+  onNewerFailed?: () => void
   elements: readonly BimViewerElement[]
   highlights?: readonly BimHighlightGroup[]
   isolatedStorey?: string | null
@@ -126,6 +127,7 @@ export function useModelViewport({
   sourceUrl,
   newerSourceUrl = null,
   onNewerShown,
+  onNewerFailed,
   elements,
   highlights = [],
   isolatedStorey = null,
@@ -436,6 +438,7 @@ export function useModelViewport({
       sourceUrl,
       newerSourceUrl,
       onNewerShown,
+      onNewerFailed,
       elements,
       colorOverrides,
       isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
@@ -473,6 +476,7 @@ export function useModelViewport({
     sourceUrl,
     newerSourceUrl,
     onNewerShown,
+    onNewerFailed,
     elements,
     colorOverrides,
     isolatedExpressIds,

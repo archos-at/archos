@@ -76,7 +76,7 @@ function replaceDrawn(renderer: RendererLike, next: ReadVersion): void {
 
 /** Reads a newer version beside the drawn one and puts it in its place in one step; one that cannot be read changes nothing. */
 export function useIfcNewerVersion(viewer: IfcViewerState & IfcViewerFrame): void {
-  const { drawnUrlRef, newerSourceUrl, onNewerShownRef, openingsRef, ready, rendererRef, requestFrame, setAxes, setDrawnVersion, setTrueNorth, streamingRef } = viewer
+  const { drawnUrlRef, newerSourceUrl, onNewerFailedRef, onNewerShownRef, openingsRef, ready, rendererRef, requestFrame, setAxes, setDrawnVersion, setTrueNorth, streamingRef } = viewer
 
   useEffect(() => {
     if (!ready || !newerSourceUrl || newerSourceUrl === drawnUrlRef.current) return
@@ -101,7 +101,9 @@ export function useIfcNewerVersion(viewer: IfcViewerState & IfcViewerFrame): voi
     }
     run().catch((error: unknown) => {
       streamingRef.current = false
-      if (!signal.aborted) capturePosthogException(error, { source: 'ifc-viewer-newer-version' })
+      if (signal.aborted) return
+      onNewerFailedRef.current?.()
+      capturePosthogException(error, { source: 'ifc-viewer-newer-version' })
     })
     return () => controller.abort()
   }, [newerSourceUrl, ready, requestFrame])

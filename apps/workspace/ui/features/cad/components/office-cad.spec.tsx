@@ -87,7 +87,7 @@ describe('what is copied from the models', () => {
     const [model] = await screen.findAllByTestId('office-copied-model')
     expect(model).toHaveTextContent('Projekt Wohnbau Lindengasse')
     expect(model).toHaveTextContent(/Wird kopiert seit \d/)
-    expect(within(model).getByRole('link', { name: '14 Kopien ansehen' })).toHaveAttribute('href', expect.stringContaining('/files?doc='))
+    expect(within(model).getByRole('link', { name: '14 Fassungen ansehen' })).toHaveAttribute('href', expect.stringContaining('/files?doc='))
     expect(screen.getByText(/auch auf ausgeblendeten Ebenen/)).toBeInTheDocument()
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
   })
@@ -105,9 +105,9 @@ describe('what is copied from the models', () => {
   it('deletes only after it said that everything goes for good', async () => {
     const office = client()
     draw(card(office))
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Kopien löschen' }))[0])
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Fassungen löschen' }))[0])
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('mit allen Versionen und Anmerkungen')
+    expect(dialog).toHaveTextContent('mit allen Fassungen und Anmerkungen')
     expect(dialog).toHaveTextContent('nicht rückgängig')
     expect(office.deleteCopies).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Endgültig löschen' }))
@@ -116,7 +116,7 @@ describe('what is copied from the models', () => {
 
   it('says that a legal hold keeps the file', async () => {
     draw(card(client({ deleteCopies: () => Promise.reject(new ApiRequestError('held', 409, 'legal_hold')) })))
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Kopien löschen' }))[0])
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Fassungen löschen' }))[0])
     fireEvent.click(await screen.findByTestId('office-copies-delete-confirm'))
     expect(await screen.findByText(/für einen Rechtsfall gesperrt/)).toBeInTheDocument()
   })

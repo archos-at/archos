@@ -76,6 +76,9 @@ export function toFileItem(row: DocumentWireRow): FileItem {
   }
 }
 
+/** Since when a file holds what it holds: a model that is copied by itself is as old as its last copy. */
+export const contentSince = (file: Pick<FileItem, 'createdAt' | 'modelCopy'>): string => file.modelCopy?.at ?? file.createdAt
+
 const EMPTY_ASSIGNEES: readonly FileAssignee[] = Object.freeze([])
 
 const TRAILING_METADATA: ReadonlySet<keyof FileItem> = new Set<keyof FileItem>([

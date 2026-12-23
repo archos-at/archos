@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { InputArea } from '@/features/layout/components'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { selectThreadPhase } from '@/features/layout/lib/thread-phase'
-import { useChatStore } from '@/features/chat/store'
+import { serverSideKey, useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
 import { CadClientProvider, CadOffer, OpenModelNotice, OpenModelProvider } from '@/features/cad'
 import { ModelStart } from '@/features/cards/components/ModelStarters'
@@ -59,6 +59,8 @@ const EARLIER = {
   updatedAt: new Date('2026-12-07T15:20:00+01:00'),
 }
 
+const SIDES = { [serverSideKey('project', PROJECT_ID)]: { ids: [EARLIER.id], since: +EARLIER.updatedAt } }
+
 const SETTLES_AFTER_MS = 6_000
 
 const CHANGES = [CHAT_CHANGE.change]
@@ -98,7 +100,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
   const placed = useSceneHost(scene)
   const arrival = useMemo(() => ({ standing: scene ? <ModelStart projectId={projectId} filed={newestFiled([sharedModel()])}><CadOffer place="chat" /></ModelStart> : undefined }), [scene, projectId])
-  const live = turn === 'streaming' || turn === 'settle'
+  const live = turn !== null && CAD_TURNS[turn]?.at(-1)?.isStreaming === true
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
@@ -110,7 +112,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
       createdAt: new Date('2026-12-08T09:12:00+01:00'),
       updatedAt: new Date('2026-12-08T09:12:40+01:00'),
     }
-    useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
+    useChatStore.setState({ projectId, conversations: fresh ? [conversation, EARLIER] : [conversation], serverSides: SIDES, currentUserId: NO_SIGN_IN_USER_ID, currentConversation: conversation, hasHydrated: true, isStreaming: live, currentUserMessageId: live ? 'cad-q' : null })
     setReady(true)
     if (turn === 'question') return answersInPieces((messages, isStreaming) =>
       useChatStore.setState({ currentConversation: { ...conversation, messages }, isStreaming, currentUserMessageId: 'cad-q' })

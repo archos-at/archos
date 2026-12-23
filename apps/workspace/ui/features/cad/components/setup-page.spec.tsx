@@ -72,15 +72,15 @@ afterEach(() => {
 
 describe('the page that leads into the CAD program', () => {
   it.each([
-    ['Win32', '/api/cad/installer/windows', /Trotzdem ausführen/],
-    ['MacIntel', '/api/cad/installer/macos', /Dennoch öffnen/],
+    ['Win32', '/api/cad/installer/windows', 'Zuerst „Weitere Informationen“, dann „Trotzdem ausführen“'],
+    ['MacIntel', '/api/cad/installer/macos', 'Zuerst „Fertig“, dann „Dennoch öffnen“'],
   ])('shows the picture, the file for %s, three steps and what the system will ask', async (platform, address, warning) => {
     at(platform)
     page('browser-new')
     expect((await download()).getAttribute('href')).toBe(address)
     expect(screen.getByTestId('cad-setup-picture')).toBeTruthy()
     expect(within(screen.getByTestId('cad-installer')).getAllByRole('listitem')).toHaveLength(3)
-    expect(screen.getByText(warning)).toBeTruthy()
+    expect(within(screen.getByTestId('cad-installer-warning')).getByRole('img', { name: warning })).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.')
     expect(screen.queryByText(/6 Wände ändern/)).toBeNull()
   })
@@ -154,7 +154,7 @@ describe('the page that leads into the CAD program', () => {
       <CadDoorway onProject={onProject} />
     )
     await download()
-    expect(screen.queryByText(/Trotzdem ausführen/)).toBeNull()
+    expect(screen.queryByTestId('cad-installer-warning')).toBeNull()
   })
 
   it('goes from waiting to connected by itself, and leaves going on to the person', async () => {
@@ -265,7 +265,7 @@ describe('the page that leads into the CAD program', () => {
     expect(screen.queryByRole('link', { name: ROLLOUT })).toBeNull()
     cleanup()
     page('browser-admin')
-    expect((await screen.findByRole('link', { name: ROLLOUT })).getAttribute('href')).toBe('/app/organization#cad-rollout')
+    expect((await screen.findByRole('link', { name: ROLLOUT })).getAttribute('href')).toBe('/app/organization/cad#cad-rollout')
   })
 
   it('waits for the bridge when the program opened it, instead of offering the file inside the program', async () => {

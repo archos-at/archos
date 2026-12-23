@@ -20,7 +20,7 @@ import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_CAD_PATH } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_COMPUTERS_PATH } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
@@ -66,7 +66,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
           {managesOffice && (
             <>
               {' '}
-              <Link href={OFFICE_CAD_PATH} className="text-foreground underline underline-offset-4">
+              <Link href={OFFICE_COMPUTERS_PATH} className="text-foreground underline underline-offset-4">
                 {t('connect.allOfOffice')}
               </Link>
             </>
@@ -155,9 +155,9 @@ function DeviceRow({
   const { title, beside } = useComputerSaid()(device)
   const state = !device.live ? 'away' : device.problems.length > 0 ? 'trouble' : 'live'
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex min-h-14 items-center gap-3 py-2')} data-state={state}>
-      <div className="min-w-0 flex-1">
-        <p className="text-name truncate">{title}</p>
+    <li className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')} data-state={state}>
+      <div className="min-w-48 flex-1">
+        <p className="text-name [overflow-wrap:anywhere]">{title}</p>
         {beside && <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{beside}</p>}
         <p className="text-meta text-muted-foreground flex flex-wrap items-center gap-x-1.5">
           {state === 'live' && (

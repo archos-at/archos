@@ -52,7 +52,7 @@ const ANNA = {
   role: 'member', roles: ['member'], permissions: [], featureFlags: ['cad-connector'],
 } as unknown as AuthorizedSession
 
-type ProposedChange = Omit<CadChangeProposal, 'leftOut' | 'replaces' | 'numbering' | 'sets' | 'properties' | 'steps'> & Partial<CadChangeProposal>
+type ProposedChange = Omit<CadChangeProposal, 'cautions' | 'leftOut' | 'replaces' | 'numbering' | 'sets' | 'properties' | 'steps'> & Partial<CadChangeProposal>
 const fire = (guids: string[], value = 'EI 90'): ProposedChange => ({ title: `Feuerwiderstand ${value}`, properties: guids.map((guid) => ({ guid, property: FIRE, value })) as CadChangeProposal['properties'] })
 const heights = (guids: string[], height: number): ProposedChange => ({
   title: `Wände ${height} m`,

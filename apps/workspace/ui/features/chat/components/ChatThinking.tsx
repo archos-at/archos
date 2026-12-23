@@ -435,7 +435,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   phrases at one origin read as one word („Fertigtung"). Its box
                   opens to the new width. Keyed by the WORDS: a new count rolls
                   only the digits (`RollingCount`). */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip @max-xs:max-w-[calc(100%-1.625rem)]">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}

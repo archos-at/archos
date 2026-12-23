@@ -194,6 +194,13 @@ describe('versionActs / latestAct', () => {
     expect(latestAct(approved)).toMatchObject({ key: 'approved', actor: 'user_markus' })
   })
 
+  it('names a version that came by itself a copy, by the moment it was taken, unless somebody decided about it since', () => {
+    const copied = { copiedAt: '2026-09-01T07:59:00.000Z' }
+    expect(latestAct(version(2, 'published', copied))).toEqual({ key: 'copied', actor: 'user_author', when: copied.copiedAt })
+    const approved = { ...copied, submittedBy: 'user_a', submittedAt: '2026-09-02T09:00:00Z', approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z' }
+    expect(latestAct(version(2, 'published', approved))).toMatchObject({ key: 'approved' })
+  })
+
   const stamped = {
     submittedBy: 'user_a',
     submittedAt: '2026-09-02T09:00:00Z',

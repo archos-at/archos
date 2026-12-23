@@ -3,11 +3,17 @@ import {
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
+import { openModelWeighing } from './open-model-words'
 import { workParts } from './work-sentence'
 
 type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
 
 const isAction = (step: LiveStep): boolean => step.kind === 'action' && Boolean(step.action) && step.scope !== 'deep'
+
+const weighingLine = ({ action }: LiveStep, t: StepEventTranslator): string => {
+  const words = action && openModelWeighing(t, action)
+  return words ? `${words} …` : t('thinking.evaluating')
+}
 
 const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
   if (!step.action) return null
@@ -21,7 +27,7 @@ export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, que
   const line = running && actionLine(running, t)
   if (line) return line
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    if (isAction(steps[i])) return t('thinking.evaluating')
+    if (isAction(steps[i])) return weighingLine(steps[i], t)
     const text = stepEventLiveText(steps[i], t, question)
     if (text) return text
   }

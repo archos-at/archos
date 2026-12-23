@@ -1,7 +1,7 @@
 -- 0364: what a person decided about a change to the open model, and what can be taken back.
 --
--- `cad_changes` knew only previewed and applied. New columns say why a change was proposed and what
--- it leaves out, which elements the person took out before applying, that a newer preview
+-- `cad_changes` knew only previewed and applied. New columns say why a change was proposed, what
+-- it runs into (`cautions`) and what it leaves out, which elements the person took out before applying, that a newer preview
 -- replaced it, that the person dismissed it or the agent withdrew it, and which change took which back. `undo_steps`
 -- holds the raw former values of the elements its commands modify; NULL means they are not known.
 -- `take_back` says how far the undo of the CAD program gives everything back, `stays` what would remain, in words
@@ -31,6 +31,8 @@ ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "stays" jsonb DEFAULT '[]'::j
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "trail" jsonb;
 --> statement-breakpoint
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "reason" text;
+--> statement-breakpoint
+ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "cautions" jsonb DEFAULT '[]'::jsonb NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "cad_changes" ADD COLUMN IF NOT EXISTS "left_out" jsonb DEFAULT '[]'::jsonb NOT NULL;
 --> statement-breakpoint

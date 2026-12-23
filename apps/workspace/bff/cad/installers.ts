@@ -8,21 +8,25 @@ const VARIABLES: Readonly<Record<CadSystem, string>> = {
   macos: 'CAD_INSTALLER_MACOS_URL',
 }
 
-function addressOf(system: CadSystem, env: NodeJS.ProcessEnv): string | null {
-  const address = env[VARIABLES[system]]?.trim() ?? ''
-  return URL.canParse(address) && new URL(address).protocol === 'https:' ? address : null
-}
-
 const VERSION = /\d+\.\d+\.\d+/
-const fileNameOf = (address: string): string => new URL(address).pathname.split('/').pop() ?? ''
+const CHECKSUM = /^#sha256=([0-9a-f]{64})$/i
 
-/** The build puts a file without a certificate into a folder named `unsigned`, so the file itself keeps a plain name. */
-export function listInstallers(env: NodeJS.ProcessEnv = process.env): CadInstaller[] {
-  return CAD_SYSTEMS.flatMap((system) => {
-    const address = addressOf(system, env)
-    return address ? [{ system, signed: !address.includes('unsigned'), fileName: fileNameOf(address), address, version: VERSION.exec(address)?.[0] ?? null }] : []
-  })
+/** The address says all of it: the build puts a file without a certificate into a folder `unsigned`, and `#sha256=…` is its checksum. */
+function offerOf(system: CadSystem, env: NodeJS.ProcessEnv): CadInstaller | null {
+  const [address = '', hash = ''] = (env[VARIABLES[system]]?.trim() ?? '').split(/(?=#)/)
+  if (!URL.canParse(address) || new URL(address).protocol !== 'https:') return null
+  return {
+    system,
+    signed: !address.includes('unsigned'),
+    fileName: new URL(address).pathname.split('/').pop() ?? '',
+    address,
+    version: VERSION.exec(address)?.[0] ?? null,
+    sha256: CHECKSUM.exec(hash)?.[1].toLowerCase() ?? null,
+  }
 }
+
+export const listInstallers = (env: NodeJS.ProcessEnv = process.env): CadInstaller[] =>
+  CAD_SYSTEMS.flatMap((system) => offerOf(system, env) ?? [])
 
 /** How the version a computer has stands to the one on offer for its system. */
 export function versionStanding(platform: string | null, has: string | null, env: NodeJS.ProcessEnv = process.env): Pick<OfficeComputerView, 'newerVersion' | 'knownNewest'> {
@@ -34,7 +38,7 @@ export function versionStanding(platform: string | null, has: string | null, env
 
 export function installerAddress(system: string | undefined, env: NodeJS.ProcessEnv = process.env): string {
   const known = CAD_SYSTEMS.find((one) => one === system)
-  const address = known ? addressOf(known, env) : null
-  if (!address) throw new NotFoundError('There is no installer for this system.')
-  return address
+  const offered = known ? offerOf(known, env) : null
+  if (!offered) throw new NotFoundError('There is no installer for this system.')
+  return offered.address
 }

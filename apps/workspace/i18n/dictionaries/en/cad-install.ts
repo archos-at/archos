@@ -15,9 +15,18 @@ export const cadInstall = {
   stepStart: 'Start Archicad. {productName} opens inside it by itself.',
   stepSignIn: 'Sign in there once.',
   warning: {
-    windows: 'Windows does not know the file yet and asks: “More info”, then “Run anyway”.',
-    macos:
-      'macOS holds the file back at first: System Settings, “Privacy & Security”, “Open Anyway” at the bottom.',
+    windows: {
+      lead: 'Windows shows a blue window when you open the file. That is normal: our file has no digital signature yet. Press one after the other:',
+      order: 'First “{first}”, then “{second}”',
+      first: { shows: 'Windows protected your PC', press: 'More info' },
+      second: { shows: 'Publisher: Unknown publisher', press: 'Run anyway' },
+    },
+    macos: {
+      lead: 'macOS holds the file back when you open it. That is normal: it has no digital signature yet. This is how to go on:',
+      order: 'First “{first}”, then “{second}”',
+      first: { shows: 'macOS did not open the file', press: 'Done' },
+      second: { shows: 'System Settings, “Privacy & Security”, at the bottom', press: 'Open Anyway' },
+    },
   },
   notYet: {
     windows: '{productName} in Archicad is not available for Windows yet.',
@@ -29,27 +38,49 @@ export const cadInstall = {
   others: 'For another computer:',
   office: {
     open: 'Set up for the whole office',
-    card: 'Set it up on every computer of the office. Your IT does this.',
-    before: {
-      title: 'Before you say yes',
-      changing: { label: 'Changing', text: '{productName} asks the person in front of the model before it changes anything. Whoever chooses “Do it and report” has safe work done without asking. The office settings switch that off for everyone.' },
-      copying: {
-        label: 'Copying',
-        text: 'When a model belongs to a project, a copy goes there by itself. Without a project nothing is copied.',
-        more: 'What, when, who sees it, how to switch it off',
+    card: 'A window inside Archicad. Your team asks there about the open model, and has it checked or changed.',
+    where: {
+      title: 'What happens where',
+      computer: {
+        name: 'On the computers in the office',
+        stays: 'The Archicad file stays here.',
+        changes: '{productName} asks the person in front of it before changing it. Only whoever chooses “Do it and report” has safe work done without asking. You switch that off for everyone in the settings.',
       },
-      place: { label: 'Where it is kept', text: '{place}. Projects, files and copies are kept there.', more: 'More about data security' },
+      workspace: {
+        name: 'At {productName}, in {place}',
+        copy: 'When a model belongs to a project, each new version is copied here by itself in 3D.',
+        without: 'Without a project nothing is copied.',
+        more: 'What is copied',
+        security: 'More about data security',
+      },
       models: {
-        label: 'Artificial intelligence',
-        text: 'A question goes to a language model with the details it needs from the model, also outside the EU.',
-        keptNot: 'Nothing of it is kept there, and nothing is trained with it.',
-        kept: 'With the present settings of your office the provider may keep them.',
+        name: 'At the provider of the artificial intelligence, also outside the EU',
+        asked: 'Every question goes here, with the details it needs from the model.',
+        keptNot: 'None of it is kept or used for training.',
+        kept: 'With the present settings of your office the provider may keep it.',
         more: 'Settings for this',
       },
-      contract: { label: 'Contract', text: 'We conclude a data processing agreement with every office.', more: 'All service providers involved' },
-      people: { label: 'Access', text: 'Each person signs in once with their own account. Whoever has none yet needs an invitation first.', more: 'Invite people' },
     },
-    body: 'Send your IT this text. The link to the file is in it.',
+    mine: {
+      title: 'What you do',
+      contract: 'Check the data protection. We conclude a data processing agreement with every office.',
+      providers: 'All service providers involved',
+      people: 'Invite whoever has no account yet.',
+      invite: 'Invite people',
+      send: 'Send your IT this finished text. The link to the file is in it.',
+    },
+    its: {
+      title: 'What your IT does',
+      install: 'Install the file once on every computer. This takes administrator rights, and Archicad has to be closed.',
+      start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
+    },
+    stop: {
+      title: 'How to stop it again',
+      computer: { text: 'For one computer, for example when someone leaves the office:', more: 'End the connection' },
+      copies: { text: 'For the copied versions:', more: 'Switch off or delete' },
+      all: 'For everyone: your IT removes {productName} from the computers. The same text says how. Your Archicad files stay.',
+    },
+    read: 'Read the text first',
     file: 'Download the file for {system}',
     copy: 'Copy text',
     copied: 'Copied. Paste it into an e-mail.',
@@ -61,9 +92,10 @@ export const cadInstall = {
       versions: 'Archicad 25 to 30 is installed and closed. While it runs, this command changes nothing. Anyone who opens the file themselves is asked to close Archicad.',
       rights: 'Administrator rights are needed, also when a person opens the file themselves. Once per computer is enough, for everyone who uses it.',
       unsigned: {
-        windows: 'The Windows file is not signed yet. Windows or the virus protection may warn about it.',
+        windows: 'The Windows file is not signed yet. Anyone who opens it themselves sees a blue window: “More info”, then “Run anyway”. The virus protection may warn too.',
         macos: 'The Mac file is not signed yet. macOS may hold it back.',
       },
+      checksum: '{system}: the command below must show this checksum (SHA-256), otherwise it is not our file:',
       after: 'Did it work?',
       result: {
         windows:

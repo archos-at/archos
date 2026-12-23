@@ -51,7 +51,7 @@ export function OpenModelProvider({
       projectId,
       office,
       inside: host.inside,
-      stillLooking: station.kind === 'loading',
+      stillLooking: station.kind === 'loading' || station.kind === 'connecting',
       model: here && data && troubleOf(data, here) === null ? here : null,
       notice: noticeOf(station, data, {
         projectId,

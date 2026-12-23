@@ -5,7 +5,7 @@ import { FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, Shiel
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
-import { isCadConnectorEnabled, isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { SkillsSection } from '@/features/skills/components/skills-section'
 import {
   getOrganizationOverview,
@@ -15,11 +15,8 @@ import {
 import { getOrgInstructions } from '@/lib/org-instructions/service'
 import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
-import { OfficeRolloutCard } from '@/features/cad'
 import { workWithoutAskingOn } from '@/lib/organizations/work-without-asking'
 import { OfficeWorkModeCard } from '@/features/work-mode'
-import { listInstallers } from '@/lib/cad/installers'
-import { officeFacts } from '@/lib/cad/office-facts'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
@@ -84,7 +81,6 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
     }
 
     const workMode = await workWithoutAskingOn(session.organizationId).catch(() => null)
-    const installers = isCadConnectorEnabled(session) ? listInstallers() : []
     const createdLabel = overview
       ? new Date(overview.createdAt).toLocaleDateString(locale, {
           year: 'numeric',
@@ -167,8 +163,6 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
             </dl>
           </CardContent>
         </Card>
-
-        {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session.organizationId, locale)} />}
 
         {(settings || settingsError) && (
           <Card>

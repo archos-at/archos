@@ -36,8 +36,8 @@ const NAME = 'Lindengasse 12, Einreichung'
 const SECOND = '22222222-1111-4111-8111-111111111111'
 
 export const INSTALLERS: CadInstaller[] = [
-  { system: 'windows', signed: false, fileName: 'workspace-panel-setup-1.0.0.exe', address: 'https://files.example.test/workspace-panel-setup-1.0.0.exe', version: '1.0.0' },
-  { system: 'macos', signed: false, fileName: 'workspace-panel-setup-1.0.0.pkg', address: 'https://files.example.test/workspace-panel-setup-1.0.0.pkg', version: '1.0.0' },
+  { system: 'windows', signed: false, fileName: 'workspace-panel-setup-1.0.0.exe', address: 'https://files.example.test/unsigned/workspace-panel-setup-1.0.0.exe', version: '1.0.0', sha256: '5d3a'.repeat(16) },
+  { system: 'macos', signed: false, fileName: 'workspace-panel-setup-1.0.0.pkg', address: 'https://files.example.test/unsigned/workspace-panel-setup-1.0.0.pkg', version: '1.0.0', sha256: null },
 ]
 
 export const connection = (over: Partial<CadConnectionView> = {}): CadConnectionView => ({

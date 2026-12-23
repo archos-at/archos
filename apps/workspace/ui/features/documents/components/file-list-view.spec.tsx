@@ -269,6 +269,12 @@ describe('FileListView — the plan’s Index and who has it', () => {
     expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
   })
 
+  it('names one time for a model that is copied by itself: when its current version came', () => {
+    renderList([doc('Haus.ifc', { fileSize: 300, modelCopy: { at: '2026-06-03T11:22:00Z', by: 'Anna Erste' } })])
+    expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
+    expect(screen.getByText(/^Current version from Archicad: .+, Anna Erste$/)).toBeInTheDocument()
+  })
+
   it('lets the current drawing stand out from the one it replaced', () => {
     const supersededBy = { id: 'new', filename: 'Grundriss_C.pdf' }
     renderList([

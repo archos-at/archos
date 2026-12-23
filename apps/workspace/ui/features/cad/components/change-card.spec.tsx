@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
-import { DOOR_SCENE, LEFT_ZONES, MOVED_SCENE, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
+import { DOOR_SCENE, LEFT_ZONES, MOVED_SCENE, NARROWER, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -127,6 +127,28 @@ describe('the card of a change', () => {
     expect(told('previewed', { takeBack: 'partly', stays: [folder] })).toBe(`Bleibt, auch wenn Sie die Änderung zurücknehmen:${folder}`)
     expect(told('previewed', { takeBack: 'not', stays: [folder] })).toBe('Lässt sich danach nicht zurücknehmen.')
     expect(told('applied', { takeBack: 'partly', stays: [folder], revertedBy: 'back' })).toBe(`Geblieben ist:${folder}`)
+  })
+
+  it('warns last before the button of what the change runs into, and keeps it under Details once it is decided', () => {
+    const cautions = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
+    const warned = () => within(screen.getByTestId('cad-cautions')).getAllByRole('listitem').map(({ textContent }) => textContent?.replaceAll('\u00A0', ' '))
+    const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'warned', takeBack: 'not', stays: ['x'], cautions })} />)
+    expect(warned()).toEqual(cautions)
+    expect(screen.getByTestId('cad-change').textContent?.replaceAll('\u00A0', ' ').endsWith(cautions.join(''))).toBe(true)
+    unmount()
+    const applied = drawn(WALL_SCENE, 'applied', { id: 'warned-applied', cautions })
+    draw(<><ChangeBody change={applied} /><ChangeDetails change={applied} /></>)
+    expect(screen.queryByTestId('cad-cautions')).toBeNull()
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(warned()).toEqual(cautions)
+  })
+
+  it.each(['previewed', 'applied'] as const)('claims nothing about what breaks when nobody wrote anything, %s', (status) => {
+    const unwarned = drawn(WALL_SCENE, status, { id: `unwarned-${status}` })
+    draw(<><ChangeBody change={unwarned} /><ChangeDetails change={unwarned} /></>)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(screen.queryByTestId('cad-cautions')).toBeNull()
+    expect(document.body.textContent).not.toContain('Hinweise')
   })
 
   it('is done without a number where nothing in the model was touched, and says what only Archicad knows', () => {
