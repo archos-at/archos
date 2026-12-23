@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import os
 import shlex
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
@@ -17,13 +19,14 @@ from wcmatch import glob
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pr_selection  # noqa: E402 - a sibling script, loaded by path like github_api
+import python_imports  # noqa: E402
 import require_release_note  # noqa: E402
+import shared_testmon  # noqa: E402
 
 ROOT = pr_selection.ROOT
 FILTERS = ROOT / ".github" / "filters.yml"
 DEFAULT_BASE = "origin/develop"
 FLAGS = glob.GLOBSTAR | glob.DOTGLOB
-TESTMON_DATABASES = (".testmondata-core", ".testmondata-api", ".testmondata-sources")
 
 TIER_TASKS: dict[str, tuple[str, ...]] = {
     "backend": ("be:verify:fast",),
@@ -40,6 +43,8 @@ ALSO_RUN: dict[str, str] = {
     "cms": "task cms:test:db",
     "files": "task files:test:proof",
 }
+
+SELECTED = "be:verify:affected"
 
 
 @dataclass(frozen=True)
@@ -60,21 +65,11 @@ def tiers_for(changed: list[str], filters: dict[str, list[str]]) -> set[str]:
     }
 
 
-def recorded_databases(root: Path = ROOT) -> bool:
-    return all((root / name).is_file() for name in TESTMON_DATABASES)
-
-
-def _backend_tasks(changed: list[str], test_files: dict[str, str] | None) -> tuple[str, list[str], str]:
-    if test_files is None:
-        return (
-            "be:verify:fast",
-            [],
-            "Python suites: whole (no local testmon databases; `task be:test:testmon` records them)",
-        )
+def _backend_tasks(changed: list[str], test_files: dict[str, str]) -> tuple[str, list[str], str]:
     mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True)
     if mode == "full":
         return "be:verify:fast", [], f"Python suites: whole ({reason})"
-    return "be:verify:affected", extra, f"Python suites: what the change reaches ({reason})"
+    return SELECTED, extra, f"Python suites: what testmon selects ({reason})"
 
 
 def _ui_tasks(changed: list[str], disk_readers: pr_selection.DiskReaders) -> tuple[list[str], list[str], str]:
@@ -107,7 +102,7 @@ def plan(
     ui_files: list[str] = []
     py_extra: list[str] = []
     if "backend" in hit:
-        backend, py_extra, note = _backend_tasks(changed, test_files)
+        backend, py_extra, note = _backend_tasks(changed, test_files or {})
         tasks[tasks.index("be:verify:fast")] = backend
         notes.append(note)
     if "workspace" in hit:
@@ -121,7 +116,34 @@ def plan(
         p.startswith(require_release_note.NOTES_PREFIX) for p in changed
     ):
         notes.append("no release note yet: `task release:note -- <slug>`, or the `no-release-note` label")
-    return Plan(tasks=tuple(tasks), ui_files=tuple(ui_files), py_extra=tuple(py_extra), notes=tuple(notes))
+    return Plan(
+        tasks=tuple(tasks),
+        ui_files=tuple(ui_files),
+        py_extra=tuple(py_extra),
+        notes=tuple(notes),
+    )
+
+
+def import_time_tests(
+    changed: list[str], before: python_imports.Source, sources: dict[str, str], testmon: Path
+) -> tuple[set[str], str]:
+    roots = python_imports.import_roots()
+    modules = python_imports.import_time_changes(changed, before, sources, roots)
+    if not modules:
+        return set(), "no module changed at import time"
+    reached, lazy = python_imports.import_time_reach(modules, sources, roots)
+    tests = python_imports.tests_among(reached, sources) | shared_testmon.tests_tied_to(testmon, lazy)
+    return tests, f"{len(modules)} modules changed at import time; {len(tests)} test files import them"
+
+
+def with_import_time(decided: Plan, changed: list[str], merge_base: str, testmon: Path) -> Plan:
+    if SELECTED not in decided.tasks or not shared_testmon.recorded(testmon):
+        return decided
+    tests, note = import_time_tests(
+        changed, lambda path: _git("show", f"{merge_base}:{path}"), python_imports.tracked_python(), testmon
+    )
+    extra = tuple(sorted(set(decided.py_extra) | tests))
+    return dataclasses.replace(decided, py_extra=extra, notes=(*decided.notes, f"Python suites: {note}"))
 
 
 def _git(*args: str) -> str | None:
@@ -129,28 +151,41 @@ def _git(*args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def merge_base_of(base: str) -> str | None:
+    found = _git("merge-base", "HEAD", base)
+    return found.strip() if found else None
+
+
 def changed_paths(base: str) -> list[str] | None:
-    merge_base = _git("merge-base", "HEAD", base)
+    merge_base = merge_base_of(base)
     if merge_base is None:
         return None
-    diff = _git("diff", "--name-only", merge_base.strip())
+    diff = _git("diff", "--name-only", merge_base)
     untracked = _git("ls-files", "--others", "--exclude-standard")
     if diff is None or untracked is None:
         return None
     return sorted(set(diff.split("\n") + untracked.split("\n")) - {""})
 
 
-def command(task_exe: str, decided: Plan) -> list[str]:
+def by_suite(files: tuple[str, ...]) -> dict[str, list[str]]:
+    return {
+        suite: [path for path in files if path.startswith(roots)] for suite, roots in pr_selection.SUITE_ROOTS.items()
+    }
+
+
+def command(task_exe: str, decided: Plan, testmon: Path | None = None) -> list[str]:
     argv = [task_exe, "--parallel", "--output=group", "lint:repo", *decided.tasks]
     if decided.ui_files:
         argv += ["SHARD=1/1", "FILES=" + " ".join(decided.ui_files)]
-    if decided.py_extra:
-        argv.append("EXTRA=" + " ".join(decided.py_extra))
+    if decided.py_extra and SELECTED in decided.tasks:
+        argv += [f"EXTRA_{suite.upper()}=" + " ".join(files) for suite, files in by_suite(decided.py_extra).items()]
+    if testmon is not None and SELECTED in decided.tasks:
+        argv.append(f"TESTMON_DIR={testmon}")
     return argv
 
 
 PREPARE = "release:artifacts:present"
-PYTHON_RUNNERS = frozenset({"be:verify:fast", "be:verify:affected", "be:test:harness"})
+PYTHON_RUNNERS = frozenset({"be:verify:fast", SELECTED, "be:test:harness"})
 UI_RUNNERS = frozenset({"workspace:test", "workspace:test:related"})
 
 
@@ -158,6 +193,29 @@ def worker_env(tasks: tuple[str, ...], cpus: int, environ: dict[str, str]) -> di
     if "PYTEST_XDIST_AUTO_NUM_WORKERS" in environ or not (PYTHON_RUNNERS & set(tasks) and UI_RUNNERS & set(tasks)):
         return dict(environ)
     return {**environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(max(1, cpus // 2))}
+
+
+def decide(args: argparse.Namespace, testmon: Path) -> Plan:
+    if args.all:
+        return full_plan("--all")
+    merge_base = merge_base_of(args.base)
+    changed = changed_paths(args.base)
+    if merge_base is None or changed is None:
+        return full_plan(f"no merge base with {args.base} (git fetch origin develop, or pass --base)")
+    decided = plan(changed, load_filters(), pr_selection._disk_readers(), pr_selection._python_test_files())
+    return with_import_time(decided, changed, merge_base, testmon)
+
+
+def run(task_exe: str, decided: Plan, testmon: Path) -> int:
+    prepared = subprocess.run([task_exe, PREPARE], cwd=ROOT, check=False)
+    if prepared.returncode != 0:
+        return prepared.returncode
+    if SELECTED in decided.tasks:
+        shared_testmon.keep(testmon, time.time())
+        if not shared_testmon.recorded(testmon):
+            print(f"verify:fast: no testmon database for these packages yet: this run records one in {testmon}")
+    env = worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ))
+    return subprocess.run(command(task_exe, decided, testmon), cwd=ROOT, check=False, env=env).returncode
 
 
 def main(argv: list[str]) -> int:
@@ -170,26 +228,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--task", default="task", help="the go-task executable")
     args = parser.parse_args(argv[1:])
 
-    changed = None if args.all else changed_paths(args.base)
-    if args.all:
-        decided = full_plan("--all")
-    elif changed is None:
-        decided = full_plan(f"no merge base with {args.base} (git fetch origin develop, or pass --base)")
-    else:
-        test_files = pr_selection._python_test_files() if recorded_databases() else None
-        decided = plan(changed, load_filters(), pr_selection._disk_readers(), test_files)
-
+    testmon = shared_testmon.clone_directory()
+    decided = decide(args, testmon)
     for note in decided.notes:
         print(f"verify:fast: {note}")
-    run = command(args.task, decided)
-    print("verify:fast: " + shlex.join(run[: 4 + len(decided.tasks)]), flush=True)
+    print("verify:fast: " + shlex.join(command(args.task, decided)[: 4 + len(decided.tasks)]), flush=True)
     if args.dry_run:
         return 0
-    prepared = subprocess.run([args.task, PREPARE], cwd=ROOT, check=False)
-    if prepared.returncode != 0:
-        return prepared.returncode
-    env = worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ))
-    return subprocess.run(run, cwd=ROOT, check=False, env=env).returncode
+    return run(args.task, decided, testmon)
 
 
 if __name__ == "__main__":
