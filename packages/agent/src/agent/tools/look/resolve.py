@@ -16,6 +16,7 @@ from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import split_version
 
 from ..canvas import target as canvas_target
+from ..canvas.calls import Refused
 from ..canvas.calls import envelope
 from ..canvas.calls import list_marks
 from ..canvas.target import Target
@@ -116,7 +117,12 @@ async def _open(document: str) -> Resolved | str:
     if isinstance(target, Unresolved):
         return target.message
     read_by_bff = not target.file_name
-    file_name = await _file_name(target)
+    try:
+        file_name = await _file_name(target)
+    except Refused as refused:
+        if refused.code != "forbidden":
+            raise
+        return NOT_FOUND.format(name=document)
     if not file_name:
         return NO_FILE
     collection = await _collection(file_name, target.collection, target.document_id)
