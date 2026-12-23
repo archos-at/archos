@@ -4,6 +4,7 @@ import { matchBrowserEvents } from './browser-parity'
 import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
+import { closeThePageWhileItsGlobalsStand } from './page-close'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open'
 
@@ -160,6 +161,7 @@ vi.mock('@nv-brand-assets/react-marketing-icons', () => ({
 }))
 
 refuseNetwork()
+closeThePageWhileItsGlobalsStand()
 runClockAhead(Number(process.env.SPEC_CLOCK_AHEAD_DAYS ?? 0), expect.getState().testPath)
 
 beforeAll(refuseNetwork)
