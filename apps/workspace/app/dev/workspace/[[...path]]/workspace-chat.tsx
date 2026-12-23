@@ -98,7 +98,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
   const placed = useSceneHost(scene)
   const arrival = useMemo(() => ({ standing: scene ? <ModelStart projectId={projectId} filed={newestFiled([sharedModel()])}><CadOffer place="chat" /></ModelStart> : undefined }), [scene, projectId])
-  const live = turn === 'streaming' || turn === 'settle'
+  const live = turn !== null && CAD_TURNS[turn]?.at(-1)?.isStreaming === true
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
