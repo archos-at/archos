@@ -29,6 +29,8 @@ export function cmsImage(images: ImagesConfig, override: string | undefined): st
 export interface CmsConfig {
   enabled: boolean;
   domain: string;
+  /** The CMS the posts are written in, where this one only proves changes. */
+  writeAt?: string;
   imageOverride?: string;
   resources: { requests: Record<string, string>; limits: Record<string, string> };
   secret: pulumi.Output<string>;
@@ -70,6 +72,7 @@ export function loadCms(cfg: pulumi.Config, baseDomain: string, missingOidcDeps:
   return {
     enabled: flag && policies,
     domain: cfg.get("cmsDomain") ?? `cms.${baseDomain}`,
+    writeAt: cfg.get("cmsWriteAt"),
     imageOverride: cfg.get("cmsImage"),
     resources: { requests: { cpu: "250m", memory }, limits: { cpu, memory } },
     secret: derived("secret", "cmsSecret"),

@@ -1,6 +1,6 @@
 ---
 /**
- * A drawing or a screenshot with numbered markers, and the same numbers as a list below it.
+ * A drawing or a screenshot with numbered markers, and the same numbers as notes below it.
  * A marker is a link to its entry and an entry's number a link back, so the pair works without
  * script (`:target` marks both); the script lights up marker and entry together instead of
  * jumping, on a press, on keyboard focus and, with a fine pointer, on hover. Nothing is only in
@@ -10,6 +10,7 @@
 import '../../styles/brand/blocks.css';
 import type { Locale } from '../../i18n/paths';
 import { format, t } from '../../i18n/ui';
+import { SIZES } from '../../lib/media';
 import { blockId } from './block-id';
 import type { AnnotatedImageBlock } from './contracts';
 
@@ -23,33 +24,36 @@ const ui = t(locale);
 const id = blockId('annotated', { image: image.src, markers });
 ---
 
-<figure class:list={['ui-block ui-block-wide ui-annotated', className]} data-annotated>
-  <div class="ui-annotated-stage">
-    <img
-      src={image.src}
-      srcset={image.srcset}
-      sizes={image.sizes ?? '(min-width: 1280px) 1040px, (min-width: 768px) calc(100vw - 64px), calc(100vw - 32px)'}
-      width={image.width}
-      height={image.height}
-      alt={image.alt}
-      loading="lazy"
-      decoding="async"
-    />
-    {
-      markers.map((marker, i) => (
-        <a
-          class="ui-annotated-pin"
-          id={`${id}-pin-${i + 1}`}
-          href={`#${id}-note-${i + 1}`}
-          style={`--x: ${marker.x}%; --y: ${marker.y}%`}
-          aria-label={format(ui.blockMarker, { index: i + 1, title: marker.title })}
-          data-index={i + 1}
-        >
-          {i + 1}
-        </a>
-      ))
-    }
-  </div>
+<div class:list={['ui-block ui-block-wide ui-annotated', className]} data-annotated>
+  <figure class="ui-annotated-figure">
+    <div class="ui-annotated-stage">
+      <img
+        src={image.src}
+        srcset={image.srcset}
+        sizes={image.sizes ?? SIZES.wide}
+        width={image.width}
+        height={image.height}
+        alt={image.alt}
+        loading="lazy"
+        decoding="async"
+      />
+      {
+        markers.map((marker, i) => (
+          <a
+            class="ui-annotated-pin"
+            id={`${id}-pin-${i + 1}`}
+            href={`#${id}-note-${i + 1}`}
+            style={`--x: ${marker.x}%; --y: ${marker.y}%`}
+            aria-label={format(ui.blockMarker, { index: i + 1, title: marker.title })}
+            data-index={i + 1}
+          >
+            {i + 1}
+          </a>
+        ))
+      }
+    </div>
+    {caption && <figcaption class="ui-block-caption">{caption}</figcaption>}
+  </figure>
   <ol class="ui-annotated-list">
     {
       markers.map((marker, i) => (
@@ -65,8 +69,7 @@ const id = blockId('annotated', { image: image.src, markers });
       ))
     }
   </ol>
-  {caption && <figcaption class="ui-block-caption">{caption}</figcaption>}
-</figure>
+</div>
 
 <script>
   // Lights up a marker and its entry together. A press keeps the page where it is when the

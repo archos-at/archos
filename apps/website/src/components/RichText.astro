@@ -14,6 +14,7 @@
 import MarkedText from './MarkedText.astro';
 import PostBlock from './PostBlock.astro';
 import type { Locale } from '../i18n/paths';
+import { t } from '../i18n/ui';
 import { INLINE_BLOCK_PROPS } from '../lib/post-blocks';
 import { headingTag, hoistLinkMarks, safeHref, textMarks, type LexicalNode } from '../lib/rich-text';
 
@@ -94,7 +95,7 @@ const abbreviation = (node: LexicalNode) =>
       case 'table': {
         const [head, ...body] = children;
         return (
-          <div class="post-table">
+          <div class="post-table" role="region" aria-label={t(locale).blockTable} tabindex="0">
             <table>
               {head && (
                 <thead>

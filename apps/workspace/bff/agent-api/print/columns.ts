@@ -4,7 +4,7 @@ import { callOfRoute } from './call'
 import { isEmpty, type Row } from './cell'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
-import { classification, overview, projectMembers, projectRecord, projects } from './project-layouts'
+import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
 import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
@@ -261,6 +261,23 @@ const search: Chosen = (body) => {
 
 const INVITATION_COLUMNS = [column('email'), column('role', 'roleSlug'), dayColumn('valid until', 'expiresAt')]
 
+const PROPOSAL_COLUMNS = [
+  column('id'),
+  column('kind'),
+  column('what it would do', 'summary'),
+  column('project', 'projectName'),
+  column('asked for by', 'onBehalfOfName'),
+  dayColumn('proposed', 'createdAt'),
+  column('the person may decide', 'canDecide'),
+]
+
+const openProposals: Chosen = (body, call) => {
+  const listed = recordsIn(body.proposals) ?? []
+  if (listed.length === 0 || !listed.every(({ proposal }) => isRecord(proposal))) return list('proposals', 'open proposals', PROPOSAL_COLUMNS)(body, call)
+  const proposals = listed.map(({ proposal, ...beside }) => ({ ...(proposal as Row), ...beside }))
+  return list('proposals', 'open proposals', PROPOSAL_COLUMNS)({ ...body, proposals }, call)
+}
+
 const QUOTE_COLUMNS = [
   column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
   column('verdict'),
@@ -280,6 +297,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-get': projectRecord,
   'project-overview-get': overview,
   'project-member-list': projectMembers,
+  'project-record-get': recordedPeople,
   'classification-evaluate': classification,
   'project-list': projects,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
@@ -293,6 +311,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: [...onlyFrom(body, 'documents added'), ...nearestSpelling(body)] })),
   'workspace-search': search,
   'passage-check': checkedQuotes,
+  'proposal-list': openProposals,
   'design-system-draft-preview': (body) =>
     isRecord(body.sample) ? { noun: 'sample file', rows: [body.sample], columns: DESIGN_SAMPLE_COLUMNS } : null,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),

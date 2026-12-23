@@ -138,6 +138,25 @@ describe('an inline citation marker', () => {
     expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
   })
 
+  test('shows the number the reader pressed, also where two numbers name the same passage', async () => {
+    const user = userEvent.setup()
+    const passage = 'Garagen sind mechanisch zu entlüften.'
+    render(
+      <AgentResponse
+        content={answer.replace('p.18', 'p.5')}
+        messageId="m-same-passage"
+        citations={[locus(5, 1, passage), locus(5, 2, passage)]}
+        routingDecision="deep"
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
+
+    const peek = await screen.findByRole('dialog')
+    expect(within(peek).getByRole('img', { name: 'Source 2' })).toHaveTextContent('2')
+    expect(within(peek).queryByRole('img', { name: 'Source 1' })).toBeNull()
+  })
+
   test('a marker for each page of one document resolves to that page', async () => {
     const user = userEvent.setup()
     renderAnswer()

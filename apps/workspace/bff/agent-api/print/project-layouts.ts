@@ -134,10 +134,12 @@ const displayedOverview: Chosen = (body) => {
   }
 }
 
-function shapedOverview(body: Row): Layout {
-  const { head, sections, links } = shapeOf(body, nounOfRoute('project-overview-get'))
-  return { noun: 'key facts', rows: [], columns: [], head: [head], sections, notes: links }
+function shaped(route: string, noun: string, body: Row): Layout {
+  const { head, sections, links } = shapeOf(body, nounOfRoute(route))
+  return { noun, rows: [], columns: [], head: [head], sections, notes: links }
 }
+
+const lineOf = (label: string, call: DoorCall): string => `${label}: ${callText(call)}`
 
 const MEMBER_COLUMNS = [column('userId'), column('name'), column('role')]
 
@@ -145,16 +147,27 @@ const MEMBER_ID_COLUMNS = [...MEMBER_COLUMNS, column('email'), column('organizat
 
 const EVERYONE = 'organization'
 
+const PARTICIPANTS = 'project participants: client, planners, consultants, contact persons'
+
+const namedInFiles = (projectId: unknown): string[] =>
+  typeof projectId === 'string'
+    ? [lineOf('Firms and people named only in the project’s files are not listed here', { name: 'knowledge-search', input: { query: PARTICIPANTS, shelf: 'project', projectId } })]
+    : []
+
+export const recordedPeople: Chosen = (body, call) => ({
+  ...shaped('project-record-get', 'people', body),
+  calls: namedInFiles(call.input.projectId),
+})
+
 export const projectMembers: Chosen = (body, call) => {
   const { cursor: _cursor, ...asked } = call.input
   const everyone: Elsewhere = { keys: MEMBER_ID_COLUMNS.flatMap(({ keys }) => keys), call: { ...call, input: { ...asked, scope: EVERYONE } } }
   return list('members', 'people', asked.scope === EVERYONE ? MEMBER_ID_COLUMNS : MEMBER_COLUMNS, () => ({
     ...(isEmpty(body.viewerUserId) ? {} : { aside: ['viewerUserId'] }),
     elsewhere: asked.scope === EVERYONE ? [] : [everyone],
+    calls: asked.scope === EVERYONE ? [] : namedInFiles(asked.projectId),
   }))(body, call)
 }
-
-const lineOf = (label: string, call: DoorCall): string => `${label}: ${callText(call)}`
 
 function membersPart(projectId: string, members: Row): Partial<Layout> {
   const people = recordsIn(members.people)
@@ -179,7 +192,7 @@ export const overview: Chosen = ({ members, membersWithheld, ...project }, call)
   const projectId = String(project.id)
   const part = isRecord(members) ? membersPart(projectId, members) : typeof membersWithheld === 'string' ? withheldPart(projectId, membersWithheld) : null
   if (!part) return displayedOverview(project, call)
-  const layout = displayedOverview(project, call) ?? shapedOverview(project)
+  const layout = displayedOverview(project, call) ?? shaped('project-overview-get', 'key facts', project)
   return {
     ...layout,
     facts: [...(layout.facts ?? []), ...(part.facts ?? [])],

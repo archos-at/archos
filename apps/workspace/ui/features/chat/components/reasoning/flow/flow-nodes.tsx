@@ -331,15 +331,15 @@ const FindingsFlowNode: FC<{ data: FindingsData }> = ({ data }) => (
               {group.lines.map((line) => (
                 <p
                   key={line.text}
-                  className={line.numbers.length > 0 ? 'flex items-baseline gap-x-1.5 pointer-coarse:py-2' : undefined}
+                  className={line.numbers.length > 0 ? 'flex flex-wrap items-baseline gap-x-1.5 gap-y-1 pointer-coarse:py-2' : undefined}
                 >
                   {line.numbers.length > 0 && (
                     <CitationMarkers
                       numbers={line.numbers}
-                      className="-ml-0.5 shrink-0 font-medium tabular-nums"
+                      className="-ml-0.5 max-w-full shrink-0 font-medium tabular-nums"
                     />
                   )}{' '}
-                  <span className="min-w-0">{line.text}</span>
+                  <span className={line.numbers.length > 0 ? 'min-w-0 grow basis-48' : undefined}>{line.text}</span>
                 </p>
               ))}
             </dd>

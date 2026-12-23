@@ -855,6 +855,7 @@ class Facts(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
+    added: AwareDatetime | None = None
     ai_processing_attested: bool | None = None
     country: Country | None = None
     doc_class: str | None = None

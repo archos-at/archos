@@ -101,6 +101,26 @@ const citations: CitationSource[] = [
   },
 ]
 
+const OFTEN_CITED_PAGES = [2, 4, 5, 6, 7, 9, 11, 12, 13, 14, 16, 18, 20, 23]
+const oftenCited: CitationSource[] = [
+  ...OFTEN_CITED_PAGES.map((page, i) => ({
+    ...citations[0]!,
+    id: `often-${page}`,
+    content: `[KB] OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    citationKey: `OIB-RL_2_Brandschutz.pdf, p.${page}`,
+    page,
+    number: i + 1,
+  })),
+  {
+    ...citations[1]!,
+    id: 'often-adopting',
+    content: '[RIS] Wiener Bautechnikverordnung 2023 § 1',
+    title: 'Wiener Bautechnikverordnung 2023',
+    clause: '§ 1',
+    number: OFTEN_CITED_PAGES.length + 1,
+  },
+]
+
 const defaultCommon = {
   steps: [step],
   isThinking: false as const,
@@ -111,6 +131,34 @@ const defaultCommon = {
   citations,
   enabledDataSources: ['OIB-Korpus', 'RIS', 'Projektdokumente'],
   messageFiles: [{ id: 'f1', fileName: 'Grundriss_EG.pdf' }],
+}
+
+const oftenCitedCommon = {
+  ...defaultCommon,
+  steps: [
+    {
+      ...step,
+      id: 'kb-often',
+      traceLanes: [
+        {
+          key: 'building_law_oib',
+          label: 'OIB-Richtlinie',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'OIB-RL_2_Brandschutz.pdf', detail: 'p.18' }],
+        },
+        {
+          key: 'building_law_ris',
+          label: 'Bundesrecht',
+          hitCount: 1,
+          signal: 'law' as const,
+          sources: [{ name: 'Wiener Bautechnikverordnung 2023', detail: '§ 1' }],
+        },
+      ],
+    },
+  ],
+  citations: oftenCited,
+  userQuestion: 'Was regelt die OIB-Richtlinie 2 zum Brandschutz?',
 }
 
 const denseStep: StoredThinkingStep = {
@@ -418,6 +466,8 @@ export default function DerivationPreviewPage() {
   const narrow = variant === 'phone' || variant === 'fs' || variant === 'fs-edges'
   const common = isRefusedCall(variant)
     ? REFUSED_CALLS[variant]
+    : variant === 'often-cited'
+      ? oftenCitedCommon
     : variant === 'todos-live'
       ? todosLiveCommon
       : variant === 'todos-open'
@@ -463,6 +513,8 @@ export default function DerivationPreviewPage() {
                                   : defaultCommon
   const label = isRefusedCall(variant)
     ? `/dev/derivation?variant=${variant} — calls refused because their input did not fit`
+    : variant === 'often-cited'
+      ? '/dev/derivation?variant=often-cited — one document the answer cites fourteen times'
     : variant === 'todos-live'
       ? '/dev/derivation?variant=todos-live — the to-do list while the agent works'
       : variant === 'todos-open'

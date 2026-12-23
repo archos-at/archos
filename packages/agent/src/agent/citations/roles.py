@@ -46,13 +46,15 @@ def use_for_entry(entry: SourceEntry) -> EditionUse | None:
 
 
 def binding_status_for(use: EditionUse) -> str:
+    if use.role == "interpretation":
+        return "interpretive"
     if use.scope_unsettled:
         return "unknown"
     if use.role == "binding":
         return "binding" if use.via == "territory" else "declared_binding"
     if use.role == "authority_practice":
         return "declared_binding"
-    if use.role in ("guidance", "interpretation"):
+    if use.role == "guidance":
         return "interpretive"
     return "unknown"
 

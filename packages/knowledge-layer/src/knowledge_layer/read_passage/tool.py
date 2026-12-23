@@ -44,6 +44,7 @@ from .fetch import _fetch  # noqa: F401
 from .fetch import _fetch_all  # noqa: F401
 from .fetch import _fetch_query  # noqa: F401
 from .fetch import _structural_fetch  # noqa: F401
+from .labels import missed_place
 from .labels import stored_clause
 from .models import Fetched
 from .models import PassageTarget
@@ -386,7 +387,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             return await _miss(document, targets, _store_silent_message(query), outcome)
         if not chunks:
             outcome.hits = 0
-            return await _miss(document, targets, _no_passage_message(document, clause, page), outcome)
+            return await _miss(document, targets, await missed_place(targets, document, clause, page), outcome)
 
         subtree = await with_subclauses(targets, document, clause, chunks, query)
         merged = _passage_result(joined_tables(subtree.chunks), query)

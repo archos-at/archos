@@ -6,7 +6,6 @@ from types import SimpleNamespace
 
 import pytest
 from knowledge_layer.search import binding_editions_first
-from knowledge_layer.search import site_editions
 from knowledge_layer.search.binding_edition import searched_editions
 from knowledge_layer.search.binding_edition import with_relevance
 from knowledge_layer.search.edition_changes import only_change_documents
@@ -71,7 +70,7 @@ def test_binding_editions_come_from_signed_context_and_put_binding_passages_firs
         ),
     )
     set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses))
-    assert site_editions() == ["edition:rl2-2023", "edition:rl2-notes-2023"]
+    assert searched_editions() == ["edition:rl2-2023", "edition:rl2-3-2023", "edition:rl2-notes-2023"]
 
     def hit(name: str, edition: str | None) -> SimpleNamespace:
         return SimpleNamespace(name=name, metadata={"knowledge_edition_id": edition} if edition else {})
@@ -115,7 +114,6 @@ def _passages(*named: str) -> list[SimpleNamespace]:
 
 def test_a_guideline_for_particular_buildings_and_its_commentary_stand_behind_the_general_rule():
     set_turn_knowledge_context(KnowledgeContext(gate="core", uses=_open_scope_uses()))
-    assert site_editions() == ["edition:rl2", "edition:rl2-notes"]
     ranked = _passages("rl2-3 4.1.1", "rl2-3-notes 4.1.5", "rl2 5.1.1")
     assert [hit.name for hit in binding_editions_first(ranked)] == ["rl2 5.1.1", "rl2-3 4.1.1", "rl2-3-notes 4.1.5"]
 
@@ -156,6 +154,22 @@ def test_the_rule_the_leading_passage_builds_on_stands_before_it():
     assert _led(derived, ("rl2 5.1.1", 0.95, "See 5.1.5.")) == ["rl2 5.1.5", "rl2 5.1.1"], "each cites the other"
     longer = ("rl2 5.1.5", 0.98, "Under 5.1.12 and 15.1.1.")
     assert _led(longer, ("rl2 5.1.1", 0.95, "40 m.")) == ["rl2 5.1.5", "rl2 5.1.1"], "another number"
+
+
+def test_a_commentary_the_leading_passage_cites_is_no_rule_to_put_before_it():
+    leader = ("rl2-notes 7.1.7", 0.98, "As explained on 5.1.4.")
+    assert _led(leader, ("rl2 7.1.2", 0.97, ""), ("rl2-notes 5.1.4", 0.96, "")) == [
+        "rl2-notes 7.1.7",
+        "rl2 7.1.2",
+        "rl2-notes 5.1.4",
+    ]
+
+
+def test_a_commentary_on_a_guideline_the_site_does_not_name_is_no_rule_either():
+    uses = tuple(use for use in _open_scope_uses() if use.edition_id != "edition:rl2")
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses))
+    ranked = _scored(("rl2-notes 7.1.7", 0.98, "As explained on 5.1.4."), ("rl2-notes 5.1.4", 0.96, ""))
+    assert binding_editions_first(ranked) == ranked
 
 
 def test_a_guideline_of_open_scope_is_still_searched_for():
@@ -232,10 +246,19 @@ async def test_a_commentary_found_without_its_rule_brings_the_rule_with_it():
         "rl2-notes 5.1.1",
         "rl2 7.8.12",
         "rl2-notes 7.8.12",
+        "rl2-3 4.1.5",
         "rl2-3-notes 4.1.5",
     ]
     assert shown[0].score == found[0].score
-    assert store.asked == [("law", "edition:rl2", ["5.1.1"])], "one read, and none for a guideline of open scope"
+    assert store.asked == [("law", "edition:rl2", ["5.1.1"]), ("law", "edition:rl2-3", ["4.1.5"])]
+
+
+async def test_a_commentary_on_a_guideline_that_does_not_apply_here_brings_no_rule():
+    uses = tuple(use for use in _open_scope_uses() if use.edition_id != "edition:rl2-3")
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses))
+    store, found = _StoredRules("rl2-3 4.1.5"), _hits("rl2-3-notes 4.1.5")
+    assert await with_explained_rules(store, found) == found
+    assert store.asked == []
 
 
 async def test_only_the_leading_commentary_brings_its_rule():

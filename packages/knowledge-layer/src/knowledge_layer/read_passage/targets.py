@@ -5,6 +5,7 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
+from agent.common.estate_paths import estate_path
 from agent.common.quoted_lines import one_line
 from knowledge_layer.revision_suggestions import NewerRead
 from knowledge_layer.revision_suggestions import newer_reads
@@ -92,6 +93,11 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
             document,
             names=lambda row: row[3],
             folder=lambda row: getattr(row[2], "folder_path", None),
+            shown_path=lambda row: estate_path(
+                getattr(row[0], "shelf", None),
+                getattr(row[2], "folder_path", None),
+                str(getattr(row[2], "file_name", "") or ""),
+            ),
             document_id=lambda row: _document_id(row[2]),
         )
         or designated(works, document).matches

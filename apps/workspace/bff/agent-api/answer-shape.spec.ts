@@ -221,7 +221,7 @@ describe('chosen columns', () => {
     }
   })
 
-  const MOST_WITHOUT = 208
+  const MOST_WITHOUT = 200
 
   it('are missing only where the baseline says so; choose them in print/columns.ts and take the name off the list', () => {
     const missing = reads.map(({ name }) => name).filter((name) => !(name in CHOSEN_COLUMNS))
