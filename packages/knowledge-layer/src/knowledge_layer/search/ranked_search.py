@@ -14,8 +14,9 @@ from knowledge_layer.search import superseded as revisions
 
 from .base_channels import BaseChannels
 from .binding_edition import binding_editions_first
+from .chunk_noise import drawings_after_text
 from .chunk_noise import noise_notice
-from .chunk_noise import readable_first
+from .chunk_noise import readable_and_hollow
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
@@ -166,8 +167,9 @@ class RankedSearch:
         merged = self.unread.said_in(merged)
         pool = list(merged.chunks)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
-        ordered = binding_editions_first(readable_first(reranked, furniture))
-        merged = merged.model_copy(update={"chunks": readable_first(ordered, furniture)})
+        readable, hollow = readable_and_hollow(reranked, furniture)
+        ordered = drawings_after_text(binding_editions_first(readable))
+        merged = merged.model_copy(update={"chunks": ordered + hollow})
         merged, groups_trailer = await self._answer(merged, pool)
         coverage = await search_results.coverage_gap(
             self.query, merged, verdict, self.engine.config, widened=self.requery_fired

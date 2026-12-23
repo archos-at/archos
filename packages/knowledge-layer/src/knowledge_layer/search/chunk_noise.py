@@ -145,6 +145,10 @@ _DRAWING_CONTENT_TYPE = "drawing"
 _DRAWING_MARGIN = 0.05
 
 
+def is_drawing(chunk) -> bool:
+    return _content_type(chunk) == _DRAWING_CONTENT_TYPE
+
+
 def drawings_after_text(chunks) -> list:
     ordered = list(chunks)
     keys = []
@@ -152,24 +156,18 @@ def drawings_after_text(chunks) -> list:
         outranking = [
             index
             for index in range(at + 1, len(ordered))
-            if _content_type(ordered[index]) != _DRAWING_CONTENT_TYPE
-            and ordered[index].score >= chunk.score - _DRAWING_MARGIN
+            if not is_drawing(ordered[index]) and ordered[index].score >= chunk.score - _DRAWING_MARGIN
         ]
-        behind = _content_type(chunk) == _DRAWING_CONTENT_TYPE and bool(outranking)
+        behind = is_drawing(chunk) and bool(outranking)
         keys.append((outranking[-1], 1, at) if behind else (at, 0, at))
     return [chunk for _, chunk in sorted(zip(keys, ordered, strict=True), key=lambda pair: pair[0])]
 
 
-def hollow_last(chunks, furniture: Furniture | None = None) -> list:
-    chunks = list(chunks)
-    hollow = [is_hollow_chunk(chunk, furniture_for(chunk, furniture or {})) for chunk in chunks]
-    return [chunk for chunk, empty in zip(chunks, hollow, strict=True) if not empty] + [
-        chunk for chunk, empty in zip(chunks, hollow, strict=True) if empty
-    ]
-
-
-def readable_first(chunks, furniture: Furniture | None = None) -> list:
-    return hollow_last(drawings_after_text(chunks), furniture)
+def readable_and_hollow(chunks, furniture: Furniture | None = None) -> tuple[list, list]:
+    parts: tuple[list, list] = ([], [])
+    for chunk in chunks:
+        parts[is_hollow_chunk(chunk, furniture_for(chunk, furniture or {}))].append(chunk)
+    return parts
 
 
 def noise_notice(dropped: int) -> str:
