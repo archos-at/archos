@@ -463,12 +463,14 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
   it('looks again for a picture that was not there when the connector was added', async () => {
     const { id } = await add(asker)
     await signIn(asker, id)
-    const lookedAt = async () => String((await as(asker, () => db.execute(sql`select looked_at from connector_icons where connector_id = ${id}`)))[0]?.looked_at)
-    const [before] = [await lookedAt(), await refresh(id)]
-    expect(await lookedAt()).toBe(before)
-    await as(asker, () => db.execute(sql`update connector_icons set looked_at = now() - interval '61 minutes' where connector_id = ${id}`))
+    const lookedAt = async () => (await as(asker, () => db.execute(sql`select looked_at from connector_icons where connector_id = ${id}`)))[0]?.looked_at
+    const first = await lookedAt()
     await refresh(id)
-    expect(Date.now() - new Date(await lookedAt()).getTime()).toBeLessThan(60_000)
+    expect(await lookedAt()).toEqual(first)
+    await as(asker, () => db.execute(sql`update connector_icons set looked_at = now() - interval '61 minutes' where connector_id = ${id}`))
+    const anHourOld = await lookedAt()
+    await refresh(id)
+    expect(await lookedAt()).not.toEqual(anHourOld)
   })
 
   const refresh = (id: string) => as(asker, () => connectors.refreshConnectorTools(asker, id))

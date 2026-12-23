@@ -167,9 +167,10 @@ export function changeOf(record: unknown): RegistryChange | null {
   const addresses = server.data.remotes.flatMap(addressesOf)
   const elsewhere: Listing[] = []
   for (const address of addresses) {
-    const isPublishers = publisher !== null && isWithin(address.hostname, publisher.speaksFor)
     if (address.signIn === null) continue
-    if (isPublishers) return { id, listing: ownListing(id, server.data, publisher.speaksFor, address.url, address.signIn) }
+    if (publisher && isWithin(address.hostname, publisher.speaksFor)) {
+      return { id, listing: ownListing(id, server.data, publisher.speaksFor, address.url, address.signIn) }
+    }
     if (isPlain(address)) elsewhere.push(strangersListing(id, address))
   }
   const [first = null] = elsewhere.toSorted((a, b) => (orderInDomain(a) < orderInDomain(b) ? -1 : 1))
