@@ -118,8 +118,8 @@ export const documentsOperations = [
     summary: 'Move a document to its shelf’s bin',
     description:
       'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
-      'in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold ' +
-      'refuses it (each 409).',
+      'in its shelf’s bin until `purgeAfter`. The pages inside a page, at every depth, go with it (`subpages` counts them); one the ' +
+      'caller may not delete stays, one level up, named in `stayed`: tell the person both. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).',
     method: 'POST',
     path: '/api/documents/[id]/bin',
     params: documentParams,
@@ -131,8 +131,8 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Restore a deleted document from the bin',
     description:
-      'Undoes `act: bin`: brings it back to the folder it came from, and reads it again. One that ' +
-      'went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.',
+      'Undoes `act: bin`: brings it back to the folder it came from, and reads it again. A page brings the pages that went with it (`subpages`). ' +
+      'Refused (409): one that went with its folder, or lay in one with its own access list that is deleted too (`details.folderId`: folder-change `act: restore`) or with the page it lies in (`details.documentId`: restore that).',
     method: 'POST',
     path: '/api/documents/[id]/restore',
     params: documentParams,
@@ -156,7 +156,7 @@ export const documentsOperations = [
       'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
       'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
       '`binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, ' +
-      'never skipped silently. Undo with file-run-change `act: undo-bin`.',
+      'never skipped silently. The pages inside a page go with it. Undo with file-run-change `act: undo-bin`.',
     method: 'POST',
     path: '/api/documents/bin-runs',
     body: startDocumentBinRunSchema,
@@ -169,7 +169,7 @@ export const documentsOperations = [
     summary: 'Read one multi-document delete run',
     description:
       'The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those ' +
-      '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
+      '`refused` with a reason, `subpages` (pages gone with the page they lie in), and `restorableUntil`. Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/bin-runs/[runId]',
     params: fileRunParams('bin'),

@@ -22,6 +22,7 @@ import {
   calloutTone,
   isCardDirective,
 } from '@/lib/text/page-directives'
+import { CITE_DIRECTIVE, citationOf, type PageCitation } from '@/lib/text/page-citations'
 import { pageIconIn } from '@/lib/pages/page-icon'
 
 type Directive = ContainerDirective | LeafDirective | TextDirective
@@ -95,6 +96,12 @@ function layoutElement(node: ContainerDirective): boolean {
   return node.data?.hName === COLUMN_TAG
 }
 
+function citationInWords({ label, url }: PageCitation): RootContent[] {
+  if (url === null) return [{ type: 'text', value: ` (${label})` }]
+  const link: RootContent = { type: 'link', url, children: [{ type: 'text', value: label }] }
+  return [{ type: 'text', value: ' (' }, link, { type: 'text', value: ')' }]
+}
+
 function transform(node: Directive, source: string): RootContent[] {
   if (node.type === 'textDirective') {
     if (isDirectiveMarker(node.name) && node.children.length === 0) {
@@ -111,6 +118,8 @@ function transform(node: Directive, source: string): RootContent[] {
     }
     const person = node.name === PERSON_DIRECTIVE && node.attributes?.user ? plainText(node.children, source).trim() : ''
     if (person) return [{ type: 'text', value: `@${person}` } satisfies Text]
+    const citation = node.name === CITE_DIRECTIVE ? citationOf(plainText(node.children, source), node.attributes ?? {}) : null
+    if (citation) return citationInWords(citation)
     const letter = node.name === PLACE_DIRECTIVE ? placeLetter(label) : null
     if (letter) {
       setElement(node, ANSWER_PLACE_TAG, { dataLetter: letter })

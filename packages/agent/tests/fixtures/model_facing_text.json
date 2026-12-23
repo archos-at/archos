@@ -6135,6 +6135,69 @@
       "type": "object"
     }
   },
+  "card:page": {
+    "description": null,
+    "schema": {
+      "description": "A page of the workspace the agent made or changed in this answer.\n\nSystem-emitted by the operations that write a page, one card per page and answer:\na page that was made and then changed is ``made``. The page is already in its\nplace, so there is nothing to file and nothing to accept; the card opens it.\n\n``title`` and ``icon`` are what the page was called when the answer was written.\nIts name, place and preview are read when the card is seen, with the reader's\nown rights, so a page that was renamed, moved or deleted since shows as it is.",
+      "properties": {
+        "change": {
+          "description": "Whether the answer made the page or changed it",
+          "enum": [
+            "made",
+            "changed"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "document_id": {
+          "description": "The page's document id",
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its emoji then",
+          "title": "Icon"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page's title when the answer was written",
+          "title": "Title"
+        },
+        "type": {
+          "const": "page",
+          "default": "page",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "change"
+      ],
+      "title": "PageCard",
+      "type": "object"
+    }
+  },
   "card:project_profile_patch": {
     "description": "Building blocks (reused object shapes):\n  ProjectProfilePatchOperation = { op*: \"add\" | \"replace\" | \"remove\", path*: string (For a confirmed hard fact use \"/facts/<key>\" with op \"add\" (works for both new and changed values). For an uncertain inference use \"/assumptions/<key>\". Known fact keys and values: main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; building_class: GK1|GK2|GK3|GK4|GK5; escape_level: <=7m|7-11m|11-22m|>22m; existing_or_new: existing|new_build|extension_and_conversion; land_designation: building_land|traffic_area|open_land|core|mixed; development_pattern: open|semi_detached|closed; safety_category: low|medium|high; existing_age: <10|10-30|30-50|>50; storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; high_rise_details: free text), value: Any (The PLAIN value only (e.g. \"GK4\", 3, true) — never wrap it in an object; the app adds provenance metadata when the user accepts.) }\n  ProjectProfilePatchPreviewItem = { label*: string, before*: string, after*: string }\n\nCard types:\n  - \"project_profile_patch\"\n      shape: { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation], preview: [ProjectProfilePatchPreviewItem] }\n\nEvery text field is PLAIN TEXT:\n  No card renders markdown. Write the words, not the markup — no [text](url) links, no\n  **bold**, no `code`. A card that needs a link to its source already has one: the card\n  builds it from the fields you filled in, so writing one yourself adds a second, unchecked\n  claim next to the checked one.\n\nWorked examples (copy the nesting exactly):\n  project_profile_patch:\n    {\"type\": \"project_profile_patch\", \"title\": \"Projektkontext aktualisieren: Fluchtniveau\", \"rationale\": \"Sie haben angegeben, dass das oberste Fluchtniveau bei 25 m liegt — damit ist das Gebäude ein Hochhaus (> 22 m) und OIB-Richtlinie 2.3 wird anwendbar.\", \"patch\": [{\"op\": \"add\", \"path\": \"/facts/fluchtniveau\", \"value\": \">22m\"}], \"preview\": [{\"label\": \"Escape level\", \"before\": \"11–22m\", \"after\": \"> 22m\"}]}",
     "schema": {
@@ -9606,6 +9669,46 @@
           "model": "DocumentDraftCard",
           "summary": "A document the agent wrote into this conversation's working directory.",
           "type": "document_draft"
+        },
+        {
+          "emittedBy": "system",
+          "example": null,
+          "fields": [
+            {
+              "constraints": [
+                "non-empty"
+              ],
+              "description": "The page's document id",
+              "name": "document_id",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "description": "Whether the answer made the page or changed it",
+              "name": "change",
+              "required": true,
+              "type": "\"made\" | \"changed\""
+            },
+            {
+              "constraints": [],
+              "description": "The page's title when the answer was written",
+              "name": "title",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "description": "Its emoji then",
+              "name": "icon",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "interaction": "presentational",
+          "model": "PageCard",
+          "summary": "A page of the workspace the agent made or changed in this answer.",
+          "type": "page"
         },
         {
           "emittedBy": "system",

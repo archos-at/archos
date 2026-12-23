@@ -47,6 +47,7 @@ const CASES: Record<string, string> = {
   'a link to a page': `Siehe [Brandschutz](${HREF}) dort`,
   'a person': 'Frag :person[Anna Maier]{user="user_1"} dazu',
   'inline math': 'Fläche $a \\cdot b$ gesamt',
+  'sources behind their words': `Die Wand trägt:cite[Statik, S. 4]{document="${ID}" page="4" quote="Die Wand trägt."}:cite[Merkblatt]{url="https://example.at/merkblatt"}.`,
 }
 
 describe('a page as blocks', () => {
@@ -91,6 +92,19 @@ describe('a page as blocks', () => {
     expect(types(open(markdown).page).filter((type) => type === 'taskList' || type === 'source')).toEqual(['taskList', 'taskList'])
     expect(open(rewritten(markdown)).page.eq(open(markdown).page)).toBe(true)
   })
+
+  it.each(['---', '| A | B |\n| - | - |\n| c | d |', '![Foto](/api/documents/x/file)', '> Zitat', ':::callout{tone="note"}\nHinweis\n:::', '```mermaid\ngraph TD\n```', '$$\nE\n$$', '::contents'])(
+    'reads back a point that holds %j below another block',
+    (markdown) => {
+      const held = open(markdown).page.firstChild as PageNode
+      const { listItem, taskItem, paragraph, bulletList, taskList, horizontalRule, blockquote } = schema.nodes
+      const line = paragraph.create(null, schema.text('Punkt'))
+      for (const above of [[line], [line, bulletList.create(null, listItem.create(null, line))], [line, blockquote.create(null, line)], [line, horizontalRule.create()]]) {
+        const page = schema.nodes.doc.create(null, [bulletList.create(null, listItem.create(null, [...above, held])), taskList.create(null, taskItem.create({ checked: true }, [...above, held]))])
+        expect(open(new PageText().write(page)).page.toJSON()).toEqual(page.toJSON())
+      }
+    }
+  )
 
   it('reads a box without words as a task', () => {
     const { page } = open('- [ ] \n- [x]\n- [ ] Statik\n')

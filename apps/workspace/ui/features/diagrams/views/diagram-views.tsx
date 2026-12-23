@@ -20,6 +20,13 @@ import { GraphCanvas, type GraphEdgeSpec, type GraphNodeSpec, type GraphSpec } f
 import { FLOW_NODE_TYPES, MAP_NODE_TYPES } from './graph-nodes'
 
 const NODE_GAP = 28
+const RANK_GAP = 40
+const SIDES = 16
+
+export function flowNodeWidth({ width, across, gap, longestWord }: { width: number; across: number; gap: number; longestWord: number }): number {
+  const floor = Math.min(190, Math.max(132, longestWord * 7.4 + 26))
+  return Math.floor(Math.min(230, Math.max(floor, (width - SIDES - (across - 1) * gap) / across)))
+}
 
 const PASSES = new WeakMap<FlowModel, Map<string, unknown>>()
 
@@ -56,8 +63,7 @@ function FlowGraph({ model, label }: { model: FlowModel; label: string }) {
       const breadth = widestRank(model, direction)
       const across = direction === 'TB' ? breadth : Math.max(2, model.nodes.length / breadth)
       const longestWord = Math.max(...model.nodes.flatMap((node) => node.label.split(/\s+/).map((word) => word.length)))
-      const floor = Math.min(190, Math.max(132, longestWord * 7.4 + 26))
-      const nodeWidth = Math.round(Math.min(230, Math.max(floor, (width - 16 - (across - 1) * NODE_GAP) / across)))
+      const nodeWidth = flowNodeWidth({ width, across, gap: direction === 'TB' ? NODE_GAP : RANK_GAP, longestWord })
       const nodes: GraphNodeSpec[] = model.nodes.map((node) => ({
         id: node.id,
         type: node.shape,
@@ -76,7 +82,7 @@ function FlowGraph({ model, label }: { model: FlowModel; label: string }) {
     [model]
   )
   return (
-    <GraphCanvas build={build} label={label} nodeTypes={FLOW_NODE_TYPES} nodesep={NODE_GAP} ranksep={40} />
+    <GraphCanvas build={build} label={label} nodeTypes={FLOW_NODE_TYPES} nodesep={NODE_GAP} ranksep={RANK_GAP} />
   )
 }
 

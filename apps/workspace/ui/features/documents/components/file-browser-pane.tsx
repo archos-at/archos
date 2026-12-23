@@ -37,7 +37,6 @@ import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
 import { NewPageButton } from './new-page-button'
 import type { FileShelf } from '../lib/file-shelf'
-import { NewFolderControl } from './folder-controls'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
 import type { KnowledgeTally } from '../lib/folder-knowledge'
 import { folderRollupsOf } from '../lib/folder-rollups'
@@ -332,7 +331,7 @@ export function FileBrowserPane({
     )
   }
 
-  const newPageControl = newPage && writableHere && <NewPageButton newPage={newPage} size="default" attr="files-empty-new-page" />
+  const newPageControl = newPage && writableHere && <NewPageButton newPage={newPage} attr="files-empty-new-page" />
   const emptyLevelActions = newPageControl ? (
     <div className="flex flex-wrap items-center gap-2">
       {uploadControl}
@@ -346,21 +345,11 @@ export function FileBrowserPane({
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <EmptyState variant="bare" data-empty-level=""
+        <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
           description={t(`browser.noDocumentsDescription.${shelfSource}`)}
-          action={
-            folderNav && !folderNav.readOnly && writableHere ? (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {uploadControl}
-                {newPageControl}
-                <NewFolderControl currentFolderId={currentFolderId} onCreateFolder={folderNav.onCreateFolder} />
-              </div>
-            ) : (
-              emptyLevelActions
-            )
-          }
+          action={emptyLevelActions}
         />
       </div>
     )
@@ -406,7 +395,6 @@ export function FileBrowserPane({
           folders={folderNav.folders}
           currentFolderId={folderNav.currentFolderId}
           onNavigate={folderNav.onNavigate}
-          onCreateFolder={folderNav.readOnly || picking ? undefined : folderNav.onCreateFolder}
           onDropDocument={onDropDocumentInFolder}
           onDropFolder={onDropFolderInFolder}
           canAcceptFolder={canAcceptFolder}
@@ -417,7 +405,7 @@ export function FileBrowserPane({
           rootToolsElsewhere={rootToolsInMenu}
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
-              and went moved „Ordner anlegen“ under the pointer (finding 19). */}
+              and went moved the presses beside it under the pointer (finding 19). */}
           {selection?.onStart && !picking && (
             <Button
               type="button"
@@ -517,9 +505,7 @@ export function FileBrowserPane({
           {...levelTransition(navDirection, 16)}
           className={cn(CONTENT_MAX, 'px-4 pt-6')}
         >
-          {/* `data-empty-level`: its Hochladen is the pane's one ink press, so the phone's floating one steps out
-              (`UploadFab`); the tool row's is never ink. A finger cannot drop on a page. */}
-          <EmptyState variant="bare" className="items-start py-0 text-left" data-empty-level=""
+          <EmptyState variant="bare" className="items-start py-0 text-left"
             icon={FolderOpen}
             title={t('browser.folderEmptyTitle')}
             description={t(touch ? 'browser.folderEmptyDescriptionTouch' : 'browser.folderEmptyDescription')}

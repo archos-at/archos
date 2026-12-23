@@ -16,6 +16,7 @@ import {
   type RoomPeer,
 } from '@/lib/annotations/room-types'
 import { defineChannel } from './channel'
+import { documentRoomTopic } from './document-topic'
 import { publish } from './hub'
 import { AGENT_PEER_PREFIX } from './types'
 import { flushRoster, forgetRosterPeer, noteRosterPeer, readRoster, rosterKey, type RosterEntry, type RosterFacts } from './roster'
@@ -30,13 +31,11 @@ const DOCUMENT_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 export const documentChannelKey = (documentId: string) => `doc:${documentId}`
 
-export const documentRoomTopic = (documentId: string) => `rt:doc:${documentId}`
-
 function observeRoom(documentId: string, organizationId: string, events: ReadonlyArray<{ kind: string }>): void {
   const key = rosterKey(organizationId, documentChannelKey(documentId))
   for (const raw of events) {
     const event = raw as RoomEvent
-    if (event.kind === 'annotations.changed' || event.kind === 'content.changed') continue
+    if (event.kind === 'annotations.changed' || event.kind === 'content.changed' || event.kind === 'standing.changed' || event.kind === 'bin.changed' || event.kind === 'name.changed') continue
     if (event.kind === 'presence') {
       if (event.state === 'gone') forgetRosterPeer(key, event.peer.peerId)
       else noteRosterPeer(key, event.peer, event.ttlMs)

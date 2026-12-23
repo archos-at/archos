@@ -636,6 +636,19 @@ export const chat: typeof en.chat = {
           'Ist dem Fenster ein Wintergarten oder eine verglaste Loggia vorgelagert, gilt die Anforderung für die äußere und die innere Lichteintrittsfläche (Pkt. 9.1.5); die Karte prüft nur eine davon.',
       },
     },
+    page: {
+      eyebrow: { made: 'Neue Seite', changed: 'Seite geändert' },
+      open: 'Seite öffnen',
+      untitled: 'Seite',
+      shelf: { project: 'Projekt', office_shelf: 'Bürobibliothek', personal: 'Meine Ablage' },
+      gone: 'Diese Seite gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      documentGone: 'Dieses Dokument gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      unread: 'Die Seite lässt sich gerade nicht laden.',
+      retry: 'Erneut versuchen',
+      several: '{count} Seiten',
+      showAll: 'Alle {count} Seiten zeigen',
+      showFewer: 'Weniger zeigen',
+    },
     documentDraft: {
       release: {
         title: 'Beruht auf vertraulichen Unterlagen',
@@ -1400,6 +1413,12 @@ export const chat: typeof en.chat = {
       ofConnector: {
         connectorCall: { doing: 'Verwendet {connector}', done: '{connector} verwendet', name: '{connector} verwenden' },
         connectorToolFind: { doing: 'Sucht ein Werkzeug von {connector}', done: 'Werkzeug von {connector} gesucht', name: 'Werkzeug von {connector} suchen' },
+      },
+      ofPage: {
+        pageRead: { doing: 'Liest die Seite „{title}“', done: 'Seite „{title}“ gelesen', name: 'Seite „{title}“ lesen' },
+        pageCreate: { doing: 'Legt die Seite „{title}“ an', done: 'Seite „{title}“ angelegt', name: 'Seite „{title}“ anlegen' },
+        pageEdit: { doing: 'Schreibt in die Seite „{title}“', done: 'Seite „{title}“ bearbeitet', name: 'Seite „{title}“ bearbeiten' },
+        pageDuplicate: { doing: 'Dupliziert die Seite „{title}“', done: 'Seite „{title}“ dupliziert', name: 'Seite „{title}“ duplizieren' },
       },
       operation: {
         noteSave: { doing: 'Speichert eine Notiz', done: 'Notiz gespeichert', name: 'Notiz speichern' },

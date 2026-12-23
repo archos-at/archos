@@ -25,7 +25,7 @@ Preconditions:
 - `LOCAL_STACK_FLAGS=collaboration,agent-requests` exported for `task local:up` and for `task local:session`: people in the `@` menu need the first, `page-agent` both.
 - Select words with the mouse. A selection made by script does not reach the editor.
 
-- **Start.** `agent-browser click '[data-testid="files-new-page"]'`, then `agent-browser wait '[data-testid="page-body"]'`. Type the title and press Enter: the cursor is in the text. `[data-testid="page-saving"]` reads `Saved` within two seconds of the last key.
+- **Start.** `agent-browser click '[data-testid="files-add"]'`, `agent-browser click '[data-testid="files-new-page"]'`, then `agent-browser wait '[data-testid="page-body"]'`. Type the title and press Enter: the cursor is in the text. `[data-testid="page-saving"]` reads `Saved` within two seconds of the last key.
 - **Elements.** `/` opens `[data-testid="page-caret-menu"]`; `/callout` and Enter makes a `[data-testid="page-callout"]`. `# `, `- `, `[] ` and `> ` at the start of a line make a heading, a list, a to-do and a toggle.
 - **Links.** `@` and part of a name, then Enter. The other page then lists this one under `[data-testid="page-linked-from"]`.
 - **Inside.** `/page` and Enter creates a page in this one and opens it; `[data-testid="page-parent"]` leads back.

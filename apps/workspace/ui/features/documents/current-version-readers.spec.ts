@@ -16,6 +16,7 @@ const READERS: Record<string, string> = {
   'ui/features/documents/hooks/use-revision-view.ts': `${IN_THE_VERSIONED_VIEW} (its drawing review)`,
   'ui/features/similar-passages/lib/use-similar-passages.ts': 'a dialog stage, built afresh each time a passage opens',
   'ui/features/chat/components/source-preview/use-document-preview.tsx': 'a dialog that drops its source on close and reads it again on open',
+  'ui/features/documents/pages/lib/cited-viewer.ts': 'a cited source beside the page: it drops its bytes on close and reads them again each time a citation opens',
   'ui/features/documents/components/revision-compare/lib/page-source.ts': 'opens the pages anew on every call',
   'ui/features/project-intake/components/profile/excerpt-loader.ts':
     'keeps four opened PDFs while the profile is shown; a profile quote cites an uploaded PDF, never a generated file',

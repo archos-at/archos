@@ -133,7 +133,7 @@ function PhoneUploadFabFixture(): JSX.Element {
           />
         </div>
         <UploadFab inSheet={false}>
-          <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders />
+          <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders glyphOnly onNewFolder={() => {}} />
         </UploadFab>
       </div>
     </main>

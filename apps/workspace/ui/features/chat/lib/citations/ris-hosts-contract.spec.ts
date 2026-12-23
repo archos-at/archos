@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { RIS_DOCUMENT_HOSTS, isRisUrl } from './target'
+import { LAW_TEXT_HOSTS, isLawTextUrl } from '@/lib/law-text/hosts'
 
 const REPO_ROOT = join(__dirname, '..', '..', '..', '..', '..', '..', '..')
 const RECORD = join(REPO_ROOT, 'configs', 'sources', 'at', 'ris', 'source.yml')
@@ -23,18 +23,18 @@ describe('RIS reader host contract', () => {
     const hosts = backendHosts()
     expect(hosts.length).toBeGreaterThan(0)
     for (const host of hosts) {
-      expect(isRisUrl(`https://${host}/Dokumente/Bundesnormen/NOR40217157/NOR40217157.html`)).toBe(
+      expect(isLawTextUrl(`https://${host}/Dokumente/Bundesnormen/NOR40217157/NOR40217157.html`)).toBe(
         true
       )
     }
-    expect(new Set(RIS_DOCUMENT_HOSTS)).toEqual(new Set(hosts))
+    expect(new Set(LAW_TEXT_HOSTS)).toEqual(new Set(hosts))
   })
 
   it('refuses anything else, however RIS-shaped', () => {
-    expect(isRisUrl('https://ris.bka.gv.at.evil.example/Dokument.wxe')).toBe(false)
-    expect(isRisUrl('https://example.org/ris.bka.gv.at')).toBe(false)
-    expect(isRisUrl('http://www.ris.bka.gv.at/Dokument.wxe')).toBe(false)
-    expect(isRisUrl(undefined)).toBe(false)
-    expect(isRisUrl('not a url')).toBe(false)
+    expect(isLawTextUrl('https://ris.bka.gv.at.evil.example/Dokument.wxe')).toBe(false)
+    expect(isLawTextUrl('https://example.org/ris.bka.gv.at')).toBe(false)
+    expect(isLawTextUrl('http://www.ris.bka.gv.at/Dokument.wxe')).toBe(false)
+    expect(isLawTextUrl(undefined)).toBe(false)
+    expect(isLawTextUrl('not a url')).toBe(false)
   })
 })

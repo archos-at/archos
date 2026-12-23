@@ -38,6 +38,7 @@ import { PassageMarksLayer } from './passage-marks-layer'
 import { CitedWords } from './cited-words'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import { useReturnToPlace } from '../../hooks/use-page-trail'
 import { holds, looking } from '../../lib/file-view-machine'
 import type { ViewMeeting } from './view-round'
 
@@ -126,7 +127,7 @@ function PlanContent({
       </div>
     )
   }
-  if (state.opensAsPage) return <PlanPage state={state} />
+  if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
     const converting = surface.kind === 'pages' && surface.converted
     return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
@@ -136,8 +137,9 @@ function PlanContent({
   return <PlanUnavailable state={state} />
 }
 
-function PlanPage({ state }: { state: DocumentViewState }): JSX.Element {
+function PlanPage({ state, well }: { state: DocumentViewState; well: HTMLElement | null }): JSX.Element {
   const { askPassage, cited, file, markLinkBase, passageMarks } = state
+  useReturnToPlace(well, file.id)
   const discussion = useMemo(
     (): PageDiscussion => ({ marks: passageMarks, markLinkBase, onAsk: askPassage, cited }),
     [askPassage, cited, markLinkBase, passageMarks]

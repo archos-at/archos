@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { linkFromPlace, openLinkedDocument, storedDocumentIn } from './open-linked'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { linkFromPlace, openInPlace, openLinkedDocument, storedDocumentIn } from './open-linked'
 import { useFilePreviewStore } from './stores/file-preview-store'
 
 const peek = vi.hoisted(() => ({ open: vi.fn(async (_target: unknown) => true) }))
@@ -38,6 +38,39 @@ describe('opening it beside the chat', () => {
     peek.open.mockResolvedValue(false)
     await expect(openLinkedDocument(`/app/office-shelf?doc=${DOC}&page=2`)).resolves.toBe(false)
     expect(useFilePreviewStore.getState().viewerTarget).toBeNull()
+  })
+})
+
+describe('opening it without leaving the chat', () => {
+  const HREF = `/app/office-shelf?doc=${DOC}`
+  const rowAnswers = (status: number, body: unknown): void => {
+    vi.stubGlobal('fetch', async () => Response.json(body, { status }))
+  }
+
+  beforeEach(() => peek.open.mockResolvedValue(true))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lies over the chat on a phone, where nothing stands beside it', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    await expect(openInPlace(HREF)).resolves.toBe('shown')
+    expect(peek.open).toHaveBeenLastCalledWith({ documentId: DOC, source: 'office', presentation: 'modal' })
+  })
+
+  it.each([
+    ['gone', 'the reader has no such document', 404, {}],
+    ['gone', 'the reader may not see it', 403, {}],
+    ['elsewhere', 'it is there but cannot be shown here', 200, { document: { id: DOC, filename: 'a.md' } }],
+    ['elsewhere', 'nobody can say', 503, {}],
+  ])('says %s when %s', async (opened, _when, status, body) => {
+    peek.open.mockResolvedValue(false)
+    rowAnswers(status, body)
+    await expect(openInPlace(HREF)).resolves.toBe(opened)
+  })
+
+  it('leaves a link to no document to its own address', async () => {
+    peek.open.mockClear()
+    await expect(openInPlace('/app/projects/p1')).resolves.toBe('elsewhere')
+    expect(peek.open).not.toHaveBeenCalled()
   })
 })
 

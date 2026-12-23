@@ -100,5 +100,7 @@ export function withoutEdges(nodes: readonly PhrasingContent[]): PhrasingContent
   })
 }
 
+export const inOneCell = (nodes: readonly PhrasingContent[]): PhrasingContent[] => withoutEdges(nodes).map((node) => (node.type === 'break' ? { type: 'html', value: '<br>' } : node))
+
 export const oneLine = (nodes: readonly PhrasingContent[]): PhrasingContent[] =>
   withoutEdges(nodes).map((node) => (node.type === 'break' ? { type: 'text', value: ' ' } : node))

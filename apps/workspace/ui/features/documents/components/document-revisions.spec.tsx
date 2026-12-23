@@ -32,6 +32,19 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
   })
 
+  it('says of a page who made it and who changed it last, never that it was uploaded', async () => {
+    const page = fileFixture({ filename: 'Bemusterung.md', contentType: 'text/markdown', authoredBy: 'user' })
+    const { unmount } = renderSection({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'published')]) })
+    expect(await screen.findByTestId('revision-header-act')).toHaveTextContent('Angelegt von Anna Berger · 01.09.2026')
+    unmount()
+
+    await renderOpen({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'published')]) })
+    const [newest, first] = await screen.findAllByTestId('revision-timeline-row')
+    expect(newest).toHaveTextContent('Geändert von Anna Berger')
+    expect(first).toHaveTextContent('Angelegt von Anna Berger')
+    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Hochgeladen')
+  })
+
   it('gives a Fassung that went through review its state and the three stages, named, the current one in ink', async () => {
     renderSection({
       viewer: reviewer,
@@ -208,6 +221,16 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
 
     expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getAllByTestId('revision-timeline-row')[0]).toHaveAttribute('data-kind', 'newer')
+  })
+
+  it.each([
+    ['draft', 'false'],
+    ['in_review', 'true'],
+  ] as const)('of a page in the state %s: open %s, for its draft is published by itself', async (state, isOpen) => {
+    const page = fileFixture({ filename: 'Bemusterung.md', contentType: 'text/markdown', authoredBy: 'user' })
+    renderSection({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'published'), makeVersion(2, state)]) })
+    await screen.findByTestId('revision-header-label')
+    expect(await toggle()).toHaveAttribute('aria-expanded', isOpen)
   })
 })
 

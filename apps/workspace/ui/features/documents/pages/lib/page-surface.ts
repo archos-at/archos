@@ -31,7 +31,8 @@ const TEXT = cn(
   '[&_blockquote]:border-foreground/30 [&_blockquote]:my-2 [&_blockquote]:border-l [&_blockquote]:pl-4',
   '[&_:not(pre)>code]:bg-desk [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em]',
   '[&_pre]:bg-desk [&_pre]:rounded-surface [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:p-4 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-relaxed',
-  '[&_a[rel]]:decoration-border [&_a[rel]]:underline [&_a[rel]]:underline-offset-4 [&_hr]:border-base [&_hr]:my-5',
+  '[&_a[rel]]:cursor-pointer [&_a[rel]]:decoration-foreground/40 [&_a[rel]]:underline [&_a[rel]]:underline-offset-4 [&_a[rel]:hover]:decoration-foreground [&_hr]:border-base [&_hr]:my-5',
+  "pointer-coarse:[&_hr]:relative pointer-coarse:[&_hr]:overflow-visible pointer-coarse:[&_hr]:before:absolute pointer-coarse:[&_hr]:before:inset-x-0 pointer-coarse:[&_hr]:before:-inset-y-5 pointer-coarse:[&_hr]:before:content-['']",
   '[&_hr.ProseMirror-selectednode]:outline-ring [&_hr.ProseMirror-selectednode]:outline-2 [&_hr.ProseMirror-selectednode]:outline-offset-4'
 )
 const TABLES = cn(
@@ -49,15 +50,18 @@ const CHANGES = cn(
 )
 
 const SELECTED = cn(
-  '[&_.page-block-selected]:relative [&_.page-block-selected]:after:pointer-events-none [&_.page-block-selected]:after:absolute [&_.page-block-selected]:after:-inset-0.5',
-  "[&_.page-block-selected]:after:rounded-control [&_.page-block-selected]:after:bg-foreground/10 [&_.page-block-selected]:after:content-['']"
+  '[&_.page-block-selected]:relative [&_.page-block-selected]:scroll-my-16 [&_.page-block-selected]:after:pointer-events-none [&_.page-block-selected]:after:absolute [&_.page-block-selected]:after:-inset-0.5',
+  "[&_.page-block-selected]:after:rounded-control [&_.page-block-selected]:after:bg-foreground/10 [&_.page-block-selected]:after:content-['']",
+  '[&_hr.page-block-selected]:overflow-visible [&_hr.page-block-selected]:after:-inset-y-2'
 )
 
 const PASSAGES = cn(
   '[&_.page-passage]:bg-foreground/12 [&_.page-passage-closed]:bg-foreground/5 [&_:is(.page-passage-open,.page-passage-cited)]:bg-foreground/22',
-  '[&_:is(.page-passage,.page-passage-closed,.page-passage-open)]:cursor-pointer'
+  '[&_:is(.page-passage,.page-passage-closed,.page-passage-open)]:cursor-pointer',
+  '[&_.page-selection]:bg-primary/22'
 )
 
 export const PAGE_TYPOGRAPHY = cn('text-foreground text-answer break-words', HEADINGS, TEXT, LISTS, CHECKBOXES, TABLES, LAYOUT)
 export const PAGE_SURFACE = cn('relative min-h-[40svh] pb-32 outline-none!', PAGE_TYPOGRAPHY, PLACEHOLDER, CHANGES, SELECTED, PASSAGES)
 export const PAGE_GUTTER = 'px-4 @2xl/page:px-16'
+export const PAGE_TITLE = 'text-foreground w-full bg-transparent text-3xl leading-tight font-medium break-words hyphens-auto [hyphenate-limit-chars:10_4_4]'

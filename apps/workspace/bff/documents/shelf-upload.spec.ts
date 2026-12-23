@@ -56,7 +56,7 @@ vi.mock('./revision-title-block', () => ({
 }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 
-import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, FileMissingError, NotFoundError } from '@/lib/api/errors'
 import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -297,6 +297,13 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(copyId).not.toBe(source.fileId)
     expect(vi.mocked(insertDocument).mock.calls[0][0]).toMatchObject({ id: result.documentId, projectId: 'proj-2', fileId: copyId, contentHash: HASH })
     expect(vi.mocked(insertPublishedVersion).mock.calls[0][0]).toMatchObject({ fileId: copyId })
+  })
+
+  it('says that the file to copy is missing, and leaves nothing behind', async () => {
+    files.copy.mockRejectedValue(new FilesRefusal('upload', 404, { error: 'no_such_file', message: 'no such file' }))
+    const source = { name: 'plan.pdf', type: 'application/pdf', size: 8, fileId: '00000000-0000-4000-8000-0000000000e1' }
+    await expect(uploadToShelf(session, { kind: 'project', projectId: 'proj-2' }, { file: source, folderId: null, onConflict: 'refuse' })).rejects.toBeInstanceOf(FileMissingError)
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 })
 

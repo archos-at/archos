@@ -68,7 +68,7 @@ const PHONE_PALETTE_CLASS = [
   'max-md:data-[state=open]:zoom-in-100 max-md:data-[state=closed]:zoom-out-100',
 ].join(' ')
 
-const OFFICE = {}
+const OFFICE_AND_OWN = { scope: 'office_and_own' } as const
 
 function JumpShortcut({ jumpKey }: { jumpKey: string }) {
   return (
@@ -143,7 +143,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   const words = query.trim()
 
   const asked = React.useMemo(() => paletteKindQuery(kind), [kind])
-  const search = usePaletteSearch(query, OFFICE, open, { ...asked, currentOnly: true, nearProjectId: projectId })
+  const search = usePaletteSearch(query, OFFICE_AND_OWN, open, { ...asked, currentOnly: true, nearProjectId: projectId })
   const { user, organizationId, signOut } = useAuth()
   const owner = user?.id ? openedOwner(organizationId, user.id) : null
   const recent = useRecentOpened(open, owner)

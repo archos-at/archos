@@ -36,7 +36,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'POST /api/documents/[id]/page/decision': {
     category: 'other',
-    reason: 'a person keeps or undoes what an agent wrote in a page; an agent that decides on its own edit would leave the person no decision',
+    reason: 'a person takes back what an agent wrote in a page, or brings it back; the agent changes the page again with wiki-edit instead',
   },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',

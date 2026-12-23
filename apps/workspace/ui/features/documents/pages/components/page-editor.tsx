@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import type { JSONContent, Range } from '@tiptap/core'
+import type { Range } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { toast } from 'sonner'
+import { useNewPage } from '../../hooks/use-new-page'
 import type { PassageMarks } from '../../hooks/use-passage-marks'
 import type { CitedPlace } from '../../lib/cited-place'
 import { createMenuController, type MenuController } from '@/components/ui/menu'
@@ -14,28 +15,34 @@ import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
 import { BringFilesContext, type BringFiles } from '../blocks/page-context'
+import { roomForBar } from '../hooks/use-caret-in-view'
 import type { PageWriting } from '../hooks/use-page-writing'
-import { awaitedNameAt, fillAwaited } from '../lib/awaited-file'
+import { awaitedPlace } from '../lib/awaited-file'
 import { selectedRun } from '../lib/block-selection'
 import { isFromOthers } from '../lib/edit-origin'
 import { pageClient } from '../lib/page-client'
-import { placeBlocks, type BlockHost, type InsertAs } from '../lib/page-blocks'
+import { holdPlace, putMadePage, type HeldPlace } from '../lib/made-page'
+import type { BlockHost, InsertAs } from '../lib/page-blocks'
 import { pageExtensions, type PlaceholderKind } from '../lib/page-extensions'
 import { followLink } from '../lib/page-links'
-import { pastedHtml, pastedText } from '../lib/page-paste'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
 import { pageContent, readPageSource } from '../lib/page-source'
-import { isAtTop, writeAtStart, type CaretBeside } from '../lib/page-top'
+import { leavesTop, writeAtStart, type CaretBeside } from '../lib/page-top'
 import { focusInPlace } from '../lib/still-focus'
+import type { StarterMoves } from '../lib/starter-in-text'
 import type { TitleRestMoves } from '../lib/title-rest'
+import { toggleMemoryOf } from '../lib/toggle-memory'
 import { PAGE_GUTTER, PAGE_SURFACE } from '../lib/page-surface'
-import { isPicture, pictureSource, uploadBesidePage } from '../lib/page-upload'
+import { isPicture, pictureLoaded, pictureSource, uploadBesidePage } from '../lib/page-upload'
+import { bringFiles, placeAtCaret, type FileHost } from '../lib/page-uploads'
 import { BlockActions } from './block-actions'
 import { BlockSurface, type OpenMenuAt } from './block-surface'
 import { CaretMenu } from './caret-menu'
 import { PhoneBar } from './phone-bar'
 import { CitedPassage } from './cited-passage'
+import { PageCitations } from './page-citations'
 import { PageThreads } from './page-threads'
+import { LinkBar } from './link-bar'
 import { PageStarters } from './page-starters'
 import { SelectionToolbar } from './selection-toolbar'
 import { TableControls } from './table-controls'
@@ -53,11 +60,6 @@ export interface PageDiscussion {
 
 export const NO_DISCUSSION: PageDiscussion = { marks: null, markLinkBase: null, onAsk: null, cited: null }
 
-interface FilePlace {
-  readonly at?: number
-  readonly awaited?: string | null
-}
-
 export interface PageEditorHandle {
   readonly writeAtStart: (carried: string, caret?: CaretBeside) => void
 }
@@ -68,27 +70,35 @@ export function PageEditor({
   discussion: { marks, markLinkBase, onAsk, cited },
   openDocument,
   onReady,
-  onStart,
   onLeaveTop,
   titleRest,
+  starter,
 }: {
   page: PageView
   writing: PageWriting
   discussion: PageDiscussion
   openDocument: (href: string) => void
   onReady: (handle: PageEditorHandle) => void
-  onStart: (title: string) => void
   onLeaveTop: () => void
   titleRest: TitleRestMoves
+  starter: StarterMoves
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
   const [caretMenu] = useState(createTriggerMenuController)
+  const [room] = useState(roomForBar)
   const [insertAs, setInsertAs] = useState<InsertAs>('link')
   const [blockMenu] = useState<MenuController>(() => createMenuController())
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isCiting, setIsCiting] = useState(false)
   const pictures = useRef<HTMLInputElement>(null)
-  const pictureRange = useRef<Range | null>(null)
-  const latest = useRef({ t, writing, onLeaveTop, titleRest, openDocument, addFiles: (_files: File[], _place?: FilePlace): void => undefined, openBlockMenu: (): boolean => false })
+  const upload = async (file: File): ReturnType<FileHost['upload']> => {
+    const { id, name } = await uploadBesidePage(page, file)
+    if (!isPicture(file)) return { type: 'fileCard', attrs: { href: hrefOfDocument(page, id), label: name } }
+    const src = pictureSource(id)
+    await pictureLoaded(src)
+    return { type: 'image', attrs: { src } }
+  }
+  const latest = useRef({ t, writing, onLeaveTop, titleRest, starter, openDocument, upload, openBlockMenu: (): boolean => false })
 
   const [setup] = useState(() => ({
     content: pageContent(readPageSource(page.markdown)),
@@ -96,10 +106,21 @@ export function PageEditor({
       placeholder: (kind) => latest.current.t(HINTS[kind]),
       taskLabel: (text) => text.trim() || latest.current.t('blocks.taskList.name'),
       openBlockMenu: () => latest.current.openBlockMenu(),
+      files: {
+        upload: (file) => latest.current.upload(file),
+        onFailed: ({ name }) => void toast.error(latest.current.t('image.failed', { name })),
+        waiting: (name) => latest.current.t('image.uploading', { name }),
+      },
+      onPicturesLeftOut: (count) => void toast.warning(count === 1 ? latest.current.t('image.leftOut.one') : latest.current.t('image.leftOut.other', { count })),
       titleRest: {
         onReturned: (rest) => latest.current.titleRest.onReturned(rest),
         onTakenAgain: (rest) => latest.current.titleRest.onTakenAgain(rest),
       },
+      starter: {
+        onStarted: (title) => latest.current.starter.onStarted(title),
+        onTakenBack: () => latest.current.starter.onTakenBack(),
+      },
+      toggleMemory: toggleMemoryOf(page.id),
     }),
   }))
   const editor = useEditor({
@@ -109,61 +130,28 @@ export function PageEditor({
     enableContentCheck: true,
     ...setup,
     editorProps: {
+      ...room,
       handleKeyDown: (view, event) => {
-        const isLeaving = event.key === 'ArrowUp' && !(event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) && isAtTop(view)
+        const isLeaving = leavesTop(view, event)
         if (isLeaving) latest.current.onLeaveTop()
         return isLeaving
       },
       handleDOMEvents: { click: (view, event) => followLink(view, event, latest.current.openDocument) },
       attributes: { class: cn(PAGE_SURFACE, PAGE_GUTTER), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body'), 'data-testid': 'page-body' },
-      transformPastedHTML: pastedHtml,
-      clipboardTextParser: (text, $context, plain, view) => pastedText(text, $context, plain, view.state.schema) as never,
-      handlePaste: (view, event) => takeFiles(event.clipboardData?.files, { awaited: awaitedNameAt(view.state.doc, view.state.selection.from) }),
-      handleDrop: (view, event, _slice, moved) => {
-        const over = view.posAtCoords({ left: event.clientX, top: event.clientY })
-        return !moved && takeFiles(event.dataTransfer?.files, over ? { at: over.pos, awaited: awaitedNameAt(view.state.doc, over.inside) } : {})
-      },
     },
-    onCreate: ({ editor: created }) => {
-      focusInPlace(created.view.dom)
-      writing.started(created)
-    },
+    onCreate: ({ editor: created }) => focusInPlace(created.view.dom),
     onUpdate: ({ transaction }) => {
       if (!isFromOthers(transaction)) latest.current.writing.changed()
     },
   })
 
-  const takeFiles = (files: FileList | null | undefined, place: FilePlace): boolean => {
-    const taken = Array.from(files ?? [])
-    if (taken.length === 0) return false
-    latest.current.addFiles(taken, place)
-    return true
-  }
-
-  const addFiles = useCallback(
-    async (files: File[], { at, awaited }: FilePlace = {}): Promise<void> => {
-      if (!editor) return
-      const uploads = files.map((file, order) => {
-        const waiting = toast.loading(t('image.uploading', { name: file.name }))
-        const waitsHere = order === 0 ? awaited : null
-        return uploadBesidePage(page, file)
-          .then(({ id, name }) => {
-            toast.dismiss(waiting)
-            if (editor.isDestroyed) return
-            const block: JSONContent = isPicture(file)
-              ? { type: 'image', attrs: { src: pictureSource(id), alt: waitsHere || null } }
-              : { type: 'fileCard', attrs: { href: hrefOfDocument(page, id), label: name } }
-            if (waitsHere && fillAwaited(editor, waitsHere, block)) return
-            if (at !== undefined && at <= editor.state.doc.content.size) editor.chain().insertContentAt(at, block).run()
-            else placeBlocks(editor, { from: editor.state.selection.to, to: editor.state.selection.to }, [block], 'after')
-          })
-          .catch(() => void toast.error(t('image.failed', { name: file.name }), { id: waiting }))
-      })
-      await Promise.all(uploads)
+  const bringAwaited = useCallback<BringFiles>(
+    async (files, awaited) => {
+      const place = editor && awaitedPlace(editor.state.doc, awaited)
+      if (place) await bringFiles(editor, files, { at: place.to, awaitedName: awaited })
     },
-    [editor, page, t]
+    [editor]
   )
-  const bringFiles = useCallback<BringFiles>((files, awaited) => addFiles(files, { awaited }), [addFiles])
   const openMenuAt = useCallback<OpenMenuAt>((anchor, event) => void blockMenu.open({ anchor, ...(event ? { event, reason: 'trigger-press' } : {}) }), [blockMenu])
   useEffect(() => {
     latest.current = {
@@ -171,8 +159,9 @@ export function PageEditor({
       writing,
       onLeaveTop,
       titleRest,
+      starter,
       openDocument,
-      addFiles: (files, place) => void addFiles(files, place),
+      upload,
       openBlockMenu: () => {
         const run = editor && selectedRun(editor.state)
         const block = run ? editor.view.nodeDOM(run.from) : null
@@ -185,36 +174,45 @@ export function PageEditor({
   useEffect(() => {
     if (editor && editor.isEditable !== writing.mayEdit) editor.setEditable(writing.mayEdit, false)
   }, [editor, writing.mayEdit])
+  const { started } = writing
   useEffect(() => {
-    if (editor) onReady({ writeAtStart: (carried, caret) => writeAtStart(editor.view, carried, caret) })
-  }, [editor, onReady])
+    if (!editor) return
+    started(editor)
+    onReady({ writeAtStart: (carried, caret) => writeAtStart(editor.view, carried, caret) })
+  }, [editor, onReady, started])
 
   const create = useCallback(
     async (title: string, range: Range, as: InsertAs) => {
       if (!editor) return
       editor.chain().focus().deleteRange(range).run()
-      const at = editor.state.selection.from
+      const place = holdPlace(editor, editor.state.selection.from)
       try {
         const made = await pageClient.create({ ...shelfOfPage(page), title, folderId: page.folderId, parentId: page.id })
-        const href = hrefOfDocument(page, made.id)
-        const attrs = { href, label: made.title }
-        const place = Math.min(at, editor.state.doc.content.size)
-        if (as === 'card') placeBlocks(editor, { from: place, to: place }, [{ type: 'pageCard', attrs }], 'after')
-        else
-          editor
-            .chain()
-            .insertContentAt(place, [{ type: 'documentLink', attrs }, { type: 'text', text: ' ' }])
-            .focus()
-            .run()
+        if (!editor.isDestroyed) putMadePage(editor, place.now(), { href: hrefOfDocument(page, made.id), label: made.title }, as)
         notifyDocumentsChanged()
-        return href
       } catch {
         toast.error(t('createFailed'))
-        return undefined
+      } finally {
+        place.letGo()
       }
     },
     [editor, page, t]
   )
+  const subpagePlace = useRef<HeldPlace | null>(null)
+  const putSubpage = ({ id, title }: PageView): void => {
+    const place = subpagePlace.current
+    if (editor && !editor.isDestroyed && place) putMadePage(editor, place.now(), { href: hrefOfDocument(page, id), label: title }, 'card')
+  }
+  const { create: createSubpage } = useNewPage({
+    shelf: shelfOfPage(page),
+    folderId: page.folderId,
+    parentId: page.id,
+    onCreated: (made) => {
+      putSubpage(made)
+      openDocument(hrefOfDocument(page, made.id))
+    },
+    onKept: putSubpage,
+  })
 
   const host = useMemo(
     (): BlockHost => ({
@@ -222,13 +220,18 @@ export function PageEditor({
       template: (id) => t(`templates.${id}`),
       blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [],
       addSubpage: (range) => {
-        void create(t('untitled'), range, 'card').then(async (href) => {
-          if (href) openDocument(href)
+        if (!editor || subpagePlace.current) return
+        editor.commands.deleteRange(range)
+        const place = holdPlace(editor, editor.state.selection.from)
+        subpagePlace.current = place
+        editor.view.dom.blur()
+        void createSubpage().finally(() => {
+          place.letGo()
+          subpagePlace.current = null
         })
       },
       pickImage: (range) => {
-        editor?.chain().focus().deleteRange(range).run()
-        pictureRange.current = { from: range.from, to: range.from }
+        editor?.chain().focus().deleteRange(range).setTextSelection(range.from).run()
         pictures.current?.click()
       },
       pickFromList: (range, as) => {
@@ -236,22 +239,29 @@ export function PageEditor({
         setInsertAs(as)
         queueMicrotask(() => void caretMenu.open({ trigger: '@' }))
       },
+      cite: (range) => {
+        editor?.commands.deleteRange(range)
+        setIsCiting(true)
+      },
     }),
-    [caretMenu, create, editor, openDocument, page.projectId, t]
+    [caretMenu, createSubpage, editor, page.projectId, t]
   )
 
   if (!editor) return <div className="min-h-[40svh]" aria-busy="true" />
   return (
     <BlockSurface editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt}>
       <CitedPassage editor={editor} cited={cited} />
-      <BringFilesContext.Provider value={bringFiles}>
-        <EditorContent editor={editor} />
+      <BringFilesContext.Provider value={bringAwaited}>
+        <PageCitations editor={editor} page={writing.view} isAdding={isCiting} onAdded={() => setIsCiting(false)}>
+          <EditorContent editor={editor} />
+        </PageCitations>
       </BringFilesContext.Provider>
       {marks && <PageThreads editor={editor} marks={marks} linkBase={markLinkBase} />}
       {!marks?.review.draft && <SelectionToolbar editor={editor} page={writing.view} onMark={marks?.mark ?? null} onAsk={onAsk} />}
+      <LinkBar editor={editor} page={writing.view} isWriting={writing.mayEdit} openDocument={openDocument} />
       {writing.mayEdit && (
         <>
-          <PageStarters editor={editor} projectId={page.projectId} onStart={onStart} />
+          <PageStarters editor={editor} projectId={page.projectId} />
           <TableSurface editor={editor} />
           <TableControls editor={editor} />
           <PhoneBar editor={editor} isMenuOpen={isMenuOpen} onMenu={openMenuAt} />
@@ -273,7 +283,7 @@ export function PageEditor({
             hidden
             data-testid="page-picture-input"
             onChange={(event) => {
-              void addFiles(Array.from(event.target.files ?? []))
+              void bringFiles(editor, Array.from(event.target.files ?? []), placeAtCaret(editor.state))
               event.target.value = ''
             }}
           />

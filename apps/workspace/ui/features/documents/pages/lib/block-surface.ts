@@ -1,6 +1,7 @@
 import { announce, bindDrag, bindDragPreview, createAutoScroll, definePrimitive, dragThreshold, live, prepareAnnouncements } from '@ui-sdk/core'
 import type { DropPlace } from './block-moves'
 import type { BlockRun } from './block-selection'
+import { scrollerOf } from './page-view'
 
 export interface Point {
   readonly x: number
@@ -29,7 +30,8 @@ export interface SurfaceBlocks {
   readonly dropAt: (x: number, y: number, run: BlockRun) => { place: DropPlace; line: Box } | null
   readonly drop: (run: BlockRun, place: DropPlace) => string
   readonly sweep: () => { cover: (box: Box) => void; cancel: () => void }
-  readonly putCaret: (x: number, y: number) => void
+  readonly putCaret: (x: number, y: number, isExtending: boolean) => void
+  readonly extendTo: (run: BlockRun) => boolean
   readonly onChange: (listener: () => void) => () => void
 }
 
@@ -115,7 +117,8 @@ export const blockSurface = definePrimitive({
       },
       openMenu(grip: HTMLElement, press?: Event): void {
         const { spot } = store.get()
-        if (spot) context.options().onGrip?.(blocks().pick(spot.run), grip, press)
+        if (!spot || (press instanceof MouseEvent && press.shiftKey && blocks().extendTo(spot.run))) return
+        context.options().onGrip?.(blocks().pick(spot.run), grip, press)
       },
       carry(event: PointerEvent, grip: HTMLElement): void {
         const { spot } = store.get()
@@ -189,7 +192,7 @@ export const blockSurface = definePrimitive({
           },
           onEnd: (_event, isCanceled) => {
             finish()
-            if (!covering) blocks().putCaret(last.x, last.y)
+            if (!covering) blocks().putCaret(last.x, last.y, event.shiftKey)
             else if (isCanceled) covering.cancel()
           },
         })
@@ -212,7 +215,8 @@ export const blockSurface = definePrimitive({
         const sweepFrom = (event: PointerEvent): void => {
           if (api.startsSweep(event)) api.sweep(event, el)
         }
-        const canvas = el.closest<HTMLElement>(PAGE_CANVAS) ?? el
+        const sheet = el.closest<HTMLElement>(PAGE_CANVAS)
+        const canvas = sheet ? scrollerOf(sheet) : el
         canvas.addEventListener('pointerdown', sweepFrom)
         canvas.addEventListener('mousedown', keepSelection, true)
         prepareAnnouncements(el.ownerDocument)

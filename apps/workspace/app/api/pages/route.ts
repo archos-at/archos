@@ -11,7 +11,7 @@ export const POST = apiRoute(
   {
     authz: {
       enforcedBy:
-        'createPage -> uploadToShelf (requireShelfWrite: project:documents:write | project:edit, any member on the office shelf outside its norms, the caller’s own shelf; folder write); the in-product agent only from a chat, under its filing confinement, and what it writes is an edit a person keeps or undoes',
+        'createPage -> uploadToShelf (requireShelfWrite: project:documents:write | project:edit, any member on the office shelf outside its norms, the caller’s own shelf; folder write); the in-product agent only from a chat, under its filing confinement, and what it writes is a version of its own, marked as made by it',
     },
     status: 201,
   }

@@ -1113,23 +1113,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/CitationPeek.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/FileReference.tsx",
     "to": "ui/features/documents/components/document-status.tsx",
     "unresolvedTo": "@/features/documents/components/document-status",

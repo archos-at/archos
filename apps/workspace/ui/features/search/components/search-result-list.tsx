@@ -172,10 +172,9 @@ function useWhere(): (shelf: SearchShelf, projectId: string | null, projectName:
   const wrap = !useCompactRow()
   return (shelf, projectId, projectName, folderName = null) => {
     const said =
-      shelf === 'personal' ||
-      (shelf === 'office_shelf' ? scope.scope === 'office_shelf' : scope.scope === 'project' && scope.projectId === projectId)
-    const mark = said ? null : shelf === 'office_shelf' ? (
-      <ShelfMark key="shelf" shelf="office_shelf" label={tWhere('officeShelf')} wrap={wrap} quiet={!wrap} />
+      shelf === 'project' ? scope.scope === 'project' && scope.projectId === projectId : scope.scope === shelf
+    const mark = said ? null : shelf !== 'project' ? (
+      <ShelfMark key="shelf" shelf={shelf} label={tWhere(shelf === 'personal' ? 'personalShelf' : 'officeShelf')} wrap={wrap} quiet={!wrap} />
     ) : projectName ? (
       <ShelfMark key="shelf" shelf="project" label={projectName} wrap={wrap} quiet={!wrap} />
     ) : null

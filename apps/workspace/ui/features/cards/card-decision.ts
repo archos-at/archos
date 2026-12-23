@@ -18,6 +18,7 @@ export const CARD_INTERACTIVITY: Record<AnswerCard['type'], CardInteractivity> =
   revision_compare: 'presentational',
   document_grid: 'presentational',
   document_draft: 'interactive',
+  page: 'presentational',
   task_created: 'presentational',
   building_section: 'presentational',
   stair_diagram: 'presentational',

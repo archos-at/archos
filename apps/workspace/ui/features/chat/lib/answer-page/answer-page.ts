@@ -12,7 +12,7 @@ import type { AnswerCard } from '@/shared/cards/schemas'
 import type { AnswerSourceLabels } from '../answer-markdown'
 import type { CitedDocument } from '../citations'
 import { cardText } from './card-text'
-import { sourcesText, type AnswerPlace } from './page-sources'
+import { withSourcesInPlace, type AnswerPlace } from './page-sources'
 import { answerPageTitle, titleOfHeading } from './page-title'
 
 export interface KeptAnswer {
@@ -98,17 +98,19 @@ async function partsOf({ question, lead = '', body, cards = [], documents, sourc
   const split = documents.length > 0 ? splitReportSources(body, { unnumbered: true }) : { body, heading: null }
   const prose = stripDirectives(split.body, strip)
   const title = answerPageTitle({ text: stripCardMarkers(prose), question, untitled: getStoreTranslator(chatCopy)('answerPage.untitled') })
+  const written = blocksOf([stripDirectives(lead, strip), withCards(withoutOpeningTitle(prose, title), cards)])
+  const { text, list } = await withSourcesInPlace(written, documents, place, sourceLabels)
   return {
     title,
-    text: blocksOf([stripDirectives(lead, strip), withCards(withoutOpeningTitle(prose, title), cards)]),
-    sources: await sourcesText(documents, place, sourceLabels),
+    text,
+    sources: list,
     sourcesHeading: split.heading ?? sourceLabels.heading,
   }
 }
 
 const heading = (level: number, words: string): string => `${'#'.repeat(level)} ${escapeInline(words)}`
 
-/** An answer as a page of its own: the text without anything only the chat can draw, and its sources as links. */
+/** An answer as a page of its own: the text without anything only the chat can draw, each source behind the words it proves. */
 export async function answerAsPage(answer: KeptAnswer): Promise<AnswerPage> {
   const { title, text, sources, sourcesHeading } = await partsOf(answer)
   return { title, markdown: blocksOf([text, ...(sources ? [heading(2, sourcesHeading), sources] : [])]) }

@@ -19,14 +19,12 @@ import { binEntryFor, binPayloadShelf, binPolicyOf, type ShelfBinAccess } from '
 import {
   closeBinEntryRestored,
   findFolderInOrg,
-  findLivingFolder,
   insertFolderBinEntry,
   listBinEntries,
   listBinEntryRoots,
   listDocumentIdsInFolders,
   listLivingSubtree,
   markFoldersBinned,
-  mergeBinEntryPayload,
   rehomeFolder,
   takeBinLock,
   unbinFolders,
@@ -38,7 +36,10 @@ import { FOLDER_NAME_TAKEN_REASON } from './folder-bin-codes'
 import { BIN_ENTRY_RUN_MAX, BIN_PAGE_SIZE, type BinListQuery, type RestoreBlocked } from './folder-bin-wire'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { buildFolderPath } from './folders'
+import { homesAfterBin, type Restorer } from './bin-home'
+import { publishBinChanged } from './bin-live'
 import { placeProjectDocuments } from './collection-placement'
+import { assertMayReturnSubpages, binSubpages, returnSubpages, subpagesInEntry, type SubpagePlan } from './subpage-bin'
 
 export { FOLDER_CONTENTS_PROTECTED_REASON } from './bin-shelf'
 export { FolderNotInBinError, purgeBinnedFolder, purgeFolderFromBinNow, type FolderPurgeResult } from './folder-bin-purge'
@@ -47,6 +48,7 @@ export { FOLDER_NAME_TAKEN_REASON }
 export interface BinFolderResult {
   documentsBinned: number
   foldersBinned: number
+  subpagesBinned?: number
   purgeAfter: Date
 }
 
@@ -54,6 +56,7 @@ interface BinOptions {
   purgeAfter?: Date
   onlyDocuments?: readonly string[]
   document?: ShelvedDocument
+  subpages?: SubpagePlan
 }
 
 export const FOLDER_CONTENTS_CHANGED_REASON = 'folder-contents-changed'
@@ -113,11 +116,15 @@ export async function moveFolderToBin(
         }
       }
       await markFoldersBinned(tx, shelf, organizationId, { folderIds: subtree, rootId: root.id, deletedBy: session.userId, at })
+      const subpages = options.subpages ? await binSubpages(tx, shelf, organizationId, options.subpages, { rootId: root.id, deletedBy: session.userId, at }) : null
+      const folderIds = [...subtree, ...(subpages?.holders ?? []).map(({ id }) => id)]
+      const documentIds = await listDocumentIdsInFolders(tx, shelf, organizationId, folderIds)
       const payload: FolderBinPayload = {
         ...owner,
-        folderIds: subtree,
-        documents: 0,
+        folderIds,
+        documents: documentIds.length,
         ...(options.document ? { documentId: options.document.id } : {}),
+        ...(subpages ? { subpages } : {}),
       }
       await insertFolderBinEntry(tx, {
         organizationId,
@@ -128,7 +135,7 @@ export async function moveFolderToBin(
         purgeAfter,
         payload,
       })
-      return { folderIds: subtree, documentIds: await listDocumentIdsInFolders(tx, shelf, organizationId, subtree) }
+      return { folderIds, subpages: subpages?.pages ?? 0, documentIds }
     })
   )
   const { folderIds, documentIds } = binned
@@ -139,7 +146,7 @@ export async function moveFolderToBin(
   } catch (error) {
     console.error('[folder-bin] the file service did not take the documents of a deleted folder out of search:', root.id, error)
     try {
-      await returnFromBin(organizationId, shelf, root.id)
+      await returnFromBin(session, shelf, root.id)
     } catch (undoError) {
       console.error('[folder-bin] undoing a delete the file service did not confirm also failed:', root.id, undoError)
     }
@@ -147,7 +154,7 @@ export async function moveFolderToBin(
       'The folder could not be moved to the bin: the search index did not confirm. Nothing was deleted; please try again.'
     )
   }
-  await mergeBinEntryPayload(organizationId, root.id, { documents: documentIds.length })
+  publishBinChanged(session, documentIds, { state: 'binned', documentId: options.document?.id ?? null })
 
   const audit = policy.audit(organizationId)
   await recordAuditEvent({
@@ -156,34 +163,44 @@ export async function moveFolderToBin(
     action: audit.binned,
     targetType: audit.targetType,
     targetId: audit.targetId,
-    metadata: { folderId: root.id, documents: documentIds.length, folders: folderIds.length, purgeAfter: purgeAfter.toISOString() },
+    metadata: {
+      folderId: root.id,
+      documents: documentIds.length,
+      folders: folderIds.length,
+      ...(binned.subpages > 0 ? { subpages: binned.subpages } : {}),
+      purgeAfter: purgeAfter.toISOString(),
+    },
     request,
   })
-  return { documentsBinned: documentIds.length, foldersBinned: folderIds.length, purgeAfter }
+  return { documentsBinned: documentIds.length, foldersBinned: folderIds.length, ...(binned.subpages > 0 ? { subpagesBinned: binned.subpages } : {}), purgeAfter }
 }
 
 export type RestoredTo = 'original' | 'root'
 
 async function unbinEntry(
   organizationId: string,
-  root: BinFolderRow
-): Promise<{ restoredTo: RestoredTo; folders: number; documents: number }> {
+  root: BinFolderRow,
+  restorer: Restorer
+): Promise<RestoreFolderResult & { documentIds: string[] }> {
   const { shelf } = root
   const db = getDb()
   const at = new Date()
   const restored = await withTenant({ organizationId }, () =>
     db.transaction(async (tx) => {
       await takeBinLock(tx, shelf, organizationId)
+      const subpages = await subpagesInEntry(organizationId, root.id, tx)
       if (!(await closeBinEntryRestored(tx, organizationId, root.id))) {
         throw new ConflictError('This folder can no longer be restored: its final deletion has started.')
       }
-      const parent = root.parentId ? await findLivingFolder(tx, shelf, organizationId, root.parentId) : null
+      const homeOf = homesAfterBin(tx, shelf, organizationId, restorer)
+      const parent = await homeOf(root.parentId)
       const restoredTo: RestoredTo = root.parentId && !parent ? 'root' : 'original'
       const folderIds = await unbinFolders(tx, shelf, organizationId, root.id, at)
       const newPath = buildFolderPath(parent?.path ?? '', root.name)
       await rehomeFolder(tx, root, { parentId: parent?.id ?? null, newPath, at })
       const documentIds = await listDocumentIdsInFolders(tx, shelf, organizationId, folderIds)
-      return { restoredTo, folders: folderIds.length, documentIds }
+      if (subpages) await returnSubpages(tx, shelf, organizationId, subpages, { homeOf, at })
+      return { restoredTo, folders: folderIds.length, documentIds, subpages: subpages?.pages }
     })
   ).catch((error: unknown) => {
     if (!isUniqueViolation(error)) throw error
@@ -193,7 +210,7 @@ async function unbinEntry(
   })
   publishShelfChanged(organizationId, shelf, { folders: true })
   await backIntoSearch(organizationId, shelf, restored.documentIds)
-  return { restoredTo: restored.restoredTo, folders: restored.folders, documents: restored.documentIds.length }
+  return { restoredTo: restored.restoredTo, folders: restored.folders, documents: restored.documentIds.length, documentIds: restored.documentIds, ...(restored.subpages ? { subpages: restored.subpages } : {}) }
 }
 
 async function backIntoSearch(organizationId: string, shelf: DocumentShelf, documentIds: readonly string[]): Promise<void> {
@@ -206,16 +223,17 @@ async function backIntoSearch(organizationId: string, shelf: DocumentShelf, docu
   await declareOrLeaveToReconcile(organizationId, documentIds, 'restore from the bin')
 }
 
-async function returnFromBin(organizationId: string, shelf: DocumentShelf, rootId: string): Promise<void> {
+async function returnFromBin({ organizationId, userId }: AuthorizedSession, shelf: DocumentShelf, rootId: string): Promise<void> {
   const root = await withTenant({ organizationId }, () => findFolderInOrg(getDb(), shelf, organizationId, rootId))
   if (!root) return
-  await unbinEntry(organizationId, root)
+  await unbinEntry(organizationId, root, { userId, seesEveryFolder: false })
 }
 
 export interface RestoreFolderResult {
   restoredTo: RestoredTo
   folders: number
   documents: number
+  subpages?: number
 }
 
 export async function restoreFolderFromBin(
@@ -226,8 +244,13 @@ export async function restoreFolderFromBin(
 ): Promise<RestoreFolderResult> {
   const { root, access, policy } = await binEntryFor(session, input.shelf, input.folderId)
   if (access.levelOf(root.id) !== 'write' || !(await access.mayRestore(entry))) throw folderReadOnlyError()
+  assertMayReturnSubpages(access, await subpagesInEntry(session.organizationId, root.id))
 
-  const { restoredTo, folders, documents } = await unbinEntry(session.organizationId, root)
+  const { restoredTo, folders, documents, documentIds, subpages } = await unbinEntry(session.organizationId, root, {
+    userId: session.userId,
+    seesEveryFolder: access.seesEveryFolder,
+  })
+  publishBinChanged(session, documentIds, { state: 'restored', documentId: null })
 
   const audit = policy.audit(session.organizationId)
   await recordAuditEvent({
@@ -236,10 +259,10 @@ export async function restoreFolderFromBin(
     action: audit.restored,
     targetType: audit.targetType,
     targetId: audit.targetId,
-    metadata: { folderId: root.id, documents, folders, restoredTo },
+    metadata: { folderId: root.id, documents, folders, ...(subpages ? { subpages } : {}), restoredTo },
     request,
   })
-  return { restoredTo, folders, documents }
+  return { restoredTo, folders, documents, ...(subpages ? { subpages } : {}) }
 }
 
 export interface FolderBinEntry {
@@ -255,6 +278,7 @@ export interface FolderBinEntry {
   canRestore: boolean
   restoreBlocked: RestoreBlocked | null
   document: { id: string; name: string; isPage: boolean } | null
+  subpages: number
 }
 
 export interface FolderBinListing {

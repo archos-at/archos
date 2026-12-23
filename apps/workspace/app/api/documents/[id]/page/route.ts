@@ -18,5 +18,5 @@ export const PUT = apiRoute<Params>(
 
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => editPage(session, params.id, await parseJsonBody(request, editPageRequestSchema), request),
-  { authz: { enforcedBy: `${WRITES}; what an agent writes is an edit of its own that a person keeps or undoes` } }
+  { authz: { enforcedBy: `${WRITES}; what an agent writes is a version of its own that a person can undo` } }
 )

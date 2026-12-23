@@ -5,7 +5,6 @@ import { pageTree } from '@/lib/text/page-tree'
 
 const QUESTION_LENGTH = 80
 const CITATION_NUMBERS = /\s*\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]/g
-const NOT_IN_A_FILE_NAME = /\s*[/\\]\s*/g
 
 const oneLine = (text: string): string => text.replace(/[\s\p{Cc}]+/gu, ' ').trim()
 
@@ -16,7 +15,7 @@ function shortened(text: string, most: number): string {
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:–-]+$/, '')}…`
 }
 
-const asTitle = (text: string, most: number): string => shortened(oneLine(text.replace(NOT_IN_A_FILE_NAME, '-')), most)
+const asTitle = (text: string, most: number): string => shortened(oneLine(text), most)
 
 export const titleOfHeading = (heading: Heading): string => asTitle(plainTextOf(heading).replace(CITATION_NUMBERS, ''), MAX_PAGE_TITLE - 1)
 

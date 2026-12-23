@@ -1,15 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useStableCallback } from '@/hooks/use-stable-callback'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { FileItem } from '../file-types'
 import type { FileShelf } from '../lib/file-shelf'
 import { useCompareParam } from './use-compare-param'
+import type { CopyItems } from './use-copy-run'
 import { useModelLink } from './use-model-link'
 import { useDocParamSync, usePreviewChannel, type PreviewHandlers } from './use-preview-channel'
 import type { FileWorkspaceListing } from './use-file-workspace-listing'
 
-export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; state: FileWorkspaceListing }) {
+export function useFileWorkspacePreview({ shelf, state, copyItems }: { shelf: FileShelf; state: FileWorkspaceListing; copyItems: CopyItems }) {
   const { files, setFiles, reloadSummary, reloadQuietly, pagedView, linked, listing, search } = state
   const hits = search.semantic.hits
   const openable = useMemo(() => {
@@ -26,6 +28,7 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
     [setFiles]
   )
 
+  const onCopy = useStableCallback(copyItems)
   const openableRef = useRef(openable)
   const openRef = useRef<(file: FileItem) => void>(() => undefined)
   const dropRef = useRef<(fileId: string) => void>(() => undefined)
@@ -52,8 +55,9 @@ export function useFileWorkspacePreview({ shelf, state }: { shelf: FileShelf; st
         reloadQuietly()
       },
       onArranged: (id, pageFacts) => patchFile(id, { pageFacts, editedAt: pageFacts.editedAt }),
+      onCopy,
     }),
-    [patchFile, setFiles, reloadSummary, reloadQuietly]
+    [patchFile, setFiles, reloadSummary, reloadQuietly, onCopy]
   )
 
   const channel = usePreviewChannel(shelf, files, handlers)

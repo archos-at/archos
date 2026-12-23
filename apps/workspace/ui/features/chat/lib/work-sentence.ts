@@ -4,7 +4,7 @@ import { isTextFileName } from '@/lib/documents/text-file-name'
 import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
-import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear, pageOfStep } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -366,7 +366,7 @@ export function workParts(
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const object = folded && !isConnectorStep(action) ? foldedObject(t, action, folded.count) : named.object
+  const object = folded && !isConnectorStep(action) && !pageOfStep(action) ? foldedObject(t, action, folded.count) : named.object
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
   const asked = folded ? undefined : searchedFor(t, action)
   const detail = asked && sameWords(asked, object) ? undefined : asked

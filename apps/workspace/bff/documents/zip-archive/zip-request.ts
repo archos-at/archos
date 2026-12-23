@@ -1,10 +1,11 @@
 import { z } from 'zod'
 
 export const ZIP_MAX_FILES = 1_000
+export const ZIP_MAX_PAGES = 200
 export const ZIP_MAX_BYTES = 1024 * 1024 * 1024
 export const ZIP_REQUEST_FIELD = 'request'
 
-export const ZIP_REFUSALS = ['too-many-files', 'too-large', 'nothing-to-download'] as const
+export const ZIP_REFUSALS = ['too-many-files', 'too-many-pages', 'too-large', 'nothing-to-download'] as const
 export type ZipRefusal = (typeof ZIP_REFUSALS)[number]
 
 const archiveName = z
@@ -40,6 +41,7 @@ export type ZipRequest = z.infer<typeof zipRequestSchema>
 
 export interface ZipChecked {
   files: number
+  pages: number
   bytes: number
   filename: string
 }

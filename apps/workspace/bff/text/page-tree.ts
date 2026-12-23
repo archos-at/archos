@@ -5,6 +5,7 @@ import remarkMath from 'remark-math'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { PAGE_LIMITS, normalizeDirectiveFences } from './directive-fences'
+import { withLineBreaks } from './line-break-tags'
 
 const reader = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkDirective)
 
@@ -16,5 +17,5 @@ export interface PageTree {
 
 export function pageTree(markdown: string): PageTree {
   const source = normalizeDirectiveFences(markdown, PAGE_LIMITS)
-  return { source, tree: reader.parse(source) }
+  return { source, tree: withLineBreaks(reader.parse(source)) }
 }

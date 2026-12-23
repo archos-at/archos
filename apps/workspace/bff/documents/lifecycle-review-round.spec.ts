@@ -76,6 +76,8 @@ import {
   listDocumentVersions,
 } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
+import { subscribe } from '@/lib/realtime/hub'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
 import { transitionDocumentVersion } from './lifecycle'
 import { session, document, version, approvedInOneStep } from './lifecycle.fixtures'
 
@@ -133,6 +135,23 @@ describe('transitionDocumentVersion — a held document', () => {
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', { reviewerUserIds: ['user_a'] })
 
     expect(emitInboxItems).toHaveBeenCalled()
+  })
+})
+
+describe('transitionDocumentVersion — whoever has the document open', () => {
+  it.each([
+    ['submit', 'draft', 'in_review'],
+    ['withdraw', 'in_review', 'draft'],
+  ] as const)('hears of it at once: %s', async (op, before, after) => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: before }))
+    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: after }))
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc_1'), heard)
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', op, op === 'submit' ? { reviewerUserIds: ['user_a'] } : {})
+
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'standing.changed' }]])
   })
 })
 
@@ -234,7 +253,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      { state: 'draft', round: 'none' },
+      { state: 'draft', round: 'none', contentHash: 'sha256:abc' },
       expect.objectContaining({ submittedBy: session.userId, submittedByActor: 'agent' }),
       expect.objectContaining({ kind: 'open', requestedBy: session.userId, requestedByActor: 'agent' }),
     )

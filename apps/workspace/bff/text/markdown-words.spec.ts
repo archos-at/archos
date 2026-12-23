@@ -52,6 +52,7 @@ describe('a passage that holds page elements', () => {
   it.each([
     [':::check\n| Fluchtweg | max. 40 m | 45 m | erfüllt |\n:::', 'Fluchtweg · max. 40 m · 45 m · erfüllt'],
     [':::details[Warum Holz-Hybrid]\nSieben Wochen kürzer\n:::', 'Warum Holz-Hybrid\nSieben Wochen kürzer'],
+    ['Breite 1,20 m:cite[Plan *A*, S. 3]{document="a.pdf" quote="mind. {1,20} m"}.', 'Breite 1,20 m (Plan A, S. 3).'],
     ['Mit :person[Anna Berger]{user="u"} an :place[A] klären', 'Mit @Anna Berger an A klären'],
     ['Frist: [offen], Maßstab 1:100', 'Frist: [offen], Maßstab 1:100'],
   ])('quotes what the page says, as it says it: %j', (markdown, words) => {

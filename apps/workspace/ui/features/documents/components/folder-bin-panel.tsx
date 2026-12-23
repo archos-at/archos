@@ -25,7 +25,7 @@ import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
 import type { DocumentShelf } from '@/lib/documents/shelf'
-import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
+import { FOLDER_LIST_DELETED_REASON, FOLDER_NAME_TAKEN_REASON, RESTORE_FOLDER_FIRST_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
 import { useBinEntryRuns } from '../hooks/use-bin-entry-runs'
 import { documentsRestored } from '../lib/restored-documents'
@@ -86,6 +86,15 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
     }
   }
 
+  const whyNotRestored = (error: unknown, name: string): string => {
+    const { reason = null, folderName = null } = error instanceof FolderBinRequestError ? error : {}
+    if (reason === FOLDER_NAME_TAKEN_REASON) return t('bin.restoreNameTaken', { name })
+    if (reason === 'folder-read-only') return t('bin.restoreReadOnly')
+    if (reason === RESTORE_FOLDER_FIRST_REASON) return t('bin.restoreFolderFirst', { name, folder: folderName ?? '' })
+    if (reason === FOLDER_LIST_DELETED_REASON) return t('bin.restoreListDeleted', { name, folder: folderName ?? '' })
+    return t('bin.restoreError')
+  }
+
   const restore = async (entry: FolderBinEntry): Promise<void> => {
     setBusyId(entry.folderId)
     try {
@@ -100,14 +109,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
       documentsRestored()
       await reload()
     } catch (error) {
-      const reason = error instanceof FolderBinRequestError ? error.reason : null
-      toast.error(
-        reason === FOLDER_NAME_TAKEN_REASON
-          ? t('bin.restoreNameTaken', { name: entry.name })
-          : reason === 'folder-read-only'
-            ? t('bin.restoreReadOnly')
-            : t('bin.restoreError')
-      )
+      toast.error(whyNotRestored(error, entry.name))
     } finally {
       setBusyId(null)
     }
@@ -306,7 +308,7 @@ function binMetaLine(
   date: (iso: string) => string,
 ): { text: string; lead: string; fate: string; phone: string[][] } {
   const contents = entry.document
-    ? null
+    ? entry.subpages > 0 && t('bin.contentsSubpages', { count: entry.subpages })
     : [
         entry.documents > 0 && t('bin.contentsDocuments', { count: entry.documents }),
         entry.folders > 0 && t('bin.contentsFolders', { count: entry.folders }),
@@ -321,7 +323,7 @@ function binMetaLine(
   const lead = [contents, deleted].filter(Boolean).join(CLAUSE_JOIN)
   const blocked = !entry.canRestore && entry.restoreBlocked ? t(`bin.restoreBlockedShort.${entry.restoreBlocked}`) : null
   const phone = [
-    [contents ?? t('bin.deletedOn', { date: date(entry.deletedAt) })],
+    [contents || t('bin.deletedOn', { date: date(entry.deletedAt) })],
     [fate, blocked ?? entry.deletedBy.name].filter((clause): clause is string => Boolean(clause)),
   ]
   return { text: `${lead}${CLAUSE_JOIN}${fate}`, lead, fate, phone }

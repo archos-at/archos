@@ -116,14 +116,20 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(vi.mocked(declaration.declareDocuments).mock.calls).toEqual([[ORG, expect.arrayContaining([doc.plan, doc.officeShelf]), {}]])
     })
 
-    it('places a document whose folder came back outside the restriction it lay under', async () => {
+    it('does not restore a folder outside the restriction it lay under: the folder that went with it comes first', async () => {
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+      const restoreOld = () => bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
 
-      const restored = await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
+      await expect(restoreOld()).rejects.toMatchObject({
+        status: 409,
+        details: { reason: 'restore-folder-first', folderId: folder.admin, folderName: 'Verwaltung' },
+      })
+      expect((await queueRow(folder.old))[0]?.status).toBe('pending')
 
-      expect(restored.restoredTo).toBe('root')
-      expect((await documentRow(doc.old)).collection_name).toBe(COLLECTION)
+      await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+      expect((await restoreOld()).restoredTo).toBe('original')
+      expect((await documentRow(doc.old)).collection_name).toBe(restrictedCollectionName(COLLECTION, folder.contracts))
     })
 
     it('restores even when the file service was not told: the rows are the durable ones', async () => {

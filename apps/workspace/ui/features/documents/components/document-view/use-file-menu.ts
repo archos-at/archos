@@ -14,6 +14,7 @@ import { exportMenuFor } from '../review/review-export-menu'
 import type { DocumentViewState } from './use-document-view-state'
 
 const ONLY_DUPLICATE: readonly DocumentActionKind[] = ['duplicate']
+const ARRANGE_FILE: readonly DocumentActionKind[] = ['move', 'duplicate']
 const ARRANGE_PAGE: readonly DocumentActionKind[] = ['move', 'moveIntoPage', 'takeOutOfPage', 'duplicate']
 
 /** The file's own actions, built once: ⋯ in the head shows them, and a right-click in the view ends with them. */
@@ -24,6 +25,8 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
   const openMade = useStableCallback((page: PageView) => state.openLinked(hrefOfDocument(page, page.id)))
   const onArranged = useStableCallback((documentId: string, facts: PageShelfFacts) => state.onArranged?.(documentId, facts))
   const pages = useMemo((): PageMenuHost | undefined => (folderShelf && opensAsPage ? { shelf: folderShelf, openMade, onArranged } : undefined), [folderShelf, opensAsPage, openMade, onArranged])
+  const pageKinds = state.file.pageFacts === undefined ? ONLY_DUPLICATE : ARRANGE_PAGE
+  const arrange = opensAsPage ? (pages ? pageKinds : []) : ARRANGE_FILE
   const protocol = state.reviewEnabled ? exportMenuFor(state.review.annotations, file.id, state.protocolFiling, { inMenu: true }) : null
   const search: ActionMenuEntry[] = state.searchable
     ? [{ type: 'item', id: 'search', label: t('preview.view.search'), icon: Search, onSelect: state.askSearch, movesFocus: true, testId: 'document-view-search', attr: 'document-view-search' }]
@@ -31,8 +34,10 @@ export function useFileMenu(state: DocumentViewState, roundEntries: readonly Act
   return useDocumentActionMenu({
     document: file,
     scope: state.scope,
-    actions: ['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', ...(pages ? (state.file.pageFacts === undefined ? ONLY_DUPLICATE : ARRANGE_PAGE) : []), 'delete'],
+    actions: ['download', 'downloadPdf', 'openNewTab', 'copyLink', 'rename', ...arrange, 'delete'],
     pages,
+    shelf: folderShelf ?? undefined,
+    onCopy: state.onCopy,
     canManage: state.canManage,
     linkable: state.pageHref !== null,
     href: state.pageHref,

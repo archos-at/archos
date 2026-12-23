@@ -794,6 +794,14 @@
         "Seite mit ihren Verweisen lesen"
       ]
     },
+    "document-read#page-sources": {
+      "en": [
+        "which sources does this wiki page cite and do the quotes still stand"
+      ],
+      "de": [
+        "Quellen einer Seite prüfen, ob die Zitate noch stimmen"
+      ]
+    },
     "document-read#rooms": {
       "en": [
         "list the rooms read on a PDF drawing"

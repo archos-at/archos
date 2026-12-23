@@ -114,6 +114,7 @@ export const documentRead = mergeOperations({
   valueText: {
     text: '`text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it).',
     page: '`page` a wiki page with its links, before you edit it.',
+    'page-sources': '`page-sources` the sources a wiki page cites, and which quotes no longer stand there.',
     visual: '`visual` what the visual reading saw on the pages of a drawing or image.',
     model: '`model` the building model record behind an IFC document (question the model with bim-model-query).',
     rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
@@ -123,6 +124,7 @@ export const documentRead = mergeOperations({
   variants: {
     text: route(READ_ROUTES.text),
     page: route(READ_ROUTES.page),
+    'page-sources': route(READ_ROUTES['page-sources']),
     visual: route(READ_ROUTES.visual),
     model: route(READ_ROUTES.model),
     rooms: route(READ_ROUTES.rooms),

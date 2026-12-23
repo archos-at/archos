@@ -17,6 +17,9 @@ import { DocumentAnswerCard } from './DocumentAnswerCard'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { FileDraftCard } from './FileDraftCard'
 import { ViewDraftCard } from './ViewDraftCard'
+import { PageCard } from './PageCard'
+import { PageCardList } from './PageCardList'
+import type { SaidPage } from './page-card-parts'
 import { isMarkdownDraft } from '@/lib/conversations/draft-media'
 import { TaskCreatedCard } from './TaskCreatedCard'
 import { IfcViewerCard } from './IfcViewerCard'
@@ -149,6 +152,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
           cardKey={key}
           decisionsMustPersist={decisionsMustPersist}
         />
+      </FadeIn>
+    )
+  }
+
+  if (card.type === 'page') {
+    return (
+      <FadeIn distance={6}>
+        <PageCard said={card} />
       </FadeIn>
     )
   }
@@ -388,9 +399,17 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
     )
   }
 
+  const pages = manyPages(cards, positions)
+  const others = pages.length > 0 ? positions.filter((index) => cards[index]?.type !== 'page') : positions
+
   return (
     <div className="flex w-full flex-col gap-3">
-      {groupProposals(cards, positions).map((group) =>
+      {pages.length > 0 && (
+        <FadeIn distance={6}>
+          <PageCardList pages={pages} />
+        </FadeIn>
+      )}
+      {groupProposals(cards, others).map((group) =>
         group.length > 1 ? (
           <OperationProposalGroup key={`proposals:${group.join(',')}`} count={group.length}>
             {group.map(item)}
@@ -401,6 +420,16 @@ export const AnswerCards: FC<AnswerCardsProps> = ({
       )}
     </div>
   )
+}
+
+const PAGES_LISTED_FROM = 3
+
+function manyPages(cards: readonly (AnswerCard | undefined)[], positions: readonly number[]): SaidPage[] {
+  const pages = positions.flatMap((index) => {
+    const card = cards[index]
+    return card?.type === 'page' ? [card] : []
+  })
+  return pages.length >= PAGES_LISTED_FROM ? pages : []
 }
 
 function isGroupedProposal(card: AnswerCard | undefined): boolean {

@@ -4,6 +4,7 @@ import type { Node as PageNode } from '@tiptap/pm/model'
 import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import type { TextEditorAdapter, TextRange } from '@/components/ui/trigger-menu'
 import { isFromOthers } from './edit-origin'
+import { offerMenu } from './offered-menu'
 
 const ATOM = '\uFFFC'
 const leafText = (node: PageNode): string => (node.type.name === 'hardBreak' ? '\n' : ATOM)
@@ -44,8 +45,10 @@ export function pageTextAdapter(editor: Editor): TextEditorAdapter {
     },
     replace: ({ start, end }, content) => {
       const { view, state } = editor
+      const text = typeof content === 'string' ? content : content.label
       if (!editor.isFocused) view.focus()
-      view.dispatch(closeHistory(state.tr.insertText(typeof content === 'string' ? content : content.label, start, end)).scrollIntoView())
+      if (start === end) offerMenu(editor, state.tr, { at: start, sign: text })
+      else view.dispatch(closeHistory(state.tr.insertText(text, start, end)).scrollIntoView())
     },
     subscribe: (listener) => {
       const onTransaction = ({ transaction }: { transaction: Transaction }): void => {

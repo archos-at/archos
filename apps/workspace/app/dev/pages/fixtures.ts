@@ -1,6 +1,7 @@
-import type { PageView } from '@/lib/pages/page-wire'
+import type { DecidePageEdit, PageSaved, PageView } from '@/lib/pages/page-wire'
 import type { DocumentHit, SearchResponse } from '@/lib/search/search-wire'
 import type { FileItem } from '@/features/documents/file-types'
+import { CITED_PAGE, citedSourceAnswer } from './citations'
 import { DISCUSSION, annotationAnswer, type StoredDiscussion } from './discussion'
 
 const PROJECT = '6f0f3b3e-2f0a-4f43-9f7e-1d0d2b1c9a01'
@@ -84,7 +85,7 @@ const base: PageView = {
   contentHash: 'hash-1',
   standing: 'settled',
   draftVersionId: null,
-  baseMarkdown: null,
+  agentEdit: null,
   held: [],
   mayEdit: true,
   editedAt: '2026-12-22T09:30:00.000Z',
@@ -113,28 +114,36 @@ const base: PageView = {
 const AGENT_BEFORE = 'Der Rohbau beginnt im Mai.\n\n- Baustelleneinrichtung im April\n- Kran bis September\n'
 const AGENT_AFTER = 'Der Rohbau beginnt am **4. Mai**.\n\n- Baustelleneinrichtung im April\n- Kran bis September\n\n:::callout{tone="note"}\nDer Kran steht auf öffentlichem Grund, die Bewilligung läuft bis 30. September.\n:::\n'
 
+const AGENT_EDIT = { versionId: id('51'), beforeVersionId: id('50') }
+
 export const PAGE_FIXTURES = {
   full: base,
   new: { ...base, icon: null, title: 'Unbenannte Seite', filename: 'Unbenannte Seite.md', markdown: '\n', parent: null, siblings: [], children: [], links: [], linkedFrom: [], editedBy: null, editedAt: null },
-  agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, baseMarkdown: AGENT_BEFORE, standing: 'agent_edit', links: [], linkedFrom: [] },
+  agent: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: AGENT_EDIT, standing: 'agent_edit', links: [], linkedFrom: [] },
+  agentWritten: { ...base, title: 'Bauablauf', markdown: AGENT_AFTER, agentEdit: { ...AGENT_EDIT, beforeVersionId: null }, standing: 'agent_edit', links: [], linkedFrom: [] },
   held: { ...base, title: 'Honorar', markdown: 'Das Honorar für die Leistungsphase 5 steht im Vertrag.\n', standing: 'draft', held: [{ kind: 'term', term: 'Honorar' }], links: [], linkedFrom: [] },
   read: { ...base, mayEdit: false },
+  citations: { ...base, title: 'Wand und Fassade', filename: 'Wand und Fassade.md', markdown: CITED_PAGE },
+  citationsRead: { ...base, title: 'Wand und Fassade', filename: 'Wand und Fassade.md', markdown: CITED_PAGE, mayEdit: false },
 } satisfies Record<string, PageView>
 export type PageVariant = keyof typeof PAGE_FIXTURES
+
+const savedOf = ({ id, contentHash, standing, held, draftVersionId, editedAt, editedBy }: PageView): { saved: PageSaved } => ({
+  saved: { id, contentHash, standing, held, draftVersionId, editedAt, editedBy },
+})
 
 const answers = (path: string, method: string, current: { page: PageView }, body: string): unknown => {
   if (/\/page$/.test(path) && method === 'GET') return { page: current.page }
   if (/\/page$/.test(path)) {
     const { markdown } = JSON.parse(body) as { markdown: string }
-    current.page = { ...current.page, markdown, contentHash: `hash-${markdown.length}-${Date.now()}`, standing: 'typing' }
-    const { id: saved, contentHash, standing, held, draftVersionId } = current.page
-    return { saved: { id: saved, contentHash, standing, held, draftVersionId } }
+    current.page = { ...current.page, markdown, contentHash: `hash-${markdown.length}-${Date.now()}`, standing: 'typing', agentEdit: null, editedAt: new Date().toISOString(), editedBy: base.editedBy }
+    return savedOf(current.page)
   }
   if (/\/decision$/.test(path)) {
-    const { keep } = JSON.parse(body) as { keep: boolean }
-    current.page = { ...current.page, markdown: keep ? current.page.markdown : (current.page.baseMarkdown ?? ''), contentHash: `hash-${keep}`, standing: 'settled', baseMarkdown: null }
-    const { id: saved, contentHash, standing, held, draftVersionId } = current.page
-    return { saved: { id: saved, contentHash, standing, held, draftVersionId } }
+    const { act } = JSON.parse(body) as DecidePageEdit
+    const isUndone = act === 'undo'
+    current.page = { ...current.page, markdown: isUndone ? AGENT_BEFORE : AGENT_AFTER, contentHash: `hash-${act}`, standing: isUndone ? 'settled' : 'agent_edit', agentEdit: isUndone ? null : AGENT_EDIT }
+    return savedOf(current.page)
   }
   if (/\/members/.test(path)) return { members: [person('user_anna', 'Anna Berger'), person('user_bert', 'Bert Huber'), person('user_clara', 'Clara Winkler')], nextCursor: null }
   if (/\/thumbnail$/.test(path)) return { url: null }
@@ -228,6 +237,9 @@ export function stubPageRequests(variant: PageVariant): void {
   const real = window.fetch.bind(window)
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.origin)
+    if (/\/versions\/[^/]+\/content$/.test(url.pathname)) return new Response(AGENT_BEFORE)
+    const cited = citedSourceAnswer(url.pathname, current.page)
+    if (cited) return cited
     const annotated = annotationAnswer(url.pathname, init?.method ?? 'GET', current.discussion, String(init?.body ?? ''))
     if (annotated !== null) return Response.json(annotated)
     const answer = answers(url.pathname, init?.method ?? 'GET', current, String(init?.body ?? ''))

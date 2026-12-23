@@ -9,7 +9,7 @@ import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import type { SourceTint } from '@/lib/source-kinds'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
 import type { CitationRef } from '../../lib/citations'
-import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
+import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import { CitationPeek } from '../CitationPeek'
 import { CopySourceCitationButton } from '../CopyCitation'
@@ -56,7 +56,7 @@ export const RisPreviewChip: FC<{
   }
 
   const dialog = (
-    <RisDocumentDialog
+    <LawTextDialog
       open={isOpen}
       onOpenChange={setIsOpen}
       url={target.url}
