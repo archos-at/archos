@@ -1,6 +1,7 @@
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import { quoteLine, sourceLine, styleFor, toCslItem as styledCslItem, type CitedSource, type CslItem } from '@/shared/citation-style'
+import { passageInWords } from '@/lib/documents/text-source'
 import { refHost, refNumber, refPage, type CitationRef } from './citations'
 
 export type { CslItem } from '@/shared/citation-style'
@@ -48,7 +49,7 @@ export const toQuoteList = (refs: CitationRef[], now: Date, styles = FALLBACK_CI
     const snippet = ref.locus?.snippet?.trim()
     if (!snippet) return []
     if (ref.locus?.reading) return [toTechnicalText(ref, now, styles)]
-    return [quoteLine(snippet, citedSource(ref), styleOf(ref, styles))]
+    return [quoteLine(passageInWords(ref.document.fileName, snippet), citedSource(ref), styleOf(ref, styles))]
   })
   return lines.length > 0 ? lines.join('\n\n') : toTechnicalTextList(refs, now, styles)
 }

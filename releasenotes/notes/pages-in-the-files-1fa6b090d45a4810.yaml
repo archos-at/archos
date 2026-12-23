@@ -1,0 +1,28 @@
+---
+# area: documents
+# date: 2026-12-23
+features:
+  - >
+    You can now write pages in the files of a project, in the office library
+    and in your own files: "New page" opens an empty one, and you type at once.
+    A page saves itself, and what you wrote becomes the current version once
+    you pause.
+  - >
+    Type "/" for headings, checklists, tables, columns, callouts, toggles,
+    images and the open points of a project, and "@" to link a page, a file, a
+    project or a person. Every page shows which pages link to it, and pages can
+    lie inside pages.
+  - >
+    ARCHOS reads and writes the same pages when you ask for it. What it changed
+    is marked, and you keep or undo it with one click.
+  - >
+    Mark words on a page to set an annotation or to ask about them. The
+    annotation stays on its sentence when somebody rewords it.
+  - >
+    Bring your pages over from Notion: drop the ZIP file Notion exports onto
+    your files, and the pages arrive with their subpages, links, tables,
+    pictures and attached files.
+improvements:
+  - >
+    A source that is a page or a text file now opens in the app at the quoted
+    passage.

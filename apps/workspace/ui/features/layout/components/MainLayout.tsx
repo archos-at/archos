@@ -17,7 +17,7 @@ import { NoSourcesBanner, ChatUsageNotice, useCatchUpOnReturn } from '@/features
 import { ConversationPrivacyLine } from '@/features/chat/conversation-privacy'
 import { NewChatMailLine } from './new-chat-mail-line'
 import { useSessionUrl } from '@/hooks/use-session-url'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -191,7 +191,7 @@ export const MainLayout: FC<MainLayoutProps> = ({
                 className="bg-card/70 supports-[backdrop-filter]:bg-card/60 absolute left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+4.125rem))] sm:top-[var(--chat-toolbar-clear,calc(max(0.5rem,var(--chat-inset-top,env(safe-area-inset-top)))+3.625rem))] z-20 flex min-h-11 items-center gap-2 rounded-surface px-3 py-1.5 text-left backdrop-blur shadow-xs"
               >
                 <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                  {documentDisplayName(peekedFile)}
+                  {documentTitle(peekedFile)}
                 </span>
                 <span className="text-muted-foreground shrink-0 text-xs">
                   {previewHidden ? tFiles('assignment.showFile') : tFiles('assignment.expandFile')}

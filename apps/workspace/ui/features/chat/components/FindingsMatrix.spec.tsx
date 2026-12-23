@@ -33,6 +33,12 @@ describe('FindingsMatrix', () => {
     expect(screen.getByText('REI 60')).toBeInTheDocument()
   })
 
+  test('a reference to a text file names its section and no page', () => {
+    const items = [{ requirement: 'Frist', grounding: 'sourced' as const, reference: { document: 'Baubesprechung.md', section: 'Fristen', page: 2 }, citations: [1] }]
+    render(<FindingsMatrix findings={{ v: 1, items }} anchorPrefix="src-" />)
+    expect(screen.getByText('Baubesprechung.md · Fristen')).toBeInTheDocument()
+  })
+
   test('a table of rows without verdicts is headed Results, with no status column', () => {
     const results: Findings = {
       v: 1,

@@ -443,3 +443,14 @@ describe('FileCard: an E-Mail-Verlauf', () => {
     expect(screen.getByTestId('file-card-footer')).toHaveTextContent('MD')
   })
 })
+
+describe('the card of a page', () => {
+  it('goes by its title, says “Page” where a file says its format, and draws a page', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: null })))
+    render(<FileCard file={{ ...file('pg', 'Baubesprechung 12.md', 'text/markdown'), authoredBy: 'user' }} isSelected={false} onSelect={() => {}} locale="en" />)
+    expect(screen.getByTestId('file-card-kind')).toHaveTextContent('Page')
+    expect(screen.queryByText(/\.md/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^md$/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-kind', 'page'))
+  })
+})

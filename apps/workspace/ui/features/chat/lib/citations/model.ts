@@ -15,6 +15,7 @@ import {
   type SourceTint,
 } from '@/lib/source-kinds'
 import { documentDisplayName } from '../document-names'
+import { isTextFileName, pageForReader } from '@/lib/documents/text-source'
 
 export type CitationOrigin = 'kb' | 'ris' | 'web'
 
@@ -308,6 +309,11 @@ export const readPages = (doc: CitedDocument): number[] => pagesOf(doc.loci)
 export const documentPages = (doc: CitedDocument): number[] =>
   isCited(doc) ? citedPages(doc) : readPages(doc)
 
+export const documentClauses = (doc: CitedDocument): string[] => {
+  const loci = isCited(doc) ? citedLoci(doc) : doc.loci
+  return [...new Set(loci.flatMap((locus) => locus.clause?.trim() || []))]
+}
+
 export const hitCount = (doc: CitedDocument): number => Math.max(doc.loci.length, 1)
 
 export const refNumber = (ref: CitationRef): number | undefined =>
@@ -571,6 +577,7 @@ export class CitationAccumulator {
     const docs = Array.from(this.docs.values())
     for (const doc of docs) {
       doc.loci.sort(locusOrder)
+      if (isTextFileName(doc.fileName)) doc.loci = doc.loci.map((locus) => ({ ...locus, page: undefined }))
       if (!doc.title) doc.title = doc.fileName ?? doc.url ?? doc.id
     }
     return docs.sort(compareDocuments)
@@ -596,7 +603,7 @@ export const locusOf = (citation: CitationSource): CitationLocus => ({
     locusVersionKey(locusVersionOf(citation.line)),
     citation.clause
   ),
-  page: typeof citation.page === 'number' ? citation.page : undefined,
+  page: pageForReader(citation.fileName, citation.page),
   clause: citation.clause?.trim() || undefined,
   score: typeof citation.score === 'number' ? citation.score : undefined,
   number: citation.number,

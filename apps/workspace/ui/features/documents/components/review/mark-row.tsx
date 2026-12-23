@@ -88,7 +88,8 @@ export function MarkRowContent({
       {formatRounded(annotation.reading, locale)}
     </span>
   ) : null
-  const page = showPage || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
+  const quoted = showPage ? (annotation.passage?.exact ?? null) : null
+  const page = (showPage && !annotation.passage) || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
   const setBy = <span className="min-w-0 truncate">{author}</span>
   const replies =
     annotation.replies.length > 0 ? (
@@ -133,6 +134,11 @@ export function MarkRowContent({
             </>
           )}
         </span>
+        {quoted && (
+          <span className="text-muted-foreground line-clamp-1 text-xs leading-4" data-testid="mark-row-words">
+            {quoted}
+          </span>
+        )}
         {annotation.finding && annotation.basis && (
           <span className="text-muted-foreground line-clamp-2 text-xs leading-4 whitespace-pre-line" data-testid="mark-row-evidence">
             <span className="sr-only">{t('review.finding.evidence')}: </span>

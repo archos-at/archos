@@ -392,6 +392,8 @@ class ViewerActionBody(_CustomBody):
     value: ViewerActionValue
 
 
+REPLY_IN_TRIGGER_THREAD_FIELD = "user_message.reply_in_thread.trigger"
+
 ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "cancel_turn.shown",
     "user_message.posthog_session_id",
@@ -400,6 +402,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     FOCUS_ELEMENT_FIELD,
     FOCUS_PASSAGE_FIELD,
     "user_message.reply_in_thread",
+    REPLY_IN_TRIGGER_THREAD_FIELD,
     "user_message.trigger",
     "user_message.if_idle",
     "user_message.client_tools",
@@ -685,9 +688,10 @@ class UserMessage(_ClientBase):
     reply_in_thread: bool | None = Field(
         default=None,
         description=(
-            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, readable by everyone "
-            "who can read the document. Ignored without an annotation_id. Sent only to a server whose hello "
-            "accepts 'user_message.reply_in_thread'."
+            "Post the answer as the agent's reply in the thread of focus_region.annotation_id, else of "
+            "trigger.annotation_id, readable by everyone who can read the document. Ignored without either. Sent "
+            "only to a server whose hello accepts 'user_message.reply_in_thread', and without a "
+            f"focus_region.annotation_id only to one that accepts '{REPLY_IN_TRIGGER_THREAD_FIELD}'."
         ),
     )
     trigger: TurnTrigger | None = Field(

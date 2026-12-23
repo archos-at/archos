@@ -84,7 +84,7 @@ export const fanName = (slot: FanCard, t: Translator): string => {
 const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
   if (slot.loci) {
     const detail = slot.loci[0]?.detail
-    return detail ? locusLabel(t, detail) || undefined : undefined
+    return detail ? locusLabel(t, detail, slot.card?.fileName ?? slot.name) || undefined : undefined
   }
   return slot.card ? foldLocusLabel(slot.card, t) : undefined
 }

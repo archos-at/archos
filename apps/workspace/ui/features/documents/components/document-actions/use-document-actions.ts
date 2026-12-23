@@ -10,7 +10,8 @@ import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
-import { documentDisplayName, type NamedDocument } from '@/lib/documents/display-name'
+import { documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
+import { isPageFile } from '../../document-kind'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { documentBinResultSchema } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
@@ -33,6 +34,7 @@ export interface ActionableDocument extends NamedDocument {
   authoredBy?: string | null
   folderId?: string | null
   contentType?: string | null
+  mailThread?: unknown
   retryable?: boolean
 }
 
@@ -114,8 +116,10 @@ export function useDocumentActions({
   const [isMoving, setIsMoving] = useState(false)
   const [downloadFailed, setDownloadFailed] = useState(false)
 
-  const name = documentDisplayName(document)
-  const isRenamed = name !== document.filename
+  const isPage = isPageFile(document)
+  const storedName = documentDisplayName(document)
+  const name = nameWithoutMarkdownEnding(storedName)
+  const isRenamed = storedName !== document.filename
   const erases = document.status === HELD_STATUS
 
   const rename = useCallback(
@@ -147,9 +151,9 @@ export function useDocumentActions({
             return
           }
           onRenamed?.(document.id, before)
-          toast.success(tFiles('workspace.renameUndone', { name: before ?? document.filename }))
+          toast.success(tFiles('workspace.renameUndone', { name: nameWithoutMarkdownEnding(before ?? document.filename) }))
         }
-        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
+        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: nameWithoutMarkdownEnding(stored) })
         if (before === stored) toast.success(said)
         else toast.success(said, { ...undoToast(tFiles('folders.moveUndo'), undo) })
         return 'renamed'

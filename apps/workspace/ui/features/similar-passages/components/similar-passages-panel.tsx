@@ -9,6 +9,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { ProjectInitialsTile } from '@/components/projects/project-atoms'
 import { useTranslations } from '@/i18n'
 import { knowledgeCopy } from '@/i18n/namespaces/knowledge'
+import { documentTitle } from '@/lib/documents/display-name'
+import { passageForReader } from '@/lib/documents/text-source'
 import type {
   SimilarDocument,
   SimilarGroup,
@@ -39,7 +41,7 @@ export interface SimilarPassagesPanelProps {
   load?: SimilarPassagesLoader
 }
 
-const nameOf = (document: SimilarDocument): string => document.displayName ?? document.filename
+const nameOf = (document: SimilarDocument): string => documentTitle(document)
 
 const passageKey = (document: SimilarDocument, index: number): string => `${document.documentId}#${index}`
 
@@ -132,22 +134,23 @@ const Results: FC<{
                   ? document.stand.text
                   : t('similar.datedOn', { date: document.stand.text })
                 : null
-              return document.passages.map((passage, index) => {
+              return document.passages.map(({ snippet, page: counted }, index) => {
+                const { text, page } = passageForReader(document.filename, { text: snippet, page: counted })
                 const key = passageKey(document, index)
                 const where = [nameOf(document), revision].filter(Boolean)
                 return (
                   <SimilarPassageButton
                     key={key}
                     current={opened?.key === key}
-                    quote={passage.snippet}
+                    quote={text}
                     source={<span title={where.join(' · ')}>{where.join(' · ')}</span>}
-                    page={passage.page === null ? null : t('similar.page', { page: passage.page })}
+                    page={page === null ? null : t('similar.page', { page })}
                     openLabel={t('similar.open')}
                     data-attr="similar-passage-open"
                     aria-label={
-                      passage.page === null
+                      page === null
                         ? t('similar.openPassageNoPage', { document: nameOf(document) })
-                        : t('similar.openPassage', { document: nameOf(document), page: passage.page })
+                        : t('similar.openPassage', { document: nameOf(document), page })
                     }
                     onClick={() =>
                       onOpen({
@@ -156,8 +159,8 @@ const Results: FC<{
                         filename: document.filename,
                         title: nameOf(document),
                         contentType: document.contentType,
-                        page: passage.page,
-                        snippet: passage.snippet,
+                        page,
+                        snippet,
                         groupKind: group.kind,
                         groupLabel: groupLabelOf(group),
                         rank,

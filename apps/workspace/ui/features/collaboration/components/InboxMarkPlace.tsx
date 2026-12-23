@@ -16,9 +16,27 @@ export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationV
   const sheet = t('inbox.page.sheet', { page: mark.page })
   if (!mark.onCurrentRevision) {
     return (
-      <p className="text-muted-foreground text-sm" data-testid="inbox-mark-elsewhere">
-        {mark.revisionNumber === null ? t('inbox.page.earlierRevision') : t('inbox.page.onRevision', { revision: mark.revisionNumber })}
-      </p>
+      <>
+        {mark.passage && <MarkedWords words={mark.passage.exact} />}
+        <p className="text-muted-foreground text-sm" data-testid="inbox-mark-elsewhere">
+          {mark.revisionNumber === null ? t('inbox.page.earlierRevision') : t('inbox.page.onRevision', { revision: mark.revisionNumber })}
+        </p>
+      </>
+    )
+  }
+  if (mark.passage) {
+    return (
+      <Link
+        href={href}
+        className="group/place border-base bg-card flex flex-col gap-3 border-b px-5 py-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 md:px-10"
+        data-testid="inbox-mark-place"
+      >
+        <MarkedWords words={mark.passage.exact} />
+        <span className="text-muted-foreground flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate">{documentName}</span>
+          <ArrowUpRight aria-hidden className="size-3.5 shrink-0 group-hover/place:text-foreground" />
+        </span>
+      </Link>
     )
   }
   return (
@@ -34,6 +52,14 @@ export function InboxMarkPlace({ mark, documentName, href }: { mark: AnnotationV
         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 group-hover/place:text-foreground" />
       </span>
     </Link>
+  )
+}
+
+function MarkedWords({ words }: { words: string }): JSX.Element {
+  return (
+    <blockquote className="text-muted-foreground border-l-2 pl-2.5 text-sm leading-relaxed" data-testid="inbox-mark-words">
+      <span className="line-clamp-3 break-words whitespace-pre-line">{words}</span>
+    </blockquote>
   )
 }
 

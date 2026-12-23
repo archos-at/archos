@@ -1,6 +1,6 @@
 import type { FileItem } from '../components/project-file-workspace'
 import type { FolderItem } from '../file-types'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { statusGroupOf, type FileStatusGroup } from './file-filters'
 
 export type FileSortKey = 'name' | 'status' | 'size' | 'added' | 'type' | 'relevance'
@@ -59,7 +59,7 @@ export function sortFiles<T extends RankedFile>(files: readonly T[], sort: FileS
   const compare = (a: T, b: T): number => {
     switch (sort.key) {
       case 'name':
-        return collator.compare(documentDisplayName(a), documentDisplayName(b))
+        return collator.compare(documentTitle(a), documentTitle(b))
       case 'status':
         return statusRank(a.status) - statusRank(b.status)
       case 'size':

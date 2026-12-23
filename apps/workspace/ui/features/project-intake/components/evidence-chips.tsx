@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo } from 'react'
 import { Calculator, MapPin, UserRound } from 'lucide-react'
 import { Chip, ChipLabel } from '@/components/ui/chip'
 import { SourcePreviewChip } from '@/features/chat/components/SourcePreview'
+import { pageForReader } from '@/lib/documents/text-source'
 import type { CitationRef } from '@/features/chat/lib/citations'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
@@ -17,9 +18,10 @@ export const EvidenceProjectContext = createContext<string | undefined>(undefine
 
 
 export function citationOfEvidence(evidence: DocumentEvidence): CitationRef {
+  const page = pageForReader(evidence.fileName, evidence.page)
   const locus = {
     key: `${evidence.fileName}#${evidence.page ?? 'quote'}`,
-    ...(evidence.page === null ? {} : { page: evidence.page }),
+    ...(page === undefined ? {} : { page }),
     snippet: evidence.quote,
     isCited: true,
   }
@@ -98,9 +100,10 @@ function DocumentChip({ evidence }: { evidence: DocumentEvidence }): JSX.Element
   const t = useTranslations(projectIntakeCopy)
   const projectId = useContext(EvidenceProjectContext)
   const citation = useMemo(() => citationOfEvidence(evidence), [evidence])
+  const page = citation.locus?.page
   const label =
-    evidence.page === null
+    page === undefined
       ? t('evidence.documentNoPage', { name: evidence.fileName })
-      : t('evidence.document', { name: evidence.fileName, page: evidence.page })
+      : t('evidence.document', { name: evidence.fileName, page })
   return <SourcePreviewChip citation={citation} label={label} projectId={projectId} className="sm:max-w-72" />
 }

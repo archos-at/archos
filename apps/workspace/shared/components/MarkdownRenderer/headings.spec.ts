@@ -190,6 +190,10 @@ describe('heading extraction is linear in the length of the markdown', () => {
     expect(ids('## <b>Kennwerte</b>')).toEqual(['kennwerte'])
   })
 
+  test('a person in a heading is named, without the id', () => {
+    expect(texts('## Fragen an :person[Anna Huber]{user="user_01"} um 10:30\n')).toEqual(['Fragen an @Anna Huber um 10:30'])
+  })
+
   test('an autolink in a heading is not eaten as a tag', () => {
     expect(texts('## Quelle <https://oib.at>\n')[0]).toContain('https://oib.at')
   })

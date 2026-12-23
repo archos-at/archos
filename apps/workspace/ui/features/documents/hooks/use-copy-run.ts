@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import {
   fetchDocumentCopyRun,
@@ -119,7 +119,7 @@ export function useCopyRun({ files, folders, askConflicts, onSettled }: CopyRunO
               rows: current.conflicts.map(({ documentId, conflict }) => {
                 const file = known.get(documentId)
                 const folder = folderNamed.get(documentId)
-                const name = file ? documentDisplayName(file) : (folder?.name ?? conflict.name)
+                const name = file ? documentTitle(file) : (folder?.name ?? conflict.name)
                 const at = file ? file.folderId : folder?.parentId
                 return moveConflictRow({ id: documentId, name, path: documentPathIn(folders, at, name) }, conflict)
               }),

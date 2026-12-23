@@ -3,6 +3,7 @@ import type { Shelf } from '@/lib/source-kinds'
 import { citedLoci, type CitationLocus, type CitedDocument } from './model'
 import { isHttpUrl } from './text'
 import { parseKbLocator, type KbCitationLocator } from './locator'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import {
   isIndexedFromRendition,
   isInlinePreviewable,
@@ -54,8 +55,6 @@ export type CitationTarget =
     }
   | { kind: 'info'; title: string; snippet?: string }
 
-const isPreviewableContentType = isInlinePreviewable
-
 const renditionPage = (filename: string, locus: CitationLocus | undefined): number => {
   const page = locus?.page
   if (
@@ -67,6 +66,14 @@ const renditionPage = (filename: string, locus: CitationLocus | undefined): numb
     return page
   return 1
 }
+
+const pageIn = (stored: StoredDocumentRef, locus: CitationLocus | undefined): number | undefined => {
+  if (surfaceOf(stored).kind === 'text') return undefined
+  return isRenditionSource(stored) ? renditionPage(stored.filename, locus) : locus?.page
+}
+
+const opensInView = (stored: StoredDocumentRef): boolean =>
+  isInlinePreviewable(stored.contentType) || isRenditionSource(stored) || surfaceOf(stored).kind === 'text'
 
 const supersededByOf = (row: StoredDocumentRef): { supersededBy?: RevisionRef } =>
   row.supersededBy ? { supersededBy: row.supersededBy } : {}
@@ -152,13 +159,12 @@ export const resolveCitationTarget = (
       ? options?.storedDocuments?.find((row) => row.id === storedId)
       : storedByName(options?.storedDocuments ?? [], wanted ?? '', shelf, isStoredShelf)
 
-    const isOffice = storedDoc != null && isRenditionSource(storedDoc)
-    if (storedDoc && (isPreviewableContentType(storedDoc.contentType) || isOffice)) {
+    if (storedDoc && opensInView(storedDoc)) {
       return {
         kind: 'document',
         title: doc.title,
         fileName: storedDoc.filename,
-        page: isOffice ? renditionPage(storedDoc.filename, locus) : locus?.page,
+        page: pageIn(storedDoc, locus),
         snippet,
         document: {
           type: 'stored',

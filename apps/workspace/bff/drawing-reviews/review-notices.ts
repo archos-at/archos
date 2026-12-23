@@ -1,6 +1,6 @@
 import 'server-only'
 import type { Document } from '@/lib/db/schema/documents'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
@@ -37,7 +37,7 @@ export async function onRoundChanged(doc: Document, before: ReviewRecord | null,
           anchorId: after.id,
           actorUserId,
           groupKey: inboxGroupKey(ASKED, 'document', after.documentId, after.id),
-          payload: { subject: documentDisplayName(doc), excerpt: excerptOf(after.note), dueOn: after.dueOn },
+          payload: { subject: documentTitle(doc), excerpt: excerptOf(after.note), dueOn: after.dueOn },
         }))
     )
   })
@@ -60,7 +60,7 @@ export async function onRoundAnswered(doc: Document, review: ReviewRecord, perso
         anchorId: review.id,
         actorUserId: personId,
         groupKey: inboxGroupKey(ANSWERED, 'document', review.documentId, `${review.id}:${personId}`),
-        payload: { subject: documentDisplayName(doc), actorName: person.name, excerpt: excerptOf(person.responseNote), variant: person.response },
+        payload: { subject: documentTitle(doc), actorName: person.name, excerpt: excerptOf(person.responseNote), variant: person.response },
       },
     ])
   })

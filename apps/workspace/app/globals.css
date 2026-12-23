@@ -3,7 +3,9 @@
    so preflight's `border: 0 solid` (currentColor) would override our base
    border-color and render black borders.
    React Flow's own `xyflow` layer is named last: its rules were unlayered
-   until v13 and beat preflight and the utilities, and must still. */
+   until v13 and beat preflight and the utilities, and must still.
+   The UI SDK's layer comes before all of them, so every class here wins over it. */
+@import '@ui-sdk/core/layer.css';
 @layer theme, base, components, utilities, xyflow;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -1351,17 +1353,19 @@ body {
 }
 
 /* The words an Anmerkung on a text file quotes, in the wash of a search hit;
-   the one whose thread is open stronger, a closed one fainter. */
+   the one whose thread is open stronger, a closed one fainter. Its sheet
+   follows the theme, unlike a plan's paper, so the ink does too. */
 ::highlight(passage-marks) {
-  background-color: color-mix(in oklch, var(--paper-ink) 14%, transparent);
+  background-color: color-mix(in oklch, var(--foreground) 14%, transparent);
 }
 
 ::highlight(passage-marks-closed) {
-  background-color: color-mix(in oklch, var(--paper-ink) 6%, transparent);
+  background-color: color-mix(in oklch, var(--foreground) 6%, transparent);
 }
 
-::highlight(passage-mark-shown) {
-  background-color: color-mix(in oklch, var(--paper-ink) 26%, transparent);
+::highlight(passage-mark-shown),
+::highlight(passage-cited) {
+  background-color: color-mix(in oklch, var(--foreground) 26%, transparent);
 }
 
 /* What a new Fassung changed, on the paper: a soft wash with a thin edge in

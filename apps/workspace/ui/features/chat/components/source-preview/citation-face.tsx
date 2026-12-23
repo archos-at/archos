@@ -5,6 +5,7 @@ import { PRESSABLE } from '@/components/ui/press'
 import { Spinner } from '@/components/ui/spinner'
 import { iconForTint, sourceSignalStyle } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
+import { isTextFileName, passageInWords } from '@/lib/documents/text-source'
 import type { CitationRef } from '../../lib/citations'
 import { AuthorityTag } from '../AuthorityTag'
 
@@ -88,9 +89,11 @@ export const CitationFace: FC<CitationFaceProps> = ({
   }
 
   const headline = citation?.document.title.trim() || label
-  const excerpt = citation?.locus?.snippet ?? citation?.document.snippet
+  const fileName = citation?.document.fileName
+  const passage = citation?.locus?.snippet ?? citation?.document.snippet
+  const excerpt = passage && passageInWords(fileName, passage)
   const locator =
-    citation?.locus?.citationKey || citation?.document.fileName || citation?.document.url
+    (isTextFileName(fileName) ? fileName : citation?.locus?.citationKey) || fileName || citation?.document.url
 
   const norm = (value: string | undefined): string =>
     (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()

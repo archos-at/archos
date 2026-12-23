@@ -21,6 +21,8 @@ export const passageSchema = z
   .strict()
 export type Passage = z.output<typeof passageSchema>
 
+export const placeOnPassage = (passage: Passage) => ({ page: 1, shape: 'point' as const, x: 0.5, y: 0.5, w: null, h: null, passage })
+
 export function checkPassageAnchor(
   value: { passage?: unknown; viewpoint?: unknown; page: number; shape: string; finding?: unknown },
   context: z.RefinementCtx

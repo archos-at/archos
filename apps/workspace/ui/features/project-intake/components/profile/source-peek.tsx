@@ -6,6 +6,7 @@ import { Calculator, MapPin, UserRound } from 'lucide-react'
 import { Chip, ChipLabel } from '@/components/ui/chip'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { SectionLabel } from '@/components/ui/section-label'
+import { pageForReader, passageInWords } from '@/lib/documents/text-source'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
@@ -96,8 +97,8 @@ function DocumentSource({
   const [clickedPinned, setClickedPinned] = useState(false)
   const pinned = clickedPinned && peek.open
   const name = documentName(lead.fileName)
-  const text =
-    lead.page === null ? t('source.documentNoPage', { name }) : t('source.document', { name, page: lead.page })
+  const page = pageForReader(lead.fileName, lead.page)
+  const text = page === undefined ? t('source.documentNoPage', { name }) : t('source.document', { name, page })
   const triggerProps = {
     ...peek.triggerProps,
     onClick: () => {
@@ -117,7 +118,7 @@ function DocumentSource({
       <HoverPeekPanel peek={peek} className="w-80 space-y-2 p-2.5">
         <div data-testid="source-peek-panel" className="space-y-2">
           {hasExcerpt(lead) && <PageExcerpt evidence={lead} className="max-w-none" />}
-          <p className="text-muted-foreground px-0.5 text-xs leading-relaxed">„{lead.quote}“</p>
+          <p className="text-muted-foreground px-0.5 text-xs leading-relaxed">„{passageInWords(lead.fileName, lead.quote)}“</p>
           {pinned ? (
             <div className="space-y-1.5 px-0.5">
               <SectionLabel as="p">{t('source.open')}</SectionLabel>

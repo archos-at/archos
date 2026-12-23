@@ -27,6 +27,7 @@ LOCAL_STACK_NEXT_PORT="${LOCAL_STACK_NEXT_PORT:-3001}" # `next dev` behind the g
 LOCAL_STACK_API_PORT="${LOCAL_STACK_API_PORT:-8000}"   # backend, PROCESS_ROLE=api
 LOCAL_STACK_CHAT_PORT="${LOCAL_STACK_CHAT_PORT:-8001}" # backend, PROCESS_ROLE=chat
 LOCAL_STACK_LLM_PORT="${LOCAL_STACK_LLM_PORT:-4011}"   # fake-llm.mjs, with LOCAL_STACK_LLM=fake
+LOCAL_STACK_FILES_PORT="${LOCAL_STACK_FILES_PORT:-8700}" # fake-files.mjs, unless FILES_URL names a file service
 LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-3311}" # `previews`: next dev alone, for /dev/* and captures
 
 # Free disk `previews` and `up` insist on before starting next dev. Turbopack's
@@ -59,6 +60,7 @@ LOCAL_STACK_DB_PASSWORD="local-stack-runtime" # pragma: allowlist secret
 LOCAL_STACK_COOKIE_PASSWORD="local-stack-cookie-password-0123456789" # pragma: allowlist secret
 LOCAL_STACK_INTERNAL_TOKEN="local-stack-internal-token" # pragma: allowlist secret
 LOCAL_STACK_JOB_PAYLOAD_KEK="bG9jYWwtc3RhY2stam9iLXBheWxvYWQta2VrLTAwMDA=" # pragma: allowlist secret
+LOCAL_STACK_FILES_TOKEN="${FILES_TOKEN:-local-stack-files-token}" # pragma: allowlist secret
 LOCAL_STACK_CLIENT_ID="client_local_stack"
 
 # The backend builds its model clients as it boots, and an empty key stops it

@@ -14,8 +14,9 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { sourceTint } from '@/lib/ui/source-tint'
-import { fileExtensionLabel, inferDocumentKind } from '../document-kind'
+import { fileExtensionLabel, inferDocumentKind, isPageFile } from '../document-kind'
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
+import { approvalSubjectOf } from './file-list-columns'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { DocumentVersionStateBadge } from './document-version-badge'
@@ -218,8 +219,9 @@ export const FileCard = memo(function FileCard({
   const name = listedFileName(file)
   const thread = Boolean(file.mailThread)
   const threadLabel = useMailThreadKindLabel()
-  const ext = thread ? '' : fileExtensionLabel(file.filename)
-  const hasSize = !thread && typeof file.fileSize === 'number'
+  const kindLabel = thread ? threadLabel : isPageFile(file) ? t('preview.formats.page') : null
+  const ext = kindLabel === null ? fileExtensionLabel(file.filename) : ''
+  const hasSize = kindLabel === null && typeof file.fileSize === 'number'
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
   const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
@@ -345,13 +347,14 @@ export const FileCard = memo(function FileCard({
                 <UnconfirmedNewerBadge file={file} />
               </div>
             ) : (
-              (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy }) !== null || revisionCount(file) > 1) && (
+              (documentBadgeState(approvalSubjectOf(file)) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {(file.versionCount ?? 0) > 1 && (
                     <DocumentVersionStateBadge
                       versionState={file.versionState}
                       versionCount={file.versionCount}
                       authoredBy={file.authoredBy}
+                      isPage={isPageFile(file)}
                     />
                   )}
                   <RevisionCount file={file} />
@@ -424,7 +427,7 @@ export const FileCard = memo(function FileCard({
               gap: the age used to run into the edge the title keeps clear. */}
           <span className="flex min-w-0 max-w-full items-center gap-1" /* the dot's 4px each side: the width of the bound text join (`CLAUSE_JOIN`) */>
             {/* The format in words, with the facts: a type is not a signal, so it is ink like them, never a tinted chip. */}
-            {thread && <span className="font-medium" data-testid="file-card-kind">{threadLabel}</span>}
+            {kindLabel && <span className="font-medium" data-testid="file-card-kind">{kindLabel}</span>}
             {ext !== '' && <span className="shrink-0 font-medium uppercase tracking-wide">{ext}</span>}
             {hasSize && (
               <>
@@ -433,7 +436,7 @@ export const FileCard = memo(function FileCard({
               </>
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
-              {(ext !== '' || hasSize || thread) && <FactDot />}
+              {(ext !== '' || hasSize || kindLabel) && <FactDot />}
               <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />
             </span>
           </span>

@@ -55,7 +55,7 @@ export async function searchDocuments(
   const body = (await response.json()) as { documents?: ListedDocumentRow[] }
   return (body.documents ?? []).map((doc) => ({
     id: doc.id,
-    name: doc.displayName ?? doc.filename,
+    name: documentTitle(doc),
     folder: folderOf(doc),
     version: versionOf(doc),
     updatedAt: doc.updatedAt ?? null,
@@ -69,4 +69,5 @@ export async function searchNorms(q: string, signal?: AbortSignal): Promise<Pick
   if (!response.ok) throw new Error(`Failed to list norms: ${response.status}`)
   const body = (await response.json()) as { norms?: PickableNorm[] }
   return (body.norms ?? []).map((norm) => ({ id: norm.id, short: norm.short, title: norm.title }))
-}
+}import { documentTitle } from '@/lib/documents/display-name'
+

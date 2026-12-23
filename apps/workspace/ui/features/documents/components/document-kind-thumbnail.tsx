@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import type { ReactNode, SVGProps } from 'react'
-import { ImageIcon } from 'lucide-react'
+import { ImageIcon, NotebookText } from 'lucide-react'
 import type { DocumentKind } from '../document-kind'
 import { cn } from '@/lib/utils'
 
@@ -134,6 +134,7 @@ function TextSketch(props: SvgProps) {
 }
 
 const SKETCHES: Record<DocumentKind, (props: SvgProps) => JSX.Element> = {
+  page: TextSketch,
   floorplan: FloorPlanSketch,
   section: SectionSketch,
   siteplan: SitePlanSketch,
@@ -281,7 +282,20 @@ function TextFill() {
   )
 }
 
+function PageFill() {
+  return (
+    <div className="absolute inset-0 flex flex-col gap-[6px] px-[18px] py-[15px]">
+      <NotebookText className="mb-[5px] size-5 opacity-50" strokeWidth={1.75} />
+      <div className="mb-[3px] h-[7px] w-[52%] rounded-full bg-current opacity-45" />
+      {[100, 92, 58].map((w, i) => (
+        <div key={i} className="h-[4px] rounded-control bg-current opacity-20" style={{ width: `${w}%` }} />
+      ))}
+    </div>
+  )
+}
+
 const FILLS: Record<DocumentKind, () => JSX.Element> = {
+  page: PageFill,
   floorplan: FloorPlanFill,
   section: SectionFill,
   siteplan: SitePlanFill,
@@ -294,6 +308,7 @@ const FILLS: Record<DocumentKind, () => JSX.Element> = {
 }
 
 const FILL_PADDED: Record<DocumentKind, boolean> = {
+  page: false,
   floorplan: true,
   section: true,
   siteplan: true,

@@ -8,6 +8,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { modelMarkOperations } from './model-marks'
+import { pageOperations } from './pages'
 import { reviewOperations } from './review'
 import { reviewMeetingOperations } from './review-meetings'
 import { projectIssueOperations } from './project-issues'
@@ -18,6 +19,7 @@ import { versionDraftOperations } from './version-drafts'
 
 const ROUTES = [
   ...reviewOperations,
+  ...pageOperations,
   ...versionDraftOperations,
   ...sheetRevisionOperations,
   ...drawingReviewOperations,
@@ -83,7 +85,8 @@ export const documentVersionChange = mergeOperations({
   description:
     'Moves a version of a document (`id`; `versionId` from document-version-get) through drafting. ' +
     '`act`: `fork` starts a draft from the published version (no versionId); `restore` starts one from ' +
-    'an older signed-off version; `edit` replaces a draft’s whole text; `submit` sends a draft to review, asking for ' +
+    'an older signed-off version; `edit` replaces a draft’s whole text; `edit-page` ' +
+    'adds a paragraph to a wiki page or changes its text (no versionId); `submit` sends a draft to review, asking for ' +
     'approval (reviewers from people-list `of: reviewers`); `withdraw` takes it back out of review; `publish` ' +
     'files a draft as the current version; `discard` drops a draft nobody will sign off. A reviewer approves, rejects ' +
     'or asks for changes with document-version-decide. Edits carry `ifMatch`, the `contentHash` last read; a mismatch ' +
@@ -93,6 +96,7 @@ export const documentVersionChange = mergeOperations({
     fork: route(DOCUMENT_VERSION_CHANGE.fork),
     restore: route(DOCUMENT_VERSION_CHANGE.restore),
     edit: route(DOCUMENT_VERSION_CHANGE.edit),
+    'edit-page': route(DOCUMENT_VERSION_CHANGE['edit-page']),
     submit: route(DOCUMENT_VERSION_CHANGE.submit),
     withdraw: route(DOCUMENT_VERSION_CHANGE.withdraw),
     publish: route(DOCUMENT_VERSION_CHANGE.publish),

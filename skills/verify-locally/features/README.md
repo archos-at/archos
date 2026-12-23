@@ -31,3 +31,4 @@ line.
 - [Memory](memory.md): add a personal note, see it after a reload, and not as bert.
 - [Personal chat](personal-chat.md): start a chat, send a message, see the answer or the failure.
 - [Office library](office-library.md): upload a document to the office's shelf.
+- [Pages](pages.md): start a page, write in it, link it, mark its words, and see the agent's edit.

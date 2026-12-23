@@ -1,8 +1,11 @@
 import { createPortal } from 'react-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@/test-utils'
+import { server } from '@/mocks/server'
+import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { ProjectFileDrop, routesDropToFiles } from './project-file-drop'
 import { takeDroppedFiles } from '../lib/dropped-file-handover'
+import { pageRoute } from '../hooks/new-page.fixtures'
 
 const nav = vi.hoisted(() => ({ pathname: '/app/projects/p1/settings', push: vi.fn() }))
 
@@ -129,5 +132,29 @@ describe('ProjectFileDrop', () => {
     await Promise.resolve()
     expect(nav.push).not.toHaveBeenCalled()
     expect(takeDroppedFiles('p1')).toEqual([])
+  })
+})
+
+describe('a new page on any page of the project', () => {
+  const offered = () => renderHook(() => useNewPageOffer()).result
+
+  it('is made at the root of its Files, and opened there', async () => {
+    nav.push.mockClear()
+    const route = pageRoute()
+    server.use(route.handler)
+    render(<ProjectFileDrop projectId="p1">Einstellungen</ProjectFileDrop>)
+
+    const offer = offered()
+    await act(async () => void (await offer.current?.create()))
+
+    expect(route.asked).toEqual([{ projectId: 'p1', title: 'Untitled page', folderId: null }])
+    expect(nav.push).toHaveBeenCalledWith('/app/projects/p1/files?doc=page-1')
+  })
+
+  it('is not offered in a closed project, nor to a person who may only read at its root', () => {
+    const { rerender } = render(<ProjectFileDrop projectId="p1" disabled>Einstellungen</ProjectFileDrop>)
+    expect(offered().current).toBeNull()
+    rerender(<ProjectFileDrop projectId="p1" rootAccess="read">Einstellungen</ProjectFileDrop>)
+    expect(offered().current).toBeNull()
   })
 })

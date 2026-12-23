@@ -4,6 +4,7 @@ import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { pageForReader } from '@/lib/documents/text-source'
 import type { CitationSource } from '../../types'
 
 const MAX_READ_SOURCES = 8
@@ -24,7 +25,7 @@ export const ReadSourcesSection: FC<{ readSources?: CitationSource[] }> = ({ rea
     () =>
       (readSources ?? []).flatMap((source) => {
         const label = readSourceLabel(source)
-        return label === undefined ? [] : [{ source, label }]
+        return label === undefined ? [] : [{ source, label, page: pageForReader(source.fileName, source.page) }]
       }),
     [readSources]
   )
@@ -40,13 +41,13 @@ export const ReadSourcesSection: FC<{ readSources?: CitationSource[] }> = ({ rea
         role="list"
         aria-label={t('answerDetails.readSources.label')}
       >
-        {visible.map(({ source, label }) => (
+        {visible.map(({ source, label, page }) => (
           <span key={source.id} role="listitem">
             <Chip size="sm" variant="muted" data-testid="read-source-chip">
               <FileText aria-hidden />
               {label}
-              {typeof source.page === 'number' && (
-                <span className="opacity-80">{t('answerSources.page', { page: source.page })}</span>
+              {page !== undefined && (
+                <span className="opacity-80">{t('answerSources.page', { page })}</span>
               )}
             </Chip>
           </span>

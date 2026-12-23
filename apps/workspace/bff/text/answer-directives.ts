@@ -1,4 +1,5 @@
 import { closesCodeFence, openingCodeFence, type CodeFence } from './code-fence'
+import { bracketedLabel, isLayoutDirective, leafDirectiveText, withPersonsNamed } from './page-directives'
 import {
   OUTCOME_FAIL,
   OUTCOME_PASS,
@@ -74,9 +75,16 @@ const COLON_LINE = /^[ \t]*(:{3,})[ \t]*$/
 export const MAX_DIRECTIVE_DEPTH = 4
 export const MAX_DIRECTIVE_BLOCKS = 64
 
+export interface DirectiveLimits {
+  readonly depth: number
+  readonly blocks: number
+}
+const ANSWER_LIMITS: DirectiveLimits = { depth: MAX_DIRECTIVE_DEPTH, blocks: MAX_DIRECTIVE_BLOCKS }
+export const PAGE_LIMITS: DirectiveLimits = { depth: 100, blocks: Infinity }
+
 export type FenceEvent = 'open' | 'close' | 'code' | 'stray' | 'unwrapped' | null
 
-export function scanDirectiveFences(lines: readonly string[]): FenceEvent[] {
+export function scanDirectiveFences(lines: readonly string[], limits: DirectiveLimits = ANSWER_LIMITS): FenceEvent[] {
   let fence: CodeFence | null = null
   const stack: boolean[] = []
   let opened = 0
@@ -92,7 +100,7 @@ export function scanDirectiveFences(lines: readonly string[]): FenceEvent[] {
     }
     if (OPENER.test(line)) {
       const kept = stack.filter((unwrapped) => !unwrapped).length
-      const unwrapped = kept >= MAX_DIRECTIVE_DEPTH || opened >= MAX_DIRECTIVE_BLOCKS
+      const unwrapped = kept >= limits.depth || opened >= limits.blocks
       stack.push(unwrapped)
       if (unwrapped) return 'unwrapped'
       opened += 1
@@ -129,13 +137,13 @@ function canonicalOpener(line: string, colons: string): string {
   })
 }
 
-export function normalizeDirectiveFences(markdown: string): string {
+export function normalizeDirectiveFences(markdown: string, limits: DirectiveLimits = ANSWER_LIMITS): string {
   if (!markdown.includes(':::')) return markdown
   const lines = markdown.split('\n')
   const stack: OpenContainer[] = []
   const pairs: { open: number; close: number | null; colons: number }[] = []
   const dropped: number[] = []
-  const events = scanDirectiveFences(lines)
+  const events = scanDirectiveFences(lines, limits)
   events.forEach((event, index) => {
     if (event === 'open') {
       stack.push({ line: index, colons: 3 })
@@ -179,8 +187,8 @@ export function normalizeDirectiveFences(markdown: string): string {
 
 const openerLabel = (rest: string): string => {
   const trimmed = rest.trim()
-  const match = /^\[([^\]]*)\]/.exec(trimmed)
-  if (match) return match[1].trim()
+  const label = bracketedLabel(trimmed) ?? /^\[([^\]]*)\]/.exec(trimmed)?.[1]
+  if (label !== undefined) return label.trim()
   return trimmed && !trimmed.startsWith('{') && /^\s/.test(rest) ? trimmed : ''
 }
 
@@ -279,21 +287,45 @@ function reconcileTable(lines: string[], block: 'check' | 'metrics', words: Outc
   ]
 }
 
+const QUOTE_MARKS = /^(?:[ \t]*>)+[ \t]?/
+const NO_WORDS = /^[ \t>]*$/
+
+interface OpenBlock {
+  name: string
+  quoted: boolean
+}
+
 export function stripDirectives(markdown: string, options: StripOptions = {}): string {
   if (!markdown.includes(':')) return markdown
   const words = options.outcomeWords ?? GERMAN_OUTCOMES
-  let fence: CodeFence | null = null
+  let fence: (CodeFence & { quoted: boolean }) | null = null
   const out: string[] = []
-  const open: string[] = []
+  const open: OpenBlock[] = []
   let table: string[] = []
   let tableBlock: 'check' | 'metrics' | null = null
+  let gap: string | null = null
+  const put = (line: string) => {
+    const afterWords = out.length > 0 && !NO_WORDS.test(out[out.length - 1])
+    if (gap !== null) {
+      if (NO_WORDS.test(line) && !afterWords) return
+      if (!NO_WORDS.test(line) && afterWords) out.push(gap)
+      gap = null
+    }
+    out.push(line)
+  }
   const flush = () => {
-    if (table.length > 0 && tableBlock) out.push(...reconcileTable(table, tableBlock, words).map((line) => stripTextDirectives(line, options)))
+    if (table.length > 0 && tableBlock) for (const line of reconcileTable(table, tableBlock, words)) put(stripTextDirectives(line, options))
     table = []
     tableBlock = null
   }
   for (const line of markdown.split('\n')) {
-    const inner = open[open.length - 1]
+    const quote: string = fence && !fence.quoted ? '' : (QUOTE_MARKS.exec(line)?.[0] ?? '')
+    const written = line.slice(quote.length)
+    if (!quote) {
+      if (fence?.quoted) fence = null
+      while (open[open.length - 1]?.quoted) open.pop()
+    }
+    const inner = open[open.length - 1]?.name
     if (!fence && (inner === 'check' || inner === 'metrics') && /^[ \t]*\|/.test(line)) {
       tableBlock = inner
       table.push(line)
@@ -301,27 +333,40 @@ export function stripDirectives(markdown: string, options: StripOptions = {}): s
     }
     flush()
     if (fence) {
-      if (closesCodeFence(line, fence)) fence = null
-      out.push(line)
+      if (closesCodeFence(written, fence)) fence = null
+      put(line)
       continue
     }
-    fence = openingCodeFence(line)
-    if (fence) {
-      out.push(line)
+    const codeFence = openingCodeFence(written)
+    if (codeFence) {
+      fence = { ...codeFence, quoted: quote !== '' }
+      put(line)
       continue
     }
-    const opener = OPENER.exec(line)
+    const opener = OPENER.exec(written)
     if (opener) {
-      open.push(opener[3])
+      open.push({ name: opener[3], quoted: quote !== '' })
+      if (isLayoutDirective(opener[3])) gap = quote.trimEnd()
       const label = openerLabel(opener[4])
-      if (label) out.push(`${opener[1]}**${label}**`, '')
+      if (label) {
+        put(`${quote}${opener[1]}**${stripTextDirectives(label, options)}**`)
+        put(quote.trimEnd())
+      }
       continue
     }
-    if (CLOSER.test(line)) {
-      open.pop()
+    if (CLOSER.test(written) && (!quote || open[open.length - 1]?.quoted)) {
+      if (isLayoutDirective(open.pop()?.name ?? '')) gap = quote.trimEnd()
       continue
     }
-    out.push(stripTextDirectives(line, options))
+    const leaf = leafDirectiveText(line)
+    if (leaf) {
+      const between = NO_WORDS.test(leaf.markers) ? leaf.markers.trimEnd() : null
+      if (between !== null) gap = between
+      if (leaf.text) put(leaf.markers + leaf.text)
+      if (between !== null) gap = between
+      continue
+    }
+    put(stripTextDirectives(line, options))
   }
   flush()
   return out.join('\n').replace(/\n{3,}/g, '\n\n')
@@ -334,7 +379,7 @@ function stripTextDirectives(line: string, options: StripOptions): string {
     .map((part, index) =>
       index % 2 === 1
         ? part
-        : part.replace(TEXT_DIRECTIVE, (whole, before: string, _colon, name: string, label?: string) => {
+        : withPersonsNamed(part).replace(TEXT_DIRECTIVE, (whole, before: string, _colon, name: string, label?: string) => {
             if (name === ENERGY_CLASS_DIRECTIVE && label !== undefined && energyClass(label)) return `${before}${energyClass(label)}`
             if (name === PLACE_DIRECTIVE && placeLetter(label)) return `${before}(${placeLetter(label)})`
             if (isDirectiveMarker(name) && label === undefined) return `${before}(${DIRECTIVE_MARKERS[name]})`

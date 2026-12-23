@@ -1,6 +1,7 @@
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
 import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citations/model'
+import { isTextFileName } from '@/lib/documents/text-source'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
@@ -43,7 +44,7 @@ function sourcesOf(
     const mayQuote = document.storedDocumentId !== undefined || document.kind !== 'building_law' || document.line?.public_url !== undefined
     const places = new Map<string, NonNullable<AskAnswerEvidence['sources']>[number]>()
     for (const locus of loci) {
-      const place = `${locus.page ?? ''}|${locus.clause ?? ''}`
+      const place = isTextFileName(document.fileName) ? locus.key : `${locus.page ?? ''}|${locus.clause ?? ''}`
       const numbers = [...locusNumbers(locus)]
       const held = places.get(place)
       if (held) {

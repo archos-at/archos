@@ -8,6 +8,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
+import { pageForReader, passageInWords } from '@/lib/documents/text-source'
 import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import {
@@ -143,10 +144,11 @@ function ProposalRow({
   const [confirming, confirm] = usePressed()
   const [dismissing, dismiss] = usePressed()
   const { evidence } = proposal
+  const page = pageForReader(evidence.fileName, evidence.page)
   const source =
-    evidence.page === null
+    page === undefined
       ? t('buildings.proposed.sourceNoPage', { name: evidence.fileName })
-      : t('buildings.proposed.source', { name: evidence.fileName, page: evidence.page })
+      : t('buildings.proposed.source', { name: evidence.fileName, page })
   return (
     <li
       className="border-border flex flex-col gap-2 rounded-[8px] border border-dashed px-3 py-2.5 md:flex-row md:items-start md:gap-3.5"
@@ -154,7 +156,7 @@ function ProposalRow({
     >
       <div className="min-w-0 flex-1">
         <span className="text-[15px] font-medium md:text-sm">{proposal.name}</span>
-        <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{evidence.quote}“</blockquote>
+        <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{passageInWords(evidence.fileName, evidence.quote)}“</blockquote>
         <p className="text-muted-foreground mt-0.5 text-xs">
           {source}
           {proposal.values > 0 && <> · {t('buildings.proposed.values', { count: proposal.values })}</>}
