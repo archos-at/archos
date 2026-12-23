@@ -15,7 +15,7 @@ const OLD = 'assets/logo.svg'
 const svg = (mark: string, name = 'Logo neu.svg') => new File([`<svg id="${mark}"/>`], name, { type: 'image/svg+xml' })
 
 /** A server that keeps what it is sent, as the real one does. */
-function keptOffice(edit: (design: DesignJson) => void = () => undefined, onPut: (design: DesignJson) => void = () => undefined) {
+function keptOffice(edit: (design: DesignJson) => void = () => undefined, onPut: (design: DesignJson) => void = () => undefined, failures = 0) {
   let design = standardLook('Büro Berger')
   design.language = {}
   edit(design)
@@ -34,6 +34,7 @@ function keptOffice(edit: (design: DesignJson) => void = () => undefined, onPut:
       onPut(design)
     }
     if (method === 'DELETE') files.delete(path)
+    if (method === 'PATCH' && failures-- > 0) return Response.json({ error: 'down' }, { status: 503 })
     if (method === 'PATCH') {
       const sent = JSON.parse(String(init.body)) as { design: DesignJson; revision: string }
       if (sent.revision !== String(revision)) return Response.json({ error: 'changed' }, { status: 409 })
@@ -92,6 +93,23 @@ describe('a file given to a look', () => {
     await save()
     expect(await screen.findByTestId('design-system-overtaken')).toBeTruthy()
     expect(office.calls).not.toContain('PATCH')
+  })
+
+  it('blames nobody else after a save of its own that failed halfway, and clears what it left', async () => {
+    const office = keptOffice(undefined, undefined, 1)
+    await open()
+    await userEvent.upload(screen.getByTestId('file-input-logo'), svg('a'))
+    await screen.findByTestId('design-system-save-bar')
+    await save()
+    await waitFor(() => expect(office.calls).toHaveLength(2))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Änderungen verwerfen' }))
+
+    await userEvent.click(within(screen.getByTestId('design-system-basics')).getByRole('radio', { name: 'Mittig' }))
+    await save()
+    await saved()
+    expect(screen.queryByTestId('design-system-overtaken')).toBeNull()
+    expect([...office.files]).toEqual([OLD])
   })
 
   it('says at the row that a file is no SVG, and leaves nothing to save', async () => {

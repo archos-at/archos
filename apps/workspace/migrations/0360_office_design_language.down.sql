@@ -1,4 +1,4 @@
--- Reverse 0359: the passages it replaced come back, a skill's scripts all or none.
+-- Reverse 0360: the passages it replaced come back, a skill's scripts all or none.
 -- Lossy for looks saved since: the earlier compiler refuses `language`, so the choices
 -- go, an empty README gets one sentence, and the files made from the choices go.
 
@@ -1112,7 +1112,7 @@ $n97$)
     END IF;
     edited := edited || touched;
     IF edit."path" = 'SKILL.md' THEN
-      UPDATE "platform_skills" SET "body" = replace("body", edit."old", edit."new") WHERE "id" = touched;
+      UPDATE "platform_skills" SET "body" = replace("body", rtrim(edit."old", E'\n'), rtrim(edit."new", E'\n')) WHERE "id" = touched;
     END IF;
   END LOOP;
 

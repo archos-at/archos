@@ -16,8 +16,6 @@ export interface OpenQuestions {
   draft: QuestionDraft
   files: readonly string[]
   isAnswered: boolean
-  /** A file named in an answer did not arrive. */
-  missesFile: boolean
   write: (own: string) => void
   addFiles: (names: readonly string[]) => void
   goTo: (index: number) => void
@@ -78,7 +76,6 @@ export function useQuestionDrafts({ asking, skipped, isAttached }: QuestionDraft
     draft,
     files: draft.files.filter(isAttached),
     isAnswered: said(draft, isAttached) !== '',
-    missesFile: drafts.some(({ files }) => !files.every(isAttached)),
     write: (own) => change((before) => ({ ...before, own })),
     addFiles: (names) => change((before) => ({ ...before, files: [...new Set([...before.files, ...names])] })),
     goTo,

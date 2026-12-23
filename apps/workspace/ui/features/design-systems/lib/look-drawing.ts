@@ -2,16 +2,13 @@ import type { CSSProperties } from 'react'
 import type { ColorSlot, DesignJson, FaceSlot } from '@/adapters/api/design-systems-client'
 import { TEXT_CONTRAST, contrast, readable } from '@/shared/document-design/compiler/color.mjs'
 import { ROUND_CORNER_MM, languageOf, logoPlace } from '@/shared/document-design/compiler/language.mjs'
+import { PAGE_SIZES } from '@/shared/document-design/compiler/slots.mjs'
 import { typefaceOf, type TypefaceFamily } from '@/shared/typefaces'
 import { uprightWeights } from './design-language'
 import { BUNDLED_FONTS } from './bundled-fonts'
 
 const POINTS_PER_MM = 72 / 25.4
-const SHEETS: Readonly<Record<string, readonly [number, number]>> = {
-  A4: [595, 842],
-  A3: [842, 1191],
-  Letter: [612, 792],
-}
+const SHEETS: Readonly<Record<string, readonly number[]>> = PAGE_SIZES
 const APP_FACES: Readonly<Record<string, string>> = {
   'General Sans': 'var(--font-body)',
 }
@@ -91,7 +88,7 @@ export function lookDrawing(design: DesignJson): LookDrawing {
   const slide = type.slide as Record<SlideSize, number>
   const page = design.page as { size: string; margin: { top: number; side: number; bottom: number } }
   const slideMargin = (design.slide as { margin: Record<'top' | 'side' | 'bottom', number> } | undefined)?.margin ?? SLIDE_MARGIN
-  const [width, height] = SHEETS[page.size] ?? SHEETS.A4
+  const [width, height] = (SHEETS[page.size] ?? SHEETS.A4).map((side) => side * POINTS_PER_MM)
   const language = languageOf(design)
   const { family, officeFallback, weight } = faces.heading
   const heaviest = Math.max(weight, ...uprightWeights(faces.heading))

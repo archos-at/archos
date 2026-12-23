@@ -195,7 +195,6 @@ export function useInputAreaController({
     skipped: tChat('agentPrompt.questions.skipped'),
     isAttached: (name) => sessionFiles.some((file) => file.fileName === name && file.status !== 'failed'),
   })
-  const message = questions ? questions.draft.own : chatMessage
   const isResponseMode = !!pendingInteraction || questions !== null
 
   const showStop = isStreaming && !isResponseMode
@@ -258,6 +257,13 @@ export function useInputAreaController({
     mentionPickerOpen,
   } = useComposerMentions({ currentSessionId, canMention, draftLocked })
 
+  const signingIn = isDisabledByAuth && authLoading && canChatInProject
+  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
+  const { arriving, early, shownFor, keepEarly } = composerText
+  const stillArriving = arriving || signingIn
+  const answering = stillArriving ? null : questions
+  const message = answering ? answering.draft.own : chatMessage
+
   useLayoutEffect(() => {
     if (FIELD_SIZING_CONTENT) return
     const el = textareaRef.current
@@ -266,16 +272,11 @@ export function useInputAreaController({
     el.style.height = `${Math.min(el.scrollHeight, TEXTAREA_MAX_HEIGHT_PX)}px`
   }, [message])
 
-  const signingIn = isDisabledByAuth && authLoading && canChatInProject
-  const composerText = useComposerText({ conversationId: currentConversationId, addressSettled, heldText, setMessage })
-  const { arriving, early, shownFor, keepEarly } = composerText
-  const stillArriving = arriving || signingIn
-
-  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving, message, setMessage, setMentions })
+  useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving || questions !== null, message, setMessage, setMentions })
 
   const getPlaceholder = (): string => {
     if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
-    if (questions) return tChat(questions.asked.options.length > 0 ? 'agentPrompt.questions.own' : 'agentPrompt.questions.free')
+    if (answering) return tChat(answering.asked.options.length > 0 ? 'agentPrompt.questions.own' : 'agentPrompt.questions.free')
     if (isResponseMode) return t('inputArea.typeResponse')
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
@@ -291,17 +292,9 @@ export function useInputAreaController({
     if (waitingReply) release()
   }, [setScreeningHold, waitingReply, release])
 
-  const handleValueChange = useCallback(
+  const writeDraft = useCallback(
     (value: string, caret: number | null = value.length) => {
       if (isDisabledByAuth && !signingIn) return // Don't allow typing when not authenticated
-
-      if (questions) {
-        dropWaiting()
-        questions.write(value)
-        syncMentionQuery(value, caret)
-        syncReferenceQueryRef.current?.(value, caret ?? value.length)
-        return
-      }
 
       let sessionId = stillArriving ? undefined : currentConversationId
       if (!stillArriving && !sessionId && value.trim().length > 0) {
@@ -334,9 +327,18 @@ export function useInputAreaController({
       syncMentionQuery,
       onTyping,
       onStoppedTyping,
-      questions,
-      dropWaiting,
     ]
+  )
+
+  const handleValueChange = useCallback(
+    (value: string, caret: number | null = value.length) => {
+      if (!answering) return writeDraft(value, caret)
+      dropWaiting()
+      answering.write(value)
+      syncMentionQuery(value, caret)
+      syncReferenceQueryRef.current?.(value, caret ?? value.length)
+    },
+    [answering, writeDraft, dropWaiting, syncMentionQuery]
   )
   useArrivingText(
     {
@@ -345,7 +347,7 @@ export function useInputAreaController({
       refusesText: !isDisabledByAuth && cannotContribute,
       conversationId: currentConversationId,
       message,
-      write: handleValueChange,
+      write: writeDraft,
     },
     composerText
   )
@@ -501,7 +503,7 @@ export function useInputAreaController({
     disabled,
     steering,
     isResponseMode,
-    questions,
+    questions: answering,
     showStop,
     pendingCount,
     uploadFailed: sessionFiles.some((file) => file.status === 'failed'),
@@ -516,7 +518,7 @@ export function useInputAreaController({
   })
 
   const questionSteps = useComposerQuestions({
-    questions, message, dropWaiting, sendReply, textareaRef,
+    questions: answering, message, dropWaiting, sendReply, textareaRef,
   })
 
   const { handleKeyDown } = useComposerKeyboard({

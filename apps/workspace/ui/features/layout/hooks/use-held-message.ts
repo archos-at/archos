@@ -63,7 +63,9 @@ export function useHeldMessage(chatId: string | undefined, sessionFiles: readonl
   const listed = (name: string): boolean => sessionFiles.some((file) => file.fileName === name)
   const filesKnown = held !== null && (held.heldDuring === visit.current || held.fileNames.every(listed))
 
-  return { held, holdForUpload, release, readyToSend: filesKnown && !sessionFiles.some(isBeingRead) }
+  const fileFailed = sessionFiles.some((file) => file.status === 'failed' && held?.fileNames.includes(file.fileName))
+
+  return { held, holdForUpload, release, fileFailed, readyToSend: filesKnown && !sessionFiles.some(isBeingRead) }
 }
 
 export type HeldForUpload = ReturnType<typeof useHeldMessage>

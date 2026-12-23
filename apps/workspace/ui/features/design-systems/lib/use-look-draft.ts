@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import {
@@ -36,10 +36,13 @@ const same = (a: Draft | null, b: Draft | null): boolean => JSON.stringify(a) ==
 const draftOf = ({ design, readme }: DesignSystemDetail): Draft => ({ design: structuredClone(design), readme })
 
 /** Stores what the draft names and nobody has saved yet, and answers the revision the look then has. */
-async function storeUploads(id: string, draft: Draft, saved: Draft | null, uploads: Uploads, over: boolean): Promise<string | null> {
+async function storeUploads(id: string, draft: Draft, saved: Draft | null, uploads: Uploads, over: boolean, stored: Set<string>): Promise<string | null> {
   const wanted = [...new Set(namedPaths(draft.design))].filter((path) => uploads.has(path))
   if (wanted.length === 0) return null
-  for (const path of wanted) await putDesignSystemFile(id, path, uploads.get(path) as Blob)
+  for (const path of wanted) {
+    await putDesignSystemFile(id, path, uploads.get(path) as Blob)
+    stored.add(path)
+  }
   const read = await getDesignSystem(id)
   if (!over && !same(draftOf(read), saved)) throw new Overtaken()
   return read.revision
@@ -58,6 +61,7 @@ export function useLookDraft(projectId: string | undefined, anchors: readonly st
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
+  const stored = useRef(new Set<string>())
 
   const settle = useCallback((read: DesignSystemDetail): void => {
     setDetail(read)
@@ -107,16 +111,20 @@ export function useLookDraft(projectId: string | undefined, anchors: readonly st
     setSaving(true)
     try {
       const known = over ? (await getDesignSystem(detail.id)).revision : detail.revision
-      const stored = await storeUploads(detail.id, draft, saved, uploads, over)
-      await updateDesignSystem(detail.id, { ...draft, revision: stored ?? known })
-      const replaced = replacedPaths(saved.design, draft.design, draft.readme)
+      const revision = await storeUploads(detail.id, draft, saved, uploads, over, stored.current)
+      await updateDesignSystem(detail.id, { ...draft, revision: revision ?? known })
+      const unused = [...stored.current].filter((path) => !namedPaths(draft.design).includes(path))
+      const replaced = [...new Set([...replacedPaths(saved.design, draft.design, draft.readme), ...unused])]
       await Promise.allSettled(replaced.map((path) => deleteDesignSystemFile(detail.id, path)))
       const read = await getDesignSystem(detail.id)
+      stored.current.clear()
       settle(read)
       setDraft((current) => (current === draft ? draftOf(read) : current))
       toast.success(t('saved'))
     } catch (error) {
       refused(error, draft.design, t('saveError'))
+      const read = await getDesignSystem(detail.id).catch(() => null)
+      if (read && same(draftOf(read), saved)) setDetail(read)
     } finally {
       setSaving(false)
     }

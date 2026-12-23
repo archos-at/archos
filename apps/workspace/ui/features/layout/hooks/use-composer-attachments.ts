@@ -48,7 +48,8 @@ export function useComposerAttachments({
 
   const handleFilesSelected = useCallback(
     async (selected: File[], source: AttachSource = 'picker') => {
-      if (selected.length === 0 || cannotContribute || isUploading || refusesFiles) return
+      if (selected.length === 0 || cannotContribute || refusesFiles) return
+      if (isUploading) return setComposerNote({ text: t('inputArea.dropRefusedUploading'), tone: 'info' })
 
       const { files, unconvertibleHeic } = await prepareSitePhotos(selected, {
         source,
@@ -86,6 +87,7 @@ export function useComposerAttachments({
       photos.available,
       tCapture,
       setComposerNote,
+      t,
     ]
   )
 

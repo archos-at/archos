@@ -1,4 +1,4 @@
--- 0358: the office-look platform skill: an agent designs the office's or a project's
+-- 0359: the office-look platform skill: an agent designs the office's or a project's
 -- design system with the person in the conversation. It studies the office's own
 -- files, drafts, looks at its draft as a real page and proposes it, round after
 -- round. Delivery 'always', so every office has it without switching it on.

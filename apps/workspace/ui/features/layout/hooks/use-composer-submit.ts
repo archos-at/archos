@@ -101,7 +101,7 @@ export function useComposerSubmit({
   const setComposerDraft = useChatStore((state) => state.setComposerDraft)
   const stopStreaming = useChatStore((s) => s.stopStreaming)
   const { sendMessage, respondToInteraction, noteSendIntent, steer } = wsChat
-  const { held, holdForUpload, release, readyToSend } = heldForUpload
+  const { held, holdForUpload, release, fileFailed, readyToSend } = heldForUpload
 
   const restoreUnsent = useCallback(
     (text: string, chatId: string | undefined, isNewer: (draft: string) => boolean) => {
@@ -255,8 +255,8 @@ export function useComposerSubmit({
     if (held === null || !readyToSend || disabled) return
     release()
     if (!held.reply) return void handleSubmit(held)
-    if (questions && !questions.missesFile) sendReply(questions.reply())
-  }, [held, readyToSend, disabled, release, handleSubmit, questions, sendReply])
+    if (questions && !fileFailed) sendReply(questions.reply())
+  }, [held, readyToSend, disabled, release, fileFailed, handleSubmit, questions, sendReply])
 
   const asked = useChatStore((state) => (state.composerPrefill?.send ? state.composerPrefill : null))
   const filesComing = useChatStore((state) => state.filesOnTheirWay || state.filesToAttach.length > 0)

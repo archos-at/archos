@@ -1,4 +1,4 @@
--- 0359: an office's design language reaches its files. The format skills carried the
+-- 0360: an office's design language reaches its files. The format skills carried the
 -- house's own taste as rules; now the words and choices in the office's README come
 -- first, and the scripts draw titles, key figures, findings, tables, corners and the
 -- logo as chosen, and set a Word file into the office's own template. A look without
@@ -1118,7 +1118,7 @@ $n97$)
     END IF;
     edited := edited || touched;
     IF edit."path" = 'SKILL.md' THEN
-      UPDATE "platform_skills" SET "body" = replace("body", edit."old", edit."new") WHERE "id" = touched;
+      UPDATE "platform_skills" SET "body" = replace("body", rtrim(edit."old", E'\n'), rtrim(edit."new", E'\n')) WHERE "id" = touched;
     END IF;
   END LOOP;
 

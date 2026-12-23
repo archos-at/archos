@@ -33,3 +33,5 @@ export function keepProgress(id: string, progress: QuestionProgress | null): voi
     return { open: Object.fromEntries(kept.slice(-MOST_KEPT)) }
   })
 }
+
+export const forgetProgress = (): void => useQuestionProgress.setState({ open: {} })

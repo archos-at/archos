@@ -1,7 +1,10 @@
 'use client'
 
+import { useEffect } from 'react'
+import { onSignOut } from '@/shared/session/sign-out'
 import { openQuestionIn } from '../lib/turn-selectors'
 import { useChatStore } from '../store'
+import { forgetProgress } from './question-progress'
 import { type OpenQuestions, useQuestionDrafts } from './use-question-drafts'
 
 interface AgentQuestionsInput {
@@ -12,6 +15,7 @@ interface AgentQuestionsInput {
 
 /** The question the agent waits on, as the composer answers it. */
 export function useAgentQuestions({ viewerId, skipped, isAttached }: AgentQuestionsInput): OpenQuestions | null {
+  useEffect(() => onSignOut(forgetProgress), [])
   const prompt = useChatStore((state) => {
     const messages = state.currentConversation?.messages
     const open = openQuestionIn(messages)

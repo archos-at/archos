@@ -1,4 +1,4 @@
--- Reverse 0358. Lossy: the skill, its file and its audit go; an edit made to it in
+-- Reverse 0359. Lossy: the skill, its file and its audit go; an edit made to it in
 -- Platform -> Skills goes with them. A task that attached it keeps its own snapshot.
 
 DELETE FROM "platform_skill_audit"

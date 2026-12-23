@@ -88,6 +88,7 @@ beforeEach(() => {
   upload.uploadFiles.mockReset()
   upload.files = []
   useQuestionProgress.setState({ open: {} })
+  useChatStore.setState({ composerDrafts: {} })
 })
 
 describe('the agent’s questions on the composer', () => {
@@ -315,6 +316,38 @@ describe('the agent’s questions on the composer', () => {
     expect(panel()).toHaveTextContent(COLOR.question)
     expect(screen.getByRole('textbox')).toHaveValue(IBAN)
     expect(respond).not.toHaveBeenCalled()
+  })
+
+  test('text on its way to the chat leaves a half-written answer alone', async () => {
+    const user = userEvent.setup()
+    ask([COLOR])
+    useChatStore.setState({ composerDrafts: { s_1: 'And then the stairs' } })
+    const { rerender } = render(<InputArea isAuthenticated connectionMode="sse" />)
+    await user.type(screen.getByRole('textbox'), 'half an answer')
+    rerender(<InputArea isAuthenticated connectionMode="sse" addressSettled={false} />)
+    await user.type(screen.getByRole('textbox'), ' and more')
+    rerender(<InputArea isAuthenticated connectionMode="sse" />)
+    expect(screen.getByRole('textbox')).toHaveValue('half an answer')
+    expect(useChatStore.getState().getComposerDraft('s_1')).toContain('and more')
+  })
+
+  test('a text put into the field from elsewhere waits until the question is closed', () => {
+    ask([COLOR])
+    show()
+    act(() => useChatStore.getState().setComposerPrefill('Make it warmer'))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    act(() => ask([COLOR], { isPromptResponded: true, promptResponse: 'x' }))
+    expect(screen.getByRole('textbox')).toHaveValue('Make it warmer')
+  })
+
+  test('a file that was refused earlier does not hold back a reply whose own file arrived', async () => {
+    const { user, becomes } = await withLetter('uploading')
+    act(() => useQuestionProgress.getState().open.p1 && useQuestionProgress.setState(({ open }) => ({
+      open: Object.fromEntries(Object.entries(open).map(([id, kept]) => [id, { ...kept, drafts: kept.drafts.map((draft) => ({ ...draft, files: ['Huge.docx', ...draft.files] })) }])),
+    })))
+    await user.type(screen.getByRole('textbox'), 'this one{Enter}')
+    becomes('success')
+    expect(respond).toHaveBeenCalledExactlyOnceWith(`${FILE.question}\nLetter.docx, this one`)
   })
 
   test('a double click answers one question', async () => {

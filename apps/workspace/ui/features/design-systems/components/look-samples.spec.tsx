@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import type { ColorSlot, DesignJson } from '@/adapters/api/design-systems-client'
+import { PAGE_SIZES } from '@/shared/document-design/compiler/slots.mjs'
 import { standardLook } from '../lib/example-look'
 import { lookDrawing } from '../lib/look-drawing'
 import { LookStage } from './look-stage'
@@ -19,6 +20,13 @@ const page = () => screen.getByTestId('design-system-sample-page')
 const slide = () => screen.getByTestId('design-system-sample-slide')
 
 describe('the sheets a look is judged by', () => {
+  it.each(Object.entries(PAGE_SIZES))('draws %s at the size its files have', (size, [width, height]) => {
+    const design = standardLook('Atelier Nord')
+    const { page } = lookDrawing({ ...design, page: { ...(design.page as object), size } } as DesignJson)
+    expect(page.width / page.height).toBeCloseTo(width / height)
+    expect(page.width).toBeCloseTo((width / 25.4) * 72)
+  })
+
   it.each([
     ['findings', '#c42b1c', '#0f0e0d'],
     ['figures', '#0f0e0d', '#8a8784'],
