@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import uuid
 from dataclasses import dataclass
@@ -59,7 +60,6 @@ class TurnContext:
     unavailable: tuple[str, ...] = ()
     reference_projects: str | None = None
     workspace: str | None = None
-    open_model_help: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
     project_models: frozenset[str] | None = None
@@ -162,11 +162,12 @@ async def _live_memory_digest(
         return fallback
 
 
-async def _bff_context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
+async def _bff_context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
+    fetch = functools.partial(fetch_turn_context, request, query=query_text, asked_on_computer=asked_on_computer)
     if not signed_restricted_collections(request):
-        return await asyncio.to_thread(fetch_turn_context, request, query=query_text)
+        return await asyncio.to_thread(fetch)
     blocks, live_digest = await asyncio.gather(
-        asyncio.to_thread(fetch_turn_context, request, query=query_text),
+        asyncio.to_thread(fetch),
         _live_memory_digest(request, query_text, fallback=None),
     )
     if live_digest is None:
@@ -177,9 +178,9 @@ async def _bff_context_blocks(request: RequestContext, query_text: str) -> Conte
     return replace(blocks, project_memory=notes, recalled_memory=recalled)
 
 
-async def _context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
+async def _context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
     if request.context_transport == "bff":
-        return await _bff_context_blocks(request, query_text)
+        return await _bff_context_blocks(request, query_text, asked_on_computer)
     live = await _live_memory_digest(request, query_text, fallback=LiveMemory(request.project_memory))
     memory = split_composite(live.digest if live is not None else None)
     notes = memory.notes or memory.profile
@@ -297,10 +298,11 @@ async def _load_turn_context(
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
     lessons, blocks, turn_flags = await asyncio.gather(
         _platform_lessons(conversation_id),
-        _context_blocks(request, query_text),
+        _context_blocks(request, query_text, asked_on_computer),
         _turn_flags(request, resolve_stages),
     )
     record_lessons(lessons.arm, lessons.lesson_ids)
@@ -322,7 +324,6 @@ async def _load_turn_context(
         org_instructions=blocks.org_instructions,
         reference_projects=blocks.reference_projects,
         workspace=blocks.workspace,
-        open_model_help=blocks.open_model_help,
         base_knowledge_labels=blocks.base_knowledge_labels,
         knowledge_context=blocks.knowledge_context,
         project_models=blocks.project_models,
@@ -353,10 +354,15 @@ async def load_turn_context(
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
     try:
         return await _load_turn_context(
-            request, conversation_id=conversation_id, query_text=query_text, resolve_stages=resolve_stages
+            request,
+            conversation_id=conversation_id,
+            query_text=query_text,
+            resolve_stages=resolve_stages,
+            asked_on_computer=asked_on_computer,
         )
     except Exception:  # noqa: BLE001 - only legacy requests can answer without context
         if request.context_transport == "bff":

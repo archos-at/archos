@@ -40145,7 +40145,7 @@
       "post": {
         "operationId": "cad-show",
         "summary": "Highlight or select elements in the person’s Archicad",
-        "description": "Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` selects them, `clear` ends a highlight. One call is enough: name the elements by type, story, condition or selection, and read none before; the answer says how many. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for one. The model is not changed. Do it whenever your answer is about particular elements, instead of listing them.",
+        "description": "Shows elements in the person’s own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, `select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. It paints what the window and story the person has open show and moves neither: their view and zoom stay theirs, and a highlight leaves their selection alone. The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer in Archicad themselves. A highlight dims the rest until the person clears it, which they can do from the palette at any time, or until the next one replaces it. The model is not changed.",
         "tags": [
           "bim"
         ],
@@ -40180,7 +40180,7 @@
                   },
                   "groups": {
                     "default": [],
-                    "description": "Elements by colour, each group by what its elements have in common: all doors is `types: [\"Door\"]`, without reading or listing them first. `clear` needs none.",
+                    "description": "Elements by colour, each group by what its elements have in common: all doors is `types: [\"Door\"]`. `clear` needs none.",
                     "maxItems": 8,
                     "type": "array",
                     "items": {
@@ -40276,19 +40276,6 @@
                       },
                       "additionalProperties": false
                     }
-                  },
-                  "zoom": {
-                    "default": true,
-                    "type": "boolean"
-                  },
-                  "window": {
-                    "description": "Where to show them: `current` (default) the window the person looks at, `plan` the floor plan of their story, `3d` the 3D window.",
-                    "type": "string",
-                    "enum": [
-                      "current",
-                      "plan",
-                      "3d"
-                    ]
                   },
                   "projectKey": {
                     "description": "Which open model, when the project has several open.",

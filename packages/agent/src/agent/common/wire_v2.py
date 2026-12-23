@@ -16,6 +16,8 @@ from pydantic import model_validator
 from agent.common.answer_read_in import ANSWER_READ_IN_ABOUT
 from agent.common.answer_read_in import ANSWER_READ_IN_FIELD
 from agent.common.answer_read_in import AnswerReadIn
+from agent.common.asked_on_computer import ASKED_ON_COMPUTER_FIELD
+from agent.common.asked_on_computer import AskedOnComputer
 from agent.common.beside_document import BESIDE_DOCUMENT_ABOUT
 from agent.common.beside_document import BESIDE_DOCUMENT_FIELD
 from agent.common.focus_element import FOCUS_ELEMENT_ABOUT
@@ -415,6 +417,7 @@ ACCEPTED_CLIENT_FIELDS: tuple[str, ...] = (
     "user_message.answer_excerpt",
     BESIDE_DOCUMENT_FIELD,
     ANSWER_READ_IN_FIELD,
+    ASKED_ON_COMPUTER_FIELD,
     "steer",
 )
 
@@ -732,6 +735,7 @@ class UserMessage(_ClientBase):
     beside_document_id: str | None = Field(default=None, description=BESIDE_DOCUMENT_ABOUT)
     beside_file_name: str | None = Field(default=None, description="The file name of beside_document_id, sent with it.")
     answer_read_in: AnswerReadIn | None = Field(default=None, description=ANSWER_READ_IN_ABOUT)
+    asked_on_computer: AskedOnComputer = None
 
 
 class InteractionResponse(_ClientBase):

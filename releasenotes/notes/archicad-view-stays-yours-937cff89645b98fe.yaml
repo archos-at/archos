@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    What ARCHOS highlights in Archicad now stays in the window and story you
+    have open, never moves your view and never changes your selection; only
+    "In Archicad zeigen" takes you to the elements. "Farben entfernen" above
+    the message field ends any highlight at any time, and deciding or
+    discarding a change card ends the highlight it made.

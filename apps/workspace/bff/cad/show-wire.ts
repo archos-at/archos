@@ -25,6 +25,10 @@ export const cadShowInputSchema = z.strictObject({
 })
 export type CadShowInput = z.infer<typeof cadShowInputSchema>
 
+/** What reaches the connector: only the person's own press may move their view to the elements; anything else paints where they look. */
+export const cadShowCallSchema = cadShowInputSchema.extend({ bringsIntoView: z.boolean().default(false) })
+export type CadShowCall = z.infer<typeof cadShowCallSchema>
+
 const shownGroupSchema = z
   .strictObject({
     color: groupColor,
@@ -41,7 +45,10 @@ export const cadShowRequestSchema = cadShowInputSchema.extend({
     .array(shownGroupSchema)
     .max(8)
     .default([])
-    .describe('Elements by colour, each group by what its elements have in common: all doors is `types: ["Door"]`, without reading or listing them first. `clear` needs none.'),
+    .describe('Elements by colour, each group by what its elements have in common: all doors is `types: ["Door"]`. `clear` needs none.'),
   again: z.guid().optional().describe('An earlier answer: shows what it showed; `groups` then stay empty.'),
 })
 export type CadShowRequest = z.output<typeof cadShowRequestSchema>
+
+/** An agent's call names no window and no zoom: what it shows is painted where the person looks, and the view stays theirs. */
+export const cadShowByAgentSchema = cadShowRequestSchema.omit({ zoom: true, window: true })

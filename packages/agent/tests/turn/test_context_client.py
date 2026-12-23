@@ -73,6 +73,13 @@ def test_posts_only_query_and_echoes_signed_requester_bytes(request_context, ope
     assert opener.open.call_args.kwargs["timeout"] == client.REQUEST_TIMEOUT_SECONDS
 
 
+def test_names_the_computer_the_question_was_typed_on(request_context, opener, monkeypatch):
+    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
+    computer = "0b8f2a8e-5a1c-4c62-9f0e-3d7d0e6b1a11"
+    client.fetch_turn_context(request_context, query="Wie hoch?", asked_on_computer=computer)
+    assert json.loads(opener.open.call_args.args[0].data) == {"query": "Wie hoch?", "askedOnComputer": computer}
+
+
 @pytest.mark.parametrize("query", [None, "", "  \n "])
 def test_empty_query_is_omitted(request_context, opener, query):
     client.fetch_turn_context(request_context, query=query)

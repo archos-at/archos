@@ -23,20 +23,26 @@ function said(layout: Printed | null): string {
 const GUID = 'A1B2C3D4-0000-4000-8000-000000000001'
 
 describe('the open model print', () => {
-  it('says in which window the elements are shown, and that the person does not see them there', () => {
-    expect(said(cadShow({ shown: 3, notFound: [], window: '3d', zoomed: true }))).toContain('Shown in Archicad, in the 3D window: 3 elements.')
-    expect(said(cadShow({ shown: 0, notFound: [], window: 'plan', zoomed: false }))).toContain('does not see them there')
+  it('says in which window the elements are shown, and how many of those found the person does not see there', () => {
+    expect(said(cadShow({ shown: 3, found: 3, notFound: [], window: '3d' }))).toContain('Shown in Archicad, in the 3D window: 3 elements.')
+    expect(said(cadShow({ shown: 0, found: 4, notFound: [], window: '3d', zoomed: false }))).toContain('not shown, hidden, cut away or outside this window: 4')
     expect(said(cadShow({ shown: 1, notFound: [] }))).toContain('Shown in Archicad: 1 element.')
   })
 
   it('says which color stands for nothing', () => {
-    expect(said(cadShow({ shown: 5, notFound: [], window: '3d', zoomed: true, matchedNothing: ['#d92d20'] }))).toContain('No element matches the group in #d92d20')
+    expect(said(cadShow({ shown: 5, found: 5, notFound: [], window: '3d', matchedNothing: ['#d92d20'] }))).toContain('No element matches the group in #d92d20')
   })
 
-  it('counts what is marked on the stories the person does not see now', () => {
-    const text = said(cadShow({ shown: 12, notFound: [], window: 'plan', zoomed: true, marked: 41, alsoMarkedOnStories: { 0: 9, 2: 20 } }))
-    expect(text).toContain('marked in all: 41')
+  it('counts what was found on the stories the person does not look at now', () => {
+    const text = said(cadShow({ shown: 12, found: 41, notFound: [], window: 'plan', onOtherStories: { 0: 9, 2: 20 } }))
+    expect(text).toContain('Shown in Archicad, in the floor plan: 12 elements, of 41 found.')
     expect(text).toContain('9 on story 0, 20 on story 2')
+    expect(text).not.toContain('hidden, cut away')
+  })
+
+  it('states what was shown and leaves what to say about it to the agent', () => {
+    const text = said(cadShow({ shown: 0, found: 2, notFound: [], window: 'plan', onOtherStories: { 2: 2 } }))
+    expect(text).not.toMatch(/\b(say so|tell the person|offer)\b/i)
   })
 
   it('says how thick a wall really gets', () => {

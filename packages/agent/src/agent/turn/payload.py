@@ -91,6 +91,7 @@ class TurnInputs(NamedTuple):
     focus_element: FocusElement | None = None
     focus_passage: FocusPassage | None = None
     answer_read_in: AnswerReadIn | None = None
+    asked_on_computer: str | None = None
 
     @property
     def surface(self) -> TurnSurface:
@@ -132,4 +133,5 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
         request.focus_element if request.focus_region is None else None,
         request.focus_passage if request.focus_region is None and request.focus_element is None else None,
         request.answer_read_in,
+        request.asked_on_computer,
     )

@@ -479,11 +479,12 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const shown = () => showing.getShown(ANNA, projectId, answerId)
     const asked = { mode: 'highlight' as const, groups, zoom: true }
     const plan = { story: 0, storyName: 'EG', shapes: [{ guid: DOOR, type: 'Door', points: [[0, 0], [1, 0]], closed: false, role: 'changed' }] }
-    const [told] = await Promise.all([
+    const [told, byAgent] = await Promise.all([
       runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: answerId, focus: null, kind: null } }),
-      machine.work(() => completed({ shown: 57, notFound: [], plan })),
+      machine.work(() => completed({ shown: 57, found: 57, notFound: [], plan })),
     ])
-    expect(told).toEqual({ shown: 57, notFound: [] })
+    expect(byAgent.input).toEqual({ ...asked, bringsIntoView: false })
+    expect(told).toEqual({ shown: 57, found: 57, notFound: [] })
     expect(await shown()).toEqual({ elements: 57, showing: true, plan })
     expect(await runAsActingSession(ANNA, shown, 'agent')).toMatchObject({ plan: null })
     expect(await showing.getShown(BEN, projectId, answerId)).toEqual({ elements: 0, showing: false, plan: null })
@@ -495,14 +496,28 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
     const [, call] = await Promise.all([
       showing.showInModel(ANNA, projectId, { ...clear, mode: 'highlight', again: answerId }),
-      machine.work(() => completed({ shown: 12, marked: 56, alsoMarkedOnStories: { 1: 44 }, notFound: [DOOR] })),
+      machine.work(() => completed({ shown: 12, found: 56, onOtherStories: { 1: 44 }, notFound: [DOOR] })),
     ])
-    expect(call.input).toEqual(asked)
+    expect(call.input).toEqual({ ...asked, bringsIntoView: true })
     expect(await shown()).toEqual({ elements: 56, showing: true, plan: null })
 
     await machine.sync({ instances: [] })
     expect(await shown()).toEqual({ elements: 56, showing: false, plan: null })
     await expect(showing.showInModel(ANNA, projectId, { ...clear, again: randomUUID() })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps an answer whose elements wait on another story as one to show, not one to end', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const answerId = randomUUID()
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    await Promise.all([
+      runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups, zoom: true }), 'agent', {
+        turn: { conversationId: 'c', answerMessageId: answerId, focus: null, kind: null },
+      }),
+      machine.work(() => completed({ shown: 0, found: 2, onOtherStories: { 2: 2 }, notFound: [], window: 'plan' })),
+    ])
+    expect(await showing.getShown(ANNA, projectId, answerId)).toEqual({ elements: 2, showing: false, plan: null })
   })
 
   it('ends the highlight of an earlier answer once the agent opens another view, and never its own', async () => {
@@ -540,7 +555,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       showing.showInModel(ANNA, projectId, { projectKey: KEY, mode: 'highlight', groups, zoom: true, window: '3d' }),
       machine.work(() => completed({ shown: 0, notFound: 1 })),
     ])
-    expect(call.input).toMatchObject({ groups, window: '3d' })
+    expect(call.input).toMatchObject({ groups, window: '3d', bringsIntoView: true })
     expect(told).toEqual({ shown: 0, notFound: 1 })
     expect(new Set(vi.mocked(requireProjectAccess).mock.calls.map(([, , permission]) => permission))).toEqual(new Set(['project:view']))
   })

@@ -41,7 +41,6 @@ class ContextBlocks:
     drew_on_other_projects: bool = False
     reference_projects: str | None = None
     workspace: str | None = None
-    open_model_help: str | None = None
     base_knowledge: str | None = None
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
     knowledge_context: KnowledgeContext = UNAVAILABLE
@@ -54,8 +53,6 @@ class ContextBlocks:
 REFERENCE_PROJECTS_MAX_CHARS = 4000
 
 WORKSPACE_MAX_CHARS = 32_000
-
-OPEN_MODEL_HELP_MAX_CHARS = 40_000
 
 BASE_KNOWLEDGE_MAX_CHARS = 17_000
 
@@ -197,7 +194,6 @@ def _parse_blocks(body: object) -> ContextBlocks:
         drew_on_other_projects=data.get("drewOnOtherProjects") is True,
         reference_projects=_block(data, "referenceProjects", REFERENCE_PROJECTS_MAX_CHARS),
         workspace=_block(data, "workspace", WORKSPACE_MAX_CHARS),
-        open_model_help=_block(data, "openModelHelp", OPEN_MODEL_HELP_MAX_CHARS),
         base_knowledge=_block(data, "baseKnowledge", BASE_KNOWLEDGE_MAX_CHARS),
         base_knowledge_labels=_labels(data.get("baseKnowledgeLabels")),
         knowledge_context=parse_knowledge_context(data.get("knowledgeContext")),
@@ -213,7 +209,9 @@ def _model_kinds(value: object) -> frozenset[str] | None:
     return frozenset(kind for kind in ("ifc", "dxf", "pdf") if value.get(kind) is True)
 
 
-def fetch_turn_context(request: RequestContext, *, query: str | None = None) -> ContextBlocks:
+def fetch_turn_context(
+    request: RequestContext, *, query: str | None = None, asked_on_computer: str | None = None
+) -> ContextBlocks:
     if not bff_http.internal_token():
         raise TurnContextError("INTERNAL_API_TOKEN is not configured for turn context")
     if not request.envelope_header or not request.envelope_signature:
@@ -221,6 +219,8 @@ def fetch_turn_context(request: RequestContext, *, query: str | None = None) -> 
     payload: dict[str, str] = {}
     if query and query.strip():
         payload["query"] = query.strip()[:2000]
+    if asked_on_computer:
+        payload["askedOnComputer"] = asked_on_computer
     envelope = bff_http.SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
     try:
         response = bff_http.send(

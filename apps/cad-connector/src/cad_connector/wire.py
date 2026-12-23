@@ -244,6 +244,7 @@ class ShowInput(Wire):
     groups: list[ShowGroup] = []
     zoom: bool = True
     window: Literal["current", "plan", "3d"] = "current"
+    brings_into_view: bool = False
 
 
 class Trail(Wire):

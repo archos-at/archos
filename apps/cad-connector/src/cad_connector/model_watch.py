@@ -117,8 +117,6 @@ class ModelWatch:
 
     async def _look_at_selection(self, instance: Instance) -> None:
         selection = await instance.read_selection()
-        if instance.sight.is_ours(selection[1]):
-            selection = (0, ())
         if selection != instance.selection:
             instance.selection_types = await instance.read_selection_types(selection)
             instance.selection = selection

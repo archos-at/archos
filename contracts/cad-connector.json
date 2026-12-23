@@ -688,7 +688,8 @@
           }
         ],
         "zoom": true,
-        "window": "current"
+        "window": "current",
+        "bringsIntoView": true
       },
       "windows": [
         "current",
@@ -702,6 +703,7 @@
       ],
       "result": {
         "shown": 1,
+        "found": 1,
         "notFound": [],
         "window": "plan",
         "zoomed": true,
@@ -739,7 +741,7 @@
           ]
         }
       },
-      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups; clear ignores them. The model is not changed. `shown` counts what the person sees: an element that is neither shown nor in `notFound` is on another story than the one open, hidden or cut away. With `current` the window the person looks at stays, plan or 3D; a floor plan keeps its story when it holds any of the elements, else it turns to the story with the most of them. `plan` opens that story, `3d` the 3D window. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
+      "note": "Highlighting replaces the earlier highlight and dims the rest; select uses the union of the groups and changes the selection only where the person sees any of them; clear ignores them. The model is not changed, and a highlight never touches the selection. Without `bringsIntoView` the window, the story and the zoom the person has open stay as they are: what is seen there is painted, and nothing at all when none of them is seen there. `bringsIntoView` is the person's own press and takes them to the elements: with `current` the window the person looks at stays, plan or 3D; a floor plan keeps its story when it holds any of the elements, else it turns to the story with the most of them. `plan` opens that story, `3d` the 3D window. `shown` counts what the person sees, `found` every element the groups name in the model; an element that is found and not shown is on another story than the one open, hidden or cut away. `onOtherStories` counts them by story when a floor plan is open. `window` says where they were shown: plan, 3d or other. `zoomed` is false when that window shows none of them; it is left out when no zoom was asked or the view stayed. `plan` is as in a rehearsal, with the shown elements as `changed`, in the `color` of their group; it is left out where it could not be read."
     },
     "zones": {
       "writes": true,

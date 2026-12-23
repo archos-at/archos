@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import { isAbort, problemOf, type CadProblem, type ShowRequest } from '../lib/client'
 import { useCadClient } from './client-context'
@@ -112,4 +112,14 @@ export function useShowElement(
     [clear, show]
   )
   return { show, clear, toggle }
+}
+
+/** A card that is decided or closed ends what its own presses painted, and leaves alone what anyone else painted. */
+export function useHighlightEndsWithCard(projectId: string, cardKey: string, isOver: boolean): void {
+  const { clear } = useShowElement(projectId)
+  const wasOver = useRef(isOver)
+  useEffect(() => {
+    if (isOver && !wasOver.current && useShownStore.getState().key?.startsWith(`${cardKey}:`)) clear()
+    wasOver.current = isOver
+  }, [isOver, cardKey, clear])
 }

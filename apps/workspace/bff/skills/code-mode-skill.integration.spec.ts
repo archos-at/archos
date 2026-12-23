@@ -51,4 +51,15 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       expect(named.filter((name) => !['read', 'screen'].includes(commands[name]?.access ?? 'unknown'))).toEqual([])
     })
   })
+  it('leave the open model to judgment: no walk through one building, no answer written ahead, no showing on every answer', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
+    await withPlatformAccess('open-model skill integration spec', async () => {
+      const row = (await findPlatformSkillRowByName('open-model'))!
+      const files = await listPlatformSkillFiles(row.id)
+      const text = [row.body, ...files.map((file) => Buffer.from(file.content).toString('utf8'))].join('\n')
+      expect(text).not.toMatch(/stairwell|Asked what you can do|12 of 17|sunshades|raised sill|Show, then speak|story and ceiling|Rooms follow a moved wall/)
+      expect(text).toContain('moves neither their view nor their selection')
+    })
+  })
 })

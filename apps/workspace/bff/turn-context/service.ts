@@ -39,7 +39,6 @@ import { changesForTurn, openModelsForTurn } from '@/lib/cad/connection-service'
 import { cadStandingForTurn } from '@/lib/cad/turn-standing'
 import { filedModelsForTurn } from '@/lib/cad/filed-models'
 import { projectModelKinds } from '@/lib/bim/model-kinds-repository'
-import { openModelHelp } from './open-model-help'
 import { turnProjectModels } from './project-models'
 import type { ProjectAccess } from '@/lib/authz/projects'
 import { TurnContextTiming } from './timing'
@@ -86,10 +85,10 @@ async function loadWorkspaceBlock(
   session: AuthorizedSession,
   context: VerifiedRequestContext,
   projectAccess: ProjectAccess | null,
-  query: string | undefined,
+  { query, askedOnComputer }: TurnContextRequest,
   decided: PromptFacts,
   kind: ContextKind | null,
-): Promise<{ workspace: string; openModelHelp: string | null }> {
+): Promise<string> {
   const { organizationId, projectId, conversationId, userId } = context
   const ownChat = conversationId && decided.solo && kind === 'chat' && isConnectorsEnabled(session) ? conversationId : null
   const [project, inboxWaiting, activeRuns, proposals, officeConventions, models, modelChanges, cadStanding, connectors] = await Promise.all([
@@ -110,10 +109,11 @@ async function loadWorkspaceBlock(
     projectId && conversationId
       ? advisory('list the changes to the CAD model', () => changesForTurn(session, conversationId))
       : Promise.resolve(null),
-    advisory('see how the asker stands with the CAD program', () => cadStandingForTurn(session, decided.workspaceRead === 'all')),
+    advisory('see how the asker stands with the CAD program', () =>
+      cadStandingForTurn(session, decided.workspaceRead === 'all', askedOnComputer ?? null),
+    ),
     ownChat ? advisory('list the connectors', () => connectorsForTurn(session, ownChat)) : Promise.resolve(null),
   ])
-  const hasOwnModelOpen = models?.openModels?.some(({ linked }) => linked) ?? false
   const toldAsChange = new Set(modelChanges?.map(({ changeId }) => changeId))
   const facts: WorkspaceFacts = {
     organizationRole: session.role || null,
@@ -139,10 +139,7 @@ async function loadWorkspaceBlock(
     modelChanges: modelChanges?.map(({ fact }) => fact),
     cadStanding,
   }
-  return {
-    workspace: renderWorkspaceBlock(facts),
-    openModelHelp: hasOwnModelOpen ? await advisory('load how to work in the open model', () => openModelHelp(organizationId)) : null,
-  }
+  return renderWorkspaceBlock(facts)
 }
 
 async function loadPersonalMemory(
@@ -239,7 +236,11 @@ export async function loadTurnContext(
       ? Promise.resolve(null)
       : timed('references', () => advisory('load reference projects', () => loadReferenceBrief(organizationId, projectId ?? null))),
     timed('folders', () => part('folderDescriptions', 'load folder descriptions', () => buildFolderDescriptionBlocks(organizationId, projectId ?? null))),
-    timed('workspace', () => advisory('load the workspace block', () => loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, query, decided, decision?.kind ?? null))),
+    timed('workspace', () =>
+      advisory('load the workspace block', () =>
+        loadWorkspaceBlock(session, { ...context, projectId }, projectAccess, { query, askedOnComputer: input.askedOnComputer }, decided, decision?.kind ?? null),
+      ),
+    ),
     timed('base-knowledge', () => part('baseKnowledge', 'load the base knowledge', () => loadOfficeStandards(organizationId, projectId ?? null, knowledge, today))),
     knowledge,
     projectId
@@ -262,8 +263,7 @@ export async function loadTurnContext(
     temporary,
     drewOnOtherProjects: drewOnOthers,
     referenceProjects,
-    workspace: now?.workspace ?? null,
-    openModelHelp: now?.openModelHelp ?? null,
+    workspace: now,
     baseKnowledge: baseKnowledge?.block ?? null,
     baseKnowledgeLabels: (baseKnowledge?.labels ?? []).map((label) => ({ ...label })),
     knowledgeContext,

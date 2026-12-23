@@ -6,10 +6,6 @@ const SYSTEM_WORDS = { windows: 'Windows', macos: 'Mac' } as const
 const SETUP = '[/app/cad](/app/cad)'
 const CONNECTIONS = '[/app/profile#cad-connection](/app/profile#cad-connection)'
 
-const ANSWER_FROM_HERE =
-  '- a question about setting it up, whether it is connected, removing it or what it may change is answered from these lines, first and at once: ' +
-  'one or two sentences with the link, no tool, no skill, no search'
-
 function setUpLine({ switchedOn, systems }: CadStanding): string {
   if (!switchedOn) return `${PRODUCT}: an add-on for Archicad 25 to 30 that is not switched on for this office yet, so nobody here can set it up; the office's administrator can ask for it`
   if (systems.length === 0)
@@ -20,10 +16,15 @@ function setUpLine({ switchedOn, systems }: CadStanding): string {
   )
 }
 
+const ASKING = ', and this question was typed in Archicad there'
+
 function computersLine(computers: NonNullable<CadStanding['computers']>): string {
   if (computers.length === 0) return `- the asker's computers: none is connected yet (${SETUP})`
-  const said = computers.map(({ name, live }) => `${name ? `"${name.replace(/\s+/g, ' ').slice(0, 80)}"` : 'one without a name'} ${live ? 'connected right now' : 'set up, Archicad is not running there'}`)
-  return `- the asker's computers: ${said.join(' · ')}`
+  const said = computers.map(
+    ({ label, live, asking }) =>
+      `"${label.replace(/\s+/g, ' ').slice(0, 80)}" ${live ? 'connected right now' : 'set up, Archicad is not running there'}${asking ? ASKING : ''}`
+  )
+  return `- the asker's computers, as their own list names them: ${said.join(' · ')}`
 }
 
 const REMOVING =
@@ -40,6 +41,5 @@ export function cadStandingLines(standing: CadStanding): string[] {
     ...(computers ? [computersLine(computers.slice(0, 5))] : []),
     NEVER_BY_ITSELF,
     REMOVING,
-    ANSWER_FROM_HERE,
   ]
 }
