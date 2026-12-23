@@ -312,6 +312,7 @@ describe.skipIf(!url)('the directory of public services against live Postgres', 
     const [first, second] = await Promise.all([iconOf('com.notion/mcp'), iconOf('com.notion/mcp')])
     expect([Buffer.from(first.image), first.type]).toEqual([PNG, 'image/png'])
     expect(second).toEqual(first)
+    expect(await iconOf('com.notion/mcp')).toEqual(first)
     expect(looked).toEqual(['https://cdn.example/notion.png'])
     expect(await as(there, () => directory.getDirectoryIcon(there, 'com.notion/mcp'))).toMatchObject({ type: 'image/png' })
     expect((await search('notion')).entries[0].icon).toMatch(/^\/api\/connectors\/directory\/icon\?id=com\.notion%2Fmcp&v=[0-9a-f]{16}$/)

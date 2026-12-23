@@ -51,5 +51,5 @@ export async function getDirectoryIcon(session: AuthorizedSession, id: string): 
   const fresh = lookedAt !== null && Date.now() - lookedAt.getTime() < ICON_FRESH_MS
   const icon = fresh ? picture : ((await lookUpIcon(entry, server)) ?? picture)
   if (!icon) throw new NotFoundError('This service has no icon')
-  return icon
+  return { image: Buffer.from(icon.image), type: icon.type }
 }
