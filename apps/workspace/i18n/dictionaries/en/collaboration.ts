@@ -117,6 +117,14 @@ export const collaboration = {
         'This chat read from your own files. Whoever sees it sees its answers, never the files. After that it no longer reads from them.',
       personalShelfContentNotOwner:
         'This chat read from the own files of the person who started it. Only they can share it further.',
+      connectorContent:
+        'This chat read from a connector, with your account there. Whoever sees it sees its answers and what they took from that service. After that it no longer uses connectors.',
+      connectorContentNotOwner:
+        'This chat read from a connector with the account of the person who started it. Only they can share it further.',
+      personalShelfAndConnectorContent:
+        'This chat read from your own files and, with your account, from a connector. Whoever sees it sees its answers, never the files. After that it no longer reads your files or uses connectors.',
+      personalShelfAndConnectorContentNotOwner:
+        'This chat read the own files and a connector of the person who started it. Only they can share it further.',
       personalShelfConfirm: 'Share anyway',
       restrictedContentProject:
         'This conversation draws on a folder with restricted access, so it cannot be made visible to the whole project. Share it with individual people who may read that folder instead.',
@@ -717,7 +725,10 @@ export const collaboration = {
           assign: { title: '{productName} suggests an assignment' },
           memory: { title: '{productName} would like to remember a note' },
           project_profile: { title: '{productName} suggests a change to the project context' },
-          operation: { title: '{productName} suggests an action' },
+          operation: {
+            title: '{productName} suggests an action',
+            body: 'You decide whether it runs. Nothing changes until then.',
+          },
           office_shelf_norm: { title: '{productName} suggests a norm for the office library' },
         },
       },
@@ -1171,6 +1182,7 @@ export const collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} and {second}',
     spectatorPrompt: '{productName} asked a question and is waiting for an answer: “{question}”',
+    spectatorApproval: '{productName} is waiting for permission to use “{call}”.',
     spectatorFailed: 'This turn ended with an error.',
     composerBusy: '{productName} is answering {name}’s question — you can send once it finishes.',
     accessLost:

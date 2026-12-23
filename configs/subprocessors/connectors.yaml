@@ -1,0 +1,54 @@
+id: connectors
+kind: processor
+status: conditional
+order: 106
+name: A service a person connects themselves (an MCP server)
+entity_country: various
+processing_countries: [various]
+transfer: third_country
+contract: none
+data_classes: [model_io, tenant_content]
+purposes: [service_provision]
+holds_tenant_text: true
+deletion:
+  status: controller_designated
+  de: >-
+    Nur erreicht, wenn eine Person einen eigenen Dienst verbindet oder die Organisation einen für alle anbietet, und nur
+    aus einem Chat, den allein diese Person liest. Der Empfänger ist dann von ihr oder der Organisation bestimmt; es
+    gelten seine Aufbewahrungsregeln unter dem Konto der Person.
+  en: >-
+    Reached only when a person connects a service of their own, or the organization offers one to everybody, and only from
+    a chat that person alone reads. They or the organization then name the recipient; its retention applies under the
+    person's account.
+hosts: []
+env: []
+# The address is typed by a person and lives in the database
+# (apps/workspace/bff/connectors), so no file names it.
+no_signal: the address is entered per person and stored in the database; no file names a host or a variable
+evidence:
+  - apps/workspace/bff/connectors/service.ts
+  - apps/workspace/bff/connectors/outbound.ts
+  - apps/workspace/bff/llm-credentials/base-url.ts
+agreement:
+  entity: Named by the person or the organization; we have no contract with it
+  dpa: Between the person or the organization and the service. The organization acts as controller for this recipient; the AVV should say so
+  checked: '2026-12-23'
+copy:
+  name:
+    de: Dienste, die Sie selbst verbinden (Konnektoren)
+    en: Services you connect yourself (connectors)
+  purpose:
+    de: Nur wenn Sie oder Ihre Organisation einen Dienst verbinden und ihn in einem Chat verwenden
+    en: Only when you or your organization connect a service and use it in a chat
+  data:
+    de: Was {productName} dem Dienst für Ihre Frage übergibt, zum Beispiel Suchbegriffe oder der Text eines Eintrags
+    en: What {productName} hands the service for your question, such as search terms or the text of an entry
+  location:
+    de: Vom verbundenen Dienst bestimmt
+    en: Set by the connected service
+  transfer:
+    de: Keine Vereinbarung mit uns; Sie oder Ihre Organisation wählen den Empfänger und schließen den Vertrag mit ihm
+    en: No agreement with us; you or your organization choose the recipient and hold the contract with it
+  required:
+    de: Optional (nur falls verbunden)
+    en: Optional (only if connected)

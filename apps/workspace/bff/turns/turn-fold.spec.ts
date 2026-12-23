@@ -231,6 +231,15 @@ describe('cards and snapshots', () => {
     expect(view.cards[0]?.key).toBe('k1')
   })
 
+  it('carries the connector a call used, from its start', () => {
+    const connector_id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const call = { kind: 'action', id: 'action:c1', call_id: 'c1', verb: 'workspace', target: 'connector-call', connector_id }
+    const started = fold([body(1, { type: 'STEP_STARTED', step: { ...call, status: 'running' } })])
+    expect(started.steps['action:c1'].action).toMatchObject({ status: 'running', connectorId: connector_id })
+    const settled = foldTurnEvents(started, [body(2, { type: 'STEP_FINISHED', step: { ...call, status: 'ok', title: 'Google Drive' } })])
+    expect(settled?.steps['action:c1'].action).toMatchObject({ status: 'ok', connectorId: connector_id, title: 'Google Drive' })
+  })
+
   it('replaces a step by id, newest wins, and keeps its place', () => {
     const view = fold([
       body(1, { type: 'STEP_STARTED', step: { id: 'tool:1', kind: 'tool', tool: 'ris_search' } }),

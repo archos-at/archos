@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
-vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('@/lib/api/internal-envelope', () => ({
   requireVerifiedContext: vi.fn(),
   requirePinnedSession: vi.fn(),

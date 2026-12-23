@@ -123,6 +123,14 @@ export const collaboration: typeof en.collaboration = {
         'Dieser Chat hat aus „Meine Ablage“ gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage.',
       personalShelfContentNotOwner:
         'Dieser Chat hat aus der persönlichen Ablage der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
+      connectorContent:
+        'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Wer ihn sieht, sieht seine Antworten und was darin aus diesem Dienst stammt. Danach verwendet er keine Konnektoren mehr.',
+      connectorContentNotOwner:
+        'Dieser Chat hat mit dem Konto der Person, die ihn begonnen hat, aus einem Konnektor gelesen. Nur sie kann ihn weiter teilen.',
+      personalShelfAndConnectorContent:
+        'Dieser Chat hat aus „Meine Ablage“ und mit Ihrem Konto aus einem Konnektor gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage und verwendet keine Konnektoren mehr.',
+      personalShelfAndConnectorContentNotOwner:
+        'Dieser Chat hat aus „Meine Ablage“ und aus einem Konnektor der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
       personalShelfConfirm: 'Trotzdem teilen',
       restrictedContentProject:
         'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff und kann deshalb nicht für das ganze Projekt sichtbar gemacht werden. Teilen Sie ihn mit einzelnen Personen, die den Ordner lesen dürfen.',
@@ -724,7 +732,10 @@ export const collaboration: typeof en.collaboration = {
           assign: { title: '{productName} schlägt eine Zuweisung vor' },
           memory: { title: '{productName} möchte sich eine Notiz merken' },
           project_profile: { title: '{productName} schlägt eine Änderung am Projektkontext vor' },
-          operation: { title: '{productName} schlägt eine Aktion vor' },
+          operation: {
+            title: '{productName} schlägt eine Aktion vor',
+            body: 'Sie entscheiden, ob sie ausgeführt wird. Bis dahin ändert sich nichts.',
+          },
           office_shelf_norm: { title: '{productName} schlägt eine Norm für die Bürobibliothek vor' },
         },
       },
@@ -1185,6 +1196,7 @@ export const collaboration: typeof en.collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} und {second}',
     spectatorPrompt: '{productName} hat eine Rückfrage gestellt und wartet auf eine Antwort: „{question}“',
+    spectatorApproval: '{productName} wartet auf die Erlaubnis für „{call}“.',
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',

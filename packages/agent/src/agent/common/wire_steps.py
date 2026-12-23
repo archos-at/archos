@@ -144,6 +144,11 @@ class ActionStep(_StepBase):
     )
     title: str | None = Field(default=None, max_length=300, description="Its title and edition; said, not `target`.")
     document_id: str | None = Field(default=None, description="The workspace document a read or look opened.")
+    connector_id: str | None = Field(
+        default=None,
+        max_length=36,
+        description="The connector a workspace call used or searched, for its icon; absent where it was several.",
+    )
     pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
     shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
     mount: Literal["project", "office", "chat", "law", "estate"] | None = Field(

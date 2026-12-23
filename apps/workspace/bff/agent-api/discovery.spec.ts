@@ -43,6 +43,7 @@ vi.mock('./conversation-audience', async (importOriginal) => ({
 }))
 
 import { z } from 'zod'
+import { NEEDS_PERSON } from '@/lib/connectors/wire'
 import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
@@ -239,7 +240,7 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
       expect.anything(),
       session,
       'agent',
-      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null } }),
+      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null, kind: null } }),
     )
     expect(result.isError).toBeUndefined()
   })
@@ -274,6 +275,34 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
 
     expect(proposeOperation).not.toHaveBeenCalled()
     expect(forOutsider.isError).toBe(true)
+  })
+
+  it('files a direct write the route wants a yes for (403 needs-person) under the words the route gave, for the in-product agent only', async () => {
+    const summary = 'Create a page in Notion (title: Protokoll)'
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const forAgent = await callOperationTool(ctx(turn), delegate)
+
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ principal: turn, summary }))
+    expect(structured(forAgent)).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
+
+    vi.mocked(proposeOperation).mockClear()
+    expect((await callOperationTool(ctx(person), delegate)).isError).toBe(true)
+    const wordless = { ...asks, body: { ...asks.body, details: { reason: NEEDS_PERSON } } }
+    vi.mocked(callOperation).mockResolvedValue(wordless)
+    expect((await callOperationTool(ctx(turn), delegate)).isError).toBe(true)
+    expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('names the route itself in the card of a merged call, since the chat draws a card by its route', async () => {
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary: 'Add a label' } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const answer = await callOperationTool(ctx(turn), { name: 'label-change', input: { act: 'add', params: { id: 'doc_1' }, body: { label: 'A' } } })
+
+    expect(structured(answer)).toMatchObject({ operation: 'label-change' })
+    expect(recordsIn(answer)).toMatchObject({ proposal: { id: 'prop_1', operation: 'label-add', awaited: false } })
   })
 
   it('files one proposal for one idempotencyKey, also when the call is repeated', async () => {

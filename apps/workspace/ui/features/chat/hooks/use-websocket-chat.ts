@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { useShallow } from 'zustand/react/shallow'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { connectorChatCopy } from '@/i18n/namespaces/connector-chat'
 import { useAuth } from '@/adapters/auth'
 import { checkBackendHealthCached } from '@/shared/hooks/use-backend-health'
 import { useThreadSharing } from '@/shared/collaboration/thread-sharing'
@@ -12,6 +13,7 @@ import type { AddresseeSet } from '@/lib/mentions/types'
 import { useChatStore } from '../store'
 import { isTransientConnectionError } from '@/features/layout/lib/thread-phase'
 import { registerStopStreamingHandler, runningTurnIn } from '../stores/messages-store'
+import type { RespondToInteraction } from '../stores/interaction-store'
 import { openQuestionIn, replyTurnId } from '../lib/turn-selectors'
 import { useConnectionRecovery } from './use-connection-recovery'
 import { useEffortStore } from '../stores/effort-store'
@@ -19,6 +21,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ChatEffort } from '@/lib/reasoning-settings/catalog'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
+import { afterConnectorChoicesSaved } from '../lib/connector-choices'
 import {
   focusElementOf,
   focusPassageOf,
@@ -130,7 +133,7 @@ export interface SteerRequest {
 
 interface UseWebSocketChatReturn {
   sendMessage: (content: string, options?: SendMessageOptions) => boolean | Promise<SendMessageOutcome>
-  respondToInteraction: (response: string) => void
+  respondToInteraction: RespondToInteraction
   noteSendIntent: () => void
   isLoading: boolean
   pendingInteraction: PendingInteraction | null
@@ -142,6 +145,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   const { autoConnect = true, canCollaborate = false } = options
   const { user, authRequired, isLoading: authLoading, getAccessToken } = useAuth()
   const tChat = useTranslations(chatCopy)
+  const tConnectors = useTranslations(connectorChatCopy)
 
   const { currentConversationId, ownsUnansweredTurn, isLoading, pendingInteraction, resumableTurn } =
     useChatStore(
@@ -213,6 +217,10 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ? `${tChat('errorRegistry.researchQueueFull.full')} ${tChat('errorRegistry.researchQueueFull.retryHint', { seconds: retryAfter })}`
         : tChat('errorRegistry.researchQueueFull.message')
       addErrorCard('research.queue_full', message, text.trim() || undefined, conversationId)
+    },
+    onConnectorsNotSaved: (conversationId: string, turnId: string) => {
+      useChatStore.getState().failTurn(turnId)
+      addErrorCard('system.unknown', tConnectors('menu.turnHeld'), undefined, conversationId)
     },
   }
   const hooksRef = useRef(hooks)
@@ -408,7 +416,13 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
       }
-      afterTemporarySettled(conversationId, () => ensureDriver(conversationId).ask(question))
+      afterTemporarySettled(conversationId, () =>
+        afterConnectorChoicesSaved(conversationId, {
+          isWanted: () => useChatStore.getState().turns[messageId]?.phase === 'running',
+          start: () => ensureDriver(conversationId).ask(question),
+          hold: () => hooksRef.current.onConnectorsNotSaved(conversationId, messageId),
+        })
+      )
       return true
     },
     [addErrorCard, ensureDriver]
@@ -566,10 +580,10 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
     [sendMessage]
   )
 
-  const respondToInteraction = useCallback(
-    (response: string) => {
+  const respondToInteraction = useCallback<RespondToInteraction>(
+    (response, to) => {
       const { pendingInteraction: waiting, currentConversation, beginTurn } = useChatStore.getState()
-      const pending = waiting ?? openQuestionIn(currentConversation?.messages)
+      const pending = to ?? waiting ?? openQuestionIn(currentConversation?.messages)
       if (!pending || !currentConversation) return
       const prompt = currentConversation.messages.findLast(
         (m) => m.messageType === 'prompt' && m.promptId === pending.interactionId

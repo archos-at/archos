@@ -2546,8 +2546,22 @@
     {
       "idx": 363,
       "version": "7",
-      "when": 1797576480000,
-      "tag": "0363_page_icons",
+      "when": 1797940800000,
+      "tag": "0363_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797944400000,
+      "tag": "0364_connector_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0365_page_icons",
       "breakpoints": true
     }
   ]

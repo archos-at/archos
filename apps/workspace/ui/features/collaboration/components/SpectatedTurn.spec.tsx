@@ -35,12 +35,22 @@ describe('SpectatedTurn', () => {
   it('states the agent’s question without offering a control', () => {
     render(
       <SpectatedTurn turn={turn({
-          interaction: { interaction_id: 'ask_1', input: 'choice', text: 'Welches Bundesland?', options: [{ id: '1', label: 'Wien' }], placeholder: null, expires_at: 0 },
+          interaction: { interaction_id: 'ask_1', input: 'choice', text: 'Welches Bundesland?', options: [{ id: '1', label: 'Wien' }], placeholder: null, proposal_id: null, expires_at: 0 },
         })} label={LABEL} />
     )
     expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Welches Bundesland?')
     expect(screen.queryByRole('button', { name: /Bundesland/ })).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('says that the agent waits for permission, not that it asked something', () => {
+    render(
+      <SpectatedTurn turn={turn({
+          interaction: { interaction_id: 'int_1', input: 'text', text: 'Files: Share file', options: [], placeholder: null, proposal_id: 'prop-1', expires_at: 0 },
+        })} label={LABEL} />
+    )
+    expect(screen.getByTestId('spectated-turn')).toHaveTextContent('is waiting for permission to use “Files: Share file”')
+    expect(screen.queryByRole('button', { name: /Allow|Decline/ })).toBeNull()
   })
 
   it('says so when the turn failed', () => {

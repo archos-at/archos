@@ -28,7 +28,11 @@ const withServerDecisions = (local: ChatMessage, remote: ChatMessage): Partial<C
     ...(Object.keys(cards).some((key) => !local.cardInteractions?.[key]) && { cardInteractions: cards }),
     ...((Object.keys(stages) as (keyof typeof stages)[]).some((key) => !local.stages?.[key]) && { stages }),
     ...(remote.isPromptResponded &&
-      !local.isPromptResponded && { isPromptResponded: true, promptResponse: remote.promptResponse }),
+      !local.isPromptResponded && {
+        isPromptResponded: true,
+        promptResponse: remote.promptResponse,
+        promptRespondedAt: remote.promptRespondedAt,
+      }),
     ...(remote.sourceDeletedAt && !local.sourceDeletedAt && { sourceDeletedAt: remote.sourceDeletedAt }),
     ...(local.confidencePending && !remote.confidencePending && remote.confidenceCheck && landedConfidenceOf(remote)),
   }

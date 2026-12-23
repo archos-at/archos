@@ -1,4 +1,4 @@
--- 0363: the sign a page is known by, one emoji.
+-- 0365: the sign a page is known by, one emoji.
 --
 -- Locks: ACCESS EXCLUSIVE on `pages` until the commit. The column has no
 -- default, so no row is rewritten; the check reads the rows once.

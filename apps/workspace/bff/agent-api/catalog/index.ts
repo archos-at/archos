@@ -21,6 +21,7 @@ import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
 import { crossProjectOperations } from './cross-project'
+import { connectorOperations } from './connectors'
 import { conversationsOperations } from './conversations'
 import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
@@ -74,6 +75,7 @@ export type OperationName = (
   | typeof reviewMeetingOperations
   | typeof sitePhotoOperations
   | typeof conversationsOperations
+  | typeof connectorOperations
   | typeof consultOperations
   | typeof crossProjectOperations
   | typeof collaborationOperations
@@ -116,6 +118,7 @@ const unordered: readonly AgentOperation[] = [
   ...reviewMeetingOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
+  ...connectorOperations,
   ...consultOperations,
   ...crossProjectOperations,
   ...collaborationOperations,

@@ -23,7 +23,7 @@ import { forkDraftVersion, replaceVersionContent } from '@/lib/documents/lifecyc
 import { POST as fork } from './route'
 import { PUT as putContent } from './[versionId]/content/route'
 
-const TURN = { conversationId: 'conv_1', answerMessageId: null, focus: null }
+const TURN = { conversationId: 'conv_1', answerMessageId: null, focus: null, kind: 'chat' } as const
 
 const call = (handler: typeof fork, url: string, method: string, params: Record<string, string>, body: unknown) =>
   handler(

@@ -49,7 +49,8 @@ function fingerprintsOf(input: OperationInput, prefix: string): { current: strin
 const KEEP_ATTEMPTS = 3
 
 const DETERMINISTIC_REFUSALS: ReadonlySet<number> = new Set([400, 404, 422])
-export const keptStatus = (status: number): boolean => (status >= 200 && status < 300) || DETERMINISTIC_REFUSALS.has(status)
+export const keptStatus = (status: number, mayHaveRun = false): boolean =>
+  (status >= 200 && status < 300) || DETERMINISTIC_REFUSALS.has(status) || (mayHaveRun && status >= 500)
 
 function refusal(status: number, code: string, detail: string): OperationResult {
   return { status, ok: false, body: { error: detail, code } }
@@ -69,7 +70,12 @@ async function keepResult(cacheKey: string, kept: Kept): Promise<boolean> {
 
 const readKept = (cacheKey: string) => getCachedOrRefuse<Kept | null>(cacheKey, DOOR_IDEMPOTENCY_TTL_MS, async () => null, () => false)
 
-async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise<Kept>): Promise<{ kept: Kept | null; ran: boolean }> {
+async function runClaimed(
+  cacheKey: string,
+  claimKey: string,
+  mayHaveRun: boolean,
+  run: () => Promise<Kept>,
+): Promise<{ kept: Kept | null; ran: boolean }> {
   const owner = randomUUID()
   if (!(await claimOrRefuse(claimKey, owner, DOOR_IDEMPOTENCY_TTL_MS))) return { kept: await readKept(cacheKey), ran: false }
   let release = true
@@ -77,7 +83,7 @@ async function runClaimed(cacheKey: string, claimKey: string, run: () => Promise
     const earlier = await readKept(cacheKey)
     if (earlier) return { kept: earlier, ran: false }
     const kept = await run()
-    if (keptStatus(kept.result.status)) release = await keepResult(cacheKey, kept)
+    if (keptStatus(kept.result.status, mayHaveRun)) release = await keepResult(cacheKey, kept)
     return { kept, ran: true }
   } finally {
     for (let attempt = 1; release && attempt <= KEEP_ATTEMPTS; attempt += 1) release = !(await releaseClaim(claimKey, owner))
@@ -90,21 +96,24 @@ export async function oncePerKey(
   session: AuthorizedSession,
   readOnly: boolean,
   run: () => Promise<OperationResult>,
-  proposedIn?: string,
+  within?: string,
 ): Promise<OperationResult & { replayed?: true }> {
   const key = input.idempotencyKey
   if (key === undefined || readOnly) return run()
   const merged = variantOfRoute(op.name)?.operation
   const { current: fingerprint, known } = fingerprintsOf(input, merged ? `${op.name}:` : '')
   const caller = `${session.organizationId}:${session.userId}:${merged ?? op.name}:${key}`
-  const space = proposedIn === undefined ? 'agent-door' : `agent-door:proposal:${proposedIn}`
+  const space = within === undefined ? 'agent-door' : `agent-door:${within}`
   const cacheKey = `${space}:idempotency:${caller}`
   let ran = false
   let kept: Kept | null
   try {
     kept = await readKept(cacheKey)
     if (!kept) {
-      const first = await runClaimed(cacheKey, `${space}:idempotency-claim:${caller}`, async () => ({ fingerprint, result: await run() }))
+      const first = await runClaimed(cacheKey, `${space}:idempotency-claim:${caller}`, op.outsideAnswer !== undefined, async () => ({
+        fingerprint,
+        result: await run(),
+      }))
       kept = first.kept
       ran = first.ran
     }

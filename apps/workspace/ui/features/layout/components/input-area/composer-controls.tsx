@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 import { AnimatePresence, motion } from '@/components/motion'
 import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
+import { ConnectorSwitches } from '@/features/chat/connector-switches'
+import { useAppConfig } from '@/shared/context'
 
 import { DictationButton } from '@/features/dictation'
 import { ComposerAttach } from '../ComposerAttach'
@@ -16,6 +18,7 @@ import { COMPOSER_ACTIONS, COMPOSER_ROW, EFFORT_IN_ROW } from './composer-helper
 const LEAVES_AT_REST = 'phone:group-data-resting/composer:hidden'
 
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
+  const { connectorsEnabled } = useAppConfig()
   const effortDial = useRef<EffortDialHandle>(null)
   const [effortInMenu, setEffortInMenu] = useState<string | null>(null)
   return (
@@ -150,6 +153,9 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                 effortInMenu
                   ? { label: effortInMenu, open: (anchor) => effortDial.current?.openFrom(anchor) }
                   : null
+              }
+              connectors={
+                connectorsEnabled ? <ConnectorSwitches conversationId={controller.currentConversationId} /> : null
               }
             />
 

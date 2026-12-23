@@ -8,7 +8,7 @@ import type { DbExecutor } from '@/lib/db/executor'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { SHARING_ERROR_REASONS } from '@/lib/sharing/types'
 import { readConversationRow } from '@/lib/conversation-context/audience'
-import { personalShelfUsed } from './personal-shelf-use'
+import { personalUse, type PersonalUse } from './personal-use'
 import {
   mayReadEvery,
   mayReadFolder,
@@ -29,20 +29,40 @@ export type AudienceWidening =
 interface Uncovered {
   folders: string[]
   projects: string[]
-  personalShelf: boolean
+  personal: PersonalUse
 }
+
+const NOTHING_PERSONAL: PersonalUse = { shelf: false, connectors: false }
 
 function isCovered(missing: Uncovered): boolean {
-  return missing.folders.length === 0 && missing.projects.length === 0 && !missing.personalShelf
+  return missing.folders.length === 0 && missing.projects.length === 0 && !missing.personal.shelf && !missing.personal.connectors
 }
 
-function personalShelfUncovered(
+function personalUncovered(
   session: AuthorizedSession,
   widening: AudienceWidening,
   context: WideningContext,
-  used: boolean
-): boolean {
-  return used && !(widening.ownerConfirmed === true && context.ownerId === session.userId)
+  used: PersonalUse
+): PersonalUse {
+  return widening.ownerConfirmed === true && context.ownerId === session.userId ? NOTHING_PERSONAL : used
+}
+
+function personalRefusal(missing: PersonalUse, confirmable: boolean): ConflictError {
+  const drewOn = [...(missing.shelf ? ['shelf'] : []), ...(missing.connectors ? ['connectors'] : [])].join(' and ')
+  const unseen = missing.shelf ? ', never the files' : ''
+  return new ConflictError(
+    confirmable
+      ? `This conversation drew on your own ${drewOn}. The others will see its answers${unseen}. Confirm to share it.`
+      : `This conversation drew on its creator’s own ${drewOn}; only they may share it further.`,
+    {
+      reason: !missing.connectors
+        ? SHARING_ERROR_REASONS.personalShelfContent
+        : missing.shelf
+          ? SHARING_ERROR_REASONS.personalShelfAndConnectorContent
+          : SHARING_ERROR_REASONS.connectorContent,
+      confirmable,
+    }
+  )
 }
 
 async function wideningRefusal(
@@ -52,14 +72,8 @@ async function wideningRefusal(
   context: WideningContext
 ): Promise<ConflictError> {
   const crossProject = missing.projects.length > 0
-  if (missing.personalShelf && missing.folders.length === 0 && !crossProject) {
-    const confirmable = context.ownerId === session.userId
-    return new ConflictError(
-      confirmable
-        ? 'This conversation drew on your own shelf. The others will see its answers, never the files. Confirm to share it.'
-        : 'This conversation drew on its creator’s own shelf; only they may share it further.',
-      { reason: SHARING_ERROR_REASONS.personalShelfContent, confirmable }
-    )
+  if (missing.folders.length === 0 && !crossProject) {
+    return personalRefusal(missing.personal, context.ownerId === session.userId)
   }
   if (widening.kind === 'visibility') {
     return crossProject
@@ -116,12 +130,12 @@ function uncovered(
   restricted: readonly string[],
   projects: readonly string[],
   context: WideningContext,
-  personalShelf: boolean
+  personal: PersonalUse
 ): Uncovered {
-  if (widening.kind === 'visibility') return { folders: [...restricted], projects: [...projects], personalShelf }
+  if (widening.kind === 'visibility') return { folders: [...restricted], projects: [...projects], personal }
   const clearances = context.personClearances
   return {
-    personalShelf,
+    personal,
     folders: restricted.filter(
       (folderId) => !clearances || !mayReadEvery(context.view, (owner) => clearances.get(owner), [folderId])
     ),
@@ -190,10 +204,10 @@ export async function assertMayWidenConversation(
   const [recorded, projects, used] = await Promise.all([
     listRecordedSourceFolders(getDb(), organizationId, conversationId),
     listRestrictingSourceProjects(getDb(), organizationId, conversationId),
-    personalShelfUsed(organizationId, conversationId),
+    personalUse(organizationId, conversationId),
   ])
-  const personalShelf = personalShelfUncovered(session, widening, context, used)
-  const missing = uncovered(widening, restrictedRecord(context, recorded), projects, context, personalShelf)
+  const personal = personalUncovered(session, widening, context, used)
+  const missing = uncovered(widening, restrictedRecord(context, recorded), projects, context, personal)
   if (!isCovered(missing)) throw await wideningRefusal(session, widening, missing, context)
 }
 
@@ -205,13 +219,13 @@ export async function widenConversationAudience<T>(
 ): Promise<T> {
   const { organizationId } = session
   const context = await wideningContext(session, conversationId, widening)
-  const refusal: { missing: Uncovered } = { missing: { folders: [], projects: [], personalShelf: false } }
+  const refusal: { missing: Uncovered } = { missing: { folders: [], projects: [], personal: NOTHING_PERSONAL } }
   const result = await getDb().transaction(async (tx) => {
     await lockConversationAudience(tx, organizationId, conversationId)
     const recorded = restrictedRecord(context, await listRecordedSourceFolders(tx, organizationId, conversationId))
     const projects = await listRestrictingSourceProjects(tx, organizationId, conversationId)
-    const personalShelf = personalShelfUncovered(session, widening, context, await personalShelfUsed(organizationId, conversationId, tx))
-    refusal.missing = uncovered(widening, recorded, projects, context, personalShelf)
+    const personal = personalUncovered(session, widening, context, await personalUse(organizationId, conversationId, tx))
+    refusal.missing = uncovered(widening, recorded, projects, context, personal)
     if (!isCovered(refusal.missing)) return null
     return { value: await write(tx) }
   })

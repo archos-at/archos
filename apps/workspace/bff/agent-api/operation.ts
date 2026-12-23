@@ -68,6 +68,16 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+  readonly outsideFields?: readonly string[]
+  readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
+}
+
+/** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
+export interface OutsideAnswer {
+  readonly from: string
+  readonly text: string
+  readonly failed: boolean
+  readonly cut: boolean
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }

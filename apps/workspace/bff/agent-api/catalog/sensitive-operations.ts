@@ -1,5 +1,6 @@
 import { mergeOperations } from '../variants'
 import { collaborationOperations } from './collaboration'
+import { connectorOperations } from './connectors'
 import { foldersOperations } from './folders'
 import { mailOperations } from './mail'
 import { MERGED_ROUTES } from './merged-routes'
@@ -16,6 +17,7 @@ const ROUTES = [
   ...foldersOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
+  ...connectorOperations,
   ...reviewOperations,
   ...reviewGuestOperations,
   ...mailOperations,
@@ -95,6 +97,7 @@ export const controlChange = mergeOperations({
     'upload-screening': route(CONTROL_CHANGE['upload-screening']),
     'project-upload-screening': route(CONTROL_CHANGE['project-upload-screening']),
     'confidential-release': route(CONTROL_CHANGE['confidential-release']),
+    'member-connectors': route(CONTROL_CHANGE['member-connectors']),
     'deleted-folder-content': route(CONTROL_CHANGE['deleted-folder-content']),
     'download-log-retention': route(CONTROL_CHANGE['download-log-retention']),
     'web-search': route(CONTROL_CHANGE['web-search']),

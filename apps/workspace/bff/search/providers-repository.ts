@@ -265,6 +265,7 @@ export interface ConversationSearchRow {
   updatedAt: Date
   createdBy: string
   personalShelfUsedAt: Date | null
+  connectorsUsedAt: Date | null
   matchedMessage: string | null
 }
 
@@ -303,6 +304,7 @@ export async function searchConversationRows(
         updatedAt: conversations.updatedAt,
         createdBy: conversations.createdBy,
         personalShelfUsedAt: conversations.personalShelfUsedAt,
+        connectorsUsedAt: conversations.connectorsUsedAt,
       })
       .from(conversations)
       .where(

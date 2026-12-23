@@ -21,6 +21,7 @@ export interface AppConfig {
   posthog?: PostHogConfig
   posthogIdentity?: PostHogIdentity | null
   publicSiteUrl?: string | null
+  connectorsEnabled?: boolean
 }
 
 const AppConfigContext = createContext<AppConfig | null>(null)

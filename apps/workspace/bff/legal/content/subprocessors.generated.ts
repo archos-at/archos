@@ -129,6 +129,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
           "Optional (nur falls konfiguriert)"
         ],
         [
+          "Dienste, die Sie selbst verbinden (Konnektoren)",
+          "Nur wenn Sie oder Ihre Organisation einen Dienst verbinden und ihn in einem Chat verwenden",
+          "Was {productName} dem Dienst für Ihre Frage übergibt, zum Beispiel Suchbegriffe oder der Text eines Eintrags",
+          "Vom verbundenen Dienst bestimmt",
+          "Keine Vereinbarung mit uns; Sie oder Ihre Organisation wählen den Empfänger und schließen den Vertrag mit ihm",
+          "Optional (nur falls verbunden)"
+        ],
+        [
           "Google Cloud EMEA Limited (Google Workspace)",
           "Zustellung von Kontakt- und Demoanfragen der Website an uns und der Bestätigung an die anfragende Person",
           "Name, E-Mail-Adresse, Büro, Funktion, Bürogröße, Land und Nachricht aus dem Formular",
@@ -201,7 +209,9 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ],
     "publicSources": [
       "Rechtsinformationssystem des Bundes (Bundeskanzleramt, Österreich): Suchbegriffe und Kennungen von Rechtsvorschriften, die aus Ihren Fragen abgeleitet sind",
-      "Bundesamt für Eich- und Vermessungswesen (Österreich): das öffentliche Adressregister wird zweimal im Jahr als Ganzes heruntergeladen und bei uns gespeichert; eine eingegebene Adresse wird nur in unserer Datenbank gesucht und nie an das BEV gesendet"
+      "Bundesamt für Eich- und Vermessungswesen (Österreich): das öffentliche Adressregister wird zweimal im Jahr als Ganzes heruntergeladen und bei uns gespeichert; eine eingegebene Adresse wird nur in unserer Datenbank gesucht und nie an das BEV gesendet",
+      "Öffentliches Verzeichnis der MCP-Server: wird als Ganzes heruntergeladen, stündlich ergänzt und bei uns gespeichert; was Sie im Verzeichnis der Konnektoren suchen, wird nur in unserer Datenbank gesucht. Das Bild eines Dienstes holt unser Server einmal für alle von der öffentlichen Seite des Dienstes, ohne Angaben über Sie",
+      "Majestic Million (CC BY 3.0): die öffentliche Rangliste der bekanntesten Websites wird höchstens einmal in der Woche als Ganzes heruntergeladen, um das Verzeichnis der Konnektoren zu ordnen; übermittelt wird nichts von Ihnen"
     ],
     "build": [
       "GitHub (USA) — Quellcode-Hosting, CI-Pipelines, Sicherheits-Scans.",
@@ -330,6 +340,14 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
           "Optional (only if configured)"
         ],
         [
+          "Services you connect yourself (connectors)",
+          "Only when you or your organization connect a service and use it in a chat",
+          "What {productName} hands the service for your question, such as search terms or the text of an entry",
+          "Set by the connected service",
+          "No agreement with us; you or your organization choose the recipient and hold the contract with it",
+          "Optional (only if connected)"
+        ],
+        [
           "Google Cloud EMEA Limited (Google Workspace)",
           "Delivering contact and demo enquiries from the website to us, and the confirmation to the person who asked",
           "Name, email address, office, function, office size, country and message from the form",
@@ -402,7 +420,9 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
     ],
     "publicSources": [
       "Federal Legal Information System (Federal Chancellery, Austria): search terms and identifiers of legal provisions derived from your questions",
-      "Federal Office of Metrology and Surveying (Austria): the public address register is downloaded whole twice a year and stored with us; an address you type is looked up in our database only and never sent to the BEV"
+      "Federal Office of Metrology and Surveying (Austria): the public address register is downloaded whole twice a year and stored with us; an address you type is looked up in our database only and never sent to the BEV",
+      "Public registry of MCP servers: downloaded whole, updated every hour and stored with us; what you search for among the connectors is looked up in our database only. Our server fetches the picture of a service once for everybody from its public page, without anything about you",
+      "Majestic Million (CC BY 3.0): the public ranking of the best-known websites is downloaded whole once a week at most, to order the directory of connectors; nothing of yours is sent"
     ],
     "build": [
       "GitHub (USA) — source-code hosting, CI pipelines, security scanning.",

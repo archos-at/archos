@@ -9,7 +9,7 @@ import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use
 const state = vi.hoisted(() => ({
   rows: [] as ConversationAudienceRow[],
   reads: 0,
-  record: { folders: [] as string[], otherProjects: [] as string[], personalShelf: false },
+  record: { folders: [] as string[], otherProjects: [] as string[], personalShelf: false, connectors: false },
 }))
 
 vi.mock('./audience', async (original) => ({
@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.rows = [row()]
   state.reads = 0
-  state.record = { folders: [], otherProjects: [], personalShelf: false }
+  state.record = { folders: [], otherProjects: [], personalShelf: false, connectors: false }
 })
 
 describe('resolveConversationContext', () => {
@@ -196,17 +196,24 @@ describe('resolveConversationContext', () => {
     expect(confined.may.features).toEqual({ deepResearch: false, tasks: false })
 
     state.rows = [row()]
-    state.record = { folders: [], otherProjects: ['p_other'], personalShelf: false }
+    state.record = { folders: [], otherProjects: ['p_other'], personalShelf: false, connectors: false }
     const recorded = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(recorded.recorded.projects).toEqual(['p_other'])
     expect(recorded.may.features).toEqual({ deepResearch: false, tasks: false })
+  })
+
+  it('keeps tasks off once the chat read from a connector, and leaves the person’s own memory and shelf as they are', async () => {
+    state.record = { folders: [], otherProjects: [], personalShelf: false, connectors: true }
+    const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
+    expect(used.recorded.connectors).toBe(true)
+    expect(used.may).toMatchObject({ personalMemory: true, personalShelf: true, features: { deepResearch: false, tasks: false } })
   })
 
   it('keeps deep research and tasks off once the chat read its owner’s shelf, though the next turn may still draw on it (ADR-0193)', async () => {
     const fresh = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(fresh.may.features).toEqual({ deepResearch: false, tasks: true })
 
-    state.record = { folders: [], otherProjects: [], personalShelf: true }
+    state.record = { folders: [], otherProjects: [], personalShelf: true, connectors: false }
     const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(used.recorded.personalShelf).toBe(true)
     expect(used.may.personalShelf).toBe(true)
