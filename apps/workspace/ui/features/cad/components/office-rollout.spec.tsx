@@ -49,11 +49,11 @@ describe('what the office sends its IT', () => {
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
-      `Aktualisieren: Die jeweils neueste Datei liegt unter ${window.location.origin}/app/cad?install=1, nach Anmeldung mit einem Zugang des Büros. Dort laden`,
+      `Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: ${window.location.origin}/app/organization/cad#office-computers. Das Büro schickt dann diesen Text noch einmal`,
       'in Archicad\\remove.exe" /VERYSILENT',
       `die Verbindung dieses Rechners: ${window.location.origin}/app/organization/cad#office-computers`,
       'die sich dort angemeldet hat:\n  Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
-      `nur ausgehende HTTPS-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || '443'}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
+      `nur ausgehende ${window.location.protocol === 'http:' ? 'HTTP' : 'HTTPS'}-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || (window.location.protocol === 'http:' ? '80' : '443')}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
       `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
       expect(text()).toContain(answer)
@@ -137,9 +137,9 @@ describe('what the office sends its IT', () => {
     expect(letter.searchParams.get('body')).toContain('Bitte schicken Sie uns dafür den Auftragsverarbeitungsvertrag')
   })
 
-  it('names what else is installed, and by whom it is made', () => {
+  it('names what else is installed, by whom it is made, and that it runs as published', () => {
     card(WINDOWS)
-    expect(all()).toMatch(/„Tapir“, eine kostenlose, quelloffene Erweiterung von Enzyme APD/)
+    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung der Archicad-Entwickler Enzyme APD\. Ihr Quelltext ist öffentlich, und .* nutzt sie unverändert/)
   })
 
   it('answers both presses', async () => {

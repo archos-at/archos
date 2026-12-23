@@ -84,7 +84,7 @@ export const cadInstall = {
     its: {
       title: 'What your IT does',
       install: 'Install the file once on every computer with Archicad 25 to 30. This takes administrator rights, and Archicad has to be closed. It takes a few minutes per computer.',
-      tapir: '“Tapir” is installed with it, a free, open-source extension by Enzyme APD. {productName} uses it to talk to Archicad.',
+      tapir: '“Tapir” is installed with it, a free extension by the Archicad developers Enzyme APD. Its source code is public, and {productName} uses it unchanged to talk to Archicad.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },
     stop: {
@@ -101,11 +101,11 @@ export const cadInstall = {
     notCopied: 'The browser does not allow copying. The text is selected: Ctrl+C or ⌘C.',
     text: {
       title: 'Setting up {productName} in Archicad on our computers',
-      file: '{system}: download the file from {address}\nIn its folder, run as administrator:',
+      file: '{system}: download the file from {address}\nIn the folder of the file, run as administrator:',
       before: 'Before:',
       versions: 'Archicad 25 to 30 is installed and closed. While it runs, this command changes nothing. Anyone who opens the file themselves is asked to close Archicad.',
       rights: 'Administrator rights are needed, also when a person opens the file themselves. Once per computer is enough, for everyone who uses it.',
-      network: 'Network: the program “cad-connector” installed with it only makes outgoing HTTPS connections to {address} (port {port}). It talks to Archicad only on the same computer (127.0.0.1). Nothing incoming needs to be opened.',
+      network: 'Network: the program “cad-connector” installed with it only makes outgoing {protocol} connections to {address} (port {port}). It talks to Archicad only on the same computer (127.0.0.1). Nothing incoming needs to be opened.',
       unsigned: {
         windows: 'The Windows file is not signed yet. Anyone who opens it themselves sees a blue window: “More info”, then “Run anyway”. The virus protection may warn too.',
         macos: 'The Mac file is not signed yet. macOS may hold it back.',
@@ -120,7 +120,7 @@ export const cadInstall = {
       opens: '{productName} opens the next time Archicad starts. Each person signs in there once with their own account. If Archicad asks for a code instead, the person gets it at {address}, under “Archicad asks for a code”.',
       copies: 'Afterwards: a model that belongs to a project is copied there by {productName} by itself. It can be switched off for the whole office at {address}, and for a single model also by anyone who may edit files in its project.',
       later: 'Later:',
-      update: 'Updating: the newest file is always at {address}, after signing in with an account of the office. Download it there and run the same command with its file name. Which computer needs a new version is shown in the list of the office’s computers.',
+      update: 'Updating: which computer needs a new version is shown in the list of the office’s computers: {address}. The office then sends this text again, with the link to the new file. Run the same command with it.',
       remove: 'Removing ({system}), with Archicad closed:',
       signIn: 'After removing, tell the office. It ends the connection of this computer: {address}. Only then does the sign-in stop working that stays in the user account of each person who signed in there:',
       stored: {

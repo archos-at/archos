@@ -86,7 +86,7 @@ export const cadInstall: typeof en = {
     its: {
       title: 'Das macht Ihre IT',
       install: 'Die Datei auf jedem Rechner mit Archicad 25 bis 30 einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein. Das dauert je Rechner wenige Minuten.',
-      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose, quelloffene Erweiterung von Enzyme APD. Über sie spricht {productName} mit Archicad.',
+      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung der Archicad-Entwickler Enzyme APD. Ihr Quelltext ist öffentlich, und {productName} nutzt sie unverändert, um mit Archicad zu sprechen.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },
     stop: {
@@ -103,11 +103,11 @@ export const cadInstall: typeof en = {
     notCopied: 'Der Browser lässt das Kopieren nicht zu. Der Text ist markiert: Strg+C oder ⌘C.',
     text: {
       title: '{productName} in Archicad auf unseren Rechnern einrichten',
-      file: '{system}: Datei laden von {address}\nIn ihrem Ordner als Administrator ausführen:',
+      file: '{system}: Datei laden von {address}\nIm Ordner der Datei als Administrator ausführen:',
       before: 'Vorher:',
       versions: 'Archicad 25 bis 30 ist installiert und geschlossen. Läuft es, ändert dieser Befehl nichts. Wer die Datei selbst öffnet, wird gebeten, Archicad zu schließen.',
       rights: 'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner genügt, für alle Personen daran.',
-      network: 'Netz: Das mitinstallierte Programm „cad-connector“ baut nur ausgehende HTTPS-Verbindungen zu {address} auf (Port {port}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.',
+      network: 'Netz: Das mitinstallierte Programm „cad-connector“ baut nur ausgehende {protocol}-Verbindungen zu {address} auf (Port {port}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.',
       unsigned: {
         windows: 'Die Windows-Datei ist noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster: „Weitere Informationen“, dann „Trotzdem ausführen“. Auch der Virenschutz kann warnen.',
         macos: 'Die Mac-Datei ist noch nicht signiert. macOS kann sie zurückhalten.',
@@ -122,7 +122,7 @@ export const cadInstall: typeof en = {
       opens: '{productName} öffnet sich beim nächsten Start von Archicad. Jede Person meldet sich dort einmal mit ihrem eigenen Zugang an. Fragt Archicad stattdessen nach einem Code, holt sich die Person den unter {address}, bei „Archicad fragt nach einem Code“.',
       copies: 'Danach: Gehört ein Modell zu einem Projekt, kopiert {productName} es von selbst dorthin. Abschalten lässt sich das für das ganze Büro unter {address}, für ein einzelnes Modell auch von allen, die im Projekt Dateien bearbeiten dürfen.',
       later: 'Später:',
-      update: 'Aktualisieren: Die jeweils neueste Datei liegt unter {address}, nach Anmeldung mit einem Zugang des Büros. Dort laden und denselben Befehl mit ihrem Dateinamen ausführen. Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros.',
+      update: 'Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: {address}. Das Büro schickt dann diesen Text noch einmal, mit dem Link zur neuen Datei. Mit ihr denselben Befehl ausführen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
       signIn: 'Nach dem Entfernen dem Büro Bescheid geben. Es beendet die Verbindung dieses Rechners: {address}. Erst dann gilt die Anmeldung nicht mehr, die im Benutzerkonto jeder Person zurückbleibt, die sich dort angemeldet hat:',
       stored: {
