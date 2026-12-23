@@ -11,6 +11,9 @@ import {
   readStoredChat,
   type PersistedChatState,
 } from './chat-storage'
+import { spyableStorage } from '@/test-utils/spyable-storage'
+
+vi.stubGlobal('localStorage', spyableStorage())
 
 const KEY = 'chat-store-spec'
 const NO_DRAFTS: Record<string, string> = {}

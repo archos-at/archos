@@ -11,7 +11,7 @@ const REPORT = 'file-realm-report:'
 const MOST_GLOBALS_ALIVE = 4
 const MOST_HEAP_KEPT_PER_FILE = 512 * 1024
 
-type Report = { globals: number; heap: number }
+type Report = { globals: number; heap: number; inherited: string[] }
 
 const renderingSpec = `
 import { heapStats } from 'bun:jsc'
@@ -19,11 +19,23 @@ import { render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 
 it('renders a button and reports what this process still holds', () => {
+  const inherited = [
+    'mark' in HTMLElement.prototype && 'a DOM prototype',
+    process.env.FILE_REALM_MARK !== undefined && 'process.env',
+    'fileRealmMark' in globalThis && 'globalThis',
+    localStorage.length > 0 && 'localStorage',
+    document.body.childElementCount > 0 && 'the page',
+  ].filter(Boolean)
+  Object.assign(HTMLElement.prototype, { mark: true })
+  Object.assign(globalThis, { fileRealmMark: true })
+  process.env.FILE_REALM_MARK = '1'
+  localStorage.setItem('mark', '1')
+  document.body.append(document.createElement('aside'))
   render(createElement('button', null, 'save'))
   expect(screen.getByRole('button')).toBeInTheDocument()
   Bun.gc(true)
   const globals = (heapStats().objectTypeCounts as Record<string, number>).GlobalObject ?? 0
-  console.log('${REPORT}' + JSON.stringify({ globals, heap: process.memoryUsage().heapUsed }))
+  console.log('${REPORT}' + JSON.stringify({ globals, heap: process.memoryUsage().heapUsed, inherited }))
 })
 `
 
@@ -66,6 +78,10 @@ describe(`${FILES} rendering spec files in one bun test --isolate process, under
   it('runs every file', () => {
     expect(run.status, run.output.slice(-4000)).toBe(0)
     expect(run.reports).toHaveLength(FILES)
+  })
+
+  it('starts each file on a fresh page, whatever the file before it changed', () => {
+    expect(run.reports.flatMap((report) => report.inherited)).toEqual([])
   })
 
   it('frees each file once it has run, so a big folder runs in bounded memory', () => {
