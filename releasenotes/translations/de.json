@@ -1256,6 +1256,10 @@
     "de": "Eine fehlende Chat-Berechtigung nennt jetzt Piloti statt eines internen Rechercheschritts. Der letzte Schritt der Herleitung zeigt, wie weit das Lesen gekommen ist, nicht eine Bewertung der Antwort."
   },
   {
+    "en": "A misspelled project name now brings up the names closest to it, and a wrong date is refused with the form it should have.",
+    "de": "Bei einem falsch geschriebenen Projektnamen werden jetzt die ähnlichsten Namen angezeigt, und ein Datum im falschen Format wird unter Angabe des erwarteten Formats zurückgewiesen."
+  },
+  {
     "en": "A model now opens on the floor plan of its ground storey, and „Grundriss | 3D“ at the top left switches between that plan, where a drag moves the sheet, and the turnable building.",
     "de": "Ein Modell wird jetzt mit dem Grundriss seines Erdgeschosses geöffnet. Über „Grundriss | 3D“ links oben wechseln Sie zwischen diesem Plan, bei dem Sie das Blatt durch Ziehen verschieben, und dem drehbaren Gebäude."
   },
@@ -2288,6 +2292,10 @@
     "de": "ARCHOS führt wieder Skripte aus: Es kann Dateien wie PDFs oder Tabellen erstellen und Modelldaten in einem Schritt berechnen. Nach dem Chat-Update heute hatte es noch geantwortet, dass es die Datei nicht erstellen könne."
   },
   {
+    "en": "ARCHOS starts reading its sources sooner, because it knows its most used tools from the start and no longer loses parts of long results.",
+    "de": "ARCHOS liest seine Quellen früher ein, weil es seine meistgenutzten Tools von Anfang an kennt und keine Teile langer Ergebnisse mehr verliert."
+  },
+  {
     "en": "ARCHOS suggests a folder and a Dokumentart for each attachment of a waiting mail, from the file names, the masked subject and the sender's domain only. Several complete mails can then be filed as suggested with one press.",
     "de": "ARCHOS schlägt für jeden Anhang einer wartenden Mail anhand des Dateinamens, des maskierten Betreffs und ausschließlich der Domain des Absenders einen Ordner und eine Dokumentart vor. Mehrere vollständige Mails lassen sich anschließend mit einem Klick wie vorgeschlagen ablegen."
   },
@@ -2776,6 +2784,10 @@
     "de": "Ein archiviertes Dokument taucht nicht mehr als Quelle in Antworten auf, gleich wer es verfasst hat. Die Datei und ihre Fassungen bleiben erhalten; Archivieren ist kein Löschen."
   },
   {
+    "en": "An assistant can tell you in one step what a project is about and who is on it, with their roles.",
+    "de": "Ein Assistent kann Ihnen in einem Schritt sagen, worum es bei einem Projekt geht und wer mit welcher Rolle daran beteiligt ist."
+  },
+  {
     "en": "An assistant connected to ARCHOS, such as Claude, can now read the look the office's files take: its colours, type sizes, page margins and fonts, and the ready-made Word, Excel and PowerPoint styles. A report it makes outside ARCHOS then reads like one the office made inside it.",
     "de": "Ein mit ARCHOS verbundener Assistent wie Claude kann jetzt das Erscheinungsbild der Bürodokumente erfassen: Farben, Schriftgrößen, Seitenränder und Schriftarten sowie die vorbereiteten Word-, Excel- und PowerPoint-Formatvorlagen. Ein Bericht, den er außerhalb von ARCHOS erstellt, sieht dadurch so aus wie ein Bericht, den das Büro in ARCHOS erstellt."
   },
@@ -3002,6 +3014,10 @@
   {
     "en": "Answering an Anmerkung from the Postfach now works like the thread: Enter sends, „@“ mentions a colleague, and @Piloti asks Piloti where your office lets Piloti answer in threads.",
     "de": "Das Beantworten einer Anmerkung aus dem Postfach funktioniert jetzt wie im Thread: Enter sendet, „@“ erwähnt Kolleginnen und Kollegen, und @Piloti fragt Piloti dort, wo Ihr Büro Piloti in Threads antworten lässt."
+  },
+  {
+    "en": "Answers about a project, a document or its people show only what matters, and issues, inbox items and search results come with a link that opens them.",
+    "de": "Antworten zu einem Projekt, einem Dokument oder den beteiligten Personen zeigen nur das Wesentliche. Zu Problemen, Inbox-Einträgen und Suchergebnissen gibt es einen Link, der sie öffnet."
   },
   {
     "en": "Answers are easier to scan: sources, export actions and the rating thumbs stay in view, while confidence, notes and details sit behind a single expandable line. Tabs, view switchers and navigation now slide to the active choice instead of snapping, and sections unfold smoothly instead of jumping open.",
@@ -3746,6 +3762,10 @@
   {
     "en": "Connected agents now name a shelf the same way in every request: a project, the office shelf or their own shelf. A request with a missing or wrong shelf now says which three choices exist and where to look up the projects.",
     "de": "Verbundene Agents geben in jeder Anfrage einheitlich eine Ablage an: eine Projektablage, die Büroablage oder ihre eigene Ablage. Bei einer Anfrage ohne oder mit falscher Ablage wird jetzt angezeigt, welche drei Optionen es gibt und wo Sie die Projekte nachschlagen können."
+  },
+  {
+    "en": "Connected assistants such as Claude find the right function in ARCHOS far more often from plain words, in English and in German. Asking who works on a project now leads straight to its people.",
+    "de": "Vernetzte Assistenten wie Claude finden anhand einfacher Formulierungen auf Englisch und Deutsch viel häufiger die richtige Funktion in ARCHOS. Die Frage, wer aktuell an einem Projekt arbeitet, führt jetzt direkt zu den Projektbeteiligten."
   },
   {
     "en": "Consecutive passages of the Erläuterungen now come in the order of the document without losing words between them, a sentence that leads into a table brings the table, and letters from inside a figure no longer show as text.",
@@ -7664,6 +7684,10 @@
     "de": "Der Chat informiert Sie jetzt, bevor Ihr Nutzungskontingent aufgebraucht ist: bei 80 und 95 Prozent, wenn es bei aktuellem Verbrauchstempo vor Monatsende erschöpft wäre, und nach dem Verbrauch – mit Angabe, wann es erneuert wird und wer es erhöhen kann."
   },
   {
+    "en": "The chat shows a step as failed only when its result is missing from the answer. A step that ARCHOS corrected itself no longer looks like an error.",
+    "de": "Der Chat kennzeichnet einen Schritt nur dann als fehlgeschlagen, wenn sein Ergebnis in der Antwort fehlt. Ein von ARCHOS selbst korrigierter Schritt wirkt nicht mehr wie ein Fehler."
+  },
+  {
     "en": "The chat stays open during and after a deep research, so you can keep asking beside the run, and Bericht fortschreiben runs in the same chat.",
     "de": "Der Chat bleibt während und nach einer Tiefenrecherche offen: Sie fragen neben dem Durchlauf weiter, und „Bericht fortschreiben“ läuft im selben Chat."
   },
@@ -8198,6 +8222,10 @@
   {
     "en": "The model area is now reachable from the office archive, with structure, quantities and revisions. The Prüfbuch still needs a project, because it checks against building class and main use.",
     "de": "Der Modellbereich ist jetzt auch aus dem Büroarchiv erreichbar, mit Struktur, Mengen und Revisionen. Das Prüfbuch braucht weiterhin ein Projekt, weil es gegen Gebäudeklasse und Hauptnutzung prüft."
+  },
+  {
+    "en": "The model check no longer gives a high score to a model with an open error. Below 70 points at least one error is open, and the list of revisions shows how many.",
+    "de": "Der Modellcheck vergibt für ein Modell mit einem offenen Fehler keine hohe Punktzahl mehr. Unter 70 Punkten ist mindestens ein Fehler offen, und die Revisionsliste zeigt, wie viele."
   },
   {
     "en": "The model check now gives a pass or a fail only where the edition its threshold comes from applies at your project's site. Elsewhere it shows the value it read as a note, says which edition applies there instead, and puts nothing on the list of properties to add in your CAD model or up for confirmation in the Prüfbuch.",
@@ -9482,6 +9510,10 @@
   {
     "en": "When many offices upload at once, each office's documents take turns, so a single file is never stuck behind another office's large folder.",
     "de": "Wenn viele Büros gleichzeitig Uploads durchführen, werden die Dokumente der einzelnen Büros der Reihe nach verarbeitet, sodass eine einzelne Datei nie hinter einem großen Ordner eines anderen Büros warten muss."
+  },
+  {
+    "en": "When no passage answers your question, the search lists the places it found instead of long texts that do not fit.",
+    "de": "Wenn keine Textstelle Ihre Frage beantwortet, listet die Suche stattdessen die Fundstellen auf, statt lange, unpassende Texte anzuzeigen."
   },
   {
     "en": "When no provision answers a building-law question, ARCHOS now suggests naming the law in force or its full title instead of searching court decisions.",
