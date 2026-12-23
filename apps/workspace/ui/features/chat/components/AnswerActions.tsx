@@ -38,7 +38,7 @@ import { answerShareUrl, canShareNatively, shareAnswer } from '../lib/share-answ
 import { CitationFormatItems, CopiedAnnouncement, useCopyCitations } from './CopyCitation'
 import { answerDocumentOf } from '@/shared/cards/answer-places'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { useAnswerAsAnnotation } from '../hooks/use-answer-as-annotation'
+import { useAnswerAsAnnotation, useWordsAnswered } from '../hooks/use-answer-as-annotation'
 
 export interface AnswerActionsProps {
   content: string
@@ -166,7 +166,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
     }
   }, [withSources, body, documents, sourceLabels, content, strip, cardLabel, t, conversationId, raiseCopied])
   const answerDocumentId = useMemo(() => answerDocumentOf(cards), [cards])
-  const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId })
+  const asAnnotation = useAnswerAsAnnotation({ conversationId, messageId, documentId: answerDocumentId, projectId, words: useWordsAnswered(messageId) })
   const asAnnotationLabel =
     asAnnotation.setAs === null ? t('answerActions.asAnnotation') : t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs })
   const showPlainCopy = !withSources

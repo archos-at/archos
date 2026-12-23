@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
 import { noteAnswerSet, useHeldAnswerDraft } from '@/features/documents/answer-draft'
 import { useChatStore } from '@/features/chat/store'
+import { useAskedArea } from '@/features/chat/asked-area'
 import { AnswerActions } from './AnswerActions'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }))
@@ -53,6 +54,7 @@ describe('„As annotation" on an answer about a plan', () => {
     peek.open.mockResolvedValue(true)
     useHeldAnswerDraft.setState({ held: null, bringing: null, setOnPlan: {} })
     useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [] } as never })
+    useAskedArea.setState({ words: {} })
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -100,7 +102,7 @@ describe('„As annotation" on an answer about a plan', () => {
 
     await user.click(await screen.findByRole('button', { name: 'As annotation' }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The plan could not be opened.'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The document could not be opened.'))
     expect(useHeldAnswerDraft.getState().held).toBeNull()
   })
 
@@ -213,6 +215,19 @@ describe('„As annotation" on an answer about a plan', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said))
     expect(useHeldAnswerDraft.getState().held).toBeNull()
+  })
+
+  test('opens an answer about marked words on those words, with no spot to pick', async () => {
+    const words = { documentId: DOC, text: 'Die Raumhöhe beträgt 2,50 m' }
+    useAskedArea.setState({ words: { 'q-1': words } })
+    useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [{ id: 'q-1', role: 'user' }, { id: 'msg-1', role: 'assistant' }] } as never })
+    serve(200, { draft: draft({ place: null }) })
+    render(actions([]))
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'As annotation' }))
+
+    await waitFor(() => expect(useHeldAnswerDraft.getState().held).toMatchObject({ documentId: DOC, place: { passage: { exact: words.text } } }))
+    expect(toast).not.toHaveBeenCalled()
   })
 
   test('is not offered, nor asked about, for an answer that names no place on a document', () => {

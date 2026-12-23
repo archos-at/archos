@@ -97,6 +97,7 @@ def _write(document: DocumentSearchable) -> bool:
     from agent.knowledge.document_classification import MAX_TAGS
     from agent.knowledge.factory import adopt_document_id
     from agent.knowledge.factory import register_summary
+    from agent.knowledge.factory import set_document_added_at
     from agent.knowledge.factory import set_document_folder_path
     from agent.knowledge.factory import set_document_page_count
     from agent.knowledge.factory import set_document_provenance
@@ -117,6 +118,8 @@ def _write(document: DocumentSearchable) -> bool:
     tags = [understood.tag, *understood.disciplines][:MAX_TAGS] if understood is not None else None
     register_summary(scope, name, summary, tags=tags, topics=understood.topics if understood else None, **key)
     _write_person_facts(document)
+    if document.reading.facts.added is not None:
+        set_document_added_at(scope, name, document.reading.facts.added, **key)
     pages = document.pages or (learned.coverage.pages if learned is not None else None)
     if not set_document_page_count(scope, name, pages or None, **key):
         raise NotWritten(f"the row of document {document.id} in {scope} was not written")

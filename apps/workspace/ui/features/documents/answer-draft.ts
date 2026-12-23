@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import type { AnswerDraftSource } from '@/lib/annotations/answer-annotation-client'
 import type { AnswerAnnotationDraftView, AnswerPlace } from '@/lib/annotations/answer-annotation-wire'
+import { placeOnPassage, type Passage } from '@/lib/annotations/passage-wire'
 import { openDocumentPeek } from './lib/open-filed-document'
 import { isDocumentShown } from './lib/open-subject-file'
 
 export interface HeldAnswerDraft {
   documentId: string
   body: string
-  place: AnswerPlace | null
+  place: (AnswerPlace & { passage?: Passage }) | null
   answer: AnswerDraftSource
   key: number
 }
@@ -55,7 +56,7 @@ export function forgetAnswerSet(messageId: string, documentId: string): void {
 
 let issued = 0
 
-type Opening = { conversationId: string; messageId: string; projectId: string | null; stillWanted?: () => boolean }
+type Opening = { conversationId: string; messageId: string; projectId: string | null; askedAbout?: Passage | null; stillWanted?: () => boolean }
 
 const givenUp = (opening: Opening): boolean => opening.stillWanted !== undefined && !opening.stillWanted()
 
@@ -72,7 +73,8 @@ export async function draftAnswerAsAnnotation(
 ): Promise<boolean> {
   if (givenUp(opening)) return true
   issued += 1
-  const held = { documentId, body, place, answer: { conversationId: opening.conversationId, messageId: opening.messageId, versionId }, key: issued }
+  const spot = opening.askedAbout ? placeOnPassage(opening.askedAbout) : place
+  const held = { documentId, body, place: spot, answer: { conversationId: opening.conversationId, messageId: opening.messageId, versionId }, key: issued }
   useHeldAnswerDraft.setState({ held })
   const { opened, keep } = await openFor(documentId, opening, open)
   if (!keep && useHeldAnswerDraft.getState().held?.key === held.key) dropHeldAnswerDraft()

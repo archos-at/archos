@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FolderNavigation } from '@/features/documents/components/file-browser-pane'
 import type { FileItem, FolderItem } from '@/features/documents/components/project-file-workspace'
+import type { PageOpening } from '@/lib/pages/opening-wire'
 import { documentSearchAnswer, fileSearchHit } from '@/test-utils/search-answers'
 
 export function makeFile(id: string, filename: string, summary: string, extra: Record<string, unknown> = {}): FileItem {
@@ -61,6 +62,7 @@ export const FILES: FileItem[] = [
   }),
   makeFile('p8', 'Projektplan_Sanierung.md', 'Ablauf der Sanierung in Phasen, mit offenen Punkten je Gewerk.', {
     contentType: 'text/markdown',
+    authoredBy: 'user',
     fileSize: 31_000,
     pageCount: null,
     contentTypes: ['text'],
@@ -71,6 +73,14 @@ export const FILES: FileItem[] = [
     pageCount: null,
     contentTypes: ['table'],
   }),
+]
+
+const PLAN_OPENING: PageOpening = [
+  { kind: 'callout', tone: 'warning', blocks: [{ kind: 'text', runs: [{ text: 'Der ' }, { text: 'Fluchtweg im Hof', look: 'strong' }, { text: ' ist noch nicht freigegeben.' }] }] },
+  { kind: 'heading', level: 2, runs: [{ text: 'Phase 1' }] },
+  { kind: 'item', mark: 'done', depth: 0, runs: [{ text: 'Bestand aufnehmen' }] },
+  { kind: 'item', mark: 'open', depth: 0, runs: [{ text: 'Dach abdichten' }] },
+  { kind: 'table', rows: [['Gewerk', 'Beginn'], ['Zimmerer', 'März']] },
 ]
 
 export const PAGE_THUMBNAIL =
@@ -163,6 +173,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (model === 'drawing') return Response.json({ url: null, pending: true })
       if (model) return Response.json({ url: model === 'empty' ? null : `/dev/file-browser/model-picture/${model}` })
       if (/\/api\/documents\/r-v3\/thumbnail$/.test(url)) return Response.json({ url: LETTER_THUMBNAIL })
+      if (/\/api\/documents\/p8\/thumbnail$/.test(url)) return Response.json({ url: null, opening: PLAN_OPENING })
       if (/\/api\/documents\/p7\/thumbnail$/.test(url)) return new Response(null, { status: 500 })
       if (/\/api\/documents\/.+\/thumbnail$/.test(url)) return new Response(null, { status: 404 })
       if (/\/api\/search\?/.test(url)) {

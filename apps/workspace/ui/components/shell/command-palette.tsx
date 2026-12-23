@@ -2,11 +2,12 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, FolderKanban, LogOut, Moon, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { DialogClose } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useLayoutStore } from '@/features/layout/store'
 import {
@@ -35,12 +36,14 @@ import {
 } from '@/features/search'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { useNewPageOffer } from '@/hooks/use-new-page-offer'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
 import { ShortcutKeys } from './shortcut-keys'
@@ -92,7 +95,7 @@ export interface CommandPaletteProps {
 
 const GENERAL_KEYS = ['p', 'o']
 const NEXT_PLACES = ['c', 'f', 'j', 'i', 'a']
-const OFFERED_UNASKED = ['new-project', 'all-projects']
+const OFFERED_UNASKED = ['new-page', 'new-project', 'all-projects']
 const DESTINATION_MIN_CHARS = 2
 
 function beginsAWord(label: string, words: string): boolean {
@@ -109,7 +112,10 @@ interface PaletteEntry {
   icon: React.ComponentType<{ className?: string }>
   run: () => void
   jump?: string
-  opensNothing?: boolean
+  changesSomething?: boolean
+  staysOpen?: boolean
+  busyLabel?: string
+  attr?: string
 }
 
 const entryValue = (entry: PaletteEntry): string => `entry-${entry.key}`
@@ -123,6 +129,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   const t = useTranslations(shortcutsCopy, 'palette')
   const tSearch = useTranslations(searchCopy)
   const tCommon = useTranslations(commonCopy)
+  const tPages = useTranslations(pagesCopy)
 
   const [query, setQuery] = React.useState('')
   const [kind, setKind] = React.useState<PaletteKind>('all')
@@ -157,13 +164,37 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
     setTheme(isDark ? 'light' : 'dark')
   }, [theme, setTheme])
+  const newPage = useNewPageOffer()
+  const [leavesForPage, setLeavesForPage] = React.useState(false)
+  React.useEffect(() => {
+    if (open) setLeavesForPage(false)
+  }, [open])
+  const openNewPage = async (): Promise<void> => {
+    if (!(await newPage?.create())) return
+    setLeavesForPage(true)
+    onOpenChange(false)
+  }
   const general: PaletteEntry[] = [
+    ...(newPage
+      ? [
+          {
+            key: 'new-page',
+            label: tPages('create'),
+            icon: NotebookText,
+            run: () => void openNewPage(),
+            changesSomething: true,
+            staysOpen: true,
+            busyLabel: newPage.creating ? tPages('creating') : undefined,
+            attr: 'palette-new-page',
+          },
+        ]
+      : []),
     { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
-    { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, opensNothing: true },
-    ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), opensNothing: true }] : []),
+    { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },
+    ...(authRequired ? [{ key: 'sign-out', label: tCommon('actions.signOut'), icon: LogOut, run: () => void signOut(), changesSomething: true }] : []),
   ]
 
   const pathname = usePathname()
@@ -175,14 +206,14 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   })
   const asksForNothing = words === ''
   const byName = [...reachable, ...general].filter((entry) =>
-    entry.opensNothing ? entry.label.toLowerCase() === words.toLowerCase() : namesWholeWords(entry.label, words)
+    entry.changesSomething ? entry.label.toLowerCase() === words.toLowerCase() : namesWholeWords(entry.label, words)
   )
   const matches = (entry: PaletteEntry): boolean => beginsAWord(entry.label, words) && !byName.includes(entry)
   const places = asksForNothing
     ? NEXT_PLACES.flatMap((key) => reachable.filter((place) => place.jump === key && place.href !== pathname))
     : reachable.filter((place) => words.length >= DESTINATION_MIN_CHARS && matches(place))
   const offered = general.filter(asksForNothing ? (item) => OFFERED_UNASKED.includes(item.key) : matches)
-  const fallback = [...places, ...offered].find((entry) => !entry.opensNothing)
+  const fallback = [...places, ...offered].find((entry) => !entry.changesSomething)
 
   const takeSuggestion = React.useCallback((text: string) => {
     setQuery(text)
@@ -312,9 +343,17 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     entries.length > 0 ? (
       <CommandGroup heading={heading} data-testid={testId}>
         {entries.map((entry) => (
-          <CommandItem key={entry.key} value={entryValue(entry)} onSelect={() => runCommand(entry.run)} className={PALETTE_ITEM_CLASS}>
-            <entry.icon className="text-muted-foreground" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+          <CommandItem
+            key={entry.key}
+            value={entryValue(entry)}
+            onSelect={() => (entry.staysOpen ? entry.run() : runCommand(entry.run))}
+            aria-busy={entry.busyLabel ? true : undefined}
+            data-attr={entry.attr}
+            data-testid={entry.attr}
+            className={PALETTE_ITEM_CLASS}
+          >
+            {entry.busyLabel ? <Spinner size="sm" aria-hidden /> : <entry.icon className="text-muted-foreground" aria-hidden />}
+            <span className="min-w-0 flex-1 truncate">{entry.busyLabel ?? entry.label}</span>
             {entry.jump ? <JumpShortcut jumpKey={entry.jump} /> : null}
           </CommandItem>
         ))}
@@ -324,7 +363,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
   return (
     <CommandDialog
       open={open}
-      instant={instant}
+      instant={instant || leavesForPage}
       onOpenChange={onOpenChange}
       title={t('title')}
       description={t('description')}

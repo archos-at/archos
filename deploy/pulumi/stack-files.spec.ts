@@ -189,6 +189,18 @@ describe("committed stack files", () => {
   });
 });
 
+describe("the CMS the blog is written in", () => {
+  it("is prod's, and every other stack's CMS says so to whoever opens it", () => {
+    const running = stacks().filter((stack) => str(stack.config, "cmsEnabled") === "true");
+    const written = running.filter((stack) => str(stack.config, "cmsWriteAt") === undefined);
+    expect(written.map((stack) => stack.file)).toEqual(["Pulumi.prod.yaml"]);
+    const address = `https://cms.${str(written[0].config, "baseDomain")}`;
+    for (const stack of running.filter((other) => other !== written[0])) {
+      expect(str(stack.config, "cmsWriteAt"), stack.file).toBe(address);
+    }
+  });
+});
+
 describe("the prod image pin the deploy verifies", () => {
   it("is one immutable sha tag, on the line the deploy step reads", () => {
     const text = readFileSync(join(DIR, "Pulumi.prod.yaml"), "utf8");

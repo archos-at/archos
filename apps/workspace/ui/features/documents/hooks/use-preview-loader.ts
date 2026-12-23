@@ -26,7 +26,7 @@ export function previewOpenedKind(
   return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
 }
 
-export function usePreviewLoader({ file, surface }: { file: FileItem; surface: FileSurface }) {
+export function usePreviewLoader({ file, surface, loadsItself = false }: { file: FileItem; surface: FileSurface; loadsItself?: boolean }) {
   const isTextual = surface.kind === 'text'
   const canPreview = surface.kind === 'pages' || surface.kind === 'picture'
   const isOfficeRendition = surface.kind === 'pages' && surface.converted
@@ -86,6 +86,13 @@ export function usePreviewLoader({ file, surface }: { file: FileItem; surface: F
     setPreviewMissing(false)
     setPreviewUrl(null)
     setPreviewImageUrl(null)
+
+    if (loadsItself) {
+      setPreviewText(null)
+      setIsLoading(false)
+      countOpened()
+      return
+    }
 
     if (isTextual) {
       setPreviewText(null)
@@ -171,7 +178,7 @@ export function usePreviewLoader({ file, surface }: { file: FileItem; surface: F
       .finally(() => {
         if (!signal.aborted) setIsLoading(false)
       })
-  }, [file.id, canPreview, isTextual, isOfficeRendition, fail, countFailures, countOpened])
+  }, [file.id, canPreview, isTextual, loadsItself, isOfficeRendition, fail, countFailures, countOpened])
 
   const handlePdfFailed = useCallback(() => {
     setPreviewUrl(null)

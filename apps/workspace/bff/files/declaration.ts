@@ -19,6 +19,8 @@ import { findOpenJobId } from '../jobs-queue/repository'
 import type { BimExtractPayload } from '../jobs-queue/types'
 import { filesScreeningFor } from '../upload-screening/service'
 import { fileOf } from '../documents/file-of'
+import { contentDigest } from '../documents/content-digest'
+import { EMPTY_PAGE_TEXT } from '../pages/page-text'
 import type {
   FilesDeclaredAs,
   FilesDocument,
@@ -44,6 +46,7 @@ const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'c
 const DECLARED_AT_ONCE = 200
 const FAILED_AS: Partial<Record<FilesRefused['error'], ReadingFailure>> = { no_such_file: 'bytes_missing', bad_request: 'refused' }
 const CONTROL_CHARACTER = /\p{Cc}/gu
+const EMPTY_PAGE_HASH = contentDigest(Buffer.from(EMPTY_PAGE_TEXT, 'utf8'))
 
 interface Planned {
   row: DeclarableDocument
@@ -64,6 +67,7 @@ function wantedOf(row: DeclarableDocument, textHeld: boolean, declaring: Declari
     row.inTheBin ||
     isBcfFilename(document.filename) ||
     !mayBeIndexed(row) ||
+    document.contentHash === EMPTY_PAGE_HASH ||
     textHeld ||
     (document.status === 'cancelled' && !declaring.readAgain)
   return kept ? 'kept' : 'searchable'
@@ -103,7 +107,11 @@ function filedMail(metadata: Record<string, unknown>): boolean {
 async function factsOf(organizationId: string, planned: Planned, projects: Map<string, Promise<FilesProject | null>>): Promise<FilesFacts> {
   const { document } = planned.row
   const person = personFactsOf(document)
-  const facts: FilesFacts = { filed_mail: filedMail(metadataOf(document)), superseded: person.supersededBy !== null }
+  const facts: FilesFacts = {
+    added: document.createdAt.toISOString(),
+    filed_mail: filedMail(metadataOf(document)),
+    superseded: person.supersededBy !== null,
+  }
   if (person.tags) facts.tags = person.tags
   if (person.topics) facts.topics = person.topics
   const typeTag = storedFilingChoice(document)?.documentType

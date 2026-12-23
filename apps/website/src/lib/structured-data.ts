@@ -103,7 +103,7 @@ export function blogPosting(
     published: Date;
     modified?: Date;
     locale: Locale;
-    section: string;
+    section?: string;
     image: string;
     author?: { name: string; jobTitle?: string; url?: string };
   },

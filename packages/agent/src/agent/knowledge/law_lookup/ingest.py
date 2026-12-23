@@ -20,11 +20,12 @@ _NAME_TITLE_CHARS = 60
 
 async def ingest_documents(
     documents: list[FetchedDocument], enabled: bool, law: LawSource, ttl: int, listings=()
-) -> str | None:
+) -> None:
     if not enabled:
-        return None
-    names = [await ingest_one(fetched, law, ttl) for fetched in documents if fetched.document.url not in listings]
-    return next((name for name in names if name), None)
+        return
+    for fetched in documents:
+        if fetched.document.url not in listings:
+            await ingest_one(fetched, law, ttl)
 
 
 async def ingest_one(fetched: FetchedDocument, law: LawSource, ttl: int) -> str | None:

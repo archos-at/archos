@@ -3,6 +3,7 @@ import type { Payload } from 'payload';
 import type { Role } from './access/roles';
 import { DEFAULT_ACCOUNT_KEY } from './jobs/draft-social-posts';
 import { MCP_OPTIONS } from './mcp';
+import { seedPosts } from './seed/posts';
 
 export const ROBOTS: ReadonlyArray<{ email: string; name: string; role: Role; keyVariable: string }> = [
   { email: 'website@robots.cms.invalid', name: 'Website', role: 'website', keyVariable: 'CMS_WEBSITE_API_KEY' },
@@ -93,4 +94,5 @@ export async function provision(payload: Payload, env: Env = process.env, log: (
   for (const robot of ROBOTS) await ensureRobot(payload, robot, env, log);
   await ensureGatewayKey(payload, env, log);
   await ensureAccounts(payload, log);
+  await seedPosts(payload, log);
 }

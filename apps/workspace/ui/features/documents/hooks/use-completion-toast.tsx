@@ -4,10 +4,10 @@ import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { Archive, Boxes, FileText } from 'lucide-react'
 import { sourceBase } from '@/lib/ui/source-tint'
-import { documentDisplayName } from '@/lib/documents/display-name'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { inferDocumentKind } from '../document-kind'
+import { listedFileName } from '../components/mail-thread/mail-thread-file'
+import { inferDocumentKind, isPageFile } from '../document-kind'
 import type { FileItem } from '../file-types'
 import type { FileShelf } from '../lib/file-shelf'
 import { useIngestionCompleteToast } from './use-ingestion-complete-toast'
@@ -22,6 +22,7 @@ export function useCompletionToast(files: FileItem[], shelf: FileShelf): void {
     files,
     useCallback(
       (file: FileItem) => {
+        if (isPageFile(file)) return
         const isModel =
           inferDocumentKind({ filename: file.filename, contentType: file.contentType, tags: file.tags }) ===
           'model'
@@ -37,8 +38,8 @@ export function useCompletionToast(files: FileItem[], shelf: FileShelf): void {
           count > 1
             ? t('toast.manyReady', { count })
             : isModel
-              ? t('toast.modelReady', { name: documentDisplayName(file) })
-              : messages.ingestionComplete(documentDisplayName(file))
+              ? t('toast.modelReady', { name: listedFileName(file) })
+              : messages.ingestionComplete(listedFileName(file))
         toast.success(message, {
           id,
           icon: <Icon className="size-4" style={{ color: sourceBase(source === 'personal' ? 'project' : source) }} aria-hidden />,

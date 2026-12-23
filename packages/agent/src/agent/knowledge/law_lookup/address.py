@@ -173,10 +173,10 @@ def _collected(entries: list[str], grammar: Grammar, law: LawSource) -> tuple[li
             continue
         reading = _parse_provision(entry, grammar)
         if reading is None:
-            expected = "/".join(unit.forms[0] for unit in law.lookup.locus.units)
+            forms = " or ".join(f"'{unit.forms[0]} 1'" for unit in law.lookup.locus.units)
             raise AddressRefusal(
-                f"provision {entry!r} is not a provision of {law.wording.source}; name it as a citation starting "
-                f"with its sign ({expected}) and number, e.g. '{expected} 1'."
+                f"provision {entry!r} is not a provision with a sign and a number, such as {forms}. "
+                "An annex is not read here."
             )
         found, trailing = reading
         trailing_law = trailing_law or trailing

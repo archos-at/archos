@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import {
   autoPreference,
   setViewerActionsAuto,
@@ -30,7 +31,8 @@ type T = ReturnType<typeof useTranslations>
 
 export const describeViewerAction = (t: T, entry: ViewerActionEntry): string => {
   const { tool_call_name: name, args } = entry.call
-  const place = args.page ? t('viewerActions.place', { name: args.document_name, page: args.page }) : args.document_name
+  const page = pageForReader(args.document_name, args.page)
+  const place = page ? t('viewerActions.place', { name: args.document_name, page }) : args.document_name
   return t(`viewerActions.what.${name}`, {
     place,
     name: args.document_name,

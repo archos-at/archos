@@ -1,4 +1,5 @@
 import 'server-only'
+import { documentTitle } from '@/lib/documents/display-name'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { newestRevisions } from '@/lib/documents/shown-revision-links'
@@ -224,7 +225,7 @@ function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undef
   return {
     kind: 'document',
     id: row.id,
-    name: row.displayName ?? row.filename,
+    name: documentTitle(row),
     filename: row.filename,
     shelf: searchShelfOf(row.scope),
     projectId: row.projectId,

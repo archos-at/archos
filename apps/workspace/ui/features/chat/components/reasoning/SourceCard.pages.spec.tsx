@@ -46,6 +46,18 @@ describe('SourceCard — pages', () => {
   })
 })
 
+describe('SourceCard — a text file', () => {
+  test('names the sections it was read at and no page', () => {
+    const page = { ...document([{ key: 'p:4', page: 4, isCited: false }]), title: 'Baubesprechung', fileName: 'Baubesprechung.md' }
+    const loci = [{ detail: 'p. 4', repeat: false }, { detail: 'Pkt. 3.1 p. 5', repeat: false }]
+    const { container } = render(<SourceCard document={page} loci={loci} />)
+    expect(container.textContent).toMatch(/Sec\.\s3\.1/)
+    expect(container.textContent).not.toMatch(/p\.\s*[45]/)
+    render(<BareSourceCard name="Notiz.txt" loci={[{ detail: 'p. 4', repeat: false }]} />)
+    expect(screen.queryByText(/p\.\s*4/)).toBeNull()
+  })
+})
+
 describe('SourceCard — markers', () => {
   test('a document cited seven times keeps one line of markers beside its places, out of the eyebrow: the first three and the rest as a count', () => {
     const { container } = renderCard(

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 
+from .chunk_noise import is_drawing
+
 SITE_ROLES = frozenset({"binding", "interpretation"})
 CLAUSE_FIELD = "clause_id"
 RELEVANCE_FIELD = "relevance"
@@ -33,26 +35,17 @@ def editions_of_open_scope() -> frozenset[str]:
     return frozenset(use.edition_id for use in uses if {use.edition_id, use.related_edition_id} & unsettled)
 
 
-def _site_uses() -> list:
-    of_open_scope = editions_of_open_scope()
-    return [use for use in _uses_with_a_site_role() if use.edition_id not in of_open_scope]
-
-
-def site_editions() -> list[str]:
-    return sorted({use.edition_id for use in _site_uses()})
-
-
 def searched_editions() -> list[str]:
-    return sorted({*site_editions(), *editions_of_open_scope()})
+    return sorted({use.edition_id for use in _uses_with_a_site_role()})
+
+
+def _commentary_uses() -> list:
+    return [use for use in _uses_with_a_site_role() if use.role == "interpretation"]
 
 
 def explained_editions() -> dict[str, str]:
-    settled = frozenset(site_editions())
-    return {
-        use.edition_id: use.related_edition_id
-        for use in _site_uses()
-        if use.role == "interpretation" and use.related_edition_id in settled
-    }
+    searched = frozenset(searched_editions())
+    return {use.edition_id: use.related_edition_id for use in _commentary_uses() if use.related_edition_id in searched}
 
 
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
@@ -88,8 +81,13 @@ def binding_editions_first(chunks: list) -> list:
     if not editions:
         return list(chunks)
     first = [chunk for chunk in chunks if edition_of(chunk) in editions]
-    ordered = _cited_rule_before_the_leader(_rule_before_commentary(_general_rule_leads(first)))
-    return ordered + [chunk for chunk in chunks if edition_of(chunk) not in editions]
+    return _passages_ordered(first) + [chunk for chunk in chunks if edition_of(chunk) not in editions]
+
+
+def _passages_ordered(chunks: list) -> list:
+    passages = [chunk for chunk in chunks if not is_drawing(chunk)]
+    ordered = iter(_cited_rule_before_the_leader(_rule_before_commentary(_general_rule_leads(passages))))
+    return [chunk if is_drawing(chunk) else next(ordered) for chunk in chunks]
 
 
 def _general_rule_leads(chunks: list) -> list:
@@ -115,25 +113,20 @@ def _cites(chunk, other) -> bool:
 def _cited_rule_before_the_leader(chunks: list) -> list:
     if not chunks:
         return chunks
-    leader = chunks[0]
+    leader, commentary = chunks[0], {use.edition_id for use in _commentary_uses()}
     cited = [
         chunk
         for chunk in chunks[1:]
-        if _within(CITED_RULE_REACH, chunk, leader) and _cites(leader, chunk) and not _cites(chunk, leader)
+        if edition_of(chunk) not in commentary
+        and _within(CITED_RULE_REACH, chunk, leader)
+        and _cites(leader, chunk)
+        and not _cites(chunk, leader)
     ]
     return cited + [chunk for chunk in chunks if not any(chunk is rule for rule in cited)]
 
 
-def _explained_editions_of_the_site() -> dict[str, str]:
-    return {
-        use.edition_id: use.related_edition_id
-        for use in _uses_with_a_site_role()
-        if use.role == "interpretation" and use.related_edition_id
-    }
-
-
 def _rule_before_commentary(chunks: list) -> list:
-    explained = _explained_editions_of_the_site()
+    explained = explained_editions()
     rules: dict[tuple[str, str], object] = {}
     for chunk in chunks:
         if edition_of(chunk) not in explained and clause_of(chunk):

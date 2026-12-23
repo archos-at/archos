@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 
+from agent.common.estate_paths import estate_path
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import newest_first
 from agent.knowledge.title_block import title_block_label
@@ -158,6 +159,7 @@ def named_rows(rows: Sequence[FileRow], wanted: str) -> list[FileRow]:
         wanted,
         names=lambda row: (row.file_name, row.display_title or ""),
         folder=lambda row: row.folder,
+        shown_path=lambda row: estate_path(row.shelf, row.folder, row.file_name),
         document_id=lambda row: row.document_id,
     )
     if named:

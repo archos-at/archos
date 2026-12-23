@@ -1,5 +1,5 @@
 {
-  "$comment": "Which buildings OIB-RL 2.1, 2.2 and 2.3 are written for (ADR-0178): each edition's scope as `appliesWhen`, read from its title and the defined term its Punkt 1 refers to in the OIB-Richtlinien – Begriffsbestimmungen of the same issue, each quote checked against the published PDF. A change request of its own for AT after at.json, which holds these editions without a scope: proposing them here gives each a new revision. A use the scope does not settle (agriculture, technical) is left to a person. Mixed use is per use (OIB-RL 2, Punkt 0), so a garage part brings 2.2. The 2.3 editions carry the word people use for their buildings, Hochhaus, as `scopeTerms`, quoted where the OIB uses it for buildings with an escape level above 22 m.",
+  "$comment": "Which buildings OIB-RL 2.1, 2.2 and 2.3 are written for (ADR-0178): each edition's scope as `appliesWhen`, read from its title and the defined term its Punkt 1 refers to in the OIB-Richtlinien – Begriffsbestimmungen of the same issue, each quote checked against the published PDF. A change request of its own for AT after at.json, which holds these editions without a scope: proposing them here gives each a new revision. A use the scope does not settle (agriculture, technical) is left to a person. Mixed use is per use (OIB-RL 2, Punkt 0), so a garage part brings 2.2; a project that lists none may still have one, so 2.2 then stays open. The 2.3 editions carry the word people use for their buildings, Hochhaus, as `scopeTerms`, quoted where the OIB uses it for buildings with an escape level above 22 m.",
   "countryId": "AT",
   "title": "Austria: which buildings OIB-RL 2.1, 2.2 and 2.3 apply to",
   "records": [
@@ -332,24 +332,6 @@
               "citation": "OIB-Richtlinie 2.2, Ausgabe April 2019: Titel „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“; OIB-Richtlinien – Begriffsbestimmungen, Ausgabe April 2019: Garage",
               "wording": "paraphrase"
             }
-          },
-          {
-            "id": "no-garage",
-            "when": {
-              "!": {
-                "in": [
-                  "garage",
-                  {
-                    "var": "uses"
-                  }
-                ]
-              }
-            },
-            "then": false,
-            "provision": {
-              "citation": "OIB-Richtlinie 2.2, Ausgabe April 2019: Titel „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“; OIB-Richtlinien – Begriffsbestimmungen, Ausgabe April 2019: Garage",
-              "wording": "paraphrase"
-            }
           }
         ],
         "otherwise": {
@@ -365,16 +347,6 @@
             },
             "expect": {
               "then": true
-            }
-          },
-          {
-            "facts": {
-              "uses": [
-                "office"
-              ]
-            },
-            "expect": {
-              "then": false
             }
           },
           {
@@ -447,24 +419,6 @@
               "citation": "OIB-Richtlinie 2.2, Ausgabe Mai 2023: Titel „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“; OIB-Richtlinien – Begriffsbestimmungen, Ausgabe Mai 2023: Garage",
               "wording": "paraphrase"
             }
-          },
-          {
-            "id": "no-garage",
-            "when": {
-              "!": {
-                "in": [
-                  "garage",
-                  {
-                    "var": "uses"
-                  }
-                ]
-              }
-            },
-            "then": false,
-            "provision": {
-              "citation": "OIB-Richtlinie 2.2, Ausgabe Mai 2023: Titel „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“; OIB-Richtlinien – Begriffsbestimmungen, Ausgabe Mai 2023: Garage",
-              "wording": "paraphrase"
-            }
           }
         ],
         "otherwise": {
@@ -480,16 +434,6 @@
             },
             "expect": {
               "then": true
-            }
-          },
-          {
-            "facts": {
-              "uses": [
-                "office"
-              ]
-            },
-            "expect": {
-              "then": false
             }
           },
           {

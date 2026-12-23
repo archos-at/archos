@@ -11,6 +11,7 @@
 #   local-stack.sh psql [args]      psql on the app database, as the superuser
 #   local-stack.sh ui-env <cmd>     run a command in the UI's directory with the UI's settings
 #   local-stack.sh copy-ui <dir>    a copy of the UI to run a second stack from (see LOCAL_STACK_UI_DIR)
+#   local-stack.sh sweep <name>     run one scheduled sweep now, as the worker would (no worker runs here)
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
 #   local-stack.sh smoke-ask        the chat path: anna asks in a project as the office MCP does, and it must answer
 #   local-stack.sh explore <path>   Bombadil explores from <path> as anna and checks bombadil/spec.ts (explore.sh)
@@ -18,8 +19,9 @@
 #   local-stack.sh previews         only `next dev`, for the /dev/* previews and screenshots (no database, no backend)
 #
 # Postgres 16 (server binaries), Redis, the UI (`next dev` behind server.js) and
-# the backend in its two roles (`api`, `chat`), plus fake-workos.mjs, a test
-# double of the WorkOS API. Settings and ports: defaults.sh.
+# the backend in its two roles (`api`, `chat`), plus fake-workos.mjs and
+# fake-files.mjs, test doubles of the WorkOS API and of the file service
+# (apps/files; FILES_URL names a real one). Settings and ports: defaults.sh.
 set -euo pipefail
 
 # shellcheck source-path=SCRIPTDIR source=defaults.sh
@@ -34,6 +36,7 @@ WORKOS_URL="http://127.0.0.1:$LOCAL_STACK_WORKOS_PORT"
 DB_URL_RUNTIME="postgres://app_rw:$LOCAL_STACK_DB_PASSWORD@127.0.0.1:$LOCAL_STACK_PG_PORT/app"
 DB_URL_OWNER="postgres://agent@127.0.0.1:$LOCAL_STACK_PG_PORT/app"
 REDIS_URL_LOCAL="redis://127.0.0.1:$LOCAL_STACK_REDIS_PORT/0"
+FILES_ENV=(FILES_URL="${FILES_URL:-http://localhost:$LOCAL_STACK_FILES_PORT}" FILES_TOKEN="$LOCAL_STACK_FILES_TOKEN")
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'local-stack: %s\n' "$*" >&2; exit 1; }
@@ -191,6 +194,14 @@ llm_up() {
   wait_http llm "http://127.0.0.1:$LOCAL_STACK_LLM_PORT/health" 30
 }
 
+files_up() {
+  [ -z "${FILES_URL:-}" ] || return 0
+  claim_port files "$LOCAL_STACK_FILES_PORT"
+  start files "$STACK_SCRIPTS" env LOCAL_STACK_DIR="$LOCAL_STACK_DIR" LOCAL_STACK_FILES_PORT="$LOCAL_STACK_FILES_PORT" \
+    "${FILES_ENV[@]}" node fake-files.mjs
+  wait_http files "http://127.0.0.1:$LOCAL_STACK_FILES_PORT/livez" 30
+}
+
 # The provider the backend's model clients call: OpenRouter, or fake-llm.mjs.
 backend_llm_env() {
   if [ "$LOCAL_STACK_LLM" = fake ]; then
@@ -222,7 +233,7 @@ backend_up() {
   start "$role" "$REPO_ROOT" env PROCESS_ROLE="$role" APP_ENV=development LOG_LEVEL=INFO PYTHONWARNINGS=ignore \
     DEV_ENV=cli PYTHONPATH="$REPO_ROOT/packages/agent/src" "${auth_env[@]}" \
     FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
-    REDIS_URL="$REDIS_URL_LOCAL" "${llm_env[@]}" \
+    REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" \
     CHECKPOINT_DB="$data/checkpoints.db" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
     SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" "${more_env[@]}" \
@@ -243,7 +254,7 @@ next_lock_free() {
 UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
   APP_DATABASE_URL="$DB_URL_RUNTIME" REDIS_URL="$REDIS_URL_LOCAL"
   BACKEND_URL="http://127.0.0.1:$LOCAL_STACK_API_PORT" BACKEND_CHAT_URL="http://127.0.0.1:$LOCAL_STACK_CHAT_PORT"
-  INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN"
+  INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" "${FILES_ENV[@]}"
   WORKOS_CLIENT_ID="$LOCAL_STACK_CLIENT_ID" WORKOS_API_KEY=sk_test_local_stack
   WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD"
   NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback"
@@ -386,6 +397,7 @@ cmd_up() {
   claim_port redis "$LOCAL_STACK_REDIS_PORT"
   claim_port workos "$LOCAL_STACK_WORKOS_PORT"
   [ "$LOCAL_STACK_LLM" != fake ] || claim_port llm "$LOCAL_STACK_LLM_PORT"
+  [ -n "${FILES_URL:-}" ] || claim_port files "$LOCAL_STACK_FILES_PORT"
   claim_port api "$LOCAL_STACK_API_PORT"
   claim_port chat "$LOCAL_STACK_CHAT_PORT"
   claim_port next "$LOCAL_STACK_NEXT_PORT"
@@ -398,6 +410,7 @@ cmd_up() {
   workos_up
   wait_http workos "$WORKOS_URL/sso/jwks/$LOCAL_STACK_CLIENT_ID" 30
   llm_up
+  files_up
   # The UI writes the platform model defaults on its first boot, and only when
   # it can read the backend's config then: the backend comes first. Started
   # together on a fresh directory, both roles create the checkpoint tables in the
@@ -421,7 +434,7 @@ cmd_up() {
 
 cmd_down() {
   local name
-  for name in previews gateway next chat api llm workos redis; do stop "$name"; done
+  for name in previews gateway next chat api files llm workos redis; do stop "$name"; done
   rm -f "$RUN_DIR/ui-mode"
   if [ -x "$PGBIN/pg_ctl" ] && pg_running; then
     as_pg "'$PGBIN/pg_ctl' -D '$PG_DATA' -m fast -w stop" >/dev/null
@@ -434,10 +447,11 @@ cmd_status() {
   printf '%-9s %-6s %-8s %s\n' component port state pid
   if pg_running; then state=up; else state=down; fi
   printf '%-9s %-6s %-8s %s\n' postgres "$LOCAL_STACK_PG_PORT" "$state" "$(head -1 "$PG_DATA/postmaster.pid" 2>/dev/null || true)"
-  for name in redis workos llm api chat next gateway previews; do
+  for name in redis workos llm files api chat next gateway previews; do
     case $name in
       previews) port=$LOCAL_STACK_PREVIEW_PORT ;;
       redis) port=$LOCAL_STACK_REDIS_PORT ;; workos) port=$LOCAL_STACK_WORKOS_PORT ;; llm) port=$LOCAL_STACK_LLM_PORT ;;
+      files) port=$LOCAL_STACK_FILES_PORT ;;
       api) port=$LOCAL_STACK_API_PORT ;; chat) port=$LOCAL_STACK_CHAT_PORT ;;
       next) port=$LOCAL_STACK_NEXT_PORT ;; gateway) port=$LOCAL_STACK_UI_PORT ;;
     esac
@@ -489,6 +503,10 @@ cmd_copy_ui() {
   say "done. Never run an install in either copy while they share node_modules. Use: LOCAL_STACK_UI_DIR=$target"
 }
 
+cmd_sweep() {
+  cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" bun run "$STACK_SCRIPTS/run-sweep.mjs" "$@"
+}
+
 cmd_smoke() {
   env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE_ANNA="$(cmd_session anna)" \
     LOCAL_STACK_COOKIE_BERT="$(cmd_session bert)" node "$STACK_SCRIPTS/smoke-memory.cjs"
@@ -537,10 +555,11 @@ case "$command" in
   psql) exec "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app "$@" ;;
   ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
+  sweep) cmd_sweep "$@" ;;
   smoke) cmd_smoke ;;
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
   measure) cmd_measure "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

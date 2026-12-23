@@ -216,10 +216,10 @@ export const collaborationOperations = [
   {
     name: 'proposal-list',
     domain: 'collaboration',
-    summary: 'List open proposed changes on a shelf',
+    summary: 'List the open proposed changes, everywhere or of one project or shelf',
     description:
-      PRODUCT_NAME + '’s open proposals (file operations, notes, profile changes) with the documents they name, newest first. Give ' +
-      '`projectId` (from project-list) or `shelf`, and optionally `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.',
+      PRODUCT_NAME + '’s open proposals (file operations, notes, profile changes) with the documents they name, newest first: everywhere the ' +
+      'person can open, or of one `projectId` (from project-list) or `shelf`, optionally of one `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.',
     method: 'GET',
     path: '/api/proposals',
     query: proposalListQueryShape,

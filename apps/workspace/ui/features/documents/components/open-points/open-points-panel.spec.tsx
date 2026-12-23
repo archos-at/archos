@@ -152,6 +152,15 @@ describe('OpenPointsPanel', () => {
     replaceState.mockRestore()
   })
 
+  it('says which words of a text a mark is about, where a mark on a sheet says its page', () => {
+    const onWords = mark({ number: 5, page: 1, passage: { exact: 'Die Tür ist 80 cm breit', prefix: '', suffix: '' } })
+    show({ marks: [onWords, mark({ number: 6 })], issues: [], nextCursor: null })
+
+    expect(screen.getAllByTestId('mark-row-words').map((words) => words.textContent)).toEqual(['Die Tür ist 80 cm breit'])
+    expect(screen.queryByText('Page 1')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('review-row-meta')[1]).toHaveTextContent('Page 2')
+  })
+
   it('names each row by its number and state for a screen reader, as the review list does', () => {
     show({
       marks: [mark({ number: 1 }), mark({ number: 4, kind: 'question', authorKind: 'piloti', status: 'proposed' })],

@@ -6,3 +6,4 @@ Zitat aus einem Pilotbüro, groß gesetzt, ohne Linie oder Rahmen; optional mit 
 
 - Zitat höchstens 560px breit, `heading-2`. Nur echte, freigegebene Zitate mit Namen und Büro (z. B. „Ralph Reisinger · Architekt & Projektleiter, feld72“).
 - Darunter mit 112px Abstand die Logos der Pilotbüros (`LogoRow`).
+- **In einem Beitrag** (`ui-block`): über die ganze Lesespalte, ohne Porträt.

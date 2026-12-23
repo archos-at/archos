@@ -3,16 +3,8 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import {
-  PROJECT_KEYS,
-  casesBy,
-  directiveDepths,
-  energyClass,
-  isDirectiveBlock,
-  normalizeDirectiveFences,
-  projectKeysIn,
-  stripDirectives,
-} from './answer-directives'
+import { PROJECT_KEYS, casesBy, energyClass, isDirectiveBlock, projectKeysIn, stripDirectives } from './answer-directives'
+import { directiveDepths, normalizeDirectiveFences } from './directive-fences'
 
 describe('stripDirectives: the answer as plain Markdown, for copy and export', () => {
   it('keeps a check as the table it wraps', () => {

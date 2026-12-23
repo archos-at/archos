@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { photoIdsSchema } from '@/lib/annotation-photos/wire'
 import { PERSON_KINDS } from './item-facts'
+import { passageSchema } from './passage-wire'
 import { content, markMentionsSchema, MAX_ANNOTATION_BODY, REPLY_TAKEN_UP_REASON, unit } from './types'
 
 export const ANSWER_REFUSAL = {
@@ -49,10 +50,13 @@ export const answerAnnotationRequestSchema = z
     versionId: z
       .guid()
       .optional()
-      .describe('The document version on screen, from the draft. A newer one since is refused with version_changed.'),
+      .describe('The document version on screen, from the draft. A newer one since is refused with version_changed, except for a passage of a page.'),
     place: answerPlaceSchema
       .optional()
       .describe('Where on the page to set it. Omit for the draft’s place.'),
+    passage: passageSchema
+      .optional()
+      .describe('On a text file (Markdown, CSV, plain text), in place of `place`: the words of it the answer is about.'),
     kind: z
       .enum(PERSON_KINDS)
       .optional()
@@ -65,6 +69,7 @@ export const answerAnnotationRequestSchema = z
   })
   .strict()
 export type AnswerAnnotationRequest = z.infer<typeof answerAnnotationRequestSchema>
+export type AnswerAnnotationSent = z.input<typeof answerAnnotationRequestSchema>
 
 export const answerAnnotationDraftSchema = z.object({
   draft: z.object({

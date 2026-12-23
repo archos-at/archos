@@ -343,6 +343,16 @@ describe('in a conversation that is the requester’s alone', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
+  it('says which field takes an id where a file name stands, and that a well-formed id is nowhere', async () => {
+    vi.mocked(placesOf).mockResolvedValue([null])
+    const compare = (older: string) =>
+      runOperation(ctx(inProduct()), ...doorCall('document-revision-compare', { params: { id: 'plan.pdf' }, body: { older } }))
+
+    expect(text(await compare('older plan.pdf'))).toContain('takes an id (a UUID) for "older", not "older plan.pdf"')
+    expect(text(await compare(PROJECT))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.unknown}`)
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
   it('runs nothing once the lock finds the audience changed', async () => {
     vi.mocked(recordWorkspaceHandOut).mockResolvedValue(false)
     const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
