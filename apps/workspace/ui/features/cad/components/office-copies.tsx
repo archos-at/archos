@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX } from 'react'
 import { Box } from 'lucide-react'
 import { toast } from 'sonner'
 import { saveModelSharing } from '@/adapters/api/model-states-client'
@@ -15,10 +15,12 @@ import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { CopiedModelRow } from './copied-model-row'
+import { Fact } from './fact'
 
 export interface OfficeCopiesCardProps {
   canEdit: boolean
   initial: boolean
+  storedIn: string
   client?: OfficeCadClient
   save?: (on: boolean) => Promise<boolean>
 }
@@ -29,6 +31,7 @@ const FACTS = ['what', 'not', 'when', 'where', 'who', 'long'] as const
 export function OfficeCopiesCard({
   canEdit,
   initial,
+  storedIn,
   client = HTTP_OFFICE_CAD_CLIENT,
   save = saveModelSharing,
 }: OfficeCopiesCardProps): JSX.Element {
@@ -65,7 +68,7 @@ export function OfficeCopiesCard({
         <dl className="flex flex-col gap-3 text-sm sm:gap-2">
           {FACTS.map((fact) => (
             <Fact key={fact} label={t(`office.copies.facts.${fact}.label`)}>
-              {t(`office.copies.facts.${fact}.text`)}
+              {t(`office.copies.facts.${fact}.text`, { place: storedIn })}
             </Fact>
           ))}
         </dl>
@@ -111,14 +114,5 @@ export function OfficeCopiesCard({
         </section>
       </CardContent>
     </Card>
-  )
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }): JSX.Element {
-  return (
-    <div className="flex flex-col gap-x-4 sm:flex-row">
-      <dt className="text-muted-foreground w-36 shrink-0">{label}</dt>
-      <dd className="min-w-0 max-w-prose text-pretty">{children}</dd>
-    </div>
   )
 }

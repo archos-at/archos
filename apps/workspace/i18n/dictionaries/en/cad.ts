@@ -314,6 +314,17 @@ export const cad = {
     otherProject: 'Another project',
     openInProgram: 'Open in Archicad:',
     onlyWithYou: 'Only what you confirm is changed.',
+    filed: {
+      label: 'Questions about the model in the project',
+      inProject: 'Model from Archicad in this project:',
+      changing: 'You can ask without Archicad too. Whoever has the model open there can change it.',
+      look: 'View',
+      short: { overview: 'Overview', rooms: 'Rooms and areas' },
+      questions: {
+        overview: 'Give me an overview of the model “{model}” in this project: stories, elements and anything that stands out.',
+        rooms: 'Show me the rooms in the model “{model}” with their areas, by story.',
+      },
+    },
     short: {
       wall: 'Check walls',
       door: 'Check doors',
@@ -486,7 +497,7 @@ export const cad = {
   office: {
     computers: {
       title: 'Connected computers of the office',
-      description: 'On these computers {productName} works in Archicad. If one is lost or stolen, end its connection here.',
+      description: 'A computer is listed here once somebody has signed in on it in Archicad. If it is gone or the person leaves the office, end the connection here.',
       managersOnly: 'Whoever manages the people of the office sees all computers. Your own are in your profile.',
       own: 'Your computers',
       failed: 'The computers could not be loaded',
@@ -497,6 +508,7 @@ export const cad = {
       projects: 'Last open: {projects}',
       version: 'Version {version}',
       newer: 'new version {version} available',
+      newest: 'up to date',
       hidden: '{count, plural, one {# project you may not open} other {# projects you may not open}}',
       endNamed: 'End connection: {computer}, {person}',
     },
@@ -506,19 +518,19 @@ export const cad = {
       facts: {
         what: {
           label: 'What',
-          text: 'The whole 3D model as an IFC file: building elements, rooms and objects with dimensions, materials and properties, also on hidden layers.',
+          text: 'The whole 3D model in the open exchange format IFC: building elements, rooms and objects with dimensions, materials and properties, also on hidden layers.',
         },
         not: { label: 'What not', text: 'The Archicad file itself, drawings, layouts, texts and dimension lines.' },
         when: { label: 'When', text: 'By itself, while the model is open in Archicad and something changes.' },
-        where: { label: 'Where it is', text: 'Among the files of the project in {productName}. Each copy is a new version of the same file.' },
+        where: { label: 'Where it is', text: 'Among the files of the project in {productName}, kept in {place}. Each copy is a new version of the same file.' },
         who: { label: 'Who sees it', text: 'Everyone who may open this file in the project.' },
         long: {
           label: 'How long',
-          text: 'Every copy for two days, the last of each day for a month, then the last of each week. Below you can delete all copies of a model.',
+          text: 'Every copy for two days, the last of each day for a month, then the last of each week until somebody deletes them. You can do that below, for all copies of a model.',
         },
       },
       switch: 'Copy models to the project',
-      switchHint: 'Holds for the whole office. Switched off, nothing new is added. Copies that are there stay until somebody deletes them.',
+      switchHint: 'Holds for the whole office. Switched off, nothing new is added. You delete the copies that are there below.',
       readOnly: 'Only organization admins can change this.',
       saved: 'Saved.',
       saveFailed: 'That could not be saved. Please try again.',
@@ -542,7 +554,7 @@ export const cad = {
     title: '{productName} in Archicad',
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
-    copies: 'Your Archicad file stays where it is. When the model belongs to a project, a 3D copy goes there by itself that everyone in the project can open.',
+    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad. From then on a 3D copy goes there by itself that everyone in the project can open.',
     copiesMore: 'What is copied and how to switch it off',
     watching: 'Leave this page open. As soon as Archicad is connected, you continue here.',
     connected: 'Archicad is connected',

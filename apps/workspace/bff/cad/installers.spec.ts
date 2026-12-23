@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { installerAddress, listInstallers, newerVersion } from './installers'
+import { installerAddress, listInstallers, versionStanding } from './installers'
 
 const env = (over: Record<string, string>): NodeJS.ProcessEnv => over as unknown as NodeJS.ProcessEnv
 const WINDOWS = 'https://files.example.test/1.2.0/unsigned/setup-1.2.0.exe'
@@ -18,7 +18,7 @@ describe('the installers on offer', () => {
 
   it.each([['windows', '1.1.9', '1.2.0'], ['windows', '1.2.0', null], ['windows', '1.10.0', null], ['windows', null, null], ['macos', '1.0.0', null]])(
     'tells a computer (%s, %s) of the newer version %s',
-    (platform, has, newer) => expect(newerVersion(platform, has, env({ CAD_INSTALLER_WINDOWS_URL: WINDOWS }))).toBe(newer)
+    (platform, has, newer) => expect(versionStanding(platform, has, env({ CAD_INSTALLER_WINDOWS_URL: WINDOWS })).newerVersion).toBe(newer)
   )
 
   it('knows no other system', () => {

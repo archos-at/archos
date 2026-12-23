@@ -11,9 +11,11 @@ import { useChatStore } from '@/features/chat/store'
 import type { ChatMessage } from '@/features/chat/types'
 import { CadClientProvider, CadOffer, OpenModelNotice, OpenModelProvider } from '@/features/cad'
 import { ModelStart } from '@/features/cards/components/ModelStarters'
+import { newestFiled } from '@/lib/cad/states/state-wire'
 import { ProposalTransportProvider } from '@/features/cards/hooks/proposal-transport'
 import { ChatArrivalProvider } from '@/features/layout/hooks/use-thread-phase'
 import { fakeCadClient, isSceneName, PROJECT_ID, SCENES, sceneNamed } from '../../_fixtures/cad'
+import { sharedModel } from '../../_fixtures/cad-model'
 import { useSceneHost } from '../../_fixtures/cad-host'
 import { ANSWER_TO_CHOICE, answeredWith, CAD_TURNS, CHAT_CHANGE } from '../../_fixtures/cad-chat'
 import { transportFor } from '../../_fixtures/cad-proposals'
@@ -95,7 +97,7 @@ export function WorkspaceChat({ projectId }: { projectId: string }): JSX.Element
   const scene = isSceneName(name) ? sceneNamed(name) : null
   const client = useMemo(() => fakeCadClient(scene ?? SCENES.linked, CHANGES), [scene])
   const placed = useSceneHost(scene)
-  const arrival = useMemo(() => ({ standing: scene ? <ModelStart><CadOffer place="chat" /></ModelStart> : undefined }), [scene])
+  const arrival = useMemo(() => ({ standing: scene ? <ModelStart projectId={projectId} filed={newestFiled([sharedModel()])}><CadOffer place="chat" /></ModelStart> : undefined }), [scene, projectId])
   const live = turn === 'streaming' || turn === 'settle'
   const [ready, setReady] = useState(false)
   useEffect(() => {

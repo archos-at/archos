@@ -110,9 +110,15 @@ def page_tables(register: Register, lang: str) -> dict:
     }
 
 
+def hosted_in(register: Register) -> dict[str, str]:
+    (host,) = [row for row in register.rows if row["status"] == "active" and "backups" in row["data_classes"]]
+    return {lang: _copy(host, "location", lang) for lang in LANGS}
+
+
 def render_ts(register: Register) -> str:
     data = {lang: page_tables(register, lang) for lang in LANGS}
     body = json.dumps(data, ensure_ascii=False, indent=2)
+    place = json.dumps(hosted_in(register), ensure_ascii=False)
     return (
         "// AUTO-GENERATED from configs/subprocessors/*.yaml — do not edit; run\n"
         "// `.venv/bin/python scripts/generate/subprocessor_pages.py`. Strings may hold\n"
@@ -122,7 +128,9 @@ def render_ts(register: Register) -> str:
         "export interface SubprocessorPageParts {\n"
         "  processors: LegalTable\n  selfHosted: LegalTable\n  latent: string[]\n"
         "  publicSources: string[]\n  build: string[]\n}\n\n"
-        f"export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {body}\n"
+        f"export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {body}\n\n"
+        "/** Where the application, its databases, its files and their backups run. */\n"
+        f"export const HOSTED_IN: Record<'de' | 'en', string> = {place}\n"
     )
 
 

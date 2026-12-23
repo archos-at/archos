@@ -10,4 +10,11 @@ export interface CadInstaller {
   version: string | null
 }
 
+/** What whoever answers for the office's data asks before agreeing. */
+export interface OfficeFacts {
+  storedIn: string
+  /** Whether the providers of the language models may keep nothing of what they are sent. */
+  providersKeepNothing: boolean
+}
+
 export const OFFER_ENDED_KEY = 'cadOfferEndedAt'

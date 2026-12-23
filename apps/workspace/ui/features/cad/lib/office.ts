@@ -16,6 +16,9 @@ export const DOORWAY_PATH = CAD_PAGE_PATH
 export const INSTALLATION_PATH = `${DOORWAY_PATH}?install=1`
 export const DEVICES_PATH = '/app/profile#cad-connection'
 export const OFFICE_CAD_PATH = '/app/organization/cad'
+export const MODELS_PATH = '/app/organization/models'
+export const ROLLOUT_ANCHOR = 'cad-rollout'
+export const ROLLOUT_PATH = `/app/organization#${ROLLOUT_ANCHOR}`
 export const PEOPLE_PATH = '/app/organization/access'
 /** Where a person ends their own sign-ins in browsers. */
 export const SESSIONS_PATH = '/app/profile#sessions'

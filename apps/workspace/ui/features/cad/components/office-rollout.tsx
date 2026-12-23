@@ -7,14 +7,20 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
+import { CAD_SYSTEMS, type CadInstaller, type CadSystem, type OfficeFacts } from '@/lib/cad/setup-wire'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
-import { OFFICE_CAD_PATH } from '../lib/office'
+import { MODELS_PATH, OFFICE_CAD_PATH, PEOPLE_PATH, ROLLOUT_ANCHOR } from '../lib/office'
 import { fileAddress, rolloutText } from '../lib/office-rollout'
+import { Fact } from './fact'
+
+interface OfficeRolloutProps {
+  installers: readonly CadInstaller[]
+  facts: OfficeFacts
+}
 
 /** For the person who looks after the office: the file, and one text their IT can work from. */
-export function OfficeRollout({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
+function OfficeRollout({ installers, facts }: OfficeRolloutProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const text = useRef<HTMLPreElement>(null)
   const [taken, setTaken] = useState<readonly CadSystem[]>([])
@@ -33,7 +39,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="cad-rollout">
-      <BeforeAllowing />
+      <BeforeAllowing installers={installers} facts={facts} />
       <p className="text-muted-foreground text-sm text-pretty">{t('install.office.body')}</p>
       <div className="flex flex-wrap gap-2">
         {installers.map(({ system }) => (
@@ -57,7 +63,7 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
         ref={text}
         tabIndex={0}
         aria-label={t('install.office.text.title')}
-        className="bg-desk rounded-surface text-meta max-h-64 overflow-y-auto p-3 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]"
+        className="bg-desk rounded-surface text-meta scroll-fade-bottom max-h-64 overflow-y-auto p-3 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]"
         data-testid="cad-rollout-text"
         suppressHydrationWarning
       >
@@ -70,38 +76,64 @@ export function OfficeRollout({ installers }: { installers: readonly CadInstalle
 const LINK = 'text-foreground underline underline-offset-4'
 
 /** What the person who has to say yes for the office wants answered first. */
-function BeforeAllowing(): JSX.Element {
-  const t = useTranslations(cadCopy)
+function BeforeAllowing({ installers, facts }: OfficeRolloutProps): JSX.Element {
+  const t = useTranslations(cadCopy, 'install.office.before')
+  const say = useTranslations(cadCopy, 'install')
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
+  const missing = CAD_SYSTEMS.filter((system) => installers.every((installer) => installer.system !== system))
   return (
-    <div className="flex flex-col gap-1 text-sm" data-testid="cad-rollout-before">
-      <p className="font-medium">{t('install.office.first')}</p>
-      <ul className="text-muted-foreground flex list-disc flex-col gap-1 pl-4 text-pretty">
-        <li>{t('install.office.changes')}</li>
-        <li>
-          {t('install.office.copies')}{' '}
+    <div className="flex flex-col gap-2 text-sm" data-testid="cad-rollout-before">
+      <p className="font-medium">{t('title')}</p>
+      <dl className="flex flex-col gap-3 sm:gap-2">
+        <Fact label={t('changing.label')}>{t('changing.text')}</Fact>
+        <Fact label={t('copying.label')}>
+          {t('copying.text')}{' '}
           <Link href={OFFICE_CAD_PATH} className={LINK} data-attr="cad-rollout-copies">
-            {t('install.office.copiesMore')}
+            {t('copying.more')}
           </Link>
-        </li>
-        {security && (
-          <li>
+        </Fact>
+        <Fact label={t('place.label')}>
+          {t('place.text', { place: facts.storedIn })}{' '}
+          {security && (
             <a href={security} target="_blank" rel="noopener" className={LINK} data-attr="cad-rollout-security">
-              {t('install.office.security')}
+              {t('place.more')}
             </a>
-          </li>
-        )}
-      </ul>
+          )}
+        </Fact>
+        <Fact label={t('models.label')}>
+          {t('models.text')} {t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')}{' '}
+          <Link href={MODELS_PATH} className={LINK} data-attr="cad-rollout-models">
+            {t('models.more')}
+          </Link>
+        </Fact>
+        <Fact label={t('contract.label')}>
+          {t('contract.text')}{' '}
+          <Link href="/legal/subprocessors" className={LINK} data-attr="cad-rollout-providers">
+            {t('contract.more')}
+          </Link>
+        </Fact>
+        <Fact label={t('people.label')}>
+          {t('people.text')}{' '}
+          <Link href={PEOPLE_PATH} className={LINK} data-attr="cad-rollout-people">
+            {t('people.more')}
+          </Link>
+        </Fact>
+        {missing.map((system) => (
+          <Fact key={system} label={say(`system.${system}`)}>
+            {say(`notYet.${system}`)}
+          </Fact>
+        ))}
+      </dl>
     </div>
   )
 }
 
 /** Where the person who looks after the office looks for it first: among the office's own settings. */
-export function OfficeRolloutCard({ installers }: { installers: readonly CadInstaller[] }): JSX.Element {
+export function OfficeRolloutCard({ installers, facts }: OfficeRolloutProps): JSX.Element {
   const t = useTranslations(cadCopy)
   return (
-    <Card data-testid="cad-rollout-card">
+    <Card id={ROLLOUT_ANCHOR} data-testid="cad-rollout-card" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />
@@ -110,7 +142,7 @@ export function OfficeRolloutCard({ installers }: { installers: readonly CadInst
         <CardDescription>{t('install.office.card')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <OfficeRollout installers={installers} />
+        <OfficeRollout installers={installers} facts={facts} />
       </CardContent>
     </Card>
   )

@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
 import {
   AppWindow,
+  Box,
   BrickWall,
   ClipboardCheck,
   DoorOpen,
@@ -21,9 +22,12 @@ import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { DOORWAY_PATH, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
-import { useTranslations } from '@/i18n'
+import { documentFilesHref } from '@/features/documents'
+import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import type { FiledModel } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
+import { formatMoment } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { OpenModelMarks } from './OpenModelMarks'
 import { questionsFor, selectedType, type ModelQuestion } from '../lib/model-questions'
@@ -41,12 +45,19 @@ const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
   overview: Layers,
 }
 
-/** The start of a chat beside an open model; `children` is the start without one. */
-export function ModelStart({ children }: { children?: ReactNode }): JSX.Element {
-  const model = useOpenModel()?.model ?? null
+const FILED_ICONS = { overview: Layers, rooms: SquareDashed } as const
+
+export function ModelStart({ projectId, filed, children }: { projectId?: string; filed?: FiledModel | null; children?: ReactNode }): JSX.Element {
+  const open = useOpenModel()
+  const model = open?.model ?? null
   return (
     <div className="flex flex-col gap-4">
       {model?.highlighted && model.linkedProjectId && <ColoursInProgram projectId={model.linkedProjectId} projectKey={model.projectKey} />}
+      {!model && filed && projectId && !open?.inside && (
+        <div className={open?.stillLooking ? 'invisible' : undefined}>
+          <FiledModelStarters projectId={projectId} model={filed} />
+        </div>
+      )}
       {model ? <ModelStarters model={model} /> : children}
       {model?.linkedProjectId && <OpenModelMarks projectId={model.linkedProjectId} />}
       {model && <Elsewhere />}
@@ -68,6 +79,53 @@ export function ColoursInProgram({ projectId, projectKey }: { projectId: string;
   )
 }
 
+const TILE = cn(
+  'bg-sheet hover:bg-sheet-hover rounded-surface flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 px-2 py-3 text-center shadow-sm',
+  FOCUS_RING_INSET
+)
+
+const TileFace = ({ icon: Icon, children }: { icon: LucideIcon; children: string }): JSX.Element => (
+  <>
+    <Icon className="text-brand size-6 shrink-0" strokeWidth={1.75} aria-hidden />
+    <span className="text-xs font-medium text-balance hyphens-auto">{children}</span>
+  </>
+)
+
+function QuestionTile({ icon, short, question }: { icon: LucideIcon; short: string; question: string }): JSX.Element {
+  const sendOrPrefill = useChatStore((state) => state.sendOrPrefill)
+  return (
+    <button type="button" title={question} onClick={() => sendOrPrefill(question)} data-attr="cad-model-starter-ask" className={TILE}>
+      <TileFace icon={icon}>{short}</TileFace>
+    </button>
+  )
+}
+
+/** For somebody who has no model open: the copy that lies in the project, how old it is, and what it answers. */
+export function FiledModelStarters({ projectId, model }: { projectId: string; model: FiledModel }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  const { name, documentId, at, by } = model
+  const time = formatMoment(at, locale)
+  return (
+    <div role="group" aria-label={t('starters.filed.label')} className="flex flex-col gap-2.5" data-testid="filed-model-starters">
+      <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">
+        <span className="block text-xs">{t('starters.filed.inProject')}</span>
+        <span className="text-foreground font-medium">{name}</span>
+        <span className="block text-xs">{by ? t('sharing.copiedBy', { time, name: by }) : t('sharing.copied', { time })}</span>
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        <Link href={documentFilesHref(projectId, documentId)} className={TILE} data-attr="cad-filed-model-view">
+          <TileFace icon={Box}>{t('starters.filed.look')}</TileFace>
+        </Link>
+        {(['overview', 'rooms'] as const).map((kind) => (
+          <QuestionTile key={kind} icon={FILED_ICONS[kind]} short={t(`starters.filed.short.${kind}`)} question={t(`starters.filed.questions.${kind}`, { model: name })} />
+        ))}
+      </div>
+      <p className="text-muted-foreground text-center text-xs text-balance">{t('starters.filed.changing')}</p>
+    </div>
+  )
+}
+
 /** First questions about the open model and what is selected in it; one press asks. */
 export function ModelStarters({
   model,
@@ -77,7 +135,6 @@ export function ModelStarters({
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   const inside = useOpenModel()?.inside ?? false
-  const sendOrPrefill = useChatStore((state) => state.sendOrPrefill)
   const { selection } = model
   const count = selection?.count ?? 0
   const name = model.projectName || t('connect.untitled')
@@ -98,28 +155,9 @@ export function ModelStarters({
         )}
       </p>
       <div className="grid grid-cols-3 gap-2">
-        {questionsFor(selection).map((kind) => {
-          const Icon = ICONS[kind]
-          const question = t(`starters.questions.${kind}`, { model: name })
-          return (
-            <button
-              key={kind}
-              type="button"
-              title={question}
-              onClick={() => sendOrPrefill(question)}
-              data-attr="cad-model-starter-ask"
-              className={cn(
-                'bg-sheet hover:bg-sheet-hover rounded-surface flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 px-2 py-3 text-center shadow-sm',
-                FOCUS_RING_INSET
-              )}
-            >
-              <Icon className="text-brand size-6 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span className="text-xs font-medium text-balance hyphens-auto">
-                {t(`starters.short.${kind}`)}
-              </span>
-            </button>
-          )
-        })}
+        {questionsFor(selection).map((kind) => (
+          <QuestionTile key={kind} icon={ICONS[kind]} short={t(`starters.short.${kind}`)} question={t(`starters.questions.${kind}`, { model: name })} />
+        ))}
       </div>
       <p className="text-muted-foreground text-center text-xs text-balance">{t('starters.onlyWithYou')}</p>
     </div>

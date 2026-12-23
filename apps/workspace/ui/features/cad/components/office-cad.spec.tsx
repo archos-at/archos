@@ -51,8 +51,7 @@ describe('the computers of the office', () => {
   it('says which version a computer has, and when a newer one is there for it', async () => {
     draw(<OfficeComputersCard seesAll client={client()} />)
     const [current, older] = await screen.findAllByTestId('office-computer')
-    expect(current).toHaveTextContent('Version 1.0.0')
-    expect(current).not.toHaveTextContent('verfügbar')
+    expect(current).toHaveTextContent('Version 1.0.0 · aktuell')
     expect(older).toHaveTextContent('Version 0.9.2 · neue Version 1.0.0 verfügbar')
   })
 
@@ -80,7 +79,7 @@ describe('the computers of the office', () => {
 
 describe('what is copied from the models', () => {
   const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<boolean> } = {}) => (
-    <OfficeCopiesCard canEdit={over.canEdit ?? true} initial client={office} save={over.save} />
+    <OfficeCopiesCard canEdit={over.canEdit ?? true} initial storedIn="Wien" client={office} save={over.save} />
   )
 
   it('says what, where, who and since when, and counts what the reader may not see', async () => {

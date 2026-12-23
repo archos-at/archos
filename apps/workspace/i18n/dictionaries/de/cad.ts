@@ -327,6 +327,17 @@ export const cad: typeof en.cad = {
     otherProject: 'Anderes Projekt',
     openInProgram: 'In Archicad offen:',
     onlyWithYou: 'Geändert wird nur, was Sie bestätigen.',
+    filed: {
+      label: 'Fragen zum Modell im Projekt',
+      inProject: 'Modell aus Archicad in diesem Projekt:',
+      changing: 'Fragen können Sie auch ohne Archicad. Ändern kann das Modell, wer es dort offen hat.',
+      look: 'Ansehen',
+      short: { overview: 'Überblick', rooms: 'Räume und Flächen' },
+      questions: {
+        overview: 'Gib mir einen Überblick über das Modell „{model}“ in diesem Projekt: Geschosse, Bauteile und was auffällt.',
+        rooms: 'Zeig mir die Räume im Modell „{model}“ mit ihren Flächen, nach Geschossen.',
+      },
+    },
     short: {
       wall: 'Wände prüfen',
       door: 'Türen prüfen',
@@ -502,7 +513,7 @@ export const cad: typeof en.cad = {
   office: {
     computers: {
       title: 'Verbundene Rechner des Büros',
-      description: 'Auf diesen Rechnern arbeitet {productName} in Archicad. Ist einer weg oder gestohlen, beenden Sie hier seine Verbindung.',
+      description: 'Ein Rechner steht hier, sobald sich jemand darauf in Archicad angemeldet hat. Ist er weg oder verlässt die Person das Büro, beenden Sie hier die Verbindung.',
       managersOnly: 'Alle Rechner sieht, wer die Personen im Büro verwaltet. Ihre eigenen finden Sie in Ihrem Profil.',
       own: 'Ihre Rechner',
       failed: 'Die Rechner ließen sich nicht laden',
@@ -513,6 +524,7 @@ export const cad: typeof en.cad = {
       projects: 'Zuletzt offen: {projects}',
       version: 'Version {version}',
       newer: 'neue Version {version} verfügbar',
+      newest: 'aktuell',
       hidden: '{count, plural, one {# Projekt, das Sie nicht öffnen dürfen} other {# Projekte, die Sie nicht öffnen dürfen}}',
       endNamed: 'Verbindung beenden: {computer}, {person}',
     },
@@ -522,19 +534,19 @@ export const cad: typeof en.cad = {
       facts: {
         what: {
           label: 'Was',
-          text: 'Das ganze 3D-Modell als IFC-Datei: Bauteile, Räume und Objekte mit Maßen, Materialien und Eigenschaften, auch auf ausgeblendeten Ebenen.',
+          text: 'Das ganze 3D-Modell im offenen Austauschformat IFC: Bauteile, Räume und Objekte mit Maßen, Materialien und Eigenschaften, auch auf ausgeblendeten Ebenen.',
         },
         not: { label: 'Was nicht', text: 'Die Archicad-Datei selbst, Pläne, Layouts, Texte und Bemaßungen.' },
         when: { label: 'Wann', text: 'Von selbst, solange das Modell in Archicad offen ist und sich etwas ändert.' },
-        where: { label: 'Wo es liegt', text: 'Bei den Dateien des Projekts in {productName}. Jede Kopie ist eine neue Version derselben Datei.' },
+        where: { label: 'Wo es liegt', text: 'Bei den Dateien des Projekts in {productName}, gespeichert in {place}. Jede Kopie ist eine neue Fassung derselben Datei.' },
         who: { label: 'Wer es sieht', text: 'Alle, die diese Datei im Projekt öffnen dürfen.' },
         long: {
           label: 'Wie lange',
-          text: 'Zwei Tage lang jede Kopie, einen Monat lang die letzte jedes Tages, danach die letzte jeder Woche. Löschen können Sie alle Kopien eines Modells unten.',
+          text: 'Zwei Tage lang jede Kopie, einen Monat lang die letzte jedes Tages, danach die letzte jeder Woche, bis jemand sie löscht. Das geht unten, für alle Kopien eines Modells.',
         },
       },
       switch: 'Modelle ins Projekt kopieren',
-      switchHint: 'Gilt für das ganze Büro. Ausgeschaltet kommt nichts Neues dazu. Vorhandene Kopien bleiben, bis jemand sie löscht.',
+      switchHint: 'Gilt für das ganze Büro. Ausgeschaltet kommt nichts Neues dazu. Vorhandene Kopien löschen Sie unten.',
       readOnly: 'Nur Organisations-Admins können das ändern.',
       saved: 'Gespeichert.',
       saveFailed: 'Das ließ sich nicht speichern. Bitte versuchen Sie es erneut.',
@@ -558,7 +570,7 @@ export const cad: typeof en.cad = {
     title: '{productName} in Archicad',
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
-    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Gehört das Modell zu einem Projekt, kommt von selbst eine 3D-Kopie dorthin, die alle im Projekt öffnen können.',
+    copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu. Dorthin kommt dann von selbst eine 3D-Kopie, die alle im Projekt öffnen können.',
     copiesMore: 'Was kopiert wird und wie Sie es abschalten',
     watching: 'Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.',
     connected: 'Archicad ist verbunden',

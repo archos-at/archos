@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import { render, screen } from '@/test-utils'
 import { CadClientProvider, type CadClient } from '@/features/cad'
-import { ColoursInProgram, ModelStarters } from './ModelStarters'
+import { ColoursInProgram, ModelStart, ModelStarters } from './ModelStarters'
 
 const send = vi.fn()
 beforeEach(() => {
@@ -29,6 +29,17 @@ test('says what is selected and starts with it', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: { count: 4, guids: [], types: { Wall: 4 } } }} />)
   expect(screen.getByTestId('model-starters').textContent).toMatch(/4 walls/i)
   expect(screen.getAllByRole('button')).toHaveLength(3)
+})
+
+test('names the copy in the project to somebody who has no model open, and answers from it', () => {
+  const filed = { name: 'Haus.pln', documentId: 'doc-1', at: '2026-12-23T12:20:00Z', by: 'Anna Berger' }
+  render(<ModelStart projectId="p1" filed={filed}>the project itself</ModelStart>)
+  const start = screen.getByTestId('filed-model-starters')
+  expect(start.textContent).toMatch(/Haus\.pln.*Anna Berger/)
+  expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toContain('doc-1')
+  fireEvent.click(screen.getByRole('button', { name: 'Rooms and areas' }))
+  expect(send.mock.calls[0][0]).toContain('Haus.pln')
+  expect(screen.getByText('the project itself')).toBeTruthy()
 })
 
 test('ends the colours an earlier chat left over the drawing', async () => {

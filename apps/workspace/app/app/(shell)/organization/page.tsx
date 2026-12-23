@@ -16,6 +16,7 @@ import { retentionDaysFromSettings } from '@/lib/download-log/kinds'
 import { OfficeConventionsCard } from '@/features/organization/components/office-conventions-card'
 import { OfficeRolloutCard } from '@/features/cad'
 import { listInstallers } from '@/lib/cad/installers'
+import { officeFacts } from '@/lib/cad/office-facts'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { DownloadLogRetentionForm } from '@/features/organization/components/download-log-retention-form'
@@ -163,7 +164,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
           </CardContent>
         </Card>
 
-        {installers.length > 0 && <OfficeRolloutCard installers={installers} />}
+        {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session.organizationId, locale)} />}
 
         {(settings || settingsError) && (
           <Card>

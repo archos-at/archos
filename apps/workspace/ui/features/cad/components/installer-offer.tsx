@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadInstaller } from '@/lib/cad/setup-wire'
+import type { CadInstaller, CadSystem } from '@/lib/cad/setup-wire'
 import { cn } from '@/lib/utils'
 import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { DOORWAY_PATH } from '../lib/office'
@@ -16,17 +16,17 @@ import { fileAddress } from '../lib/office-rollout'
 export function InstallerOffer({ installers }: { installers: readonly CadInstaller[] }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const computer = useThisComputer()
-  const [taken, setTaken] = useState<CadInstaller | null>(null)
+  const [taken, setTaken] = useState<CadSystem | null>(null)
   if (computer === null) return null
   const choices = installers.filter(({ system }) => system === computer || computer === 'other')
   const others = computer === 'handheld' ? [] : installers.filter((installer) => !choices.includes(installer))
-  const takenHere = taken !== null && choices.includes(taken) ? taken : null
+  const takenHere = choices.find(({ system }) => system === taken) ?? null
   return (
     <div className="flex flex-col items-start gap-5" data-testid="cad-installer" data-computer={computer}>
       {choices.length > 0 ? (
         <>
           {takenHere === null ? (
-            <Choices installers={choices} asks={computer === 'other'} onTake={setTaken} />
+            <Choices installers={choices} asks={computer === 'other'} onTake={({ system }) => setTaken(system)} />
           ) : (
             <p role="status" className="flex items-center gap-2 font-medium">
               <Check className="text-success size-4 shrink-0" aria-hidden />
@@ -60,7 +60,7 @@ export function InstallerOffer({ installers }: { installers: readonly CadInstall
                 key={installer.system}
                 href={fileAddress(installer.system)}
                 download
-                onClick={() => setTaken(installer)}
+                onClick={() => setTaken(installer.system)}
                 className="text-foreground underline underline-offset-4"
                 data-attr="cad-installer-download-other"
               >

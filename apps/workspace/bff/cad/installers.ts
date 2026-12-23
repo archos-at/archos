@@ -1,5 +1,6 @@
 import 'server-only'
 import { NotFoundError } from '@/lib/api/errors'
+import type { OfficeComputerView } from './office-wire'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
@@ -23,10 +24,12 @@ export function listInstallers(env: NodeJS.ProcessEnv = process.env): CadInstall
   })
 }
 
-/** The version on offer for this system, when it is newer than the one a computer has. */
-export function newerVersion(platform: string | null, has: string | null, env: NodeJS.ProcessEnv = process.env): string | null {
+/** How the version a computer has stands to the one on offer for its system. */
+export function versionStanding(platform: string | null, has: string | null, env: NodeJS.ProcessEnv = process.env): Pick<OfficeComputerView, 'newerVersion' | 'knownNewest'> {
   const offered = listInstallers(env).find(({ system }) => system === platform)?.version ?? null
-  return offered !== null && has !== null && offered.localeCompare(has, 'en', { numeric: true }) > 0 ? offered : null
+  if (offered === null || has === null) return { newerVersion: null, knownNewest: false }
+  const isNewer = offered.localeCompare(has, 'en', { numeric: true }) > 0
+  return { newerVersion: isNewer ? offered : null, knownNewest: !isNewer }
 }
 
 export function installerAddress(system: string | undefined, env: NodeJS.ProcessEnv = process.env): string {

@@ -2,22 +2,31 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
 import { OfficeRolloutCard } from './office-rollout'
 
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null }
 const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null }
 
+let keepsNothing = true
 const card = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
-      <OfficeRolloutCard installers={installers} />
+      <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+        <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing }} />
+      </AppConfigProvider>
     </I18nProvider>
   )
 const text = () => screen.getByTestId('cad-rollout-text').textContent ?? ''
+const before = () => screen.getByTestId('cad-rollout-before').textContent ?? ''
 const clipboard = (writeText: (value: string) => Promise<void>) =>
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-afterEach(cleanup)
+afterEach(() => {
+  keepsNothing = true
+  cleanup()
+})
 
 describe('what the office sends its IT', () => {
   it('answers in one text what a technician would ask back', () => {
@@ -47,9 +56,19 @@ describe('what the office sends its IT', () => {
 
   it('says before the yes that models are copied, and where to switch that off', () => {
     card(WINDOWS)
-    const first = screen.getByTestId('cad-rollout-before')
-    expect(first.textContent).toContain('wird es von selbst dorthin kopiert')
+    expect(before()).toContain('kommt von selbst eine Kopie dorthin. Ohne Projekt wird nichts kopiert.')
     expect(screen.getByRole('link', { name: /wie Sie es abschalten/ }).getAttribute('href')).toBe('/app/organization/cad')
+  })
+
+  it('answers what whoever is responsible for the data asks, by the settings of this very office', () => {
+    card(WINDOWS)
+    for (const answer of ['Wien. Dort liegen Projekte', 'nichts damit trainiert', 'Auftragsverarbeitungsvertrag', 'Einladung', 'Für den Mac gibt es']) expect(before()).toContain(answer)
+    cleanup()
+    keepsNothing = false
+    card(WINDOWS, MACOS)
+    expect(before()).toContain('Der Anbieter darf sie')
+    expect(before()).not.toContain('trainiert')
+    expect(before()).not.toContain('Für den Mac')
   })
 
   it('answers both presses', async () => {
