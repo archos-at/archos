@@ -11,15 +11,13 @@ import { accessFor, expired } from './access'
 import { saveTools } from './accounts'
 import { ConnectorAddressError, ConnectorIssuerError, ConnectorSignInError, ConnectorUnreachableError, foundIn } from './errors'
 import { requireConnectors } from './feature'
-import { findIcon, type ServerIdentity } from './icon'
+import { findIcon, iconIsFresh, type ServerIdentity } from './icon'
 import { openOutbound, type Outbound } from './outbound'
 import { iconPathOf, isPaused, saveIcon, selectConnections, type Connection, type Person } from './repository'
 import { SignInNeeded, readTools, type ServerReading } from './server'
 import { settingOf } from './tool-settings'
 import type { ConnectorTool } from './vocabulary'
 import type { ConnectorView } from './wire'
-
-const ICON_FRESH_MS = 30 * 24 * 60 * 60 * 1000
 
 export const personOf = (session: AuthorizedSession): Person => ({ organizationId: session.organizationId, userId: session.userId })
 
@@ -120,7 +118,7 @@ export async function reaching<T>(person: Person, connection: Connection, run: (
 }
 
 export async function keepIcon(person: Person, { connector, icon }: Pick<Connection, 'connector' | 'icon'>, server: ServerIdentity, outbound: Outbound): Promise<void> {
-  const fresh = icon !== null && Date.now() - icon.lookedAt.getTime() < ICON_FRESH_MS
+  const fresh = icon !== null && iconIsFresh(icon.lookedAt, icon.version !== null)
   if (fresh && (icon.namedByServer || !server.icons?.length)) return
   try {
     await saveIcon(person, connector.id, await findIcon(connector.url, server, outbound))

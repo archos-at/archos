@@ -6,7 +6,8 @@ import type { Outbound } from './outbound'
 
 export const MAX_ICON_BYTES = 256 * 1024
 const MAX_PAGE_BYTES = 1024 * 1024
-const MAX_TRIED = 6
+const MAX_DRAWN_ON_A_PAGE = 2
+const MAX_NAMED = 2
 const FIND_WITHIN_MS = 6_000
 const SVG = 'image/svg+xml'
 const PICTURES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/x-icon'])
@@ -16,6 +17,12 @@ export interface ServerIdentity {
   readonly icons?: readonly { src: string; sizes?: string[]; theme?: string }[]
   readonly websiteUrl?: string
 }
+
+const PICTURE_FRESH_MS = 30 * 24 * 60 * 60 * 1000
+const MAYBE_ONLY_DOWN_MS = 60 * 60 * 1000
+
+export const iconIsFresh = (lookedAt: Date | null, wasFound: boolean): boolean =>
+  lookedAt !== null && Date.now() - lookedAt.getTime() < (wasFound ? PICTURE_FRESH_MS : MAYBE_ONLY_DOWN_MS)
 
 export interface ConnectorIcon {
   readonly type: string
@@ -66,13 +73,13 @@ export function iconsOfPage(html: string, page: string): string[] {
   return largestFirst(candidates)
 }
 
-async function readUpTo(response: Response, max: number): Promise<Uint8Array | null> {
+async function readJustPast(max: number, response: Response): Promise<Uint8Array> {
   const parts: Uint8Array[] = []
   let size = 0
   for await (const part of response.body ?? []) {
     size += part.byteLength
-    if (size > max) return null
     parts.push(part)
+    if (size > max) break
   }
   return Buffer.concat(parts)
 }
@@ -118,16 +125,13 @@ function sitesOf(serverUrl: string, { websiteUrl }: ServerIdentity): string[] {
 /** The picture a service gives itself: the one its server names, else the one of its website. Null where there is none. */
 export async function findIcon(serverUrl: string, server: ServerIdentity, outbound: Outbound): Promise<ConnectorIcon | null> {
   const signal = AbortSignal.timeout(FIND_WITHIN_MS)
-  let tried = 0
 
   async function pictureAt(src: string, namedByServer: boolean): Promise<ConnectorIcon | null> {
-    if (tried >= MAX_TRIED) return null
-    tried += 1
     try {
       let image = inlined(src)
       if (!image) {
         const response = await outbound.fetch(src, { signal, headers: { accept: 'image/*' } })
-        image = response.ok ? await readUpTo(response, MAX_ICON_BYTES) : null
+        image = response.ok ? await readJustPast(MAX_ICON_BYTES, response) : null
       }
       const type = image && image.byteLength <= MAX_ICON_BYTES ? await pictureType(image) : null
       if (!image || !type) return null
@@ -140,14 +144,14 @@ export async function findIcon(serverUrl: string, server: ServerIdentity, outbou
   async function iconsOf(page: string): Promise<string[]> {
     try {
       const response = await outbound.fetch(page, { signal, headers: { accept: 'text/html' } })
-      const html = response.ok && response.headers.get('content-type')?.includes('html') ? await readUpTo(response, MAX_PAGE_BYTES) : null
-      return html ? iconsOfPage(Buffer.from(html).toString('utf8'), response.url || page).slice(0, 2) : []
+      const html = response.ok && response.headers.get('content-type')?.includes('html') ? await readJustPast(MAX_PAGE_BYTES, response) : null
+      return html ? iconsOfPage(Buffer.from(html).toString('utf8'), response.url || page).slice(0, MAX_DRAWN_ON_A_PAGE) : []
     } catch {
       return []
     }
   }
 
-  for (const src of namedIcons(server).slice(0, 2)) {
+  for (const src of namedIcons(server).slice(0, MAX_NAMED)) {
     const found = await pictureAt(src, true)
     if (found) return found
   }

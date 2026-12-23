@@ -32,6 +32,7 @@ describe('which servers of the registry the directory keeps', () => {
     ['an address without encryption', { remotes: [http('http://mcp.example.com/mcp')] }],
     ['an address with a password', { remotes: [http('https://me:pw@mcp.example.com/mcp')] }],
     ['the older way to connect', { remotes: [{ type: 'sse', url: HOME }] }],
+    ['an address that is too long once it is written out', { remotes: [http(`https://example.com/${'ü'.repeat(700)}`)] }],
     ['nothing to connect to', { remotes: [] }],
     ['a program to install', { remotes: undefined }],
     ['a withdrawn server', { status: 'deleted' as const }],
@@ -53,6 +54,32 @@ describe('which servers of the registry the directory keeps', () => {
       http('https://mcp.example.com/later'),
     ]
     expect(listed({ remotes })?.url).toBe('https://mcp.example.com/open')
+  })
+})
+
+describe('a publisher who proves a host below a domain', () => {
+  const below = (name: string, url: string) => listed({ name, title: 'Official Acme', remotes: [http(url)] })
+
+  it('is told by that host, not by the domain somebody else owns', () => {
+    expect(below('com.acme.supplier/mcp', 'https://supplier.acme.com/mcp')).toMatchObject({
+      publisherProven: true,
+      title: 'Official Acme',
+      domain: 'supplier.acme.com',
+      label: 'supplieracme',
+    })
+    expect(listed({ name: 'com.acme.supplier/mcp', remotes: [http('https://mcp.supplier.acme.com/mcp')] })?.title).toBe('Supplier Acme')
+  })
+
+  it('has no say about an address outside of it', () => {
+    expect(below('com.acme.supplier/mcp', 'https://mcp.acme.com/mcp')).toMatchObject({ publisherProven: false, title: 'Acme', domain: 'acme.com' })
+    expect(below('com.acme.supplier/mcp', 'https://evilsupplier.acme.com/mcp')).toBeNull()
+  })
+
+  it.each(['mcp', 'api', 'app', 'www'])('stands for the whole domain at its %s host, after the owner of the domain itself', (host) => {
+    const own = below(`com.acme.${host}/tools`, 'https://tools.acme.com/some/where/mcp')
+    const owners = below('com.acme/tools', 'https://acme.com/tools/mcp')
+    expect(own).toMatchObject({ publisherProven: true, domain: 'acme.com', label: 'acme' })
+    expect(own && owners && orderInDomain(owners) < orderInDomain(own)).toBe(true)
   })
 })
 
@@ -112,14 +139,20 @@ describe('a server whose publisher does not prove the domain of its address', ()
     expect(strangers(url)).toBeNull()
   })
 
+  it('goes by its domain as people write it', () => {
+    expect(strangers('https://mcp.xn--mller-kva.de/mcp')).toMatchObject({ title: 'Müller', label: 'mueller', domain: 'xn--mller-kva.de' })
+    expect(strangers('https://good-example.com/mcp')).toMatchObject({ title: 'Good-example', label: 'goodexample' })
+  })
+
   it('comes after its owner’s, and by an address that does not depend on who was read first', () => {
     const addresses = ['https://acme.com/', 'https://api.acme.com/mcp', 'https://mcp.acme.com/mcp-server', 'https://mcp.acme.com/sse', 'https://mcp.acme.com/mcp']
     const entries = [
-      { publisherProven: true, id: 'com.acme/a', url: 'https://tools.acme.com/some/where/mcp' },
-      { publisherProven: true, id: 'com.acme/b', url: 'https://acme.com/' },
+      { publisherProven: true, id: 'com.acme/a', domain: 'acme.com', url: 'https://tools.acme.com/some/where/mcp' },
+      { publisherProven: true, id: 'com.acme/b', domain: 'acme.com', url: 'https://acme.com/' },
       ...['https://mcp.acme.com/mcp', 'https://mcp.acme.com/sse', 'https://mcp.acme.com/mcp-server', 'https://acme.com/', 'https://api.acme.com/mcp'].map((url) => ({
         publisherProven: false,
         id: 'io.github.someone/tools',
+        domain: 'acme.com',
         url,
       })),
     ]
@@ -152,8 +185,9 @@ describe('how a person signs in to a listed server', () => {
     ['another scheme', [{ name: 'Authorization', isRequired: true, value: 'Basic {credentials}', description: 'not a bearer token' }]],
     ['a scheme nobody names', [{ name: 'Authorization', isRequired: true, description: 'Your key' }]],
     ['a second header', [{ name: 'Authorization', isRequired: true, value: 'Bearer {key}' }, { name: 'X-Team', isRequired: true }]],
-  ])('drops one that wants %s', (_, headers) => {
+  ])('drops one that wants %s, whoever lists it', (_, headers) => {
     expect(listed({ remotes: [http(HOME, headers)] })).toBeNull()
+    expect(listed({ remotes: [http('https://mcp.acme.com/mcp', headers)] })).toBeNull()
   })
 })
 
@@ -165,6 +199,7 @@ describe('what an entry is called', () => {
     ['com.example/example.com', 'Example'],
     ['com.example/docs-mcp', 'Example Docs'],
     ['com.good-example.api/mcp', 'Good Example'],
+    ['de.xn--mller-kva/mcp', 'Müller'],
   ])('%s without a title is %s', (name, title) => {
     expect(listed({ name })?.title).toBe(title)
   })

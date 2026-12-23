@@ -1,11 +1,10 @@
 import 'server-only'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
 import { ApiError, NotFoundError } from '@/lib/api/errors'
-import { findIcon, type ConnectorIcon, type ServerIdentity } from '../icon'
+import { findIcon, iconIsFresh, type ConnectorIcon, type ServerIdentity } from '../icon'
 import { openOutbound } from '../outbound'
 import { saveDirectoryIcon, selectDirectoryIcon, type EntryAtDomain } from './repository'
 
-const ICON_FRESH_MS = 30 * 24 * 60 * 60 * 1000
 const LOOKUPS_AT_ONCE = 8
 const MAX_WAITING = 64
 
@@ -60,7 +59,7 @@ async function readOrLookUp(id: string): Promise<Picture | null> {
   const known = await selectDirectoryIcon(id)
   if (!known) throw new NotFoundError('The directory has no such service')
   const { entry, server, lookedAt, picture } = known
-  if (lookedAt !== null && Date.now() - lookedAt.getTime() < ICON_FRESH_MS) return picture
+  if (iconIsFresh(lookedAt, picture !== null)) return picture
   return (await inTurn(() => lookUp(entry, server))) ?? picture
 }
 

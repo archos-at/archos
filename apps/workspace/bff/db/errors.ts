@@ -15,14 +15,26 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
   return violates(error, FOREIGN_KEY_VIOLATION, constraint)
 }
 
-function violates(error: unknown, sqlstate: string, constraint: string | undefined): boolean {
+interface DatabaseError {
+  readonly code: unknown
+  readonly constraint_name?: unknown
+}
+
+function* databaseErrorsIn(error: unknown): Generator<DatabaseError> {
   let current: unknown = error
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth += 1) {
-    if (typeof current === 'object' && current !== null && 'code' in current) {
-      const { code, constraint_name: name } = current as { code: unknown; constraint_name?: unknown }
-      if (code === sqlstate) return constraint === undefined || name === constraint
-    }
+    if (typeof current === 'object' && 'code' in current) yield current as DatabaseError
     current = current instanceof Error ? current.cause : undefined
   }
-  return false
 }
+
+function violates(error: unknown, sqlstate: string, constraint: string | undefined): boolean {
+  const found = databaseErrorsIn(error).find(({ code }) => code === sqlstate)
+  return found !== undefined && (constraint === undefined || found.constraint_name === constraint)
+}
+
+const DATA_EXCEPTION_CONSTRAINT_OR_LIMIT = /^(?:22|23|54)[0-9A-Z]{3}$/
+
+/** The values themselves are what the database does not take, so the same statement without them goes through. */
+export const refusesTheValues = (error: unknown): boolean =>
+  databaseErrorsIn(error).some(({ code }) => DATA_EXCEPTION_CONSTRAINT_OR_LIMIT.test(String(code)))
