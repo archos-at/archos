@@ -32,9 +32,8 @@ export function StoryPicture({
 }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { plan } = picture
-  const [own, setOwn] = useState<StoryView | null>(null)
+  const [view, setView] = useState<StoryView>(() => firstView(plan, picture.words))
   const rises = hasHeights(plan)
-  const view = rises ? (own ?? firstView(plan, picture.words)) : 'plan'
   const risen = useGlide(view === 'space' ? 1 : 0)
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
   if (!rises)
@@ -56,7 +55,7 @@ export function StoryPicture({
         value={view}
         onValueChange={(next) => {
           if (next !== 'plan' && next !== 'space') return
-          setOwn(next)
+          setView(next)
           risen.to(next === 'space' ? 1 : 0)
         }}
       >
