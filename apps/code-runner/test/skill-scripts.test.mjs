@@ -267,7 +267,7 @@ test("the key figure that is the finding stands in ink where the accent colours 
     source.set("assets/7f3a-mark.svg", Buffer.from(LOGO));
   };
   const { docx, pptx } = await madeIn({ accent: "figures" }, { change, formats: ["docx", "pptx"] });
-  const toneOf = (xml, tag, text, color) => [...xml.matchAll(new RegExp(`<${tag}:r>(?:(?!</${tag}:r>).)*</${tag}:r>`, "gs"))].map(([run]) => run).filter((run) => run.includes(`>${text}</${tag}:t>`)).map((run) => color.exec(run)[1]);
+  const toneOf = (xml, tag, text, color) => xml.split(`<${tag}:r>`).slice(1).map((rest) => rest.split(`</${tag}:r>`)[0]).filter((run) => run.includes(`>${text}</${tag}:t>`)).map((run) => color.exec(run)[1]);
   assert.deepEqual(toneOf(docx.get(PART.docx), "w", "05.12.2026", /<w:color w:val="(\w+)"/), [ink]);
   assert.ok(toneOf(docx.get(PART.docx), "w", "6", /<w:color w:val="(\w+)"/).includes(accent));
   assert.ok(toneOf(slidesOf(pptx), "a", "+39.000", /<a:srgbClr val="(\w+)"/).every((tone) => tone === ink));

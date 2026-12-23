@@ -67,11 +67,13 @@ function sideInWord(paragraph: string, width: number): Side | null {
   return (paragraph.slice(0, drawing).match(/<(?:[\w.-]+:)?tab\s*\/>/g) ?? []).length >= 2 ? 'right' : 'left'
 }
 
+const FURNITURE = { header: /^word\/header\d*\.xml$/i, footer: /^word\/footer\d*\.xml$/i }
+
 function inWord(entries: OoxmlEntries): Placed[] {
   const width = pageWidth(entries)
   return (['header', 'footer'] as const).flatMap((furniture) =>
     Object.keys(entries)
-      .filter((name) => new RegExp(`^word/${furniture}\\d*\\.xml$`, 'i').test(name))
+      .filter((name) => FURNITURE[furniture].test(name))
       .flatMap((part) => {
         const targets = relationships(entries, part)
         return elements(decoder.decode(entries[part]), 'p').flatMap((paragraph) =>

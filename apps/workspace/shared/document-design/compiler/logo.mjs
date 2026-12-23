@@ -7,6 +7,8 @@ const SLIDE_BOX = [40, 7.6]
 const FOOTER_BOX = [40, 6.4]
 const SLIDE_MARGIN = { top: 11.43, side: 15.24, bottom: 11.43 }
 const PNG_SIGNATURE = '89504e470d0a1a0a'
+const WIDTH = /\swidth\s*=\s*["']([^"']+)["']/
+const HEIGHT = /\sheight\s*=\s*["']([^"']+)["']/
 const DRAWN = /<(?:path|rect|circle|ellipse|polygon|polyline|line|text|use)\b/
 
 const isPng = (bytes) => Buffer.from(bytes.subarray(0, 8)).toString('hex') === PNG_SIGNATURE
@@ -14,8 +16,8 @@ const isPng = (bytes) => Buffer.from(bytes.subarray(0, 8)).toString('hex') === P
 function ratioOf(svg) {
   const tag = /<svg\b[^>]*>/.exec(svg)?.[0] ?? ''
   const box = /\bviewBox\s*=\s*["']([^"']+)["']/.exec(tag)?.[1].trim().split(/[\s,]+/).map(Number)
-  const side = (name) => Number.parseFloat(new RegExp(`\\s${name}\\s*=\\s*["']([^"']+)["']`).exec(tag)?.[1] ?? '')
-  const [width, height] = box?.length === 4 ? box.slice(2) : [side('width'), side('height')]
+  const side = (pattern) => Number.parseFloat(pattern.exec(tag)?.[1] ?? '')
+  const [width, height] = box?.length === 4 ? box.slice(2) : [side(WIDTH), side(HEIGHT)]
   return width > 0 && height > 0 ? width / height : 1
 }
 

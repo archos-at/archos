@@ -72,7 +72,7 @@ export function LivingSheet({ design, logo }: { design: DesignJson; logo: string
         </span>
         <span
           aria-hidden
-          className="bg-sheet absolute right-3 bottom-3 grid size-8 place-items-center rounded-full opacity-0 shadow-sm transition-opacity duration-quick group-hover:opacity-100 group-focus-visible:opacity-100 max-lg:opacity-100 motion-reduce:transition-none"
+          className="bg-sheet absolute right-3 bottom-3 grid size-8 place-items-center rounded-full opacity-0 shadow-sm transition-opacity duration-quick group-hover:opacity-100 group-focus-visible:opacity-100 max-lg:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none"
         >
           <Maximize2 className="size-4" />
         </span>
