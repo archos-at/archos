@@ -39548,11 +39548,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "What to do or find, in a few plain words. Empty lists every tool.",
+              "description": "What to do or find, in a few plain words of the service’s language, mostly English, or the names of tools. Empty names every tool.",
               "type": "string",
               "maxLength": 200
             },
-            "description": "What to do or find, in a few plain words. Empty lists every tool."
+            "description": "What to do or find, in a few plain words of the service’s language, mostly English, or the names of tools. Empty names every tool."
           },
           {
             "name": "connectorId",

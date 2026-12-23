@@ -79,30 +79,43 @@ export async function findConnectorTools(session: AuthorizedSession, input: Conn
       return [{ id: connector.id, connector: connector.name, tool: name, title, description, inputSchema, changes, waitsForPerson: verdict === 'asks' }]
     }),
   )
-  const ranked = rankedTools(tools, input.query ?? '')
-  const limit = input.limit ?? DEFAULT_FOUND
-  const listed = ranked.slice(0, limit)
+  const listed = toolsFor(tools, input.query ?? '', input.limit ?? DEFAULT_FOUND)
+  const shown = new Set(listed)
   return {
     instructions: usable.flatMap(({ connector, account }) =>
       account?.instructions && listed.some(({ id }) => id === connector.id) ? [{ connector: connector.name, text: account.instructions }] : [],
     ),
     tools: listed,
-    more: Math.max(0, ranked.length - limit),
+    others: usable.flatMap(({ connector: { id, name } }) => {
+      const names = tools.filter((tool) => tool.id === id && !shown.has(tool)).map(({ tool }) => tool)
+      return names.length > 0 ? [{ id, connector: name, tools: names }] : []
+    }),
     unavailable: offered
       .filter((connection) => !usable.includes(connection))
       .map(({ connector }) => ({ connector: connector.name, why: on.get(connector.id) ? ('signed-out' as const) : ('switched-off-here' as const) })),
   }
 }
 
+/** Tools asked for by name come alone. A query that singles none out shows them only where they all fit. */
+function toolsFor(tools: FoundTool[], query: string, limit: number): FoundTool[] {
+  const words = query.split(/[\s,]+/).filter(Boolean)
+  const named = tools.filter(({ tool }) => words.includes(tool))
+  if (named.length > 0 && words.every((word) => named.some(({ tool }) => tool === word))) return named
+  const ranked = rankedTools(tools, query)
+  if (named.length === 0 && ranked.length === 0) return tools.length > limit ? [] : tools
+  return [...new Set([...named, ...ranked])].slice(0, limit)
+}
+
 function rankedTools(tools: FoundTool[], query: string): FoundTool[] {
-  if (!query) return tools
   const texts = tools.map((tool) => ({
     tool,
     text: { name: tool.tool, summary: `${tool.connector} ${tool.title ?? ''}`, description: tool.description },
   }))
   const score = operationScorer(query, texts.map(({ text }) => text))
-  return texts
-    .map(({ tool, text }) => ({ tool, score: score(text) }))
+  const hits = texts.map(({ tool, text }) => ({ tool, score: score(text) }))
+  if (hits.every((hit) => hit.score === hits[0]?.score)) return []
+  return hits
+    .filter((hit) => hit.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((hit) => hit.tool)
 }

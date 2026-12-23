@@ -368,7 +368,21 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const chat = await chatOf(asker)
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, { query: 'share a file with somebody', limit: 1 }))
     expect(found.tools.map(({ tool }) => tool)).toEqual(['share_file'])
-    expect(found.more).toBe(3)
+    expect(found.others).toEqual([{ id, connector: 'Files', tools: ['search_files', 'delete_file', 'fails'] }])
+  })
+
+  it('answers names with those tools alone, and names every tool where the query singles none out', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const find = async (query?: string) => {
+      const { tools, others } = await inChat(asker, chat, () => connectors.findConnectorTools(asker, { query, limit: 2 }))
+      return [tools.map(({ tool }) => tool), others.flatMap((other) => other.tools)]
+    }
+    const all = ['search_files', 'share_file', 'delete_file', 'fails']
+    expect(await find('delete_file, search_files')).toEqual([['search_files', 'delete_file'], ['share_file', 'fails']])
+    expect(await find('delete_file list_workspaces')).toEqual([['delete_file', 'search_files'], ['share_file', 'fails']])
+    for (const nothingSingledOut of [undefined, 'zebra crossing']) expect(await find(nothingSingledOut)).toEqual([[], all])
   })
 
   it('renews the sign-in once when several calls find it run out', async () => {
@@ -398,7 +412,7 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
     expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
-    expect(found).toEqual({ instructions: [], tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+    expect(found).toEqual({ instructions: [], tools: [], others: [], unavailable: [{ connector: 'Files', why: 'signed-out' }] })
   })
 
   it('hands the agent what the service says about its tools, only beside tools of that service', async () => {

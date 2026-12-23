@@ -140,7 +140,7 @@ export const connectorCallbackQuery = z.object({
 })
 
 export const connectorFindQuery = z.object({
-  query: z.string().trim().max(200).optional().describe('What to do or find, in a few plain words. Empty lists every tool.'),
+  query: z.string().trim().max(200).optional().describe('What to do or find, in a few plain words of the service’s language, mostly English, or the names of tools. Empty names every tool.'),
   connectorId: z.guid().optional().describe('Only this connector’s tools.'),
   limit: z.coerce.number().int().min(1).max(20).optional().describe('At most this many (default 6).'),
 })
@@ -163,7 +163,9 @@ export const connectorFindResponseSchema = z.object({
     .array(z.object({ connector: z.string(), text: z.string() }))
     .describe('What the services of the listed tools say about using them, in their own words.'),
   tools: z.array(foundToolSchema),
-  more: z.number().int().min(0).describe('Tools that also fit and are not listed.'),
+  others: z
+    .array(z.object({ id: z.guid(), connector: z.string(), tools: z.array(z.string()) }))
+    .describe('The names of the tools this chat may use that are not in `tools`.'),
   unavailable: z
     .array(z.object({ connector: z.string(), why: z.enum(['signed-out', 'switched-off-here']) }))
     .describe('Connectors the person has and this chat cannot use now.'),

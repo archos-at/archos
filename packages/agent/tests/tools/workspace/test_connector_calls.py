@@ -229,7 +229,7 @@ async def test_nothing_a_service_answers_becomes_a_source(server) -> None:  # no
 
 async def test_a_search_over_several_connectors_names_none(server) -> None:  # noqa: F811
     server.append(
-        structured_answer({"tools": [DRIVE_TOOL, NOTION_TOOL], "more": 0, "unavailable": []}, "Found 2 tools.")
+        structured_answer({"tools": [DRIVE_TOOL, NOTION_TOOL], "others": [], "unavailable": []}, "Found 2 tools.")
     )
 
     with capturing_settled_rows() as rows:
