@@ -33,11 +33,17 @@ describe('listRecentDecidedProposals', () => {
       { id: 'b', kind: 'memory', status: 'failed', payload: {}, decidedAt: '2026-09-02T09:00:00Z' },
       { id: 'c', kind: 'memory', status: 'proposed', payload: {}, decidedAt: null },
       { id: 'd', kind: 'memory', status: 'dismissed', payload: {}, decidedAt: null },
+      { id: 'e', kind: 'operation', status: 'failed', payload: {}, decidedAt: '2026-09-02T09:00:00Z', facts: { asks: [], measured: 'nothing_changed' } },
     ])
     const rows = await listRecentDecidedProposals('proj-1', 'org-1', 40, db)
     expect(rows).toHaveLength(1)
     expect(rows[0].decidedAt).toBeInstanceOf(Date)
     expect(rows[0].decidedAt.toISOString()).toBe('2026-09-02T09:00:00.000Z')
-    expect(rows[0]).toMatchObject({ id: 'a', status: 'applied', kind: 'memory' })
+    expect(rows[0]).toMatchObject({ id: 'a', status: 'applied', kind: 'memory', takenBack: false })
+  })
+
+  it.each([['by_mode', 'failed'], ['by_person', 'applied']])('keeps what was taken back %s', async (takenBack, status) => {
+    const { db } = executorReturning([{ id: 'a', kind: 'operation', status, payload: {}, decidedAt: '2026-09-02T09:00:00Z', facts: { asks: [], takenBack } }])
+    expect(await listRecentDecidedProposals('proj-1', 'org-1', 40, db)).toMatchObject([{ id: 'a', status, takenBack: true }])
   })
 })

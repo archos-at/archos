@@ -1,8 +1,0 @@
----
-# area: bim
-# date: 2026-12-22
-operators:
-  - >
-    Archicad is connected through one installer that waits while Archicad is open and puts everything back on removal.
-    The connection page offers it once cadInstallerWindowsUrl and cadInstallerMacosUrl hold https addresses of the
-    files; keep "unsigned" in their names, so the page explains the warning.

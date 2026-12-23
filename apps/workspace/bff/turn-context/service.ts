@@ -47,7 +47,7 @@ import { calendarDayIn } from '@/lib/format'
 import {
   MAX_WORKSPACE_PROPOSALS,
   type WorkspaceFacts,
-  appliedModelChangeOf,
+  toldByItsChange,
   proposalOutcomeOf,
   proposalSummaryOf,
   renderWorkspaceBlock,
@@ -120,13 +120,14 @@ async function loadWorkspaceBlock(
     activeRuns,
     proposals: (proposals ?? [])
       .slice(0, MAX_WORKSPACE_PROPOSALS)
-      .filter((row) => !toldAsChange.has(appliedModelChangeOf(row.kind, row.payload) ?? ''))
+      .filter((row) => !toldByItsChange(row, toldAsChange))
       .map((row) => ({
       id: row.id,
       kind: row.kind,
       status: row.status,
       summary: proposalSummaryOf(row.kind, row.payload),
       outcome: proposalOutcomeOf(row.results),
+      takenBack: row.decisionFacts?.takenBack,
     })),
     proposalsTruncated: (proposals?.length ?? 0) > MAX_WORKSPACE_PROPOSALS,
     officeConventions,

@@ -9,6 +9,7 @@ import {
   ChangeBody,
   ChangeDetails,
   FiledCoverage,
+  commonAction,
   commonType,
   closedOf,
   problemOf,
@@ -35,6 +36,12 @@ import { OperationReceipt } from './ProposalReceipts'
 import { ProposalShell } from './ProposalShell'
 
 const CARD_WIDTH = 'max-w-[29rem]'
+const ACCEPT_LABEL = {
+  create: 'change.acceptCreate',
+  modify: 'change.accept',
+  set: 'change.accept',
+  delete: 'change.acceptDelete',
+} as const
 
 export function CadChangeReceipt(props: OperationReceiptProps): JSX.Element {
   const change = proposedChangeOf(props.input)
@@ -112,8 +119,7 @@ function ChangeProposal({
   const chosen =
     server.proposal?.canDecide && !applying && !empty ? selection : undefined
   const elements = words.count(commonType(selection.kept.filter(({ kept }) => !kept)), selection.elements)
-  const deletes =
-    selection.kept.length > 0 && selection.kept.every((row) => row.action === 'delete')
+  const accept = ACCEPT_LABEL[commonAction(selection.kept) ?? 'modify']
   return (
     <div ref={card} className={CARD_WIDTH}>
       <ProposalReceipt
@@ -136,7 +142,7 @@ function ChangeProposal({
           !change || empty
             ? null
             : {
-                label: selection.kept.length > 0 && selection.elements === 0 ? t('change.acceptAll') : t(deletes ? 'change.acceptDelete' : 'change.accept', { elements }),
+                label: selection.kept.length > 0 && selection.elements === 0 ? t('change.acceptAll') : t(accept, { elements }),
                 working: t('change.accepting'),
                 body: selection.takenOut > 0 ? { without: [...selection.without] } : undefined,
               }

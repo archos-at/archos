@@ -1,7 +1,0 @@
----
-# area: bim
-# date: 2026-12-22
-operators:
-  - >
-    A proposed change to the open Archicad model is shown in 3D on the storeys below it, with a switch to the floor plan.
-    "In Archicad zeigen" opens the 3D window, so the elements are seen whatever storey is open.

@@ -62,7 +62,10 @@ async def read_plan(
     here = [guid for guid, one in marked.items() if one == story][:SHAPES]
     details = {**around.details, **{guid: one for guid, one in known.items() if exists(one)}}
     details |= await _read_missing(instance, here, details)
-    owners = filter(None, (_owner(details[guid]) for guid in here if guid in details))
+    added = [one for one in creations if one.story == story]
+    owners = filter(
+        None, map(_owner, [*(details[guid] for guid in here if guid in details), *(one.host for one in added)])
+    )
     details |= await _read_missing(instance, owners, details)
     leaves = {guid: leaves_of(one) for guid, one in details.items() if guid in around.details or guid in marked}
     owned = {guid: leaves_of(details.get(_owner(details[guid]))) for guid in leaves}
@@ -72,11 +75,7 @@ async def read_plan(
     rises = {
         guid: rise_of(details[guid]["type"], one, owned[guid], own.elevation) for guid, one in leaves.items() if own
     }
-    new = [
-        _shape(None, one.type, _outline_of_new(one), "changed", rise=_rise_of_new(one, own))
-        for one in creations
-        if one.story == story
-    ]
+    new = [_drawn_where_it_goes_or_what_it_is_put_to(one, own, details) for one in added]
 
     def placed(guid: str, role: str) -> dict | None:
         one = details[guid]
@@ -145,9 +144,17 @@ def _owner(detail: Mapping) -> str | None:
     return owner["guid"].upper() if owner else None
 
 
-def _outline_of_new(one: Creation) -> Outline | None:
+def _drawn_where_it_goes_or_what_it_is_put_to(
+    one: Creation, own: Story | None, details: Mapping[str, dict]
+) -> dict | None:
+    given = one.place if one.place is not None else flattened(one.given)
     host = leaves_of(one.host) or flattened(one.host)
-    return outline_of(one.type, one.place if one.place is not None else flattened(one.given), host)
+    if outline := outline_of(one.type, given, host):
+        return _shape(None, one.type, outline, "changed", rise=_rise_of_new(one.type, given, host, own))
+    if not exists(one.host):
+        return None
+    kind, carrier = one.host["type"], leaves_of(details.get(_owner(one.host)))
+    return _shape(None, kind, outline_of(kind, host, carrier), "changed", rise=_rise_of_new(kind, host, carrier, own))
 
 
 def zone_name_or_number(detail: Mapping) -> str | None:
@@ -157,13 +164,11 @@ def zone_name_or_number(detail: Mapping) -> str | None:
     return next((one.strip()[:ROOM_NAME] for one in given if isinstance(one, str) and one.strip()), None)
 
 
-def _rise_of_new(one: Creation, own: Story | None) -> Rise | None:
+def _rise_of_new(kind: str, given: Mapping, host: Mapping, own: Story | None) -> Rise | None:
     if own is None:
         return None
     standing = {"zCoordinate": own.elevation, "sillHeight": 0.0, "offsetFromTop": 0.0}
-    given = one.place if one.place is not None else flattened(one.given)
-    host = leaves_of(one.host) or flattened(one.host)
-    return rise_of(one.type, {**standing, **given}, {**standing, **host}, own.elevation)
+    return rise_of(kind, {**standing, **given}, {**standing, **host}, own.elevation)
 
 
 def _shape(

@@ -81,6 +81,14 @@ def test_a_room_is_also_selected_and_the_persons_own_view_and_selection_come_bac
     assert office.archicad.selection == ()
 
 
+def test_rooms_in_several_colors_keep_them_and_are_not_selected(office):
+    first, second = of_kind(office, 1, kind="Zone")
+    groups = [{"color": "#d92d20", "guids": [first]}, {"color": "#12b76a", "guids": [second]}]
+    office.workspace.result("show", {"groups": groups})
+    assert set(office.archicad.highlight.colors) == {first, second}
+    assert office.archicad.selection == ()
+
+
 def test_what_the_person_selected_stays_and_so_does_the_view_they_moved_to(office):
     walls, zones = of_kind(office, 0), of_kind(office, 1, kind="Zone")
     office.archicad.person_selects(*walls)

@@ -4,7 +4,7 @@ import { cadStandingLines } from './cad-standing'
 import type { CadStanding } from '@/lib/cad/turn-standing'
 import { overviewLines } from './open-model-overview'
 import type { CadModelNames } from '@/lib/cad/wire'
-import type { WorkModeView } from '@/lib/autonomy/wire'
+import type { DecisionFacts, TakenBack, WorkModeView } from '@/lib/autonomy/wire'
 import { workModeLine } from './work-mode-line'
 
 export const WORKSPACE_BLOCK_HEADER = 'WORKSPACE v1'
@@ -23,6 +23,7 @@ export interface WorkspaceProposalFact {
   status: ProposedChangeStatus
   summary: string
   outcome?: string | null
+  takenBack?: TakenBack | null
 }
 
 export interface WorkspaceFacts {
@@ -65,14 +66,20 @@ const STATUS_WORDS: Record<ProposedChangeStatus, string> = {
   dismissed: 'dismissed by the person',
 }
 
+const TAKEN_BACK_WORDS: Record<TakenBack, string> = {
+  by_mode: 'carried out without asking, came out otherwise than announced, and TAKEN BACK by itself',
+  by_person: 'applied, then TAKEN BACK by the person',
+}
+
 const clip = (text: string, max: number): string => {
   const line = text.replace(/\s+/g, ' ').trim()
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
 function proposalLine(proposal: WorkspaceProposalFact): string {
-  const parts = [proposal.id, STATUS_WORDS[proposal.status], `${proposal.kind}: ${clip(proposal.summary, MAX_PROPOSAL_LINE_CHARS)}`]
-  if (proposal.outcome && proposal.outcome.trim()) parts.push(clip(proposal.outcome, MAX_PROPOSAL_LINE_CHARS))
+  const { takenBack, status, outcome } = proposal
+  const parts = [proposal.id, takenBack ? TAKEN_BACK_WORDS[takenBack] : STATUS_WORDS[status], `${proposal.kind}: ${clip(proposal.summary, MAX_PROPOSAL_LINE_CHARS)}`]
+  if (!takenBack && outcome?.trim()) parts.push(clip(outcome, MAX_PROPOSAL_LINE_CHARS))
   return `- ${parts.join(' · ')}`
 }
 
@@ -174,6 +181,11 @@ export function appliedModelChangeOf(kind: ProposedChangeKind, payload: unknown)
   const params = isRecord(payload.input) ? payload.input.params : null
   return isRecord(params) && typeof params.changeId === 'string' ? params.changeId : null
 }
+
+export const toldByItsChange = (
+  { kind, payload, decisionFacts }: { kind: ProposedChangeKind; payload: unknown; decisionFacts?: DecisionFacts | null },
+  toldAsChange: ReadonlySet<string>
+): boolean => decisionFacts?.takenBack !== 'by_mode' && toldAsChange.has(appliedModelChangeOf(kind, payload) ?? '')
 
 export function proposalOutcomeOf(results: unknown): string | null {
   if (!Array.isArray(results)) return null

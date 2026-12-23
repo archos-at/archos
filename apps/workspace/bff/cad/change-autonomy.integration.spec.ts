@@ -80,6 +80,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
   let office: typeof import('@/lib/organizations/work-without-asking')
   let changing: typeof import('./change-service')
   let autonomy: typeof import('./change-autonomy')
+  let decisions: typeof import('@/lib/projects/proposal-decision-rows')
   let connection: typeof import('./connection-service')
   let connector: typeof import('./connector-service')
   let acting: typeof import('@/lib/agent-api/acting-session')
@@ -109,6 +110,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
   }
   const click = (id: string) => asAnna(() => proposals.applyProposal(ANNA, id, request()))
   const modeNow = async () => (await asAnna(() => modes.workModeView(ANNA))).mode
+  const decided = () => asAnna(() => decisions.listRecentDecidedProposals(projectId, ORG, 1))
   const card = (id: string) => asAnna(() => proposals.getProposal(ANNA, id))
   const fireOf = (guid: string) => program.elements.get(guid)?.properties[FIRE]
   const reasons = ({ decision_facts: facts }: Row) => facts?.asks.map(({ code }) => code)
@@ -176,6 +178,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
     office = await import('@/lib/organizations/work-without-asking')
     changing = await import('./change-service')
     autonomy = await import('./change-autonomy')
+    decisions = await import('@/lib/projects/proposal-decision-rows')
     connection = await import('./connection-service')
     connector = await import('./connector-service')
     acting = await import('@/lib/agent-api/acting-session')
@@ -354,6 +357,7 @@ describe.skipIf(!url)('a change to the open model on the standing yes of its per
       expect(said).toContain('TAKEN BACK')
       expect(said).toContain('the switch is back on asking first')
       expect(row).toMatchObject({ status: 'failed', decision_source: 'mode', decision_facts: { measured: 'otherwise', takenBack: 'by_mode', differs: [{ code: 'touched_more', count: 1 }] } })
+      expect(await decided()).toMatchObject([{ id: row.id, status: 'failed', takenBack: true }])
       expect(await modeNow()).toBe('ask')
       expect(audited.mock.calls.map(([event]) => event).filter(({ action }) => action === 'agent.work_mode.chosen').at(-1)?.metadata).toMatchObject({ mode: 'ask', previous: 'report', missed: row.id })
       program.alsoChanged = []

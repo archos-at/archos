@@ -19,8 +19,9 @@ OUTLINES = (
     ("polygonCoordinates", "polygonArcs"),
     ("pivotPolygonOutline", "pivotPolygonArcs"),
     ("coordinates", "arcs"),
+    ("witnessPoints", "arcs"),
 )
-OPEN_TYPES = ("PolyLine", "Line", "Arc", "Spline")
+OPEN_TYPES = ("PolyLine", "Line", "Arc", "Spline", "Dimension")
 CENTRES = ("origin", "position", "coordinate", "coordinates")
 OPENINGS = ("Door", "Window")
 RUNNING_NUMBER = re.compile(r"\d+\s*[a-zA-Z]?$")
@@ -118,7 +119,7 @@ def _polygon(kind: str, leaves: Leaves) -> Outline | None:
     for name, arcs in OUTLINES:
         corners = leaves.get(name)
         if isinstance(corners, list) and len(corners) > 1:
-            spots = [(one["x"], one["y"]) for one in corners]
+            spots = [(one["x"], one["y"]) for one in (one.get("coordinate", one) for one in corners)]
             return _finished(_bent(spots, leaves.get(arcs)), kind not in OPEN_TYPES)
     return None
 

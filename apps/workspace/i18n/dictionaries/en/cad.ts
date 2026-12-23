@@ -169,6 +169,7 @@ export const cad = {
       'Please check in the model whether the change “{title}” was applied. Do not change anything.',
     accept: 'Change {elements}',
     acceptAll: 'Apply',
+    acceptCreate: 'Add {elements}',
     acceptDelete: 'Delete {elements}',
     nothingLeft: 'No element selected.',
     leftOut: 'Not included',

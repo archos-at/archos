@@ -56,6 +56,7 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
   let door: typeof import('@/lib/agent-api/discovery-call')
   let standing: typeof import('@/lib/proposals/standing-yes')
   let modes: typeof import('./service')
+  let decisions: typeof import('@/lib/projects/proposal-decision-rows')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let projectId = ''
@@ -73,6 +74,7 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
     if (!row) throw new Error(JSON.stringify(answer.content))
     return { said: answer.content.map((part) => (part as { text?: string }).text ?? '').join('\n'), row }
   }
+  const decided = () => asAnna(() => decisions.listRecentDecidedProposals(projectId, ORG, 1))
   const back = (id: string) => asAnna(() => standing.takeBackProposal(ANNA, id))
   const reasons = (row: Row) => row.decision_facts?.asks.map(({ code }) => code)
   const DONE = { status: 'applied', decision_source: 'mode', decision_facts: { asks: [], measured: 'as_announced' } }
@@ -104,6 +106,7 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
     door = await import('@/lib/agent-api/discovery-call')
     standing = await import('@/lib/proposals/standing-yes')
     modes = await import('./service')
+    decisions = await import('@/lib/projects/proposal-decision-rows')
     await execute(sql`INSERT INTO organizations (workos_organization_id) VALUES (${ORG})`)
     const [project] = await execute<{ id: string }>(
       sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Lindengasse', ${ANNA.userId}, ${`c_${ORG}`}) RETURNING id`
@@ -127,8 +130,10 @@ describe.skipIf(!url)('plain work on the standing yes, against Postgres', () => 
     expect(row).toMatchObject(DONE)
     expect(said).toContain('what was asked for is confirmed')
     expect((await documentNow(id)).display_name).toBe('Schnitt Stiegenhaus')
+    expect(await decided()).toMatchObject([{ id: row.id, takenBack: false }])
     await back(row.id)
     expect((await documentNow(id)).display_name).toBeNull()
+    expect(await decided()).toMatchObject([{ id: row.id, status: 'applied', takenBack: true }])
   })
 
   it('leaves a name alone that somebody changed since', async () => {
