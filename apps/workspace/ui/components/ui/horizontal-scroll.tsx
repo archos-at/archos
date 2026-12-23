@@ -15,7 +15,7 @@ interface Overflow {
 
 const maskFor = ({ start, end }: Overflow): string | undefined => {
   if (!start && !end) return undefined
-  const from = start ? `transparent, black ${FADE_PX}px` : 'black, black'
+  const from = start ? `transparent, black var(--scroll-fade-start, ${FADE_PX}px)` : 'black, black'
   const to = end ? `black calc(100% - ${FADE_PX}px), transparent` : 'black, black'
   return `linear-gradient(to right, ${from}, ${to})`
 }

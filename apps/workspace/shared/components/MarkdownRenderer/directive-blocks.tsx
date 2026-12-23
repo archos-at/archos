@@ -3,18 +3,11 @@
 import { Children, createContext, useContext, useState, type FC, type ReactNode } from 'react'
 import type { Element } from 'hast'
 import type { ExtraProps } from 'react-markdown'
-import { Chip } from '@/components/ui/chip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Quote } from '@/components/ui/quote'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import {
-  CompareStackFrame,
-  CompareVariantCard,
-  CompareVariantLabel,
-  CompareVariantRow,
-  CompareVariantTitle,
-  CompareVariantValue,
   DetailsFrame,
   DetailsSummary,
   DisclosurePanel,
@@ -24,7 +17,6 @@ import {
   FigureTile,
   InlineDetailsLabel,
   PRINT_OPEN_CONTENT,
-  cellChipClass,
   MarkChip,
   NotFoundFrame,
   NotFoundPane,
@@ -115,9 +107,7 @@ export function AnswerBlock({ node, children }: NodeProps) {
   const name = prop(node, 'dataBlock') ?? ''
   if (name === 'details') return <DetailsBlock node={node}>{children}</DetailsBlock>
   return (
-    <div data-block={name} className={name === 'compare' ? '@container/compare' : undefined}>
-      {children}
-    </div>
+    <div data-block={name}>{children}</div>
   )
 }
 
@@ -321,43 +311,5 @@ export function Subsumption({ node, children }: NodeProps) {
         )
       })}
     </SubsumptionFrame>
-  )
-}
-
-export function CompareStack({ children }: NodeProps) {
-  return <CompareStackFrame>{children}</CompareStackFrame>
-}
-
-export function CompareVariant({ node, children }: NodeProps) {
-  const recommended = prop(node, 'dataRecommended') === 'true'
-  const parts = Children.toArray(children)
-  return (
-    <CompareVariantCard recommended={recommended}>
-      <CompareVariantTitle recommended={recommended}>{parts[0]}</CompareVariantTitle>
-      {parts.slice(1)}
-    </CompareVariantCard>
-  )
-}
-
-export function CompareRow({ children }: NodeProps) {
-  return <CompareVariantRow>{children}</CompareVariantRow>
-}
-
-export function CompareLabel({ children }: NodeProps) {
-  return <CompareVariantLabel>{children}</CompareVariantLabel>
-}
-
-export function CompareValue({ node, children }: NodeProps) {
-  const tone = prop(node, 'dataStatus')
-  return (
-    <CompareVariantValue>
-      {isStatusTone(tone) ? (
-        <Chip size="sm" variant={tone} data-testid="status-mark" data-tone={tone} className={cellChipClass}>
-          {children}
-        </Chip>
-      ) : (
-        children
-      )}
-    </CompareVariantValue>
   )
 }
