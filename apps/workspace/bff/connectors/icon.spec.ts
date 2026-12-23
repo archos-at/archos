@@ -85,6 +85,8 @@ describe('the picture of a connected service', () => {
     const pages = [`<!-- -->`.repeat(30_000), ' '.repeat(200_000), '<!--'.repeat(60_000)]
     for (const sent of pages) expect(await findIcon(SERVER, {}, web({ 'https://service.example/favicon.ico': sent }))).toBeNull()
     expect(iconsOfPage('<link '.repeat(150_000), 'https://service.example/')).toEqual([])
+    expect(iconsOfPage(`<link rel${' '.repeat(900_000)}>`, 'https://service.example/')).toEqual([])
+    expect(iconsOfPage(`<link${' rel="icon'.repeat(90_000)}>`, 'https://service.example/')).toEqual([])
   })
 
   it('gives up after a few tries', async () => {
@@ -104,6 +106,12 @@ describe('the picture of a connected service', () => {
     expect(iconsOfPage(html, 'https://service.example/start/')).toEqual([
       'https://service.example/start/mark.svg',
       'https://service.example/a.png?x=1&y=2',
+    ])
+  })
+
+  it('counts the first of an attribute written twice and passes over one without a value', () => {
+    expect(iconsOfPage('<link crossorigin rel="icon" href=/a.png href="/b.png" data-href="/c.png">', 'https://service.example/')).toEqual([
+      'https://service.example/a.png',
     ])
   })
 })

@@ -103,12 +103,16 @@ export const installFakeSocket = (scenario: PlayedTurn, sink: SocketSink): (() =
         play(scenario.script)
       } else if (message.type === 'interaction_response' && scenario.goesOn) {
         const { turn_id: turnId = '', interaction_id: interactionId = '' } = message
-        Object.assign(turn, { id: replyTurnId(turn.conversationId, { turnId, interactionId }), seq: 0, sentText: '' })
+        turn.id = replyTurnId(turn.conversationId, { turnId, interactionId })
+        turn.seq = 0
+        turn.sentText = ''
         play(scenario.goesOn)
       } else if (message.type === 'interaction_response' && scenario.afterAnswer) {
         play(scenario.afterAnswer)
       } else if (message.type === 'attach' && message.turn_id && scenario.goesOn) {
-        Object.assign(turn, { id: message.turn_id, conversationId: message.conversation_id ?? '', started: true })
+        turn.id = message.turn_id
+        turn.conversationId = message.conversation_id ?? ''
+        turn.started = true
         send({ type: 'CUSTOM', name: 'rejected', value: { of: 'attach', code: 'turn_not_found' } })
       } else if (message.type === 'cancel_turn' && scenario.afterCancel) {
         stopAll()

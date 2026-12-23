@@ -42,20 +42,25 @@ const largestFirst = (candidates: Candidate[]): string[] => candidates.toSorted(
 const namedIcons = ({ icons = [] }: ServerIdentity): string[] =>
   largestFirst(icons.filter((icon) => icon.theme !== 'dark').map(({ src, sizes = [] }) => ({ src, width: widthOf(sizes, 0) })))
 
-const attributeOf = (tag: string, name: string): string | null => {
-  const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)
-  return found ? (found[1] ?? found[2] ?? found[3] ?? '').replaceAll('&amp;', '&') : null
-}
+const ATTRIBUTE = /\s([^\s=<>"'/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g
+
+const attributesOf = (tag: string): ReadonlyMap<string, string> =>
+  new Map(
+    [...tag.matchAll(ATTRIBUTE)]
+      .toReversed()
+      .map(([, name, double, single, bare]) => [name.toLowerCase(), (double ?? single ?? bare ?? '').replaceAll('&amp;', '&')])
+  )
 
 export function iconsOfPage(html: string, page: string): string[] {
   const candidates = [...html.matchAll(/<link\s[^<>]*>/gi)].flatMap(([tag]): Candidate[] => {
-    const rel = (attributeOf(tag, 'rel') ?? '').toLowerCase().split(/\s+/)
-    const href = attributeOf(tag, 'href')
+    const attributes = attributesOf(tag)
+    const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/)
+    const href = attributes.get('href')
     const forHomeScreen = rel.includes('apple-touch-icon')
-    if (!href || !(forHomeScreen || rel.includes('icon')) || /dark/i.test(attributeOf(tag, 'media') ?? '')) return []
+    if (!href || !(forHomeScreen || rel.includes('icon')) || /dark/i.test(attributes.get('media') ?? '')) return []
     if (!URL.canParse(href, page)) return []
-    const sizes = (attributeOf(tag, 'sizes') ?? '').toLowerCase().split(/\s+/)
-    const drawn = attributeOf(tag, 'type') === SVG || /\.svg(?:$|\?)/i.test(href)
+    const sizes = (attributes.get('sizes') ?? '').toLowerCase().split(/\s+/)
+    const drawn = attributes.get('type') === SVG || /\.svg(?:$|\?)/i.test(href)
     return [{ src: new URL(href, page).href, width: drawn ? SCALABLE : widthOf(sizes, forHomeScreen ? HOME_SCREEN_WIDTH : 0) }]
   })
   return largestFirst(candidates)
