@@ -477,7 +477,7 @@ export const cad: typeof en.cad = {
       },
       removal: {
         label: 'Entfernen',
-        windows: 'In den Windows-Einstellungen unter „Installierte Apps“.',
+        windows: 'In den Windows-Einstellungen unter „Installierte Apps“ den Eintrag „{productName} in Archicad“ deinstallieren. Kam Tapir mit {productName}, geht es mit.',
         macos: 'Auf dem Mac hilft Ihre IT.',
         text: 'Archicad ist danach wieder, wie es vorher war. Ihre Archicad-Dateien und alles, was schon im Projekt liegt, bleiben.',
       },

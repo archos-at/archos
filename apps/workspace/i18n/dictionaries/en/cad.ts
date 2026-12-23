@@ -464,7 +464,7 @@ export const cad = {
       },
       removal: {
         label: 'Removing',
-        windows: 'In the Windows settings under “Installed apps”.',
+        windows: 'In the Windows settings under “Installed apps”, uninstall “{productName} in Archicad”. If Tapir came with it, it goes with it.',
         macos: 'On a Mac your IT can help.',
         text: 'Archicad is then as it was before. Your Archicad files and everything already in the project stay.',
       },
