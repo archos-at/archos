@@ -104,6 +104,7 @@ export const files: typeof en.files = {
   thumbnail: {
     image: 'Bild',
     unavailable: 'Vorschau nicht verfügbar',
+    emptyPage: 'Leere Seite',
   },
   documentTag: {
     correspondence: 'Korrespondenz',
@@ -151,6 +152,7 @@ export const files: typeof en.files = {
     textTruncated:
       'Es wird nur der Anfang dieser Datei angezeigt. Laden Sie die Datei herunter, um den vollständigen Inhalt zu lesen.',
     passageMissing: 'Textstelle nicht mehr gefunden:',
+    citedMissing: 'Die zitierte Stelle steht nicht mehr in diesem Text.',
     status: 'Status',
     properties: 'Eigenschaften',
     summaryMore: 'Vollständige Zusammenfassung',
@@ -374,6 +376,7 @@ export const files: typeof en.files = {
       },
     },
     formats: {
+      page: 'Seite',
       pdf: 'PDF',
       word: 'Word-Dokument',
       excel: 'Excel-Tabelle',
@@ -565,6 +568,7 @@ export const files: typeof en.files = {
     newFolder: 'Ordner anlegen',
     uploadInto: 'Hierher hochladen …',
     newInside: 'Ordner darin anlegen',
+    newPageInside: 'Seite darin anlegen',
     open: 'Öffnen',
     move: 'In Ordner verschieben',
     items: '{count, plural, one {# Element} other {# Elemente}}',
@@ -1264,6 +1268,7 @@ export const files: typeof en.files = {
     uploading: 'Wird hochgeladen …',
     upload: 'Hochladen',
     uploadFolder: 'Ordner hochladen',
+    createOrUpload: 'Anlegen oder hochladen',
     uploadFiles: 'Dateien auswählen',
     mails: 'E-Mails',
     importMailArchive: 'Outlook-Archiv importieren …',
@@ -1593,6 +1598,7 @@ export const files: typeof en.files = {
     tagLabel: 'Kategorie',
     kindLabel: 'Dateityp',
     kind: {
+      page: 'Seite',
       floorplan: 'Grundriss',
       section: 'Schnitt / Ansicht',
       siteplan: 'Lageplan',

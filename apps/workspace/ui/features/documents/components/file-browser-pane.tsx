@@ -12,6 +12,8 @@ import { ProjectSectionPlace, useSectionPlaceSlot, useSectionTabActionsSlot } fr
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { pagesCopy } from '@/i18n/namespaces/pages'
+import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileSearch } from '../hooks/use-file-search'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 import { useLevelDirection } from '../hooks/use-level-direction'
@@ -33,6 +35,7 @@ import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
+import { NewPageButton } from './new-page-button'
 import type { FileShelf } from '../lib/file-shelf'
 import { NewFolderControl } from './folder-controls'
 import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
@@ -69,6 +72,7 @@ interface FileBrowserPaneProps {
   onDropFilesInFolder?: DropFilesInFolder
   onFileAim?: (aim: FileDropAim | null) => void
   uploadControl?: ReactNode
+  newPage?: NewPage
   shelfSource?: FileShelf['source']
   folderNav?: FolderNavigation
   searchFiles?: readonly FileItem[]
@@ -101,6 +105,7 @@ export function FileBrowserPane({
   onSelectFile,
   isLoading,
   uploadControl,
+  newPage,
   shelfSource = 'project',
   folderNav,
   searchFiles,
@@ -137,6 +142,7 @@ export function FileBrowserPane({
 }: FileBrowserPaneProps) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
+  const tPages = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const { semantic } = search
   const { clear: clearSearch } = search
@@ -171,6 +177,7 @@ export function FileBrowserPane({
     () =>
       listingActionEntries({
         labels: {
+          newPage: tPages('create'),
           newFolder: t('folders.newFolder'),
           uploadFiles: t('upload.uploadFiles'),
           uploadFolder: t('upload.uploadFolder'),
@@ -184,6 +191,8 @@ export function FileBrowserPane({
         },
         view,
         sort,
+        isCreatingPage: newPage?.creating,
+        onNewPage: newPage && writableHere ? () => void newPage.create() : undefined,
         onNewFolder:
           folderNav && !folderNav.readOnly && writableHere && !semantic.active && query.trim() === ''
             ? () => setCreateFolderIn(currentFolderId)
@@ -195,6 +204,8 @@ export function FileBrowserPane({
       }),
     [
       t,
+      tPages,
+      newPage,
       view,
       sort,
       folderNav,
@@ -315,6 +326,16 @@ export function FileBrowserPane({
     )
   }
 
+  const newPageControl = newPage && writableHere && <NewPageButton newPage={newPage} size="default" attr="files-empty-new-page" />
+  const emptyLevelActions = newPageControl ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {uploadControl}
+      {newPageControl}
+    </div>
+  ) : (
+    uploadControl
+  )
+
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
@@ -327,10 +348,11 @@ export function FileBrowserPane({
             folderNav && !folderNav.readOnly && writableHere ? (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {uploadControl}
+                {newPageControl}
                 <NewFolderControl currentFolderId={currentFolderId} onCreateFolder={folderNav.onCreateFolder} />
               </div>
             ) : (
-              uploadControl
+              emptyLevelActions
             )
           }
         />
@@ -495,7 +517,7 @@ export function FileBrowserPane({
             icon={FolderOpen}
             title={t('browser.folderEmptyTitle')}
             description={t(touch ? 'browser.folderEmptyDescriptionTouch' : 'browser.folderEmptyDescription')}
-            action={writableHere ? uploadControl : undefined}
+            action={writableHere ? emptyLevelActions : undefined}
           />
         </motion.div>
       ) : view === 'list' ? (

@@ -1,5 +1,6 @@
 import type { FileItem } from './project-file-workspace'
 import { hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
+import { isPageFile } from '../document-kind'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { printedRevisionCode } from '@/lib/documents/revision-facts'
 
@@ -18,6 +19,7 @@ export function approvalSubjectOf(file: FileItem) {
     lifecycle: file.lifecycle ?? undefined,
     authoredBy: file.authoredBy ?? null,
     arrivesByItself: Boolean(file.modelCopy),
+    isPage: isPageFile(file),
   }
 }
 

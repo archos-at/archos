@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TextSpan } from './find-passage'
 
 export const MAX_PASSAGE_CHARS = 2000
 export const PASSAGE_CONTEXT_CHARS = 64
@@ -20,6 +21,8 @@ export const passageSchema = z
   })
   .strict()
 export type Passage = z.output<typeof passageSchema>
+
+export const placeOnPassage = (passage: Passage) => ({ page: 1, shape: 'point' as const, x: 0.5, y: 0.5, w: null, h: null, passage })
 
 export function checkPassageAnchor(
   value: { passage?: unknown; viewpoint?: unknown; page: number; shape: string; finding?: unknown },
@@ -44,3 +47,11 @@ export const passageOfRow = (row: {
   passagePrefix: string | null
   passageSuffix: string | null
 }): Passage | null => (row.passageExact === null ? null : { exact: row.passageExact, prefix: row.passagePrefix ?? '', suffix: row.passageSuffix ?? '' })
+
+export function quoteOf(text: string, span: TextSpan): Passage {
+  return {
+    exact: text.slice(span.start, span.end),
+    prefix: text.slice(Math.max(0, span.start - PASSAGE_CONTEXT_CHARS), span.start),
+    suffix: text.slice(span.end, span.end + PASSAGE_CONTEXT_CHARS),
+  }
+}

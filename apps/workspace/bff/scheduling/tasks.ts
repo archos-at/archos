@@ -82,6 +82,12 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.sweepUploads,
   },
   {
+    name: 'page-settling',
+    cron: '* * * * *',
+    reason: 'lists the pages of every organization nobody has typed in for a while; each becomes current inside its own organization',
+    run: sweeps.settlePages,
+  },
+  {
     name: 'upload-link-sweep',
     cron: '*/10 * * * *',
     reason:

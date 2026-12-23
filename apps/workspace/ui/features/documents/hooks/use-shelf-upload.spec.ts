@@ -84,6 +84,32 @@ beforeEach(() => {
 })
 
 describe('useShelfUpload — where a drop lands', () => {
+  it('hands a drop to the page import first and uploads what it leaves, holding the next drop until its dialog closes', async () => {
+    const takePageExport = vi.fn(async (files: File[]) => files.filter(({ name }) => name !== 'Export.zip'))
+    const { result, uploadFiles, rerender } = setup({ takePageExport })
+    act(() => result.current.handleUpload([new File(['x'], 'Export.zip'), pdf('Notiz.pdf')]))
+    await flush()
+    expect(takePageExport).toHaveBeenCalledWith([expect.objectContaining({ name: 'Export.zip' }), expect.objectContaining({ name: 'Notiz.pdf' })], 'f2')
+    expect(filed(uploadFiles).map(({ name }) => name)).toEqual(['Notiz.pdf'])
+
+    rerender({ takePageExport, importingPages: true })
+    act(() => result.current.handleUpload([pdf('Plan.pdf')]))
+    await flush()
+    expect(filed(uploadFiles)).toHaveLength(1)
+    rerender({ takePageExport, importingPages: false })
+    await flush()
+    expect(filed(uploadFiles).map(({ name }) => name)).toEqual(['Notiz.pdf', 'Plan.pdf'])
+  })
+
+  it('does not offer the page import again for files that go up as files', async () => {
+    const takePageExport = vi.fn(async (files: File[]) => files)
+    const { result, uploadFiles } = setup({ takePageExport })
+    act(() => result.current.handleUpload([pdf('Plan.pdf')], { asFiles: true }))
+    await flush()
+    expect(takePageExport).not.toHaveBeenCalled()
+    expect(filed(uploadFiles)).toHaveLength(1)
+  })
+
   it('files a drop on the workspace in the folder on screen', async () => {
     const { result, uploadFiles } = setup()
     act(() => result.current.handleUpload([pdf('a.pdf')]))

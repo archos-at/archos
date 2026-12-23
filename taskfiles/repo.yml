@@ -119,7 +119,7 @@ tasks:
       - python3 ci/checks/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
-    desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
+    desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, fake file service, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
     cmds:
       - bash scripts/local-stack/local-stack.sh up
 
@@ -142,6 +142,11 @@ tasks:
     desc: 'Print a `wos-session` cookie value for a local user (`-- anna` or `-- bert`) to put in a browser or a curl call'
     cmds:
       - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
+
+  local:sweep:
+    desc: 'Run one scheduled sweep of a running local stack now, which has no worker to run it (`-- page-settling`; without a name it lists them)'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh sweep {{.CLI_ARGS}}
 
   local:smoke:
     desc: 'Browser check of a running local stack: anna adds a memory note, bert sees none (Playwright)'

@@ -8,10 +8,10 @@ import { AnimatePresence, motion, motionEntrance } from '@/components/motion'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { documentTitle } from '@/lib/documents/display-name'
 import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
 import { cn } from '@/lib/utils'
 import type { ComposerSubject } from '@/features/chat/types'
-import { documentDisplayName } from '@/lib/documents/display-name'
 import { DOCUMENT_VERSION_STATES, type DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { documentFilesHref } from '../lib/document-question'
 
@@ -66,7 +66,7 @@ export function ComposerSubjectBar({
       .then((body: DocumentSubjectStatus | null) => {
         if (cancelled || !body) return
         const filename = body.filename?.trim() || null
-        const title = filename && documentDisplayName({ ...body, filename })
+        const title = filename && documentTitle({ ...body, filename })
         const shelf = SUBJECT_SHELVES.find((value) => value === body.scope)
         const open = body.openVersion ?? null
         const versionState = DOCUMENT_VERSION_STATES.find((value) => value === open?.state) ?? null

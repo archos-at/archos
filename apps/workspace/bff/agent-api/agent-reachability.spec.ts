@@ -50,6 +50,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'one change on its card; an agent reads the same through cad-read `view: change`',
   },
+  'PUT /api/documents/[id]/page': {
+    category: 'ui-state',
+    reason: 'the whole text the page editor saves while a person types; an agent changes the same page by exact edits through wiki-edit',
+  },
+  'POST /api/documents/[id]/page/decision': {
+    category: 'other',
+    reason: 'a person keeps or undoes what an agent wrote in a page; an agent that decides on its own edit would leave the person no decision',
+  },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',
     reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',

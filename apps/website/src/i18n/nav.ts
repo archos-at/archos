@@ -15,6 +15,7 @@ export function navigation(locale: Locale) {
     mainNav: [
       link('home', ui.navPlatform),
       link('firms', ui.navFirms),
+      link('assistants', ui.navAssistants),
       link('buildingModel', ui.navBuildingModel),
       link('security', ui.navSecurity),
       link('blog', ui.navBlog),
@@ -27,6 +28,7 @@ export function navigation(locale: Locale) {
         links: [
           link('home', ui.navPlatform),
           link('firms', ui.navFirms),
+          link('assistants', ui.navAssistants),
           link('buildingModel', ui.navBuildingModel),
           link('revisions', ui.navRevisions),
           link('buildingLaw', ui.navBuildingLaw),

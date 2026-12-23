@@ -4,17 +4,14 @@ import type { JSX } from 'react'
 import { Mail } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { FileItem } from '../../file-types'
 
-type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'modelCopy' | 'mailThread'>
+type ListedFile = Pick<FileItem, 'filename' | 'displayName' | 'modelCopy' | 'mailThread'> & Partial<Pick<FileItem, 'contentType' | 'authoredBy'>>
 
-export function listedFileName(file: ListedFile): string {
-  const name = documentDisplayName(file)
-  return file.mailThread ? name.replace(/\.md$/i, '') : name
-}
+export const listedFileName = (file: ListedFile): string => documentTitle(file)
 
 export function useMailThreadFileFacts(file: Pick<FileItem, 'mailThread'>): string | null {
   const t = useTranslations(mailThreadCopy)

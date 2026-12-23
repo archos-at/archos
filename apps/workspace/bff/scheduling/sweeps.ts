@@ -9,6 +9,7 @@ import { recoverStuckProcessing } from '@/lib/documents/stuck-processing'
 import { sweepInboundMail, type InboundMailSweepResult, type SweepCounts } from '@/lib/inbound-mail/sweep'
 import { sweepStaleMailImports } from '@/lib/mail-import/job'
 import { runScheduledLessonSweep } from '@/lib/platform-lessons/service'
+import { settleQuietPages } from '@/lib/pages/settle'
 import { sweepCollectionPlacement } from '@/lib/projects/placement-sweep'
 import { reconcileStaleRuns } from '@/lib/runs/reconcile'
 import { sweepUploadBatches } from '@/lib/upload-batches/sweep'
@@ -88,6 +89,11 @@ export async function sweepUploads(): Promise<void> {
   if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0) {
     report(`upload sweep: ${JSON.stringify(counts)}`)
   }
+}
+
+export async function settlePages(): Promise<void> {
+  const counts = await settleQuietPages(new Date())
+  if (counts.settled > 0 || counts.failed > 0) report(`page settling: ${JSON.stringify(counts)}`)
 }
 
 export async function sweepUploadLinks(): Promise<void> {

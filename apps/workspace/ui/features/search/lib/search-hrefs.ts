@@ -3,6 +3,7 @@ import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/feature
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import type {
   AnnotationHit,
@@ -47,11 +48,11 @@ export function searchReturnPath(pathname: string, search: string): string {
 }
 
 export function documentHitHref(
-  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage'>>,
+  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage' | 'filename'>>,
   { back }: HitReturn = {}
 ): string {
   const href = documentHref({ scope: hit.shelf, projectId: hit.projectId }, hit.id) ?? `/app/office-shelf?doc=${encodeURIComponent(hit.id)}`
-  const at = hit.passage ? withDocumentLocus(href, { page: hit.passage.page, highlight: hit.passage.text }) : href
+  const at = hit.passage ? withDocumentLocus(href, { page: pageForReader(hit.filename, hit.passage.page) ?? null, highlight: hit.passage.text }) : href
   return withBack(at, back)
 }
 

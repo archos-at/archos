@@ -20,6 +20,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
+  'lib/pages/service.ts::readWikiPage': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
   'lib/bim/model-service.ts::getModelShapePart': { logged: ['model'] },
   'lib/document-design/import/material.ts::storedDocument': { logged: ['download'] },
@@ -32,6 +33,18 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     servesPerson: true,
     exempt:
       'the small picture of a building model that the server drew, not the model: the thumbnail of an IFC file, served on the terms of thumbnailOf.',
+  },
+  'lib/pages/shown-opening.ts::shownOpening': {
+    servesPerson: true,
+    exempt:
+      'the first lines of a page, which its card draws small: the thumbnail of a page, handed out by getDocumentThumbnail on the terms of thumbnailOf.',
+  },
+  'lib/pages/working-copy.ts::storedText': {
+    exempt:
+      'reads a page’s text for the server: to change it, to check it before it becomes current, to follow its marks. A person receives a page’s text only from readWikiPage, which records it; a save that came too late answers the newer text through readWikiPage too.',
+  },
+  'lib/annotations/standing-quotes.ts::shownTextOf': {
+    exempt: 'reads a text document to tell whether quoted words still stand in it, for a caller who read the document through getAccessibleDocument; answers yes or no, never the text.',
   },
   'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,

@@ -213,6 +213,17 @@ describe('search-operations for every value an agent can reach', () => {
   })
 })
 
+describe('a search about the office’s pages', () => {
+  it.each([
+    ['create a page', 'document-upload', 'as: page, title'],
+    ['Seite ergänzen', 'document-version-change', 'act: edit-page'],
+    ['read a wiki page', 'document-read', 'how: page'],
+  ])('answers %s with %s and the input that does it', (query, name, input) => {
+    const { operations } = searchOperations({ principal: inProduct }, { query, limit: 3 }).structuredContent as { operations: { name: string; input: string }[] }
+    expect(operations.find((op) => op.name === name)?.input).toContain(input)
+  })
+})
+
 describe('search-operations for the requests agents typed', () => {
   it.each(FOUND_BY_THE_IN_PRODUCT_AGENT)('finds %s → %s in the first three for the in-product agent', (query, wanted) => {
     expect(topNames(query, 3, inProduct)).toContain(wanted)

@@ -62,6 +62,11 @@ const de = {
       },
     ],
   },
+  assistants: {
+    title: 'Auch in Claude\nund ChatGPT.',
+    text: '{name} ist ein MCP-Server. Verbinden Sie den Assistenten, den Sie schon nutzen, und er arbeitet mit demselben Werkzeug wie Ihr Büro.',
+    link: 'So verbinden Sie ihn',
+  },
   built: {
     title: 'Gebaut für Architektur- & Planungsbüros. Für das ganze Projekt.',
     imageAlt: '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
@@ -198,6 +203,11 @@ const en: typeof de = {
         text: '{name} takes over what can be automated, so building gets faster and safer.',
       },
     ],
+  },
+  assistants: {
+    title: 'In Claude\nand ChatGPT, too.',
+    text: '{name} is an MCP server. Connect the assistant you already use, and it works with the same tools as your firm.',
+    link: 'How to connect it',
   },
   built: {
     title: 'Built for architecture and planning firms. For the whole project.',

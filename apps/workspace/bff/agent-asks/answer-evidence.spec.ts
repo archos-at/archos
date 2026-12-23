@@ -81,6 +81,19 @@ describe('answerEvidence', () => {
     expect(evidence.doubts).toEqual([{ statement: 'Höchstens 40 m.', reason: 'Seite 3 nennt keinen Wert.' }])
   })
 
+  it('keeps the passages of a text file apart, though none of them has a page', () => {
+    const page = { ...stored.citations.sources[0], file_name: 'Baubesprechung.md', stored_document_id: STORED }
+    const sources = [
+      { ...page, page: 1, number: 1, snippet: 'Frist am 3. Mai' },
+      { ...page, page: 2, number: 2, snippet: 'Statik beauftragt' },
+    ]
+    const found = read({ ...stored, citations: { v: 1, sources } }).sources ?? []
+    expect(found.map(({ numbers, quote, page }) => ({ numbers, quote, page }))).toEqual([
+      { numbers: [1], quote: 'Frist am 3. Mai', page: undefined },
+      { numbers: [2], quote: 'Statik beauftragt', page: undefined },
+    ])
+  })
+
   it('lists the cited sources with a link that opens the cited page, and the stored confidence', () => {
     const evidence = answerEvidence(
       { metadata: stored, createdAt },

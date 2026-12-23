@@ -168,18 +168,18 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
               )}
 
-              {reviewEnabled && (
+              {state.discussed && (
                 <AnnotationsSummary
-                  review={review}
+                  review={state.discussion}
                   onShowMark={showMark}
-                  earlier={
+                  earlier={reviewEnabled &&
                     <EarlierMarks
                       review={review}
                       documentName={actions.name}
                       revisionLabel={file.versionCount && file.versionCount > 1 ? t('review.revision', { number: file.versionCount }) : null}
                     />
                   }
-                  protocol={exportMenuFor(review.annotations, file.id, state.protocolFiling)}
+                  protocol={exportMenuFor(state.discussion.annotations, file.id, state.protocolFiling)}
                   className="mt-5"
                 />
               )}

@@ -117,11 +117,15 @@ export interface DocumentVersionBadgeSubject {
   authoredBy?: DocumentAuthor | null
   /** Nobody released it: every version comes by itself. */
   arrivesByItself?: boolean
+  isPage?: boolean
 }
+
+const SAID_OF_A_PAGE: ReadonlySet<DocumentVersionStanding> = new Set(['in_review', 'changes_requested', 'rejected'])
 
 export function showsVersionStateBadge(subject: DocumentVersionBadgeSubject): boolean {
   if (subject.lifecycle === 'archived') return true
   if (!subject.versionState) return false
+  if (subject.isPage) return SAID_OF_A_PAGE.has(subject.versionState)
   return (subject.versionCount ?? 0) > 1 || subject.authoredBy === 'agent'
 }
 

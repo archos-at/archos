@@ -381,6 +381,39 @@ describe('setAnswerAsAnnotation', () => {
     expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ ...place, body: 'Tür verbreitern, @Anna' })
   })
 
+  describe('on the words of a text', () => {
+    const passage = { exact: 'Die Tür ist breit', prefix: '', suffix: '' }
+    const text = (filename: string, contentType: string) =>
+      vi.mocked(getAccessibleDocument).mockResolvedValue({ id: PLAN, publishedVersionId: V3, scope: 'project', authoredBy: 'user', filename, contentType } as Document)
+
+    beforeEach(() => {
+      vi.mocked(findMessageInConversation).mockResolvedValue(message({ metadata: { citations: CITATIONS } }))
+    })
+
+    it('sets it on the words sent, though the answer names no place on a page', async () => {
+      text('Notiz.md', 'text/markdown')
+      await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, passage }, PERSON)
+
+      expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ passage, page: 1, shape: 'point', w: null, h: null, kind: 'defect' })
+      expect(vi.mocked(createAnnotation).mock.calls[0]?.[4]).toEqual({ answerMessageId: ANSWER, versionId: V3 })
+    })
+
+    it('does not refuse a page that settled since the draft was read', async () => {
+      text('Notiz.md', 'text/markdown')
+      await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, versionId: V2, passage }, PERSON)
+
+      expect(createAnnotation).toHaveBeenCalledTimes(1)
+    })
+
+    it('still refuses another text file of which a newer version came (version_changed)', async () => {
+      text('Raumliste.csv', 'text/csv')
+      const run = setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, versionId: V2, passage }, PERSON)
+
+      expect(await refusal(run)).toMatchObject({ status: 409, reason: 'version_changed', versionId: V3 })
+      expect(createAnnotation).not.toHaveBeenCalled()
+    })
+  })
+
   it('is another kind only when the person says so', async () => {
     await setAnswerAsAnnotation(SESSION, THREAD, ANSWER, { documentId: PLAN, kind: 'question' }, PERSON)
     expect(vi.mocked(createAnnotation).mock.calls[0]?.[2]).toMatchObject({ kind: 'question' })

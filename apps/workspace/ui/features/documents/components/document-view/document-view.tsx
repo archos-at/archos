@@ -3,6 +3,7 @@
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
 import { DOCUMENT_FRAME_ROOT } from '@/components/ui/document-frame'
 import { documentFileUrl } from '@/lib/documents/urls'
+import { isPage } from '@/lib/pages/page-document'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
 import { useShownVersion } from '../../lib/shown-version'
 import { typing } from '../../lib/typing-target'
@@ -33,7 +34,8 @@ export interface DocumentViewHostProps extends DocumentViewProps {
 }
 
 export function DocumentView(props: DocumentViewHostProps): JSX.Element {
-  const version = useShownVersion(props.file)
+  const { file } = props
+  const version = useShownVersion(isPage(file) ? { ...file, contentHash: null } : file)
   return <VersionView key={version} {...props} />
 }
 

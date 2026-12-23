@@ -94,6 +94,7 @@ interface DoorPrompt {
 }
 
 const PROJECT = 'The project: its name, the name people call it, or its id.'
+const PROJECT_OR_LIBRARY = 'Where it goes: a project by its name or id, "office" for the office library, or "mine" for the person’s own files.'
 
 export const DOOR_PROMPTS: readonly DoorPrompt[] = [
   {
@@ -107,6 +108,12 @@ export const DOOR_PROMPTS: readonly DoorPrompt[] = [
     title: 'Check a question against building law',
     description: 'What the OIB guidelines and Austrian law require of a project, quoted at the clause.',
     args: { project: PROJECT, question: 'What to check, in the words the person would use, e.g. "escape routes".' },
+  },
+  {
+    name: 'move-page-here',
+    title: 'Move a page here',
+    description: 'Takes one page of another tool you are connected to, such as Notion, over as a page here.',
+    args: { page: 'The page: its link or its title.', project: PROJECT_OR_LIBRARY },
   },
   {
     name: 'my-day',

@@ -11,7 +11,7 @@ import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { folderRestrictsReading } from '@/lib/conversations/restricted-egress'
 import { hasPassedScreening } from '@/lib/documents/document-reader'
-import { documentDisplayName } from './display-name'
+import { documentTitle } from './display-name'
 import { announceNewRevision } from './revision-notify'
 import { isNamespacedAgentDocument } from './agent-namespace'
 import { resolveReviewers } from './reviewers'
@@ -131,7 +131,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         payload: {
           versionId: context.version.id,
           versionNumber: context.version.versionNumber,
-          subject: documentDisplayName(context.document),
+          subject: documentTitle(context.document),
           orderMessage,
           dueAt,
           dueOn: dueAt?.slice(0, 10) ?? null,
@@ -172,7 +172,7 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
         anchorId: version.id,
         actorUserId: session.userId,
         groupKey: inboxGroupKey('document.review_decided', 'document', document.id, version.id),
-        payload: { subject: documentDisplayName(document), variant, excerpt: input.comment?.trim() || null },
+        payload: { subject: documentTitle(document), variant, excerpt: input.comment?.trim() || null },
       },
     ])
   },
