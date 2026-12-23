@@ -11,6 +11,7 @@ export const organization: typeof en.organization = {
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
     models: 'Modelle',
+    connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
@@ -35,6 +36,10 @@ export const organization: typeof en.organization = {
       title: 'Modelle',
       subtitle:
         'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+    },
+    connectors: {
+      title: 'Konnektoren',
+      subtitle: 'Mit welchen Diensten {productName} für alle im Büro arbeiten darf, und ob Mitglieder eigene hinzufügen dürfen.',
     },
     budgets: {
       title: 'Nutzung & Budgets',
@@ -427,46 +432,38 @@ export const organization: typeof en.organization = {
     byokCatalogHint:
       'Ihr Organisationsschlüssel ({provider}) ist aktiv: Die Auswahl zeigt die Modelle, die IHR Provider-Konto anbietet, und der gesamte Traffic wird darüber abgerechnet. Wird der Schlüssel entfernt, gilt wieder der Plattformkatalog.',
     pickerLoadError: 'Die Modellliste konnte nicht geladen werden.',
-    saveErrorZdrUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert – bitte versuchen Sie es gleich noch einmal.',
-    zdrTitle: 'Zero Data Retention',
-    zdrHintMore: 'Mehr anzeigen',
-    zdrHintLess: 'Weniger anzeigen',
-    zdrHint:
-      'Standardmäßig aktiv. Jede Anfrage, die {productName} für Ihre Organisation über OpenRouter an ein KI-Modell sendet, geht ausschließlich an Endpunkte, die weder Prompts noch Antworten speichern: Chat- und Rechercheantworten, Rückfragen, das Lesen von Dokumenten beim Hochladen (Beschreibungen von Zeichnungen, Texterkennung, Embeddings, Zusammenfassungen, Klassifizierung), das Reranking von Suchergebnissen, Titel und Zusammenfassungen von Chats, Konsistenzprüfungen und Skill-Prüfungen. Kann die Einstellung nicht gelesen werden, gilt die Beschränkung trotzdem, und nur Modelle mit einem solchen Endpunkt sind auswählbar. Wo ein Modell in der EU betrieben wird, wird dieser Standort bevorzugt. Nicht erfasst: Websuchanfragen gehen an den Websuche-Anbieter (Tavily), der kein Modellanbieter ist.',
+    saveErrorZdrUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert. Bitte versuchen Sie es gleich noch einmal.',
+    zdrTitle: 'KI-Anbieter speichern nichts',
+    zdrHint: 'Fragen, Dokumente und Antworten Ihres Büros gehen nur an Anbieter, die nichts davon speichern oder zum Trainieren verwenden. Standardmäßig an.',
+    zdrDetails: 'Was genau?',
+    zdrDetailsTitle: 'Was „KI-Anbieter speichern nichts“ genau heißt',
+    zdrDetailsWho: 'Jede Anfrage, die {productName} für Ihr Büro über OpenRouter an ein KI-Modell schickt, geht nur an Anbieter, die weder die Anfrage noch die Antwort speichern (Zero Data Retention).',
+    zdrDetailsWhat: 'Das gilt für alles: Antworten im Chat und bei Recherchen, Rückfragen, das Lesen hochgeladener Dokumente (Zeichnungen beschreiben, Text erkennen, Suchindex, Zusammenfassungen, Einordnen), das Sortieren von Suchergebnissen, Titel und Zusammenfassungen von Chats, Prüfungen auf Widersprüche und von Skills.',
+    zdrDetailsFallback: 'Lässt sich die Einstellung nicht lesen, gilt sie trotzdem, und auswählbar sind nur Modelle bei solchen Anbietern. Wird ein Modell in der EU betrieben, geht die Anfrage bevorzugt dorthin.',
+    zdrDetailsExcept: 'Nicht erfasst: Suchanfragen im Web gehen an den Suchanbieter Tavily, der kein KI-Modell betreibt.',
     zdrNotApplicable:
       'Der eigene {provider}-Schlüssel Ihrer Organisation ist aktiv; Anfragen gehen daher direkt an diesen Anbieter und nicht über OpenRouter. Ob dort Daten gespeichert werden, regelt Ihr Vertrag mit {provider}; {productName} kann das nicht durchsetzen. Ihre gespeicherte Einstellung bleibt erhalten und gilt wieder, sobald Sie zum Plattformschlüssel oder zu einem OpenRouter-Schlüssel wechseln.',
-    zdrError: 'Zero Data Retention konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
-    zdrErrorForbidden:
-      'Sie können Zero Data Retention nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
-    zdrDisableTitle: 'Zero Data Retention deaktivieren?',
-    zdrDisableDescription:
-      'Ohne Zero Data Retention dürfen die Modellanbieter hinter OpenRouter die Prompts, hochgeladenen Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle Mitglieder Ihrer Organisation.',
-    zdrDisableAcknowledge:
-      'Mir ist bewusst, dass Prompts, Dokumente, Zeichnungen und Antworten dieser Organisation dann von Modellanbietern gespeichert und zum Training verwendet werden können.',
-    zdrDisableConfirm: 'Zero Data Retention deaktivieren',
-    zdrOffTitle: 'Zero Data Retention ist deaktiviert',
-    zdrOffBody:
-      'Die Modellanbieter hinter OpenRouter dürfen Prompts, Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training verwenden. Sie können die Einstellung oben jederzeit ohne Bestätigung wieder aktivieren.',
-    zdrBlockedSummary:
-      '{count, plural, one {# Funktion kann} other {# Funktionen können}} mit dem aktuellen Modell nicht unter Zero Data Retention laufen. Siehe die markierten Zeilen unten.',
-    zdrBlockedNotZdr:
-      '{model} ({source}) hat keinen Zero-Data-Retention-Endpunkt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein ZDR-fähiges Modell wählen.',
-    zdrBlockedCapability:
-      '{model} ({source}) hat zwar Zero-Data-Retention-Endpunkte, aber keiner unterstützt, was diese Funktion benötigt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrError: 'Die Einstellung ließ sich nicht ändern. Bitte versuchen Sie es erneut.',
+    zdrErrorForbidden: 'Sie können das nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
+    zdrDisableTitle: 'Speichern bei KI-Anbietern erlauben?',
+    zdrDisableDescription: 'Dann dürfen die Anbieter hinter OpenRouter die Fragen, hochgeladenen Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle in Ihrem Büro.',
+    zdrDisableAcknowledge: 'Mir ist bewusst, dass Fragen, Dokumente, Zeichnungen und Antworten dieses Büros dann von KI-Anbietern gespeichert und zum Trainieren verwendet werden können.',
+    zdrDisableConfirm: 'Speichern erlauben',
+    zdrOffTitle: 'KI-Anbieter dürfen speichern',
+    zdrOffBody: 'Die Anbieter hinter OpenRouter dürfen Fragen, Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren verwenden. Oben lässt es sich jederzeit ohne Rückfrage wieder einschalten.',
+    zdrBlockedSummary: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Siehe die markierten Zeilen unten.',
+    zdrBlockedNotZdr: '{model} ({source}) gibt es bei keinem Anbieter, der nichts speichert. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrBlockedCapability: '{model} ({source}) gibt es zwar bei Anbietern, die nichts speichern, aber keiner kann, was diese Funktion braucht. Anfragen dafür werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrSource: {
       org: 'Ihre Auswahl',
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; ob das Modell jeder Funktion einen ZDR-Endpunkt hat, ist daher unbekannt. Anfragen bleiben auf ZDR-Endpunkte beschränkt; Anfragen ohne passenden Endpunkt werden abgelehnt.',
-    zdrUnresolved:
-      'Das Standardmodell dieser Funktion konnte nicht ermittelt werden; ob es einen Zero-Data-Retention-Endpunkt hat, ist unbekannt.',
-    zdrListUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
-    noZdrResults: 'Kein Modell mit Zero-Data-Retention-Endpunkt passt zu Ihrer Suche.',
-    noZdrMark: 'Kein Zero-Data-Retention-Endpunkt',
+    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell unten bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
+    zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
+    zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
+    noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',
+    noZdrMark: 'Bei keinem Anbieter, der nichts speichert',
     rejection: {
       unknown_group: 'Diese Funktion gibt es nicht mehr.',
       not_in_catalog: '{model} ist nicht im Modellkatalog.',

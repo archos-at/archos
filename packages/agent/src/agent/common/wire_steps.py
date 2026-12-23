@@ -149,6 +149,11 @@ class ActionStep(_StepBase):
         max_length=36,
         description="The connector a workspace call used or searched, for its icon; absent where it was several.",
     )
+    connector_tool: str | None = Field(
+        default=None,
+        max_length=200,
+        description="The connector's tool a workspace call ran, in the service's own words.",
+    )
     pages: str | None = Field(default=None, max_length=40, description="Pages or Punkt served: '2-3', 'Pkt. 3.5'.")
     shelf: str | None = Field(default=None, max_length=40, description="Which shelf: project, office, base, web.")
     mount: Literal["project", "office", "chat", "law", "estate"] | None = Field(

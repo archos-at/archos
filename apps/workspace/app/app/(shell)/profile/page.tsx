@@ -18,6 +18,7 @@ import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
 import { isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
@@ -172,7 +173,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
                   <CardDescription>{t('connectors.description')}</CardDescription>
                 </div>
                 <Button asChild variant="secondary" size="sm" className="shrink-0" data-testid="profile-connectors-link">
-                  <Link href="/app/connectors">{t('connectors.open')}</Link>
+                  <Link href={OWN_CONNECTORS_PAGE}>{t('connectors.open')}</Link>
                 </Button>
               </CardHeader>
             </Card>

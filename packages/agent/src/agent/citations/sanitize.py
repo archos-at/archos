@@ -8,6 +8,7 @@ from dataclasses import field
 from agent.citations.entries import normalize_url
 from agent.citations.entries import split_url
 from agent.citations.extraction import URL_TRIM_CHARS
+from agent.citations.handed_links import HandedLinks
 from agent.citations.markdown_code import map_outside_code
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import REFERENCE_SECTION_RE
@@ -72,7 +73,7 @@ class ReportSanitizationResult:
     removed_citation_numbers: set[int] = field(default_factory=set)
 
 
-def sanitize_report(report_text: str) -> ReportSanitizationResult:
+def sanitize_report(report_text: str, handed: HandedLinks | None = None) -> ReportSanitizationResult:
     report_text = normalize_citation_syntax(report_text)
 
     ref_match = REFERENCE_SECTION_RE.search(report_text)
@@ -83,7 +84,7 @@ def sanitize_report(report_text: str) -> ReportSanitizationResult:
         body = report_text
         ref_section = ""
 
-    body_urls = _BodyUrls(ref_section)
+    body_urls = _BodyUrls(ref_section, handed or HandedLinks())
     cleaned_body = body_urls.clean(body)
 
     vetted = _vet_source_urls(ref_section)
@@ -116,7 +117,8 @@ def _normalized(raw_url: str) -> str:
 
 
 class _BodyUrls:
-    def __init__(self, ref_section: str) -> None:
+    def __init__(self, ref_section: str, handed: HandedLinks) -> None:
+        self._handed = handed
         self.removed = 0
         self.replaced = 0
         self._url_to_citation: dict[str, int] = {}
@@ -128,11 +130,15 @@ class _BodyUrls:
     def clean(self, body: str) -> str:
         cleaned = map_outside_code(
             body,
-            lambda segment: _MD_LINK_RE.sub(r"\1", segment),
+            lambda segment: self._handed.around(segment, lambda beside: _MD_LINK_RE.sub(r"\1", beside)),
             include_inline=False,
             unterminated_fence_is_code=False,
         )
-        cleaned = map_outside_code(cleaned, self._clean_prose, unterminated_fence_is_code=False)
+        cleaned = map_outside_code(
+            cleaned,
+            lambda segment: self._handed.around(segment, self._clean_prose),
+            unterminated_fence_is_code=False,
+        )
         if self.replaced:
             logger.debug("[ReportSanitize] Replaced %d body URL(s) with citation numbers", self.replaced)
         if self.removed:

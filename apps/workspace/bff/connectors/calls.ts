@@ -171,7 +171,7 @@ export async function callConnectorTool(
       callTool(connector.url, accessFor(person, connection), outbound, { tool: tool.name, arguments: given }),
     )
     await called(answer.failed ? 'failed' : 'done')
-    return { id, connector: connector.name, tool: tool.name, ...answer }
+    return { id, connector: connector.name, tool: tool.name, title: toolTitleOf(tool), ...answer }
   } catch (error) {
     await called('no-answer')
     throw error

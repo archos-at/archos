@@ -1348,9 +1348,14 @@ export const chat = {
         workspace: 'Worked in the workspace',
         measure: 'Measured on a drawing',
       },
+      connectorTool: {
+        doing: 'Uses “{tool}” in {connector}',
+        done: 'Used “{tool}” in {connector}',
+        name: 'Use “{tool}” in {connector}',
+      },
       ofConnector: {
         connectorCall: { doing: 'Uses {connector}', done: 'Used {connector}', name: 'Use {connector}' },
-        connectorToolFind: { doing: 'Looks in {connector}', done: 'Looked in {connector}', name: 'Look in {connector}' },
+        connectorToolFind: { doing: 'Looks for a tool of {connector}', done: 'Looked for a tool of {connector}', name: 'Look for a tool of {connector}' },
       },
       operation: {
         noteSave: { doing: 'Saves a note', done: 'Note saved', name: 'Save a note' },
@@ -1477,7 +1482,7 @@ export const chat = {
         connectorsRead: { doing: 'Reads the connectors', done: 'Connectors read', name: 'Read the connectors' },
         connectorRemove: { doing: 'Removes a connector', done: 'Connector removed', name: 'Remove a connector' },
         connectorSignOut: { doing: 'Signs out of a connector', done: 'Signed out of a connector', name: 'Sign out of a connector' },
-        connectorToolFind: { doing: 'Looks in the connectors', done: 'Looked in the connectors', name: 'Look in the connectors' },
+        connectorToolFind: { doing: 'Looks for a tool in the connectors', done: 'Looked for a tool in the connectors', name: 'Look for a tool in the connectors' },
         connectorToolsRefresh: { doing: 'Reads the tools of a connector again', done: 'Tools of a connector read again', name: 'Read the tools of a connector again' },
         savedSearchesRead: { doing: 'Reads the saved searches', done: 'Saved searches read', name: 'Read the saved searches' },
         savedSearchSave: { doing: 'Saves a search', done: 'Search saved', name: 'Save a search' },
@@ -2002,6 +2007,7 @@ export const chat = {
         openNoHitPlace: 'Cannot be judged: {call} found no passage.',
         openInterrupted: 'Cannot be judged: {call} was stopped.',
         callConnector: 'the request to {connector}',
+        callConnectorTool: 'the request “{tool}” to {connector}',
         callQuery: '{call} for “{query}”',
         callTarget: '{call} “{target}”',
         callPlace: '{call} {place}',

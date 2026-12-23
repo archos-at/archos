@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { cleanup, render, screen } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({ useAuth: () => ({ switchToOrganization: vi.fn() }) }))
@@ -13,8 +13,8 @@ vi.mock('@/features/product-feedback/components', () => ({
 
 import { SidebarUserMenu } from './sidebar-user-menu'
 
-async function openMenu(organizations: { id: string; name: string; current: boolean }[], showConnectors?: boolean) {
-  render(<SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} organizations={organizations} showConnectors={showConnectors} />)
+async function openMenu(organizations: { id: string; name: string; current: boolean }[]) {
+  render(<SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} organizations={organizations} />)
   await userEvent.click(screen.getByRole('button'))
   await screen.findByRole('menu')
 }
@@ -33,14 +33,5 @@ describe('SidebarUserMenu', () => {
     await openMenu([])
 
     expect(screen.queryByTestId('user-menu-switch-organization')).not.toBeInTheDocument()
-  })
-
-  test('leads to the connectors only where they are switched on', async () => {
-    await openMenu([], true)
-    expect(screen.getByTestId('user-menu-connectors')).toHaveAttribute('href', '/app/connectors')
-    cleanup()
-
-    await openMenu([])
-    expect(screen.queryByTestId('user-menu-connectors')).not.toBeInTheDocument()
   })
 })

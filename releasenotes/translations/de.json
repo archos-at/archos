@@ -7260,6 +7260,10 @@
     "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
   },
   {
+    "en": "The AI settings say in one plain sentence that AI providers keep nothing of your office's questions, documents and answers. The full detail opens under \"What exactly?\".",
+    "de": "In den KI-Einstellungen steht in einem einfachen Satz, dass KI-Anbieter keine Fragen, Dokumente oder Antworten Ihres Büros speichern. Die vollständigen Details finden Sie unter „Was genau?“"
+  },
+  {
     "en": "The ARCHOS agent can now create tasks, read the office's skills, correct a room outline, add a photo to an issue comment and import an Outlook archive. Each of its changes still arrives as a card you accept.",
     "de": "Der ARCHOS-Agent kann jetzt Aufgaben erstellen, die Skills des Büros lesen, einen Raumumriss korrigieren, einem Issue-Kommentar ein Foto hinzufügen und ein Outlook-Archiv importieren. Jede Änderung erscheint weiterhin als Karte, die Sie annehmen."
   },
@@ -7842,6 +7846,10 @@
   {
     "en": "The connection state reads „Verbindung unterbrochen“ or „Keine Verbindung“, in German, with a symbol beside the words instead of a coloured dot alone; while the server does not answer, „Erneut versuchen“ checks again at once.",
     "de": "Der Verbindungsstatus wird als „Verbindung unterbrochen“ oder „Keine Verbindung“ angezeigt, mit einem Symbol neben dem Text statt nur mit einem farbigen Punkt; solange der Server nicht antwortet, wird mit „Erneut versuchen“ sofort erneut geprüft."
+  },
+  {
+    "en": "The connectors your office offers everybody have their own page under Organization. Whoever manages the office adds and removes them there and decides whether members may add connectors of their own.",
+    "de": "Die Connectors, die Ihr Büro allen zur Verfügung stellt, haben unter Organisation eine eigene Seite. Die für das Büro zuständige Person fügt sie dort hinzu oder entfernt sie und entscheidet, ob Mitglieder eigene Connectors hinzufügen dürfen."
   },
   {
     "en": "The contact and demo forms open a ready-to-send e-mail with your details filled in, and tell you what to do if no e-mail program opens.",
@@ -9708,12 +9716,20 @@
     "de": "Wenn die Aufgabenliste aktualisiert wird, während Sie sie lesen, gleitet eine Karte, die ihre Position ändert, nun an ihre neue Stelle, während die umliegenden Karten Platz machen, statt zu springen. Beim Wechsel des Filters wird die neue Liste weiterhin einfach eingeblendet."
   },
   {
+    "en": "When the agent makes or finds something through one of your connectors, the link to it now stays in the answer. It used to be removed.",
+    "de": "Wenn der Agent über einen Ihrer Connectors etwas erstellt oder findet, bleibt der Link dazu jetzt in der Antwort. Bisher wurde er entfernt."
+  },
+  {
     "en": "When the agent quotes a file, the source now opens the exact version it quoted, even after a newer version was uploaded. If a newer version exists, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers a button to open the current one.",
     "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
   },
   {
     "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",
     "de": "Wenn der Agent eine Notiz speichert, eine Aufgabe übergibt, zwei Revisionen vergleicht oder eine Annotation ändert, zeigt der Chat wieder das richtige Label und die richtige Karte an – wie vor der Zusammenführung der Tools des Agenten."
+  },
+  {
+    "en": "When the agent works with one of your connectors, the reasoning behind its answer now names what it did there, such as \"Create Notion pages\".",
+    "de": "Wenn der Agent mit einem Ihrer Connectoren arbeitet, nennt die Begründung seiner Antwort jetzt, was er dort getan hat, etwa „Notion-Seiten erstellen“."
   },
   {
     "en": "When the answer to which edition binds is the table by Land, the passages below it are listed by place only, without text that has nothing to do with the question.",
@@ -10126,6 +10142,10 @@
   {
     "en": "When your sign-in has expired while you save or upload something, the page now says that you are signed out and opens the sign-in in a new tab. What you typed stays, and the save goes through once you are back.",
     "de": "Wenn Ihr Login während des Speicherns oder Uploads abläuft, zeigt die Seite jetzt an, dass Sie abgemeldet sind, und öffnet den Login in einem neuen Tab. Ihre Eingaben bleiben erhalten und der Speichervorgang wird abgeschlossen, sobald Sie wieder angemeldet sind."
+  },
+  {
+    "en": "When {productName} asks you a question, the controls under your answer stand in one row on a phone and no longer spread over three. A single question is passed over with Skip alone.",
+    "de": "Wenn {productName} Ihnen eine Frage stellt, werden die Steuerelemente unter Ihrer Antwort auf dem Smartphone in einer Zeile statt auf drei verteilt angezeigt. Eine einzelne Frage wird nur mit „Skip“ übersprungen."
   },
   {
     "en": "When {productName} compares two versions of a drawing, it now names quantities that were added or removed, such as a new door. It used to be able to say that the drawings did not differ.",
@@ -10602,6 +10622,10 @@
   {
     "en": "Your own assistant, connected to ARCHOS, now shows two versions of a plan under a slider, with every change numbered and drawn before and after. The open points of a project stand as pins on their plan, and you settle them there.",
     "de": "Ihr eigener, mit ARCHOS verbundener Assistent zeigt jetzt unter einem Slider zwei Versionen eines Plans, wobei jede Änderung nummeriert und im Vorher-nachher-Vergleich dargestellt wird. Die offenen Punkte eines Projekts erscheinen als Pins auf dem jeweiligen Plan und lassen sich direkt dort klären."
+  },
+  {
+    "en": "Your own connectors are now in your profile, under \"My connectors\".",
+    "de": "Ihre eigenen Konnektoren finden Sie jetzt in Ihrem Profil unter „Meine Konnektoren“."
   },
   {
     "en": "Your own notes have a page, \"Mein Gedächtnis\", in the menu under your name. There you read, add, correct, pin and remove what the assistant keeps about you.",

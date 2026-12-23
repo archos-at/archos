@@ -13,7 +13,7 @@ import { SearchField } from '@/components/ui/search-field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
-import type { DirectoryEntry } from '@/lib/connectors/wire'
+import type { ConnectorView, DirectoryEntry } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
 import type { FoundServices } from '../hooks/use-connector-directory'
 import type { StoreSearch } from '../hooks/use-store-search'
@@ -43,13 +43,15 @@ const goTo = (card: HTMLElement | undefined): void => {
 
 export interface ConnectorStoreProps {
   search: StoreSearch
+  forOffice: boolean
+  connectors: readonly ConnectorView[]
   onPick: (entry: DirectoryEntry) => void
   onOpenConnector: (id: string) => void
   onAddByHand: () => void
   onAddAddress: (address: string) => void
 }
 
-export function ConnectorStore({ search, onPick, onOpenConnector, onAddByHand, onAddAddress }: ConnectorStoreProps): JSX.Element {
+export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenConnector, onAddByHand, onAddAddress }: ConnectorStoreProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const { found, failed, retry, loadMore, address, searching, scrolledTo } = search
   const field = useRef<HTMLInputElement>(null)
@@ -133,11 +135,14 @@ export function ConnectorStore({ search, onPick, onOpenConnector, onAddByHand, o
     return (
       <>
         <ul className={COLUMNS} onKeyDown={betweenCards}>
-          {found.entries.map((entry) => (
-            <li key={entry.id} className="flex min-w-0">
-              <DirectoryCard entry={entry} onChoose={() => (entry.connectorId ? onOpenConnector(entry.connectorId) : onPick(entry))} />
-            </li>
-          ))}
+          {found.entries.map((entry) => {
+            const there = connectors.find(({ url }) => url === entry.url)
+            return (
+              <li key={entry.id} className="flex min-w-0">
+                <DirectoryCard entry={entry} added={there !== undefined} onChoose={() => (there ? onOpenConnector(there.id) : onPick(entry))} />
+              </li>
+            )
+          })}
         </ul>
         <LoadMore
           auto={false}
@@ -157,7 +162,7 @@ export function ConnectorStore({ search, onPick, onOpenConnector, onAddByHand, o
     <>
       <DialogHeader className="shrink-0 pr-10">
         <DialogTitle>{t('store.title')}</DialogTitle>
-        <DialogDescription>{t('store.description')}</DialogDescription>
+        <DialogDescription>{t(forOffice ? 'store.descriptionOffice' : 'store.description')}</DialogDescription>
       </DialogHeader>
       <SearchField
         className="shrink-0"
@@ -190,7 +195,7 @@ export function ConnectorStore({ search, onPick, onOpenConnector, onAddByHand, o
         <p className="text-muted-foreground text-sm">
           {t('store.notListed')}{' '}
           <Button variant="inline" onClick={onAddByHand} data-testid="connector-store-own" data-attr="connector-store-own">
-            {t('addOwn')}
+            {t('addByAddress')}
           </Button>
         </p>
       </div>
@@ -211,10 +216,9 @@ function emptyText({ query, readAt }: FoundServices, t: Translate): { title: str
   return { title: t(query ? 'store.none.titleFor' : 'store.none.title', { query }), description: t('store.none.description') }
 }
 
-function DirectoryCard({ entry, onChoose }: { entry: DirectoryEntry; onChoose: () => void }): JSX.Element {
+function DirectoryCard({ entry, added, onChoose }: { entry: DirectoryEntry; added: boolean; onChoose: () => void }): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const id = useId()
-  const added = entry.connectorId !== null
   return (
     <button
       type="button"

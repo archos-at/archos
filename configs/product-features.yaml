@@ -436,13 +436,14 @@ features:
       - /app/organization/access
       - /app/organization/budgets
       - /app/organization/compliance
+      - /app/organization/connectors
       - /app/organization/download-log
       - /app/organization/enterprise
       - /app/organization/models
       - /app/organization/quarantine
       - /app/organization/screening
       - /app/organization/storage
-    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, invitation-send]
+    clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save, office-connector-remove, office-connectors-own, invitation-send]
 
   - id: office.appearance
     capability: The office
@@ -462,9 +463,9 @@ features:
   - id: person.connectors
     capability: The person
     label: Konnektoren
-    visits: [/app/connectors]
+    visits: [/app/profile/connectors]
     agent_tools: [ops__connector_tool_find, ops__connector_call]
-    clicks: [add-connector-open, add-connector-browse, add-connector-own, directory-entry, connector-store-own, connector-store-address, connector-store-by-hand, connector-form-submit, connector-sign-in, connector-disconnect, connector-tools-reload, connector-call-allow-always, connector-approval-allow-once, connector-approval-decline, connector-approval-go-on, connector-approval-retry, connector-approval-more, connector-call-line-toggle]
+    clicks: [add-connector-open, add-connector-browse, add-connector-own, directory-entry, connector-store-own, connector-store-address, connector-store-by-hand, connector-form-submit, connector-sign-in, connector-disconnect, connector-office-manage, connector-tools-reload, connector-call-allow-always, connector-approval-allow-once, connector-approval-decline, connector-approval-go-on, connector-approval-retry, connector-approval-more, connector-call-line-toggle]
   - id: person.whats_new
     capability: The person
     label: Neuigkeiten

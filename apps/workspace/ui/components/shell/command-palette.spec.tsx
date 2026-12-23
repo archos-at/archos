@@ -361,15 +361,15 @@ describe('CommandPalette: the workspace search', () => {
   it('offers the connectors only where they are switched on', async () => {
     const { rerender } = render(palette())
     await userEvent.type(field(), 'Konnektoren')
-    expect(screen.queryByRole('option', { name: 'Konnektoren' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Meine Konnektoren' })).not.toBeInTheDocument()
 
     rerender(
       <I18nProvider initialLocale="de" fixedLocale>
         <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization showConnectors />
       </I18nProvider>,
     )
-    await userEvent.click(await screen.findByRole('option', { name: 'Konnektoren' }))
-    expect(push).toHaveBeenCalledWith('/app/connectors')
+    await userEvent.click(await screen.findByRole('option', { name: 'Meine Konnektoren' }))
+    expect(push).toHaveBeenCalledWith('/app/profile/connectors')
   })
 
   it('offers where to go next before anything is typed, and signs out only for who types it', async () => {

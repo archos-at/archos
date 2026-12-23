@@ -93,7 +93,7 @@ describe('connectors in the attach menu', () => {
     expect(drive).toHaveAttribute('aria-checked', 'false')
     await waitFor(() => expect(switched).toEqual([{ connectorId: DRIVE, on: false }]))
     expect(menu).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: 'Manage connectors' })).toHaveAttribute('href', '/app/connectors')
+    expect(within(menu).getByRole('menuitem', { name: 'Manage connectors' })).toHaveAttribute('href', '/app/profile/connectors')
   })
 
   test('shows what the chat stored before', async () => {
@@ -115,14 +115,14 @@ describe('connectors in the attach menu', () => {
     expect(switched).toEqual([])
   })
 
-  test('one the person cannot use now has no switch and leads to the connectors page', async () => {
+  test('one the person cannot use now has no switch and leads to it on the connectors page', async () => {
     serveConnectors([connector(DRIVE, 'Google Drive', { status: 'expired' }), connector(NOTION, 'Notion', { paused: true })])
     const { menu } = await openConnectors(null)
 
     const [drive, notion] = await within(menu).findAllByTestId('connector-unusable')
     expect(drive).toHaveAccessibleName('Google Drive Not signed in')
     expect(notion).toHaveAccessibleName('Notion Paused')
-    expect(drive).toHaveAttribute('href', '/app/connectors')
+    expect(drive).toHaveAttribute('href', `/app/profile/connectors?connector=${DRIVE}`)
     expect(within(menu).queryByRole('menuitemcheckbox')).toBeNull()
   })
 
@@ -141,7 +141,7 @@ describe('connectors in the attach menu', () => {
   test('someone without any connector is led to adding one, or only to the page where they may not', async () => {
     serveConnectors([])
     const { menu } = await openConnectors(null)
-    expect(await within(menu).findByRole('menuitem', { name: 'Add connector' })).toHaveAttribute('href', '/app/connectors')
+    expect(await within(menu).findByRole('menuitem', { name: 'Add connector' })).toHaveAttribute('href', '/app/profile/connectors')
   })
 
   test('someone who may not add any is not told to', async () => {

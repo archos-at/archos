@@ -75,6 +75,7 @@ export interface AgentOperation {
 /** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
 export interface OutsideAnswer {
   readonly from: string
+  readonly tool: string
   readonly text: string
   readonly failed: boolean
   readonly cut: boolean

@@ -72,6 +72,16 @@ describe('ZdrPolicySection', () => {
     expect(screen.queryByTestId('zdr-off-banner')).not.toBeInTheDocument()
   })
 
+  it('says in one sentence what the switch does and keeps the full scope behind “What exactly?”', async () => {
+    section()
+    expect(screen.getByText(/go only to providers that keep none of it/)).toBeInTheDocument()
+    expect(screen.queryByText(/Tavily/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'What exactly?' }))
+    const details = await screen.findByRole('dialog')
+    expect(details).toHaveTextContent(/zero data retention/)
+    expect(details).toHaveTextContent(/web searches go to the search provider Tavily/)
+  })
+
   it('says the coverage is unknown when the ZDR list could not be read', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
     expect(screen.getByTestId('zdr-coverage-unknown')).toBeInTheDocument()
@@ -91,7 +101,7 @@ describe('ZdrGroupNotice', () => {
       />
     )
     expect(screen.getByTestId('zdr-notice-small')).toHaveTextContent(
-      'vendor/x (platform default) has no zero-data-retention endpoint'
+      'vendor/x (platform default) is offered by no provider that keeps nothing'
     )
   })
 })

@@ -115,21 +115,21 @@ describe('what an outside service answered to an accepted call', () => {
     summary: 'Create a page in Notion',
   }
   const answers = (answer: Partial<ConnectorAnswer>) => {
-    const body: ConnectorAnswer = { id: '6f1c2b8e-3d4a-4b6c-8d7e-9f0a1b2c3d4e', connector: 'Notion', tool: 'create_page', text: 'Page created', failed: false, cut: false, ...answer }
+    const body: ConnectorAnswer = { id: '6f1c2b8e-3d4a-4b6c-8d7e-9f0a1b2c3d4e', connector: 'Notion', tool: 'create_page', title: 'Create page', text: 'Page created', failed: false, cut: false, ...answer }
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
     return applyOperation(call, { session: SESSION })
   }
 
   it('is kept with the result, clipped', async () => {
-    expect(await answers({})).toEqual([{ label: call.summary, ok: true, from: 'Notion', answer: 'Page created' }])
+    expect(await answers({})).toEqual([{ label: call.summary, ok: true, from: 'Notion', tool: 'Create page', answer: 'Page created' }])
     const [long] = await answers({ text: 'x'.repeat(MAX_KEPT_ANSWER_CHARS * 2) })
     expect(long?.answer?.length).toBeLessThanOrEqual(MAX_KEPT_ANSWER_CHARS)
     expect(long?.cut).toBe(true)
-    expect(await answers({ text: '' })).toEqual([{ label: call.summary, ok: true, from: 'Notion' }])
+    expect(await answers({ text: '' })).toEqual([{ label: call.summary, ok: true, from: 'Notion', tool: 'Create page' }])
   })
 
   it('says that it is cut where the service’s answer already was', async () => {
-    expect(await answers({ cut: true })).toEqual([{ label: call.summary, ok: true, from: 'Notion', answer: 'Page created', cut: true }])
+    expect(await answers({ cut: true })).toEqual([{ label: call.summary, ok: true, from: 'Notion', tool: 'Create page', answer: 'Page created', cut: true }])
   })
 
   it('is a failure where the service says so', async () => {
