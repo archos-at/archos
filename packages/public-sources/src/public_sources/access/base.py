@@ -79,6 +79,22 @@ class Fetched:
         return self.body.decode("utf-8", errors="replace")
 
 
+@dataclass(frozen=True)
+class SearchHit:
+    title: str = ""
+    application: str = ""
+    document_number: str = ""
+    citation_url: str = ""
+    fetch_url: str = ""
+    full_law_url: str = ""
+    metadata: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    hits: tuple[SearchHit, ...] = ()
+
+
 class AccessConfig(Strict):
     def urls(self) -> list[str]:
         return []
@@ -100,6 +116,12 @@ class AccessType:
 
     async def fetch(self, client, operation: str, args: Mapping[str, Any]) -> Fetched:
         raise NotImplementedError
+
+    def operation(self, operation: str) -> Any:
+        return None
+
+    def hits(self, payload: Any, engine) -> Any:
+        return engine.search(payload)
 
     async def _get(self, client, url: str, *, params: Mapping[str, str] | None = None, headers=None) -> Fetched:
         self.source.require_allowed(url)

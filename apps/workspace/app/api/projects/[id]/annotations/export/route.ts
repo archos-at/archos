@@ -18,5 +18,5 @@ export const GET = apiRoute<Params>(
       },
     })
   },
-  { authz: { enforcedBy: 'exportProjectProtocol -> listProjectAnnotations (requireProjectAccess project:view)' } }
+  { authz: { enforcedBy: 'exportProjectProtocol -> listIssues (requireProjectAccess project:view)' } }
 )

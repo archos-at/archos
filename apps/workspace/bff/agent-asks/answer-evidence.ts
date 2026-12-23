@@ -4,7 +4,7 @@ import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citation
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
-import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
+import { gradeMayStillLand, isDoubt, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
@@ -78,7 +78,13 @@ function sourcesOf(
   return sources
 }
 
-function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts'> {
+const withReasons = (findings: ConfidenceFinding[]): NonNullable<AskAnswerEvidence['doubts']> =>
+  findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
+
+function confidenceOf(
+  message: EvidenceMessage,
+  now: Date,
+): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts' | 'conditionsNotMentioned'> {
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const provenance = sanitizeProvenance(metadata.provenance)
   const stage = sanitizeStages(metadata.stages)?.confidence
@@ -86,11 +92,15 @@ function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEviden
     const mayStillLand = gradeMayStillLand(new Date(message.createdAt), now.getTime())
     return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
   }
-  const doubts = stage.confidenceCheck.findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
   if (!stage.answerConfidence) return {}
-  const reason = stage.confidenceCheck.findings.map((finding) => finding.reason || finding.statement).join(' ')
+  const { findings } = stage.confidenceCheck
+  const doubted = findings.filter(isDoubt)
+  const doubts = withReasons(doubted)
+  const conditionsNotMentioned = withReasons(findings.filter((finding) => !isDoubt(finding)))
+  const reason = doubted.map((finding) => finding.reason || finding.statement).join(' ')
   return {
     ...(doubts.length > 0 && { doubts }),
+    ...(conditionsNotMentioned.length > 0 && { conditionsNotMentioned }),
     confidence: {
       level: stage.answerConfidence,
       ...(reason && { reason }),

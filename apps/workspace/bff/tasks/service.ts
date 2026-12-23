@@ -10,6 +10,7 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
@@ -268,7 +269,7 @@ export async function recordRunOutcome(
 export async function listTaskRuns(
   session: AuthorizedSession,
   projectId: string,
-  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string },
+  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string; since?: DayInZone | null },
 ): Promise<KeysetPage<TaskRun>> {
   await requireProjectAccess(session, projectId, 'project:view')
   const page = await repository.listRunPage(projectId, session.organizationId, {
@@ -278,6 +279,7 @@ export async function listTaskRuns(
     kind: query.kind,
     status: query.status,
     review: query.review,
+    since: query.since,
   })
   return { rows: await withoutUnreadableSubjects(session, projectId, page.rows), next: page.next }
 }
@@ -301,12 +303,13 @@ export async function toTaskRunViews(
 export async function listTaskRunViews(
   session: AuthorizedSession,
   projectId: string,
-  query: TaskRunListQuery,
+  { since, ...query }: Omit<TaskRunListQuery, 'since'> & { since: DayInZone | null },
 ): Promise<TaskRunPage> {
-  const page = await listTaskRuns(session, projectId, query)
+  const page = await listTaskRuns(session, projectId, { ...query, since })
   return {
     runs: await toTaskRunViews(session, projectId, page.rows),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
+    ...(since ? { since: since.day } : {}),
   }
 }
 

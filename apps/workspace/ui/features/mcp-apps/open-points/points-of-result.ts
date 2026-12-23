@@ -55,13 +55,11 @@ const DECISIONS: Readonly<Record<PointStatus, readonly Decision[]>> = {
 
 export const decisionsOn = (point: Point): readonly Decision[] => (point.canEdit ? DECISIONS[point.status] : [])
 
-const projectIn = (value: unknown): unknown => (typeof value === 'object' && value !== null ? (value as { id?: unknown }).id : undefined)
-
 /** The call that reads the next page: the one the assistant made, from the cursor on. */
 export function nextPageCall(input: Readonly<Record<string, unknown>> | null, cursor: string): Record<string, unknown> | null {
-  if (!projectIn(input?.params)) return null
-  const query = typeof input?.query === 'object' && input.query !== null ? input.query : {}
-  return { params: input?.params, query: { ...query, cursor } }
+  if (!input) return null
+  const query = typeof input.query === 'object' && input.query !== null ? input.query : {}
+  return { query: { ...query, cursor } }
 }
 
 export const isClosed = ({ status }: Pick<Point, 'status'>): boolean => status === 'resolved' || status === 'dismissed'

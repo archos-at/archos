@@ -17,6 +17,7 @@ from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import Shelf
+from agent.common.source_records import InForceSaid
 from agent.common.source_records import SourceRevision
 from agent.common.tool_calls import call_corpus
 from agent.tools.workspace import client
@@ -47,7 +48,7 @@ HIT = GroundingHit(
     status_note=None,
     body="Die Bauwerber haben dem Ansuchen um Baubewilligung beizulegen ...",
     public_url="https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006",
-    revision=SourceRevision(date="2025-06-30"),
+    revision=SourceRevision(date="2025-06-30", in_force_said=InForceSaid(on="2026-12-18", in_force=True)),
     work_id="work-bo-wien",
     edition_id="edition-2025",
 )

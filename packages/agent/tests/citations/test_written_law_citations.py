@@ -213,6 +213,25 @@ class TestALawLineWrittenInTheReadersWordsResolves:
         )
         assert result.valid_citations == []
 
+    @pytest.mark.parametrize(
+        ("written", "found"),
+        [
+            ("§ 63", ["§ 63 Abs 1"]),
+            ("§ 63, Fassung vom 01.02.2020", ["§ 63 Abs 1"]),
+            ("§ 63 Abs. 1", ["§ 63 Abs 1"]),
+            ("§ 63 Abs. 3", []),
+            ("§ 6", []),
+        ],
+    )
+    def test_a_line_naming_the_whole_section_resolves_to_the_part_of_it_that_was_read(self, written, found):
+        registry = _registry_of(
+            _ris_hit(1, "Bauordnung für Wien", "§ 63 Abs 1"), _ris_hit(2, "Bauordnung für Wien", "§ 64")
+        )
+        result = _verify(
+            f"Baupläne sind vorzulegen. [1]\n\n**Quellen:**\n- [1] Bauordnung für Wien, {written}", registry
+        )
+        assert _keys(result) == [f"Bauordnung für Wien, {locus} (Fassung 2020-02-01)" for locus in found]
+
 
 SALZBURG_KEY = "Salzburger Bautechnikverordnung, § 1 (Fassung 2026-09-01)"
 

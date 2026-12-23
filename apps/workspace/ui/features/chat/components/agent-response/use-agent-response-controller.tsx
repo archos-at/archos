@@ -55,6 +55,7 @@ import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
+import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
@@ -328,6 +329,7 @@ export function useAgentResponseController({
   const hasConfidence =
     ['low', 'medium', 'high'].includes(answerConfidence ?? '') ||
     confidenceCheck?.status === 'unavailable' ||
+    checkedNothing(confidenceCheck) ||
     Boolean(confidencePending)
   const hasFeedback = !readOnly && Boolean(messageId)
   const hasAnswerActions =

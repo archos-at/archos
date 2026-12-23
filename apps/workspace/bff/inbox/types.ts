@@ -103,6 +103,7 @@ export interface InboxListResponse {
   counts: InboxCounts
   hasMore: boolean
   nextCursor: string | null
+  since?: string
 }
 
 export interface InboxMutationResult {

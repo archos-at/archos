@@ -3,10 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from agent.knowledge.law_lookup.address import Address
-from agent.knowledge.law_lookup.address import Provision
 from agent.knowledge.law_lookup.fetch import FetchedDocument
 from agent.knowledge.law_lookup.sections import CONTENTS_MAX_HEADINGS
-from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
 from agent.knowledge.law_lookup.sections import Section
 from agent.knowledge.law_lookup.sections import headings_index
 from agent.knowledge.law_lookup.sections import is_listing
@@ -60,20 +58,12 @@ def _pick(address: Address, sections, fetched, law: LawSource) -> list[tuple[Sec
         return _whole_document(fetched)
     if not address.has_section:
         return [(section, "") for section in sections] if fetched.candidate.one_provision else []
-    picks: list[tuple[Section, str]] = []
-    for section in sections:
-        provision = address.for_section(section.kind, section.number)
-        if provision is not None:
-            picks.extend(_addressed(section, provision, law))
-    return picks
-
-
-def _addressed(section: Section, provision: Provision, law: LawSource) -> list[tuple[Section, str]]:
-    if not provision.subsection or len(section.body) > SECTION_MAX_CHARS:
-        return [(section, provision.subsection)]
-    if not subsection_body(section, provision.subsection, law.grammar)[1]:
-        return [(section, provision.subsection)]
-    return [(section, provision.subsection), (section, "")]
+    picks = [
+        (section, subsection_body(section, subsection, law.grammar)[1])
+        for section in sections
+        for subsection in address.asked_of(section.kind, section.number)
+    ]
+    return list(dict.fromkeys(picks))
 
 
 def _whole_document(fetched: FetchedDocument) -> list[tuple[Section, str]]:

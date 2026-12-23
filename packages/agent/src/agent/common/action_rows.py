@@ -16,6 +16,8 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from agent.common import turn_status
 from agent.common.door_operations import as_handled
 from agent.common.estate_paths import AGENT_FILE_ROOTS
+from agent.common.settled_row import SettledRow
+from agent.common.settled_row import note_settled
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
@@ -90,6 +92,7 @@ class ActionRow:
         settled = _settled_rows.get()
         if settled is not None:
             settled.append(dict(self._fields))
+        note_settled(SettledRow(status, self._fields.get("failure")))
         self._emit(started=False)
 
     def _release_call(self) -> None:

@@ -16,8 +16,8 @@ import { PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { ME } from '@/lib/auth/me'
 import {
-  ASSIGNEE_ME,
   PROJECT_MARK_DUE,
   type ProjectMarkDue,
   type ProjectMarksFilters,
@@ -41,14 +41,14 @@ type DueChoice = 'all' | ProjectMarkDue
 export const OPEN_POINTS_DEFAULT_FILTERS: ProjectMarksFilters = {}
 
 const filtersOf = (assignee: AssigneeChoice, due: DueChoice): ProjectMarksFilters => ({
-  ...(assignee === 'me' ? { assignee: ASSIGNEE_ME } : {}),
+  ...(assignee === 'me' ? { assignee: ME } : {}),
   ...(due === 'all' ? {} : { due }),
 })
 
 function choicesOf(params: Pick<URLSearchParams, 'get'> | null): { assignee: AssigneeChoice; due: DueChoice } {
   const due = params?.get('due')
   return {
-    assignee: params?.get('assignee') === ASSIGNEE_ME ? 'me' : 'all',
+    assignee: params?.get('assignee') === ME ? 'me' : 'all',
     due: due && (PROJECT_MARK_DUE as readonly string[]).includes(due) ? (due as ProjectMarkDue) : 'all',
   }
 }
@@ -67,7 +67,7 @@ const ALL_CHIP = 'all'
 
 function hrefOf(pathname: string, current: string, assignee: AssigneeChoice, due: DueChoice, search: string): string {
   const params = new URLSearchParams(current)
-  if (assignee === 'me') params.set('assignee', ASSIGNEE_ME)
+  if (assignee === 'me') params.set('assignee', ME)
   else params.delete('assignee')
   if (due !== 'all') params.set('due', due)
   else params.delete('due')

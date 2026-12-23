@@ -12,6 +12,7 @@ import {
   updateOwnSavedSearch,
   type SavedSearchOwner,
 } from './saved-search-repository'
+import { withUploadersNamed } from './filter-values'
 import {
   SAVED_SEARCHES_PER_PERSON_MAX,
   type CreateSavedSearchInput,
@@ -79,7 +80,7 @@ export async function createSavedSearch(owner: SavedSearchOwner, input: CreateSa
     throw new UnprocessableError(`You already keep ${SAVED_SEARCHES_PER_PERSON_MAX} saved searches; delete one first.`)
   }
   try {
-    const row = await insertSavedSearch(owner, input)
+    const row = await insertSavedSearch(owner, { ...input, query: { ...input.query, filters: withUploadersNamed(input.query.filters, owner) } })
     return toSavedSearchView(row, owner.userId)
   } catch (error) {
     if (isUniqueViolation(error, NAME_CONSTRAINT)) throw duplicateName(input.name)

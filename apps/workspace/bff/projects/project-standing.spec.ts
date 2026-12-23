@@ -10,11 +10,12 @@ const SEES = vi.hoisted(() => ({ hiddenFolderIds: ['f-closed'], reader: { kind: 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: access }))
 vi.mock('@/lib/conversations/repository', () => ({ lastProjectActivityByUser: activity }))
 vi.mock('@/lib/annotations/project-repository', () => ({ countProjectAnnotations: counted }))
-vi.mock('@/lib/project-issues/repository', () => ({ countOpenProjectIssues: handedOver }))
+vi.mock('@/lib/project-issues/repository', () => ({ countProjectIssues: handedOver }))
 vi.mock('@/lib/documents/repository', () => ({ listProjectDocumentsAddedSince: listed }))
 vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: links }))
 vi.mock('./overview-reader', () => ({ projectOverviewReader: async () => SEES }))
 
+import { projectShelf } from '@/lib/documents/shelf'
 import { getProjectStanding } from './project-standing'
 
 const session = { organizationId: 'org-1', userId: 'me' } as never
@@ -75,14 +76,14 @@ describe('what is new and open for the person who opens a project', () => {
   test('the points are this person’s own open ones, on documents they may see', async () => {
     counted.mockResolvedValue(2)
     expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(2)
-    expect(counted).toHaveBeenCalledWith('org-1', 'p1', { ...SEES, statuses: ['open'], assigneeUserId: 'me' })
+    expect(counted).toHaveBeenCalledWith('org-1', [projectShelf('p1')], { ...SEES, statuses: ['open'], assigneeUserId: 'me' })
   })
 
   test('answers handed over to this person count beside the points on documents', async () => {
     counted.mockResolvedValue(2)
     handedOver.mockResolvedValue(3)
     expect((await getProjectStanding(session, 'p1')).yourPoints).toBe(5)
-    expect(handedOver).toHaveBeenCalledWith('org-1', 'p1', { assigneeUserId: 'me' })
+    expect(handedOver).toHaveBeenCalledWith('org-1', ['p1'], { assigneeUserId: 'me' })
   })
 
   test('nobody without access to the project reads it', async () => {

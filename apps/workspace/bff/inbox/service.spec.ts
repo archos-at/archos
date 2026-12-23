@@ -370,7 +370,20 @@ describe('listInbox — projection', () => {
       cursor: null,
       limit: 51,
       types: [...ALL_TYPES],
+      since: null,
     })
+  })
+
+  it('reads from the day it is given and answers it', async () => {
+    const page = await listInbox(session, { filter: 'all', since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
+
+    expect(page.since).toBe('2026-10-01')
+    expect(repository.listInboxItems).toHaveBeenLastCalledWith(
+      'org_1',
+      'user_1',
+      expect.objectContaining({ since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
+    )
+    expect(await listInbox(session, { filter: 'all' })).not.toHaveProperty('since')
   })
 
   it('keeps a read-but-unresolved actionable request in the pending page', async () => {

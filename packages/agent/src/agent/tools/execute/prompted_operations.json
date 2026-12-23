@@ -179,10 +179,12 @@
           },
           "changes": {
             "default": false,
+            "description": "Of a change list: only the changes it marks.",
             "type": "boolean"
           },
           "citation": {
-            "type": "string"
+            "type": "string",
+            "description": "A source's citation, instead of `document` and `page`."
           },
           "clause": {
             "anyOf": [
@@ -195,12 +197,15 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A number (`3.5` brings 3.5.1 and the rest) or a table's caption."
           },
           "cursor": {
-            "type": "string"
+            "type": "string",
+            "description": "From a read that stopped early, to go on."
           },
           "document": {
+            "description": "Id, file name or title, exactly as a listing or a hit printed it; alone, its outline.",
             "type": "string"
           },
           "edition": {
@@ -235,7 +240,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "A range (`4-6`), at most 30 pages."
           },
           "shelf": {
             "type": "string",
@@ -402,9 +408,11 @@
           },
           "contact_sheet": {
             "default": false,
+            "description": "Up to 16 pages of a draft or a run's file in one image.",
             "type": "boolean"
           },
           "document": {
+            "description": "Id, file name (not the title) or a draft's path; empty: what is open on the canvas.",
             "type": "string"
           },
           "page": {
@@ -412,15 +420,18 @@
             "type": "integer"
           },
           "question": {
+            "description": "A second reader answers it from the same image.",
             "type": "string"
           },
           "region": {
             "items": {
               "type": "number"
             },
-            "type": "array"
+            "type": "array",
+            "description": "[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page."
           },
           "run_file": {
+            "description": "Instead of `document`: the `stagedFileId` a run returned.",
             "type": "string"
           }
         },

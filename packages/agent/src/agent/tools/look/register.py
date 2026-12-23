@@ -4,6 +4,7 @@ import asyncio
 import logging
 from dataclasses import replace
 from functools import partial
+from typing import Annotated
 from typing import Any
 
 from pydantic import Field
@@ -73,6 +74,20 @@ DESCRIPTION = (
     f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages and {MAX_CONTACT_SHEETS_PER_TURN} contact sheets; every "
     "result says how many are left. Fails open with a sentence saying why."
 )
+
+
+_LookedAt = Annotated[
+    str, Field(description="Id, file name (not the title) or a draft's path; empty: what is open on the canvas.")
+]
+_LookedRegion = Annotated[
+    list[float] | None,
+    Field(description="[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page."),
+]
+_LookQuestion = Annotated[str, Field(description="A second reader answers it from the same image.")]
+_LookAsContactSheet = Annotated[
+    bool, Field(description=f"Up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file in one image.")
+]
+_LookedRunFile = Annotated[str, Field(description="Instead of `document`: the `stagedFileId` a run returned.")]
 
 
 class LookToolConfig(FunctionBaseConfig, name="look"):
@@ -448,12 +463,12 @@ async def look(config: LookToolConfig, _builder: Builder):
     limits = ViewLimits(max_dim=config.max_dim, timeout=config.timeout)
 
     async def _look(
-        document: str = "",
+        document: _LookedAt = "",
         page: int = 1,
-        region: list[float] | None = None,
-        question: str = "",
-        contact_sheet: bool = False,
-        run_file: str = "",
+        region: _LookedRegion = None,
+        question: _LookQuestion = "",
+        contact_sheet: _LookAsContactSheet = False,
+        run_file: _LookedRunFile = "",
     ) -> list[dict] | str:
         return await run_look(
             document, page, region, question, limits=limits, contact_sheet=contact_sheet, run_file=run_file

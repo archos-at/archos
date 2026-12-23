@@ -17,12 +17,15 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 from langgraph.store.memory import InMemoryStore
 
+from agent.common.action_rows import ActionRow
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
 from agent.common.licensed_text import LicenceTerms
+from agent.common.tool_facts import note_evidence
+from agent.common.workspace_records import FAILURE_SAID
 from agent.core.deep.middleware.guards import _tool_error
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.execute import run
@@ -252,3 +255,38 @@ async def test_a_failed_run_is_an_error_to_the_model_and_the_trace_and_its_look_
     assert spans.errors == [run_id], "the execute span is marked as an error"
     cited = [source["citation_key"] for source in turn.answer_result["verified_sources"]]
     assert cited == ["Bauordnung für Wien, § 106", "Steiermärkisches Baugesetz, § 30"]
+
+
+@tool(description="Run one operation of the workspace.")
+def call_operation(name: str, input: dict[str, Any]) -> str:  # noqa: A002 - the door's own argument name
+    if "projectId" not in input and name == "issue-get":
+        ActionRow("workspace", target=name).finish("error", failure="misfit")
+        return "Not run: issue-get needs a projectId."
+    note_evidence('{"items": []}')
+    return "Nothing here."
+
+
+async def _asking_program(*args: Any, on_tool_call: Any = None, **kwargs: Any) -> runner_client.RunResult:
+    await on_tool_call("call_operation", {"name": "inbox-get", "input": {"filter": "requests"}})
+    await on_tool_call("call_operation", {"name": "issue-get", "input": {"assignee": "me"}})
+    return runner_client.RunResult(status="ok", value="read")
+
+
+@tool("execute", description="Run a program.")
+async def execute_in_the_workspace(code: str) -> str:
+    return await run.execute_or_raise("http://code-runner:8080", code, tools={"call_operation": call_operation})
+
+
+async def test_the_answer_check_knows_what_a_program_read_and_which_of_its_calls_did_not_run(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(run, "run_code", _asking_program)
+
+    turn = await run_deep_turn(
+        [tool_call("execute", {"code": "export default async () => {}"}), AIMessage("Bei Ihnen ist nichts offen.")],
+        [execute_in_the_workspace, call_operation],
+    )
+
+    evidence = turn.answer_result["evidence"]
+    assert list(evidence["records"]) == ['inbox-get (read): {"filter": "requests"} -> {"items": []}']
+    assert list(evidence["refused_calls"]) == [f'issue-get: {{"assignee": "me"}} -> {FAILURE_SAID["misfit"]}']

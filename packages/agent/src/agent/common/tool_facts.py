@@ -13,12 +13,18 @@ from dataclasses import replace
 from typing import Any
 
 from agent.common.grounding_block import GroundingHit
+from agent.common.settled_row import SettledRow
+from agent.common.settled_row import noting_settled_rows
 
 logger = logging.getLogger(__name__)
 
 ARTIFACT_KEY = "citations"
 
 FACTS_KEY = "facts"
+
+SETTLED_KEY = "settled"
+
+_BESIDE_THE_FACTS = ("hits", "plan", "settled")
 
 EVIDENCE_MAX_CHARS = 12_000
 
@@ -42,6 +48,7 @@ class ToolFacts:
     measured: bool = False
     collections: list[str] = field(default_factory=list)
     plan: dict[str, Any] | None = None
+    settled: SettledRow | None = None
 
 
 _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None)
@@ -51,10 +58,12 @@ _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None
 def collecting_facts() -> Iterator[ToolFacts]:
     facts = ToolFacts()
     token = _collected.set(facts)
-    try:
-        yield facts
-    finally:
-        _collected.reset(token)
+    with noting_settled_rows() as rows:
+        try:
+            yield facts
+        finally:
+            _collected.reset(token)
+            facts.settled = rows[-1] if rows else None
 
 
 def noted_facts() -> ToolFacts:
@@ -87,12 +96,12 @@ def citations_artifact(hits: Iterable[GroundingHit]) -> dict[str, Any] | None:
 def with_facts(artifact: Any, facts: ToolFacts) -> Any:
     if facts == ToolFacts():
         return artifact
-    stated = {
-        key: value for key, value in asdict(replace(facts, hits=[], plan=None)).items() if key not in ("hits", "plan")
-    }
+    kept = replace(facts, hits=[], plan=None, settled=None)
+    stated = {key: value for key, value in asdict(kept).items() if key not in _BESIDE_THE_FACTS}
     carried = artifact if isinstance(artifact, Mapping) else {}
     cited = {ARTIFACT_KEY: list(facts.hits)} if facts.from_door else {}
-    return {**carried, **cited, FACTS_KEY: stated}
+    settled = {SETTLED_KEY: asdict(facts.settled)} if facts.settled is not None else {}
+    return {**carried, **cited, **settled, FACTS_KEY: stated}
 
 
 def without_citations(artifact: Any) -> Any:
@@ -111,6 +120,12 @@ def facts_from_artifact(artifact: Any) -> ToolFacts:
 
 def facts_of(message: Any) -> ToolFacts:
     return facts_from_artifact(getattr(message, "artifact", None))
+
+
+def settled_row_of(message: Any) -> SettledRow | None:
+    artifact = getattr(message, "artifact", None)
+    stated = artifact.get(SETTLED_KEY) if isinstance(artifact, Mapping) else None
+    return SettledRow(stated.get("status"), stated.get("failure")) if isinstance(stated, Mapping) else None
 
 
 def hits_from_artifact(artifact: Any) -> list[GroundingHit] | None:

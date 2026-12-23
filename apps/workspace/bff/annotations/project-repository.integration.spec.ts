@@ -15,7 +15,9 @@
  *   - by document (its name case-folded) then number, or by Frist with the
  *     marks without one last; and the keyset pages chain to exactly the whole
  *     list in either order, with no row twice;
- *   - each row comes with its thread, its Fassung's number and its document.
+ *   - each row comes with its thread, its Fassung's number and its document;
+ *   - `listIssues` without a project reads the projects the person may open and
+ *     the office shelf, and never a closed project's or another office's issue.
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) runs it with the other suites.
  */
@@ -23,7 +25,22 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { memberReader, REVIEWER_READER } from '@/lib/documents/document-reader'
+import { projectShelf } from '@/lib/documents/shelf'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { Project } from '@/lib/db/schema/projects'
 import type { ProjectAnnotationPageQuery, ProjectAnnotationRecord } from './project-repository'
+
+const mayOpen = vi.hoisted(() => ({ projects: [] as unknown[], closedFolderIds: [] as string[] }))
+vi.mock('@/lib/projects/service', () => ({ listProjects: async () => mayOpen.projects }))
+vi.mock('@/lib/authz/folder-access', () => ({
+  getProjectFolderAccess: async () => ({ hiddenFolderIds: new Set(mayOpen.closedFolderIds), clearedRestrictedCollections: [] }),
+}))
+vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
+  shelfReaderFor: async (session: { userId: string }) => ({ kind: 'member', userId: session.userId }),
+}))
+vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: async () => false }))
+vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: async () => new Map(), resolvePeople: async () => new Map() }))
+vi.mock('@/lib/authz/platform', () => ({ hasPlatformPermission: async () => false, getPlatformOrganizationId: async () => null }))
 
 
 const url = process.env.TEST_DATABASE_URL
@@ -99,7 +116,7 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
     )
 
   const read = (overrides: Partial<ProjectAnnotationPageQuery> = {}, organizationId = ORG) =>
-    projects.listProjectAnnotationPage(organizationId, ids.project, {
+    projects.listProjectAnnotationPage(organizationId, [projectShelf(ids.project)], {
       reader: memberReader(READER),
       hiddenFolderIds: [ids.folder],
       statuses: ['open'],
@@ -216,7 +233,7 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
 
   it('counts exactly what the list shows, for each reader', async () => {
     const count = (overrides: Partial<Parameters<typeof projects.countProjectAnnotations>[2]> = {}, organizationId = ORG) =>
-      projects.countProjectAnnotations(organizationId, ids.project, {
+      projects.countProjectAnnotations(organizationId, [projectShelf(ids.project)], {
         reader: memberReader(READER),
         hiddenFolderIds: [ids.folder],
         statuses: ['open'],
@@ -272,7 +289,7 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
   it('says whether the whole selection quotes a document not every member may open', async () => {
     const reaches = (overrides: Partial<Parameters<typeof projects.selectionReachesRestrictedDocuments>[2]> = {}) =>
       inOrg(() =>
-        projects.selectionReachesRestrictedDocuments(ORG, ids.project, {
+        projects.selectionReachesRestrictedDocuments(ORG, [projectShelf(ids.project)], {
           reader: memberReader(READER),
           hiddenFolderIds: [ids.folder],
           statuses: ['open'],
@@ -285,6 +302,130 @@ describe.skipIf(!url)('a project’s Offene Punkte against live Postgres', () =>
     const third = { reader: memberReader(`${READER}_third`), hiddenFolderIds: [] }
     expect(await reaches(third)).toBe(true)
     expect(await reaches({ ...third, restrictedFolderIds: [] })).toBe(false)
+  })
+
+  describe('across projects', () => {
+    const session = { organizationId: ORG, userId: READER, featureFlags: [], permissions: [] } as unknown as AuthorizedSession
+    const places = { open: '', closed: '', foreign: '' }
+
+    const listed = async (query: Record<string, string>) => {
+      const { listIssues } = await import('./project-marks')
+      const { issueListQuerySchema } = await import('./project-types')
+      return inOrg(() => listIssues(session, issueListQuerySchema.parse(query)))
+    }
+
+    const handOver = (organizationId: string, projectId: string, body: string) =>
+      withTenant({ organizationId, userId: READER }, () =>
+        db.execute(sql`
+          insert into project_issues (organization_id, project_id, number, body, assignee_user_id, created_by)
+          values (${organizationId}, ${projectId}::uuid, 1, ${body}, ${READER}, ${READER})`)
+      )
+
+    const assignedOn = async (organizationId: string, projectId: string | null, filename: string, folderId: string | null = null) => {
+      const documentId = first(
+        await withTenant({ organizationId, userId: READER }, () =>
+          db.execute<{ id: string }>(sql`
+            insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by, status, screening_outcome, folder_id)
+            values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : 'office_shelf'}, ${filename}, gen_random_uuid(),
+                    ${`proj_op_${filename}_${STAMP}`}, ${OTHER}, 'completed', 'clean', ${folderId}::uuid) returning id`)
+        )
+      )
+      const [row] = await withTenant({ organizationId, userId: READER }, () =>
+        repo.insertDocumentAnnotations({
+          organizationId, documentId, versionId: null, authorKind: 'person', createdBy: OTHER, marks: [mark({ body: filename, assigneeUserId: READER })],
+        })
+      )
+      return row
+    }
+
+    beforeAll(async () => {
+      places.open = await project(ORG, 'Schule')
+      places.closed = await project(ORG, 'Geheim')
+      places.foreign = await project(OTHER_ORG, 'Fremdbau')
+      await assignedOn(ORG, places.open, 'schule.pdf')
+      await assignedOn(ORG, places.closed, 'geheim.pdf')
+      await assignedOn(OTHER_ORG, places.foreign, 'fremd.pdf')
+      await assignedOn(ORG, ids.project, 'verschlossen.pdf', ids.folder)
+      await assignedOn(ORG, null, 'buero.pdf')
+      await handOver(ORG, places.open, 'aus einer Antwort')
+      await handOver(ORG, places.closed, 'geheime Antwort')
+      await handOver(OTHER_ORG, places.foreign, 'fremde Antwort')
+      const rows = await inOrg(() => db.execute<{ id: string; name: string; collection_name: string }>(sql`
+        select id, name, collection_name from projects where id in (${ids.project}::uuid, ${places.open}::uuid)`))
+      mayOpen.projects = [...rows].map(({ id, name, collection_name }) => ({ id, name, collectionName: collection_name }) as unknown as Project)
+      mayOpen.closedFolderIds = [ids.folder]
+    })
+
+    it('answers what is open for the person, each issue with its project, and none of a closed project, folder or another office', async () => {
+      const answer = await listed({ assignee: 'me' })
+      expect(answer.marks.map((one) => [one.documentName, one.projectName])).toEqual([
+        ['a-Grundriss.pdf', 'Wohnbau'],
+        ['buero.pdf', null],
+        ['schule.pdf', 'Schule'],
+      ])
+      expect(answer.issues.map((one) => [one.body, one.projectName])).toEqual([['aus einer Antwort', 'Schule']])
+      expect(answer.total).toBe(4)
+      const everything = JSON.stringify(await listed({ status: 'all', limit: '100' }))
+      for (const kept of ['geheim', 'fremd', 'verschlossen', 'closed.pdf', 'held-foreign.pdf', places.closed, places.foreign]) {
+        expect(everything).not.toContain(kept)
+      }
+    })
+
+    it('pages without a double or a gap across projects', async () => {
+      const seen: string[] = []
+      let cursor: string | null = null
+      do {
+        const answer = await listed({ limit: '2', ...(cursor ? { cursor } : {}) })
+        seen.push(...answer.marks.map((one) => one.id))
+        cursor = answer.nextCursor
+      } while (cursor)
+      const whole = await listed({ limit: '100' })
+      expect(seen).toEqual(whole.marks.map((one) => one.id))
+      expect(whole.total).toBe(whole.marks.length + whole.issues.length)
+    })
+
+    it('takes a person without any project to the office shelf alone', async () => {
+      const before = mayOpen.projects
+      mayOpen.projects = []
+      const answer = await listed({ assignee: 'me' })
+      mayOpen.projects = before
+      expect(answer.marks.map((one) => one.documentName)).toEqual(['buero.pdf'])
+      expect(answer).toMatchObject({ issues: [], total: 1 })
+    })
+
+    it('keeps what changed since a day on the office’s calendar, an answer in the thread of a handed-over issue included', async () => {
+      await inOrg(() => db.execute(sql`update document_annotations set updated_at = '2026-01-10T22:59:00Z' where organization_id = ${ORG}`))
+      await inOrg(() => db.execute(sql`update project_issues set updated_at = '2026-01-10T22:59:00Z' where organization_id = ${ORG}`))
+      await inOrg(() => db.execute(sql`update document_annotations set updated_at = '2026-01-10T23:00:00Z', status = 'resolved', closed_by = ${OTHER}, closed_at = '2026-01-10T23:00:00Z' where organization_id = ${ORG} and body = 'schule.pdf'`))
+      const since = { since: '2026-01-11', status: 'all' }
+      expect(await listed(since)).toMatchObject({ since: '2026-01-11', marks: [{ documentName: 'schule.pdf', status: 'resolved' }], issues: [], total: 1 })
+
+      await inOrg(() => db.execute(sql`
+        insert into project_issue_replies (organization_id, issue_id, body, created_by, by_agent, created_at)
+        select organization_id, id, 'Welche Tür?', ${OTHER}, false, '2026-01-12T08:00:00Z' from project_issues where project_id = ${places.open}::uuid`))
+      expect(await listed(since)).toMatchObject({ issues: [{ body: 'aus einer Antwort' }], total: 2 })
+      expect(await listed({ ...since, since: '2026-01-13' })).toMatchObject({ marks: [], issues: [], total: 0 })
+    })
+
+    it('counts what else waits for the person beside their issues, by the kind of work', async () => {
+      const item = (type: string, groupKey: string, recipient = READER, organizationId = ORG, actionable = true) =>
+        withTenant({ organizationId, userId: READER }, () =>
+          db.execute(sql`
+            insert into inbox_items (organization_id, recipient_user_id, type, resource_type, resource_id, group_key, actionable)
+            values (${organizationId}, ${recipient}, ${type}, 'project', ${places.open}, ${`${groupKey}_${STAMP}`}, ${actionable})`)
+        )
+      await item('document.review_requested', 'r1')
+      await item('drawing_review.response_requested', 'r2')
+      await item('task_run.waiting', 't1')
+      await item('annotation.assigned_to_you', 'a1')
+      await item('agent.asks_you', 'q1')
+      await item('annotation.activity', 'n1', READER, ORG, false)
+      await item('task_run.waiting', 't2', OTHER)
+      await item('task_run.waiting', 't3', READER, OTHER_ORG)
+
+      expect((await listed({ assignee: 'me' })).alsoWaiting).toEqual({ reviews: 2, taskRuns: 1, otherRequests: 1 })
+      expect((await listed({ assignee: OTHER })).alsoWaiting).toBeUndefined()
+    })
   })
 
   it('reads nothing for another organization', async () => {
