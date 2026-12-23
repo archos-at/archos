@@ -6,7 +6,7 @@ import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-un
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
-import type { CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
+import type { CadChangeRow, CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
   deviceId: instance.deviceId,
@@ -53,9 +53,12 @@ export function stateOf(change: Pick<CadChange, 'status' | 'supersededBy' | 'dis
   return change.withdrawnAt ? 'withdrawn' : 'previewed'
 }
 
-/** An agent reads what the build-ups are made of and what stands out, and leaves the drawings, thousands of points, to the person. */
-const withoutDrawings = (picture: CadPicture | null): CadPicture | null =>
-  picture && saysMoreThanItsPlan(picture) ? { ...picture, plan: null, fields: undefined } : null
+/** An agent reads what the build-ups are made of, what stands out and Archicad's names for what it computed, and leaves the drawings, thousands of points, to the person. */
+function withoutDrawings(picture: CadPicture | null, changes: readonly CadChangeRow[]): CadPicture | null {
+  if (!picture) return null
+  const named = Object.keys(picture.identities ?? {}).length > 0 || changes.some((row) => row.follows)
+  return saysMoreThanItsPlan(picture) || named ? { ...picture, plan: null, fields: named ? picture.fields : undefined } : null
+}
 
 export const changeView = (change: CadChange, latestRevert?: CadChange, waiting: CadChangeView['waiting'] = null): CadChangeView => ({
   id: change.id,
@@ -64,7 +67,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   title: titleOf(change),
   status: stateOf(change),
   changes: change.status === 'applying' ? rowsWritten(change) : change.changes,
-  picture: actingReaderIsAgent() ? withoutDrawings(change.picture) : change.picture,
+  picture: actingReaderIsAgent() ? withoutDrawings(change.picture, change.changes) : change.picture,
   rehearsed: change.rehearsed,
   unrehearsed: change.unrehearsed,
   takeBack: change.takeBack,

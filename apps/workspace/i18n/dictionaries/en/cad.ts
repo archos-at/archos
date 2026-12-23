@@ -221,6 +221,12 @@ export const cad = {
     followedDepths:
       '{count, plural, one {{elements} now sits at another depth in the wall} other {{elements} now sit at another depth in the wall}}',
     followedHead: 'Went along',
+    computed: 'Archicad works out along with it: {fields}',
+    computedHead: 'What Archicad works out along with it',
+    identity: '{name}: {values}',
+    valueCount: '{value} ({shown})',
+    ofPart: '{shown} × {name}',
+    partOfPart: '{part} of {shown} × {name}',
     takeBack: 'Take back',
     takingBack: 'Taking it back',
     takenBack: 'Taken back',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conflictsOf, differenceOf, guidSet, isTiedTogether, namesOf, withoutElements } from './change-selection'
+import { conflictsOf, differenceOf, elementsIn, guidSet, isTiedTogether, namesOf, withoutElements } from './change-selection'
 import type { CadChangeInput, CadChangeRow } from './wire'
 
 const [A, B] = ['aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002']
@@ -60,6 +60,33 @@ describe('differenceOf', () => {
 
   it('counts a value somebody already set as changed', () => {
     expect(conflictsOf(differenceOf([row()], []))).toMatchObject([{ seen: 'Bestand', now: 'Abbruch' }])
+  })
+
+  it('sees no drift in a value Archicad works out along with the change, which goes with the elements left out', () => {
+    const head = row({ guid: B, type: 'Window', action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2.10', after: '2.80', follows: true })
+    expect(differenceOf([row(), head], [row()])).toEqual({ gone: [], fresh: [] })
+    expect(differenceOf([row()], [row(), { ...head, after: '2.90' }])).toEqual({ gone: [], fresh: [] })
+  })
+})
+
+describe('elementsIn', () => {
+  const head = row({ action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2.10', after: '2.80', follows: true })
+
+  it('never counts what Archicad works out along with the change, not even on an element of its own', () => {
+    expect(elementsIn([row(), head, { ...head, guid: B }])).toBe(1)
+    expect(elementsIn([head])).toBe(0)
+  })
+
+  it('counts an element once whatever the case of its GUID, and a new one each', () => {
+    expect(elementsIn([row(), row({ guid: A.toUpperCase(), field: 'Name' }), row({ guid: null, action: 'create' })])).toBe(2)
+  })
+
+  it('counts a new entry of the project only where nothing else stands in the model, and a step that names nothing never', () => {
+    const composite = row({ guid: null, type: 'Composite', elementId: 'AW 30', action: 'create', field: null, kept: true })
+    const view = row({ guid: null, type: null, elementId: 'Einreichung', action: 'create', field: 'Speichert den Ausschnitt.' })
+    expect(elementsIn([row(), composite, view])).toBe(1)
+    expect(elementsIn([composite, view])).toBe(1)
+    expect(elementsIn([view])).toBe(0)
   })
 })
 

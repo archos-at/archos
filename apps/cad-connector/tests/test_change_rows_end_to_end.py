@@ -217,15 +217,18 @@ def test_what_changed_unannounced_is_said(open_office, monkeypatch):
         return answer
 
     monkeypatch.setitem(batch.BATCHABLE, "ModifyWalls", meddling)
-    _, found = applied(open_office, change(steps=(walls(on(wall, height=3.0)),)))
-    assert found["verified"] == 1
+    preview, found = applied(open_office, change(steps=(walls(on(wall, height=3.0)),)))
+    assert [(one["elementId"], one["field"]) for one in preview["changes"] if one.get("follows")] == [
+        ("T-21", "WindowDoor_SillHeightFromAnchor"),
+        ("T-21", "Öffnungen/Sturzhöhe"),
+    ]
+    assert found["verified"] == 3
     also = {
         (one["action"], one["guid"] and one["elementId"], one["field"], one["after"]) for one in found["alsoChanged"]
     }
     assert also == {
         ("create", "W-neu", None, None),
         ("delete", zone.element_id, None, None),
-        ("modify", "T-21", "sillHeight", 0.4),
         ("modify", wall.element_id, "offset", 0.1),
     }
 

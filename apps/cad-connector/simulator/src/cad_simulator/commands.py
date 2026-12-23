@@ -118,6 +118,7 @@ OFFICIAL: dict[str, Handler] = {
     "API.GetCompositeAttributes": composites.composite_attributes,
     "API.GetLayerAttributes": layer_states.read_layers,
     "API.GetPropertyIds": reading.property_ids,
+    "API.GetAllPropertyIdsOfElements": reading.property_ids_of_elements,
     "API.IsAlive": lambda archicad, given: {"isAlive": True},
 }
 WRONG_MOMENT = 4001

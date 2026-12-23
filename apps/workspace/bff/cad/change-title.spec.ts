@@ -28,6 +28,18 @@ describe('the title of a change', () => {
     expect(titleOf(sills({ changes: both }))).toBe('2 Fenster im 1. OG bekommen 90 cm Parapethöhe')
   })
 
+  it('takes a number the title starts with as the count it really writes, and leaves a measure or a story as written', () => {
+    const titled = (title: string) => titleOf(sills({ input: { title }, leftOutRows: windows(3, 8) }))
+    expect(titled('12 Fenster im 1. OG bekommen 90 cm Parapethöhe')).toBe('7 Fenster im 1. OG bekommen 90 cm Parapethöhe')
+    expect(titled(' 10 Fenster')).toBe(' 7 Fenster')
+    for (const kept of ['90 cm Parapethöhe im 1. OG', '2. OG: Fenster auf 90 cm', '1,5 m breiter', '3fach verglast']) expect(titled(kept)).toBe(kept)
+  })
+
+  it('counts none of the values Archicad works out along with it', () => {
+    const heads = windows(4, 20).map((row) => ({ ...row, action: 'modify' as const, field: 'WindowDoor_HeadHeightFromAnchor', before: '2.10', after: '2.40', follows: true as const }))
+    expect(titleOf(sills({ changes: [...windows(10), ...heads] }))).toBe('10 Fenster im 1. OG bekommen 90 cm Parapethöhe')
+  })
+
   it('names the step that takes it back with the same number', () => {
     expect(revertTitle(sills({ leftOutRows: windows(3, 8) }))).toBe('↩ 7 Fenster im 1. OG bekommen 90 cm Parapethöhe')
   })

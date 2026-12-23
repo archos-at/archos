@@ -1,3 +1,4 @@
+import { valuesByProperty } from '@/lib/cad/picture'
 import { COMPOSITE } from '@/lib/cad/whole-names'
 import { isRecord } from '../json-record'
 import { type Row, isEmpty, oneLine, quotedWord } from './cell'
@@ -72,12 +73,54 @@ const CHANGE_COLUMNS = [
   plainColumn('guid'),
   plainColumn('element', 'elementId'),
   plainColumn('type'),
+  plainColumn('library part', 'part'),
   plainColumn('story'),
   plainColumn('action'),
   plainColumn('field'),
   column('before', (row) => valueOf(row.before)),
   column('after', (row) => valueOf(row.after)),
 ]
+
+const isComputed = (row: Row): boolean => row.follows === true
+
+const fieldsOf = (picture: unknown): Row => (isRecord(picture) && isRecord(picture.fields) ? picture.fields : {})
+
+function namedIn(fields: Row, key: unknown): string {
+  const told = fields[String(key)]
+  const name = isRecord(told) && typeof told.name === 'string' ? told.name : ''
+  return name && name !== key ? `${String(key)} ${quotedWord(name)}` : String(key)
+}
+
+function computedSection(rows: readonly Row[], picture: unknown): Section[] {
+  if (rows.length === 0) return []
+  const fields = fieldsOf(picture)
+  const columns = [
+    plainColumn('guid'),
+    plainColumn('element', 'elementId'),
+    plainColumn('type'),
+    plainColumn('library part', 'part'),
+    column('property', (row) => namedIn(fields, row.field), 'field'),
+    column('before', (row) => valueOf(row.before)),
+    column('after', (row) => valueOf(row.after)),
+  ]
+  const title = `What Archicad works out along with it (${rows.length}): not asked, never counted, and never left out by itself. The card shows these values, so no caution repeats them`
+  return [part(rows, columns, title)]
+}
+
+function partFacts(rows: readonly Row[]): string[] {
+  const elements = new Map<string, Set<unknown>>()
+  for (const row of rows) if (typeof row.part === 'string') elements.set(row.part, (elements.get(row.part) ?? new Set()).add(row.guid ?? row))
+  if (elements.size === 0) return []
+  return [`library parts of the elements: ${[...elements].map(([name, guids]) => `${guids.size} × ${quotedWord(name)}`).join(', ')}`]
+}
+
+function identityFacts(picture: unknown): string[] {
+  const properties = valuesByProperty(isRecord(picture) ? picture.identities : undefined)
+  if (properties.length === 0) return []
+  const fields = fieldsOf(picture)
+  const said = properties.map(({ key, values }) => `${namedIn(fields, key)}: ${values.map(({ value, elements }) => `${quotedWord(value)} ${elements}`).join(', ')}`)
+  return [`what the elements are, by Archicad's own values, each with how many elements have it; the card shows them: ${said.join('; ')}`]
+}
 
 const LEFT_OUT_COLUMNS = [plainColumn('what'), plainColumn('why'), plainColumn('guid')]
 
@@ -221,15 +264,19 @@ export function cadChange(body: Row): Layout | null {
   const outcome = isRecord(body.outcome) ? body.outcome : {}
   const error = isRecord(outcome.error) ? outcome.error : null
   const leftOut = recordsIn(body.leftOut)
+  const rows = recordsIn(body.changes)
+  const asked = rows.filter((row) => !isComputed(row))
   return {
     noun: 'changed values',
-    rows: recordsIn(body.changes),
+    rows: asked,
     columns: CHANGE_COLUMNS,
     head: [`Change ${String(body.id)}, "${String(body.title)}", in ${String(body.cadProjectName)}: ${String(body.status)}.${body.status === 'previewed' ? READY : ''}`],
     facts: [
       ...(typeof body.reason === 'string' ? [`reason: ${oneLine(body.reason)}`] : []),
       ...cautionFacts(body),
-      ...(body.status === 'previewed' ? previewFacts(recordsIn(body.changes), body) : []),
+      ...partFacts(asked),
+      ...identityFacts(body.picture),
+      ...(body.status === 'previewed' ? previewFacts(asked, body) : []),
       ...(typeof outcome.verified === 'number' ? [`read back: ${outcome.verified} as planned, ${String(outcome.unverified ?? 0)} not confirmed`] : []),
       ...(Number(outcome.answered ?? 0) > 0 ? [`carried out by Archicad's own word, which cannot be read back: ${String(outcome.answered)} step(s)`] : []),
       ...recordsIn(outcome.missed).slice(0, UNLIKE_NAMED).map(({ message }) => `not done: ${oneLine(String(message))}`),
@@ -238,6 +285,7 @@ export function cadChange(body: Row): Layout | null {
       ...(error ? [`${String(error.code)}: ${String(error.message)}`] : []),
     ],
     opening: leftOut.length > 0 ? [part(leftOut, LEFT_OUT_COLUMNS, 'Left out, so they stay as they are')] : [],
+    sections: computedSection(rows.filter(isComputed), body.picture),
   }
 }
 
@@ -354,7 +402,7 @@ const HISTORY_COLUMNS = [
   plainColumn('changeId', 'id'),
   plainColumn('title'),
   plainColumn('status'),
-  column('sets', (row) => setsOf(recordsIn(row.changes)), 'changes'),
+  column('sets', (row) => setsOf(recordsIn(row.changes).filter((one) => !isComputed(one))), 'changes'),
   plainColumn('created', 'createdAt'),
 ]
 const MAX_SETS = 3

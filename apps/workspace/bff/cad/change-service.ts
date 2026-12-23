@@ -20,7 +20,7 @@ import {
   standsAsRevert,
 } from './change-repository'
 import { conflictsOf, differenceOf, guidKey, guidSet, isTiedTogether, isTouched, namesOf, withoutElements } from './change-selection'
-import { countedIn, rowsWritten, titleOf } from './change-title'
+import { countedIn, countedTitle, rowsWritten, titleOf } from './change-title'
 import { editedSince, elementsToRemember, inverseOf, isOnUndoList, revertTitle, stepsNow, undoStepsFor, type ElementStates, type Inverse } from './change-undo'
 import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
@@ -67,8 +67,8 @@ const timeLeft = (endsAt: number, most = Number.POSITIVE_INFINITY): number => Ma
 async function rehearse(owner: CadOwner, model: LiveModel, input: CadChangeInput, timeoutMs: number, signal?: AbortSignal) {
   const rehearsal = cadRehearsalSchema.safeParse(await ask(owner, model, { kind: 'rehearse', input, timeoutMs }, signal))
   if (!rehearsal.success) throw new UpstreamError('The CAD program sent a preview that could not be read.')
-  const { plan, composites, unlike, fields, carried, outdatedZones = [], ...answer } = rehearsal.data
-  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites, unlike, fields, carried }) }
+  const { plan, composites, unlike, fields, carried, identities, outdatedZones = [], ...answer } = rehearsal.data
+  return { ...answer, outdatedZones, picture: pictureOf({ plan, composites, unlike, fields, carried, identities }) }
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -205,7 +205,7 @@ async function write(owner: CadOwner, model: LiveModel, change: CadChange, { inp
   }
   const call = await place(owner, model, {
     kind: 'apply',
-    input: { ...input, title: countedIn(input.title, rowsWritten({ changes: change.changes, leftOutRows })), basis },
+    input: { ...input, title: countedTitle(input.title, rowsWritten({ changes: change.changes, leftOutRows })), basis },
     purpose: { use: 'change', changeId: change.id, projectId: change.projectId, ...(revertOf ? { revertOf } : {}) },
     leftOutRows,
     timeoutMs: APPLY_MS,
