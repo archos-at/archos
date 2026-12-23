@@ -11,7 +11,7 @@ import { calendarDayIn, officeDay } from '@/lib/format'
 import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
-import { assumedSubdivisionOf, subdivisionTerritories } from '@/lib/project-intake/setup-scope'
+import { subdivisionTerritories } from '@/lib/project-intake/setup-scope'
 import { projectBuildings } from '../chain/building'
 import type { BuildingScope } from '../rulesets/applicability'
 import { loadEditionBindings, loadGraph } from '../chain/load'
@@ -188,8 +188,7 @@ export async function readContextInputs(
     readSetupRecords(organizationId),
   ])
   const entitled = countries.entitled.map((entry) => entry.countryId)
-  const officeAssumed = assumedSubdivisionOf(setupRecords, countries.homeCountry)?.territoryId ?? null
-  const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords), officeAssumed)
+  const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords))
   const facts = profile?.profile?.facts ?? {}
   const dayInOffice = calendarDayIn(zone)
   const date = today ?? dayInOffice

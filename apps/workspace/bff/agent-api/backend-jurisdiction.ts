@@ -1,5 +1,5 @@
 import 'server-only'
-import { resolveJurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
+import { listedJurisdictions, resolveJurisdiction, type Jurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
 import { releasedJurisdictions } from '@/lib/base-knowledge/context/released-jurisdictions'
 import { knowledgeContextForJurisdiction, knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
@@ -18,7 +18,7 @@ const BUILDING_LAW_SHELF = 'base'
 
 const JURISDICTION_ARGUMENT =
   'The state or country whose law this call reads (full name, alias or territory id). ' +
-  'Omitted: the project’s site, or refused when it has none. The office’s own place is never assumed. ' +
+  'Omitted: the project’s site; without one the call is refused. ' +
   'Never read from the question; an unknown or ambiguous value is refused with the names it accepts.'
 
 function readsBuildingLaw(op: BackendOperation, args: Record<string, unknown>): boolean {
@@ -27,21 +27,18 @@ function readsBuildingLaw(op: BackendOperation, args: Record<string, unknown>): 
   return shelf === '' || shelf === BUILDING_LAW_SHELF
 }
 
-function unplacedSiteRefusal(
-  op: BackendOperation,
-  args: Record<string, unknown>,
-  context: KnowledgeContext,
-  projectId: string | null,
-): string | null {
-  const leaf = context.gate?.leaves?.[0]
-  if (!op.resolvesJurisdiction || leaf?.basis !== 'office' || !readsBuildingLaw(op, args)) return null
-  const place = leaf.places[0] ?? leaf.territoryId
+function needsJurisdiction(op: BackendOperation, args: Record<string, unknown>, context: KnowledgeContext): boolean {
+  return op.resolvesJurisdiction === true && context.gate?.state === 'site_unknown' && readsBuildingLaw(op, args)
+}
+
+function unplacedSiteRefusal(op: BackendOperation, projectId: string | null, held: readonly Jurisdiction[]): string {
   const missing = projectId
     ? 'this project has no site in its profile'
     : 'this conversation belongs to no project, so it has no project site'
+  const law = held.length > 0 ? ` The office has building law for ${listedJurisdictions(held)}.` : ' The office has no building law released to read.'
   const own = op.reads === 'law' ? '' : ` A search of the project’s or the office’s own documents needs none: name its \`shelf\`.`
   return (
-    `${op.name} needs \`jurisdiction\` to know whose building law binds: ${missing}, and the office’s default place (${place}) is no project’s site. ` +
+    `${op.name} needs \`jurisdiction\` to know whose building law binds: ${missing}.${law} ` +
     `Pass \`jurisdiction\` for the place the person names, or ask them where the project is.${own}`
   )
 }
@@ -78,9 +75,8 @@ export async function lawOfCall(
   const turnContext = await knowledgeContextForTurn(organizationId, projectId, undefined, null, 'operation')
   const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''
   if (!token) {
-    const unplaced = unplacedSiteRefusal(op, args, turnContext, projectId)
-    if (unplaced) throw new JurisdictionRefusal(unplaced, 'site_unknown')
-    return { knowledgeContext: turnContext }
+    if (!needsJurisdiction(op, args, turnContext)) return { knowledgeContext: turnContext }
+    throw new JurisdictionRefusal(unplacedSiteRefusal(op, projectId, await releasedJurisdictions(organizationId)), 'site_unknown')
   }
   const resolved = resolveJurisdiction(await releasedJurisdictions(organizationId), turnContext, token)
   if (!resolved.ok) throw new JurisdictionRefusal(resolved.message)

@@ -25,6 +25,12 @@ export type JurisdictionResolution =
   | { ok: true; jurisdiction: Jurisdiction }
   | { ok: false; reason: 'unknown' | 'ambiguous' | 'unavailable'; candidates: Jurisdiction[]; message: string }
 
+const LISTED = 16
+
+export function listedJurisdictions(items: readonly Jurisdiction[]): string {
+  return `${items.slice(0, LISTED).map((item) => item.name).join(', ')}${items.length > LISTED ? ', …' : ''}`
+}
+
 function fold(value: string): string {
   const lowered = value.trim().toLowerCase().replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss')
   return lowered.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\s-]+/g, '')
@@ -72,7 +78,7 @@ export function resolveJurisdiction(released: readonly ReleasedJurisdiction[], c
   return {
     ok: false,
     reason: 'unknown',
-    candidates: available.slice(0, 16),
-    message: `jurisdiction '${token}' is not a released territory. Valid: ${listed(available.slice(0, 16))}${available.length > 16 ? ', …' : ''}.`,
+    candidates: available.slice(0, LISTED),
+    message: `jurisdiction '${token}' is not a released territory. Valid: ${listedJurisdictions(available)}.`,
   }
 }

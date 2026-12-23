@@ -4,5 +4,6 @@
 fixes:
   - >
     In a project without a site, the agent no longer reads the building law of
-    your office's own state as if it applied. It asks where the project is, or
-    reads the law of the state you name.
+    your office's own state as if it applied. It asks where the project is,
+    naming the states your office has building law for, or reads the law of the
+    state you name.

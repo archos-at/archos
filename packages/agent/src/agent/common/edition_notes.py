@@ -12,7 +12,6 @@ from agent.common.quoted_lines import one_line
 
 _BASES = {
     "project": "this project's site",
-    "office": "the office's default place, no project site is stated",
     "jurisdiction": "named in the jurisdiction argument",
 }
 

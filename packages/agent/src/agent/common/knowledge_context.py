@@ -518,19 +518,10 @@ ASSUMED_SITE_NOTE = (
 )
 
 
-OFFICE_SITE_NOTE = (
-    "No project site is stated, so the law is read for {place}, the office's default place. That is no project's "
-    "site: say once that the answer holds for {place}, and that a project elsewhere has its own law. Never call a "
-    "rule binding for a project here."
-)
-
-
 def _site_note(context: KnowledgeContext) -> str | None:
     if not context.site_assumed or not gate_policy(context.gate).may_bind:
         return None
-    if context.site_basis != "office":
-        return ASSUMED_SITE_NOTE
-    return OFFICE_SITE_NOTE.format(place=context.site_places[0] if context.site_places else "one place")
+    return ASSUMED_SITE_NOTE
 
 
 def gate_note(context: KnowledgeContext) -> str | None:

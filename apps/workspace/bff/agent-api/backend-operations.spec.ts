@@ -32,7 +32,10 @@ const STYRIA_CONTEXT = { gate: { state: 'core', leaves: [{ territoryId: 'AT-6', 
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn, knowledgeContextForJurisdiction }))
-vi.mock('@/lib/base-knowledge/context/jurisdiction', () => ({ resolveJurisdiction }))
+vi.mock('@/lib/base-knowledge/context/jurisdiction', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/base-knowledge/context/jurisdiction')>()),
+  resolveJurisdiction,
+}))
 vi.mock('@/lib/base-knowledge/context/released-jurisdictions', () => ({ releasedJurisdictions }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
@@ -696,14 +699,11 @@ describe('explicit jurisdiction on document and law operations', () => {
 })
 
 describe('a project without a site', () => {
-  const OFFICE_PLACED = {
-    ...KNOWLEDGE_CONTEXT,
-    gate: { state: 'core', leaves: [{ territoryId: 'AT-9', basis: 'office', places: ['Wien'] }] },
-  }
+  const UNPLACED = { ...KNOWLEDGE_CONTEXT, gate: { state: 'site_unknown', reason: 'no_site', leaves: [] } }
   const refusalOf = (result: { body: unknown }) => result.body as { code: string; error: string }
 
   beforeEach(() => {
-    knowledgeContextForTurn.mockResolvedValue(OFFICE_PLACED)
+    knowledgeContextForTurn.mockResolvedValue(UNPLACED)
     backendAnswers(200, { tool: 'x', result: 'x' })
   })
 
@@ -713,15 +713,28 @@ describe('a project without a site', () => {
     ['knowledge-search', { query: 'Fluchtweg', shelf: 'base' }],
     ['passage-read', { document: 'OIB-Richtlinie 4' }],
     ['law-lookup', { instrument: 'Bauordnung', jurisdiction: ' ' }],
-  ] as const)('refuses %s %j without jurisdiction, naming the missing site, and reads no law', async (name, args) => {
+  ] as const)('refuses %s %j without jurisdiction, naming the missing site and the states to ask about, and reads no law', async (name, args) => {
     const result = await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
 
     expect(result).toMatchObject({ status: 400, ok: false })
     expect(refusalOf(result).code).toBe('site_unknown')
     expect(refusalOf(result).error).toContain('this project has no site')
-    expect(refusalOf(result).error).toContain('the office’s default place (Wien) is no project’s site')
+    expect(refusalOf(result).error).toContain('The office has building law for Steiermark.')
     expect(refusalOf(result).error).toContain('`jurisdiction`')
+    expect(releasedJurisdictions).toHaveBeenCalledWith('org_1')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('lists at most sixteen states, and says so when the office has none released', async () => {
+    const states = Array.from({ length: 20 }, (_, index) => ({ territoryId: `XS-${index}`, name: `Land ${index}`, aliases: [] }))
+    releasedJurisdictions.mockResolvedValueOnce(states)
+    const many = refusalOf(await callBackendOperation('law-lookup', { instrument: 'Bauordnung' }, session, { projectId: PROJECT, kind: 'external' }))
+    expect(many.error).toContain('Land 15, …. Pass')
+    expect(many.error).not.toContain('Land 16')
+
+    releasedJurisdictions.mockResolvedValueOnce([])
+    const none = refusalOf(await callBackendOperation('law-lookup', { instrument: 'Bauordnung' }, session, { projectId: PROJECT, kind: 'external' }))
+    expect(none.error).toContain('The office has no building law released to read.')
   })
 
   it('says a conversation in no project has no project site', async () => {
@@ -751,7 +764,7 @@ describe('a project without a site', () => {
 
   it('reads the law of a site the project names, as before', async () => {
     knowledgeContextForTurn.mockResolvedValue({
-      ...OFFICE_PLACED,
+      ...UNPLACED,
       gate: { state: 'core', leaves: [{ territoryId: 'AT-5', basis: 'project', places: ['Salzburg'] }] },
     })
     const result = await callBackendOperation('law-lookup', { instrument: 'Baupolizeigesetz' }, session, {
@@ -763,13 +776,11 @@ describe('a project without a site', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['knowledge-search', 'passage-read', 'law-lookup'])('never tells the agent %s falls back to the office', (name) => {
+  it.each(['knowledge-search', 'passage-read', 'law-lookup'])('tells the agent %s is refused without a project site', (name) => {
     const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
     const jurisdiction = (op?.inputSchema.properties as Record<string, { description: string }>).jurisdiction
 
-    for (const text of [op?.description ?? '', jurisdiction.description]) {
-      expect(text).not.toMatch(/office[’']s default(?! place \()/)
-      expect(text).toContain('never assumed')
-    }
+    expect(op?.description).toMatch(/[Ww]ithout (?:one|a project site)[^.;]* refused/)
+    expect(jurisdiction.description).toContain('Omitted: the project’s site; without one the call is refused.')
   })
 })
