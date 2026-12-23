@@ -1,16 +1,16 @@
-import { createRef } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { createRef, type RefObject } from 'react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { newPageAsked, newPageGivenUp } from '../lib/new-page-opening'
-import { PageTitle } from './page-title'
+import { PageTitle, type PageTitleHandle } from './page-title'
 
-function open(title: string) {
+function open(title: string, handle?: RefObject<PageTitleHandle | null>) {
   const onRename = vi.fn()
   const onDone = vi.fn(() => (document.activeElement as HTMLElement | null)?.blur())
   render(
     <I18nProvider initialLocale="de">
-      <PageTitle field={createRef<HTMLTextAreaElement>()} title={title} editable autoFocus onRename={onRename} onDone={onDone} />
+      <PageTitle field={createRef<HTMLTextAreaElement>()} handle={handle} title={title} editable autoFocus onRename={onRename} onDone={onDone} />
     </I18nProvider>
   )
   const field = screen.getByTestId<HTMLTextAreaElement>('page-title')
@@ -48,6 +48,23 @@ describe('PageTitle', () => {
     const { onRename, onDone } = open('Unbenannte Seite')
     expect(onDone.mock.calls).toEqual([['Ja', 'after']])
     expect(onRename.mock.calls).toEqual([['Dach']])
+  })
+
+  it('takes back what Enter took out of it, with the caret where it was', () => {
+    const handle = createRef<PageTitleHandle>()
+    const { field, onDone, write, onRename } = open('Unbenannte Seite', handle)
+    write('Besprechung Haus B', 'Besprechung'.length)
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onDone.mock.calls).toEqual([[' Haus B']])
+    expect(field.value).toBe('Besprechung')
+    act(() => handle.current?.takeBack(' Haus B'))
+    expect(field.value).toBe('Besprechung Haus B')
+    expect(document.activeElement).toBe(field)
+    expect(field.selectionStart).toBe('Besprechung'.length)
+    fireEvent.blur(field)
+    expect(onRename).toHaveBeenLastCalledWith('Besprechung Haus B')
+    act(() => handle.current?.giveAgain(' Haus B'))
+    expect(field.value).toBe('Besprechung')
   })
 
   it('is empty until somebody names the page, and keeps the name it had when it is left empty', () => {

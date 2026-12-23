@@ -63,8 +63,8 @@ export const pages: typeof en.pages = {
     strike: 'Durchgestrichen',
     code: 'Code',
     link: 'Link',
-    linkField: 'Adresse des Links',
-    linkApply: 'Link setzen',
+    linkField: 'Seite suchen oder Adresse einfügen',
+    linkTo: 'Mit {address} verlinken',
     linkRemove: 'Link entfernen',
   },
   menu: {

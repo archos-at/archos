@@ -61,8 +61,8 @@ export const pages = {
     strike: 'Strikethrough',
     code: 'Code',
     link: 'Link',
-    linkField: 'Address of the link',
-    linkApply: 'Set link',
+    linkField: 'Search pages or paste an address',
+    linkTo: 'Link to {address}',
     linkRemove: 'Remove link',
   },
   menu: {

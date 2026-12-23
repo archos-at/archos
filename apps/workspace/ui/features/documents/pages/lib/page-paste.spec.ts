@@ -22,6 +22,37 @@ describe('text pasted into a page', () => {
     expect(slice?.content.firstChild?.firstChild?.marks[0]?.type.name).toBe('bold')
   })
 
+  it('keeps every line a line of its own', () => {
+    const slice = paste('Gerüst steht\nFenster kommen am Montag  \n  Estrich offen\n\n- eins\n- zwei')
+    expect(slice?.content.content.map(({ type, textContent }) => [type.name, textContent])).toEqual([
+      ['paragraph', 'Gerüst steht'],
+      ['paragraph', 'Fenster kommen am Montag'],
+      ['paragraph', 'Estrich offen'],
+      ['bulletList', 'einszwei'],
+    ])
+  })
+
+  it('becomes a table when its columns are apart by tabs', () => {
+    const table = paste('Raum\tFläche\nBüro 1|2\t18,4\nLager\t\n')?.content.firstChild
+    expect(table?.type.name).toBe('table')
+    expect(table?.children.map((row) => row.children.map((cell) => cell.textContent))).toEqual([
+      ['Raum', 'Fläche'],
+      ['Büro 1|2', '18,4'],
+      ['Lager', ''],
+    ])
+    expect(paste('Raum\tFläche')?.content.firstChild?.type.name).toBe('paragraph')
+    expect(paste('Raum\tFläche\nBüro')?.content.childCount).toBe(2)
+  })
+
+  it('keeps bullets and tasks of one list apart instead of showing their source', () => {
+    const slice = paste('- Gerüst\n- [ ] Fenster bestellen\n- [x] Estrich\n- Dach')
+    expect(slice?.content.content.map(({ type, childCount }) => [type.name, childCount])).toEqual([
+      ['bulletList', 1],
+      ['taskList', 2],
+      ['bulletList', 1],
+    ])
+  })
+
   it('stays as it is in code, on a plain paste and when there is nothing in it', () => {
     expect(paste('# Dach', '```\ncode\n```')).toBeNull()
     expect(paste('# Dach', 'Text', true)).toBeNull()

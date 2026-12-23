@@ -98,7 +98,7 @@ function CommandDialog({
         touchFocus="field"
         instant={instant}
         onCloseAutoFocus={() => {
-          if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
         }}
         className={cn('top-[30%] translate-y-0 gap-0 overflow-hidden rounded-overlay p-0', className)}
       >

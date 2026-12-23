@@ -22,10 +22,10 @@ import { documentHitHref } from '@/features/search'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import type { PageRef, PageView } from '@/lib/pages/page-wire'
-import type { DocumentHit } from '@/lib/search/search-wire'
 import { useMentionablePeople } from '../../hooks/use-mentionable-people'
 import { useLinkSearch } from '../hooks/use-link-search'
 import { blocksOffered, matchesBlock, placeBlocks, runBlock, type BlockHost } from '../lib/page-blocks'
+import { isPageHit, titleOfHit } from '../lib/page-links'
 import { pageTextAdapter } from '../lib/text-adapter'
 import { BLOCK_ICONS } from './block-icons'
 
@@ -46,7 +46,6 @@ interface ChoiceGroup {
 }
 
 const MANY = 6
-const PAGE_FILE = /\.(?:md|markdown)$/i
 const ANY_CHARACTER = /[^\n\uFFFC]/u
 const LONGEST = { spaces: 6, maxLength: 60, pattern: ANY_CHARACTER, filter: false } as const
 const BLOCKS: TriggerDefinition = { char: '/', ...LONGEST }
@@ -112,8 +111,6 @@ function BlockChoices({ editor, host, query }: { editor: Editor; host: BlockHost
   )
   return <Choices groups={groups} />
 }
-
-const titleOf = (hit: DocumentHit): string => (PAGE_FILE.test(hit.filename) ? hit.name.replace(PAGE_FILE, '') : (hit.title ?? hit.name))
 
 const DAYS = [
   { id: 'today', ahead: 0 },
@@ -181,7 +178,7 @@ function LinkChoices({
         ...nearby.map(({ id, title, href }) => documentChoice(id, title, href, true)),
         ...documents
           .filter(({ id }) => id !== page.id)
-          .map((hit) => documentChoice(hit.id, titleOf(hit), documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), PAGE_FILE.test(hit.filename), hit.projectName ?? undefined)),
+          .map((hit) => documentChoice(hit.id, titleOfHit(hit), documentHitHref({ id: hit.id, shelf: hit.shelf, projectId: hit.projectId }), isPageHit(hit), hit.projectName ?? undefined)),
         ...(query === '' || isLoading
           ? []
           : [{ id: 'create', icon: <FilePlus2 aria-hidden />, name: t('menu.createNamed', { title: query }), choose: (range: Range) => onCreate(query, range, insertAs) }]),

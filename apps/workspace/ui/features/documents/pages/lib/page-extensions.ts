@@ -16,6 +16,7 @@ import { BlockKeys } from './block-keys'
 import { ChangedBlocks } from './changed-blocks'
 import { PageKeys } from './page-keys'
 import { Passages } from './page-passages'
+import { TitleRestInText, type TitleRestMoves } from './title-rest'
 import {
   Callout,
   Column,
@@ -55,10 +56,12 @@ export function pageExtensions({
   placeholder,
   taskLabel,
   openBlockMenu,
+  titleRest,
 }: {
   placeholder: (kind: PlaceholderKind) => string
   taskLabel: (text: string) => string
   openBlockMenu: () => boolean
+  titleRest?: TitleRestMoves
 }): Extensions {
   return [
     pageStarterKit,
@@ -95,5 +98,6 @@ export function pageExtensions({
     BlockKeys.configure({ openMenu: openBlockMenu }),
     ChangedBlocks,
     Passages,
+    TitleRestInText.configure(titleRest),
   ]
 }

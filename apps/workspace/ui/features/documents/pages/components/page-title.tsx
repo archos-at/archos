@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type JSX, type Ref, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { MAX_PAGE_TITLE } from '@/lib/pages/page-wire'
@@ -17,8 +18,14 @@ function growToText(element: HTMLTextAreaElement): void {
 
 const typed = (title: string): string => (isUntitled(title) ? '' : title)
 
+export interface PageTitleHandle {
+  readonly takeBack: (rest: string) => void
+  readonly giveAgain: (rest: string) => void
+}
+
 export function PageTitle({
   field,
+  handle,
   title,
   editable,
   autoFocus,
@@ -26,6 +33,7 @@ export function PageTitle({
   onDone,
 }: {
   field: RefObject<HTMLTextAreaElement | null>
+  handle?: Ref<PageTitleHandle>
   title: string
   editable: boolean
   autoFocus: boolean
@@ -76,6 +84,23 @@ export function PageTitle({
     if (next === '') show(typed(title))
     else if (next !== title) onRename(next)
   }
+  useImperativeHandle(handle, () => {
+    const write = (next: string, caret: number): void => {
+      writing.current = true
+      flushSync(() => show(next))
+      field.current?.focus()
+      field.current?.setSelectionRange(caret, caret)
+    }
+    return {
+      takeBack: (rest) => write(latest.current + rest, latest.current.length),
+      giveAgain: (rest) => {
+        if (!latest.current.endsWith(rest)) return
+        const kept = latest.current.slice(0, -rest.length)
+        show(kept)
+        if (kept.trim() !== '') onRename(kept.trim())
+      },
+    }
+  })
   const look = 'text-foreground w-full bg-transparent text-3xl leading-tight font-medium text-balance break-words'
   if (!editable) return <h1 className={cn(PAGE_GUTTER, look)}>{title}</h1>
   return (

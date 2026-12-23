@@ -58,7 +58,7 @@ const rawInline = (value: string): JSONContent[] => [{ type: 'rawInline', attrs:
 
 function linked(url: string, title: string | null | undefined, children: readonly PhrasingContent[], reading: Reading): JSONContent[] {
   const label = children.map(plainTextOf).join('')
-  if (documentIdIn(url) && children.every((child) => child.type === 'text')) return [{ type: 'documentLink', attrs: { href: url, label } }]
+  if (documentIdIn(url) && !title && children.every((child) => child.type === 'text')) return [{ type: 'documentLink', attrs: { href: url, label } }]
   return marked(inline(children, reading), { type: 'link', attrs: { href: url, title: title ?? null } })
 }
 

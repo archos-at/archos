@@ -1,13 +1,15 @@
 import { Selection, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { closeHistory } from '@tiptap/pm/history'
+import { carryTitleRest } from './title-rest'
 
 export type CaretBeside = 'before' | 'after'
 
 export function writeAtStart(view: EditorView, carried: string, caret: CaretBeside = 'before'): void {
   const { state } = view
-  const { tr } = state
+  const tr = closeHistory(state.tr)
   const wrote = carried.trim() !== ''
-  if (wrote) tr.insert(0, state.schema.node('paragraph', null, state.schema.text(carried)))
+  if (wrote) carryTitleRest(tr.insert(0, state.schema.node('paragraph', null, state.schema.text(carried))), carried)
   const place = wrote && caret === 'after' ? TextSelection.create(tr.doc, 1 + carried.length) : Selection.atStart(tr.doc)
   view.dispatch(tr.setSelection(place).scrollIntoView())
   view.focus()

@@ -20,7 +20,7 @@ import { NO_DISCUSSION, PageEditor, type PageDiscussion, type PageEditorHandle }
 import { AgentEditBar, HeldNotice } from './page-notices'
 import { PagesBeside, PagesInside, PagesLinkingHere } from './page-neighbours'
 import { PageOutline, PageSheet } from './page-sheet'
-import { PageTitle } from './page-title'
+import { PageTitle, type PageTitleHandle } from './page-title'
 
 export function PageDocument({
   documentId,
@@ -81,6 +81,11 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
   const { view, standing, held, saving, mayEdit, decide } = writing
   const editor = useRef<PageEditorHandle | null>(null)
   const titleField = useRef<HTMLTextAreaElement>(null)
+  const titleHandle = useRef<PageTitleHandle>(null)
+  const [titleRest] = useState(() => ({
+    onReturned: (rest: string) => titleHandle.current?.takeBack(rest),
+    onTakenAgain: (rest: string) => titleHandle.current?.giveAgain(rest),
+  }))
   const [title, setTitle] = useState(page.title)
   const [fresh] = useState(() => page.mayEdit && isUntitled(page.title) && page.markdown.trim() === '')
   const backToTitle = (): void => {
@@ -147,7 +152,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
           {mayEdit || saving !== 'saved' ? t(`saving.${saving}`) : t(standing === 'in_review' ? 'readOnly.review' : 'readOnly.rights')}
         </span>
       </div>
-      <PageTitle field={titleField} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
+      <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onRename={rename} onDone={intoText} />
       {(held.length > 0 || standing === 'agent_edit') && (
         <div className={cn(PAGE_GUTTER, 'contents')}>
           <div className={cn(PAGE_GUTTER, 'mt-4 space-y-3', standing === 'agent_edit' && 'sticky top-3 z-20')}>
@@ -157,7 +162,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
         </div>
       )}
       <div className="mt-4">
-        <PageEditor page={page} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onStart={nameIfUnnamed} onLeaveTop={backToTitle} />
+        <PageEditor page={page} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onStart={nameIfUnnamed} onLeaveTop={backToTitle} titleRest={titleRest} />
       </div>
       <footer className={cn(PAGE_GUTTER, 'text-muted-foreground space-y-4 pb-10 text-xs')}>
         <PagesInside page={view} mayAdd={mayEdit} openDocument={openDocument} />
