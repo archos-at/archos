@@ -52,6 +52,7 @@ import { discoverBudgetFailureMessage } from '../lib/budget-failure-message'
 import { ownsUnansweredTurnIn } from '../lib/turn-ownership'
 import { viewerClientTools } from '../lib/viewer-actions'
 import { answerReadIn } from '@/shared/answer-read-in'
+import { askedOnComputer } from '@/shared/asked-on-computer'
 import { ownProjectOf } from '../lib/own-project'
 import { titledByFirstMessage } from '../lib/conversation-title'
 
@@ -396,6 +397,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       })
       const clientTools = viewerClientTools()
       const readIn = answerReadIn()
+      const computer = askedOnComputer()
       const question: UserMessage = {
         type: 'user_message',
         conversation_id: conversationId,
@@ -418,6 +420,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
         ...(readIn ? { answer_read_in: readIn } : {}),
+        ...(computer ? { asked_on_computer: computer } : {}),
       }
       afterTemporarySettled(conversationId, () =>
         afterConnectorChoicesSaved(conversationId, {

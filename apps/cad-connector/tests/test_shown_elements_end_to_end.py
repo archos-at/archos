@@ -29,13 +29,81 @@ def of_kind(office, *stories: int, kind: str = "Wall", count: int = 2) -> list[s
 
 
 def shown(office, guids: list[str], **given) -> tuple[int, str, bool | None]:
-    found = office.workspace.result("show", {"groups": [{"guids": guids}], **given})
+    """The person's own press, which takes them to the elements."""
+    found = office.workspace.result("show", {"groups": [{"guids": guids}], "bringsIntoView": True, **given})
     assert found["notFound"] == []
     return found["shown"], found["window"], found.get("zoomed")
 
 
+def asked(office, guids: list[str], **given) -> dict:
+    """What the agent shows, or anything that is not the person's press."""
+    return office.workspace.result("show", {"groups": [{"guids": guids}], **given})
+
+
 def view(office) -> tuple[str, int]:
     return office.archicad.window, office.archicad.active_story
+
+
+def test_what_the_agent_shows_is_painted_where_the_person_looks_and_moves_nothing(office):
+    office.archicad.window = "3DModel"
+    walls = of_kind(office, 0)
+    before = dict(office.archicad.camera)
+    found = asked(office, walls)
+    assert (found["shown"], found["found"], found["window"]) == (2, 2, "3d")
+    assert "zoomed" not in found
+    assert view(office) == ("3DModel", 0)
+    assert office.archicad.camera == before
+    assert set(office.archicad.highlight.colors) == set(walls)
+
+
+def test_what_the_agent_shows_on_another_story_waits_for_the_person_s_press(office):
+    area = office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    found = asked(office, of_kind(office, 2))
+    assert (found["shown"], found["found"], found["onOtherStories"]) == (0, 2, {"2": 2})
+    assert (view(office), office.archicad.plan_area) == (("FloorPlan", 0), area)
+    assert office.archicad.highlight.colors == {}
+
+
+def test_what_the_agent_shows_on_the_open_story_keeps_the_person_s_zoom_and_paints_only_there(office):
+    area = office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    found = asked(office, of_kind(office, 0, 2))
+    assert (found["shown"], found["found"], found["onOtherStories"]) == (2, 4, {"2": 2})
+    assert (view(office), office.archicad.plan_area) == (("FloorPlan", 0), area)
+    assert set(office.archicad.highlight.colors) == set(of_kind(office, 0))
+
+
+def test_a_window_the_agent_names_opens_nothing(office):
+    asked(office, of_kind(office, 2), window="3d")
+    assert view(office) == ("FloorPlan", 0)
+
+
+@pytest.mark.parametrize("bring", [False, True])
+def test_a_highlight_never_changes_what_the_person_selected(office, bring):
+    walls = of_kind(office, 0)
+    office.archicad.person_selects(*walls)
+    asked(office, of_kind(office, 0, 1, kind="Zone"), bringsIntoView=bring)
+    assert set(office.archicad.selection) == set(walls)
+    office.workspace.result("show", {"mode": "clear"})
+    assert set(office.archicad.selection) == set(walls)
+
+
+def test_a_highlight_of_rooms_selects_none_of_them(office):
+    asked(office, of_kind(office, 0, kind="Zone"))
+    assert office.archicad.selection == ()
+
+
+def test_a_selection_the_agent_makes_stays_where_the_person_looks(office):
+    walls = of_kind(office, 0)
+    assert asked(office, walls, mode="select")["shown"] == 2
+    assert set(office.archicad.selection) == set(walls)
+    assert view(office) == ("FloorPlan", 0)
+
+
+def test_a_selection_of_what_the_person_does_not_see_leaves_theirs_alone(office):
+    walls = of_kind(office, 0)
+    office.archicad.person_selects(*walls)
+    assert asked(office, of_kind(office, 2), mode="select")["shown"] == 0
+    assert set(office.archicad.selection) == set(walls)
 
 
 def test_a_floor_plan_turns_to_the_story_of_the_elements(office):
@@ -93,11 +161,11 @@ def test_elements_on_other_stories_only_are_shown_where_most_of_them_are(office)
     assert view(office) == ("FloorPlan", 1)
 
 
-def test_a_room_is_also_selected_and_the_persons_own_view_and_selection_come_back(office):
+def test_rooms_shown_on_the_person_s_press_are_not_selected_and_their_view_comes_back(office):
     zones = of_kind(office, 1, kind="Zone")
     area = office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
     assert shown(office, zones) == (2, "plan", True)
-    assert set(office.archicad.selection) == set(zones)
+    assert office.archicad.selection == ()
     assert office.archicad.plan_area != area
     office.workspace.result("show", {"mode": "clear"})
     assert (view(office), office.archicad.plan_area) == (("FloorPlan", 0), area)
@@ -107,7 +175,7 @@ def test_a_room_is_also_selected_and_the_persons_own_view_and_selection_come_bac
 def test_rooms_in_several_colors_keep_them_and_are_not_selected(office):
     first, second = of_kind(office, 1, kind="Zone")
     groups = [{"color": "#d92d20", "guids": [first]}, {"color": "#12b76a", "guids": [second]}]
-    office.workspace.result("show", {"groups": groups})
+    office.workspace.result("show", {"groups": groups, "bringsIntoView": True})
     assert set(office.archicad.highlight.colors) == {first, second}
     assert office.archicad.selection == ()
 
@@ -147,11 +215,9 @@ def test_the_story_the_person_moved_to_stays(office):
 
 def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
     zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
-    found = office.workspace.result("show", {"groups": [{"guids": zones}]})
-    assert (found["shown"], found["marked"], found["alsoMarkedOnStories"]) == (1, 3, {"1": 2})
+    found = office.workspace.result("show", {"groups": [{"guids": zones}], "bringsIntoView": True})
+    assert (found["shown"], found["found"], found["onOtherStories"]) == (1, 3, {"1": 2})
     assert set(office.archicad.highlight.colors) == set(zones)
-    found = office.workspace.result("show", {"groups": [{"guids": zones}], "mode": "select"})
-    assert "alsoMarkedOnStories" not in found
 
 
 @pytest.mark.parametrize(
@@ -193,8 +259,8 @@ def test_what_the_3d_window_cuts_away_is_not_shown(office):
 def test_an_archicad_that_keeps_its_window_shows_nothing_and_says_so(office):
     office.archicad.keeps_its_window = True
     assert shown(office, of_kind(office, 2))[:2] == (0, "plan")
-    asked = {"groups": [{"guids": of_kind(office, 2)}], "window": "3d"}
-    assert "3D window" in office.workspace.error("show", asked)["message"]
+    pressed = {"groups": [{"guids": of_kind(office, 2)}], "window": "3d", "bringsIntoView": True}
+    assert "3D window" in office.workspace.error("show", pressed)["message"]
 
 
 def test_a_selection_is_made_where_the_elements_are_seen(office):
@@ -204,7 +270,7 @@ def test_a_selection_is_made_where_the_elements_are_seen(office):
 
 
 def test_nothing_found_opens_nothing(office):
-    found = office.workspace.result("show", {"groups": [{"guids": [NOWHERE]}]})
+    found = office.workspace.result("show", {"groups": [{"guids": [NOWHERE]}], "bringsIntoView": True})
     assert found == {"shown": 0, "notFound": [NOWHERE]}
     assert view(office) == ("FloorPlan", 0)
 

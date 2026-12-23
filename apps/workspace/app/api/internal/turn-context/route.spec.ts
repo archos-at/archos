@@ -242,7 +242,6 @@ describe('POST /api/internal/turn-context', () => {
       drewOnOtherProjects: false,
       referenceProjects: null,
       workspace: expect.stringContaining('WORKSPACE v1'),
-      openModelHelp: null,
       baseKnowledge: null,
       baseKnowledgeLabels: [],
       knowledgeContext: UNAVAILABLE,

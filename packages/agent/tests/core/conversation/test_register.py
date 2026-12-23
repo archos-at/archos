@@ -255,8 +255,8 @@ class TestTheBuildingLawReachesTheCitations:
         )
         real_blocks = context_mod._context_blocks
 
-        async def with_law(request, query_text):
-            return replace(await real_blocks(request, query_text), knowledge_context=law)
+        async def with_law(*args):
+            return replace(await real_blocks(*args), knowledge_context=law)
 
         monkeypatch.setattr(context_mod, "_context_blocks", with_law)
         cited = SourceEntry(

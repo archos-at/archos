@@ -198,7 +198,6 @@ def _turn_state(
         org_instructions=context.org_instructions,
         reference_projects=context.reference_projects,
         workspace_block=context.workspace,
-        open_model_help=context.open_model_help,
         tasks_allowed=context.tasks_allowed,
         licensed_text_allowed=context.licensed_text_allowed,
         confined=context.confined,
@@ -261,7 +260,11 @@ async def _load_setup(
         spanned(
             "setup.project_context",
             load_turn_context(
-                request, conversation_id=thread_id, query_text=inputs.query_text, resolve_stages=resolve_stages
+                request,
+                conversation_id=thread_id,
+                query_text=inputs.query_text,
+                resolve_stages=resolve_stages,
+                asked_on_computer=inputs.asked_on_computer,
             ),
         ),
         load_inventory(without_restricted(scope)),

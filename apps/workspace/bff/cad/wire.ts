@@ -541,6 +541,7 @@ export interface CadProjectView {
 export interface CadShownView {
   elements: number
   showing: boolean
+  paintedNothing: boolean
   plan: CadPlan | null
 }
 

@@ -18,6 +18,8 @@ export interface NewShowing {
   input: CadShowInput
   elements: number
   plan: CadPlan | null
+  showing: boolean
+  paintedNothing: boolean
 }
 
 /** The program draws one highlight at a time: whatever was asked for last ends the one before. */
@@ -27,7 +29,7 @@ export async function replaceShowing(owner: CadOwner, next: NewShowing | null, n
       await tx.update(cadShowings).set({ showing: false }).where(and(showingsOf(owner), eq(cadShowings.showing, true)))
       if (!next) return
       await tx.delete(cadShowings).where(and(showingsOf(owner), lt(cadShowings.shownAt, new Date(now.getTime() - KEPT_MS))))
-      const kept = { ...next, showing: next.input.mode === 'highlight', shownAt: now }
+      const kept = { ...next, shownAt: now }
       await tx
         .insert(cadShowings)
         .values({ ...owner, ...kept })

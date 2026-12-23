@@ -265,6 +265,7 @@ export const cadShowings = pgTable(
     elements: integer('elements').notNull(),
     plan: jsonb('plan').$type<CadPlan>(),
     showing: boolean('showing').notNull(),
+    paintedNothing: boolean('painted_nothing').notNull().default(false),
     shownAt: at('shown_at').notNull().defaultNow(),
   },
   (table) => ({

@@ -347,6 +347,7 @@ describe('optional fields, by what the hello accepts', () => {
     ['the frontend tools a page declares (ADR-0144)', { client_tools: ['show_in_viewer'] }, ['client_tools']],
     ['the plan beside the chat, with its file name', { beside_document_id: 'doc-og', beside_file_name: 'Grundriss_OG.pdf' }, ['beside_document_id']],
     ['where the asker reads the answer', { answer_read_in: 'cad_window' }, ['answer_read_in']],
+    ['the computer whose CAD program it was typed in', { asked_on_computer: '0b8f2a8e-5a1c-4c62-9f0e-3d7d0e6b1a11' }, ['asked_on_computer']],
   ])('an optional part of a question: %s', (_what, fields, accepted) => {
     const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm1', text: 'Was heißt das?' } as const
     const question = { ...bareQuestion, ...fields } as ClientMessage

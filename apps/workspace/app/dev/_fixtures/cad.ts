@@ -213,7 +213,7 @@ export function fakeCadClient(scene: CadScene, changes: ChangeOnCard[] = []): Ca
       return soon(shared, 300)
     },
     shown: (_project, answerId) =>
-      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, plan: ROOMS_PLAN } : { elements: 10, showing, plan: WALL_SCENE.picture.plan }),
+      soon(answerId === ROOMS_ANSWER ? { elements: 42, showing, paintedNothing: false, plan: ROOMS_PLAN } : { elements: 10, showing, paintedNothing: false, plan: WALL_SCENE.picture.plan }),
     show: (_project, { mode }) => {
       if (scene.show === 'failed') return refuse('unavailable')
       showing = mode !== 'clear'

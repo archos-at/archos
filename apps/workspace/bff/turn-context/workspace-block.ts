@@ -101,7 +101,7 @@ function openModelLine({ name, linked, selected }: OpenModelFact): string {
   const named = `"${clip(name, MAX_PROPOSAL_LINE_CHARS)}"`
   if (!linked) return `open in the asker's Archicad: ${named}, linked to no project (cad-change \`act: link\` makes it this one's when the asker says so)`
   const chosen = selected === 0 ? 'nothing selected' : `${selected} element(s) selected, which "this" and "here" mean (cad-read, \`selected: true\`)`
-  return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read · ${chosen}`
+  return `open in the asker's Archicad: ${named}, this project's model as it stands now, read with cad-read and changed through cad-change \`act: preview\`, which writes nothing and puts the change on a card for the asker · ${chosen}`
 }
 
 function filedModelLine(models: readonly FiledModelFact[]): string {
@@ -110,15 +110,9 @@ function filedModelLine(models: readonly FiledModelFact[]): string {
   )
   return (
     `this project's model is not open in the asker's Archicad; filed in the project: ${states.join(' · ')}. ` +
-    'Answer from the filed model (bim-model-query) and say in the answer from which state. ' +
-    'Changing the model needs it open in Archicad: when the asker wants a change, say that in one sentence.'
+    'bim-model-query reads a filed state, which may be older than the model is now. A change to the model needs it open in Archicad.'
   )
 }
-
-const ONE_CALL_CHANGES_IT =
-  '- a change to it is one call and the first one: cad-change, act preview. It finds the elements by itself, leaves out the odd ones, writes ' +
-  'nothing and shows the asker the card. Read, search or plan before it only when the request needs a value you cannot fill in. The inputs of ' +
-  'cad-change and cad-read stand in the description of call_operation, whole'
 
 function connectorsLine(connectors: readonly WorkspaceConnectorFact[]): string {
   const shown = connectors
@@ -158,7 +152,7 @@ export function renderWorkspaceBlock(facts: WorkspaceFacts): string {
   }
   if (facts.cadStanding) lines.push(...cadStandingLines(facts.cadStanding))
   const openModels = facts.openModels ?? []
-  for (const model of openModels) lines.push(openModelLine(model), ...(model.linked ? [ONE_CALL_CHANGES_IT] : []), ...(model.overview ? overviewLines(model.overview) : []))
+  for (const model of openModels) lines.push(openModelLine(model), ...(model.overview ? overviewLines(model.overview) : []))
   if (!openModels.some(({ linked }) => linked) && facts.filedModels?.length) lines.push(filedModelLine(facts.filedModels))
   if (facts.modelChanges && facts.modelChanges.length > 0) {
     lines.push(

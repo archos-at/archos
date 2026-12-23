@@ -30,7 +30,6 @@ class PersonsSight:
 
     before: Sight | None = None
     ours: Sight | None = None
-    selected: tuple[str, ...] = ()
     chosen: tuple[str, ...] = ()
 
     async def leave(self, story_view: "StoryView") -> None:
@@ -59,22 +58,6 @@ class PersonsSight:
         count, _ = await instance.read_selection()
         if self.chosen and not count:
             await _change_selection(instance, "addElementsToSelection", self.chosen)
-
-    async def select(self, instance: "Instance", guids: Collection[str]) -> None:
-        """A surface drawn over a room hides its colour; a selection lies above everything, in a colour of its own."""
-        count, _ = await instance.read_selection()
-        if count or not guids:
-            return
-        self.selected = tuple(guids)
-        await _change_selection(instance, "addElementsToSelection", guids)
-
-    async def release(self, instance: "Instance") -> None:
-        if ours := self.selected:
-            self.selected = ()
-            await _change_selection(instance, "removeElementsFromSelection", ours)
-
-    def is_ours(self, guids: Collection[str]) -> bool:
-        return bool(self.selected) and {*guids} <= {*self.selected}
 
 
 async def _sight(story_view: "StoryView") -> Sight | None:

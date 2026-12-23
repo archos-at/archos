@@ -17,6 +17,7 @@ import {
   useCadWork,
   useChangeSelection,
   useElementWords,
+  useHighlightEndsWithCard,
 } from '@/features/cad'
 import { useChatStore } from '@/features/chat/store'
 import { useHtmlViewAsk } from '@/features/html-views/view-host'
@@ -72,6 +73,7 @@ function ChangeProposal({
   const closed = ended && !(decided && change?.status === 'previewed') ? ended : null
   const gone = server.problem === 'load' && refused === 'gone' && (change ? change.status === 'previewed' : problem === 'gone')
   const stage = decided && change?.status === 'previewed' ? 'applying' : change?.status
+  useHighlightEndsWithCard(projectId, changeId, decided || closed !== null || gone || (change !== null && change.status !== 'previewed'))
   const card = useStateInView<HTMLDivElement>(change && (closed ?? `${stage}:${change.revertedBy !== null}`))
   if (closed || gone)
     return (

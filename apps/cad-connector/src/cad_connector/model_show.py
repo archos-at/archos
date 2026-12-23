@@ -24,13 +24,13 @@ class Seen:
     window: str
     visible: frozenset[str] = frozenset()
     zoomed: bool | None = None
+    story: int | None = None
 
     def as_result(self) -> dict:
         return {"window": self.window} | ({} if self.zoomed is None else {"zoomed": self.zoomed})
 
 
 async def show(instance: Instance, wanted: ShowInput) -> dict:
-    await _calmly(instance.sight.release(instance))
     if wanted.mode == "clear":
         await _highlight(instance, {})
         await _calmly(instance.sight.give_back(StoryView(instance)))
@@ -38,30 +38,41 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
         return {"shown": 0, "notFound": []}
     colors, missing = await _colored_elements(instance, wanted.groups)
     if not colors:
-        await _mark(instance, wanted, {})
+        if wanted.mode == "highlight":
+            await _highlight(instance, {})
         return {"shown": 0, "notFound": missing}
     rows = await read_rows(instance, list(colors))
     stories = {one.guid: one.story for one in rows}
-    await instance.sight.leave(StoryView(instance))
-    seen = await _bring_into_view(instance, wanted, stories, colors)
-    await instance.sight.arrive(StoryView(instance))
-    in_one_color = len({*map(tuple, colors.values())}) == 1
-    if wanted.mode == "highlight" and seen.window == "plan" and in_one_color:
-        rooms = [one.guid for one in rows if one.type == "Zone" and one.guid in seen.visible]
-        await _calmly(instance.sight.select(instance, rooms))
-    refused = await _mark(instance, wanted, colors) if seen.visible and wanted.mode == "select" else []
-    if not seen.visible:
-        await _mark(instance, wanted, {})
+    if wanted.brings_into_view:
+        await instance.sight.leave(StoryView(instance))
+        seen = await _bring_into_view(instance, wanted, stories, colors)
+        await instance.sight.arrive(StoryView(instance))
+    else:
+        seen = await _where_the_person_looks(instance, wanted, stories, colors)
+    refused = await _select(instance, list(colors)) if seen.visible and wanted.mode == "select" else []
+    if not seen.visible and wanted.mode == "highlight":
+        await _highlight(instance, {})
     drawn = await unless_it_fails("the floor plan", read_plan(instance, stories, {}))
     if drawn:
         _paint(drawn.plan, colors)
-    shown = len(seen.visible - set(refused))
-    elsewhere = _marked_elsewhere(seen, stories) if wanted.mode == "highlight" else {}
+    elsewhere = _on_other_stories(seen, stories)
     return (
-        {"shown": shown, "notFound": missing, **seen.as_result()}
-        | ({"marked": shown + sum(elsewhere.values()), "alsoMarkedOnStories": elsewhere} if elsewhere else {})
+        {"shown": len(seen.visible - set(refused)), "found": len(colors), "notFound": missing, **seen.as_result()}
+        | ({"onOtherStories": elsewhere} if elsewhere else {})
         | ({"plan": drawn.plan} if drawn else {})
     )
+
+
+async def _where_the_person_looks(
+    instance: Instance, wanted: ShowInput, stories: Stories, colors: dict[str, list[int]]
+) -> Seen:
+    now = await StoryView(instance).look()
+    if now is None:
+        return Seen("other")
+    seen = await _seen_in(instance, now, wanted.model_copy(update={"zoom": False}), stories)
+    if seen.visible and wanted.mode == "highlight":
+        await _highlight(instance, {guid: color for guid, color in colors.items() if guid in seen.visible})
+    return seen
 
 
 def _paint(plan: dict, colors: Mapping[str, Sequence[int]]) -> None:
@@ -70,19 +81,11 @@ def _paint(plan: dict, colors: Mapping[str, Sequence[int]]) -> None:
             shape["color"] = f"#{bytes(color[:3]).hex()}"
 
 
-def _marked_elsewhere(seen: Seen, stories: Stories) -> dict[str, int]:
-    if seen.window != "plan" or not seen.visible:
+def _on_other_stories(seen: Seen, stories: Stories) -> dict[str, int]:
+    if seen.window != "plan" or seen.story is None:
         return {}
-    here = {stories[guid] for guid in seen.visible}
-    others = Counter(story for story in stories.values() if story is not None and story not in here)
+    others = Counter(story for story in stories.values() if story is not None and story != seen.story)
     return {str(story): others[story] for story in sorted(others)}
-
-
-async def _mark(instance: Instance, wanted: ShowInput, colors: dict[str, list[int]]) -> list[str]:
-    if wanted.mode == "select":
-        return await _select(instance, list(colors))
-    await _highlight(instance, colors)
-    return []
 
 
 async def _bring_into_view(
@@ -132,15 +135,16 @@ def _places(now: View | None, wanted: ShowInput, stories: Stories, in_one_spot: 
 
 async def _seen_in(instance: Instance, place: View, wanted: ShowInput, stories: Stories) -> Seen:
     window = WINDOWS.get(place.window, "other")
-    there = [guid for guid, story in stories.items() if not place.is_floor_plan or story == place.story]
+    story = place.story if place.is_floor_plan else None
+    there = [guid for guid, at in stories.items() if not place.is_floor_plan or at == place.story]
     visible = await _not_hidden(instance, there, window) if there else frozenset()
     if not wanted.zoom:
-        return Seen(window, visible)
+        return Seen(window, visible, story=story)
     if not place.is_floor_plan and not place.is_model:
         zoomed = bool(there) and await _zoom(instance, there)
-        return Seen(window, (visible or frozenset(there)) if zoomed else frozenset(), zoomed)
+        return Seen(window, (visible or frozenset(there)) if zoomed else frozenset(), zoomed, story)
     zoomed = bool(visible) and await _frame(instance, place, sorted(visible))
-    return Seen(window, visible if zoomed else frozenset(), zoomed)
+    return Seen(window, visible if zoomed else frozenset(), zoomed, story)
 
 
 async def _frame(instance: Instance, place: View, guids: list[str]) -> bool:

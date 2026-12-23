@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { cadApplyRequestSchema, cadChangeRequestSchema, cadCheckInputSchema, cadPublishInputSchema, cadReadInputSchema } from '@/lib/cad/wire'
-import { cadShowRequestSchema } from '@/lib/cad/show-wire'
+import { cadShowByAgentSchema } from '@/lib/cad/show-wire'
 import { cadCopiesDeleteSchema, cadLinkSchema, cadModelLinkSchema, cadSharingSchema } from '@/lib/cad/link-wire'
 import type { AgentOperation, PicturedAnswer, ProposalEnd } from '../operation'
 import type { OperationResult } from '../dispatch'
@@ -200,15 +200,16 @@ export const cadOperations = [
     name: 'cad-show',
     summary: 'Highlight or select elements in the person’s Archicad',
     description:
-      'Shows the person what you mean, in their own Archicad: `highlight` paints groups of elements in a colour each and dims the ' +
-      'rest, `select` selects them, `clear` ends a highlight. One call is enough: name the elements by type, story, condition or selection, and read none ' +
-      'before; the answer says how many. It stays in the window the person looks at, plan or 3D; name a `window` only when they ask for ' +
-      'one. The model is not changed. Do it whenever ' +
-      'your answer is about particular elements, instead of listing them.',
+      'Shows elements in the person’s own Archicad: `highlight` paints groups of elements in a colour each and dims the rest, ' +
+      '`select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. ' +
+      'It paints what the window and story the person has open show and moves neither: their view and zoom stay theirs, and a highlight leaves their selection alone. ' +
+      'The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer ' +
+      'in Archicad themselves. A highlight dims the rest until the person clears it, which they can do from the palette at any ' +
+      'time, or until the next one replaces it. The model is not changed.',
     method: 'POST',
     path: '/api/projects/[id]/cad/show',
     params,
-    body: cadShowRequestSchema,
+    body: cadShowByAgentSchema,
     examples: [
       { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Door'] }] } },
       { params: { id: EXAMPLE_PROJECT }, body: { groups: [{ types: ['Zone'], where: [{ property: 'General_Area', operator: 'lt', value: 10 }] }] } },
@@ -284,9 +285,9 @@ export const cadMergedOperations = [
     description:
       'Acts on the model the person has open in Archicad. By `act`: `preview` works out a change and writes nothing, `apply` writes a ' +
       'previewed change once the person accepts it, `revert` takes an applied one back, `withdraw` closes one nobody applied, `check` runs the building rules over the open model, ' +
-      '`show` highlights or selects elements on the person’s screen, `publish` files the model as IFC, `link` and `unlink` ' +
+      '`show` highlights or selects elements where the person looks, `publish` files the model as IFC, `link` and `unlink` ' +
       'say which project it is, `sharing` pauses or resumes sending its state there, `copies-delete` deletes what was sent for good. ' +
-      'What a wish names by type, story or condition goes straight into `preview` or `show`; cad-read only for what surrounds the elements of a change and what the answer still needs.',
+      '`preview` and `show` name their elements by type, story, condition, selection or id themselves.',
     discriminator: 'act',
     variants: {
       preview: route('cad-change-preview'),

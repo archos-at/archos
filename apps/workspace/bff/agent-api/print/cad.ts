@@ -447,10 +447,16 @@ export function cadRead(body: Row): Layout | null {
 
 const placeOf = (window: unknown): string => (window === 'plan' ? ', in the floor plan' : window === '3d' ? ', in the 3D window' : '')
 
-function markedElsewhere(marked: unknown, stories: unknown): string[] {
-  const counts = isRecord(stories) ? Object.entries(stories) : []
-  if (counts.length === 0) return []
-  return [`marked in all: ${String(marked)}, which is the number to tell the person. The others are seen once they open that story: ${counts.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}`]
+const countIn = (value: unknown): number => (typeof value === 'number' ? value : 0)
+
+function foundAndNotShown(body: Row): string[] {
+  const stories = isRecord(body.onOtherStories) ? Object.entries(body.onOtherStories) : []
+  const onStories = stories.reduce((sum, [, count]) => sum + countIn(count), 0)
+  const rest = countIn(body.found) - countIn(body.shown) - onStories
+  return [
+    ...(stories.length > 0 ? [`not shown, on stories other than the one open: ${stories.map(([story, count]) => `${String(count)} on story ${story}`).join(', ')}`] : []),
+    ...(rest > 0 ? [`not shown, hidden, cut away or outside this window: ${String(rest)}`] : []),
+  ]
 }
 
 const matchedNothing = (colors: unknown): string[] =>
@@ -459,15 +465,12 @@ const matchedNothing = (colors: unknown): string[] =>
 export function cadShow(body: Row): Layout | null {
   if (typeof body.shown !== 'number') return null
   const missing = Array.isArray(body.notFound) ? body.notFound : []
+  const found = typeof body.found === 'number' && body.found !== body.shown ? `, of ${String(body.found)} found` : ''
   return {
     noun: 'elements not found',
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
-    head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}.`],
-    facts: [...matchedNothing(body.matchedNothing), ...markedElsewhere(body.marked, body.alsoMarkedOnStories)],
-    notes:
-      body.zoomed === false
-        ? ['The person does not see them there: they are on another story, hidden or cut away. Say so, and offer the other `window`.']
-        : [],
+    head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}${found}.`],
+    facts: [...matchedNothing(body.matchedNothing), ...foundAndNotShown(body)],
   }
 }

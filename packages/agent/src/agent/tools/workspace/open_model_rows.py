@@ -9,7 +9,7 @@ SELECTION = "selected"
 CLEARED = "clear"
 COMMANDS = "commands"
 
-_COUNTED = {READ_ROUTE: ("total",), SHOW_ROUTE: ("marked", "shown")}
+_COUNTED = {READ_ROUTE: ("total",), SHOW_ROUTE: ("shown",)}
 
 
 def row_words(route: str, given: Mapping[str, Any]) -> dict[str, str]:

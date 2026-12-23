@@ -16,21 +16,28 @@ import { useOpenModel, type OpenModel } from '../hooks/open-model'
 import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
+import { ColoursInProgram } from './colours-in-program'
 import { SameModelChoice, ShareOpenModel, SharingChoice, useSharingChoice } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
 
-/** Above the message field: what keeps the open model and this chat apart, and the press that brings them together. */
+/** Above the message field: what keeps the open model and this chat apart, the press that brings them together, and the end of any highlight. */
 export function OpenModelNotice(): JSX.Element {
   const open = useOpenModel()
   const notice = open?.notice ?? null
+  const painted = open?.highlighted ?? null
   return (
     <div
       role="status"
       className="before:bg-background relative before:pointer-events-none before:absolute before:inset-x-0 before:top-4 before:-bottom-8 before:-z-10 empty:hidden"
     >
       <AnimatePresence initial={false}>
+        {painted?.linkedProjectId && (
+          <HeightArrival key="highlighted" className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-2')}>
+            <ColoursInProgram projectId={painted.linkedProjectId} projectKey={painted.projectKey} />
+          </HeightArrival>
+        )}
         {open && notice && (
           <HeightArrival key={notice.kind} className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-2')}>
             <Line open={open} notice={notice} />

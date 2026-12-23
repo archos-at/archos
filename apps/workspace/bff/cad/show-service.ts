@@ -1,5 +1,6 @@
 import 'server-only'
 import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
+import { callDecisionSource } from '@/lib/agent-api/person-decision'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { ask, modelOf, personOf } from './ask'
@@ -10,14 +11,14 @@ import { pictureOf } from './picture'
 import { endOtherShowing, findShowing, replaceShowing } from './showing-repository'
 import { colorsWithoutElements, namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
-import type { CadShowRequest } from './show-wire'
+import type { CadShowCall, CadShowRequest } from './show-wire'
 
 const SHOW_MS = 20_000
 const READ_MS = 20_000
 
 const countOf = (value: unknown): number | null => (typeof value === 'number' ? value : null)
 
-/** What the agent shows during a turn stays with its answer, which can end it or show it again. */
+/** What the agent shows during a turn stays with its answer, which can end it or show it again. Only the person's own press moves their view. */
 export async function showInModel(
   session: AuthorizedSession,
   projectId: string,
@@ -31,12 +32,17 @@ export async function showInModel(
   const model = await modelOf(owner, projectId, projectKey)
   const readRows = (chosen: Record<string, unknown>) => ask(owner, model, { kind: 'elements', input: chosen, timeoutMs: READ_MS }, signal)
   const input = earlier?.input ?? { ...asked, groups: await namedElements(asked.groups, readRows) }
-  const { plan: drawn, ...answer } = await ask(owner, model, { kind: 'show', input, timeoutMs: SHOW_MS }, signal)
+  const call: CadShowCall = { ...input, bringsIntoView: callDecisionSource() !== 'agent' }
+  const { plan: drawn, ...answer } = await ask(owner, model, { kind: 'show', input: call, timeoutMs: SHOW_MS }, signal)
   const plan = pictureOf({ plan: drawn })?.plan ?? null
-  const elements = countOf(answer.marked) ?? countOf(answer.shown) ?? 0
+  const elements = countOf(answer.found) ?? countOf(answer.shown) ?? 0
+  const painted = input.mode === 'highlight' && (countOf(answer.shown) ?? 0) > 0
   const answerId = again ?? actingTurn()?.answerMessageId
-  const kept = answerId && input.mode !== 'clear' && elements > 0
-  await replaceShowing(owner, kept ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan } : null, new Date())
+  const kept =
+    answerId && input.mode !== 'clear' && elements > 0
+      ? { answerId, projectId, instanceId: model.instance.id, input, elements, plan, showing: painted, paintedNothing: !painted && input.mode === 'highlight' }
+      : null
+  await replaceShowing(owner, kept, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   const unused = colorsWithoutElements(input.groups)
   const told = unused.length > 0 ? { ...answer, matchedNothing: unused } : answer
@@ -57,6 +63,7 @@ export async function getShown(session: AuthorizedSession, projectId: string, an
   return {
     elements: row?.elements ?? 0,
     showing: row?.showing === true && live.some(({ instance }) => instance.id === row.instanceId),
+    paintedNothing: row?.paintedNothing === true,
     plan: actingReaderIsAgent() ? null : (row?.plan ?? null),
   }
 }

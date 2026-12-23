@@ -18,7 +18,7 @@ import {
   cadZonesSchema,
   fromMachine,
 } from './wire'
-import { cadShowInputSchema } from './show-wire'
+import { cadShowCallSchema } from './show-wire'
 import { cadUndoneSchema } from './take-back-wire'
 import { cadPiece, cadStateFrame } from './states/piece'
 import { hashOf, stateHash } from './states/state-hash'
@@ -69,7 +69,7 @@ describe('the wire both sides of the connector share', () => {
   it('sends the connector inputs of the shape the examples show', () => {
     expect(cadElementsInputSchema.parse(kinds.elements.input)).toEqual(kinds.elements.input)
     expect(cadChangeInputSchema.parse(kinds.rehearse.input)).toEqual(kinds.rehearse.input)
-    expect(cadShowInputSchema.parse(kinds.show.input)).toEqual(kinds.show.input)
+    expect(cadShowCallSchema.parse(kinds.show.input)).toEqual(kinds.show.input)
   })
 })
 

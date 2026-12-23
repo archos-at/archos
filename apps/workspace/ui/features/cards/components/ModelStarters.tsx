@@ -15,12 +15,11 @@ import {
   PaintBucket,
   SquareDashed,
   TextSearch,
-  X,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
-import { DOORWAY_PATH, useCopyStanding, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
+import { DOORWAY_PATH, useCopyStanding, useElementWords, useOpenModel } from '@/features/cad'
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
@@ -53,7 +52,6 @@ export function ModelStart({ projectId, filed, children }: { projectId?: string;
   const isAwaited = !model && open?.inside === true && open.stillLooking
   return (
     <div className="flex flex-col gap-4">
-      {model?.highlighted && model.linkedProjectId && <ColoursInProgram projectId={model.linkedProjectId} projectKey={model.projectKey} />}
       {!model && filed && projectId && !open?.inside && (
         <div className={open?.stillLooking ? 'invisible' : undefined}>
           <FiledModelStarters projectId={projectId} model={filed} />
@@ -67,20 +65,6 @@ export function ModelStart({ projectId, filed, children }: { projectId?: string;
           <Elsewhere />
         </div>
       )}
-    </div>
-  )
-}
-
-export function ColoursInProgram({ projectId, projectKey }: { projectId: string; projectKey: string }): JSX.Element {
-  const t = useTranslations(cadCopy)
-  const { clear } = useShowElement(projectId, projectKey)
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm" data-testid="colours-in-program">
-      <span className="text-muted-foreground">{t('shown.shown')}</span>
-      <Button type="button" variant="secondary" size="sm" title={t('shown.clear')} onClick={clear} data-attr="cad-highlight-clear">
-        <X aria-hidden />
-        {t('shown.end')}
-      </Button>
     </div>
   )
 }

@@ -8,7 +8,6 @@ import { join } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { openModelText } from './open-model-help'
 import { MAX_MODEL_CHANGE_CHARS, MAX_WORKSPACE_PROPOSALS, MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
 
 const DIR = join(process.cwd(), 'tests/fixtures/workspace')
@@ -50,9 +49,7 @@ function render(): string {
     proposalsHeader: withOne[proposed - 1],
     proposalLine: withOne[proposed],
     openModelLine: withModel[at],
-    oneCallChangesIt: withModel[at + 1],
     modelChangesHeader: MODEL_CHANGES_HEADER,
-    openModelHelp: openModelText('Show, then speak.'),
     largestWorkspaceChars: renderWorkspaceBlock({
       ...facts,
       proposals: many(MAX_WORKSPACE_PROPOSALS).map((id) => ({ id, kind: 'operation', status: 'proposed', summary: 'x'.repeat(500) })),

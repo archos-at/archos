@@ -169,6 +169,17 @@ describe('above the message field', () => {
     await waitFor(() => expect(asked).toHaveBeenCalled())
     await act(() => new Promise((resolve) => setTimeout(resolve, 150)))
     expect(screen.queryByTestId('open-model-notice')).toBeNull()
+    expect(screen.queryByTestId('colours-in-program')).toBeNull()
+  })
+
+  it.each([PROJECT_ID, 'project-other', null])('offers to end what is painted over the model in this Archicad beside %s, whoever painted it', async (projectId) => {
+    const client = fakeCadClient(SCENES.highlighted)
+    const show = vi.spyOn(client, 'show')
+    beside('highlighted', projectId, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Farben entfernen' }))
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
+    expect(show.mock.calls[0][0]).toBe(PROJECT_ID)
+    expect(show.mock.calls[0][1]).toMatchObject({ mode: 'clear', projectKey: 'a'.repeat(64) })
   })
 
   it('says that the program waits, without a press that would not help', async () => {

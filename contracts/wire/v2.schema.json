@@ -4545,6 +4545,20 @@
           "description": "Where the asker reads the answer, as the page knows it when the question is sent: cad_window is a narrow window inside the CAD program, beside the open model; phone is a phone-width screen; wide_screen is anything wider. Absent: not known, as for every headless sender. Sent only to a server whose hello accepts 'user_message.answer_read_in'.",
           "title": "Answer Read In"
         },
+        "asked_on_computer": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The asker's connected computer whose CAD program the question was typed in, by its id in the workspace's list of the asker's computers. Absent where the page is not inside the CAD program or does not know the computer. Sent only to a server whose hello accepts 'user_message.asked_on_computer'.",
+          "title": "Asked On Computer"
+        },
         "author_name": {
           "anyOf": [
             {
