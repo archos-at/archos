@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { CadChangeRow, CadConnectionView, CadModelView } from '@/lib/cad/wire'
 import { ApiRequestError } from '@/adapters/api/api-error'
-import { commonAction, commonest, groupChanges, guidsOf, typeOfGroup, summarize, tableLines, visibleLines } from './change-table'
+import { canTakeOut, keptRows } from './change-decision'
+import { commonAction, commonest, commonPart, groupChanges, guidsOf, typeOfGroup, tableLines, visibleLines, writtenRows } from './change-table'
 import { problemOf } from './client'
 import { readHostStatus, type HostState, type HostStatus } from './host'
 import { rankProjects } from './project-match'
@@ -46,10 +47,22 @@ describe('the change table', () => {
     expect(typeOfGroup(mixed)).toBeNull()
   })
 
-  it('counts an element once however many of its values change', () => {
-    expect(
-      summarize([row({}), row({ field: 'Name' }), row({ guid: null, action: 'create' })])
-    ).toEqual({ rows: 3, elements: 2, deletes: 0, creates: 1 })
+  it('keeps elements of different library parts in groups of their own, each named by its part', () => {
+    const windows = groupChanges([
+      row({ type: 'Window', part: 'Fenster 25' }),
+      row({ guid: 'h', type: 'Window', part: 'Fenster 25' }),
+      row({ guid: 'i', type: 'Window', part: 'Fixverglasung 25' }),
+    ])
+    expect(windows.map(({ rows }) => [commonPart(rows), rows.length])).toEqual([['Fenster 25', 2], ['Fixverglasung 25', 1]])
+    expect(commonPart([row({ part: 'Fenster 25' }), row({ guid: 'h' })])).toBeNull()
+  })
+
+  it('never offers to leave out what Archicad works out along with the change, nor writes it, and lets it go with its element', () => {
+    const head = row({ action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '2,10', after: '2,40', follows: true })
+    expect(canTakeOut(head)).toBe(false)
+    expect(canTakeOut(row({}))).toBe(true)
+    expect(writtenRows([row({}), head])).toEqual([row({})])
+    expect(keptRows([row({}), head, row({ guid: 'h' })], new Set(['g']))).toEqual([row({ guid: 'h' })])
   })
 
   it('names one action only when nothing else happens beside it', () => {

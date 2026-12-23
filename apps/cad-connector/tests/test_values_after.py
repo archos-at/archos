@@ -1,0 +1,86 @@
+import pytest
+
+from cad_connector.property_catalogue import Property
+from cad_connector.values_after import Computed, Read, Shown, ValuesAfter, change_between, says_the_same, shown_in
+
+WALL, WINDOW = "AAAAAAAA-0000-4000-8000-000000000001", "AAAAAAAA-0000-4000-8000-000000000002"
+HEAD = Property("Öffnungen/Sturzhöhe", "11111111-0000-4000-8000-000000000001", "length", True, "Sturzhöhe", custom=True)
+BEARING = Property(
+    "Category_StructuralFunction", "22222222-0000-4000-8000-000000000002", "singleEnum", True, "Tragfunktion"
+)
+
+
+def would(old: str, new: str) -> dict:
+    return {"success": True, "wouldChange": {"oldValue": old, "newValue": new}}
+
+
+HEAD_BEFORE = Shown("2,300", "2,300")
+
+
+def read(prop: Property = HEAD, guid: str = WINDOW, before: Shown = HEAD_BEFORE) -> Read:
+    return Read(guid, prop, "2.3", before)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "change"),
+    [
+        (Shown("2,300", "2,300"), Shown("3,000", "2,300"), ("2,300", "3,000")),
+        # Assumed: where nothing would change, Tapir may answer success alone, without wouldChange.
+        (Shown(), Shown("3,000", "2,300"), ("2,300", "3,000")),
+        (Shown("2,300", "2,300"), Shown(), None),
+        (Shown("2,300", "2,300"), Shown("2,300", "2,300"), None),
+        (Shown(), Shown(), None),
+    ],
+)
+def test_the_value_before_and_after_comes_from_what_archicad_showed(before, after, change):
+    assert change_between(before, after) == change
+
+
+def test_an_answer_without_a_change_shows_nothing():
+    assert shown_in({"success": True}) == Shown()
+    assert shown_in(would("0,90", "0,90")) == Shown("0,90", "0,90")
+
+
+def test_the_rehearsal_answer_gives_the_values_archicad_computed():
+    values = ValuesAfter((read(), read(BEARING, WALL, Shown("Tragendes Element", "Tragendes Element"))))
+    answer = {"executionResults": [would("3,000", "2,300"), {"success": True}]}
+    assert values.computed(answer) == [Computed(values.reads[0], "2,300", "3,000")]
+    assert values.parameters["dryRun"] is True
+    assert values.command["command"] == "SetPropertyValuesOfElements"
+
+
+def test_an_answer_that_does_not_match_the_reads_gives_nothing():
+    values = ValuesAfter((read(),))
+    assert values.computed({"executionResults": []}) == []
+    assert values.computed(None) == []
+
+
+def test_what_an_element_is_comes_from_archicads_own_choices():
+    values = ValuesAfter((read(), read(BEARING, WALL, Shown("Tragendes Element", "Tragendes Element"))))
+    assert values.identities([WALL, WINDOW]) == {WALL: {BEARING.key: "Tragendes Element"}}
+    assert values.identities([WINDOW]) == {}
+
+
+def test_a_computed_value_came_true_when_the_model_shows_it_after_the_apply():
+    computed = Computed(read(), "2,300", "3,000")
+    assert computed.came_true(Shown("3,000", "2,300")) is True
+    assert computed.came_true(Shown("2,300", "2,300")) is False
+    assert computed.came_true(None) is None
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "shown", "same"),
+    [
+        (2.3, 3.0, ("2,300", "3,000"), True),
+        (0.9, 1.6, ("2,300", "3,000"), False),
+        (2.3, 3.0, ("230 cm", "300 cm"), True),
+        (2.3, 3.0, ("2300", "3000"), True),
+        (2.3, 3.0004, ("2,300", "3,000"), True),
+        (2.3, 3.002, ("2,300", "3,000"), False),
+        ("2,300", "3,000", ("2,300", "3,000"), True),
+        ("2,30", "3,00", ("2,300", "3,000"), False),
+        (True, 3.0, ("2,300", "3,000"), False),
+    ],
+)
+def test_an_asked_row_that_tells_the_same_value_is_not_shown_twice(before, after, shown, same):
+    assert says_the_same(before, after, Computed(read(), *shown)) is same

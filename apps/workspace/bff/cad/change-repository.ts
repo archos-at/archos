@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { cadChanges, cadChecks, type CadChange, type CadCheck } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
-import { countedIn } from './change-title'
+import { countedTitle } from './change-title'
 import type { CadOwner } from './live'
 import type { CadPicture } from './picture'
 import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadTakeBack, CadUnrehearsed } from './wire'
@@ -53,7 +53,7 @@ export async function insertChange(owner: CadOwner, change: NewChange, replaces:
     getDb().transaction(async (tx) => {
       const [row] = await tx
         .insert(cadChanges)
-        .values({ ...owner, ...change, title: countedIn(change.input.title, change.changes) })
+        .values({ ...owner, ...change, title: countedTitle(change.input.title, change.changes) })
         .returning()
       return { change: row, superseded: await supersede(tx, owner, row, replaces) }
     })

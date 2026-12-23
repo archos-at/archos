@@ -277,7 +277,7 @@ function GroupLine({
       />
       <span className="text-name text-foreground truncate">{name}</span>
       <span className="text-meta text-muted-foreground ml-auto shrink-0 pb-0.5 pl-2 tabular-nums">
-        {words.count(typeOfGroup(group), group.rows.length)}
+        {words.counted(group.rows, group.rows.length)}
       </span>
     </div>
   )

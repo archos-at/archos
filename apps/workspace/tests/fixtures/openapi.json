@@ -39020,7 +39020,7 @@
                   },
                   "cautions": {
                     "default": [],
-                    "description": "What the change runs into, breaks or leaves behind: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. Before you propose, look at what surrounds the elements: their heights against story and ceiling, what hangs on them or stands against them, which drawings and lists refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.",
+                    "description": "Your judgment of what the change runs into, breaks or leaves behind, which the card’s values cannot show: one short sentence each, in the language of the title, naming the elements or rooms. The card shows them as warnings above its button. It already shows every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms that update with it; a caution never repeats or contradicts those. Before you propose, look at what stands against the elements and at the drawings and lists that refer to them. Say only what you found there, the gravest first, and leave this empty when you looked and found nothing.",
                     "maxItems": 3,
                     "type": "array",
                     "items": {

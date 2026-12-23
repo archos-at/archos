@@ -1,3 +1,4 @@
+import { followsFromTheChange } from '@/lib/cad/change-selection'
 import {
   CAD_CLOSED_STATES,
   type CadChangeRow,
@@ -90,12 +91,15 @@ export const closedOf = ({ status }: Pick<ChangeOnCard, 'status'>): Closed | nul
   CAD_CLOSED_STATES.find((closed) => closed === status) ?? null
 
 export const canTakeOut = (row: CadChangeRow): row is CadChangeRow & { guid: string } =>
-  row.guid !== null && row.action !== 'create'
+  row.guid !== null && row.action !== 'create' && !followsFromTheChange(row)
+
+const isLeftOut = (row: CadChangeRow, without: ReadonlySet<string>): boolean =>
+  row.guid !== null && without.has(row.guid) && (canTakeOut(row) || followsFromTheChange(row))
 
 export const keptRows = (
   rows: readonly CadChangeRow[],
   without: ReadonlySet<string>
-): CadChangeRow[] => rows.filter((row) => !canTakeOut(row) || !without.has(row.guid))
+): CadChangeRow[] => rows.filter((row) => !isLeftOut(row, without))
 
 export type Ticked = 'all' | 'some' | 'none'
 
@@ -132,9 +136,10 @@ const usual = (values: readonly string[]): string | null => {
 
 export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: readonly string[]): UnlikeBy {
   const apart = new Set(unlike)
-  const own = changes.filter(({ guid }) => guid && apart.has(guid))
+  const asked = changes.filter((row) => !followsFromTheChange(row))
+  const own = asked.filter(({ guid }) => guid && apart.has(guid))
   const types = new Set(own.map(({ type }) => type))
-  const rest = changes.filter(({ guid, type }) => guid && !apart.has(guid) && types.has(type))
+  const rest = asked.filter(({ guid, type }) => guid && !apart.has(guid) && types.has(type))
   const differs = (of: (row: CadChangeRow) => string): boolean => {
     const most = usual(rest.map(of))
     return most !== null && own.length > 0 && own.every((row) => of(row) !== most)

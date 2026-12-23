@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { countByType } from '../lib/change-table'
+import { commonPart, commonType, countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
@@ -21,7 +21,10 @@ export interface ElementWords {
   count: (type: string | null, count: number) => string
   kinds: (rows: readonly CadChangeRow[]) => string
   part: (type: string | null, part: number, count: number) => string
+  counted: (rows: readonly CadChangeRow[], count: number) => string
+  countedPart: (rows: readonly CadChangeRow[], part: number, count: number) => string
   field: (name: string) => string
+  computed: (rows: readonly CadChangeRow[]) => string
   /** The fields by name, and how far a size went where it is the same everywhere. */
   adjusted: (rows: readonly CadChangeRow[]) => string
   /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
@@ -72,6 +75,12 @@ export function useElementWords(): ElementWords {
       count,
       shown: formatCount(count, locale),
     })
+  const part: ElementWords['part'] = (type, part, count) =>
+    t(type !== null && KNOWN_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
+      part: formatCount(part, locale),
+      count,
+      shown: formatCount(count, locale),
+    })
   return {
     pair,
     adjusted,
@@ -87,13 +96,26 @@ export function useElementWords(): ElementWords {
           count(kind.type, kind.elements)
         )
       ),
-    part: (type, part, count) =>
-      t(type !== null && KNOWN_TYPES.has(type) ? `parts.${type}` : 'parts.elements', {
-        part: formatCount(part, locale),
-        count,
-        shown: formatCount(count, locale),
-      }),
+    part,
+    counted: (rows, many) => {
+      const name = commonPart(rows)
+      return name ? t('change.ofPart', { name, shown: formatCount(many, locale) }) : count(commonType(rows), many)
+    },
+    countedPart: (rows, some, many) => {
+      const name = commonPart(rows)
+      return name
+        ? t('change.partOfPart', { name, part: formatCount(some, locale), shown: formatCount(many, locale) })
+        : part(commonType(rows), some, many)
+    },
     field,
+    computed: (rows) => {
+      const pairs = new Map<string, { before: string; after: string }[]>()
+      for (const { field: name, before, after } of rows) {
+        const said = field(name ?? '')
+        pairs.set(said, [...(pairs.get(said) ?? []), pair(before, after, name)])
+      }
+      return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
+    },
     plan: ({ story, storyName }) =>
       t('plan.label', {
         story: storyName ?? (story === null ? '' : t('table.story', { index: story })),

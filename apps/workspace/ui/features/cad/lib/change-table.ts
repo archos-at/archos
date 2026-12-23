@@ -1,3 +1,4 @@
+import { elementsIn, followsFromTheChange } from '@/lib/cad/change-selection'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { fieldBehindFlag, isFlagBeside } from './field-names'
 
@@ -13,13 +14,6 @@ export interface ChangeGroup {
 export type TableLine =
   | { kind: 'group'; key: string; group: ChangeGroup }
   | { kind: 'row'; key: string; row: CadChangeRow; group: ChangeGroup; position: number }
-
-export interface ChangeSummary {
-  rows: number
-  elements: number
-  deletes: number
-  creates: number
-}
 
 const ACTION_ORDER: Record<ChangeAction, number> = { delete: 0, create: 1, set: 2, modify: 2 }
 
@@ -64,7 +58,7 @@ export function groupChanges(changes: readonly CadChangeRow[]): ChangeGroup[] {
   const groups = new Map<string, CadChangeRow[]>()
   for (const row of changes) {
     const kind = row.action === 'modify' ? 'set' : row.action
-    const key = `${kind}:${row.field ?? ''}`
+    const key = `${kind}:${row.field ?? ''}:${row.part ?? ''}`
     const rows = groups.get(key)
     if (rows) rows.push(row)
     else groups.set(key, [row])
@@ -101,6 +95,12 @@ export const typeOfGroup = ({ rows }: ChangeGroup): string | null => commonType(
 
 export const commonType = (rows: readonly CadChangeRow[]): string | null => common(rows, 'type')
 
+export const commonPart = (rows: readonly CadChangeRow[]): string | null => common(rows, 'part') ?? null
+
+export const askedRows = (rows: readonly CadChangeRow[]): CadChangeRow[] => rows.filter((row) => !followsFromTheChange(row))
+
+export const computedRows = (rows: readonly CadChangeRow[]): CadChangeRow[] => rows.filter(followsFromTheChange)
+
 export const commonAction = (rows: readonly CadChangeRow[]): Exclude<ChangeAction, 'set'> | null => {
   const [first, ...more] = new Set(rows.map(({ action }) => (action === 'set' ? 'modify' : action)))
   return more.length > 0 ? null : (first ?? null)
@@ -124,22 +124,6 @@ export function commonest(values: readonly string[]): { named: string[]; more: n
   return { named: ranked.slice(0, NAMED_VALUES), more: Math.max(0, ranked.length - NAMED_VALUES) }
 }
 
-const standsInModel = ({ kept, type }: CadChangeRow): boolean => !kept && type !== null
-
-export function summarize(changes: readonly CadChangeRow[]): ChangeSummary {
-  const elements = new Set<string>()
-  let unnamed = 0
-  let deletes = 0
-  let creates = 0
-  for (const row of changes) {
-    if (standsInModel(row) && row.guid) elements.add(row.guid)
-    else if (standsInModel(row)) unnamed += 1
-    if (row.action === 'delete') deletes += 1
-    if (row.action === 'create') creates += 1
-  }
-  return { rows: changes.length, elements: elements.size + unnamed, deletes, creates }
-}
-
 export function countByType(
   rows: readonly CadChangeRow[],
   nameOf: (type: string) => string | null
@@ -150,7 +134,7 @@ export function countByType(
     types.set(type, [...(types.get(type) ?? []), row])
   }
   return [...types]
-    .map(([type, own]) => ({ type, elements: summarize(own).elements }))
+    .map(([type, own]) => ({ type, elements: elementsIn(own) }))
     .sort((a, b) => b.elements - a.elements)
 }
 
@@ -194,7 +178,7 @@ export function onlyAfter(rows: readonly CadChangeRow[]): string | null {
 const WRITES: ReadonlySet<CadChangeRow['action']> = new Set(['modify', 'set'])
 
 export const writtenRows = (rows: readonly CadChangeRow[]): CadChangeRow[] =>
-  rows.filter((row) => row.field && row.type && WRITES.has(row.action))
+  rows.filter((row) => row.field && row.type && WRITES.has(row.action) && !followsFromTheChange(row))
 
 export const writtenFields = (rows: readonly CadChangeRow[]): string[] => [
   ...new Set(writtenRows(rows).flatMap(({ field }) => field ?? [])),

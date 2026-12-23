@@ -21,7 +21,6 @@ import {
   inOrderOfAfter,
   saysNothing,
   toldOneByOne,
-  typeOfGroup,
   valueSteps,
   type ChangeGroup,
 } from '../lib/change-table'
@@ -132,7 +131,7 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
 function keptOfAll(group: ChangeGroup, words: ElementWords, selection?: ChangeSelection): string {
   const all = group.rows.length
   const kept = selection ? keptRows(group.rows, selection.without).length : all
-  return kept < all ? words.part(typeOfGroup(group), kept, all) : words.count(typeOfGroup(group), all)
+  return kept < all ? words.countedPart(group.rows, kept, all) : words.counted(group.rows, all)
 }
 
 function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; count: string }): JSX.Element {

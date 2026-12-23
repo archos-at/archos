@@ -63,6 +63,7 @@ def _layer_name(element: "Element") -> str:
 
 POSITIONS = ("Außen", "Innen", "Nicht definiert")
 RENOVATION_STATES = ("Nicht definiert", "Bestand", "Abbruch", "Neubau")
+STRUCTURAL_FUNCTIONS = ("Tragendes Element", "Nicht tragendes Element", "Nicht definiert")
 OPENINGS = ("Door", "Window")
 ESCAPE_ROUTES = ("kein Fluchtweg", "erster Fluchtweg", "zweiter Fluchtweg")
 FEATURES = ("Türschließer", "Panikbeschlag", "Obertürschließer", "Glasausschnitt")
@@ -148,6 +149,30 @@ PROPERTIES = (
         applies_to=("Wall", "Slab", "Door", "Window"),
         options=POSITIONS,
         default="Nicht definiert",
+    ),
+    Property(
+        "Kategorie",
+        "Tragfunktion",
+        "singleEnum",
+        built_in="Category_StructuralFunction",
+        applies_to=("Wall", "Slab"),
+        options=STRUCTURAL_FUNCTIONS,
+        default="Nicht definiert",
+    ),
+    Property(
+        "Fenster/Tür",
+        "Brüstungshöhe",
+        "length",
+        built_in="WindowDoor_SillHeightFromAnchor",
+        applies_to=OPENINGS,
+        derive=lambda one: one.details["sillHeight"],
+    ),
+    Property(
+        "Öffnungen",
+        "Sturzhöhe",
+        "length",
+        applies_to=OPENINGS,
+        formula=lambda one: round(one.details["sillHeight"] + one.details["height"], 9),
     ),
     Property(
         "Kategorie",
