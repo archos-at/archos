@@ -7,7 +7,7 @@ from cad_simulator.archicad import CommandError
 from cad_simulator.attributes import COMPOSITES
 from cad_simulator.commands import TAPIR
 from cad_simulator.zones import outline_between_walls
-from change_requests import NOWHERE, change, rehearsed, setting
+from change_requests import NOWHERE, change, moving, rehearsed, setting
 
 pytestmark = pytest.mark.e2e
 COMPOSITE = "Construction_CompositeName"
@@ -96,6 +96,23 @@ def test_the_rooms_beside_a_moved_wall_face_are_brought_up_to_date_with_the_chan
     assert {min(at["y"] for at in now[guid]) for guid in rooms} == {0.52}
     assert [one.name for one in office.archicad.undo_steps] == [found["undoName"], zones.UPDATE_NAME]
     assert office.archicad.selection == selected
+
+
+def test_a_wall_put_elsewhere_brings_the_rooms_on_both_its_sides_along(office):
+    before = outlines(office)
+    between = next(one for one in of_kind(office, "Wall") if one.details["begThickness"] <= 0.2)
+    found = applied(office, change(steps=[moving(between.guid, 0.3)]))
+    now = outlines(office)
+    moved = {guid for guid in now if now[guid] != before[guid]}
+    assert len(moved) > 1
+    assert (guids(found["updatedZones"]), found["outdatedZones"]) == (moved, [])
+
+
+def test_a_wall_that_goes_leaves_the_rooms_beside_it_out_of_date(office):
+    south = rebuilt(office)["properties"][0]["guid"]
+    removal = {"command": "elements_delete_elements", "params": {"elements": [{"elementId": {"guid": south}}]}}
+    preview = office.workspace.result("rehearse", change(steps=[removal]))
+    assert guids(preview["outdatedZones"]) == rooms_beside_it(office)
 
 
 def test_taking_the_change_back_takes_the_rooms_back_too(office):

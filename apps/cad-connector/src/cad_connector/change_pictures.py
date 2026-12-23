@@ -5,6 +5,8 @@ from typing import Any
 from cad_connector.attribute_names import COMPOSITE, COMPOSITE_KEY
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow
+from cad_connector.element_details import same
+from cad_connector.element_drafts import ElementDraft
 from cad_connector.instances import Instance
 from cad_connector.story_plans import (
     named_zones,
@@ -19,6 +21,7 @@ from cad_connector.wall_sections import section_after, section_of
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
 FACES = ("outerFace", "innerFace")
 MOVED = 0.0005
+STANDS = ("begCoordinate.x", "begCoordinate.y", "endCoordinate.x", "endCoordinate.y", "arcAngle")
 
 
 async def with_sections(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> list[AnnouncedRow]:
@@ -47,7 +50,8 @@ def _with_section(one: AnnouncedRow, sections: dict[str, dict]) -> AnnouncedRow:
 
 async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict] | None:
     """The zones a moving wall face leaves out of date, or None where no face is known to move."""
-    walls = [
+    walls = [(one.before.get("floorIndex"), one.before, FACES) for one in _displaced(plan, rows)]
+    walls += [
         (one.row.story, plan.drafts[one.row.guid].before, moving)
         for one in rows
         if one.row.section and one.row.story is not None and (moving := _moving(one.row.section))
@@ -55,6 +59,16 @@ async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[Annou
     if not walls:
         return None
     return await unless_it_fails("the zones behind a wall", zones_behind(instance, walls))
+
+
+def _displaced(plan: Plan, rows: Sequence[AnnouncedRow]) -> list[ElementDraft]:
+    gone = {one.row.guid for one in rows if one.row.action == "delete"}
+    return [
+        one
+        for guid, one in plan.drafts.items()
+        if one.kind == "Wall"
+        and (guid in gone or not all(same(one.before.get(name), one.after.get(name)) for name in STANDS))
+    ]
 
 
 def _moving(section: Mapping[str, Mapping[str, float]]) -> list[str]:
