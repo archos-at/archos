@@ -210,6 +210,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
                   {!props.readOnly && <AnswerInModel answerId={controller.messageId} />}
+                  {controller.textToggleBelowModel}
                   {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
                   {controller.findings && (
                     <FindingsMatrix

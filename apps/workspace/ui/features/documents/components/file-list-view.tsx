@@ -456,14 +456,7 @@ const FileListRowItem = memo(function FileListRowItem({
           ) : newest ? (
             <UnconfirmedNewerBadge file={file} className="max-w-full truncate" />
           ) : approvalState && !file.mailThread ? (
-            <DocumentVersionStateBadge
-              versionState={approvalSubject.versionState}
-              versionCount={approvalSubject.versionCount}
-              lifecycle={approvalSubject.lifecycle}
-              authoredBy={approvalSubject.authoredBy}
-              isPage={approvalSubject.isPage}
-              className="max-w-full truncate"
-            />
+            <DocumentVersionStateBadge subject={approvalSubject} className="max-w-full truncate" />
           ) : (
             <span className="text-xs text-muted-foreground" data-testid="file-list-approval-empty">
               —

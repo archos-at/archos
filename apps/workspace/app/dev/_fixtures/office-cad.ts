@@ -1,6 +1,6 @@
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import type { OfficeComputerView, OfficeModelView, OfficePerson } from '@/lib/cad/office-wire'
-import { ago, guid, PROJECT_ID } from './cad-model'
+import { ago, guid, pausedBy, PROJECT_ID, standing } from './cad-model'
 
 const DAY = 24 * 60
 
@@ -63,9 +63,8 @@ export const officeModels: OfficeModelView[] = [
     name: 'Lindengasse 12, Einreichung',
     project: { id: PROJECT_ID, name: 'Wohnbau Lindengasse' },
     firstCopyAt: ago(26 * DAY),
-    sharing: 'on',
     document: { id: guid(951), name: 'Lindengasse 12, Einreichung.ifc' },
-    newest: { at: ago(4), by: 'Jonas Weiß' },
+    standing: standing({ newest: { at: ago(4), by: 'Jonas Weiß' } }),
     copies: 14,
     mayDelete: true,
   },
@@ -74,9 +73,8 @@ export const officeModels: OfficeModelView[] = [
     name: 'Schule Aspern Zubau',
     project: { id: guid(960), name: 'Schule Aspern, Zubau' },
     firstCopyAt: null,
-    sharing: 'paused',
     document: null,
-    newest: null,
+    standing: standing({ newest: null, copying: pausedBy('Jonas Weiß', 3 * DAY), answers: { kind: 'not-read' } }),
     copies: 0,
     mayDelete: true,
   },
@@ -90,10 +88,14 @@ export function fakeOfficeCadClient(empty = false): OfficeCadClient {
     endComputer: async (id) => void (computers = computers.filter((one) => one.id !== id)),
     models: () => Promise.resolve({ models, hidden: empty ? 0 : 2 }),
     pause: async (_project, id, paused) =>
-      void (models = models.map((one) => (one.id === id ? { ...one, sharing: paused ? 'paused' : 'on' } : one))),
+      void (models = models.map((one) =>
+        one.id === id ? { ...one, standing: { ...one.standing, copying: paused ? pausedBy(null) : { kind: 'on', since: ago(0) } } } : one
+      )),
     deleteCopies: async (_project, id) =>
       void (models = models.map((one) =>
-        one.id === id ? { ...one, sharing: 'paused', document: null, firstCopyAt: null, newest: null, copies: 0 } : one
+        one.id === id
+          ? { ...one, standing: standing({ newest: null, copying: pausedBy(null), answers: { kind: 'not-read' } }), document: null, firstCopyAt: null, copies: 0 }
+          : one
       )),
   }
 }

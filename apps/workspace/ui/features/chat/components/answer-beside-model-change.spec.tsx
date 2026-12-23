@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
 import { resetDecidedProposals, useDecidedProposals } from '@/features/cards/decided-proposals'
+import { resetMovedOn, useMovedOn } from '@/features/cad'
+import { changeMovedOn } from '@/features/cad/hooks/moved-on'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import type { AnswerCard } from '@/shared/cards/schemas'
@@ -39,7 +41,10 @@ const change = proposal(CAD_CHANGE_APPLY)
 const reported: AnswerMeta = { v: 1, kind: 'work', work: { proposed: [{ text: 'Move ten walls', ref: ID }] } }
 const { answerSources, cards: cardCopy } = chatCopy.messages.en
 
-beforeEach(resetDecidedProposals)
+beforeEach(() => {
+  resetDecidedProposals()
+  resetMovedOn()
+})
 
 describe('an answer beside a model change', () => {
   test('does not say that a search found no sources; another proposal still does', () => {
@@ -65,7 +70,7 @@ describe('an answer beside a model change', () => {
   })
 })
 
-describe('the text beside a decided proposal', () => {
+describe('the text beside what the person or the model has moved on from', () => {
   test('stands in full while the decision is open, and folds behind one closed line once the person decided', () => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[change]} messageId="m-1" />)
     expect(screen.queryByTestId('text-before-decision')).toBeNull()
@@ -81,6 +86,49 @@ describe('the text beside a decided proposal', () => {
     fireEvent.click(said)
     expect(said).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByTestId('prose')).toBeVisible()
+  })
+
+  const prepared: AnswerCard = { ...change, input: { params: { id: 'p-1', changeId: 'change-1' } } } as AnswerCard
+  const folded = () => {
+    expect(screen.getByTestId('text-before-decision')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('prose')).not.toBeVisible()
+  }
+
+  test.each([
+    ['carried out from the program', 'applied', null],
+    ['discarded', 'dismissed', null],
+    ['replaced by a later one', 'superseded', null],
+    ['undone', 'applied', 'change-2'],
+  ] as const)('folds once the change was %s, with nobody deciding in this chat', (_, status, revertedBy) => {
+    render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
+    act(() => useMovedOn.getState().mark('changes', 'change-1', changeMovedOn({ status, revertedBy })))
+    folded()
+  })
+
+  test('leaves the text standing while the change still waits, and for another change moving on', () => {
+    render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[prepared]} messageId="m-1" />)
+    act(() => useMovedOn.getState().mark('changes', 'change-other', true))
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+    expect(screen.getByTestId('prose')).toBeVisible()
+  })
+
+  test('folds the words about a highlight once it was ended, under the highlight, and stands again when shown again', () => {
+    render(<AgentResponse content="Ich habe die zwölf Wände markiert." messageId="m-1" />)
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+
+    act(() => useMovedOn.getState().mark('highlights', 'm-1', true))
+    folded()
+    expect(screen.getByTestId('text-before-decision')).toHaveAttribute('data-attr', 'answer-text-before-decision')
+
+    act(() => useMovedOn.getState().mark('highlights', 'm-1', false))
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+    expect(screen.getByTestId('prose')).toBeVisible()
+  })
+
+  test('does not fold one answer for the highlight of another', () => {
+    render(<AgentResponse content="Ich habe die zwölf Wände markiert." messageId="m-1" />)
+    act(() => useMovedOn.getState().mark('highlights', 'm-2', true))
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
   })
 
   test('does not fold an answer that proposes nothing', () => {

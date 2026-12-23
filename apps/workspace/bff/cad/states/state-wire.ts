@@ -29,43 +29,52 @@ export type CadStateAnswer =
   | { status: 'kept' | 'unchanged' | 'older'; contentHash: string }
   | { status: 'missing'; missing: string[] }
 
-export const CAD_SHARING = ['on', 'paused', 'off'] as const
-export type CadSharing = (typeof CAD_SHARING)[number]
-
-export const sharingOf = (officeCopies: boolean, pausedAt: Date | null): CadSharing =>
-  officeCopies ? (pausedAt ? 'paused' : 'on') : 'off'
-
-/** The version of a model that came by itself last, and whether another one follows it. */
-export interface CopyStand {
+export interface ModelCopyMoment {
   at: string
   by: string | null
-  sharing: CadSharing
-  switchedOff: { at: string; by: string | null } | null
 }
+
+export type ModelCopying =
+  | { kind: 'on'; since: string }
+  | { kind: 'paused'; since: string; by: string | null }
+  | { kind: 'office-off' }
+
+export type ModelAnswers =
+  | { kind: 'newest' }
+  | { kind: 'earlier'; at: string; by: string | null; newer: 'reading' | 'failed' }
+  | { kind: 'by-hand'; at: string; by: string | null }
+  | { kind: 'not-read' }
+
+/** How the copy of a model stands in its project, worked out once on the server for every place that tells it. */
+export interface ModelCopyStanding {
+  newest: ModelCopyMoment | null
+  copying: ModelCopying
+  answers: ModelAnswers
+}
+
+export const heldSince = ({ newest, answers }: ModelCopyStanding): string | null => (answers.kind === 'by-hand' ? answers.at : (newest?.at ?? null))
+
+export const followsOpenModel = ({ newest, answers }: ModelCopyStanding): boolean => newest !== null && answers.kind !== 'by-hand'
 
 export interface CadSharedModelView {
   id: string
   name: string
   documentId: string | null
-  sharing: CadSharing
-  newest: { at: string; by: string | null; message: string | null } | null
-  switchedOff: CopyStand['switchedOff']
+  standing: ModelCopyStanding
   /** Whether the newest state is what the reader has open now; null when they have not got it open. */
   current: boolean | null
-  fileShowsNewest: boolean
 }
 
-export interface FiledModel extends CopyStand {
+export interface FiledModel {
   name: string
   documentId: string
+  standing: ModelCopyStanding
 }
 
 export const newestFiled = (models: readonly CadSharedModelView[]): FiledModel | null =>
   models
-    .flatMap(({ name, documentId, newest, sharing, switchedOff }) =>
-      documentId && newest ? [{ name, documentId, at: newest.at, by: newest.by, sharing, switchedOff }] : []
-    )
-    .sort((one, other) => other.at.localeCompare(one.at))[0] ?? null
+    .flatMap(({ name, documentId, standing }) => (documentId && standing.newest ? [{ name, documentId, standing }] : []))
+    .sort((one, other) => (other.standing.newest?.at ?? '').localeCompare(one.standing.newest?.at ?? ''))[0] ?? null
 
 export interface CadStateView {
   id: string

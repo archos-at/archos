@@ -81,7 +81,11 @@ describe('sortFiles', () => {
   })
 
   test('counts a model that is copied by itself as old as its last copy', () => {
-    const copied = doc({ filename: 'haus.ifc', createdAt: '2026-01-01T00:00:00Z', modelCopy: { name: 'haus', at: '2026-03-01T00:00:00Z', by: null, sharing: 'on', switchedOff: null } })
+    const copied = doc({ filename: 'haus.ifc', createdAt: '2026-01-01T00:00:00Z', modelCopy: {
+        name: 'haus',
+        standing: { newest: { at: '2026-03-01T00:00:00Z', by: null }, copying: { kind: 'on', since: '2026-01-01T00:00:00Z' }, answers: { kind: 'newest' } },
+      },
+    })
     const files = [doc({ filename: 'plan.pdf', createdAt: '2026-02-01T00:00:00Z' }), copied]
     expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['haus.ifc', 'plan.pdf'])
   })

@@ -37,7 +37,16 @@ test('says what is selected and starts with it', () => {
   expect(screen.getAllByRole('button')).toHaveLength(3)
 })
 
-const FILED: FiledModel = { name: 'Haus.pln', documentId: 'doc-1', at: '2026-12-23T12:20:00Z', by: 'Anna Berger', sharing: 'on', switchedOff: null }
+const FILED: FiledModel = {
+  name: 'Haus.pln',
+  documentId: 'doc-1',
+  standing: {
+    newest: { at: '2026-12-23T12:20:00Z', by: 'Anna Berger' },
+    copying: { kind: 'on', since: '2026-11-01T08:00:00Z' },
+    answers: { kind: 'newest' },
+  },
+}
+const copying = (copying: FiledModel['standing']['copying']): FiledModel => ({ ...FILED, standing: { ...FILED.standing, copying } })
 
 test('names the copy in the project to somebody who has no model open, and answers from it', () => {
   render(<ModelStart projectId="p1" filed={FILED}>the project itself</ModelStart>)
@@ -50,11 +59,11 @@ test('names the copy in the project to somebody who has no model open, and answe
 })
 
 test('calls the copy the last one once copying is off, and says since when and by whom', () => {
-  const switchedOff = { at: '2026-12-23T13:51:00Z', by: 'Ben Huber' }
-  const { rerender } = render(<FiledModelStarters projectId="p1" model={{ ...FILED, sharing: 'paused', switchedOff }} />)
+  const paused = copying({ kind: 'paused', since: '2026-12-23T13:51:00Z', by: 'Ben Huber' })
+  const { rerender } = render(<FiledModelStarters projectId="p1" model={paused} />)
   const start = screen.getByTestId('filed-model-starters')
   expect(start.textContent).toMatch(/Last version: .+, Anna Berger.*Copying switched off .+, Ben Huber/)
-  rerender(<FiledModelStarters projectId="p1" model={{ ...FILED, sharing: 'off' }} />)
+  rerender(<FiledModelStarters projectId="p1" model={copying({ kind: 'office-off' })} />)
   expect(start.textContent).not.toContain('Current version')
 })
 

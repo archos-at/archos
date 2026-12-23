@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import type { ChangeOnCard } from '../lib/change-decision'
 import type { CadProblem } from '../lib/client'
 import { useCadClient } from './client-context'
+import { changeMovedOn, useMarkMovedOn } from './moved-on'
 import { useCadEvents } from './use-cad-events'
 import { useLiveResource } from './use-live-resource'
 
@@ -31,6 +32,7 @@ export function useCadChange(projectId: string | null, changeId: string | null):
     },
     () => void reload()
   )
+  useMarkMovedOn('changes', changeId, data !== null && changeMovedOn(data))
   const unsettled = data?.status === 'applying' || data?.outcome?.zonesFollow === true
   useEffect(() => {
     if (!unsettled) return

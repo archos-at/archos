@@ -43,7 +43,7 @@ const MODEL: BimModelHeaderView = {
   errorMessage: null,
   summary: null,
   updatedAt: '2026-12-01T09:30:00.000Z',
-  filed: { version: 2, at: minutesAgo(35), by: ANNA.name },
+  filed: { version: 2, at: minutesAgo(35), by: ANNA.name, copied: false },
   extractedAt: null,
   newerVersion: null,
 }

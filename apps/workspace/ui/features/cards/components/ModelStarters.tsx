@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
-import { DOORWAY_PATH, useCopyStand, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
+import { DOORWAY_PATH, useCopyStanding, useElementWords, useOpenModel, useShowElement } from '@/features/cad'
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
@@ -116,7 +116,7 @@ interface FiledModelStartersProps {
 export function FiledModelStarters({ projectId, model, isNamedAbove = false }: FiledModelStartersProps): JSX.Element {
   const t = useTranslations(cadCopy)
   const { name, documentId } = model
-  const { version, stopped } = useCopyStand()(model)
+  const { version, stopped } = useCopyStanding()(model.standing)
   return (
     <div role="group" aria-label={t('starters.filed.label')} className="flex flex-col gap-2.5" data-testid="filed-model-starters">
       <p className="text-muted-foreground text-center text-sm [overflow-wrap:anywhere]">

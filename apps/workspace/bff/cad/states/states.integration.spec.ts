@@ -192,7 +192,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect((await send(BEN, bensKey, [wall, window])).answer.status).toBe('kept')
     expect(await execute(sql`SELECT DISTINCT document_id FROM document_versions WHERE project_id = ${projectId}`)).toHaveLength(1)
     const [model] = await views.listSharedModels(ANNA, projectId)
-    expect(model).toMatchObject({ sharing: 'on', current: null, fileShowsNewest: true, newest: { by: BEN.userId } })
+    expect(model).toMatchObject({ standing: { copying: { kind: 'on' }, newest: { by: BEN.userId } }, current: null })
   })
 
   it('knows a shared model by its address, and never takes two files of one name for the same model', async () => {
@@ -205,13 +205,13 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
 
   it('stays silent while paused, after the office switched it off, and without the right to file', async () => {
     const [{ id }] = await views.listSharedModels(ANNA, projectId)
-    expect(await views.pauseSharing(ANNA, projectId, id, true)).toMatchObject([{ sharing: 'paused', switchedOff: { at: expect.any(String), by: ANNA.userId } }])
+    expect(await views.pauseSharing(ANNA, projectId, id, true)).toMatchObject([{ standing: { copying: { kind: 'paused', since: expect.any(String), by: ANNA.userId } } }])
     await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 409, details: { reason: 'sharing-paused' } })
     await views.pauseSharing(ANNA, projectId, id, false)
 
     modelSharingOn.mockResolvedValue(false)
     await expect(send(ANNA, key, [wall])).rejects.toMatchObject({ status: 403, details: { reason: 'sharing-off' } })
-    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ sharing: 'off' }])
+    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ standing: { copying: { kind: 'office-off' } } }])
     modelSharingOn.mockResolvedValue(true)
 
     requireProjectAccess.mockImplementation(async (_session, _projectId, permission) => {
@@ -255,7 +255,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await send(ANNA, key, [wall])
     await execute(sql`DELETE FROM documents WHERE project_id = ${projectId}`)
     await expect(send(ANNA, key, [wall, room])).rejects.toMatchObject({ details: { reason: 'sharing-paused' } })
-    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ sharing: 'paused' }])
+    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ standing: { copying: { kind: 'paused' } } }])
   })
 
   it('goes to the same document after it was renamed and moved, and keeps two models of one name apart', async () => {
@@ -322,7 +322,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await send(ANNA, key, [wall, room])
     const listed = () => withTenant(ANNA, () => copies.listOfficeModels(ANNA))
     const mine = async () => (await listed()).models.filter((model) => model.project.id === projectId)
-    expect(await mine()).toMatchObject([{ name: 'Haus.pln', project: { name: 'Lindengasse' }, sharing: 'on', copies: 2, newest: { by: ANNA.userId }, mayDelete: true }])
+    expect(await mine()).toMatchObject([{ name: 'Haus.pln', project: { name: 'Lindengasse' }, standing: { copying: { kind: 'on' }, newest: { by: ANNA.userId } }, copies: 2, mayDelete: true }])
     const [{ id, firstCopyAt }] = await mine()
     expect(Date.parse(firstCopyAt ?? '')).not.toBeNaN()
     for (const paused of [true, false]) await views.pauseSharing(ANNA, projectId, id, paused)
@@ -354,7 +354,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     await link(ANNA, other)
     await send(ANNA, other, [wall, window])
     await send(ANNA, key, [wall, room])
-    const [first] = (await views.listSharedModels(ANNA, projectId)).filter(({ newest, documentId }) => newest && documentId === lastFiled)
+    const [first] = (await views.listSharedModels(ANNA, projectId)).filter(({ standing, documentId }) => standing.newest && documentId === lastFiled)
     deleteDocument.mockImplementation(async (_session, id) => void (await execute(sql`DELETE FROM documents WHERE id = ${id}`)))
     await copies.deleteModelCopies(ANNA, projectId, first.id)
     expect(deleteDocument).toHaveBeenCalledWith(ANNA, first.documentId, undefined)
@@ -376,7 +376,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     requireProjectAccess.mockRejectedValueOnce(new ForbiddenError())
     await expect(copies.deleteModelCopies(BEN, projectId, id)).rejects.toMatchObject({ status: 403 })
     await expect(copies.deleteModelCopies(ANNA, projectId, randomUUID())).rejects.toMatchObject({ status: 404 })
-    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ sharing: 'on' }])
+    expect(await views.listSharedModels(ANNA, projectId)).toMatchObject([{ standing: { copying: { kind: 'on' } } }])
     expect(await count('cad_states')).toBe(1)
     expect(deleteDocument).not.toHaveBeenCalled()
   })

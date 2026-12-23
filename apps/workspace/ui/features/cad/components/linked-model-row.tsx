@@ -7,10 +7,11 @@ import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import { CLAUSE_JOIN } from '@/lib/format'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
-import { useCopyStand } from '../hooks/use-copy-stand'
+import { useCopyStanding } from '../hooks/use-copy-standing'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
 import { CopySwitch } from './copy-switch'
@@ -53,7 +54,7 @@ export function LinkedModelRow({
     <li
       className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
       data-testid="cad-linked-model"
-      data-sharing={shared?.sharing}
+      data-copying={shared?.standing.copying.kind}
     >
       <div className="min-w-48 flex-1">
         <p className="text-name [overflow-wrap:anywhere]">{name}</p>
@@ -79,8 +80,8 @@ export function LinkedModelRow({
         )}
       </div>
       {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
-      {shared && shared.sharing !== 'off' && <CopySwitch model={name} on={shared.sharing === 'on'} onChange={copy} />}
-      {shared && <CopyingSentence shared={shared} />}
+      {shared && shared.standing.copying.kind !== 'office-off' && <CopySwitch model={name} on={shared.standing.copying.kind === 'on'} onChange={copy} />}
+      {shared && <CopyingSentence standing={shared.standing} />}
       <ConfirmDialog
         open={wrong}
         onOpenChange={setWrong}
@@ -98,9 +99,12 @@ export function LinkedModelRow({
 
 function CopyState({ shared }: { shared: CadSharedModelView }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const standOf = useCopyStand()
-  const state = shared.newest ? standOf({ ...shared, ...shared.newest }).version : t('sharing.none')
-  const beside =
-    shared.sharing === 'off' ? t('sharing.off') : shared.sharing === 'on' && shared.current ? t('sharing.current') : null
-  return <p className="text-meta text-muted-foreground">{[state, beside].filter(Boolean).join(' · ')}</p>
+  const { version, stopped } = useCopyStanding()(shared.standing)
+  const { kind } = shared.standing.copying
+  const beside = kind === 'office-off' ? stopped : kind === 'on' && shared.current ? t('sharing.current') : null
+  return (
+    <p className="text-meta text-muted-foreground" data-testid="cad-copy-state">
+      {[version, beside].filter(Boolean).join(CLAUSE_JOIN)}
+    </p>
+  )
 }

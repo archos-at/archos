@@ -37,8 +37,10 @@ export function ModelCopying({
 
   return (
     <InspectorGroup className={cn('flex flex-col gap-1 px-3 py-2', className)} data-testid="model-copying">
-      {mayChange && shared.sharing !== 'off' && <CopySwitch model={shared.name} on={shared.sharing === 'on'} onChange={copy} />}
-      <CopyingSentence shared={shared} />
+      {mayChange && shared.standing.copying.kind !== 'office-off' && (
+        <CopySwitch model={shared.name} on={shared.standing.copying.kind === 'on'} onChange={copy} />
+      )}
+      <CopyingSentence standing={shared.standing} />
       {problem && (
         <p role="alert" className="text-destructive text-sm">
           {t(`problems.${problem}`)}
