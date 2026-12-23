@@ -1,12 +1,12 @@
 import { createRef, type RefObject } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { newPageAsked, newPageGivenUp } from '../lib/new-page-opening'
 import { PageTitle, type PageTitleHandle } from './page-title'
 
-function open(title: string, handle?: RefObject<PageTitleHandle | null>) {
-  const onRename = vi.fn()
+function open(title: string, handle?: RefObject<PageTitleHandle | null>, given: Record<string, string> = {}) {
+  const onRename = vi.fn(async (asked: string) => given[asked] ?? asked)
   const onType = vi.fn()
   const onDone = vi.fn(() => (document.activeElement as HTMLElement | null)?.blur())
   render(
@@ -84,6 +84,21 @@ describe('PageTitle', () => {
     write('Besprechung  Haustechnik ')
     expect(onType.mock.calls).toEqual([['Besprechung'], ['Besprechung Haustechnik']])
     expect(onRename).not.toHaveBeenCalled()
+  })
+
+  it('shows the name it was given, once somebody leaves the field, when the one they typed is taken', async () => {
+    const { field, write } = open('Unbenannte Seite', undefined, { Besprechung: 'Besprechung 2' })
+    write('Besprechung')
+    expect(field.value).toBe('Besprechung')
+    fireEvent.blur(field)
+    await waitFor(() => expect(field.value).toBe('Besprechung 2'))
+  })
+
+  it('writes a dash for the slash no name can hold, and keeps the caret where it was', () => {
+    const { field, onType } = open('Unbenannte Seite')
+    fireEvent.change(field, { target: { value: 'EG/OG Haus B', selectionStart: 3, selectionEnd: 3 } })
+    expect(field.value).toBe('EG-OG Haus B')
+    expect(onType).toHaveBeenLastCalledWith('EG-OG Haus B')
   })
 
   it('hands the words behind the caret to the text on Enter and names the page once', () => {

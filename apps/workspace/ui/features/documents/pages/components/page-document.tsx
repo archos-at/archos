@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { formatRelativeTime } from '@/lib/format'
+import { fitForPageTitle } from '@/lib/pages/page-limits'
 import type { PageView } from '@/lib/pages/page-wire'
 import { cn } from '@/lib/utils'
 import { PageSurroundingsContext, type PageSurroundings } from '../blocks/page-context'
@@ -145,7 +146,7 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
   }
 
   const nameIfUnnamed = (proposed: string): void => {
-    if (isUntitled(title) && titleField.current?.value === '') rename(proposed)
+    if (isUntitled(title) && titleField.current?.value === '') void rename(fitForPageTitle(proposed))
   }
 
   return (

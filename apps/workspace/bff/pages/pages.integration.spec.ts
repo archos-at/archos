@@ -189,6 +189,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await read(page.id, bert)).toMatchObject({ id: page.id, mayEdit: true })
     expect(await read(page.id, session(VIEWER))).toMatchObject({ id: page.id, mayEdit: false, editRefusal: { reason: 'no-right' } })
     expect((await create('Unbenannte Seite')).title).toBe('Unbenannte Seite 2')
+    expect((await create('Besprechung EG/OG')).title).toBe('Besprechung EG-OG')
   })
 
   it('takes a page another tool’s fetch answered over in one call, as an edit to keep or undo, and says what stayed behind', async () => {

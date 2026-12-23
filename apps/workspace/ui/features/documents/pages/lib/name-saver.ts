@@ -1,50 +1,63 @@
-import { SAVE_AFTER_MS } from './page-saver'
-
 export interface NameSaverParts {
-  readonly save: (name: string, options: { leaving: boolean }) => Promise<void>
-  readonly onSaved: (name: string) => void
+  readonly save: (name: string) => Promise<string>
+  readonly onNamed: (name: string) => void
   readonly onFailed: () => void
   readonly onState: (isSaved: boolean) => void
 }
 
+export const NAME_AFTER_MS = 2_500
+
 export class NameSaver {
   private wanted: string
+  private asked: string
   private timer: ReturnType<typeof setTimeout> | null = null
-  private running: Promise<void> | null = null
+  private sending: { name: string; done: Promise<void> } | null = null
 
   constructor(
-    private saved: string,
+    private given: string,
     private readonly parts: NameSaverParts
   ) {
-    this.wanted = saved
+    this.wanted = given
+    this.asked = given
+  }
+
+  get name(): string {
+    return this.isSaved ? this.given : this.wanted
   }
 
   type(name: string): void {
-    this.wanted = name.trim() === '' ? this.saved : name
-    this.parts.onState(this.wanted === this.saved && !this.running)
-    this.wait()
-    this.timer = setTimeout(() => void this.flush(), SAVE_AFTER_MS)
+    this.wanted = name.trim() === '' || name === this.given ? this.asked : name
+    this.parts.onState(this.isSaved && !this.sending)
+    this.rest()
+    this.timer = setTimeout(() => void this.flush(), NAME_AFTER_MS)
   }
 
   async flush({ leaving = false } = {}): Promise<void> {
-    this.wait()
-    if (this.running && !leaving) await this.running
-    if (this.wanted === this.saved) return
+    this.rest()
+    if (leaving && this.sending?.name === this.wanted) return
+    if (this.sending && !leaving) await this.sending.done
+    if (this.isSaved) return
     const name = this.wanted
-    const run = this.parts.save(name, { leaving }).then(
-      () => {
-        this.saved = name
-        this.parts.onSaved(name)
+    const done = this.parts.save(name).then(
+      (given) => {
+        this.asked = name
+        this.given = given
+        this.parts.onNamed(given)
       },
       () => this.parts.onFailed()
     )
-    this.running = run
-    await run
-    if (this.running === run) this.running = null
-    this.parts.onState(this.wanted === this.saved)
+    const sending = { name, done }
+    this.sending = sending
+    await done
+    if (this.sending === sending) this.sending = null
+    this.parts.onState(this.isSaved)
   }
 
-  private wait(): void {
+  private get isSaved(): boolean {
+    return this.wanted === this.asked
+  }
+
+  private rest(): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
   }

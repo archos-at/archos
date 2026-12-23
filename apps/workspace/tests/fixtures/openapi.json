@@ -6609,6 +6609,13 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "onConflict": {
+                    "description": "When another document in the folder has the name: `keep_both` takes the next free one („Besprechung 2“). Without it the rename is refused.",
+                    "type": "string",
+                    "enum": [
+                      "keep_both"
+                    ]
                   }
                 },
                 "required": [

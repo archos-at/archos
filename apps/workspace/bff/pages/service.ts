@@ -37,6 +37,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { inPool } from '@/lib/utils/in-pool'
 import { iconOfFetched, takeOverChange, takeOverPage } from './fetched-page'
+import { fitForPageTitle } from './page-limits'
 import { changedBehindMask, changedText, refusalWords, type ChangedText, type ChangeRefusal } from './page-change'
 import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
 import { documentsNamedIn, EMPTY_PAGE_TEXT, storedPageText } from './page-text'
@@ -202,7 +203,7 @@ export async function createPage(
     session,
     shelf,
     {
-      filename: `${input.title}${PAGE_EXTENSION}`,
+      filename: `${fitForPageTitle(input.title)}${PAGE_EXTENSION}`,
       text: EMPTY_PAGE_TEXT,
       folderId: input.folderId === undefined ? (parent?.folderId ?? null) : input.folderId,
       parentId: parent?.id ?? null,

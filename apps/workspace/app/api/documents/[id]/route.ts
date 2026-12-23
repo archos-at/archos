@@ -27,8 +27,8 @@ export const GET = apiRoute<Params>(
 
 export const PATCH = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const { displayName } = await parseJsonBody(request, renameDocumentSchema)
-    return renameDocument(session, params.id, displayName, request)
+    const { displayName, onConflict } = await parseJsonBody(request, renameDocumentSchema)
+    return renameDocument(session, params.id, displayName, request, onConflict)
   },
   { authz: { enforcedBy: 'renameDocument -> getAccessibleDocument (project:documents:write | org:office_shelf:manage)' } }
 )

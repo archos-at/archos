@@ -11,7 +11,7 @@ export interface PageName {
   readonly title: string
   readonly isSaved: boolean
   readonly type: (name: string) => void
-  readonly rename: (name: string) => void
+  readonly rename: (name: string) => Promise<string>
 }
 
 export function usePageName({ id, title: loaded }: Pick<PageView, 'id' | 'title'>, onFailed: () => void): PageName {
@@ -24,8 +24,8 @@ export function usePageName({ id, title: loaded }: Pick<PageView, 'id' | 'title'
   const [saver] = useState(
     () =>
       new NameSaver(loaded, {
-        save: (name, options) => pageClient.rename(id, `${name}.md`, options),
-        onSaved: (name) => {
+        save: (name) => pageClient.rename(id, name),
+        onNamed: (name) => {
           setTitle(name)
           notifyDocumentsChanged()
         },
@@ -34,20 +34,22 @@ export function usePageName({ id, title: loaded }: Pick<PageView, 'id' | 'title'
       })
   )
   useEffect(() => {
+    const flush = (): Promise<void> => saver.flush()
     const leave = (): void => void saver.flush({ leaving: true })
-    const closed = pageOpened(id, { flush: () => saver.flush() })
+    const closed = pageOpened(id, { flush })
     window.addEventListener('pagehide', leave)
     return () => {
       window.removeEventListener('pagehide', leave)
       closed()
-      leave()
+      void flush()
     }
   }, [id, saver])
   const [write] = useState(() => ({
     type: (name: string) => saver.type(name),
-    rename: (name: string) => {
+    rename: async (name: string) => {
       saver.type(name)
-      void saver.flush()
+      await saver.flush()
+      return saver.name
     },
   }))
   return { title, isSaved, ...write }

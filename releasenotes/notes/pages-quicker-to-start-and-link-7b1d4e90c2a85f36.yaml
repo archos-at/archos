@@ -22,6 +22,16 @@ fixes:
     The title of a page saves itself while you type, like its text. Before, it
     was lost when you left the page straight from the title.
   - >
+    A page may be called what another page in the folder is called already: it
+    becomes „Besprechung 2“. Before, the title was refused and the page stayed
+    unnamed.
+  - >
+    A slash in a page's title, as in „EG/OG“, becomes a dash instead of an
+    error.
+  - >
+    What you typed right before you close the tab arrives. In Chrome and Edge
+    the last words of a page could be lost that way.
+  - >
     Undo in a page also gives back a title you changed.
   - >
     Lines and tables pasted into a page keep their shape.

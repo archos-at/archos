@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef
 import { flushSync } from 'react-dom'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
-import { MAX_PAGE_TITLE } from '@/lib/pages/page-wire'
+import { MAX_PAGE_TITLE, fitForPageTitle } from '@/lib/pages/page-limits'
 import { cn } from '@/lib/utils'
 import { takeTypedAhead } from '../lib/new-page-opening'
 import { isUntitled } from '../lib/page-place'
@@ -14,6 +14,16 @@ import type { CaretBeside } from '../lib/page-top'
 function growToText(element: HTMLTextAreaElement): void {
   element.style.height = 'auto'
   element.style.height = `${element.scrollHeight}px`
+}
+
+function typedInto(element: HTMLTextAreaElement): string {
+  const caret = element.selectionStart
+  const fit = fitForPageTitle(element.value)
+  if (fit !== element.value) {
+    element.value = fit
+    element.setSelectionRange(caret, caret)
+  }
+  return fit
 }
 
 const typed = (title: string): string => (isUntitled(title) ? '' : title)
@@ -39,7 +49,7 @@ export function PageTitle({
   editable: boolean
   autoFocus: boolean
   onType: (title: string) => void
-  onRename: (title: string) => void
+  onRename: (title: string) => Promise<string>
   onDone: (carried: string, caret?: CaretBeside) => void
 }): JSX.Element {
   const t = useTranslations(pagesCopy)
@@ -58,7 +68,7 @@ export function PageTitle({
     const ahead = takeTypedAhead()
     if (ahead.title) {
       writing.current = true
-      show(ahead.title.slice(0, MAX_PAGE_TITLE))
+      show(fitForPageTitle(ahead.title).slice(0, MAX_PAGE_TITLE))
       onType(nameTyped())
     }
     if (ahead.text !== null) onDone(ahead.text, 'after')
@@ -86,7 +96,7 @@ export function PageTitle({
     writing.current = false
     const next = nameTyped()
     if (next === '') show(typed(title))
-    else onRename(next)
+    else void onRename(next).then((given) => (writing.current ? undefined : show(typed(given))))
   }
   useImperativeHandle(handle, () => {
     const write = (next: string, caret: number): void => {
@@ -102,7 +112,7 @@ export function PageTitle({
         if (!latest.current.endsWith(rest)) return
         const kept = latest.current.slice(0, -rest.length)
         show(kept)
-        if (kept.trim() !== '') onRename(kept.trim())
+        if (kept.trim() !== '') void onRename(kept.trim())
       },
     }
   })
@@ -121,7 +131,7 @@ export function PageTitle({
         data-testid="page-title"
         onChange={(event) => {
           writing.current = true
-          show(event.target.value.replace(/\n/g, ' '))
+          show(typedInto(event.target))
           onType(nameTyped())
         }}
         onBlur={finish}

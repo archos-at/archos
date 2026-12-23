@@ -7,12 +7,15 @@ import { usePageName } from './use-page-name'
 
 const PAGE = '11111111-1111-4111-8111-111111111111'
 
-function named(answer: () => Response = () => HttpResponse.json({})) {
+type Asked = { displayName: string; onConflict?: string }
+
+function named(answer: (asked: Asked) => Response = ({ displayName }) => HttpResponse.json({ id: PAGE, filename: 'Unbenannte Seite.md', displayName })) {
   const sent: string[] = []
   server.use(
     http.patch(`/api/documents/${PAGE}`, async ({ request }) => {
-      sent.push(((await request.json()) as { displayName: string }).displayName)
-      return answer()
+      const asked = (await request.json()) as Asked
+      sent.push(asked.displayName)
+      return answer(asked)
     })
   )
   const onFailed = vi.fn()
@@ -43,10 +46,18 @@ describe('usePageName', () => {
     expect(sent).toEqual(['Besprechung.md'])
   })
 
+  it('asks for the next free name when the one typed is taken, and is called that', async () => {
+    const { result } = named(({ displayName, onConflict }) =>
+      onConflict === 'keep_both' ? HttpResponse.json({ id: PAGE, filename: 'Unbenannte Seite.md', displayName: displayName.replace('.md', ' 2.md') }) : HttpResponse.json({ error: 'taken' }, { status: 409 })
+    )
+    await act(async () => expect(await result.current.rename('Besprechung')).toBe('Besprechung 2'))
+    expect(result.current).toMatchObject({ title: 'Besprechung 2', isSaved: true })
+  })
+
   it('says when the name could not be saved, and does not claim that it was', async () => {
     const { result, onFailed } = named(() => HttpResponse.json({ error: 'no' }, { status: 500 }))
-    act(() => result.current.rename('Besprechung'))
-    await waitFor(() => expect(onFailed).toHaveBeenCalledOnce())
+    await act(async () => void (await result.current.rename('Besprechung')))
+    expect(onFailed).toHaveBeenCalledOnce()
     expect(result.current).toMatchObject({ title: 'Unbenannte Seite', isSaved: false })
   })
 })
