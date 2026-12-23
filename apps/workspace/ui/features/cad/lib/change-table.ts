@@ -190,8 +190,10 @@ export function onlyAfter(rows: readonly CadChangeRow[]): string | null {
   return texts.size === 1 && typeof only === 'string' && only ? only : null
 }
 
+const WRITES: ReadonlySet<CadChangeRow['action']> = new Set(['modify', 'set'])
+
 export const writtenFields = (rows: readonly CadChangeRow[]): string[] => [
-  ...new Set(rows.flatMap((row) => (row.field && row.action !== 'create' && row.action !== 'delete' ? [row.field] : []))),
+  ...new Set(rows.flatMap((row) => (row.field && row.type && WRITES.has(row.action) ? [row.field] : []))),
 ]
 
 export function withoutFlagsBeside(rows: readonly CadChangeRow[]): CadChangeRow[] {

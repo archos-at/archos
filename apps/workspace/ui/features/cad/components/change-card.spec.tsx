@@ -55,6 +55,17 @@ describe('the card of a change', () => {
     expect(summarize(UNREHEARSED_ROWS).elements).toBe(4)
   })
 
+  it('tells a step once, all four of them, and never as a field it writes', () => {
+    const notes = ['Legt den Ordner an.', 'Speichert den Ausschnitt.', 'Nennt ihn Brandschutz.', 'Zeigt die Ebenen des Brandschutzes.']
+    const unrehearsed = notes.map((note, step) => ({ step, command: 'navigator', note, reason: '' }))
+    const [row] = UNREHEARSED_ROWS.slice(-1)
+    const changes = notes.map((field) => ({ ...row, action: 'modify' as const, field }))
+    draw(<ChangeBody change={change('previewed', { id: 'view', changes, rehearsed: false, unrehearsed })} />)
+    expect(screen.queryByTestId('cad-written-fields')).toBeNull()
+    const steps = within(screen.getByTestId('cad-unrehearsed')).getAllByRole('listitem')
+    expect(steps.map(({ textContent }) => textContent)).toEqual(notes)
+  })
+
   it('names what taking it back leaves behind, before the person decides and after it was taken back', () => {
     const [folder] = UNREHEARSED_STEPS.slice(-1).map(({ note }) => note)
     const told = (status: 'previewed' | 'applied', over: Partial<ChangeOnCard>) => {
