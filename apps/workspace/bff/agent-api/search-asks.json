@@ -49,6 +49,14 @@
         "Zuweisung entfernen"
       ]
     },
+    "assignment-change#remind": {
+      "en": [
+        "remind someone who still owes me an answer"
+      ],
+      "de": [
+        "jemanden an eine offene Zuweisung erinnern"
+      ]
+    },
     "base-knowledge-change#bulk": {
       "en": [
         "check or move many base knowledge entries at once"
@@ -707,6 +715,14 @@
       ],
       "de": [
         "was war in diesem Upload"
+      ]
+    },
+    "document-list#arriving": {
+      "en": [
+        "uploads still being read"
+      ],
+      "de": [
+        "welche Uploads werden noch gelesen"
       ]
     },
     "document-list#uploads": {
@@ -1615,6 +1631,14 @@
       ],
       "de": [
         "Anzahl im Posteingang"
+      ]
+    },
+    "inbox-get#waiting-on": {
+      "en": [
+        "what am I waiting for from others"
+      ],
+      "de": [
+        "worauf warte ich im Posteingang"
       ]
     },
     "issue-change#delete": {

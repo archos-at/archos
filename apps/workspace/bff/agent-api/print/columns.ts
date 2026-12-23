@@ -61,6 +61,21 @@ const CONVERSATION_COLUMNS = [
   dayColumn('last changed', 'updatedAt'),
 ]
 
+const namesOf = (people: unknown): string =>
+  (Array.isArray(people) ? people : []).map((person) => at(person, 'name')).filter((name) => !isEmpty(name)).join(', ')
+
+const WAITING_ON_COLUMNS = [
+  column('id'),
+  column('asked', ['excerpt', 'subject', 'type']),
+  column('of', 'people', (row) => namesOf(row.people)),
+  column('project', 'projectName'),
+  dayColumn('since', 'since'),
+  column('due', 'dueOn'),
+  column('can remind', 'canRemind'),
+]
+
+const ARRIVING_COLUMNS = [column('id'), column('project', 'projectName'), column('expected'), column('read'), column('failed'), column('held'), column('sending')]
+
 const INBOX_COLUMNS = [
   column('id'),
   column('what', 'type'),
@@ -496,6 +511,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
     factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),
   ),
+  'inbox-waiting-on-get': list('waiting', 'open requests to others', WAITING_ON_COLUMNS),
+  'upload-arriving-get': list('arriving', 'uploads still being read', ARRIVING_COLUMNS),
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: nearestSpelling(body) })),
   'workspace-search': search,
   'passage-check': checkedQuotes,

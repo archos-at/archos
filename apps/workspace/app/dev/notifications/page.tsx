@@ -109,7 +109,7 @@ export default function NotificationsDevPage(): JSX.Element {
     thisDeviceOn: true,
     thisDeviceId: 'd-iphone',
     devices: FIXTURE_DEVICES,
-    preferences: { showContent: true, categories: { ...DEFAULT_PUSH_PREFERENCES.categories, activity: false } },
+    preferences: { ...DEFAULT_PUSH_PREFERENCES, inbox: { ...DEFAULT_PUSH_PREFERENCES.inbox, activity: false } },
   })
 
   return (

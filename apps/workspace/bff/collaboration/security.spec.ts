@@ -287,6 +287,9 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: 'msg_1',
     actorUserId: 'user_other',
     groupKey: 'mention.requested:conversation:conv_1:msg_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: true,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Ist das Atrium OIB 2.3?' },
@@ -296,6 +299,7 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }

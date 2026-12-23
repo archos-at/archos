@@ -21,7 +21,7 @@ vi.mock('@/lib/db/tenant-context', () => ({
 vi.mock('./repository', () => ({
   INBOX_LIST_LIMIT: 50,
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0, later: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -133,10 +133,10 @@ describe('listInbox — one page at a time', () => {
   })
 
   it('carries the numbers beside the filters, and whether each row is archived', async () => {
-    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 2, news: 0, unread: 5 })
+    vi.mocked(repository.countInboxFilters).mockResolvedValue({ requests: 2, news: 0, unread: 5, later: 0 })
     vi.mocked(repository.listInboxItems).mockResolvedValue([row({ id: 'a', archivedAt: at, inertAt: at })])
     const page = await listInbox(session, { filter: 'archived' })
-    expect(page.counts).toEqual({ requests: 2, news: 0, unread: 5 })
+    expect(page.counts).toEqual({ requests: 2, news: 0, unread: 5, later: 0 })
     expect(page.items[0]).toMatchObject({ state: 'inert', archived: true })
   })
 })

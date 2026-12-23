@@ -15,7 +15,8 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
   replaceVersionContent,
@@ -228,6 +229,16 @@ export async function recordRunOutcome(
 
   const type: InboxItemType = outcome.status === 'success' ? 'task_run.completed' : 'task_run.failed'
   const anchor = run.backendJobId ?? run.id
+  if (outcome.status === 'success' && run.definitionId) {
+    await bestEffortInbox(`settling failures of task ${run.definitionId}`, run.organizationId, () =>
+      resolveInboxItemsOfMatter({
+        organizationId: run.organizationId,
+        recipientUserId: run.requesterUserId,
+        types: ['task_run.failed'],
+        matterKey: `task:${run.definitionId}`,
+      }),
+    )
+  }
   const emitted = await emitInboxItems([
     {
       organizationId: run.organizationId,
