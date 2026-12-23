@@ -15,7 +15,7 @@ from cad_connector.wire import CallFailed, ZonesInput
 
 log = logging.getLogger(__name__)
 UPDATE = "elements_update_zones"
-UPDATE_SECONDS = 25.0
+UPDATE_SECONDS = 10.0
 LOOK_SECONDS = 0.3
 LEAST_SECONDS = 10.0
 GUID = re.compile(r"[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}")

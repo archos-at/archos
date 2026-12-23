@@ -191,7 +191,7 @@ async function settleZones(tx: DbTransaction, owner: CadOwner, changeId: string,
   const change = and(eq(cadChanges.id, changeId), eq(cadChanges.organizationId, owner.organizationId), eq(cadChanges.userId, owner.userId))
   const [row] = await tx.select({ outcome: cadChanges.outcome }).from(cadChanges).where(change).for('update')
   if (!row?.outcome?.zonesFollow) return
-  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...zones, zonesFollow: false }, ...(trail ? { trail } : {}), ...(trail?.steps.length && zones.outdatedZones?.length === 0 ? {} : { takeBack: 'not' }) }).where(change)
+  await tx.update(cadChanges).set({ outcome: { ...row.outcome, ...zones, zonesFollow: false }, ...(trail ? { trail } : {}), ...(trail?.steps.length && done?.outdatedZones.length === 0 ? {} : { takeBack: 'not' }) }).where(change)
 }
 
 const zonesOf = (result: CadResult): CadZonesDone | null =>
