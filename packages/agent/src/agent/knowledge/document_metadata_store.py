@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -282,6 +283,9 @@ class DocumentMetadataStore:
         self, collection: str, filenames: list[str], *, document_ids: list[str] | None = None
     ) -> dict[str, str]:
         return fields_impl.get_folder_paths_batch(self, collection, filenames, document_ids=document_ids)
+
+    def set_added_at(self, collection: str, filename: str, added: datetime, *, document_id: str | None = None) -> bool:
+        return fields_impl.set_added_at(self, collection, filename, added, document_id=document_id)
 
     def set_provenance(
         self, collection: str, filename: str, provenance: dict[str, str] | None, *, document_id: str | None = None

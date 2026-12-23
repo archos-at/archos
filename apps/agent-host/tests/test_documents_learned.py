@@ -380,6 +380,20 @@ async def test_a_searchable_document_without_a_passage_keeps_no_row(rows):
     assert stored() == {}
 
 
+async def test_a_document_read_again_keeps_the_day_it_was_added(rows):
+    document = by_state(fixture())["searchable"][0]
+    document["reading"]["facts"]["added"] = "2026-10-19T10:49:00Z"
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+    failed = {**by_state(fixture())["failed"][0], "id": document["id"], "revision": document["revision"] + 1}
+
+    await push({"documents": [document]})
+    await push({"documents": [failed]})
+    assert stored() == {}
+    await push({"documents": [{**document, "revision": document["revision"] + 2}]})
+
+    assert stored()[document["id"]].added_at == "2026-10-19"
+
+
 async def test_only_an_internal_caller_may_push(rows):
     anonymous = await push(fixture(), headers=None)
     wrong = await push(fixture(), headers={"x-internal-token": "guess"})

@@ -63,6 +63,7 @@ class GroundingHit(BaseModel):
     status_note: str | None
     body: str
     body_truncated: bool = False
+    read_on: str | None = None
     project: SourceProject | None = None
     regions: tuple[SourceRegion, ...] = ()
     page_end: int | None = None

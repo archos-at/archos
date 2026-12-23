@@ -103,7 +103,11 @@ function filedMail(metadata: Record<string, unknown>): boolean {
 async function factsOf(organizationId: string, planned: Planned, projects: Map<string, Promise<FilesProject | null>>): Promise<FilesFacts> {
   const { document } = planned.row
   const person = personFactsOf(document)
-  const facts: FilesFacts = { filed_mail: filedMail(metadataOf(document)), superseded: person.supersededBy !== null }
+  const facts: FilesFacts = {
+    added: document.createdAt.toISOString(),
+    filed_mail: filedMail(metadataOf(document)),
+    superseded: person.supersededBy !== null,
+  }
   if (person.tags) facts.tags = person.tags
   if (person.topics) facts.topics = person.topics
   const typeTag = storedFilingChoice(document)?.documentType
