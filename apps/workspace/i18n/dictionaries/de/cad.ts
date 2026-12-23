@@ -71,6 +71,7 @@ export const cad: typeof en.cad = {
     Stair: 'Treppe',
     Railing: 'Geländer',
     Opening: 'Öffnung',
+    Layer: 'Ebene',
   },
   counts: {
     Label: '{count, plural, one {# Etikett} other {{shown} Etiketten}}',
@@ -93,6 +94,7 @@ export const cad: typeof en.cad = {
     Stair: '{count, plural, one {# Treppe} other {{shown} Treppen}}',
     Railing: '{count, plural, one {# Geländer} other {{shown} Geländer}}',
     Opening: '{count, plural, one {# Öffnung} other {{shown} Öffnungen}}',
+    Layer: '{count, plural, one {# Ebene} other {{shown} Ebenen}}',
   },
   parts: {
     Label: '{part} von {count, plural, one {# Etikett} other {{shown} Etiketten}}',
@@ -115,6 +117,7 @@ export const cad: typeof en.cad = {
     Stair: '{part} von {count, plural, one {# Treppe} other {{shown} Treppen}}',
     Railing: '{part} von {count, plural, one {# Geländer} other {{shown} Geländern}}',
     Opening: '{part} von {count, plural, one {# Öffnung} other {{shown} Öffnungen}}',
+    Layer: '{part} von {count, plural, one {# Ebene} other {{shown} Ebenen}}',
     elements: '{part} von {count, plural, one {# Element} other {{shown} Elementen}}',
   },
   change: {
@@ -133,6 +136,7 @@ export const cad: typeof en.cad = {
       question:
         'Archicad fragt vermutlich etwas. Bitte dort bestätigen, dann geht es hier weiter.',
       drawing: 'Sie zeichnen gerade in Archicad. Sobald Sie fertig sind, geht es weiter.',
+      away: 'Archicad meldet sich nicht mehr. Bitte öffnen Sie das Projekt dort wieder, dann geht es hier weiter.',
     },
     notRehearsed: 'Archicad konnte diese Änderung nicht vorab proben.',
     notRehearsedSteps: 'Archicad kann das nicht vorab proben. Es passiert Folgendes:',
@@ -176,7 +180,7 @@ export const cad: typeof en.cad = {
     maybeTouched:
       'Teile der Änderung können im Modell sein. Sehen Sie in Archicad in der Rückgängig-Liste nach.',
     unknownBody:
-      'Von Archicad kam keine Bestätigung. Öffnen Sie dort Bearbeiten: Steht „{title}“ als Schritt zum Rückgängigmachen, ist die Änderung im Modell.',
+      'Von Archicad kam keine Bestätigung. Teile der Änderung können im Modell sein. Lassen Sie nachsehen, bevor Sie weiterarbeiten.',
     proposeAgain: 'Neu ausrechnen',
     proposeAgainAsk:
       'Bitte schlage die Änderung „{title}“ noch einmal vor, nach dem jetzigen Stand des Modells.',
@@ -245,6 +249,7 @@ export const cad: typeof en.cad = {
     leaveOut: 'Diese auslassen',
     deleted: 'wird gelöscht',
     added: 'Neu',
+    annotated: 'wird beschriftet',
     left: 'bisher',
     wall: {
       before: 'Aufbau bisher: {name}, {thickness}',

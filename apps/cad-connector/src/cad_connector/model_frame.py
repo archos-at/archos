@@ -2,8 +2,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from itertools import batched
 
 from cad_connector.archicad_port import ArchicadPort, WrongMoment, canonical
+from cad_connector.asked_elements import as_elements
 from cad_connector.element_pieces import FORMAT
-from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
 from cad_connector.model_copy import ModelCopy
 from cad_connector.wire import CallFailed

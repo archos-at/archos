@@ -62,5 +62,11 @@ export const cadFields = {
   light: 'Light',
   structuralFunction: 'Structural function',
   roomDeduction: 'Area reduction',
+  crossSection: 'Cross-section',
+  chain: 'Dimension chain',
+  dimensionText: 'Dimension text',
+  frames: 'Frames',
+  layoutName: 'Layout name',
+  course: 'Course',
   other: 'another setting',
 }

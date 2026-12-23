@@ -3,8 +3,9 @@ from collections import Counter
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 
+from cad_connector.asked_elements import as_elements
 from cad_connector.camera import are_in_one_spot, cuts_away, frame_on_plan
-from cad_connector.element_reads import as_elements, guids_by_ifc_id, read_rows
+from cad_connector.element_reads import guids_by_ifc_id, read_rows
 from cad_connector.instances import Instance
 from cad_connector.story_plans import read_plan, unless_it_fails
 from cad_connector.visible_story import FLOOR_PLAN_WINDOW, MODEL_WINDOW, StoryView, View, most_common_story

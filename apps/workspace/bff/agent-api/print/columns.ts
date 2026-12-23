@@ -63,6 +63,14 @@ const CONVERSATION_COLUMNS = [
   dayColumn('last changed', 'updatedAt'),
 ]
 
+const DESIGN_SAMPLE_COLUMNS = [
+  column('name'),
+  column('format'),
+  column('stagedFileId'),
+  column('link', 'url'),
+  column('valid until', 'expiresAt'),
+]
+
 const namesOf = (people: unknown): string =>
   (Array.isArray(people) ? people : []).map((person) => at(person, 'name')).filter((name) => !isEmpty(name)).join(', ')
 
@@ -558,6 +566,8 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: nearestSpelling(body) })),
   'workspace-search': search,
   'passage-check': checkedQuotes,
+  'design-system-draft-preview': (body) =>
+    isRecord(body.sample) ? { noun: 'sample file', rows: [body.sample], columns: DESIGN_SAMPLE_COLUMNS } : null,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),

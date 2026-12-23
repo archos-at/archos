@@ -1,97 +1,148 @@
 'use client'
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
+import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import {
+  designSystemFileUrl,
   getDesignSystem,
-  type DesignJson,
   type DesignSystemDetail,
 } from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
-import { SectionLabel } from '@/components/ui/section-label'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
-  DesignSystemSamplePage,
+  FontsShownElsewhere,
+  LookStage,
   changesBetween,
+  familiesNotDrawn,
+  followedByNewerDraft,
+  newestFileTitle,
   proposedDesignOf,
+  useLogo,
   type DesignChange,
 } from '@/features/design-systems'
-import { useTranslations } from '@/i18n'
+import { useOfficeLook } from '@/features/design-systems/office-look'
+import { useChatStore } from '@/features/chat/store'
+import { useLocale, useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
-import { followAccent } from '@/shared/document-design/compiler/accent-ground.mjs'
+import { changedDesign } from '@/shared/design-systems/changed-design'
 import { useServerProposal } from '../hooks/use-server-proposal'
+import { DECISION_BUTTON } from './card-chrome'
 import { ProposalReceipt } from './ProposalReceipt'
 import { FailureReasons } from './FailureReasons'
 
 type Before =
   { status: 'reading' } | { status: 'read'; system: DesignSystemDetail } | { status: 'unreadable' }
 
-function Swatch({ color }: { color: string }): JSX.Element {
+function Swatches({ colors }: { colors: readonly string[] }): JSX.Element {
   return (
-    <span
-      className="shadow-press inline-block size-4 shrink-0 rounded-full"
-      style={{ backgroundColor: color }}
-      aria-hidden
-    />
+    <span className="flex gap-0.5" aria-hidden>
+      {colors.map((color, index) => (
+        <span
+          key={index}
+          className="shadow-press inline-block size-4 shrink-0 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+      ))}
+    </span>
   )
 }
 
-function ChangeRow({ change }: { change: DesignChange }): JSX.Element {
+function Change({ change }: { change: DesignChange }): JSX.Element {
   const t = useTranslations(designSystemsCopy)
-  if (change.kind === 'color') {
-    return (
-      <li className="flex items-center gap-2 text-sm">
-        <span className="min-w-0 flex-1">{t(`colors.slots.${change.slot}`)}</span>
-        <Swatch color={change.before} />
-        <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />
-        <Swatch color={change.after} />
-        <span className="sr-only">
-          {t('proposal.colorChange', { before: change.before, after: change.after })}
-        </span>
-      </li>
-    )
-  }
-  if (change.kind === 'series') {
-    return (
-      <li className="flex items-center gap-2 text-sm">
-        <span className="min-w-0 flex-1">{t('colors.slots.series')}</span>
-        <span className="flex gap-0.5">
-          {change.before.map((color, index) => (
-            <Swatch key={index} color={color} />
-          ))}
-        </span>
-        <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />
-        <span className="flex gap-0.5">
-          {change.after.map((color, index) => (
-            <Swatch key={index} color={color} />
-          ))}
-        </span>
-        <span className="sr-only">
-          {t('proposal.colorChange', {
-            before: change.before.join(', '),
-            after: change.after.join(', '),
-          })}
-        </span>
-      </li>
-    )
-  }
-  if (change.kind === 'face') {
-    return (
-      <li className="text-sm">
-        {t('proposal.face', {
-          slot: t(`type.slots.${change.slot}`),
-          before: change.before,
-          after: change.after,
-        })}
-      </li>
-    )
-  }
-  if (change.kind === 'name')
-    return <li className="text-sm">{t('proposal.name', { name: change.after })}</li>
-  return <li className="text-sm">{t('proposal.other')}</li>
+  if (change.kind === 'typeface')
+    return <li>{t('proposal.typeface', { before: change.before, after: change.after })}</li>
+  if (change.kind === 'language')
+    return <li>{t('proposal.language', { what: t(`language.${change.axis}.title`), choice: t(`language.${change.axis}.${change.after}`) })}</li>
+  const [before, after] =
+    change.kind === 'color' ? [[change.before], [change.after]] : [change.before, change.after]
+  const slot = change.kind === 'color' ? change.slot : 'series'
+  return (
+    <li className="flex items-center gap-1.5">
+      {slot === 'accent' ? t('proposal.highlight') : t(`colors.slots.${slot}`)}
+      <Swatches colors={before} />
+      <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />
+      <Swatches colors={after} />
+      <span className="sr-only">
+        {t('proposal.colorChange', { before: before.join(', '), after: after.join(', ') })}
+      </span>
+    </li>
+  )
 }
 
-/** A proposed design-system-create or design-system-update, shown as the look it makes and what changes. */
+const TAKEN_KINDS = [
+  ['assets/', 'logo'],
+  ['fonts/', 'fonts'],
+  ['templates/', 'templates'],
+] as const
+
+/** The rules as sentences: the same words without the marks they are written in. */
+const sentencesOf = (markdown: string): string[] =>
+  markdown
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !/^#\s/.test(line))
+    .map((line) => line.replace(/^\s*(?:[-*]|#+)\s+/, '').replace(/`|\*\*/g, ''))
+
+function Instructions({ text }: { text: string }): JSX.Element {
+  const t = useTranslations(designSystemsCopy)
+  const [all, setAll] = useState(false)
+  const lines = sentencesOf(text)
+  return (
+    <div className="flex flex-col items-start gap-1 text-sm" data-testid="design-system-proposal-instructions">
+      <p className="font-medium">{t('proposal.readme')}</p>
+      <ul className="text-muted-foreground flex max-w-prose flex-col gap-1">
+        {(all ? lines : lines.slice(0, 3)).map((line, index) => (
+          <li key={index}>{line}</li>
+        ))}
+      </ul>
+      {lines.length > 3 ? (
+        <Button
+          data-attr="appearance-proposal-details"
+          variant="link"
+          size="sm"
+          className="h-auto p-0"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? t('proposal.readmeLess') : t('proposal.readmeAll')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function WhatNext(): JSX.Element {
+  const t = useTranslations(designSystemsCopy)
+  const projectId = useChatStore((state) => state.projectId)
+  const inChat = useChatStore((state) => state.currentConversation !== null)
+  const file = useChatStore((state) => newestFileTitle(state.currentConversation?.messages ?? []))
+  const [asked, setAsked] = useState(false)
+  const ask = (text: string): void => {
+    setAsked(true)
+    useChatStore.getState().askThroughComposer(text)
+  }
+  const appearance = projectId
+    ? `/app/projects/${encodeURIComponent(projectId)}/settings/design`
+    : '/app/organization/design'
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      {inChat && !asked ? (
+        <Button
+          size="sm"
+          className={DECISION_BUTTON}
+          data-attr="appearance-applied-try"
+          onClick={() => ask(file ? t('proposal.againAsk', { file }) : t('proposal.sampleAsk'))}
+        >
+          <span className="truncate">{file ? t('proposal.again', { file }) : t('proposal.sample')}</span>
+        </Button>
+      ) : null}
+      <Button asChild size="sm" variant="secondary" className={DECISION_BUTTON} data-attr="appearance-applied-open">
+        <Link href={appearance}>{t('proposal.open')}</Link>
+      </Button>
+    </div>
+  )
+}
+
+/** A drafted look, shown as the pages it makes, with everything it changes named under them. */
 export function DesignSystemProposalReceipt({
   proposalId,
   title,
@@ -104,7 +155,11 @@ export function DesignSystemProposalReceipt({
   input: Record<string, unknown>
 }): JSX.Element {
   const t = useTranslations(designSystemsCopy)
-  const server = useServerProposal(proposalId, 'operation')
+  const { locale } = useLocale()
+  const { lookSaved } = useOfficeLook()
+  const server = useServerProposal(proposalId, 'operation', (settled) => {
+    if (settled.status === 'applied') lookSaved()
+  })
   const { proposal } = server
   const shownOperation = proposal?.payload.operation ?? operation
   const shownInput = proposal?.payload.input ?? input
@@ -114,7 +169,13 @@ export function DesignSystemProposalReceipt({
   )
   const beforeId = proposed?.updatedId ?? proposed?.from ?? null
   const [before, setBefore] = useState<Before>({ status: 'reading' })
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const setComposerPrefill = useChatStore((state) => state.setComposerPrefill)
+  const inChat = useChatStore((state) => state.currentConversation !== null)
+  const earlier = useChatStore((state) =>
+    followedByNewerDraft(state.currentConversation?.messages ?? [], proposalId)
+  )
+  const [earlierOpen, setEarlierOpen] = useState(false)
+  const settled = proposal !== null && proposal.status !== 'proposed'
 
   useEffect(() => {
     if (!beforeId) return
@@ -130,97 +191,117 @@ export function DesignSystemProposalReceipt({
   const after = useMemo(() => {
     const read = before.status === 'read' ? before.system.design : null
     if (!proposed?.design) return read
-    return read ? (followAccent(read, proposed.design) as DesignJson) : proposed.design
+    return read ? changedDesign(read, proposed.design) : proposed.design
   }, [before, proposed])
+  const held = before.status === 'read' ? before.system : null
+  const logoPath = after?.assets.logo ?? null
+  const logoFrom = proposed?.taken.find(({ path }) => path === logoPath)?.documentId
+  const logo = useLogo(held && logoPath ? designSystemFileUrl(held.id, logoPath, logoFrom) : null, held?.revision)
+  const name = after?.name ?? title
   const changes =
-    before.status === 'read' && after ? changesBetween(before.system.design, after) : []
-  const readmeChanges =
-    proposed?.readme !== null &&
-    proposed?.readme !== undefined &&
+    before.status === 'read' && after ? changesBetween(before.system.design, after) : null
+  const instructions =
+    proposed?.readme &&
+    before.status !== 'reading' &&
     (before.status !== 'read' || proposed.readme !== (before.system.readme ?? ''))
-  const needsDetails =
-    readmeChanges ||
-    changes.some((change) => change.kind === 'other') ||
-    before.status === 'unreadable'
+      ? proposed.readme
+      : null
+  const taken = TAKEN_KINDS.filter(([folder]) =>
+    (proposed?.taken ?? []).some(({ path }) => path.startsWith(folder))
+  )
+  const listed = (words: string[]): string => new Intl.ListFormat(locale).format(words)
+
+  if (earlier && !earlierOpen && !settled) {
+    return (
+      <div
+        className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+        data-testid="design-system-earlier-draft"
+      >
+        <span>{t('proposal.earlier')}</span>
+        <Button
+          data-attr="appearance-proposal-earlier"
+          variant="link"
+          size="sm"
+          className="h-auto p-0"
+          onClick={() => setEarlierOpen(true)}
+        >
+          {t('proposal.showEarlier')}
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <ProposalReceipt
       server={server}
-      eyebrow={<SectionLabel>{t('proposal.eyebrow')}</SectionLabel>}
-      title={proposal?.payload.summary ?? title}
+      bare
+      prompt={null}
       open={
-        <div className="flex flex-col gap-4 sm:flex-row" data-testid="design-system-proposal">
-          <div className="w-full max-w-56 shrink-0">
-            {after ? (
-              <DesignSystemSamplePage design={after} />
-            ) : (
-              <Skeleton className="aspect-[210/297] w-full" />
-            )}
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <SectionLabel as="h4">
-              {shownOperation === 'design-system-create'
-                ? t('proposal.created')
-                : t('proposal.changes')}
-            </SectionLabel>
-            {before.status === 'reading' ? (
-              <Skeleton className="h-16 w-full" />
-            ) : changes.length > 0 ? (
-              <ul className="flex flex-col gap-1.5">
-                {changes.map((change, index) => (
-                  <ChangeRow key={index} change={change} />
+        <div className="flex flex-col gap-4" data-testid="design-system-proposal">
+          <LookStage design={after} logo={logo} className="sm:p-5" />
+          <h3 className="text-base font-medium text-balance">{t('proposal.title', { name })}</h3>
+          <div className="flex flex-col gap-2 text-sm">
+            {changes && changes.shown.length > 0 ? (
+              <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                {changes.shown.map((change, index) => (
+                  <Change key={index} change={change} />
                 ))}
               </ul>
-            ) : (
-              <p className="text-muted-foreground text-sm">{t('proposal.sameLook')}</p>
-            )}
-            {readmeChanges ? <p className="text-sm">{t('proposal.readme')}</p> : null}
-            {needsDetails ? (
-              <div className="flex flex-col gap-2">
-                <div>
-                  <Button
-                    data-attr="appearance-proposal-details"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    aria-expanded={detailsOpen}
-                    onClick={() => setDetailsOpen((open) => !open)}
-                  >
-                    {detailsOpen ? t('proposal.hideDetails') : t('proposal.showDetails')}
-                  </Button>
-                </div>
-                {detailsOpen ? (
-                  <pre
-                    className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs whitespace-pre-wrap"
-                    data-testid="design-system-proposal-details"
-                  >
-                    {[
-                      proposed?.readme ?? '',
-                      proposed?.design ? JSON.stringify(proposed.design, null, 2) : '',
-                    ]
-                      .filter(Boolean)
-                      .join('\n\n')}
-                  </pre>
-                ) : null}
-              </div>
             ) : null}
+            {changes && changes.also.length > 0 ? (
+              <p className="text-muted-foreground" data-testid="design-system-proposal-also">
+                {t('proposal.also', { parts: listed(changes.also.map((part) => t(`proposal.parts.${part}`))) })}
+              </p>
+            ) : null}
+            {taken.length > 0 ? (
+              <p className="text-muted-foreground" data-testid="design-system-proposal-files">
+                {t('proposal.files', { files: listed(taken.map(([, kind]) => t(`proposal.fileKinds.${kind}`))) })}
+              </p>
+            ) : null}
+            {changes && changes.shown.length + changes.also.length === 0 ? (
+              <p className="text-muted-foreground">{t('proposal.sameLook')}</p>
+            ) : null}
+            <FontsShownElsewhere families={after ? familiesNotDrawn(after) : []} />
           </div>
+          {instructions ? <Instructions text={instructions} /> : null}
         </div>
       }
       accept={{ label: t('proposal.accept'), working: t('proposal.accepting') }}
-      acceptBlocked={needsDetails && !detailsOpen ? t('proposal.readFirst') : undefined}
+      acceptBlocked={before.status === 'unreadable' ? t('proposal.unreadable') : undefined}
+      dismissLabel={t('proposal.discard')}
+      beside={
+        inChat ? (
+          <Button
+            data-attr="appearance-proposal-revise"
+            variant="secondary"
+            size="sm"
+            className={DECISION_BUTTON}
+            onClick={() => setComposerPrefill(t('proposal.revisePrompt'))}
+          >
+            {t('proposal.revise')}
+          </Button>
+        ) : null
+      }
       headline={(decided) => {
         switch (decided.status) {
           case 'applied':
           case 'partially_applied':
-            return t('proposal.applied')
+            return t('proposal.applied', { name })
           case 'failed':
             return t('proposal.failed')
           default:
             return t('proposal.dismissed')
         }
       }}
-      decidedBody={(decided) => <FailureReasons results={decided.results} />}
+      decidedBody={(decided) =>
+        decided.status === 'dismissed' ? null : (
+          <div className="mt-3 flex flex-col gap-3">
+            <LookStage design={after} logo={logo} className="sm:p-5" />
+            <FailureReasons results={decided.results} />
+            {decided.status === 'failed' ? null : <WhatNext />}
+          </div>
+        )
+      }
     />
   )
 }

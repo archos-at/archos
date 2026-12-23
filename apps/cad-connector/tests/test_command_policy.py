@@ -15,7 +15,8 @@ CATALOGUE = """
 import json, sys
 import tapir_archicad_mcp.server
 from tapir_archicad_mcp.tools.tool_registry import TOOL_CALLABLE_REGISTRY, TOOL_DISCOVERY_CATALOG
-rows = {name: [one["title"], one["description"], TOOL_CALLABLE_REGISTRY[name].pagination_field]
+rows = {name: [one["title"], one["description"], TOOL_CALLABLE_REGISTRY[name].pagination_field,
+               ".official." in TOOL_CALLABLE_REGISTRY[name].callable.__module__]
         for name, one in TOOL_DISCOVERY_CATALOG.items()}
 json.dump(rows, sys.stdout)
 """
@@ -71,9 +72,9 @@ async def test_no_command_changed_since_its_review(server):
 def test_titles_pages_and_versions_are_the_server_s(catalogue):
     wrong = []
     for name, command in command_policy().commands.items():
-        title, description, pages = catalogue[name]
+        title, description, pages, official = catalogue[name]
         since = next((int(found[1]) for one in SINCE if (found := re.search(one, description))), 25)
-        if (command.title, command.pages) != (title, pages):
+        if (command.title, command.pages, command.official) != (title, pages, official):
             wrong.append(name)
         if command.access != "refused" and command.since != since:
             wrong.append(f"{name}: since {since}")

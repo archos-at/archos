@@ -8,6 +8,7 @@ from typing import Any
 from cad_connector import created_elements
 from cad_connector.archicad_port import canonical
 from cad_connector.attribute_names import COMPOSITE, KIND_WORDS, LAYER, AttributeProperty
+from cad_connector.automatic_rooms import finds_rooms, refuse_overlapping_rooms
 from cad_connector.build_up import Fields, from_tool_settings, item_fields, refuse_unnamed_build_up
 from cad_connector.command_policy import command_policy
 from cad_connector.command_reads import reviewed_schema
@@ -97,6 +98,7 @@ class PlannedStep:
     rehearsed: bool = True
     runs_dry: bool = False
     bare: bool = False
+    replaces: frozenset[str] = frozenset()
 
     @property
     def as_dry_run(self) -> dict:
@@ -245,6 +247,8 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         raise CallFailed("invalid", f"{said}: leave out {DRY_RUN}, the preview does that.")
     if problem := params_problem(schema, step.params):
         raise CallFailed("invalid", f"{said}: {problem}.")
+    refuse_overlapping_rooms(said, command.title, step.params)
+    alone = DATABASE in step.params or finds_rooms(command.title, step.params)
     allowed = params_of(schema)
     lists = item_fields(schema)
     planned = PlannedStep(
@@ -254,9 +258,10 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
         with_references(step.params, _made_before(new)),
         fields=next((lists[name] for name in step.params if name in lists), {}),
         note=step.note,
-        rehearsed=command.rehearsed and DATABASE not in step.params,
-        runs_dry=DRY_RUN in allowed,
+        rehearsed=command.rehearsed and not alone,
+        runs_dry=DRY_RUN in allowed and not finds_rooms(command.title, step.params),
         bare="params" not in schema.get("properties", {}),
+        replaces=await _names_there(instance, command.makes, step),
     )
     if not planned.rehearsed and not planned.runs_dry and not step.note:
         raise CallFailed("invalid", f"{said}: {NOTE_NEEDED}")
@@ -267,6 +272,12 @@ async def _planned(instance: Instance, number: int, step: Step, new: NewAttribut
     if not step.params.get(OVERWRITES):
         await refuse_unknown_attributes(instance, planned.params, said)
     return planned
+
+
+async def _names_there(instance: Instance, kind: str | None, step: Step) -> frozenset[str]:
+    if kind is None or not step.params.get(OVERWRITES):
+        return frozenset()
+    return frozenset((await instance.attributes(kind, renewed=True)).by_name)
 
 
 def _made_before(new: NewAttributes) -> Any:
@@ -318,7 +329,8 @@ def _creation(
     if step.title in OPENINGS:
         created_elements.refuse_opening_outside(step.said, step.title, item, host, drafts)
     left = from_tool_settings(item, step.fields)
-    return Creation(step.number, at, created_type(step.title), item, host, from_tool=left)
+    there = item.get("name") in step.replaces
+    return Creation(step.number, at, created_type(step.title), item, host, from_tool=left, replaces=there)
 
 
 def _set_fields(draft: ElementDraft, item: dict) -> None:

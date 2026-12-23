@@ -166,16 +166,29 @@ describe('a change', () => {
 
   it('draws what is new and what goes in a colour of its own, and says which it is', () => {
     const wall = (guid: string | null) => ({ guid, type: 'Wall', points: [[0, 0], [4, 0], [4, 1], [0, 1]] as const, closed: true, role: 'changed' as const })
-    const drawn = (guid: string | null, action: CadChangeRow['action']) => {
+    const drawn = (guid: string | null, action: CadChangeRow['action'], type = 'Wall') => {
       const plan = { story: 1, storyName: '1. OG', shapes: [wall(guid)] }
-      const { container, unmount } = draw(<Chosen change={change({ changes: [{ ...rows(1)[0], guid, action }], picture: { plan, composites: {} } })} />)
+      const { container, unmount } = draw(<Chosen change={change({ changes: [{ ...rows(1)[0], guid, action, type }], picture: { plan, composites: {} } })} />)
       const tones = [...container.querySelectorAll('[data-tone]')].map((one) => one.getAttribute('data-tone'))
-      const said = ['Neu', 'wird gelöscht'].filter((word) => screen.queryByText(word))
+      const said = ['Neu', 'wird beschriftet', 'wird gelöscht'].filter((word) => screen.queryByText(word))
       unmount()
       return { tones: [...new Set(tones)], said }
     }
     expect(drawn(null, 'create')).toEqual({ tones: ['added'], said: ['Neu'] })
+    expect(drawn(null, 'create', 'Label')).toEqual({ tones: ['added'], said: ['wird beschriftet'] })
     expect(drawn('guid-1', 'delete')).toEqual({ tones: ['removed'], said: ['wird gelöscht'] })
+  })
+
+  it('says that a build-up is still to be made only until it is there', () => {
+    const composites = { 'AW neu': { thickness: 0.4, layers: [{ name: 'Ziegel', thickness: 0.4, core: true }], isNew: true } }
+    const said = (status: 'previewed' | 'applied'): boolean => {
+      const picture = { plan: null, composites }
+      const { unmount } = draw(<ChangeBody change={change({ status, changes: [{ ...rows(1)[0], after: 'AW neu' }], picture, outcome: { verified: 1, unverified: 0, undoName: '' } })} />)
+      const found = screen.queryByText(/gibt es in diesem Projekt noch nicht/) !== null
+      unmount()
+      return found
+    }
+    expect([said('previewed'), said('applied')]).toEqual([true, false])
   })
 
   it('does not offer to show an element it has already deleted', () => {
@@ -353,6 +366,10 @@ describe('the decision about a change', () => {
     expect(screen.getByTestId('cad-own-changed').textContent).toBe('Archicad hat dabei an denselben Elementen angepasst: Referenzlinie')
     expect(screen.queryByTestId('cad-also-changed')).toBeNull()
     unmount()
+    const raised = rows(2).map((row) => ({ ...row, action: 'modify' as const, field: 'topOffset', before: 0.2, after: 0.21 }))
+    const further = draw(<ChangeBody change={change({ status: 'applied', outcome: { ...outcome, alsoChanged: raised } })} />)
+    expect(screen.getByTestId('cad-own-changed').textContent).toBe('Archicad hat dabei an denselben Elementen angepasst: Abstand oben (20\u00A0cm → 21\u00A0cm)')
+    further.unmount()
     draw(<ChangeBody change={change({ status: 'applied', outcome, revertedBy: 'back', stays: ['referenceLineLocation'] })} />)
     expect(screen.getByTestId('cad-stays').textContent).toBe('Geblieben ist:Referenzlinie')
   })
@@ -396,9 +413,16 @@ describe('the decision about a change', () => {
   it.each([
     ['question', /Archicad fragt vermutlich etwas/],
     ['drawing', /Sie zeichnen gerade in Archicad/],
+    ['away', /Archicad meldet sich nicht mehr/],
   ] as const)('says while it is applied that Archicad waits for the person: %s', (waiting, words) => {
     draw(<ChangeBody change={change({ status: 'applying', waiting })} />)
     expect(screen.getByTestId('cad-waiting').textContent).toMatch(words)
+  })
+
+  it('names the layers that could not be put back', () => {
+    const layers = ['Tragwerk', 'Ausbau'].map((elementId) => ({ ...rows(1)[0], guid: null, type: 'Layer', elementId, action: 'modify' as const, field: null, before: null, after: null }))
+    draw(<ChangeBody change={change({ status: 'applied', outcome: { verified: 3, unverified: 0, undoName: '', alsoChanged: layers } })} />)
+    expect(screen.getByTestId('cad-also-changed').textContent).toBe('Nicht angekündigt, aber auch geändert: 2 Ebenen')
   })
 
   it('says in words what a new element takes from the setting of its tool', () => {

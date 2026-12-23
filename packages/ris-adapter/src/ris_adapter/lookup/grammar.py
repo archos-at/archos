@@ -105,11 +105,10 @@ def subsection_body(section: Section, subsection: str) -> tuple[str, str]:
 
 
 def _subsection_marks(body: str) -> list[tuple[str, int]]:
-    marks = [(match.group(1), match.start()) for match in SUBSECTION_LINE_RE.finditer(body)]
     inline = SUBSECTION_INLINE_RE.match(body)
-    if inline:
-        marks.insert(0, (inline.group(1), 0))
-    return marks
+    own = [(inline.group(1), 0)] if inline else []
+    after = inline.end() if inline else 0
+    return own + [(match.group(1), match.start()) for match in SUBSECTION_LINE_RE.finditer(body, after)]
 
 
 def cut_on_subsection(text: str, limit: int = PASSAGE_MAX_CHARS) -> str:

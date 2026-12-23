@@ -52,6 +52,10 @@ class Address:
     provisions: tuple[Provision, ...] = ()
 
     @property
+    def national(self) -> bool:
+        return not self.territory and self.territory_source == TERRITORY_FROM_ARGUMENT
+
+    @property
     def has_section(self) -> bool:
         return bool(self.provisions or (self.kind and self.number))
 
@@ -243,11 +247,13 @@ def resolve_territory(jurisdiction: str, law: LawSource) -> tuple[str, str]:
     territory = law.lookup.territory
     if not jurisdiction.strip():
         return _territory_from_context(law)
+    wanted = fold(jurisdiction)
+    if wanted == fold(law.source.territory):
+        return "", TERRITORY_FROM_ARGUMENT
     if territory is None:
         raise AddressRefusal(
             f"{law.wording.source} carries no {law.wording.subdivision} records, so jurisdiction cannot be resolved."
         )
-    wanted = fold(jurisdiction)
     matches: dict[str, str] = {}
     for territory_id, name in territory.names.items():
         if fold(territory_id) == wanted or fold(name) == wanted:
@@ -274,7 +280,7 @@ def resolve_territory(jurisdiction: str, law: LawSource) -> tuple[str, str]:
         )
     raise AddressRefusal(
         f"jurisdiction {jurisdiction!r} is not a {law.wording.subdivision} in the binding data. "
-        f"Valid: {', '.join(names)}."
+        f"Valid: {', '.join(names)}, or {law.source.territory} for national law."
     )
 
 
@@ -318,6 +324,8 @@ def _territory_from_context(law: LawSource) -> tuple[str, str]:
 
 def territory_sentence(address: Address, law: LawSource) -> str:
     word = law.wording.subdivision
+    if address.national:
+        return f"Read as national law of {law.source.territory}, with no {word} (from {address.territory_source})."
     if not address.territory:
         return (
             f"No {word} was resolved (pass `jurisdiction` or state the project's site), "

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cad_connector import phases
+from cad_connector.former_panels import FormerPanels
 from cad_connector.official_server import OfficialServer, ServerGone, ToolAnswer, ToolRefused
 from cad_connector.wire import CallFailed, Waiting
 
@@ -102,9 +103,11 @@ class ArchicadPort:
     seconds_held_up: float = 0.0
     seconds_answering: float = 0.0
     longest_answer: float = 0.0
+    sent_for: dict[str, dict | None] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.unchanging.set()
+        self.former_panels = FormerPanels(self.everything)
 
     @property
     def blocked(self) -> bool:
@@ -138,10 +141,16 @@ class ArchicadPort:
     async def answer(
         self, command: str, params: dict | None = None, page_token: str | None = None, seconds: float = READ_SECONDS
     ) -> ToolAnswer:
+        sent = (
+            self.sent_for.pop(page_token, params) if page_token else await self.former_panels.left_out(command, params)
+        )
         try:
-            return await self.send(command, params, page_token, seconds)
+            answer = await self.send(command, sent, page_token, seconds)
         except NoAnswer as error:
             raise CallFailed("unavailable", BLOCKED) from error
+        if sent is not params and (following := answer.content.get("next_page_token")):
+            self.sent_for[following] = sent
+        return answer
 
     async def send(self, command: str, params: dict | None, page_token: str | None, seconds: float) -> ToolAnswer:
         left, attempt, turn = time_left.get(), object(), own_turn.get()

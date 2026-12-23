@@ -14,6 +14,7 @@ pytestmark = pytest.mark.e2e
 MODIFY_DOORS, GDL = "elements_modify_doors", "elements_set_gdl_parameters_of_elements"
 COPY, FOLDER = "elements_copy_elements", "view_create_view_map_folder"
 INFO = "project_set_project_info_field"
+RUN, PIECE = "D0000000-0000-4000-8000-000000000001", "D0000000-0000-4000-8000-000000000002"
 NOTE = "Die Tür EG wird breiter."
 
 
@@ -167,7 +168,7 @@ def test_a_dry_run_that_refuses_ends_the_preview(open_office):
 
 
 def test_a_step_uses_what_an_unrehearsed_step_before_it_makes(open_office):
-    inside = {"resultOf": {"commandIndex": 0, "path": "navigatorItemId"}}
+    inside = {"resultOf": {"commandIndex": 0, "path": "createdFolderNavigatorItemId"}}
     folders = (
         filing("Einreichung", "Ein Ordner."),
         filing("Grundrisse", "Darin noch einer.", parentNavigatorItemId=inside),
@@ -180,7 +181,7 @@ def test_a_step_uses_what_an_unrehearsed_step_before_it_makes(open_office):
 
 
 def test_a_reference_to_what_is_not_there_is_refused_before_anything_runs(open_office):
-    later = {"resultOf": {"commandIndex": 1, "path": "navigatorItemId"}}
+    later = {"resultOf": {"commandIndex": 1, "path": "createdFolderNavigatorItemId"}}
     wrong = filing("Grundrisse", "Ein Ordner.", parentNavigatorItemId=later)
     assert "an earlier step" in open_office.workspace.error("rehearse", change(steps=(wrong,)))["message"]
 
@@ -190,7 +191,7 @@ def test_a_reference_the_answer_cannot_hold_is_refused_with_what_it_does_hold(op
     steps = (filing("Einreichung", "Ein Ordner."), filing("Pläne", "Noch einer.", parentNavigatorItemId=guessed))
     message = open_office.workspace.error("rehearse", change(steps=steps))["message"]
     assert "step 1, view_create_view_map_folder, does not answer layouts[0].layoutDatabaseId" in message
-    assert "It answers navigatorItemId.guid." in message
+    assert "It answers createdFolderNavigatorItemId.guid." in message
 
 
 def test_copies_are_found_in_the_model(open_office):
@@ -242,6 +243,23 @@ def test_what_a_step_changes_besides_is_told(open_office, monkeypatch):
     assert [(one["guid"], one["action"]) for one in result["alsoChanged"]] == [(other.guid, "modify")]
 
 
+def test_the_pieces_of_a_changed_duct_are_no_surprise_and_a_slab_beside_it_is(open_office, monkeypatch):
+    slab = next(one for one in open_office.archicad.elements.values() if one.kind == "Slab")
+    run, piece = (replace(slab, guid=guid, kind="Unknown") for guid in (RUN, PIECE))
+    for one in (run, piece):
+        open_office.archicad.put(one)
+    plain = TAPIR["ModifyDoors"]
+
+    def with_side_effects(archicad, given):
+        archicad.put(replace(piece, element_id="L-2"))
+        archicad.put(slab.with_details(thickness=0.3))
+        return plain(archicad, given)
+
+    monkeypatch.setitem(TAPIR, "ModifyDoors", with_side_effects)
+    result = applied(open_office, moving(RUN, 1.0), widening())
+    assert [one["guid"] for one in result["alsoChanged"]] == [slab.guid]
+
+
 def test_a_value_the_details_do_not_tell_rests_on_the_answer_of_archicad(open_office):
     result = applied(open_office, widening(pen=5))
     assert ("modify", "pen", None, 5) in facts(result["changes"])
@@ -258,7 +276,7 @@ def test_a_change_of_the_project_itself(open_office):
 def test_a_batch_that_rests_on_what_was_not_rehearsed_waits_for_the_real_run(open_office, monkeypatch):
     archicad = open_office.archicad
     wall = {**BRICK_WALL, "begCoordinate": {"x": 100, "y": 0}, "endCoordinate": {"x": 105, "y": 0}, "floorIndex": 0}
-    named = {**wall, "id": {"resultOf": {"commandIndex": 0, "path": "navigatorItemId.guid"}}}
+    named = {**wall, "id": {"resultOf": {"commandIndex": 0, "path": "createdFolderNavigatorItemId.guid"}}}
     walls = {"command": "elements_create_walls", "params": {"wallsData": [named]}}
     found, wanted = previewed(open_office, filing("Neue Wände", "Ein Ordner."), walls)
     assert [one["step"] for one in found["unrehearsed"]] == [0, 1]

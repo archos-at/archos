@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from cad_simulator import writing
+from cad_simulator import layer_states, writing, zones
 from cad_simulator.archicad import Archicad, CommandError
 from cad_simulator.schema_check import input_problem, output_problem
 
@@ -12,7 +12,9 @@ BATCHABLE: dict[str, Handler] = {
     "CreateHatches": writing.create_hatches,
     "CreateWalls": writing.create_walls,
     "CreateWindows": writing.create_windows,
+    "CreateZones": zones.create_zones,
     "DeleteElements": writing.delete_elements,
+    "ModifyLayers": layer_states.modify_layers,
     "ModifySlabs": writing.modify_slabs,
     "ModifyWalls": writing.modify_walls,
     "ModifyZones": writing.modify_zones,

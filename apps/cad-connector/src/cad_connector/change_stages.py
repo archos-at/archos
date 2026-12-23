@@ -140,7 +140,7 @@ async def run_steps(
                 raise CallFailed("timeout", TOO_LATE)
             if begun:
                 await before_writing()
-            run = partial(_run_stage, instance, plan, stage, history.name, ran, remaining)
+            run = partial(run_stage, instance, plan, stage, history.name, ran, remaining)
             attempt = partial(_run_shown, show, run, stage)
             await (instance.archicad.once_free(attempt) if begun else attempt())
             await history.after(None if stage[0].rehearsed else stage[0].command, refused=bool(ran.refused))
@@ -188,7 +188,7 @@ async def _run_shown(show: ShowStory, run: Callable[[], Awaitable[None]], stage:
     await run()
 
 
-async def _run_stage(
+async def run_stage(
     instance: Instance, plan: Plan, stage: Sequence[PlannedStep], name: str, ran: Ran, remaining: Remaining
 ) -> None:
     with waiting_for_the_person(None):

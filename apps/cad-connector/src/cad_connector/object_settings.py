@@ -4,8 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from cad_connector.asked_elements import as_elements
 from cad_connector.attribute_names import AttributeList
-from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
 
 READ, WRITE = "elements_get_gdl_parameters_of_elements", "elements_set_gdl_parameters_of_elements"

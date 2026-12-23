@@ -112,6 +112,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'design-system-check': { step: 'designSystem', phrase: 'designCheck', card: null },
   'design-system-create': { step: 'designSystem', phrase: 'designCreate', card: 'operation_proposal' },
   'design-system-delete': { step: 'designSystem', phrase: 'designDelete', card: 'operation_proposal', destructive: true },
+  'design-system-draft-preview': { step: 'designSystem', phrase: 'designDraftPreview', card: null },
   'design-system-file-delete': { step: 'designSystem', phrase: 'designFileRemove', card: 'operation_proposal', destructive: true },
   'design-system-file-put': { step: 'designSystem', phrase: 'designFilePut', card: 'operation_proposal' },
   'design-system-get': { step: 'designSystem', phrase: 'designRead', card: null },

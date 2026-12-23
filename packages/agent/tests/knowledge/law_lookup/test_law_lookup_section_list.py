@@ -66,6 +66,19 @@ async def test_a_section_the_source_lists_no_version_of_is_named_with_the_reason
     assert [search.get("section") for search in portal.searches] == [None, "9"]
 
 
+async def test_a_subsection_the_section_does_not_have_is_named_beside_the_whole_section():
+    portal = _ordinance("2")
+
+    async with xa.session(portal) as lookup:
+        output = await lookup.call(instrument=_TITLE, provisions=["§ 2 para 99"])
+
+    assert (
+        '[Not printed: § 2 para 99, because § 2 of "Technical Ordinance" has no para 99. '
+        "All of § 2 is printed instead.]" in output
+    )
+    assert "Provision 2 of the ordinance." in output
+
+
 async def test_a_section_missing_from_a_whole_law_read_is_named():
     portal = xa.Portal.with_codes()
     catalog = [xa.catalog_entry()]

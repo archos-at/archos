@@ -6,7 +6,7 @@ const TEXT_SLOTS = ['text', 'ink', 'muted', 'faint']
 const GROUNDS = ['paper', 'band']
 const ZIP = [0x50, 0x4b]
 
-export function contrastProblems(color) {
+export function contrastProblems({ color }) {
   const problems = []
   for (const slot of TEXT_SLOTS) {
     for (const ground of GROUNDS) {
@@ -67,7 +67,7 @@ export function fontProblems(type, files) {
 
 export function fileSlotProblems(design, files, readme) {
   const problems = []
-  if (typeof readme !== 'string' || readme.trim() === '') problems.push('README.md is empty: it holds the rules')
+  if (typeof readme !== 'string' || (!design.language && readme.trim() === '')) problems.push('README.md is empty: it holds the rules')
   for (const [slot, path] of Object.entries(design.assets)) {
     if (path === null) continue
     const bytes = files.get(path)

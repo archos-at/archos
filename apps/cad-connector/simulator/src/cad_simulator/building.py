@@ -40,6 +40,7 @@ class Element:
     values: Mapping[str, Any] = field(default_factory=dict)
     stamp: int = 1
     hidden: bool = False
+    former: bool = False
 
     @property
     def thickness(self) -> float:

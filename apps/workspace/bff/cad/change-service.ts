@@ -48,7 +48,7 @@ import { cadUndoneSchema, type CadUndone } from './take-back-wire'
 import { changeView } from './views'
 import { withWholeNames } from './whole-names'
 import { writtenOut } from './written-out'
-import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView, type CadWaiting } from './wire'
+import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView } from './wire'
 
 export const APPLY_OPERATION = 'cad-change-apply'
 
@@ -164,9 +164,9 @@ async function changeOf(owner: CadOwner, projectId: string, changeId: string): P
   return change
 }
 
-async function waitingFor(owner: CadOwner, projectKey: string): Promise<CadWaiting | null> {
-  const models = await listLiveModels(owner, new Date())
-  return models.find(({ instance }) => instance.projectKey === projectKey && instance.waiting)?.instance.waiting ?? null
+async function waitingFor(owner: CadOwner, projectKey: string): Promise<CadChangeView['waiting']> {
+  const open = (await listLiveModels(owner, new Date())).filter(({ instance }) => instance.projectKey === projectKey)
+  return open.length === 0 ? 'away' : (open.find(({ instance }) => instance.waiting)?.instance.waiting ?? null)
 }
 
 async function viewOf(owner: CadOwner, change: CadChange): Promise<CadChangeView> {

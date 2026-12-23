@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from cad_connector.element_reads import as_elements
+from cad_connector.asked_elements import as_elements
 from cad_connector.instances import Instance
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import CallFailed

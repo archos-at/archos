@@ -8,7 +8,10 @@ from cad_connector.change_pictures import pictures_of, with_sections, zones_left
 from cad_connector.change_plan import Plan, element_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
 from cad_connector.change_stages import SPARE_SECONDS, Ran, Remaining, Tried, rehearse_steps, run_steps
+from cad_connector.columns_in_place import put_columns_back
+from cad_connector.groups_aside import groups_aside
 from cad_connector.instances import BeforeWriting, Instance, as_the_preview_read_it
+from cad_connector.layers_kept import KeptLayers, layers_kept
 from cad_connector.new_attributes import NewAttributes, new_attributes
 from cad_connector.phases import phase
 from cad_connector.seen_previews import SeenPreview, digest
@@ -152,8 +155,7 @@ async def _written(
         new.stay = True
         history = await History.watched(instance, name)
         with phase("run"):
-            show = partial(show_changing_story, view, plan)
-            ran = await run_steps(instance, plan, history, remaining, before_writing, show)
+            ran, layers = await _run(view, plan, baseline, history, remaining, before_writing)
     except CallFailed as error:
         if error.code == "archicad" and not plan.rehearsable:
             error.changed = await _changed_anyway(instance, baseline)
@@ -169,7 +171,7 @@ async def _written(
         verified=measured.verified,
         unverified=measured.unverified,
         undo_name=name if ran.is_one_undo_step else "",
-        also_changed=measured.also_changed,
+        also_changed=[*layers.left, *measured.also_changed][:CHANGE_ROWS],
         elements=len(elements_in(rehearsal.rows)),
         confirmed_elements=measured.confirmed_elements,
         not_confirmed=measured.not_confirmed,
@@ -180,6 +182,24 @@ async def _written(
         rehearsed=False if rehearsal.tried.left_out else None,
         **_way_back(history, plan, wanted.title, ran, baseline, measured),
     ).model_dump(by_alias=True)
+
+
+async def _run(
+    view: StoryView,
+    plan: Plan,
+    baseline: Baseline,
+    history: History,
+    remaining: Remaining,
+    before_writing: BeforeWriting,
+) -> tuple[Ran, KeptLayers]:
+    instance = view.instance
+    async with groups_aside(instance), layers_kept(instance, plan.run) as layers:
+        ran = await run_steps(
+            instance, plan, history, remaining, before_writing, partial(show_changing_story, view, plan)
+        )
+        await put_columns_back(instance, plan, baseline, history, ran, remaining)
+    history.restores = history.restores and not layers.switched
+    return ran, layers
 
 
 def _way_back(

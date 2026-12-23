@@ -4,13 +4,13 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from cad_connector.archicad_port import canonical
+from cad_connector.asked_elements import as_elements
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow, Place, element_row, elements_in, still_open
 from cad_connector.change_stages import Ran, Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, leaves_of, read_details, row_of
 from cad_connector.element_drafts import ElementDraft
-from cad_connector.element_reads import as_elements
 from cad_connector.instances import Instance
 from cad_connector.property_states import PropertyState, read_states
 from cad_connector.shown_fields import ShownFields, kinds_of
@@ -24,6 +24,7 @@ HOSTS_FLAG = {"Door": "hasDoor", "Window": "hasWindow"}
 HIERARCHIES = ("Railing", "CurtainWall", "Stair", "Beam", "Column")
 STAIR_PARTS = ("Riser", "Tread")
 MARKER = "Object"
+DUCT_OR_ITS_PIECE = "Unknown"
 CAPTURE, CHANGES, RELEASE = (
     "elements_capture_element_state",
     "elements_get_element_changes_since",
@@ -169,7 +170,7 @@ async def _measured(
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     now = Now(details, states, await _attributes_there(instance, plan), await still_open(instance, plan, tried))
-    besides = _really_changed(instance, besides, details)
+    besides = _changed_without_pieces_of_a_duct(plan, _really_changed(instance, besides, details), details)
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])
@@ -191,7 +192,7 @@ async def _measured(
     measured.also_changed = [
         *(one for one in (*made, *surprises) if one not in facts),
         *(_lost_row(guid, baseline) for guid in lost),
-        *(element_row(row_of(one, details[one]), one, "modify") for one in besides if _is_whole(details.get(one))),
+        *(element_row(row_of(one, details[one]), one, "modify") for one in besides),
     ][:CHANGE_ROWS]
     return measured
 
@@ -265,6 +266,13 @@ async def left_something(instance: Instance, baseline: Baseline) -> bool:
 
 def _really_changed(instance: Instance, guids: Sequence[str], details: dict[str, dict]) -> list[str]:
     return [guid for guid in guids if canonical(details.get(guid)) != instance.restless.get(guid)]
+
+
+def _changed_without_pieces_of_a_duct(plan: Plan, guids: Sequence[str], details: Mapping[str, dict]) -> list[str]:
+    whole = [guid for guid in guids if _is_whole(details.get(guid))]
+    if all(draft.kind != DUCT_OR_ITS_PIECE for draft in plan.drafts.values()):
+        return whole
+    return [guid for guid in whole if details[guid]["type"] != DUCT_OR_ITS_PIECE]
 
 
 def _is_whole(detail: dict | None) -> bool:

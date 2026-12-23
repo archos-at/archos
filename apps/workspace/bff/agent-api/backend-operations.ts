@@ -337,7 +337,7 @@ const ENTRIES = [
       'Reads a law at its official source by explicit citation; it never parses a question. `view`: "passages" (default) fetches a law and returns the addressed provisions; ' +
       '"editions" reads the base knowledge’s binding data for a work in a state without a search. `instrument`: the law’s title, a document number or an official URL; for editions the work’s title or designation. Put sections in `provisions`, not here. ' +
       '`provisions`: explicit citations in the law’s language, up to six (e.g. `§ 63`, `§ 63 Abs 1` or `§§ 75 and 81`); each is cut out by number and subsection; omitted with a law that has sections returns its table of contents as an index, never a guess; a provision not printed is named with why. ' +
-      '`query`: search terms only, when the law is not named or not addressable; never parsed for a section, date or state. `jurisdiction`: the state or province (a full name, alias or territory id); omitted, this turn’s project site or the office’s default; an unknown or ambiguous value is refused with the names it accepts. ' +
+      '`query`: search words, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or state. `jurisdiction`: the state or province, or the country for national law (a full name, alias or territory id); omitted, this turn’s project site or the office’s default; an unknown or ambiguous value is refused with the names it accepts. ' +
       '`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions (a miss rather than today’s text). `application`: only for case law, gazettes, drafts or decrees, by the database’s collection id; default statutes. ' +
       'Returns numbered passages under their law, each with its id, clause, version day and whether it is in force today, and text in lines that start with `> `; a script-run `sources` holds the same records. "editions" answers with the binding rows and periods for that state and day. A miss says what was searched, which state was assumed and from where, what matched but was not read, and one concrete retry.',
     reads: 'law',
@@ -548,7 +548,7 @@ export async function callBackendOperation(
   if (!secret) return refusal(503, 'backend_not_configured', 'The BFF cannot sign a request to the backend')
 
   const tenant = { organizationId: session.organizationId, userId: session.userId }
-  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext }
+  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext; readonly jurisdiction?: string }
   try {
     signed = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
@@ -561,7 +561,8 @@ export async function callBackendOperation(
       if (!token) return { envelope, knowledgeContext: turnContext }
       const resolved = resolveJurisdiction(await releasedJurisdictions(session.organizationId), turnContext, token)
       if (!resolved.ok) throw new JurisdictionRefusal(resolved.message)
-      return { envelope, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, resolved.jurisdiction.territoryId) }
+      const jurisdiction = resolved.jurisdiction.territoryId
+      return { envelope, jurisdiction, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, jurisdiction) }
     })
   } catch (error) {
     if (error instanceof JurisdictionRefusal)
@@ -576,7 +577,10 @@ export async function callBackendOperation(
 
   const { projectId: _project, idempotencyKey: _doorKey, ...given } = args
   const doorOnly = new Set(op.doorArguments ?? [])
-  const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
+  const toolArguments = {
+    ...Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key))),
+    ...(signed.jurisdiction ? { jurisdiction: signed.jurisdiction } : {}),
+  }
   const editions = !op.carriesEditions ? [] : signed.knowledgeContext ? (signed.knowledgeContext.editions ?? []) : await editionsFor(session, projectId ?? null)
 
   try {

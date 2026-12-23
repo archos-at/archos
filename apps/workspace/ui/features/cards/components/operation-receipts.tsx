@@ -2,6 +2,7 @@
 
 import type { ComponentType, JSX } from 'react'
 import { CALIBRATION_SET_OPERATION } from '@/lib/drawing-calibrations/operation'
+import { isDrawnDesign } from '@/features/design-systems'
 import { CAD_CHANGE_APPLY, CAD_PUBLISH } from '@/shared/cards/model-change'
 import { CadChangeReceipt, CadPublishReceipt } from './CadProposalReceipts'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
@@ -20,13 +21,18 @@ const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>
   [CAD_CHANGE_APPLY]: CadChangeReceipt,
   [CAD_PUBLISH]: CadPublishReceipt,
   [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
-  'design-system-create': DesignSystemProposalReceipt,
-  'design-system-update': DesignSystemProposalReceipt,
 }
 
-export const hasOwnReceipt = (operation: string): boolean => Object.hasOwn(OWN_RECEIPTS, operation)
+const ownReceipt = (
+  operation: string,
+  input: Record<string, unknown>
+): ComponentType<OperationReceiptProps> | undefined =>
+  isDrawnDesign(operation, input) ? DesignSystemProposalReceipt : OWN_RECEIPTS[operation]
+
+export const hasOwnReceipt = (operation: string, input: Record<string, unknown>): boolean =>
+  ownReceipt(operation, input) !== undefined
 
 export function OperationProposalReceipt(props: OperationReceiptProps): JSX.Element {
-  const Receipt = OWN_RECEIPTS[props.operation] ?? OperationReceipt
+  const Receipt = ownReceipt(props.operation, props.input) ?? OperationReceipt
   return <Receipt {...props} />
 }

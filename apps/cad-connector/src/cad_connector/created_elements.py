@@ -48,6 +48,7 @@ class Creation:
     original: Mapping[str, Any] | None = None
     place: Mapping[str, Any] | None = None
     from_tool: tuple[str, ...] = ()
+    replaces: bool = False
 
     @property
     def story(self) -> int | None:
@@ -65,7 +66,7 @@ class Creation:
             type=self.type,
             element_id=name if isinstance(name, str) else None,
             story=self.story,
-            action="create",
+            action="modify" if self.replaces else "create",
             after=self._size(shown) or None,
         )
 

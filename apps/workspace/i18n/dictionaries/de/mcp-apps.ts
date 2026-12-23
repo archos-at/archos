@@ -5,6 +5,13 @@ export const mcpApps: typeof en = {
   unreadable: 'Das konnte nicht angezeigt werden. Die Antwort im Chat gilt weiterhin.',
   sheet: { whole: 'Ganzes Blatt', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', larger: 'Fenster ausfüllen', smaller: 'Zurück in den Chat' },
   ask: { about: 'Dazu fragen', sent: 'Gefragt' },
+  questionCard: {
+    sent: 'Beantwortet. Weiter geht es im Gespräch.',
+    told: 'Ihr Assistent nimmt von hier keine Antwort an. Schreiben Sie ihm im Chat; er weiß, was Sie gewählt haben.',
+    nowhere: 'Ihr Assistent nimmt von hier keine Antwort an. Kopieren Sie sie in den Chat.',
+    field: 'Ihre eigene Antwort',
+    send: 'Antwort senden',
+  },
   planCompare: {
     keep: 'Als offenen Punkt festhalten',
     kept: 'Als offener Punkt festgehalten',

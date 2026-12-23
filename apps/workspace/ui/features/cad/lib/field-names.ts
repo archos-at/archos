@@ -50,6 +50,11 @@ const SAME_AS: Readonly<Record<string, FieldWord>> = {
   reducePercent: 'roomDeduction',
   'libPart.name': 'libraryPartName',
   lightIsOn: 'light',
+  crossSectionReferenceId: 'crossSection',
+  dimensionChain: 'chain',
+  frameClasses: 'frames',
+  nodes: 'course',
+  labelText: 'text',
   lightColor: 'light',
 }
 
@@ -67,7 +72,14 @@ const ABOUT: readonly (readonly [RegExp, FieldWord])[] = [
   [/fill/i, 'fill'],
   [/slant/i, 'slant'],
   [/angle$/i, 'angle'],
-  [/\.z$/, 'level'],
+  [/\.z$|^[A-Z]\w*Elevation/, 'level'],
+  [/^revealDepth/, 'revealDepthFromSide'],
+  [/^[A-Z]\w*_\w*Height$/, 'height'],
+  [/^[A-Z]\w*_\w*Thickness$/, 'thickness'],
+  [/^[A-Z]\w*_\w*Length$/, 'length'],
+  [/^[A-Z]\w*_\w*Width$/, 'width'],
+  [/^[A-Z]\w*_\w*Area$/, 'area'],
+  [/^[A-Z]\w*_\w*Volume$/, 'volume'],
   [/^(pivotPolygonO|polygonO)utline|^polygon(Coordinates|Arcs)|^coordinates$|^sublines|^ridges/, 'outline'],
   [/coordinate|origin|position|^anchor|^pivotLine|^offset/i, 'place'],
 ]

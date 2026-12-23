@@ -51,6 +51,7 @@ import { META_TOOL_ICONS, serverIcons } from './icons'
 import { forReader } from './reader'
 import { PRESSES_META_KEY } from './records-meta'
 import { reportingProgress } from './progress'
+import { ASK_PERSON_INSTRUCTION, registerAskPerson } from './ask-person'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, type ScriptCall, offersScriptRun, progressOf, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -248,7 +249,7 @@ export function buildMcpServer(
   const server = new McpServer(
     { name, title, version: '1.0.0', icons: serverIcons(websiteUrl), ...(websiteUrl ? { websiteUrl } : {}) },
     {
-      instructions: offersScriptRun(principal) ? `${CODE_MODE_FIRST}\n\n${instructions}` : instructions,
+      instructions: [offersScriptRun(principal) && CODE_MODE_FIRST, instructions, offersPresses(ctx) && ASK_PERSON_INSTRUCTION].filter(Boolean).join('\n\n'),
       capabilities,
       cacheHints: DOOR_CACHE_HINTS,
       extensions: [
@@ -261,6 +262,7 @@ export function buildMcpServer(
   registerMetaTools(server, ctx, era)
   registerDoorGuide(server, ctx)
   registerOnboardingGuide(server, ctx)
+  registerAskPerson(server, ctx)
   registerAppViews(server, ctx, (op) => registerOperationTool(server, ctx, op))
   if (era === 'modern' && offersTasks(principal)) registerTasks(server, ctx)
   return server

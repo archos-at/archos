@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { bestEffort } from '@/lib/best-effort'
 import { firstStepsFor } from '@/lib/onboarding/first-steps'
 import { FirstSteps } from '@/features/onboarding/components/first-steps'
+import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
 import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
 import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
@@ -41,7 +42,7 @@ const PersonalChatPage = async ({ searchParams }: PersonalChatPageProps): Promis
       greetingName: session?.name ?? null,
       standing: (
         <div className="flex flex-col items-center gap-4">
-          {steps && <FirstSteps {...steps} />}
+          {steps ? <FirstSteps {...steps} /> : <LookOfferOnArrival />}
           <CadOffer place="chat" />
         </div>
       ),

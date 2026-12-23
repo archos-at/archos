@@ -1,5 +1,6 @@
+from cad_connector.asked_elements import FLOOR_PLAN
 from cad_connector.composite_builds import CompositeBuild
-from cad_connector.element_reads import FLOOR_PLAN, read_rows
+from cad_connector.element_reads import read_rows
 from cad_connector.instances import Instance
 from cad_connector.story_plans import read_builds, unless_it_fails
 from cad_connector.wire import CallFailed

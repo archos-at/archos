@@ -133,6 +133,15 @@ const FOUND_FIRST_THE_PLAIN_WAY: ReadonlyArray<readonly [string, string]> = [
   ['What’s new in the project', 'project-get'],
 ]
 
+const NOBODY_OFFERS: ReadonlyArray<readonly [string, string]> = [
+  ['send an invoice', 'invoice'],
+  ['send an invoice to the client', 'invoice'],
+  ['Rechnung schreiben', 'rechnung'],
+  ['send a payslip', 'payslip'],
+  ['schedule a crane', 'crane'],
+  ['create a Gantt chart', 'gantt'],
+]
+
 const EDITS_A_DRAWING: readonly string[] = [
   'Wand im Grundriss verschieben',
   'Tür im Schnitt löschen',
@@ -232,6 +241,13 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_FIRST_THE_PLAIN_WAY)('finds %s → %s first', (query, wanted) => {
     expect(topNames(query, 3, flagged)[0]).toBe(wanted)
+  })
+
+  it.each(NOBODY_OFFERS)('says nothing fits instead of listing what only shares the verb: %s', (query, unknown) => {
+    const { operations, next } = searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { operations: unknown[]; next: string }
+    expect(operations).toEqual([])
+    expect(next).toContain(`No operation here knows “${unknown}”`)
+    expect(next).toContain('report-missing-operation')
   })
 
   describe('a request to change what a drawing draws', () => {

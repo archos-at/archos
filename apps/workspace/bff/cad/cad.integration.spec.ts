@@ -379,6 +379,20 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'previewed', waiting: null })
   })
 
+  it('says that nothing is heard of the program any more while a change is written', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const preview = await previewed(machine)
+    const applying = changing.applyChange(ANNA, projectId, preview.id)
+    const { call } = await machine.sync({ waitSeconds: 10 })
+    await execute(ANNA, sql`UPDATE cad_instances SET last_seen_at = last_seen_at - interval '5 minutes'`)
+    expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applying', waiting: 'away' })
+    await machine.sync({ busy: true, workingOn: [call!.id] })
+    expect(await changing.getChange(ANNA, projectId, preview.id)).toMatchObject({ status: 'applying', waiting: null })
+    await machine.answer(call!.id, { outcome: 'failed', error: { code: 'archicad', message: 'It did not run.', changed: 'none' } })
+    await Promise.allSettled([applying])
+  })
+
   it('calls an apply unknown by itself when its machine never comes back', async () => {
     const machine = await machineOf(ANNA)
     await connection.linkModel(ANNA, projectId, KEY)

@@ -23,6 +23,17 @@ describe('the name of a changed field', () => {
     expect(said(name)).not.toMatch(/[a-z][A-Z]|[._]/)
   })
 
+  it.each([
+    ['Slab_TopElevation', 'Höhenlage'],
+    ['General_ElevationToStory', 'Höhenlage'],
+    ['Roof_SomeThickness', 'Dicke'],
+    ['crossSectionReferenceId', 'Querschnitt'],
+    ['revealDepthOffset', 'Leibungstiefe'],
+    ['nodes', 'Verlauf'],
+  ])('says what %s is about', (name, word) => {
+    expect(said(name)).toBe(word)
+  })
+
   it.each(['Feuerwiderstand', 'Nutzung', 'Brandschutz EG'])('stays as the office wrote it: %s', (name) => {
     expect(fieldWordOf(name, KNOWN)).toBeNull()
   })

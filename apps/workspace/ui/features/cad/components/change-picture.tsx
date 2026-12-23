@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { onlyNotesAreNew } from '@/lib/cad/change-effects'
 import type { CadChangeRow } from '@/lib/cad/wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -53,7 +54,7 @@ export function ChangePicture({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {plan && <ChangePlan change={change} plan={plan} selection={selection} action={action} />}
-      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} />}
+      {layers && revertedBy === null && change.status !== 'refused' && <WallLayers change={layers} proposed={change.status === 'previewed'} />}
     </div>
   )
 }
@@ -176,7 +177,7 @@ function ChangePlan({
             <>
               {MARKS.filter(({ mark }) => marks.has(mark)).map(({ mark, ink, says }) => (
                 <Key key={mark} className={ink}>
-                  {t(says)}
+                  {t(mark === 'added' && onlyNotesAreNew(changes) ? 'plan.annotated' : says)}
                 </Key>
               ))}
               {selection.takenOut === 0 && unlike.size > 0 && (

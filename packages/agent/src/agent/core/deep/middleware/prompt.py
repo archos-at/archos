@@ -5,7 +5,6 @@ import functools
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Sequence
-from datetime import datetime
 from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware
@@ -18,6 +17,7 @@ from langchain_core.messages import SystemMessage
 from agent.common import load_prompt
 from agent.common import render_prompt_template
 from agent.common.law_gate import law_base_update
+from agent.common.office_day import office_today
 from agent.common.prompt_caching import cached_system_message
 from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
@@ -252,9 +252,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     workspace = (
         f"## Workspace\n<workspace_state>\n{turn.workspace_block}\n</workspace_state>" if turn.workspace_block else None
     )
-    head = "\n".join(
-        part for part in (f"Date: {datetime.now().strftime('%Y-%m-%d')}", _user_line(turn.user_info)) if part
-    )
+    head = "\n".join(part for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info)) if part)
     sections = (
         head,
         _focus(turn, tool_names),

@@ -64,5 +64,11 @@ export const cadFields: typeof en = {
   light: 'Licht',
   structuralFunction: 'Tragende Funktion',
   roomDeduction: 'Flächenabzug',
+  crossSection: 'Querschnitt',
+  chain: 'Maßkette',
+  dimensionText: 'Maßtext',
+  frames: 'Rahmen',
+  layoutName: 'Layoutname',
+  course: 'Verlauf',
   other: 'weitere Einstellung',
 }

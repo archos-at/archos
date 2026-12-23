@@ -19,7 +19,7 @@ const ZIGZAG = 5
 
 type Named = Composite & { name: string }
 
-export function WallLayers({ change }: { change: LayerChange }): JSX.Element {
+export function WallLayers({ change, proposed }: { change: LayerChange; proposed: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const centimetres = (metres: number): string =>
@@ -47,7 +47,7 @@ export function WallLayers({ change }: { change: LayerChange }): JSX.Element {
           ))}
         </dl>
       )}
-      {change.after.isNew && (
+      {proposed && change.after.isNew && (
         <p className="text-xs text-muted-foreground">
           {t('plan.wall.isNew', { name: change.after.name })}
         </p>

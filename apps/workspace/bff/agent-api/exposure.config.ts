@@ -503,6 +503,7 @@ export const EXPOSURE = {
   'design-system-get#import': OFFERED,
   'design-system-get#list': OFFERED,
   'design-system-get#preview': OFFERED,
+  'design-system-get#draft-preview': OFFERED,
   'design-system-get#resolved': OFFERED,
   'design-system-change#update': OFFERED,
   'design-system-change#use-for-project': OFFERED,

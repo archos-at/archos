@@ -380,7 +380,7 @@ export interface CadChangeView {
   stays: string[]
   outdatedZones: CadOutdatedZone[]
   outcome: CadChangeOutcome | null
-  waiting: CadWaiting | null
+  waiting: CadWaiting | 'away' | null
   createdAt: string
   finishedAt: string | null
   reason: string | null

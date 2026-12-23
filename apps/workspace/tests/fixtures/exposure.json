@@ -7262,6 +7262,20 @@
     "design-system-preview"
    ]
   },
+  "design-system-get#draft-preview": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "design-system-draft-preview"
+   ]
+  },
   "design-system-get#import": {
    "kind": "variant",
    "domain": "organization",

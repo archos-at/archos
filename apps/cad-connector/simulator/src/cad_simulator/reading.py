@@ -2,7 +2,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 
 from cad_simulator import composites, properties
-from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, CommandError
+from cad_simulator.archicad import FLOOR_PLAN, MODEL_3D, Archicad, ArchicadQuit, CommandError
 from cad_simulator.attributes import (
     ATTRIBUTES,
     LAYERS,
@@ -90,7 +90,8 @@ def _listed(archicad: Archicad, given: dict) -> list[Element]:
         guids = given_guids(given["elements"])
         found = [archicad.elements[guid] for guid in guids if guid in archicad.elements]
     else:
-        found = list(archicad.elements.values()) if _is_listed(given.get("databases")) else []
+        listed = _is_listed(given.get("databases"))
+        found = [one for one in archicad.elements.values() if listed and not one.former]
     chosen = given.get("filter", {})
     if types := chosen.get("types"):
         found = [one for one in found if one.kind in types]
@@ -193,6 +194,9 @@ def _details(archicad: Archicad, guid: str, fields: list[str] | None) -> dict:
         "drawIndex": 7,
         "details": dict(element.details),
     }
+    if element.former and (fields is None or "details" in fields):
+        archicad.quit()
+        raise ArchicadQuit("GetDetailsOfElements")
     if fields is None:
         return everything
     return {key: value for key, value in everything.items() if key in fields}

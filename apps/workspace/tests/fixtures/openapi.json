@@ -40028,7 +40028,7 @@
       "post": {
         "operationId": "design-system-check",
         "summary": "Check a proposed design system without saving it",
-        "description": "Compiles a proposed `design` with the files of `from` (design-system-get `view: list`) and saves nothing. Returns `accepted`, `problems` (such as text under 4.5:1) and `lifted`. Then design-system-change `act: create` or `update`.",
+        "description": "Compiles a proposed `design` with the files of `from` (design-system-get `view: list`) and those `fromDocuments` takes, and saves nothing. Returns `accepted`, `problems` (such as text under 4.5:1) and `lifted`. Then design-system-change `act: create` or `update`.",
         "tags": [
           "organization"
         ],
@@ -40042,19 +40042,45 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
                   },
                   "from": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
                     "description": "The system whose files (fonts, assets, templates) to start from; default `platform-default`."
+                  },
+                  "fromDocuments": {
+                    "minItems": 1,
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The stored document `view: import` read."
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "description": "A `files[].path` that import named for it."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Logo, fonts and templates to take out of stored documents, without sending bytes; `design` names each `path` in its slot."
                   }
                 },
                 "required": [
@@ -40102,7 +40128,7 @@
       "post": {
         "operationId": "design-system-create",
         "summary": "Create the office’s or a project’s design system",
-        "description": "Starts from `from` (default the brand default), taking `design`, `readme` and `name` where given. With `projectId` (project-list) the project’s own, else the office’s; one each (409). Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
+        "description": "Starts from `from` (default the brand default), taking `design`, `readme`, `name` and files `fromDocuments` where given. With `projectId` (project-list) the project’s own, else the office’s; one each (409). Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
         "tags": [
           "organization"
         ],
@@ -40137,9 +40163,35 @@
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
+                  },
+                  "fromDocuments": {
+                    "minItems": 1,
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The stored document `view: import` read."
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "description": "A `files[].path` that import named for it."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Logo, fonts and templates to take out of stored documents, without sending bytes; `design` names each `path` in its slot."
                   }
                 }
               }
@@ -40300,7 +40352,7 @@
       "get": {
         "operationId": "design-system-get",
         "summary": "Read a design system: slots, rules, fonts and compiled files",
-        "description": "The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` (slots, each with `usage`), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted`, `revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s bytes, such as `build/print.css` or an embeddable font.",
+        "description": "The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` (slots, each with `usage`, and `language`, its choices), `readme` (the office’s own words), `rules` (both as the rules a file is made by), `manifest` (fonts with licence and `embed`, `lifted`, `revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s bytes, such as `build/print.css` or an embeddable font.",
         "tags": [
           "organization"
         ],
@@ -40328,6 +40380,17 @@
               "maxLength": 256
             },
             "description": "A `files[].path`: answers that file’s bytes instead."
+          },
+          {
+            "name": "documentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "With `path`: that file as `view: import` finds it in this stored document, before a save takes it.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "With `path`: that file as `view: import` finds it in this stored document, before a save takes it."
           }
         ],
         "responses": {
@@ -40374,8 +40437,8 @@
       },
       "patch": {
         "operationId": "design-system-update",
-        "summary": "Change a design system’s slots or rules",
-        "description": "Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new `color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. Put a new face with design-system-change `act: file-put` first. Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
+        "summary": "Change a design system’s slots, design language or words",
+        "description": "Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new `color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. A new face comes `fromDocuments`, or with design-system-change `act: file-put` first. Send the `revision` you read: 409 if somebody saved since. Returns `designSystem` (`id`, `revision`, `lifted`, `unusedFiles`: faces no slot names). A refused system is a 422 with `details.problems`; nothing is saved.",
         "tags": [
           "organization"
         ],
@@ -40402,13 +40465,45 @@
                   "design": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "The whole design.json, as design-system-get answers `design`."
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
                   },
                   "readme": {
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 65536,
-                    "description": "README.md: the rules, as prose that names slots."
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
+                  },
+                  "fromDocuments": {
+                    "minItems": 1,
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The stored document `view: import` read."
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "description": "A `files[].path` that import named for it."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Logo, fonts and templates to take out of stored documents, without sending bytes; `design` names each `path` in its slot."
+                  },
+                  "revision": {
+                    "description": "The `revision` you read before your change: a 409 instead of overwriting what somebody saved since.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   }
                 }
               }
@@ -40441,8 +40536,119 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Change a design system’s slots or rules",
+          "title": "Change a design system’s slots, design language or words",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/design-systems/preview": {
+      "post": {
+        "operationId": "design-system-draft-preview",
+        "summary": "Make a sample file in a design system nobody has saved yet",
+        "description": "Makes the `format` sample in a proposed `design`, with `from` and `fromDocuments` as design-system-get `view: check` takes them, before anything is saved. Returns `sample`: a link valid an hour (`url`) and a `stagedFileId`; look at its pages with document-look `run_file`, correct the draft, then design-system-change `act: create` or `update`. A refused draft is a 422 with `details.problems`.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "docx",
+                      "xlsx",
+                      "pptx"
+                    ],
+                    "description": "The sample to make: `pdf`, `docx`, `xlsx` or `pptx`."
+                  },
+                  "design": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "description": "The whole design.json, as design-system-get answers `design`. Naming Archivo, IBM Plex Sans, Source Serif 4, EB Garamond as a `family` in `type.heading` or `type.body` is enough: the files and the licence are added. `language` holds the design language, and a choice you leave out stays as it is: `titles` (quiet, strong), `align` (left, center), `accent` (findings, figures, titles), `tables` (lines, bands, grid, head), `logo` (top-right, top-left, bottom-left, bottom-right), `figures` (band, plain), `corners` (square, round)."
+                  },
+                  "readme": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The office’s design language in its own words, for what `design.language` has no choice for. These words win over the choices and over any style advice; empty is fine. Send `readme` as you read it with your change in it, never `rules`."
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The system whose files (fonts, assets, templates) to start from; default `platform-default`."
+                  },
+                  "fromDocuments": {
+                    "minItems": 1,
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "documentId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The stored document `view: import` read."
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "description": "A `files[].path` that import named for it."
+                        }
+                      },
+                      "required": [
+                        "documentId",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Logo, fonts and templates to take out of stored documents, without sending bytes; `design` names each `path` in its slot."
+                  }
+                },
+                "required": [
+                  "format",
+                  "design"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Make a sample file in a design system nobody has saved yet",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -40597,7 +40803,7 @@
       "post": {
         "operationId": "design-system-import",
         "summary": "Propose a design system from the office’s own files",
-        "description": "Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), `lifted` colours, `faces` and `files` found, with a `path` for design-system-change `act: file-put`. Then design-system-get `view: check`, then design-system-change `act: create`.",
+        "description": "Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves nothing. Returns `design` over the brand default’s, `readme` (what a file still needs in words), `sources` (each slot’s origin; null: the default), `lifted` colours, `faces` and `files` found. A file of a stored document has its `documentId`: name both in `fromDocuments` and its `path` in the `slot`; one sent comes back as `contentBase64` for design-system-change `act: file-put`. Then design-system-get `view: check`, then `view: draft-preview`.",
         "tags": [
           "organization"
         ],
@@ -40807,7 +41013,7 @@
       "get": {
         "operationId": "design-system-resolve",
         "summary": "Which design system a project’s files get",
-        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each with `usage`) and `readme` (the rules): enough to set a file in it. Fonts, logo and compiled files: design-system-get `view: one` by `id`.",
+        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each with `usage`), `rules` (what to make a file by) and `readme` (the office’s own words, the part of them to edit): enough to set a file in it. Fonts, logo and compiled files: design-system-get `view: one` by `id`.",
         "tags": [
           "organization"
         ],

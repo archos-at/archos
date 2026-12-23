@@ -112,3 +112,11 @@ def test_the_closest_names_share_words_and_numbers():
     assert set(closest_names("AW03", names)[:2]) == {"AW 25 HLZ + 18 WDVS", "AW 38 HLZ + 14 WDVS-oP"}
     assert closest_names("AW 38", names)[0] == "AW 38 HLZ + 14 WDVS-oP"
     assert closest_names("hlz", names)[-1] in ("Bodenaufbau 19cm", "Decke")
+
+
+def test_a_full_turn_is_no_turn():
+    column = {"origin": {"x": 1.0, "y": 1.0}, "axisRotationAngle": 2 * math.pi}
+    draft = drafted(detail("Column", **column))
+    assert draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.0}))) == []
+    turned = draft.surprises(leaves_of(detail("Column", **column | {"axisRotationAngle": 0.5})))
+    assert [one.path for one in turned] == ["axisRotationAngle"]

@@ -139,7 +139,8 @@ export const designSystemGet = mergeOperations({
     'default, paged by `nextCursor`; `one` (the default) one system (`id` from `resolved` or `list`) with its ' +
     '`design` slots, `readme` rules, fonts with their licence and compiled files, or one file’s bytes by `path`. ' +
     'Saving nothing: `check` compiles a proposed `design` with the files of `from` and answers `accepted` and its ' +
-    '`problems` (such as text under 4.5:1 contrast); `preview` makes one `format` of sample file in a system; ' +
+    '`problems` (such as text under 4.5:1 contrast); `preview` makes one `format` of sample file in a saved system, ' +
+    '`draft-preview` in a proposed `design`, kept an hour to look at; ' +
     '`import` proposes a system from the office’s own letterhead, template or past PDFs. Save one with ' +
     'design-system-change.',
   discriminator: 'view',
@@ -150,6 +151,7 @@ export const designSystemGet = mergeOperations({
     one: route(DESIGN_SYSTEM_GET.one),
     check: route(DESIGN_SYSTEM_GET.check),
     preview: route(DESIGN_SYSTEM_GET.preview),
+    'draft-preview': route(DESIGN_SYSTEM_GET['draft-preview']),
     import: route(DESIGN_SYSTEM_GET.import),
   },
 })
@@ -160,8 +162,9 @@ export const designSystemChange = mergeOperations({
   summary: 'Change the office’s design systems: create, update or delete one or one of its files, or give a project its own',
   description:
     '`act`: `create` makes the office’s system or, with `projectId`, a project’s own (one each, else 409), starting ' +
-    'from `from` (the brand default unless named) and taking any `design`, `readme` and `name`. On a stored system ' +
-    '(`id` from design-system-get `view: list`): `update` replaces its `design` slots and/or `readme`; ' +
+    'from `from` (the brand default unless named) and taking any `design`, `readme`, `name` and, with ' +
+    '`fromDocuments`, the logo, fonts and templates of stored documents. On a stored system ' +
+    '(`id` from design-system-get `view: list`): `update` replaces its `design` slots and/or `readme` and takes files `fromDocuments` too; ' +
     '`file-put` stores a font, logo or template at `path` (`contentBase64`, up to 16 MiB a file), used once a ' +
     'slot names it; `file-delete` removes a file no slot names; `delete` deletes the system, a project’s falling ' +
     'back to the office’s and the office’s to the brand default. `use-for-project` copies `designSystemId` as a ' +

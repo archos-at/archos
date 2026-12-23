@@ -1,8 +1,9 @@
 from collections.abc import Sequence
 
 from cad_connector.archicad_port import WrongMoment
+from cad_connector.asked_elements import as_elements
 from cad_connector.element_pieces import office_properties, piece_of
-from cad_connector.element_reads import as_elements, with_values
+from cad_connector.element_reads import with_values
 from cad_connector.instances import Instance
 from cad_connector.wire import CallFailed, ElementRow
 

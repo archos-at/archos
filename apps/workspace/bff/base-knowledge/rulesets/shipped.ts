@@ -2,6 +2,7 @@ import classification from './seeds/at-oib-2023-building-class.json'
 import factDefinitions from './seeds/at-setup-fact-definitions.json'
 import factSources from './seeds/at-setup-fact-sources.json'
 import { rulesetValuesSchema } from '@/lib/base-knowledge/wire/ruleset'
+import { officeDay } from '@/lib/format'
 import type { StoredRuleset } from './select'
 
 const shipped = (id: string, seed: unknown): StoredRuleset => ({
@@ -22,7 +23,7 @@ const sameNode = (record: StoredRuleset, seed: StoredRuleset) =>
 
 export function withShippedFallback(
   released: readonly StoredRuleset[],
-  on: string = new Date().toISOString().slice(0, 10),
+  on: string = officeDay(),
   seeds: readonly StoredRuleset[] = SHIPPED_SETUP_RECORDS
 ): StoredRuleset[] {
   const kept = seeds.flatMap((seed) => {

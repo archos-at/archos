@@ -95,12 +95,13 @@ def read_answer(text: str, *, first_card: int = 1) -> MarkdownAnswer:
 class MarkdownAnswerStream:
     def __init__(self, *, first_card: int = 1) -> None:
         self._first_card = first_card
-        self._state = "header"  # header -> prose | code | card | heading | sources
+        self._state = "header"  # header -> prose | code | card | heading | sources | late header
         self._buf = ""
         self._mid_line = False  # part of the current prose line is already shown
         self._fence = ""
         self._card_lines: list[str] = []
         self._heading: list[str] = []
+        self._late: list[str] = []
         self._emitted: list[str] = []
         self._sources: list[str] = []
         self.cards: list[dict[str, Any] | None] = []
@@ -139,7 +140,7 @@ class MarkdownAnswerStream:
     def _advance(self, *, final: bool) -> str:
         if self._state == "header" and not self._header(final):
             return ""
-        shown = "".join(self._lines(final))
+        shown = "".join(self._lines(final)) + (self._no_late_header() if final else "")
         self._emitted.append(shown)
         return shown
 
@@ -188,6 +189,8 @@ class MarkdownAnswerStream:
             return line if self._state == "code" else _prose(line)
         if self._state in {"heading", "sources"}:
             return self._below_heading(line)
+        if self._state == "late header":
+            return self._late_header(line)
         if self._state == "card":
             if closes_fence(line, self._fence):
                 self.cards.append(card_payload("".join(self._card_lines)))
@@ -201,6 +204,10 @@ class MarkdownAnswerStream:
             return line
         if not is_short(line):
             return _prose(line)
+        if line.strip() == FRONT_MATTER_DELIMITER and self.masthead is None:
+            self._state = "late header"
+            self._late.append(line)
+            return ""
         if is_sources_heading(line):
             self._state = "heading"
             self._heading.append(line)
@@ -214,6 +221,24 @@ class MarkdownAnswerStream:
             return card_placeholder(self._first_card + len(self.cards))
         self._state = "code"
         return line
+
+    def _late_header(self, line: str) -> str:
+        """Between its `---` lines it is the header below the first words too; one `---` alone is a rule."""
+        field = header_line(line)
+        if field is not None and field[0] not in self._fields:
+            self._fields[field[0]] = field[1]
+            self._late.append(line)
+            return ""
+        if line.strip() == FRONT_MATTER_DELIMITER and self._fields:
+            self.masthead, self._late, self._state = dict(self._fields), [], "prose"
+            return ""
+        return self._no_late_header() + self._line(line)
+
+    def _no_late_header(self) -> str:
+        if self._state != "late header":
+            return ""
+        held, self._late, self._fields, self._state = "".join(self._late), [], {}, "prose"
+        return _prose(held)
 
     def _below_heading(self, line: str) -> str:
         if self._state == "sources":
@@ -234,6 +259,10 @@ class MarkdownAnswerStream:
         return "".join(held) + self._line(line)
 
     def _partial(self) -> str:
+        if self._state == "late header":
+            if may_be_header_line(self._buf) or is_delimiter_prefix(self._buf):
+                return ""  # a line of the header still being written
+            return self._no_late_header() + self._partial()
         if self._state in {"card", "heading", "sources"} or (not self._mid_line and is_short(self._buf)):
             return ""  # a closing fence, a heading or an opener may still be on its way
         if self._state == "code":
