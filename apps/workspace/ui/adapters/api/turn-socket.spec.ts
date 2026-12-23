@@ -346,6 +346,7 @@ describe('optional fields, by what the hello accepts', () => {
     ['the wake fields a job sends', { trigger: { kind: 'thread_mention', event_id: 'r-1', annotation_id: 'a-1' }, if_idle: true }, ['trigger', 'if_idle']],
     ['the frontend tools a page declares (ADR-0144)', { client_tools: ['show_in_viewer'] }, ['client_tools']],
     ['the plan beside the chat, with its file name', { beside_document_id: 'doc-og', beside_file_name: 'Grundriss_OG.pdf' }, ['beside_document_id']],
+    ['where the asker reads the answer', { answer_read_in: 'cad_window' }, ['answer_read_in']],
   ])('an optional part of a question: %s', (_what, fields, accepted) => {
     const bareQuestion = { type: 'user_message', conversation_id: 'conv_1', message_id: 'm1', text: 'Was heißt das?' } as const
     const question = { ...bareQuestion, ...fields } as ClientMessage

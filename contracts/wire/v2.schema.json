@@ -4473,6 +4473,24 @@
           "description": "The part of an earlier answer in this conversation that the person selected and asks this question about. Rendered for the model as what the question refers to. Sent only to a server whose hello accepts 'user_message.answer_excerpt'.",
           "title": "Answer Excerpt"
         },
+        "answer_read_in": {
+          "anyOf": [
+            {
+              "enum": [
+                "cad_window",
+                "phone",
+                "wide_screen"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the asker reads the answer, as the page knows it when the question is sent: cad_window is a narrow window inside the CAD program, beside the open model; phone is a phone-width screen; wide_screen is anything wider. Absent: not known, as for every headless sender. Sent only to a server whose hello accepts 'user_message.answer_read_in'.",
+          "title": "Answer Read In"
+        },
         "author_name": {
           "anyOf": [
             {

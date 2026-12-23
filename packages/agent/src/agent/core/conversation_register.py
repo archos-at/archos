@@ -183,6 +183,7 @@ def _turn_state(
         answer_excerpt=inputs.answer_excerpt,
         beside_file_name=inputs.beside_file_name,
         beside_document_id=inputs.beside_document_id,
+        answer_read_in=inputs.answer_read_in,
         project_context=context.project_context,
         project_memory=context.project_memory,
         office_memory=context.office_memory,
@@ -219,6 +220,7 @@ async def _finished(
         record_turn_facts(focus_region_viewed=registries.regions_viewed > 0)
     if inputs.answer_excerpt:
         record_turn_facts(answer_excerpt_chars=len(inputs.answer_excerpt))
+    record_turn_facts(answer_read_in=inputs.answer_read_in)
     if outcome.refusal is not None:
         return refused(outcome.refusal, message_id=message_id)
     assert outcome.state is not None

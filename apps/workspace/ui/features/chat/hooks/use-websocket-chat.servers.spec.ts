@@ -1,10 +1,12 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HELLO_TIMEOUT_MS } from '@/adapters/api/turn-socket'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 
 interface Sent {
   type: string
   message_id?: string
+  answer_read_in?: string
 }
 
 class FakeSocket {
@@ -208,5 +210,35 @@ describe('a v2 server that says hello and never answers', () => {
     expect(useChatStore.getState().isStreaming).toBe(false)
     await vi.waitFor(() => expect(errorCodes()).toContain('agent.response_interrupted'))
     expect(FakeSocket.instances.length).toBeLessThan(5)
+  })
+})
+
+describe('a question asked in the narrow window inside the CAD program', () => {
+  const hello = (accepts: string[]) => (socket: FakeSocket) => socket.receive({ ...HELLO, value: { build: 'abc1234', accepts } })
+  const question = () => FakeSocket.instances.flatMap((socket) => socket.sent).find((message) => message.type === 'user_message')
+
+  beforeEach(() => {
+    window.CadHost = { getStatus: vi.fn(async () => '{}'), connect: vi.fn(), openInBrowser: vi.fn() }
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === PHONE_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList
+    )
+  })
+  afterEach(() => {
+    delete window.CadHost
+  })
+
+  it('tells a server that accepts it where its answer is read', async () => {
+    FakeSocket.behave = hello(['user_message.answer_read_in'])
+    await ask()
+    await tick(HELLO_TIMEOUT_MS)
+    expect(question()).toMatchObject({ answer_read_in: 'cad_window' })
+  })
+
+  it('still asks an older server, without it', async () => {
+    FakeSocket.behave = hello([])
+    await ask()
+    await tick(HELLO_TIMEOUT_MS)
+    expect(question()).toBeDefined()
+    expect(question()).not.toHaveProperty('answer_read_in')
   })
 })

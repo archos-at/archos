@@ -6,6 +6,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel
 
+from agent.common.answer_read_in import AnswerReadIn
 from agent.common.wire_v2 import FocusElement
 from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
@@ -33,6 +34,7 @@ class ConversationState(BaseModel):
     answer_excerpt: str | None = None
     beside_file_name: str | None = None
     beside_document_id: str | None = None
+    answer_read_in: AnswerReadIn | None = None
     tasks_allowed: bool = True
     licensed_text_allowed: bool = False
     confined: bool = False

@@ -128,6 +128,10 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
     const { beside_document_id: _unread, beside_file_name: _name, ...rest } = shaped
     shaped = rest
   }
+  if (shaped.answer_read_in !== undefined && !accepts.has('user_message.answer_read_in')) {
+    const { answer_read_in: _unread, ...rest } = shaped
+    shaped = rest
+  }
   if (shaped.answer_excerpt != null && !accepts.has('user_message.answer_excerpt')) {
     const { answer_excerpt: excerpt, ...rest } = shaped
     shaped = { ...rest, text: `${asBlockquote(excerpt)}\n\n${rest.text}` }

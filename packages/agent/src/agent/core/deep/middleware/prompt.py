@@ -35,6 +35,7 @@ from agent.core.prompt import DOOR_TOOL
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
 from agent.core.prompt import answer_places_line
+from agent.core.prompt import answer_read_in_line
 from agent.core.prompt import focus_element_block
 from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_passage_block
@@ -80,6 +81,7 @@ NOTE_VALUES = frozenset(
     {
         "current_datetime",
         "user_info",
+        "answer_read_in_line",
         "focus_file_name",
         "focus_shelf_label",
         "focus_file_path",
@@ -252,7 +254,11 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     workspace = (
         f"## Workspace\n<workspace_state>\n{turn.workspace_block}\n</workspace_state>" if turn.workspace_block else None
     )
-    head = "\n".join(part for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info)) if part)
+    head = "\n".join(
+        part
+        for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info), answer_read_in_line(turn))
+        if part
+    )
     sections = (
         head,
         _focus(turn, tool_names),
