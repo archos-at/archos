@@ -186,12 +186,7 @@ export function ModulePicker({
           aria-label={t('intake.modulePickerAria', { module: stage.id, title: stage.title })}
           className="border-border bg-card focus-visible:ring-ring/40 mb-3 flex min-h-11 w-full items-center gap-3 rounded-control border px-3.5 text-left focus-visible:ring-2 lg:hidden"
         >
-          {/* Two spans: the content header below `lg` carries the same „Modul B“
-              as one text node, and a screen that has the bar and the header at
-              once (a tablet in portrait, a test) should find it once. */}
-          <span className="text-primary font-mono text-xs">
-            <span>Modul</span> <span>{stage.id}</span>
-          </span>
+          <span className="text-sm font-medium">{t('intake.moduleName', { module: stage.id })}</span>
           <span className="text-muted-foreground flex-1 text-xs tabular-nums">
             {currentStep + 1}/{stages.length}
           </span>
@@ -229,7 +224,7 @@ export function QuickStartToggle({
   t: Translator
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <>
       <Button
         type="button"
         variant={enabled ? 'default' : 'secondary'}
@@ -237,14 +232,15 @@ export function QuickStartToggle({
         onClick={onToggle}
         aria-pressed={enabled}
         aria-describedby="intake-schnellstart-hint"
+        title={enabled ? t('intake.quickStartOff') : t('intake.quickStartOn')}
         className="shrink-0"
       >
         <Sparkles className="size-4" aria-hidden />
         {t('intake.quickStart')}
       </Button>
-      <p id="intake-schnellstart-hint" className="text-muted-foreground max-w-[24rem] text-xs leading-snug sr-only sm:[@media(min-height:32rem)]:not-sr-only">
+      <p id="intake-schnellstart-hint" className="sr-only">
         {enabled ? t('intake.quickStartOn') : t('intake.quickStartOff')}
       </p>
-    </div>
+    </>
   )
 }

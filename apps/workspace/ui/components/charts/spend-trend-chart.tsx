@@ -40,15 +40,15 @@ export const SpendTrendChart: FC<SpendTrendChartProps> = ({
     <div className="usage-viz">
       {/* The selected day. `aria-live` so a keyboard walk announces each one;
           the min-height keeps the plot from jumping when the text wraps. */}
+      <div className="flex items-baseline justify-between gap-4">
       <p
-        className="min-h-5 text-sm leading-5 tabular-nums"
+        className="text-muted-foreground min-h-5 text-xs leading-5 tabular-nums"
         aria-live="polite"
         data-testid="spend-trend-readout"
       >
         {readout(points[selected])}
       </p>
-      <div className="flex justify-end">
-        <SectionLabel className="leading-4">{formatValue(maxValue)}</SectionLabel>
+        <SectionLabel className="shrink-0 leading-4">{formatValue(maxValue)}</SectionLabel>
       </div>
       <div
         ref={plotRef}

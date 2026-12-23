@@ -486,11 +486,7 @@ export const projects: typeof en.projects = {
         'Teile des bestehenden Projekt-Briefings konnten nicht geladen werden und werden beim Speichern ersetzt.',
       full: 'Das bestehende Projekt-Briefing konnte nicht geladen werden. Ihre Eingaben ersetzen es beim Speichern.',
     },
-    eyebrowEdit: 'Projekt-Briefing bearbeiten',
-    eyebrowCreate: 'Projekt-Briefing',
-    titleFallback: 'Erzählen Sie {productName} von diesem Projekt',
-    subtitle:
-      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+    moduleName: 'Modul {module}',
     moduleNav: 'Module',
     moduleNavAria: 'Wizard-Module',
     documentRole: {
@@ -638,7 +634,7 @@ export const projects: typeof en.projects = {
     updated: 'Notiz aktualisiert.',
     deleted: 'Notiz entfernt.',
     heading: 'Projektgedächtnis',
-    description: 'Was {productName} über dieses Projekt gelernt hat — bearbeitbar.',
+    description: 'Was {productName} über dieses Projekt gelernt hat. Sie können es bearbeiten.',
     audience: 'Alle Mitglieder dieses Projekts sehen diese Notizen.',
     addMemory: 'Notiz hinzufügen',
     kindAria: 'Art der Notiz',

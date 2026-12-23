@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { createDesignSystem, designSystemFileUrl } from '@/adapters/api/design-systems-client'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
+import { SettingsSectionIntro } from '@/components/settings/settings-panel'
 import { PageHeader } from '@/components/ui/page-header'
 import { useTranslations } from '@/i18n'
 import { designSystemsCopy } from '@/i18n/namespaces/design-systems'
@@ -78,7 +79,15 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
   const logoPath = draft?.design.assets.logo ?? null
   const logo = useLogo(logoPath && detail ? (uploads.get(logoPath) ?? designSystemFileUrl(detail.id, logoPath)) : null, detail?.revision)
   const missingFonts = useOfficeFonts(detail, draft?.design ?? null, uploads)
-  const header = (action?: ReactNode) => <PageHeader title={t('title')} action={action} />
+  const header = (action?: ReactNode) =>
+    projectId ? (
+      <div className="flex justify-end">
+        <SettingsSectionIntro title={t('title')} />
+        {action}
+      </div>
+    ) : (
+      <PageHeader title={t('title')} action={action} />
+    )
 
   if (look.failed || !resolved || !detail || !draft || !saved) {
     return (

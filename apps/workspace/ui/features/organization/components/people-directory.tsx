@@ -43,7 +43,7 @@ function RoleLabel({ slug }: { slug: string | null }): JSX.Element {
           name for it, because printing the same string twice reads as a
           rendering fault. */}
       <span>{roleName}</span>
-      {roleName !== slug ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
+      {roleName.toLowerCase() !== slug.toLowerCase() ? <code className="text-muted-foreground font-mono text-xs">{slug}</code> : null}
     </div>
   )
 }

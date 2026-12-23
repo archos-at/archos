@@ -10,9 +10,9 @@ export default async function PersonalMemoryPage(): Promise<JSX.Element> {
   return withPageSession(async () => {
     const t = await getTranslations(personalMemoryCopy)
     return (
-      <ShellContent data-titled-above="" className="pb-16 md:pb-10">
-        <BackLink className="touch-target mb-6" fallbackHref="/app" fallbackLabel={t('backToApp')} />
-        <PageHeader className="mb-8" title={t('title')} subtitle={t('subtitle')} subtitleOnPhone />
+      <ShellContent data-titled-above="">
+        <BackLink fallbackHref="/app" fallbackLabel={t('backToApp')} />
+        <PageHeader className="mb-6" title={t('title')} subtitle={t('subtitle')} subtitleOnPhone />
         <PersonalMemoryPanel />
       </ShellContent>
     )

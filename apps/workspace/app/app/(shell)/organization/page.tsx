@@ -1,6 +1,7 @@
 import { chatEffortFromSettings } from '@/lib/reasoning-settings/catalog'
+import { countryName } from '@/lib/format'
 import type { JSX } from 'react'
-import { Building2, FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
+import { FileDown, GraduationCap, Globe, Library, Mail, MessageSquareText, ShieldAlert, Users } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageSkills, isOrgAdmin } from '@/lib/authz/organizations'
 import { isOfficeStandardsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
@@ -90,13 +91,6 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
         {settings && !settings.homeCountry && <HomeCountryNotice />}
 
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="size-4 text-muted-foreground" aria-hidden />
-              {t('overview.title')}
-            </CardTitle>
-            <CardDescription>{t('overview.description')}</CardDescription>
-          </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -151,7 +145,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
                   <dt>
                     <SectionLabel>{t('overview.homeCountry')}</SectionLabel>
                   </dt>
-                  <dd className="mt-1 text-sm">{settings.homeCountry}</dd>
+                  <dd className="mt-1 text-sm">{countryName(settings.homeCountry, locale)}</dd>
                 </div>
               )}
               {createdLabel && (

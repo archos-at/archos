@@ -43,13 +43,13 @@ export function DocumentsTile({
       />
       {recent.length > 0 ? (
         <ul className="flex flex-col gap-1.5 text-sm">
-          {recent.slice(0, 3).map((doc) => (
+          {recent.slice(0, 5).map((doc) => (
             <li key={doc.id} className="flex min-w-0 items-baseline justify-between gap-3">
               <span className="min-w-0 truncate">{doc.filename}</span>
               <TimeAgo
                 date={new Date(doc.createdAt).toISOString()}
                 locale={locale}
-                className="text-muted-foreground shrink-0 text-xs"
+                className="text-muted-foreground shrink-0 text-xs lg:max-xl:hidden"
               />
             </li>
           ))}

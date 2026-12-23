@@ -38,7 +38,7 @@ export const search: typeof en.search = {
   total: '{count, plural, one {# Treffer} other {# Treffer}}',
   totalAtLeast: 'mindestens {count}',
   summaryAtLeast: 'mindestens {count} Treffer',
-  keys: '↑ ↓ wählen, Enter öffnet, Umschalt+F10 Aktionen, Esc leert',
+  keys: '↑ ↓ wählen, Enter öffnet',
   loadMore: 'Mehr zeigen',
   loadingMore: 'Wird geladen…',
   loadMoreFailed: 'Weitere Treffer konnten nicht geladen werden. Bitte erneut versuchen.',
