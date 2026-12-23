@@ -92,7 +92,8 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   'als', 'auf', 'aus', 'bei', 'bitte', 'das', 'dem', 'den', 'der', 'des', 'die', 'ein', 'eine', 'einem', 'einen', 'einer',
   'eines', 'es', 'fuer', 'gibt', 'hat', 'ich', 'im', 'ist', 'mir', 'mit', 'sagt', 'sind', 'und', 'unser', 'unsere',
   'diesem', 'diesen', 'dieser', 'dieses', 'er', 'ihre', 'ihren', 'ins', 'kann', 'mein', 'meine', 'meinem', 'meinen', 'meiner', 'nach', 'um',
-  'viele', 'vieler', 'von', 'vom', 'war', 'was', 'wem', 'wen', 'welche', 'welcher', 'welches', 'wer', 'wie', 'wir', 'zu', 'zum', 'zur',
+  'auch', 'mal', 'noch', 'nur', 'viele', 'vieler', 'von', 'vom', 'war', 'was', 'wem', 'wen', 'welche', 'welcher', 'welches', 'wer', 'werden', 'wie', 'wir', 'wird', 'wurde',
+  'zu', 'zum', 'zur',
 ])
 
 export function stemSearchWord(word: string): string {
@@ -196,7 +197,8 @@ export function objectsNoOperationKnows(query: string, corpus: readonly Searchab
   const named = (word: string) => operations.some(({ name, summary }) => contains(name, word) || contains(summary, word))
   const mentioned = (word: string) => operations.some(({ description }) => contains(description, word))
   const groups = rankedWordGroups(query)
-  const objects = groups.filter((group) => !group.some((word) => actions.has(stemSearchWord(word))))
+  const isAsked = (group: string[], place: number) => (place === 0 || place === groups.length - 1) && group.some((word) => actions.has(stemSearchWord(word)))
+  const objects = groups.filter((group, place) => !isAsked(group, place))
   const unknown = objects.filter((group) => !group.some((word) => named(word) || mentioned(word)))
   return objects.some((group) => group.some(named)) ? [] : unknown.flatMap(([word]) => (word === undefined ? [] : [word]))
 }
