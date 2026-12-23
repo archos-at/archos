@@ -17,6 +17,8 @@ BUILDING_MATERIALS = {
     INSULATING_PLASTER: "Dämmputz",
     PLASTER: "Putz",
 }
+WHITE_PLASTER, CLEAR_GLASS, BLACK_PAINT = 1, 2, 3
+SURFACES = {WHITE_PLASTER: "Putz weiß", CLEAR_GLASS: "Glas", BLACK_PAINT: "Farbe schwarz"}
 CORE_MATERIALS = (BRICK, CONCRETE)
 COMPOSITES = {
     1: "AW 25 HLZ + 18 WDVS",
@@ -59,6 +61,7 @@ ATTRIBUTES = {
     "Profile": PROFILES,
     "ZoneCategory": ZONE_CATEGORIES,
     "BuildingMaterial": BUILDING_MATERIALS,
+    "Surface": SURFACES,
 }
 
 

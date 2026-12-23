@@ -23,6 +23,7 @@ HOSTED = {"Wall": ("Door", "Window"), "Roof": ("Skylight",), "Shell": ("Skylight
 HOSTS_FLAG = {"Door": "hasDoor", "Window": "hasWindow"}
 HIERARCHIES = ("Railing", "CurtainWall", "Stair", "Beam", "Column")
 STAIR_PARTS = ("Riser", "Tread")
+MARKER = "Object"
 CAPTURE, CHANGES, RELEASE = (
     "elements_capture_element_state",
     "elements_get_element_changes_since",
@@ -248,10 +249,12 @@ async def changes_since(instance: Instance, baseline: Baseline) -> Changes:
 
 
 def _is_whole(detail: dict | None) -> bool:
-    """Not a part, such as the segment of a beam, which comes and goes with the element it belongs to."""
+    """Not a part, such as the segment of a beam or a door's marker, which comes and goes with what it belongs to."""
     if not exists(detail):
         return False
     kind = detail["type"]
+    if kind == MARKER and (detail.get("details") or {}).get("ownerElementId"):
+        return False
     return kind not in STAIR_PARTS and not any(kind != one and kind.startswith(one) for one in HIERARCHIES)
 
 

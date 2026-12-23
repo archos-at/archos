@@ -1,6 +1,17 @@
 import time
 
-from cad_simulator import alone, composites, drawing, layout_book, model_facts, reading, undo_list, viewing, zones
+from cad_simulator import (
+    alone,
+    composites,
+    drawing,
+    layout_book,
+    library_settings,
+    model_facts,
+    reading,
+    undo_list,
+    viewing,
+    zones,
+)
 from cad_simulator.archicad import Archicad, ArchicadQuit, CommandError
 from cad_simulator.batch import BATCHABLE, Handler, execute_commands
 from cad_simulator.schema_check import available_since, input_problem, is_known, output_problem
@@ -16,7 +27,7 @@ TAPIR: dict[str, Handler] = {
     "DeleteAttributes": composites.delete_attributes,
     "CopyElements": alone.copy_elements,
     "ModifyDoors": alone.modify_doors,
-    "SetGDLParametersOfElements": alone.set_gdl_parameters,
+    "SetGDLParametersOfElements": library_settings.set_parameters,
     "SetProjectInfoField": alone.set_project_info,
     "CreateLabels": drawing.create_labels,
     "DeselectAll": viewing.deselect_all,
@@ -25,6 +36,7 @@ TAPIR: dict[str, Handler] = {
     "FilterElements": viewing.filter_elements,
     "Get3DGeometryOfElements": model_facts.geometry,
     "GetBodyMaterialsOfElements": model_facts.body_materials,
+    "GetGDLParametersOfElements": library_settings.read_parameters,
     "GetGeoLocation": model_facts.geo_location,
     "GetIFCAttributesOfElements": model_facts.ifc_attributes,
     "GetIFCPropertiesOfElements": model_facts.ifc_properties,

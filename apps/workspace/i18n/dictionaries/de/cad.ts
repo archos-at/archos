@@ -238,6 +238,7 @@ export const cad: typeof en.cad = {
     leaveOut: 'Diese auslassen',
     deleted: 'wird gelöscht',
     added: 'Neu',
+    left: 'bisher',
     wall: {
       before: 'Aufbau bisher: {name}, {thickness}',
       after: 'Aufbau neu: {name}, {thickness}',

@@ -29,6 +29,15 @@ def section_after(before: Leaves, after: Leaves, builds: Mapping[str, CompositeB
     return _section(thickness, expected if trusted else None)
 
 
+def faces_of_new(given: Leaves, builds: Mapping[str, CompositeBuild]) -> dict[str, float]:
+    build = _build({"structureType": "Composite", **given}, builds)
+    thickness = build.thickness if build else _thickness(given)
+    outside = _outside(given.get("referenceLineLocation", "Outside"), build, thickness)
+    if outside is None or not same(given.get("offset", 0.0), 0.0):
+        return {}
+    return {"begThickness": thickness, "offsetFromOutside": outside}
+
+
 def _section(thickness: Any, outside: Any) -> dict[str, float]:
     if not is_number(thickness) or not thickness:
         return {}

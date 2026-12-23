@@ -47,6 +47,7 @@ COMMANDS = (
     "GetElementsByIFCIds",
     "GetElementsByType",
     "GetFavoritesByType",
+    "GetGDLParametersOfElements",
     "GetGeoLocation",
     "GetIFCAttributesOfElements",
     "GetIFCExportTranslators",

@@ -266,6 +266,27 @@ export const ROOM_SCENE = {
   picture: drawnAs(planWith((one) => (offices.includes(one) ? 'changed' : 'context'))),
 } satisfies Scene
 
+const partition = STORY.filter(({ id }) => id === 'IW-02')
+const BY = 0.3
+const around = planWith((one) => (partition.includes(one) ? 'left' : 'context'))
+export const MOVED_SCENE = {
+  title: 'Die Wand zwischen 2.01 und 2.02 rückt um 30 cm nach Norden',
+  reason: null,
+  leftOut: [],
+  changes: rowsOf(partition, () => [{ field: 'begCoordinate.y', before: 4.45, after: 4.45 + BY }], 'modify'),
+  picture: drawnAs({
+    ...around,
+    shapes: around.shapes.flatMap((shape): Shape[] =>
+      shape.role === 'left'
+        ? [
+            { ...shape, guid: null, leftBy: shape.guid ?? undefined },
+            { ...shape, role: 'changed', points: shape.points.map(([x, y]): Point => [x, y + BY]) },
+          ]
+        : [shape]
+    ),
+  }),
+} satisfies Scene
+
 /** A sentence that does not begin with the number, and no drawing. */
 export const WORDED_SCENE = {
   title: `Außenwände im 2. OG auf ${NEW} setzen`,

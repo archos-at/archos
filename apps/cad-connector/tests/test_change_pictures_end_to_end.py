@@ -4,7 +4,7 @@ from cad_connector import calls
 from cad_connector.story_plans import zone_name_or_number
 from cad_simulator import batch, commands, writing
 from cad_simulator.archicad import CommandError
-from cad_simulator.attributes import COMPOSITES
+from cad_simulator.attributes import COMPOSITES, attribute_guid
 from cad_simulator.building import FIRST_DOOR, STORIES
 from cad_simulator.commands import OFFICIAL, TAPIR
 from change_requests import FIRE, change, moving, setting
@@ -126,6 +126,32 @@ def test_what_is_new_is_drawn_without_a_guid_and_a_copy_where_it_goes(open_offic
     found = open_office.workspace.result("rehearse", change(steps=steps))
     drawn = {one["type"]: one["points"][0] for one in found["plan"]["shapes"] if one["guid"] is None}
     assert drawn == {"Window": [4.5, 0.0], "Wall": [20.0, 0.0]}
+
+
+def test_what_moves_is_drawn_where_it_goes_and_where_it_stood(open_office):
+    wall, other = outer_walls(open_office)[:2]
+    steps = (moving(wall.guid, 0.3),)
+    found = open_office.workspace.result("rehearse", change(setting(guid=other.guid), steps=steps))
+    drawn = {one["role"]: one for one in found["plan"]["shapes"] if one.get("leftBy", one["guid"]) == wall.guid}
+    assert (drawn["left"]["points"][0], drawn["left"]["guid"]) == ([0.0, 0.0], None)
+    assert (drawn["changed"]["points"][0], drawn["changed"]["height"]) == ([0.3, 0.0], drawn["left"]["height"])
+    assert [one["leftBy"] for one in found["plan"]["shapes"] if one["role"] == "left"] == [wall.guid]
+
+
+def test_a_new_wall_is_drawn_as_thick_as_its_build_and_up_to_the_story_it_is_linked_to(open_office):
+    given = {
+        "floorIndex": 1,
+        "begCoordinate": {"x": 1.0, "y": 2.0},
+        "endCoordinate": {"x": 5.0, "y": 2.0},
+        "compositeId": {"guid": attribute_guid("Composite", 2)},
+        "relativeTopStory": 1,
+    }
+    steps = ({"command": "elements_create_walls", "params": {"wallsData": [given]}},)
+    found = open_office.workspace.result("rehearse", change(steps=steps))
+    (new,) = [one for one in found["plan"]["shapes"] if one["guid"] is None]
+    assert (new["closed"], new["base"], new["height"]) == (True, 0.0, 3.0)
+    across = {y for _, y in new["points"]}
+    assert max(across) - min(across) == pytest.approx(0.52)
 
 
 def test_what_a_label_is_put_to_and_the_line_of_a_dimension_show_where_something_new_comes(open_office):

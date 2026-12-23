@@ -225,6 +225,7 @@ export const cad = {
     leaveOut: 'Leave these out',
     deleted: 'will be deleted',
     added: 'New',
+    left: 'until now',
     wall: {
       before: 'Build-up until now: {name}, {thickness}',
       after: 'New build-up: {name}, {thickness}',

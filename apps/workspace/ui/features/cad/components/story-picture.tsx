@@ -14,10 +14,10 @@ export type StoryView = 'plan' | 'space'
 
 const READ_IN_PLAN: ReadonlySet<string> = new Set(['Zone', 'Door', 'Slab', 'Label'])
 
-/** What gets a value of its own is read where it is written; walls, columns and windows are known by where they stand in the building; doors and rooms by the plan around them. */
+/** What gets a value of its own is read where it is written; walls, columns and windows are known by where they stand in the building; doors, rooms and what moves by the plan around them. */
 export function firstView(plan: Plan, words?: StoryPlanProps['words']): StoryView {
-  if (words?.size) return 'plan'
   const told = plan.shapes.filter(({ role }) => role !== 'context')
+  if (words?.size || told.some(({ leftBy, type, height }) => leftBy !== undefined || (type === 'Wall' && height === undefined))) return 'plan'
   const standing = told.filter(({ type, height }) => height !== undefined && !READ_IN_PLAN.has(type))
   return told.length > 0 && standing.length * 2 >= told.length ? 'space' : 'plan'
 }

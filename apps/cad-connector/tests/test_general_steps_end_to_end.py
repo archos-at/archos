@@ -1,9 +1,13 @@
+import math
+from dataclasses import replace
+
 import pytest
 
-from cad_simulator.alone import ANGLE, FRAME, WIDTH
 from cad_simulator.archicad import CommandError
+from cad_simulator.attributes import BLACK_PAINT, named_guid
 from cad_simulator.building import FIRST_DOOR
 from cad_simulator.commands import TAPIR
+from cad_simulator.library_settings import ANGLE, FRAME, FRAME_SURFACE, LAST_CHANGED, WIDTH
 from change_requests import BRICK_WALL, change, moving, setting
 
 pytestmark = pytest.mark.e2e
@@ -36,7 +40,7 @@ def filing(name: str, note: str, **more) -> dict:
     return step(FOLDER, {"folderParameters": {"name": name}, **more}, note)
 
 
-def turning(value: float = 45.0, name: str = ANGLE, guid: str = FIRST_DOOR) -> dict:
+def turning(value: float | str = math.pi / 4, name: str = ANGLE, guid: str = FIRST_DOOR) -> dict:
     given = [{"name": name, "value": value}]
     return step(GDL, {"elementsWithGDLParameters": [{"elementId": {"guid": guid}, "gdlParameters": given}]}, None)
 
@@ -99,17 +103,37 @@ def test_steps_of_both_kinds_run_in_their_order(open_office):
 
 def test_a_dry_run_of_its_own_names_the_values_it_would_change(open_office):
     found, wanted = previewed(open_office, turning())
-    assert facts(found["changes"]) == [("modify", ANGLE, 90.0, 45.0)]
+    assert facts(found["changes"]) == [("modify", "Öffnungswinkel", 90.0, 45.0)]
     assert "unrehearsed" not in found
     result = open_office.workspace.result("apply", wanted)
     assert (result["verified"], result["answered"]) == (1, 1)
-    assert open_office.archicad.gdl_parameters[FIRST_DOOR][ANGLE] == 45.0
+    assert open_office.archicad.gdl_parameters[FIRST_DOOR][ANGLE] == math.pi / 4
 
 
 def test_what_follows_from_a_parameter_is_told_with_it(open_office):
     result = applied(open_office, turning(1.1, WIDTH))
-    assert facts(result["changes"]) == [("modify", WIDTH, 0.8, 1.1)]
+    assert facts(result["changes"]) == [("modify", "Nominalbreite", 0.8, 1.1)]
     assert result["alsoChanged"] == []
+
+
+def test_a_surface_is_told_by_its_name(open_office):
+    found, _ = previewed(open_office, turning(BLACK_PAINT, FRAME_SURFACE))
+    assert facts(found["changes"]) == [
+        ("modify", "Türrahmen Oberflächenmaterial außen", "Putz weiß", "Farbe schwarz"),
+    ]
+
+
+def test_a_setting_archicad_has_no_name_for_is_told_where_it_was_asked_for(open_office):
+    found, _ = previewed(open_office, turning("mine", LAST_CHANGED))
+    assert [(one["field"], one["before"]) for one in found["changes"]] == [(LAST_CHANGED, "")]
+
+
+def test_the_marker_of_a_changed_door_is_no_surprise(open_office):
+    archicad = open_office.archicad
+    door, owner = archicad.element(FIRST_DOOR), {"ownerElementId": {"guid": FIRST_DOOR}, "ownerElementType": "Door"}
+    archicad.put(replace(door, guid=named_guid("marker"), kind="Object", element_id="", details=owner))
+    result = applied(open_office, turning())
+    assert (result["verified"], result["alsoChanged"]) == (1, [])
 
 
 def test_a_dry_run_that_refuses_ends_the_preview(open_office):
