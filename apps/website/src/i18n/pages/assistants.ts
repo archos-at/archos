@@ -1,10 +1,10 @@
 const de = {
-  title: 'Claude und ChatGPT im Architekturbüro',
+  title: 'MCP-Server für Architekturbüros: Claude und ChatGPT',
   description:
     '{name} ist der MCP-Server für Architekturbüros. Verbinden Sie Claude, ChatGPT oder Cursor, und Ihr Assistent arbeitet mit Projekten, Plänen und Entscheidungen.',
   hero: {
     title: 'Ihr Büro in Claude\nund ChatGPT.',
-    text: 'Der Assistent, den Sie schon nutzen, bekommt dasselbe Werkzeug wie Sie.',
+    text: '{name} ist der MCP-Server für Architekturbüros. Der Assistent, den Sie schon nutzen, bekommt dasselbe Werkzeug wie Sie.',
   },
   toolbox: {
     title: 'Der Werkzeugkasten\nsteht offen.',
@@ -97,12 +97,12 @@ const de = {
 }
 
 const en: typeof de = {
-  title: 'Claude and ChatGPT for architecture firms',
+  title: 'MCP server for architecture firms: Claude and ChatGPT',
   description:
     '{name} is the MCP server for architecture firms. Connect Claude, ChatGPT or Cursor, and your assistant works with your projects, plans and decisions.',
   hero: {
     title: 'Your firm in Claude\nand ChatGPT.',
-    text: 'The assistant you already use gets the same tools as you.',
+    text: '{name} is the MCP server for architecture firms. The assistant you already use gets the same tools as you.',
   },
   toolbox: {
     title: 'The toolbox\nis open.',
