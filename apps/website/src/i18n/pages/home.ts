@@ -64,7 +64,7 @@ const de = {
   },
   assistants: {
     title: 'Auch in Claude\nund ChatGPT.',
-    text: '{name} ist ein MCP-Server. Verbinden Sie den Assistenten, den Sie schon nutzen, und er arbeitet mit demselben Werkzeug wie Ihr Büro.',
+    text: '{name} ist der MCP-Server für Architekturbüros. Verbinden Sie den Assistenten, den Sie schon nutzen, und er arbeitet mit demselben Werkzeug wie Ihr Büro.',
     link: 'So verbinden Sie ihn',
   },
   built: {
@@ -206,7 +206,7 @@ const en: typeof de = {
   },
   assistants: {
     title: 'In Claude\nand ChatGPT, too.',
-    text: '{name} is an MCP server. Connect the assistant you already use, and it works with the same tools as your firm.',
+    text: '{name} is the MCP server for architecture firms. Connect the assistant you already use, and it works with the same tools as your firm.',
     link: 'How to connect it',
   },
   built: {
