@@ -218,6 +218,9 @@
         "updatedAt": {
           "type": "string"
         },
+        "copiedAt": {
+          "type": "string"
+        },
         "bytesReadable": {
           "type": "boolean"
         },
@@ -492,6 +495,9 @@
                 "type": "string"
               },
               "updatedAt": {
+                "type": "string"
+              },
+              "copiedAt": {
                 "type": "string"
               },
               "bytesReadable": {
@@ -783,6 +789,9 @@
               "type": "string"
             },
             "updatedAt": {
+              "type": "string"
+            },
+            "copiedAt": {
               "type": "string"
             },
             "bytesReadable": {

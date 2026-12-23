@@ -48,7 +48,7 @@ export const cadInstall = {
       },
       workspace: {
         name: 'At {productName}, in {place}',
-        copy: 'When a model belongs to a project, a 3D copy comes here by itself.',
+        copy: 'When a model belongs to a project, each new version is copied here by itself in 3D.',
         without: 'Without a project nothing is copied.',
         more: 'What is copied',
         security: 'More about data security',
@@ -77,7 +77,7 @@ export const cadInstall = {
     stop: {
       title: 'How to stop it again',
       computer: { text: 'For one computer, for example when someone leaves the office:', more: 'End the connection' },
-      copies: { text: 'For the copies:', more: 'Switch off or delete' },
+      copies: { text: 'For the copied versions:', more: 'Switch off or delete' },
       all: 'For everyone: your IT removes {productName} from the computers. The same text says how. Your Archicad files stay.',
     },
     read: 'Read the text first',

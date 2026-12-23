@@ -37,6 +37,8 @@ vi.mock('./ifc-viewer-canvas', () => ({
     onContextTarget?: (target: { x: number; y: number; element: BimViewerElement | null; atMetres: number | null }) => void
     boxedExpressId?: number | null
     fitNonce?: number
+    newerSourceUrl?: string | null
+    onNewerShown?: () => void
   }) => {
     const { onStatus, onBounds } = props
     useEffect(() => {
@@ -49,6 +51,7 @@ vi.mock('./ifc-viewer-canvas', () => ({
     return (
       <>
         <canvas data-testid="ifc-canvas" data-boxed={props.boxedExpressId ?? ''} data-fit={props.fitNonce ?? 0} tabIndex={0} />
+        <button type="button" data-testid="draw-newer" data-url={props.newerSourceUrl ?? ''} onClick={() => props.onNewerShown?.()} />
         <button type="button" data-testid="rest-on-wall" onClick={() => props.onHover?.({ element: WALL, x: 40, y: 30 })} />
         <button type="button" data-testid="leave-canvas" onClick={() => props.onHover?.(null)} />
         <button type="button" data-testid="click-wall" onClick={() => props.onSelect?.(WALL)} />
@@ -106,15 +109,17 @@ vi.mock('../hooks/use-bim-model', () => ({
     error: null,
     reload: () => {},
   }),
-  useBimElements: (modelId: string | null) => ({
+  useBimElements: (modelId: string | null, readAt: string | null) => ({
     data: modelId ? state.elements : null,
+    readAt,
     isLoading: false,
     error: null,
     reload: () => {},
   }),
   useBimElementDetail: () => ({ data: state.detail, isLoading: false, error: null }),
-  useBimModelSource: (modelId: string | null) => ({
+  useBimModelSource: (modelId: string | null, _webGpu: boolean, readAt: string | null) => ({
     data: modelId ? state.sourceUrl : null,
+    readAt,
     isLoading: false,
     error: state.sourceError,
     reload: sourceReload,
@@ -894,5 +899,50 @@ describe('ModelView — nothing to show', () => {
     render(<Harness />)
     await screen.findByTestId('ifc-canvas')
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('The model is on screen')
+  })
+})
+
+describe('a newer version of the model while somebody looks at it', () => {
+  const ROOF = { ...WALL, globalId: 'g-r1', expressId: 90, name: 'Dach' }
+  const summaryWith = (storey: string) => {
+    const summary = model().summary!
+    return { ...summary, storeys: [...summary.storeys, { globalId: null, expressId: 3, name: storey, elevation: 6.4, elementCount: 1 }] }
+  }
+  const filed = (by: string) => ({ version: 1, at: new Date().toISOString(), by })
+  const waiting = () => screen.getByTestId('draw-newer').dataset.url
+  const tuesdayComes = () => {
+    state.models = [model({ extractedAt: 'tuesday', filed: filed('Ben'), summary: summaryWith('Dachgeschoss') })]
+    state.elements = [WALL, ROOF]
+    state.sourceUrl = 'https://example.test/haus-a-2.ifc'
+  }
+
+  beforeEach(() => {
+    state.models = [model({ extractedAt: 'monday', filed: filed('Anna') })]
+  })
+
+  it('keeps drawing, storeys and words of the one on the stage, and goes to the newer at a press', async () => {
+    const { rerender } = render(<Harness />)
+    const canvas = await screen.findByTestId('ifc-canvas')
+    tuesdayComes()
+    rerender(<Harness />)
+    expect(screen.getByTestId('model-stand')).toHaveTextContent(/^Older version: .*Anna · new version ready/)
+    expect(screen.queryByRole('button', { name: /Dachgeschoss/ })).toBeNull()
+    expect(waiting()).toBe('')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(waiting()).toBe(state.sourceUrl)
+    await userEvent.click(screen.getByTestId('draw-newer'))
+    expect(screen.getByTestId('model-stand')).toHaveTextContent(/^Current version: .*Ben$/)
+    expect(screen.getByRole('button', { name: /Dachgeschoss/ })).toBeInTheDocument()
+    expect(screen.getByTestId('ifc-canvas')).toBe(canvas)
+  })
+
+  it('goes there without a press when it is asked to show an element only the newer one has', async () => {
+    const { rerender } = render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    tuesdayComes()
+    rerender(<Harness />)
+    act(() => handModelView('doc-1', { highlights: [{ globalIds: ['g-r1'], status: 'info' }] }))
+    await waitFor(() => expect(waiting()).toBe(state.sourceUrl))
   })
 })

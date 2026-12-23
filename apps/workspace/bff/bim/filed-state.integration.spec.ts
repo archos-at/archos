@@ -94,6 +94,21 @@ describe.skipIf(!url)('a model filed again, against Postgres', () => {
     expect((await states.filedStates(ORG, reader, [stillShown])).get(first.documentId)).toMatchObject({ version: 1, by: 'Anna' })
   })
 
+  it('dates a version that came from an open model by when it was taken there, not by when its file arrived', async () => {
+    const { documentId } = await fileModel('Anna', 'c', 'Zubau.ifc')
+    await scanned()
+    const [{ id }] = await execute<{ id: string }>(
+      sql`INSERT INTO cad_models (organization_id, project_id, name, document_id, created_by) VALUES (${ORG}, ${projectId}, 'Zubau', ${documentId}, 'anna') RETURNING id`
+    )
+    await execute(sql`
+      INSERT INTO cad_states (organization_id, project_id, model_id, content_hash, frame, elements, occasion, created_by, created_at, version_id)
+      SELECT ${ORG}, ${projectId}, ${id}, ${'c'.repeat(64)}, '{}', '{}', 'opened', 'anna', '2026-12-22T18:27:00Z', published_version_id FROM documents WHERE id = ${documentId}`)
+    for (const newerVersion of [null, 'reading'] as const) {
+      const said = await states.filedStates(ORG, reader, [{ ...current(documentId), newerVersion }])
+      expect(said.get(documentId)).toMatchObject({ at: '2026-12-22T18:27:00.000Z', by: 'Anna' })
+    }
+  })
+
   it('adds no version for the same bytes once they were read', async () => {
     await scanned()
     expect(await fileModel('Anna', 'b')).toMatchObject({ unchanged: true })

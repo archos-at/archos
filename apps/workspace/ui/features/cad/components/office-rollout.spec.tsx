@@ -79,7 +79,7 @@ describe('what the office sends its IT', () => {
     const [computer, workspace, provider, ...more] = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem').map((place) => place.textContent)
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
-    expect(workspace).toMatch(/in Wien.*kommt von selbst eine 3D-Kopie hierher.*Ohne Projekt wird nichts kopiert/)
+    expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Nichts davon wird gespeichert oder zum Trainieren verwendet/)
     cleanup()
     keepsNothing = false

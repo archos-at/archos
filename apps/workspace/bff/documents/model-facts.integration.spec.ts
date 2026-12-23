@@ -21,6 +21,7 @@ describe.skipIf(!url)('what a listed model file is, against Postgres', () => {
   let tenant: typeof import('@/lib/db/tenant-context').withTenant
   let database: typeof import('@/lib/db')
   let withModelFacts: typeof import('./model-facts').withModelFacts
+  let versionsCopiedAt: typeof import('./model-facts').versionsCopiedAt
   let projectId = ''
 
   const execute = async <T>(query: ReturnType<typeof sql>, organizationId = ORG): Promise<T[]> =>
@@ -49,7 +50,7 @@ describe.skipIf(!url)('what a listed model file is, against Postgres', () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     tenant = (await import('@/lib/db/tenant-context')).withTenant
     database = await import('@/lib/db')
-    withModelFacts = (await import('./model-facts')).withModelFacts
+    ;({ withModelFacts, versionsCopiedAt } = await import('./model-facts'))
     const [project] = await execute<{ id: string }>(
       sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Haus', 'anna', 'facts') RETURNING id`
     )
@@ -74,6 +75,14 @@ describe.skipIf(!url)('what a listed model file is, against Postgres', () => {
     await copyOf(replaced.id, randomUUID())
     const told = await withModelFacts(ORG, [copied, replaced])
     expect(told.map(({ modelCopy }) => modelCopy)).toEqual([{ at: '2026-12-22T18:27:00.000Z', by: 'Anna' }, null])
+  })
+
+  it('says of each version whether it came by itself and when, to its own office only', async () => {
+    const copied = await file(null)
+    const [byItself, byHand] = [{ id: copied.publishedVersionId as string }, { id: randomUUID() }]
+    await copyOf(copied.id, byItself.id)
+    expect([...(await versionsCopiedAt(ORG, copied, [byItself, byHand]))]).toEqual([[byItself.id, new Date('2026-12-22T18:27:00Z')]])
+    expect((await versionsCopiedAt(OTHER_ORG, copied, [byItself, byHand])).size).toBe(0)
   })
 
   it('tells another office nothing', async () => {

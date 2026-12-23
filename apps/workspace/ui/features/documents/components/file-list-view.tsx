@@ -3,6 +3,7 @@
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { ModelCopyNote } from './model-copy-note'
 import { isModelRead } from '../lib/in-flight-wording'
+import { contentSince } from '../lib/file-item'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Mail } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
@@ -305,7 +306,7 @@ const FileListRowItem = memo(function FileListRowItem({
     indexCode && t('list.indexNamed', { index: indexCode }),
     older ? t('revisionBadge.older') : newest ? newest.label : approvalState && !file.mailThread ? documentVersionStateLabel(approvalState, t) : null,
     threadFacts ?? (typeof file.fileSize === 'number' ? formatBytes(file.fileSize, locale) : null),
-    formatRelativeTime(file.createdAt, locale),
+    !file.modelCopy && formatRelativeTime(file.createdAt, locale),
   ]
   const lit = useFilingHighlighted(file.id)
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
@@ -461,11 +462,11 @@ const FileListRowItem = memo(function FileListRowItem({
       )}
       <TableCell className={cn(FILE_LIST_DATE_CELL, CELL)}>
         <time
-          dateTime={file.createdAt}
-          title={formatAbsoluteTime(file.createdAt, locale)}
+          dateTime={contentSince(file)}
+          title={formatAbsoluteTime(contentSince(file), locale)}
           suppressHydrationWarning
         >
-          {formatRelativeTime(file.createdAt, locale)}
+          {formatRelativeTime(contentSince(file), locale)}
         </time>
       </TableCell>
       {renderActions && (

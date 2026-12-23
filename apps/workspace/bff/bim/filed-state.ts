@@ -2,6 +2,7 @@ import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { cadStates } from '@/lib/db/schema/cad'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
@@ -11,7 +12,8 @@ import type { BimModelHeader } from './model-queries'
 import { modelListReader } from './model-service'
 import type { FiledState } from './types'
 
-const filedAt = sql`coalesce(${documentVersions.publishedAt}, ${documentVersions.createdAt}, ${documents.createdAt})`.mapWith(documents.createdAt)
+const copiedOrFiledAt = sql`coalesce(${cadStates.createdAt}, ${documentVersions.publishedAt}, ${documentVersions.createdAt}, ${documents.createdAt})`.mapWith(documents.createdAt)
+const ofItsState = and(eq(cadStates.versionId, documentVersions.id), eq(cadStates.organizationId, documentVersions.organizationId))
 const filedBy = sql<string>`coalesce(${documentVersions.createdBy}, ${documents.createdBy})`
 
 type Read = Pick<BimModelHeader, 'documentId' | 'extractedAt' | 'newerVersion'>
@@ -21,9 +23,10 @@ type Filed = { version: number | null; at: Date; by: string }
 async function versionsRead(organizationId: string, reader: DocumentReader, models: readonly Read[]): Promise<Map<string, Filed>> {
   if (models.length === 0) return new Map()
   const rows = await getDb()
-    .select({ documentId: documents.id, version: documentVersions.versionNumber, at: filedAt, by: filedBy })
+    .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy })
     .from(documentVersions)
     .innerJoin(documents, and(eq(documents.id, documentVersions.documentId), eq(documents.organizationId, organizationId)))
+    .leftJoin(cadStates, ofItsState)
     .where(
       and(
         eq(documentVersions.organizationId, organizationId),
@@ -47,7 +50,7 @@ export async function filedStates(organizationId: string, reader: DocumentReader
   if (models.length === 0) return new Map()
   const states = await withTenant({ organizationId }, async () => {
     const published = await getDb()
-      .select({ documentId: documents.id, version: documentVersions.versionNumber, at: filedAt, by: filedBy })
+      .select({ documentId: documents.id, version: documentVersions.versionNumber, at: copiedOrFiledAt, by: filedBy })
       .from(documents)
       .leftJoin(
         documentVersions,
@@ -57,6 +60,7 @@ export async function filedStates(organizationId: string, reader: DocumentReader
           eq(documentVersions.organizationId, organizationId)
         )
       )
+      .leftJoin(cadStates, ofItsState)
       .where(and(eq(documents.organizationId, organizationId), documentVisibleTo(reader), inArray(documents.id, models.map((model) => model.documentId))))
     const behind = await versionsRead(organizationId, reader, models.filter((model) => model.newerVersion !== null))
     return new Map<string, Filed>([...published.map((row) => [row.documentId, row] as const), ...behind])

@@ -201,6 +201,8 @@ export const documentVersionViewSchema = z.object({
   behind: behindSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** When it came by itself from a model somebody had open; absent for a version a person or the agent put there. */
+  copiedAt: z.string().optional(),
   bytesReadable: z.boolean().optional(),
   mailOrigins: z.array(mailOriginViewSchema).optional(),
 })

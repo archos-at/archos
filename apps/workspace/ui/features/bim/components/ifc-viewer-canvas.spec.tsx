@@ -1234,16 +1234,16 @@ describe('a newer version of the model on screen', () => {
   })
 
   it('leaves the older one standing when the newer cannot be read', async () => {
-    const onNewerShown = vi.fn()
-    const onStatus = vi.fn()
+    const [onNewerShown, onNewerFailed, onStatus] = [vi.fn(), vi.fn(), vi.fn()]
     const { rerender } = await mountLoaded({ onStatus })
     await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'ready' })))
     loadOrder.length = 0
     kernel.failWith = new Error('not readable')
-    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" newerSourceUrl={NEWER} onNewerShown={onNewerShown} elements={ELEMENTS} onStatus={onStatus} />)
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" newerSourceUrl={NEWER} onNewerShown={onNewerShown} onNewerFailed={onNewerFailed} elements={ELEMENTS} onStatus={onStatus} />)
     await waitFor(() => expect(capturePosthogException).toHaveBeenCalledWith(expect.any(Error), { source: 'ifc-viewer-newer-version' }))
     expect(loadOrder).not.toContain('clear')
     expect(onNewerShown).not.toHaveBeenCalled()
+    expect(onNewerFailed).toHaveBeenCalledOnce()
     expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ phase: 'ready' }))
   })
 })

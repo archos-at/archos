@@ -1,54 +1,40 @@
 'use client'
 
-import { useState, type JSX } from 'react'
-import { formatShortDay, formatTimeOfDay, localCalendarDay } from '@/lib/format'
-import type { FiledState } from '@/lib/bim/types'
+import type { JSX } from 'react'
+import { Button } from '@/components/ui/button'
+import { formatMoment } from '@/lib/format'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
-import type { Translator } from '@/i18n'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSurface } from './viewer'
 import { useSharedModel } from '../hooks/use-shared-model'
 
-function when({ at, by }: FiledState, t: Translator, locale: string): string {
-  const day = localCalendarDay(new Date(at))
-  const today = day === localCalendarDay()
-  const words = today ? t('stand.today', { time: formatTimeOfDay(at, locale) }) : t('stand.earlier', { day: formatShortDay(day, locale), time: formatTimeOfDay(at, locale) })
-  return by ? `${words}, ${by}` : words
-}
-
-interface Drawn {
-  modelId: string
-  filed: FiledState
-}
-
-const NEWS = { reading: 'stand.arriving', failed: 'stand.unreadable' } as const
-
-/** Only the copy of a model somebody works on can be up to date; a file put there by hand claims nothing. */
+/** Only a version that came from an open model can be compared with it; a file put there by hand claims nothing. */
 function standing(shared: CadSharedModelView | null): string | null {
   if (!shared?.newest || !shared.fileShowsNewest) return null
-  if (shared.current === null) return 'stand.newestCopy'
+  if (shared.current === null) return 'stand.copied'
   return shared.current ? 'stand.sameAsOpen' : 'stand.changedSince'
 }
 
-/** From when the drawn model is and by whom, and how it stands to what is open; a newer one counts once it is drawn. */
+/** Whether the drawn version is the newest there is, from when and by whom; a newer one waits here for a press. */
 export function ModelStand({ model }: { model: ModelViewController }): JSX.Element | null {
-  const { locale, model: listed, modelId, drawnReadAt, t } = model
-  const [held, setHeld] = useState<Drawn | null>(null)
+  const { drawn, locale, model: listed, modelId, newer, showNewer, t } = model
   const { shared } = useSharedModel(model.projectId, listed?.documentId ?? null, listed?.extractedAt ?? null)
-  const before = held !== null && held.modelId === modelId ? held.filed : null
-  const isDrawn = drawnReadAt === null || drawnReadAt === (listed?.extractedAt ?? null)
-  const listedState = listed?.filed ?? null
-  if (modelId !== null && listedState && isDrawn && before !== listedState) setHeld({ modelId, filed: listedState })
-  const filed = isDrawn ? listedState : (before ?? listedState)
+  const filed = drawn?.filed ?? null
   if (!filed || modelId === null) return null
-  const newer = listed?.newerVersion ?? (isDrawn ? null : 'reading')
-  const said = newer ? NEWS[newer] : standing(shared)
+  const coming = newer ?? listed?.newerVersion ?? (drawn?.extractedAt === listed?.extractedAt ? null : 'reading')
+  const said = coming ? `stand.${coming}` : standing(shared)
+  const time = [formatMoment(filed.at, locale), filed.by].filter(Boolean).join(', ')
   return (
-    <ViewerSurface className="min-w-0 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={newer ? 'older' : 'current'}>
-      <span className="block truncate" role="status">
-        {when(filed, t, locale)}
+    <ViewerSurface className="flex min-w-0 flex-wrap items-center gap-x-2 px-2.5 py-1.5 text-xs" data-testid="model-stand" data-state={coming ? 'older' : 'current'}>
+      <span className="min-w-0 text-pretty" role="status">
+        {t(coming ? 'stand.older' : 'stand.current', { time })}
         {said && <span className="text-muted-foreground"> · {t(said)}</span>}
       </span>
+      {(newer === 'offered' || newer === 'refused') && (
+        <Button type="button" variant="link" size="sm" className="touch-target h-auto p-0 pointer-coarse:h-auto pointer-coarse:min-w-0" onClick={showNewer} data-attr="model-newer-version-show">
+          {t(newer === 'offered' ? 'stand.show' : 'stand.showAgain')}
+        </Button>
+      )}
     </ViewerSurface>
   )
 }

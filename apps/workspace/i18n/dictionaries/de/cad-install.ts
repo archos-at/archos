@@ -50,7 +50,7 @@ export const cadInstall: typeof en = {
       },
       workspace: {
         name: 'Bei {productName}, in {place}',
-        copy: 'Gehört ein Modell zu einem Projekt, kommt von selbst eine 3D-Kopie hierher.',
+        copy: 'Gehört ein Modell zu einem Projekt, wird jede neue Fassung von selbst in 3D hierher kopiert.',
         without: 'Ohne Projekt wird nichts kopiert.',
         more: 'Was kopiert wird',
         security: 'Mehr zur Datensicherheit',
@@ -79,7 +79,7 @@ export const cadInstall: typeof en = {
     stop: {
       title: 'So beenden Sie es wieder',
       computer: { text: 'Für einen Rechner, etwa wenn jemand das Büro verlässt:', more: 'Verbindung beenden' },
-      copies: { text: 'Für die Kopien:', more: 'Abschalten oder löschen' },
+      copies: { text: 'Für die kopierten Fassungen:', more: 'Abschalten oder löschen' },
       all: 'Für alle: Ihre IT entfernt {productName} von den Rechnern. Wie das geht, steht im selben Text. Ihre Archicad-Dateien bleiben.',
     },
     read: 'Text zuerst lesen',

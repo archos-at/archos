@@ -14,7 +14,7 @@ export function ModelCopyNote({ copy, className }: { copy: ModelCopy; className?
   const time = formatMoment(copy.at, locale)
   const text = copy.by ? t('status.modelCopyBy', { time, name: copy.by }) : t('status.modelCopy', { time })
   return (
-    <p role="note" title={text} className={cn('text-meta text-muted-foreground truncate', className)} data-testid="model-copy-note">
+    <p role="note" className={cn('text-meta text-muted-foreground text-pretty [overflow-wrap:anywhere]', className)} data-testid="model-copy-note">
       {text}
     </p>
   )

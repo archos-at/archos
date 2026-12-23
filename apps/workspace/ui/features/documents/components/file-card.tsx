@@ -436,8 +436,8 @@ export const FileCard = memo(function FileCard({
               </>
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
-              {(ext !== '' || hasSize || thread) && <FactDot />}
-              <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />
+              {!file.modelCopy && (ext !== '' || hasSize || thread) && <FactDot />}
+              {!file.modelCopy && <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />}
             </span>
           </span>
         </FileTileFooter>

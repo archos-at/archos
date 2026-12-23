@@ -56,6 +56,22 @@ async function newestCopies(organizationId: string, documentIds: readonly string
   return new Map(rows.map((row) => [row.documentId, row]))
 }
 
+/** Of the versions of a model file those that came by themselves from a model somebody had open, and when. */
+export async function versionsCopiedAt(
+  organizationId: string,
+  document: { filename: string },
+  versions: readonly { id: string }[]
+): Promise<ReadonlyMap<string, Date>> {
+  if (!isIfcFilename(document.filename) || versions.length === 0) return new Map()
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ versionId: cadStates.versionId, at: cadStates.createdAt })
+      .from(cadStates)
+      .where(and(eq(cadStates.organizationId, organizationId), inArray(cadStates.versionId, versions.map(({ id }) => id))))
+  )
+  return new Map(rows.flatMap(({ versionId, at }) => (versionId ? [[versionId, at] as const] : [])))
+}
+
 /** What a model file is beyond its text: readable as a building already, and the copy of a model somebody has open. */
 export async function withModelFacts<Row extends FileRow>(
   organizationId: string,
