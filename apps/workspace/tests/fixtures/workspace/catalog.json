@@ -6288,8 +6288,8 @@
    "folder-change",
    "document-upload",
    "skill-change",
-   "project-create",
-   "project-get"
+   "cad-change",
+   "project-create"
   ],
   "list project members": [
    "people-list",
@@ -6325,7 +6325,7 @@
    "mail-get",
    "issue-get",
    "cross-project-search",
-   "folder-list"
+   "review-get"
   ],
   "Projekte auflisten": [
    "project-list",
@@ -6404,11 +6404,11 @@
    "conversation-change",
    "project-update",
    "task-change",
-   "folder-change",
    "project-intake-change",
+   "folder-change",
    "personal-memory-change",
-   "memory-change",
    "preference-change",
+   "memory-change",
    "skill-change"
   ],
   "move document folder": [
@@ -6480,8 +6480,8 @@
    "document-get",
    "document-find",
    "document-upload",
-   "passage-read",
-   "document-update"
+   "document-update",
+   "passage-read"
   ],
   "request review release": [
    "document-update",
