@@ -43,6 +43,10 @@ vi.mock('@/lib/authz/projects', () => ({
     return { role: 'project-editor', closed: false, readsBecauseClosed: false }
   }),
 }))
+vi.mock('@/lib/authz/project-membership', async (original) => ({
+  ...(await original<typeof import('@/lib/authz/project-membership')>()),
+  userHoldsProjectPermission: vi.fn(async (_session: unknown, _projectId: string, userId: string) => userId === 'user_bert'),
+}))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined), recordAuditEventOrThrow: vi.fn(async () => undefined) }))
 vi.mock('@/lib/organizations/service', () => ({
@@ -60,7 +64,7 @@ vi.mock('@/lib/storage/service', () => ({
 }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
-vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn(async () => undefined) }))
+vi.mock('@/lib/events/bus', () => ({ publishToUser: vi.fn(async () => undefined), publishToUsers: vi.fn(async () => undefined) }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -162,6 +166,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
   afterAll(async () => {
     if (!db) return
     await withPlatformAccess('test teardown', async () => {
+      await db.execute(sql`DELETE FROM inbox_items WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
       await db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
     })
@@ -475,6 +480,24 @@ describe.skipIf(!url)('a page, against Postgres', () => {
       await as(anna, () => service.decidePageEdit(anna, id, { keep: false, ifMatch: edited.contentHash }, REQUEST))
       expect(await mark()).toEqual({ words: 'bis Freitag', versionId: await publishedVersionOf(id) })
     })
+  })
+
+  it('puts a line that names somebody into their inbox once it settles, and only there', async () => {
+    const { id } = await create('Türen')
+    await save(id, 'Lift prüft :person[Bert]{user="user_bert"}, nicht :person[Vera]{user="user_viewer"}.\n')
+    await settleAt(later())
+    await save(id, 'Lift prüft :person[Bert]{user="user_bert"} bis Freitag.\n')
+    await settleAt(later())
+    const items = Array.from(
+      await as(anna, () =>
+        db.execute<{ recipient_user_id: string; actor_user_id: string; count: number; payload: { subject: string; excerpt: string } }>(
+          sql`SELECT recipient_user_id, actor_user_id, count, payload FROM inbox_items WHERE type = 'document.mentioned' AND resource_id = ${id}`,
+        ),
+      ),
+    )
+    expect(items).toMatchObject([
+      { recipient_user_id: BERT, actor_user_id: ANNA, count: 1, payload: { subject: 'Türen', excerpt: 'Lift prüft @Bert, nicht @Vera.' } },
+    ])
   })
 
   it('does not exist for another office', async () => {

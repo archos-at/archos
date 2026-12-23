@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
 import { FETCHED_PAGE } from './fetched-page.fixtures'
 import { takeOverChange, takeOverPage } from './fetched-page'
+import { peopleNamedIn } from './named-people'
 
 const blocksOf = (markdown: string): JSONContent[] => readPageSource(markdown).blocks.map(({ content }) => content)
 const typesIn = (content: JSONContent): string[] => [content.type ?? '', ...(content.content ?? []).flatMap(typesIn)]
@@ -40,6 +41,11 @@ describe('a page fetched from another tool', () => {
 
   it('takes nothing of what stands around the page', () => {
     expect(content).not.toMatch(/Here is the result|ancestor-path|CREATE TABLE/)
+  })
+
+  it('keeps the names of its people as words, so nobody is told of it', () => {
+    expect(content).toContain('Anna Muster')
+    expect(peopleNamedIn(content)).toEqual([])
   })
 
   it('stays as it is when it is taken over again', () => {

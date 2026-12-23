@@ -396,6 +396,7 @@ export const collaboration = {
       completion: 'Stays here until the task is done.',
       decision: 'Stays here until someone has decided.',
       remedy: 'Stays here until it is fixed.',
+      finish: 'Stays here until you choose “Done”.',
       news: 'For your information, nobody is waiting on you.',
       change: 'Change what lands here',
     },
@@ -937,6 +938,12 @@ export const collaboration = {
         titleRelated: '{actor} mentioned you in annotation {related} in “{subject}”',
         titleRelatedNoSubject: '{actor} mentioned you in annotation {related}',
         body: 'Answer in the annotation’s thread.',
+      },
+      documentMentioned: {
+        title: '{actor} mentioned you on the page “{subject}”',
+        titleNoActor: 'You were mentioned on the page “{subject}”',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Open the page to read the place.',
       },
       rootSortReady: {
         titleOne: 'The sort of “{subject}” is ready to review: 1 file',

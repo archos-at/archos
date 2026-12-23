@@ -403,6 +403,7 @@ export const collaboration: typeof en.collaboration = {
       completion: 'Bleibt hier, bis die Aufgabe erledigt ist.',
       decision: 'Bleibt hier, bis jemand entschieden hat.',
       remedy: 'Bleibt hier, bis es behoben ist.',
+      finish: 'Bleibt hier, bis Sie „Erledigt“ wählen.',
       news: 'Nur zur Information, niemand wartet auf Sie.',
       change: 'Ändern, was hier landet',
     },
@@ -944,6 +945,12 @@ export const collaboration: typeof en.collaboration = {
         titleRelated: '{actor} hat Sie in Anmerkung {related} in „{subject}“ erwähnt',
         titleRelatedNoSubject: '{actor} hat Sie in Anmerkung {related} erwähnt',
         body: 'Antworten Sie im Verlauf der Anmerkung.',
+      },
+      documentMentioned: {
+        title: '{actor} hat Sie auf der Seite „{subject}“ erwähnt',
+        titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
       },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',

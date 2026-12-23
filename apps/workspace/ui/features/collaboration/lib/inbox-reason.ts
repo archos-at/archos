@@ -4,6 +4,7 @@ import { inboxTypePresentation, type InboxItemView } from '@/lib/inbox/types'
 const REASONS: Record<string, { key: string; actor: boolean }> = {
   annotationAssigned: { key: 'assigned', actor: true },
   annotationMentioned: { key: 'mentioned', actor: true },
+  documentMentioned: { key: 'mentioned', actor: true },
   agentAsksYou: { key: 'asks', actor: false },
   mentionRequested: { key: 'input', actor: true },
   documentReviewRequested: { key: 'approval', actor: true },
