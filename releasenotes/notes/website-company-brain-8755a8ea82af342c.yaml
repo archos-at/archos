@@ -8,3 +8,6 @@ features:
   - >
     The website explains how an office can trust AI in the building model. A drawing shows changes
     running through five stages, where the wrong ones stop and a person decides last.
+fixes:
+  - >
+    A video on the website can be paused with the keyboard.
