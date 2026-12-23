@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { CAD_CHANGE_APPLY } from '@/shared/cards/model-change'
@@ -66,14 +66,27 @@ describe('an answer beside a model change', () => {
 })
 
 describe('the text beside a decided proposal', () => {
-  test('is said to be from before, once the person decided', () => {
+  test('stands in full while the decision is open, and folds behind one closed line once the person decided', () => {
     render(<AgentResponse content="Am Modell ist noch nichts geändert." cards={[change]} messageId="m-1" />)
     expect(screen.queryByTestId('text-before-decision')).toBeNull()
+    expect(screen.getByTestId('prose')).toBeVisible()
 
     act(() => useDecidedProposals.getState().record({ id: ID, status: 'applied' } as ProposedChangeView))
     const said = screen.getByTestId('text-before-decision')
+    expect(said).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('prose')).not.toBeVisible()
     expect(said.compareDocumentPosition(screen.getByTestId('prose')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(said.compareDocumentPosition(screen.getByTestId('card')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+
+    fireEvent.click(said)
+    expect(said).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('prose')).toBeVisible()
+  })
+
+  test('does not fold an answer that proposes nothing', () => {
+    render(<AgentResponse content="Die Wände sind 2,80 m hoch." messageId="m-1" />)
+    expect(screen.queryByTestId('text-before-decision')).toBeNull()
+    expect(screen.getByTestId('prose')).toBeVisible()
   })
 })
 

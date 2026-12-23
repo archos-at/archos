@@ -58,7 +58,7 @@ import { AnatomyBlock, AnatomyMasthead, mastheadShows } from '../AnswerAnatomy'
 
 import { AnswerActions } from '../AnswerActions'
 import { CardSlot, forgetArrivals } from '../CardSlotArrival'
-import { LeadingCards, StandaloneCards } from './standalone-cards'
+import { hidesText, LeadingCards, StandaloneCards, useTextBeforeDecision } from './standalone-cards'
 import { checkedNothing } from '@/lib/conversations/confidence-check'
 import { projectKeysIn } from '@/lib/text/answer-directives'
 import { type AnswerData } from '@/shared/components/MarkdownRenderer/answer-block-context'
@@ -478,7 +478,10 @@ export function useAgentResponseController({
 
   const mastheadExitToken = useMotionToken(motionQuickExit)
   const mastheadEnter = useMotionToken(motionQuick)
+  const textBeforeDecision = useTextBeforeDecision(cards, body.trim() !== '')
+  const textHidden = hidesText(textBeforeDecision)
   const showMasthead =
+    !textHidden &&
     anatomy !== null &&
     mastheadShows({
       verdict: anatomy.verdict,
@@ -520,7 +523,7 @@ export function useAgentResponseController({
   )
 
   const standalone = { cards, arrivalPrefix, arriving: mountedLive, projectId, messageId: cardMessageId, decisionsMustPersist: readOnly }
-  const leadingCards = <LeadingCards {...standalone} hasText={body.trim() !== ''} />
+  const leadingCards = <LeadingCards {...standalone} text={textBeforeDecision} />
 
   const lateBlocks = (
     <AnimatePresence initial={false}>
@@ -650,6 +653,8 @@ export function useAgentResponseController({
     footerReserved,
     masthead,
     leadingCards,
+    textHidden,
+    textId: textBeforeDecision.id,
     lateBlocks,
     dimmed,
     stoppedMarker,

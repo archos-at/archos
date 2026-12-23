@@ -1,6 +1,8 @@
+import { ChevronRight } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import type { JSX } from 'react'
+import { useId, useState, type JSX } from 'react'
 import { HeightArrival } from '@/components/motion/height-arrival'
+import { Button } from '@/components/ui/button'
 import { AnswerCardItem } from '@/features/cards'
 import { useDecidedProposals } from '@/features/cards/decided-proposals'
 import { useTranslations } from '@/i18n'
@@ -36,24 +38,56 @@ export function StandaloneCards({ indices, cards, arrivalPrefix, arriving, ...it
   )
 }
 
-export interface LeadingCardsProps extends Omit<StandaloneCardsProps, 'indices'> {
-  hasText: boolean
+export interface TextBeforeDecision {
+  folds: boolean
+  open: boolean
+  setOpen: (open: boolean) => void
+  id: string
 }
 
-/** The proposals that wait for a decision, before the text that comments on them. Once decided, that text speaks of the past. */
-export function LeadingCards({ hasText, ...props }: LeadingCardsProps): JSX.Element {
+/** Once every proposal that leads the answer is decided, the text written before it folds away, and opens again on request. */
+export function useTextBeforeDecision(cards: StandaloneCardsProps['cards'], hasText: boolean): TextBeforeDecision {
+  const indices = leadingIndices(cards)
+  const isDecided = useDecidedProposals(
+    ({ byId }) => indices.length > 0 && indices.every((index) => byId[storedProposalOf(cards?.[index]) ?? ''])
+  )
+  const [open, setOpen] = useState(false)
+  return { folds: hasText && isDecided, open, setOpen, id: useId() }
+}
+
+export const hidesText = ({ folds, open }: TextBeforeDecision): boolean => folds && !open
+
+export interface LeadingCardsProps extends Omit<StandaloneCardsProps, 'indices'> {
+  text: TextBeforeDecision
+}
+
+export function LeadingCards({ text, ...props }: LeadingCardsProps): JSX.Element {
   const t = useTranslations(chatCopy)
   const indices = leadingIndices(props.cards)
-  const isDecided = useDecidedProposals(({ byId }) => indices.every((index) => byId[storedProposalOf(props.cards?.[index]) ?? '']))
   return (
     <AnimatePresence initial={false}>
       {indices.length > 0 && (
         <HeightArrival key="leading-cards">
           <StandaloneCards indices={indices} {...props} />
-          {hasText && isDecided && (
-            <p className="text-muted-foreground mt-4 text-sm" data-testid="text-before-decision">
+          {text.folds && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:text-foreground group/fold mt-4 -ml-2 self-start px-2 text-sm font-normal"
+              aria-expanded={text.open}
+              aria-controls={text.id}
+              data-state={text.open ? 'open' : 'closed'}
+              data-testid="text-before-decision"
+              data-attr="answer-text-before-decision"
+              onClick={() => text.setOpen(!text.open)}
+            >
+              <ChevronRight
+                className="duration-quick transition-transform ease-out group-data-[state=open]/fold:rotate-90 motion-reduce:transition-none"
+                aria-hidden
+              />
               {t('cards.textBeforeDecision')}
-            </p>
+            </Button>
           )}
         </HeightArrival>
       )}

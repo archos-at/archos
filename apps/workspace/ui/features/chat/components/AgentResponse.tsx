@@ -74,6 +74,8 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   <MarkdownSlotProvider render={controller.renderCardSlot}>
                     <div
                       ref={controller.proseRef}
+                      id={controller.textId}
+                      hidden={controller.textHidden}
                       className={proseClass(controller.ledeClass)}
                       data-answer-excerpt-source={controller.excerptSourceId}
                     >
@@ -225,12 +227,14 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   <AnswerOutline
                     markdown={controller.body}
                     scopeRef={controller.proseRef}
-                    enabled={!controller.live && !controller.failed && !controller.retracted}
+                    enabled={!controller.live && !controller.failed && !controller.retracted && !controller.textHidden}
                   >
                     <CardSlotLiveProvider value={controller.live}>
                       <MarkdownSlotProvider render={controller.renderCardSlot}>
                         <div
                           ref={controller.proseRef}
+                          id={controller.textId}
+                          hidden={controller.textHidden}
                           className={proseClass(controller.ledeClass)}
                           data-answer-excerpt-source={controller.excerptSourceId}
                         >
