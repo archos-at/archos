@@ -46,13 +46,14 @@ export function useChatAreaController({
   onSignIn,
   canCollaborate = false,
 }: ChatAreaProps) {
-  const { currentConversation, isStreaming, currentUserMessageId, isRecoveryPending } =
+  const { currentConversation, isStreaming, currentUserMessageId, isRecoveryPending, resumableTurnId } =
     useChatStore(
       useShallow((s) => ({
         currentConversation: s.currentConversation,
         isStreaming: s.isStreaming,
         currentUserMessageId: s.currentUserMessageId,
         isRecoveryPending: s.isRecoveryPending,
+        resumableTurnId: s.resumableTurn?.turnId ?? null,
       }))
     )
   const threadPhase = useThreadPhase()
@@ -375,6 +376,7 @@ export function useChatAreaController({
     isStreaming,
     currentUserMessageId,
     isRecoveryPending,
+    resumableTurnId,
     revealingId,
     turnLive,
     turns,

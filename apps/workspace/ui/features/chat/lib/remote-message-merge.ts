@@ -53,6 +53,7 @@ const withServerFacts = (local: ChatMessage, remote: ChatMessage): ChatMessage =
   }
   if (remote.mentions && !local.mentions) patch.mentions = remote.mentions
   if (remote.addressees && !local.addressees) patch.addressees = remote.addressees
+  if ((remote.thinkingSteps?.length ?? 0) > (local.thinkingSteps?.length ?? 0)) patch.thinkingSteps = remote.thinkingSteps
   if (remote.runLedger && (!local.runLedger || remote.runLedger.updatedAt > local.runLedger.updatedAt)) {
     patch.runLedger = remote.runLedger
   }

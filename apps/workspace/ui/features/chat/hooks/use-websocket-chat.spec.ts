@@ -917,6 +917,20 @@ describe('a question the turn ended on (awaiting_input)', () => {
     expect(useChatStore.getState().turns['bf1b3b18-bf98-573b-8e22-6db79bf4f639']?.phase).toBe('running')
   })
 
+  it('draws the steps of the reply on the question it answers, as they arrive', () => {
+    const { result } = open(conversationOf('conv_1', [questionOf('turn-1'), storedPrompt]))
+    act(() => result.current.respondToInteraction('2'))
+    const reply = 'bf1b3b18-bf98-573b-8e22-6db79bf4f639'
+
+    deliver([
+      eventOf({ ...frameOf(1, { type: 'RUN_STARTED', message_id: 'answer-2' }), turn_id: reply }),
+      eventOf({ ...frameOf(2, { type: 'STEP_STARTED', step: { kind: 'tool', id: 's1', tool: 'search', status: 'ok' } }), turn_id: reply }),
+    ])
+
+    expect(messages().find(({ id }) => id === 'answer-1')?.thinkingSteps).toEqual([expect.objectContaining({ id: 's1' })])
+    expect(messages().find(({ id }) => id === 'turn-1')?.thinkingSteps).toBeUndefined()
+  })
+
   it('a turn that waits for a decision ends on an approval, and the decision starts the turn that goes on', () => {
     const CALL = { ...QUESTION, input: 'text', text: 'Files: Share file', options: [], proposal_id: 'prop-1' }
     const paused = [
