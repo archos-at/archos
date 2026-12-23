@@ -1,0 +1,61 @@
+---
+import { rings } from '../lib/growth-rings';
+
+interface Props {
+  first: string;
+  latest: string;
+}
+
+const { first, latest } = Astro.props;
+const lines = rings();
+---
+
+<div class="growth">
+  <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+    {lines.map((d, i) => <path d={d} data-ring={i} class:list={[i === lines.length - 1 && 'growth-latest']} />)}
+  </svg>
+  <p class="growth-first small" aria-hidden="true" data-ring="0">{first}</p>
+  <p class="growth-now small" aria-hidden="true" data-ring={lines.length - 1}>{latest}</p>
+  <div class="growth-words"><slot /></div>
+</div>
+
+<style>
+  .growth { position: relative; display: grid; place-items: center; min-height: clamp(860px, 74vw, 1180px); overflow: clip; }
+  .growth svg { position: absolute; top: 0; left: 50%; width: max(100%, 1400px); height: 100%; transform: translateX(-50%); }
+  .growth path { fill: none; stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; transform-box: view-box; transform-origin: center; }
+  .growth .growth-latest { stroke-width: 2.5; }
+  .growth-words { position: relative; padding-inline: var(--gutter-mobile); }
+  .growth > p { position: absolute; left: 50%; margin: 0; padding: 0 var(--space-2); background: var(--surface); transform: translate(-50%, -50%); }
+  .growth-first { top: 71.8%; }
+  .growth-now { top: 97%; }
+
+  @media (max-width: 1023px) {
+    .growth { min-height: 900px; }
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .growth [data-ring] { transition: opacity var(--duration-slow) var(--ease-settle), scale var(--duration-slow) var(--ease-settle); }
+    .growth.is-growing [data-ring]:not(.is-grown) { opacity: 0; }
+    .growth.is-growing path:not(.is-grown) { scale: 0.97; }
+  }
+</style>
+
+<script>
+  import { grownRings } from '../lib/growth-rings';
+
+  for (const growth of document.querySelectorAll<HTMLElement>('.growth')) {
+    const rings = [...growth.querySelectorAll<SVGElement | HTMLElement>('[data-ring]')];
+    const grow = () => {
+      const { top, height } = growth.getBoundingClientRect();
+      const grown = grownRings((innerHeight - top) / (innerHeight + height));
+      for (const ring of rings) ring.classList.toggle('is-grown', Number(ring.dataset.ring) < grown);
+    };
+    grow();
+    growth.classList.add('is-growing');
+    new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) addEventListener('scroll', grow, { passive: true });
+      else removeEventListener('scroll', grow);
+      grow();
+    }).observe(growth);
+  }
+</script>

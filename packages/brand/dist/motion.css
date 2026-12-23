@@ -7,13 +7,16 @@
                    of the page, and it plays before the reader has started reading.
      unveil        a drawing below the hero (data-reveal="unveil") is uncovered from its top edge,
                    the way a sheet is pulled off it; lines that run through checks, from the left.
-     draw          the timeline's line is drawn step by step: the steps follow each other.
+     statement     the words of a display headline rise out of their line, as in the hero, and
+                   its text follows: the few sentences a page is remembered by.
+     draw          the timeline's line is drawn step by step: the steps follow each other. A
+                   drawing of lines (data-reveal="draw") brings its own order, in its component.
      arrive        a section's intro, tiles, logos, a quote, the steps' text and a band's text
                    fade up by --travel-sm, once, in reading order.
 
    What does not move, on purpose: photos, videos, cards and panels. Scrolling already brings
    them in; a wipe or a zoom on every picture is what made the page feel like a template. A
-   heading below the hero is read as one line, not performed word by word.
+   heading that is no statement is read as one line, not performed word by word.
 
    Two triggers. The hero plays on load (CSS only, so it needs no script and runs before it).
    Everything marked [data-reveal] plays once as it scrolls into view: the site's script
@@ -26,6 +29,7 @@
      data-reveal          the block arrives as one (an intro, a tile)
      data-reveal="parts"  the block holds still and its text moves (a quote, a band, a step)
      data-reveal="unveil" the element is an image and is unveiled
+     data-reveal="statement" a display headline's words rise, then its text arrives
 
    Only transform, opacity and clip-path move. Print and reduced motion get the still page,
    which is the finished page. */
@@ -68,6 +72,8 @@
     transform: translateY(var(--travel-sm));
   }
   [data-reveal="unveil"].is-pending { clip-path: inset(0 0 100%); }
+  [data-reveal="statement"].is-pending .ui-rise > span { transform: translateY(calc(100% + var(--rise-bleed))); }
+  [data-reveal="statement"].is-pending .ui-intro-title ~ * { opacity: 0; transform: translateY(var(--travel-sm)); }
   [data-reveal].is-pending .ui-timeline-bar { transform: scaleX(0); }
 
   /* Arriving: the transitions live on the settled state, so they run only when the
@@ -76,6 +82,12 @@
   [data-reveal]:not(.is-pending) :is(.ui-quote, .ui-cta > *, .ui-timeline-when, .ui-timeline-text, .ui-logo) {
     transition: opacity var(--duration-slow) var(--ease-settle), transform var(--duration-slow) var(--ease-settle);
     transition-delay: calc(var(--ui-reveal-delay) + var(--ui-part, 0ms));
+  }
+  [data-reveal="statement"]:not(.is-pending) .ui-rise > span {
+    transition: transform var(--duration-reveal) var(--ease-settle) min(calc(var(--ui-rise-i, 0) * var(--stagger-word)), var(--stagger-max));
+  }
+  [data-reveal="statement"]:not(.is-pending) .ui-intro-title ~ * {
+    transition: opacity var(--duration-slow) var(--ease-settle) var(--stagger-max), transform var(--duration-slow) var(--ease-settle) var(--stagger-max);
   }
   [data-reveal="unveil"]:not(.is-pending) {
     clip-path: inset(0);

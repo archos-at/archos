@@ -2,7 +2,7 @@ const de = {
   title: 'KI im BIM-Modell, der Büros vertrauen können',
   shortTitle: 'KI im BIM-Modell',
   description:
-    'Ein BIM-Modell ändern kann bald jede KI. {name} baut den Weg, ihr zu vertrauen: Prüfungen für Baurecht, Geometrie und Bürostandard nach jedem Schritt.',
+    '{name} baut den Weg, KI im BIM-Modell zu vertrauen: Prüfungen für Baurecht, Geometrie und Bürostandard nach jedem Schritt. Und am Ende entscheiden Sie.',
   hero: {
     title: 'KI, der Sie Ihr Modell\nanvertrauen können.',
     text: 'KI-Agenten bearbeiten inzwischen Gebäudemodelle. Verlassen kann man sich darauf noch nicht. Wir bauen die Prüfungen, die das ändern.',
@@ -135,7 +135,7 @@ const en: typeof de = {
   title: 'AI in the BIM model that offices can trust',
   shortTitle: 'AI in the BIM model',
   description:
-    'Soon any AI can change a BIM model. {name} is building the way to trust it: checks for building law, geometry and office standard after every step.',
+    '{name} is building the way to trust AI in your BIM model: checks for building law, geometry and office standard after every step. And the decision stays yours.',
   hero: {
     title: 'AI you can trust\nwith your model.',
     text: 'AI agents can already edit building models. You cannot rely on them yet. We are building the checks that change that.',
