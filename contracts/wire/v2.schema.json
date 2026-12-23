@@ -1434,6 +1434,19 @@
           "default": null,
           "title": "Placeholder"
         },
+        "proposal_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The run waits for the person's decision on this proposal; the reply only says that they decided.",
+          "title": "Proposal Id"
+        },
         "questions": {
           "description": "Answered together, in one text reply.",
           "items": {

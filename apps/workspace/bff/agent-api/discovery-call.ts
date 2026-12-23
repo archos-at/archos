@@ -348,7 +348,7 @@ async function proposeCall(
       ? `Proposed before under this key: ${oneLine(summary)} (proposal ${proposalId}). It was not proposed again. The person may have decided it since: proposal-get tells.`
       : `Waits for the person: ${oneLine(summary)} (proposal ${proposalId}). Nothing has changed yet.`
     const answer = said(waits, { decision: 'propose', proposalId, summary, operation: called })
-    return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
+    return withRecords(answer, { proposal: { id: proposalId, operation: op.name, summary, awaited: op.outsideAnswer !== undefined } })
   } catch (error) {
     return operationFailure(op, error, record)
   }

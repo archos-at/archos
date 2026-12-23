@@ -295,6 +295,16 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     expect(proposeOperation).not.toHaveBeenCalled()
   })
 
+  it('names the route itself in the card of a merged call, since the chat draws a card by its route', async () => {
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary: 'Add a label' } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const answer = await callOperationTool(ctx(turn), { name: 'label-change', input: { act: 'add', params: { id: 'doc_1' }, body: { label: 'A' } } })
+
+    expect(structured(answer)).toMatchObject({ operation: 'label-change' })
+    expect(recordsIn(answer)).toMatchObject({ proposal: { id: 'prop_1', operation: 'label-add', awaited: false } })
+  })
+
   it('files one proposal for one idempotencyKey, also when the call is repeated', async () => {
     const othersDraft = { status: 403, ok: false, body: { error: 'not yours', code: 'FORBIDDEN', details: { op: 'update', reason: 'not-agent-own' } } }
     vi.mocked(callOperation).mockResolvedValue(othersDraft)

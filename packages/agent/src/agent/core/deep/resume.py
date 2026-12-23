@@ -117,6 +117,7 @@ def open_question(interrupt: Interrupt) -> InteractionRequestValue:
         text=str(value.get("question") or ""),
         options=[InteractionOption(id=str(index), label=label) for index, label in enumerate(labels, start=1)],
         questions=list(value.get("questions") or ()),
+        proposal_id=value.get("proposal_id"),
         expires_at=OPEN_UNTIL_ANSWERED,
     )
 

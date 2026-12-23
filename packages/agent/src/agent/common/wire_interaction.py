@@ -38,4 +38,8 @@ class InteractionRequestValue(_Model):
     options: list[InteractionOption] = Field(default_factory=list)
     questions: list[Question] = Field(default_factory=list, description="Answered together, in one text reply.")
     placeholder: str | None = None
+    proposal_id: str | None = Field(
+        default=None,
+        description="The run waits for the person's decision on this proposal; the reply only says that they decided.",
+    )
     expires_at: int = Field(ge=0, description="Epoch ms; 0: open until the next message (awaiting_input).")

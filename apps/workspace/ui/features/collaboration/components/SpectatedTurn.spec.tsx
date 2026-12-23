@@ -35,7 +35,7 @@ describe('SpectatedTurn', () => {
   it('states the agent’s question without offering a control', () => {
     render(
       <SpectatedTurn turn={turn({
-          interaction: { interaction_id: 'ask_1', input: 'choice', text: 'Welches Bundesland?', options: [{ id: '1', label: 'Wien' }], placeholder: null, expires_at: 0 },
+          interaction: { interaction_id: 'ask_1', input: 'choice', text: 'Welches Bundesland?', options: [{ id: '1', label: 'Wien' }], placeholder: null, proposal_id: null, expires_at: 0 },
         })} label={LABEL} />
     )
     expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Welches Bundesland?')
