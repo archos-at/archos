@@ -438,46 +438,38 @@ export const organization = {
     byokCatalogHint:
       'Your organization key ({provider}) is active: the picker lists the models available to YOUR provider account, and all traffic is billed to it. Removing the key switches back to the platform catalog.',
     pickerLoadError: 'The model list could not be loaded.',
-    saveErrorZdrUnavailable:
-      'The zero-data-retention list could not be loaded, so the models could not be checked. Nothing was saved; try again shortly.',
-    zdrTitle: 'Zero data retention',
-    zdrHintMore: 'Show more',
-    zdrHintLess: 'Show less',
-    zdrHint:
-      'On by default. Every request {productName} sends to an AI model through OpenRouter for your organization goes only to endpoints that store neither prompts nor responses: chat and research answers, clarifying questions, reading documents on upload (drawing captions, OCR, embeddings, summaries, classification), search reranking, conversation titles and summaries, consistency checks and skill reviews. If the setting cannot be read, requests are restricted anyway, and only models with such an endpoint can be chosen. EU-hosted endpoints are preferred where a model has one. Not covered: web search queries go to the web search provider (Tavily), which is not a model provider.',
+    saveErrorZdrUnavailable: 'The list of providers that keep nothing could not be loaded, so the models could not be checked. Nothing was saved; try again shortly.',
+    zdrTitle: 'AI providers keep nothing',
+    zdrHint: 'Your office’s questions, documents and answers go only to providers that keep none of it and do not train on it. On by default.',
+    zdrDetails: 'What exactly?',
+    zdrDetailsTitle: 'What “AI providers keep nothing” means',
+    zdrDetailsWho: 'Every request {productName} sends to an AI model through OpenRouter for your office goes only to providers that store neither the request nor the answer (zero data retention).',
+    zdrDetailsWhat: 'That covers everything: chat and research answers, clarifying questions, reading uploaded documents (describing drawings, recognising text, the search index, summaries, classification), sorting search results, chat titles and summaries, consistency checks and skill reviews.',
+    zdrDetailsFallback: 'If the setting cannot be read, it applies all the same, and only models at such providers can be chosen. Where a model is run in the EU, requests go there first.',
+    zdrDetailsExcept: 'Not covered: web searches go to the search provider Tavily, which runs no AI model.',
     zdrNotApplicable:
       'Your organization’s own {provider} key is active, so requests go directly to that provider, not through OpenRouter. Retention for those requests is governed by your contract with {provider}; {productName} cannot enforce it. Your saved setting is kept and applies again once you switch back to the platform key or an OpenRouter key.',
-    zdrError: 'Could not change zero data retention. Try again.',
-    zdrErrorForbidden:
-      'You cannot change zero data retention: it needs the “Manage AI models” permission, and model configuration must be enabled for your organization.',
-    zdrDisableTitle: 'Turn off zero data retention?',
-    zdrDisableDescription:
-      'With zero data retention off, the model providers behind OpenRouter may store your organization’s prompts, uploaded documents, drawings and answers and, depending on the provider, use them to train their models. This applies to every member of your organization, from the next request on.',
-    zdrDisableAcknowledge:
-      'I understand that prompts, documents, drawings and answers of this organization may then be stored by model providers and used for training.',
-    zdrDisableConfirm: 'Turn off zero data retention',
-    zdrOffTitle: 'Zero data retention is off',
-    zdrOffBody:
-      'The model providers behind OpenRouter may store your organization’s prompts, documents, drawings and answers and, depending on the provider, use them for training. You can turn it back on above at any time, without confirmation.',
-    zdrBlockedSummary:
-      '{count, plural, one {# task cannot run under zero data retention with its current model} other {# tasks cannot run under zero data retention with their current models}}. See the marked rows below.',
-    zdrBlockedNotZdr:
-      '{model} ({source}) has no zero-data-retention endpoint. Requests for this task are refused until you choose a ZDR model here.',
-    zdrBlockedCapability:
-      '{model} ({source}) has zero-data-retention endpoints, but none supports what this task needs. Requests for this task are refused until you choose a different model here.',
+    zdrError: 'Could not change the setting. Try again.',
+    zdrErrorForbidden: 'You cannot change this: it needs the “Manage AI models” permission, and model configuration must be enabled for your organization.',
+    zdrDisableTitle: 'Allow AI providers to keep data?',
+    zdrDisableDescription: 'Then the model providers behind OpenRouter may store your office’s questions, uploaded documents, drawings and answers and, depending on the provider, use them to train their models. This applies to everyone in your office, from the next request on.',
+    zdrDisableAcknowledge: 'I understand that questions, documents, drawings and answers of this office may then be stored by AI providers and used for training.',
+    zdrDisableConfirm: 'Allow keeping',
+    zdrOffTitle: 'AI providers may keep data',
+    zdrOffBody: 'The model providers behind OpenRouter may store your office’s questions, documents, drawings and answers and, depending on the provider, use them for training. You can turn it back on above at any time, without confirmation.',
+    zdrBlockedSummary: '{count, plural, one {# task cannot run at a provider that keeps nothing with its current model} other {# tasks cannot run at a provider that keeps nothing with their current models}}. See the marked rows below.',
+    zdrBlockedNotZdr: '{model} ({source}) is offered by no provider that keeps nothing. Requests for this task are refused until you choose another model here.',
+    zdrBlockedCapability: '{model} ({source}) is offered by providers that keep nothing, but none of them supports what this task needs. Requests for this task are refused until you choose a different model here.',
     zdrSource: {
       org: 'your choice',
       platform: 'platform default',
       workflow: 'workflow configuration',
     },
-    zdrCoverageUnknown:
-      'Right now it cannot be checked whether every model below has a provider that keeps nothing. Your data is protected all the same: no request goes to a provider that would keep it. If there is no other, the request is refused.',
-    zdrUnresolved:
-      'The default model for this task could not be determined, so whether it has a zero-data-retention endpoint is unknown.',
-    zdrListUnavailable:
-      'The zero-data-retention list could not be loaded, so no model can be offered right now. Try again shortly.',
-    noZdrResults: 'No model with a zero-data-retention endpoint matches.',
-    noZdrMark: 'No zero-data-retention endpoint',
+    zdrCoverageUnknown: 'Right now it cannot be checked whether every model below is offered by a provider that keeps nothing. Your data is protected all the same: if there is no such provider, the request is refused.',
+    zdrUnresolved: 'The default model for this task could not be determined, so whether a provider that keeps nothing runs it is unknown.',
+    zdrListUnavailable: 'The list of providers that keep nothing could not be loaded, so no model can be offered right now. Try again shortly.',
+    noZdrResults: 'No model offered by a provider that keeps nothing matches.',
+    noZdrMark: 'At no provider that keeps nothing',
     rejection: {
       unknown_group: 'This task no longer exists.',
       not_in_catalog: '{model} is not in the model catalog.',
