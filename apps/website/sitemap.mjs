@@ -28,6 +28,7 @@ const PAGE_SOURCES = {
   buildingLaw: ['src/views/BuildingLawView.astro', 'src/i18n/pages/building-law.ts'],
   revisions: ['src/views/RevisionsView.astro', 'src/i18n/pages/revisions.ts'],
   buildingModel: ['src/views/BuildingModelView.astro', 'src/i18n/pages/building-model.ts'],
+  assistants: ['src/views/AssistantsView.astro', 'src/i18n/pages/assistants.ts'],
   projectMail: ['src/views/ProjectMailView.astro', 'src/i18n/pages/project-mail.ts'],
   changelog: ['src/views/ChangelogView.astro', 'src/i18n/pages/changelog.ts'],
   security: ['src/views/SecurityView.astro', 'src/i18n/pages/security.ts'],

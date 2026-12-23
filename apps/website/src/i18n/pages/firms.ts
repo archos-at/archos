@@ -58,7 +58,7 @@ const de = {
     },
     {
       q: 'Was unterscheidet {name} von ChatGPT?',
-      a: 'ChatGPT ist ein allgemeiner Assistent. {name} ist der gemeinsame Workspace eines Architekturbüros. Es liest Pläne und IFC-Modelle, arbeitet mit der aktuellen Fassung jedes Dokuments und antwortet allen im Projekt aus denselben Unterlagen.',
+      a: 'ChatGPT ist ein allgemeiner Assistent. {name} ist der gemeinsame Workspace eines Architekturbüros. Es liest Pläne und IFC-Modelle, arbeitet mit der aktuellen Fassung jedes Dokuments und antwortet allen im Projekt aus denselben Unterlagen. Wer lieber in ChatGPT oder Claude bleibt, verbindet {name} dort als MCP-Server.',
     },
     {
       q: 'Erzeugt {name} Entwürfe?',
@@ -147,7 +147,7 @@ const en: typeof de = {
     },
     {
       q: 'How is {name} different from ChatGPT?',
-      a: 'ChatGPT is a general assistant. {name} is the shared workspace of an architecture firm. It reads plans and IFC models, works with the current revision of every document and answers everyone on the project from the same documents.',
+      a: 'ChatGPT is a general assistant. {name} is the shared workspace of an architecture firm. It reads plans and IFC models, works with the current revision of every document and answers everyone on the project from the same documents. If you prefer to stay in ChatGPT or Claude, connect {name} there as an MCP server.',
     },
     {
       q: 'Does {name} generate designs?',
