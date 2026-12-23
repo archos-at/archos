@@ -86,7 +86,7 @@ export const cadInstall = {
     its: {
       title: 'What your IT does',
       install: 'Install the file once on every computer with Archicad 25 to 30. This takes administrator rights, and Archicad has to be closed. It takes a few minutes per computer.',
-      tapir: '“Tapir” is installed with it, a free extension by the Archicad developers Enzyme APD. Its source code is public, and {productName} uses it unchanged to talk to Archicad.',
+      tapir: '“Tapir” is installed with it, a free extension for Archicad made by the company Enzyme APD. Its source code is public, and {productName} uses it unchanged to talk to Archicad.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },
     stop: {

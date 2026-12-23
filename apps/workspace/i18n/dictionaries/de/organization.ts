@@ -40,7 +40,7 @@ export const organization: typeof en.organization = {
     models: {
       title: 'Künstliche Intelligenz',
       subtitle:
-        'Welches KI-Modell welche Arbeit macht und über wessen Anbieterschlüssel sie abgerechnet wird.',
+        'Welches KI-Modell welche Arbeit macht, und ob sie über {productName} bezahlt wird oder über ein eigenes Konto Ihres Büros beim KI-Anbieter.',
     },
     connectors: {
       title: 'Konnektoren',
@@ -585,7 +585,7 @@ export const organization: typeof en.organization = {
     unitCredits: 'Punkte',
     unitTokens: 'Tokens',
     ownKeyNote:
-      'Ihre Organisation arbeitet mit einem eigenen Anbieterschlüssel. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
+      'Ihre Organisation nutzt ein eigenes Konto beim KI-Anbieter. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
     overLimit: 'Budget ausgeschöpft — neue Anfragen werden blockiert',
     workTitle: 'Laufende Arbeit',
     ingestTitle: 'Einlesen von Unterlagen',

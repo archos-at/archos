@@ -88,7 +88,7 @@ export const cadInstall: typeof en = {
     its: {
       title: 'Das macht Ihre IT',
       install: 'Die Datei auf jedem Rechner mit Archicad 25 bis 30 einmal installieren. Dafür braucht sie Administratorrechte, und Archicad muss geschlossen sein. Das dauert je Rechner wenige Minuten.',
-      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung der Archicad-Entwickler Enzyme APD. Ihr Quelltext ist öffentlich, und {productName} nutzt sie unverändert, um mit Archicad zu sprechen.',
+      tapir: 'Mitinstalliert wird „Tapir“, eine kostenlose Erweiterung für Archicad, die die Firma Enzyme APD entwickelt. Ihr Quelltext ist öffentlich, und {productName} nutzt sie unverändert, um mit Archicad zu sprechen.',
       start: 'Fertig. Beim nächsten Start von Archicad meldet sich jede Person einmal mit ihrem eigenen Zugang an.',
     },
     stop: {

@@ -144,7 +144,7 @@ describe('what the office sends its IT', () => {
 
   it('names what else is installed, by whom it is made, and that it runs as published', () => {
     card(WINDOWS)
-    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung der Archicad-Entwickler Enzyme APD\. Ihr Quelltext ist öffentlich, und .* nutzt sie unverändert/)
+    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad, die die Firma Enzyme APD entwickelt\. Ihr Quelltext ist öffentlich, und .* nutzt sie unverändert/)
   })
 
   it('answers both presses', async () => {
