@@ -222,6 +222,9 @@ export function parseChart(json: unknown): Parsed<ChartBlock> {
     rawSeries = table.value.series;
     if (labels.length > 24) r.fail(`labels has ${labels.length} entries, needs 2 to 24`);
     if (rawSeries.length > 3) r.fail(`series has ${rawSeries.length} entries, needs 1 to 3`);
+  } else if (json.labels === undefined && json.series === undefined) {
+    r.fail('table is required');
+    labels = rawSeries = [];
   } else {
     labels = r.list(json, 'labels', 2, 24);
     rawSeries = r.list(json, 'series', 1, 3);

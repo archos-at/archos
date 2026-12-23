@@ -1,119 +1,91 @@
 ---
 /**
- * One question, two retrieval channels, one merged candidate list, and the
- * per-document cap that keeps a long PDF from crowding out everything else.
+ * One question, two ways to search, one list of candidates, and the limit per document that
+ * keeps a long file from crowding out the rest. A row where there is room, a column where not.
  */
-import FigureFrame from './FigureFrame.astro'
+import PostFigure from './PostFigure.astro';
 
 interface Props {
   labels: {
-    query: string
-    querySub: string
-    semantic: string
-    semanticSub: string
-    lexical: string
-    lexicalSub: string
-    merge: string
-    mergeSub: string
-    cap: string
-    capSub: string
-  }
-  kicker?: string
-  title?: string
-  caption?: string
-  alt: string
+    query: string;
+    querySub: string;
+    semantic: string;
+    semanticSub: string;
+    lexical: string;
+    lexicalSub: string;
+    merge: string;
+    mergeSub: string;
+    cap: string;
+    capSub: string;
+  };
+  title?: string;
+  caption?: string;
+  alt: string;
 }
-const { labels, kicker, title, caption, alt } = Astro.props
+const { labels, title, caption, alt } = Astro.props;
+const steps = [
+  { role: 'query', label: labels.query, sub: labels.querySub },
+  { role: 'channel', label: labels.semantic, sub: labels.semanticSub },
+  { role: 'channel', label: labels.lexical, sub: labels.lexicalSub },
+  { role: 'merge', label: labels.merge, sub: labels.mergeSub },
+  { role: 'cap', label: labels.cap, sub: labels.capSub },
+];
 ---
 
-<FigureFrame kicker={kicker} title={title} caption={caption} alt={alt}>
-  <svg viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <marker
-        id="hyb-arrow"
-        viewBox="0 0 8 8"
-        refX="7"
-        refY="4"
-        markerWidth="7"
-        markerHeight="7"
-        orient="auto-start-reverse"
-      >
-        <path d="M0 0 L8 4 L0 8 z" fill="var(--ink)"></path>
-      </marker>
-    </defs>
-
-    <rect class="fp-stroke fp-fill--soft" x="30" y="152" width="250" height="72"></rect>
-    <text class="fp-label" x="46" y="182">{labels.query}</text>
-    <text class="fp-label--muted" x="46" y="202">{labels.querySub}</text>
-
-    {/* Branch to both channels. */}
-    <path class="fp-stroke" marker-end="url(#hyb-arrow)" d="M280 188 h40 v-84 h34" fill="none"
-    ></path>
-    <path class="fp-stroke" marker-end="url(#hyb-arrow)" d="M280 188 h40 v84 h34" fill="none"
-    ></path>
-
-    <rect class="fp-stroke fp-fill" x="360" y="68" width="260" height="72"></rect>
-    <text class="fp-label" x="376" y="98">{labels.semantic}</text>
-    <text class="fp-label--muted" x="376" y="118">{labels.semanticSub}</text>
-
-    <rect class="fp-stroke fp-fill" x="360" y="236" width="260" height="72"></rect>
-    <text class="fp-label" x="376" y="266">{labels.lexical}</text>
-    <text class="fp-label--muted" x="376" y="286">{labels.lexicalSub}</text>
-
-    {/* Merge. */}
-    <path class="fp-stroke" marker-end="url(#hyb-arrow)" d="M620 104 h40 v84 h34" fill="none"
-    ></path>
-    <path class="fp-stroke" marker-end="url(#hyb-arrow)" d="M620 272 h40 v-84 h34" fill="none"
-    ></path>
-
-    <rect class="fp-stroke fp-fill--tint" x="700" y="152" width="216" height="72"></rect>
-    <text class="fp-label" x="716" y="182">{labels.merge}</text>
-    <text class="fp-label--muted" x="716" y="202">{labels.mergeSub}</text>
-
-    <line
-      class="fp-stroke fp-dash"
-      marker-end="url(#hyb-arrow)"
-      x1="808"
-      y1="224"
-      x2="808"
-      y2="340"></line>
-    <rect class="fp-stroke fp-dash fp-fill" x="640" y="344" width="276" height="64"></rect>
-    <text class="fp-label" x="656" y="370">{labels.cap}</text>
-    <text class="fp-label--muted" x="656" y="390">{labels.capSub}</text>
-  </svg>
-
-  {/* Below xl: fork and merge as a vertical flow. */}
-  <div slot="mobile" class="fpm-flow">
-    <div class="fpm-box fpm-box--soft">
-      <span class="fpm-label">{labels.query}</span>
-      <span class="fpm-sub">{labels.querySub}</span>
-    </div>
-    <div class="fpm-row">
-      <div class="fpm-arrow" />
-      <div class="fpm-arrow" />
-    </div>
-    <div class="fpm-row">
-      <div class="fpm-box">
-        <span class="fpm-label">{labels.semantic}</span>
-        <span class="fpm-sub">{labels.semanticSub}</span>
-      </div>
-      <div class="fpm-box">
-        <span class="fpm-label">{labels.lexical}</span>
-        <span class="fpm-sub">{labels.lexicalSub}</span>
-      </div>
-    </div>
-    <div class="fpm-row">
-      <div class="fpm-arrow" />
-      <div class="fpm-arrow" />
-    </div>
-    <div class="fpm-box fpm-box--tint">
-      <span class="fpm-label">{labels.merge}</span>
-      <span class="fpm-sub">{labels.mergeSub}</span>
-    </div>
-    <div class="fpm-arrow fpm-arrow--dash" />
-    <div class="fpm-box fpm-box--dash">
-      <span class="fpm-label">{labels.cap}</span>
-      <span class="fpm-sub">{labels.capSub}</span>
-    </div>
+<PostFigure title={title} caption={caption} alt={alt}>
+  <div class="paths-room">
+    <ol class="paths" role="list">
+      {
+        steps.map(({ role, label, sub }) => (
+          <li class="path" data-role={role}>
+            <p class="path-label">{label}</p>
+            <p class="path-note">{sub}</p>
+          </li>
+        ))
+      }
+    </ol>
   </div>
-</FigureFrame>
+</PostFigure>
+
+<style>
+  .paths-room { container-type: inline-size; }
+  .paths { --way: var(--space-8); --half: calc(var(--way) / 2 + var(--stroke-hairline)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--way) var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .path { position: relative; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; margin: 0; padding: var(--space-4); border: var(--stroke-hairline) solid var(--ink); }
+  .path p { margin: 0; overflow-wrap: break-word; }
+  .path-label { font: var(--text-body); color: var(--ink); }
+  .path-note { font: var(--text-small); color: var(--ink-muted); }
+  .path:not([data-role='channel']) { grid-column: 1 / -1; }
+  .path[data-role='merge'] { background: var(--ink); }
+  .path[data-role='merge'] .path-label { color: var(--on-ink); }
+  .path[data-role='merge'] .path-note { color: var(--line); }
+
+  /* The ways between the steps: each channel draws its own bend in and out, so they meet in the
+     middle however tall or wide the steps are. */
+  .path::before, .path::after { position: absolute; box-sizing: border-box; border: 0 solid var(--ink); }
+  .path[data-role='channel']::before, .path[data-role='channel']::after { content: ''; left: 50%; width: calc(50% + var(--space-4) / 2 + var(--stroke-hairline)); height: var(--half); border-left-width: var(--stroke-hairline); }
+  .path[data-role='channel']::before { bottom: 100%; border-top-width: var(--stroke-hairline); }
+  .path[data-role='channel']::after { top: 100%; border-bottom-width: var(--stroke-hairline); }
+  .path[data-role='channel'] + .path[data-role='channel']::before, .path[data-role='channel'] + .path[data-role='channel']::after { left: auto; right: 50%; border-left-width: 0; border-right-width: var(--stroke-hairline); }
+  .path[data-role='query']::after, .path[data-role='merge']::before { content: ''; left: 50%; height: var(--half); border-left-width: var(--stroke-hairline); }
+  .path[data-role='query']::after { top: 100%; }
+  .path[data-role='merge']::before { bottom: 100%; }
+  .path[data-role='cap']::before { content: ''; bottom: 100%; left: 50%; height: calc(2 * var(--half)); border-left-width: var(--stroke-hairline); }
+
+  @container (min-width: 820px) {
+    .paths { --way: var(--space-12); grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--space-6) var(--way); }
+    .path, .path:not([data-role='channel']) { grid-column: auto; min-height: 88px; }
+    .path:not([data-role='channel']) { grid-row: 1 / span 2; align-self: center; }
+    .path[data-role='query'] { grid-column: 1; }
+    .path[data-role='channel'] { grid-column: 2; }
+    .path[data-role='merge'] { grid-column: 3; }
+    .path[data-role='cap'] { grid-column: 4; }
+    .path[data-role='channel']::before, .path[data-role='channel']::after, .path[data-role='channel'] + .path[data-role='channel']::before, .path[data-role='channel'] + .path[data-role='channel']::after { top: 50%; right: auto; bottom: auto; left: auto; width: var(--half); height: calc(50% + var(--space-6) / 2 + var(--stroke-hairline)); border-width: var(--stroke-hairline) 0 0; }
+    .path[data-role='channel'] + .path[data-role='channel']::before, .path[data-role='channel'] + .path[data-role='channel']::after { top: auto; bottom: 50%; border-width: 0 0 var(--stroke-hairline); }
+    .path[data-role='channel']::before, .path[data-role='channel'] + .path[data-role='channel']::before { right: 100%; border-left-width: var(--stroke-hairline); }
+    .path[data-role='channel']::after, .path[data-role='channel'] + .path[data-role='channel']::after { left: 100%; border-right-width: var(--stroke-hairline); }
+    .path[data-role='query']::after, .path[data-role='merge']::before, .path[data-role='cap']::before { top: 50%; bottom: auto; left: auto; width: var(--half); height: 0; border-width: var(--stroke-hairline) 0 0; }
+    .path[data-role='query']::after { left: 100%; }
+    .path[data-role='merge']::before { right: 100%; }
+    .path[data-role='cap']::before { right: 100%; width: calc(2 * var(--half)); }
+  }
+</style>

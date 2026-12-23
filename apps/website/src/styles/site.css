@@ -123,8 +123,11 @@ button.ui-nav-link {
   cursor: pointer;
 }
 
-/* Blog post: the header, then the MDX body in one readable column. Tokens only. */
+/* Blog post: a reading column in the middle, and drawings that reach out of it on both sides
+   (`.ui-block-wide`, blocks.css). The body's element rules weigh nothing (`:where`), so a block's
+   own classes always win inside a post. */
 .post {
+  container-type: inline-size;
   padding-top: var(--space-32);
   padding-bottom: var(--space-24);
 }
@@ -136,8 +139,15 @@ button.ui-nav-link {
   }
 }
 
-.post-head {
+.post-head,
+.post > .post-body,
+.post-back {
   max-width: var(--measure);
+  margin-inline: auto;
+}
+
+.post .ui-cover-banner {
+  margin-inline: auto;
 }
 
 .post-meta {
@@ -163,118 +173,121 @@ button.ui-nav-link {
   color: var(--ink);
 }
 
-.post-body p,
-.post-body ul,
-.post-body ol,
-.post-body blockquote {
+:where(.post-body) :is(p, ul, ol, blockquote) {
   font: var(--text-body);
   margin: var(--space-4) 0 0;
 }
 
-.post-body h2 {
+:where(.post-body) :is(p, li) {
+  text-wrap: pretty;
+}
+
+:where(.post-body) h2 {
   font: var(--text-heading-2);
   margin: var(--space-16) 0 0;
+  text-wrap: balance;
 }
 
-.post-body h3 {
+:where(.post-body) h3 {
   font: var(--text-heading-3);
   margin: var(--space-12) 0 0;
+  text-wrap: balance;
 }
 
-.post-body ul,
-.post-body ol {
+:where(.post-body) h4 {
+  font: var(--text-body);
+  font-weight: 600;
+  margin: var(--space-8) 0 0;
+}
+
+:where(.post-body) :is(ul, ol) {
   padding-left: var(--space-6);
 }
 
-.post-body li + li {
+:where(.post-body li) + li {
   margin-top: var(--space-2);
 }
 
-.post-body blockquote {
-  padding-left: var(--space-6);
-  border-left: var(--stroke-strong) solid var(--line-strong);
+:where(.post-body) ::marker {
   color: var(--ink-muted);
 }
 
-.post-body a {
+:where(.post-body) blockquote {
+  margin-block: var(--space-6) 0;
+  padding-left: var(--space-6);
+  border-left: var(--stroke-strong) solid var(--ink);
+}
+
+:where(.post-body) blockquote > :first-child {
+  margin-top: 0;
+}
+
+:where(.post-body) a {
   color: var(--link);
   text-decoration: underline;
   text-decoration-thickness: var(--stroke-hairline);
   text-underline-offset: 0.25em;
 }
 
-.post-body a:hover {
+:where(.post-body) a:hover {
   text-decoration-thickness: var(--stroke-strong);
 }
 
-.post-body code {
-  font: inherit;
-  padding: 0 var(--space-1);
-  background: var(--surface-sunken);
-}
-
-/* What a CMS post's body can hold beyond the fixtures' Markdown (src/components/RichText.astro). */
-.post-body h4 {
-  font: var(--text-body);
-  font-weight: 600;
-  margin: var(--space-8) 0 0;
-}
-
-.post-body hr {
-  margin: var(--space-12) 0 0;
+:where(.post-body) hr {
+  margin: var(--space-12) 0;
   border: 0;
   border-top: var(--stroke-hairline) solid var(--line-strong);
 }
 
-.post-body abbr[title] {
+:where(.post-body) abbr[title] {
   text-decoration: underline dotted;
   text-underline-offset: 0.25em;
 }
 
-/* A table scrolls inside its own box on a phone rather than widening the page. */
+:where(.post-body) code {
+  padding: 1px var(--space-1);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+/* A table fills the reading column and scrolls inside its own box where it does not fit. */
 .post-table {
-  margin: var(--space-6) 0 0;
+  margin: var(--space-8) 0;
   overflow-x: auto;
 }
 
-.post-body table {
-  border-collapse: collapse;
-  font: var(--text-small);
+.post-table:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
-.post-body th,
-.post-body td {
-  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+:where(.post-body) table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.post-body) :is(th, td) {
+  padding: var(--space-3) var(--space-6) var(--space-3) 0;
   border-bottom: var(--stroke-hairline) solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
-.post-body th {
-  border-bottom-color: var(--line-strong);
+:where(.post-body) :is(th, td):last-child {
+  padding-right: 0;
 }
 
-.post-body pre.post-code {
-  margin: var(--space-6) 0 0;
-  padding: var(--space-4);
-  overflow-x: auto;
-  background: var(--surface-sunken);
+:where(.post-body) thead th {
+  border-bottom-color: var(--line-strong);
+  color: var(--ink-muted);
   font: var(--text-small);
 }
 
-.post-body pre.post-code code {
-  padding: 0;
-  background: none;
-}
-
-.post-image {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .post-back {
-  margin: var(--space-16) 0 0;
+  margin-top: var(--space-16);
 }
 
 /* Two columns from 1024px, stacked below (reference: the home page's split blocks). Used by

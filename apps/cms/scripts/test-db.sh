@@ -59,7 +59,7 @@ before="$(ls src/migrations)"
 cp src/migrations/index.ts "$WORKDIR/migrations-index.ts"
 npx --no-install cross-env NODE_OPTIONS=--no-deprecation payload migrate:create drift --skip-empty </dev/null >/dev/null
 if [ "$(ls src/migrations)" != "$before" ]; then
-  echo "error: the Payload config differs from src/migrations. Run \`bun run test:db -- payload migrate:create <name>\` locally and commit it." >&2
+  echo "error: the Payload config differs from src/migrations. Run \`bash scripts/test-db.sh -- npx --no-install payload migrate:create <name>\` locally and commit it." >&2
   rm -f src/migrations/*_drift.ts src/migrations/*_drift.json
   cp "$WORKDIR/migrations-index.ts" src/migrations/index.ts
   exit 1
