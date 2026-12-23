@@ -1,6 +1,7 @@
 /**
  * @vitest-environment node
  */
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -259,7 +260,9 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const { id } = await add(asker)
     await signIn(asker, id)
     const chat = await chatOf(asker)
-    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400 })
+    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400, details: { reason: 'connector-misfit' } })
+    await expect(call(asker, chat, id, 'print_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-tool-gone' } })
+    await expect(call(asker, chat, randomUUID(), 'share_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-gone' } })
     await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['delete_file'], setting: 'blocked' }, REQUEST))
     await expect(call(asker, chat, id, 'delete_file', { file: 'a' })).rejects.toMatchObject({ status: 403 })
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))

@@ -141,7 +141,7 @@ async function standingOf(session: AuthorizedSession, asked: { id: string } & Co
 async function requireTool(person: Person, connection: Connection, name: string): Promise<ConnectorTool> {
   const known = requireSignedIn(connection).tools.find((tool) => tool.name === name)
   const tool = known ?? (await readToolsAgain(person, connection)).find((now) => now.name === name)
-  if (!tool) throw new NotFoundError(`${connection.connector.name} has no tool ${name}. connector-tool-find lists what it has.`)
+  if (!tool) throw new NotFoundError(`${connection.connector.name} has no tool ${name}. connector-tool-find lists what it has.`, { reason: 'connector-tool-gone' })
   return tool
 }
 
@@ -166,7 +166,7 @@ export async function callConnectorTool(
   const verdict = verdictOf(setting, readRestricted(await conversationRecord(session.organizationId, conversationId, projectId)))
   if (verdict === 'hidden') throw new ForbiddenError(`The person blocked ${toolTitleOf(tool)} at ${connector.name}.`, { reason: 'connector-blocked' })
   const misfit = misfitOf(tool, given)
-  if (misfit) throw new BadRequestError(misfit)
+  if (misfit) throw new BadRequestError(misfit, { reason: 'connector-misfit' })
   if (verdict === 'asks' && !approved) throw new ConnectorNeedsPersonError(`${connector.name}: ${toolTitleOf(tool)}`)
   if (!(await admitConnectorUse({ ...person, conversationId }))) throw onlyAlone()
   const called = (outcome: string) => audit(session, 'connector.called', id, { tool: tool.name, setting, outcome, conversationId }, request)

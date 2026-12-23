@@ -80,6 +80,16 @@ describe('a call to a connector that waits for the person', () => {
     expect(screen.queryByRole('button', { name: 'Always allow' })).toBeNull()
   })
 
+  it('says why it asks although the tool is always allowed', async () => {
+    serve(shareCall())
+    serveConnector(drive({ setting: 'allow' }))
+    render(card)
+
+    expect(await screen.findByTestId('connector-call-asks-anyway')).toHaveTextContent(
+      'Asks despite “Always allow”: a chat that has read confidential sources asks before every use.'
+    )
+  })
+
   it.each(['ask', 'allow', 'blocked'] as const)('hides „Always allow“ while the tool is set to %s', async (setting) => {
     serve(shareCall())
     serveConnector(drive({ setting }))
