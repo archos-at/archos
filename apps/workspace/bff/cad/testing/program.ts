@@ -42,6 +42,7 @@ export class FakeProgram {
   answer(kind: CadCallKind, input: Fields): CadResult {
     this.asked.push({ kind, input })
     if (kind === 'call') return { outcome: 'completed', result: { answer: this.describe(input), nextPageToken: null } }
+    if (kind === 'show') return { outcome: 'completed', result: { shown: 1, notFound: [], window: 'plan' } }
     if (kind === 'zones') return this.answerZonesWith ?? { outcome: 'completed', result: { updatedZones: this.zonesBeside, outdatedZones: [] } }
     if (kind === 'undo') return { outcome: 'completed', result: this.undo(input.trail as CadTrail) }
     if (kind === 'elements') return { outcome: 'completed', result: this.walk(input) }

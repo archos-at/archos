@@ -3,6 +3,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from cad_connector.archicad_port import canonical
 from cad_connector.change_plan import Plan
 from cad_connector.change_rows import AnnouncedRow, element_row, elements_in
 from cad_connector.change_stages import Ran
@@ -160,6 +161,7 @@ async def _measured(
     besides = [guid for guid in changes.modified if ran.alone and guid not in baseline.watched]
     details = await read_details(instance, [*baseline.watched, *guids.values(), *new, *besides])
     now = Now(details, states, await _attributes_there(instance, plan))
+    besides = [guid for guid in besides if canonical(details.get(guid)) != instance.restless.get(guid)]
     unclaimed = [guid for guid in new if guid not in guids.values() and _is_whole(details.get(guid))]
     _claim_copies(rows, guids, unclaimed, details)
     measured = Measured([_measured_row(one, guids.get(at), now) for at, one in enumerate(rows)])

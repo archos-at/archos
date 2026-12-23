@@ -148,11 +148,12 @@ const NAMED_STEPS = 3
 
 function StepNotes({ notes }: { notes: readonly string[] }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const more = notes.length - NAMED_STEPS
+  const named = notes.length === NAMED_STEPS + 1 ? notes : notes.slice(0, NAMED_STEPS)
+  const more = notes.length - named.length
   if (notes.length === 0) return null
   return (
     <ul className="flex flex-col gap-0.5 pl-5 text-sm">
-      {notes.slice(0, NAMED_STEPS).map((note) => (
+      {named.map((note) => (
         <li key={note} className="text-pretty [overflow-wrap:anywhere]">
           {note}
         </li>

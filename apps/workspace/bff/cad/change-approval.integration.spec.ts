@@ -83,6 +83,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
   let connector: typeof import('./connector-service')
   let proposals: typeof import('@/lib/proposals/service')
   let decisions: typeof import('@/lib/projects/proposal-decision-rows')
+  let showing: typeof import('./show-service')
   let acting: typeof import('@/lib/agent-api/acting-session')
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -180,6 +181,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     connector = await import('./connector-service')
     proposals = await import('@/lib/proposals/service')
     decisions = await import('@/lib/projects/proposal-decision-rows')
+    showing = await import('./show-service')
     acting = await import('@/lib/agent-api/acting-session')
     const [project] = await execute<{ id: string }>(
       ANNA,
@@ -713,6 +715,20 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       const proposal = await propose('cad-change-revert', view.id)
       expect(await click(proposal.id)).toMatchObject({ status: 'applied' })
       expect(fireOf(W1)).toBe('EI 60')
+    })
+
+    it('is seen as it is, not through what an earlier answer highlighted', async () => {
+      await open()
+      const highlight = () =>
+        acting.runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups: [{ color: '#d92d20', guids: [W2], ifcGlobalIds: [] }], zoom: true, window: 'current' }), 'agent', { turn: { conversationId: CHAT, answerMessageId: randomUUID(), focus: null } })
+      const modes = () => program.asked.filter(({ kind }) => kind === 'show').map(({ input }) => input.mode)
+      const { proposal, view } = await ask(fire([W1]))
+      await highlight()
+      await click(proposal.id)
+      expect(modes()).toEqual(['highlight', 'clear'])
+      await highlight()
+      await revert(view.id)
+      expect(modes()).toEqual(['highlight', 'clear', 'highlight', 'clear'])
     })
 
     it('stands among the decisions of the project as taken back', async () => {
