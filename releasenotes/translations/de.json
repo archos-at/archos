@@ -7700,6 +7700,10 @@
     "de": "Der Agent liest jetzt jede Datei, die Sie öffnen können, einschließlich Tabellen und Dokumenten, die er selbst erstellt und abgelegt hat. Bislang kann er seine eigenen Dateien nicht öffnen und greift stattdessen auf den Text der vorherigen Fassung zurück, wodurch ein Export auf dem alten Stand basieren kann."
   },
   {
+    "en": "The agent now reads what a connected app says about using its tools. If you ask for a new Notion page without saying where, for example, Notion itself asks for a private draft that you can move later.",
+    "de": "Der Agent liest jetzt, was eine verbundene App zur Nutzung ihrer Tools mitteilt. Wenn Sie beispielsweise eine neue Notion-Seite anfordern, ohne anzugeben, wo sie erstellt werden soll, bittet Notion selbst um einen privaten Entwurf, den Sie später verschieben können."
+  },
+  {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
     "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
   },
