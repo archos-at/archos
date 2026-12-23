@@ -17,12 +17,11 @@ class Sight:
     zoom: Mapping[str, float] | None = None
 
     def is_same(self, other: "Sight | None") -> bool:
-        if other is None or self.view.window != other.view.window:
+        if other is None or self.view.place != other.view.place:
             return False
-        if not self.view.is_floor_plan or self.zoom is None or other.zoom is None:
-            return not self.view.is_floor_plan or self.view == other.view
-        near = all(abs(self.zoom[side] - other.zoom[side]) <= SAME_PLACE for side in self.zoom)
-        return self.view.story == other.view.story and near
+        if self.zoom is None or other.zoom is None:
+            return True
+        return all(abs(self.zoom[side] - other.zoom[side]) <= SAME_PLACE for side in self.zoom)
 
 
 @dataclass
@@ -49,8 +48,8 @@ class PersonsSight:
         now = await _sight(story_view) if before and ours else None
         if before is None or now is None or not now.is_same(ours) or now.is_same(before):
             return
-        if now.view != before.view:
-            if not await story_view.open(before.view):
+        if now.view.place != before.view.place:
+            if not await story_view.reopen(before.view):
                 return
             await self._choose_again(story_view.instance)
         if before.zoom is not None:
@@ -80,7 +79,7 @@ class PersonsSight:
 
 async def _sight(story_view: "StoryView") -> Sight | None:
     view = await story_view.look()
-    if view is None or not view.is_floor_plan:
+    if view is None or view.is_model:
         return view and Sight(view)
     try:
         answer = await story_view.instance.archicad.call("navigator_get_view2_d_transformations", {})

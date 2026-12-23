@@ -1955,6 +1955,44 @@
     "$ref": "#/ConnectedElementsOrError"
    }
   },
+  "GetContainingDatabases": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "databases": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "oneOf": [
+        {
+         "$ref": "#/ContainingDatabase"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "databases"
+    ]
+   }
+  },
   "GetCurrentViewImage": {
    "since": 30,
    "input": {
@@ -5291,6 +5329,63 @@
     "$ref": "#/ExecutionResult"
    }
   },
+  "SplitElements": {
+   "since": 25,
+   "input": {
+    "type": "object",
+    "properties": {
+     "elements": {
+      "$ref": "#/Elements"
+     },
+     "line": {
+      "type": "object",
+      "properties": {
+       "begin": {
+        "$ref": "#/Coordinate2D"
+       },
+       "end": {
+        "$ref": "#/Coordinate2D"
+       }
+      },
+      "additionalProperties": false,
+      "required": [
+       "begin",
+       "end"
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "elements",
+     "line"
+    ]
+   },
+   "output": {
+    "type": "object",
+    "properties": {
+     "results": {
+      "type": "array",
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/SplitElementParts"
+        },
+        {
+         "$ref": "#/ElementNotSplit"
+        },
+        {
+         "$ref": "#/ErrorItem"
+        }
+       ]
+      }
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "results"
+    ]
+   }
+  },
   "UpdateHotlinks": {
    "since": 25,
    "input": {
@@ -7481,6 +7576,26 @@
    "additionalProperties": false,
    "required": [
     "connectedElements"
+   ]
+  },
+  "ContainingDatabase": {
+   "type": "object",
+   "properties": {
+    "databaseId": {
+     "$ref": "#/DatabaseId"
+    },
+    "windowType": {
+     "$ref": "#/WindowType"
+    },
+    "name": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "databaseId",
+    "windowType",
+    "name"
    ]
   },
   "Coordinate2D": {
@@ -10282,6 +10397,18 @@
    "items": {
     "$ref": "#/ElementIdOrError"
    }
+  },
+  "ElementNotSplit": {
+   "type": "object",
+   "properties": {
+    "notCut": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "notCut"
+   ]
   },
   "ElementOrMEPElementType": {
    "oneOf": [
@@ -18059,6 +18186,18 @@
    },
    "additionalProperties": false,
    "required": []
+  },
+  "SplitElementParts": {
+   "type": "object",
+   "properties": {
+    "elements": {
+     "$ref": "#/Elements"
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "elements"
+   ]
   },
   "StairBaselineEdgeDetails": {
    "type": "object",

@@ -64,6 +64,44 @@ def copy_elements(archicad: Archicad, given: dict) -> dict:
     return {"copies": copies}
 
 
+def split_elements(archicad: Archicad, given: dict) -> dict:
+    before, results = archicad.elements, []
+    for guid in given_guids(given["elements"]):
+        try:
+            results.append(_split(archicad, guid, given["line"]))
+        except CommandError as error:
+            results.append(error.as_item())
+    archicad.undoable("Split Elements", before)
+    return {"results": results}
+
+
+def _split(archicad: Archicad, guid: str, line: dict) -> dict:
+    element = archicad.element_here(guid)
+    begin, end = element.details["begCoordinate"], element.details["endCoordinate"]
+    share = _crossing(begin, end, line["begin"], line["end"])
+    if share is None:
+        return {"notCut": True}
+    cut = {axis: begin[axis] + (end[axis] - begin[axis]) * share for axis in "xy"}
+    other = replace(element.with_details(begCoordinate=cut), guid=str(uuid4()).upper(), stamp=1)
+    openings = [one for one in archicad.elements.values() if one.details.get("ownerElementId") == {"guid": guid}]
+    archicad.put(element.with_details(endCoordinate=cut))
+    archicad.put(other)
+    kept = element.length * share
+    for one in (one for one in openings if one.details["centerOffset"] > kept):
+        archicad.remove_all({one.guid})
+        moved = {"ownerElementId": {"guid": other.guid}, "centerOffset": one.details["centerOffset"] - kept}
+        archicad.put(replace(one.with_details(**moved), guid=str(uuid4()).upper(), stamp=1))
+    return {"elements": element_ids((guid, other.guid))}
+
+
+def _crossing(begin: dict, end: dict, first: dict, second: dict) -> float | None:
+    """How far along from its begin a line is crossed by the endless line through two points."""
+    across, along = (second["y"] - first["y"], first["x"] - second["x"]), (end["x"] - begin["x"], end["y"] - begin["y"])
+    slope = across[0] * along[0] + across[1] * along[1]
+    away = across[0] * (first["x"] - begin["x"]) + across[1] * (first["y"] - begin["y"])
+    return away / slope if slope and 0 < away / slope < 1 else None
+
+
 def set_project_info(archicad: Archicad, given: dict) -> dict:
     archicad.project_info[given["projectInfoId"]] = given["projectInfoValue"]
     return {}

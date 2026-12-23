@@ -8,6 +8,7 @@ from cad_connector.change_pictures import pictures_of, with_sections, zones_left
 from cad_connector.change_plan import Plan, element_label, make_plan
 from cad_connector.change_rows import AnnouncedRow, announced_rows, elements_in
 from cad_connector.change_stages import SPARE_SECONDS, Ran, Remaining, Tried, rehearse_steps, run_steps
+from cad_connector.change_stories import refuse_hidden_stories, show_changing_story
 from cad_connector.columns_in_place import put_columns_back
 from cad_connector.groups_aside import groups_aside
 from cad_connector.instances import BeforeWriting, Instance, as_the_preview_read_it
@@ -18,7 +19,7 @@ from cad_connector.seen_previews import SeenPreview, digest
 from cad_connector.story_plans import named_zones
 from cad_connector.take_back import GONE, prospect
 from cad_connector.undo_history import History, undo_name
-from cad_connector.visible_story import StoryView, refuse_hidden_stories, show_changing_story, story_view
+from cad_connector.visible_story import StoryView, story_view
 from cad_connector.wire import CHANGE_ROWS, Applied, ApplyInput, CallFailed, Changed, ChangeInput, Trail, Unrehearsed
 from cad_connector.zone_updates import Zones
 
@@ -77,7 +78,6 @@ async def _previewed(instance: Instance, plan: Plan, title: str, remaining: Rema
     began, held_up, revision = remaining(), instance.archicad.seconds_held_up, instance.revision
     async with story_view(instance) as view:
         await show_changing_story(view, plan)
-        view.may_stay = False
         rehearsal = await _rehearsed(instance, plan, title, remaining)
     seconds = began - remaining() - (instance.archicad.seconds_held_up - held_up)
     with phase("zones"):
@@ -125,12 +125,8 @@ def _refuse_drift(previewed: SeenPreview | None, now: SeenPreview) -> None:
 
 async def apply(instance: Instance, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:
     async with story_view(instance) as view:
-        try:
-            with as_the_preview_read_it() if instance.revision_known else nullcontext():
-                return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining, before_writing))
-        except CallFailed:
-            view.may_stay = False
-            raise
+        with as_the_preview_read_it() if instance.revision_known else nullcontext():
+            return await instance.archicad.once_free(lambda: _applied(view, wanted, remaining, before_writing))
 
 
 async def _applied(view: StoryView, wanted: ApplyInput, remaining: Remaining, before_writing: BeforeWriting) -> dict:

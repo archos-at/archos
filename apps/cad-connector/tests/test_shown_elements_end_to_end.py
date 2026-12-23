@@ -3,7 +3,7 @@ import math
 import pytest
 
 from cad_simulator.archicad import PERSONS_CAMERA
-from change_requests import NOWHERE
+from change_requests import NOWHERE, change, moving, rehearsed
 
 pytestmark = pytest.mark.e2e
 
@@ -102,6 +102,24 @@ def test_what_the_person_selected_comes_back_with_their_story(office):
     assert shown(office, of_kind(office, 1, kind="Zone")) == (2, "plan", True)
     office.workspace.result("show", {"mode": "clear"})
     assert (view(office), set(office.archicad.selection)) == (("FloorPlan", 0), set(walls))
+
+
+def test_the_view_from_before_an_answer_comes_back_after_a_change_on_another_story(office):
+    area = office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    assert shown(office, of_kind(office, 0, 2)) == (2, "plan", True)
+    assert office.archicad.plan_area != area
+    office.workspace.result("apply", rehearsed(office, change(steps=(moving(*of_kind(office, 2, count=1)),))))
+    office.workspace.result("show", {"mode": "clear"})
+    assert (view(office), office.archicad.plan_area) == (("FloorPlan", 0), area)
+
+
+def test_a_section_gets_its_zoom_back(office):
+    office.archicad.window = "Section"
+    area = office.archicad.areas["Section"] = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    assert shown(office, of_kind(office, 2)) == (2, "other", True)
+    assert office.archicad.areas["Section"] != area
+    office.workspace.result("show", {"mode": "clear"})
+    assert (office.archicad.window, office.archicad.areas["Section"]) == ("Section", area)
 
 
 def test_the_story_the_person_moved_to_stays(office):
