@@ -1,0 +1,463 @@
+/**
+ * @vitest-environment node
+ *
+ * A page from the first keystroke to the current version, against a REAL
+ * Postgres through the restricted runtime role:
+ *
+ *   bash scripts/rls-test-db.sh --only bff/pages/pages.integration.spec.ts
+ */
+
+import { createHash, randomUUID } from 'node:crypto'
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DraftWriter } from '@/lib/documents/draft-writer'
+import { FETCHED_PAGE } from './fetched-page.fixtures'
+import type { EditPageRequest } from './page-wire'
+
+const mocks = vi.hoisted(() => ({
+  files: { upload: vi.fn(), forgetFile: vi.fn(), bytes: vi.fn() },
+  declareDocuments: vi.fn(async (..._args: unknown[]) => []),
+  publishToDocumentRoom: vi.fn(async (..._args: unknown[]) => undefined),
+  writer: { by: 'person' } as DraftWriter,
+  captureServer: vi.fn(),
+}))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: mocks.captureServer }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files: mocks.files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: mocks.declareDocuments }))
+vi.mock('@/lib/realtime/document-channel', () => ({ publishToDocumentRoom: mocks.publishToDocumentRoom }))
+vi.mock('@/lib/documents/draft-writer', async (original) => ({
+  ...(await original<typeof import('@/lib/documents/draft-writer')>()),
+  draftWriter: vi.fn(async () => mocks.writer),
+}))
+vi.mock('@/lib/conversations/restricted-egress', async (original) => ({
+  ...(await original<typeof import('@/lib/conversations/restricted-egress')>()),
+  requireMayFileFrom: vi.fn(async () => undefined),
+}))
+vi.mock('@/lib/authz/projects', () => ({
+  requireProjectAccess: vi.fn(async (session: { userId: string }, _projectId: string, permission: string | readonly string[]) => {
+    const { NotFoundError } = await import('@/lib/api/errors')
+    const asked = [permission].flat()
+    if (asked.includes('project:manage')) throw new NotFoundError()
+    if (session.userId.endsWith('viewer') && !asked.includes('project:view')) throw new NotFoundError()
+    return { role: 'project-editor', closed: false, readsBecauseClosed: false }
+  }),
+}))
+vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
+vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined), recordAuditEventOrThrow: vi.fn(async () => undefined) }))
+vi.mock('@/lib/organizations/service', () => ({
+  getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
+  getOrganizationDisplayName: vi.fn(async () => 'Musterbüro ZT GmbH'),
+}))
+vi.mock('@/lib/sharing/directory', () => ({
+  loadOrganizationDirectory: vi.fn(async () => new Map()),
+  resolvePeople: vi.fn(async (_org: string, ids: string[]) => new Map(ids.map((id) => [id, { userId: id, name: `Name von ${id}`, email: null }]))),
+}))
+vi.mock('@/lib/storage/service', () => ({
+  assertWithinStorageQuota: vi.fn(async () => undefined),
+  getStorageQuotaBytes: vi.fn(async () => 1_000_000),
+  STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
+}))
+vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn(async () => undefined) }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
+vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn(async () => undefined) }))
+
+const url = process.env.TEST_DATABASE_URL
+const STAMP = Date.now()
+const ORG = `org_pages_${STAMP}`
+const OTHER_ORG = `org_pages_other_${STAMP}`
+const ANNA = 'user_anna'
+const BERT = 'user_bert'
+const VIEWER = 'user_viewer'
+const REQUEST = new Request('http://localhost/api/pages')
+
+const session = (userId: string, organizationId = ORG) =>
+  ({ userId, organizationId, email: `${userId}@example.test`, name: userId, role: 'member', permissions: [], featureFlags: [] }) as unknown as AuthorizedSession
+const anna = session(ANNA)
+const bert = session(BERT)
+
+const PERSON: DraftWriter = { by: 'person' }
+const OUTSIDE_AGENT: DraftWriter = { by: 'outside-agent' }
+
+describe.skipIf(!url)('a page, against Postgres', () => {
+  const stored = new Map<string, Uint8Array>()
+  let db: ReturnType<typeof import('@/lib/db').getDb>
+  let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
+  let service: typeof import('./service')
+  let settle: typeof import('./settle')
+  let annotations: typeof import('@/lib/annotations/repository')
+  let projectId: string
+
+  const as = <T>(who: AuthorizedSession, run: () => Promise<T>): Promise<T> =>
+    withTenant({ organizationId: who.organizationId, userId: who.userId }, run)
+  const byTheAgent = async <T>(run: () => Promise<T>): Promise<T> => {
+    mocks.writer = OUTSIDE_AGENT
+    try {
+      return await run()
+    } finally {
+      mocks.writer = PERSON
+    }
+  }
+
+  const create = (title: string, more: { parentId?: string; markdown?: string; screeningRelease?: 'name' } = {}, who = anna) =>
+    as(who, async () => (await service.createPage(who, { kind: 'project', projectId }, { title, ...more }, REQUEST)).page)
+  const read = (id: string, who = anna) => as(who, () => service.readWikiPage(who, id))
+  const save = async (id: string, markdown: string, who = anna, ifMatch?: string) => {
+    const match = ifMatch ?? (await read(id, who)).contentHash
+    return as(who, () => service.savePage(who, id, { markdown, ifMatch: match }))
+  }
+  const edit = (id: string, change: EditPageRequest) => byTheAgent(() => as(anna, async () => (await service.editPage(anna, id, change)).saved))
+  const append = (id: string, text: string) => edit(id, { insert: [{ markdown: text, position: 'end' }] })
+  const later = (minutes = 5) => new Date(Date.now() + minutes * 60_000)
+  const settleAt = (when: Date) => withPlatformAccess('page settling', () => settle.settleQuietPages(when))
+
+  const versions = async (id: string) =>
+    Array.from(
+      await as(anna, () =>
+        db.execute<{ version_number: number; state: string; created_by_actor: string; published_by: string | null }>(
+          sql`SELECT version_number, state, created_by_actor, published_by FROM document_versions WHERE document_id = ${id}::uuid ORDER BY version_number`,
+        ),
+      ),
+    ).map((row) => `${row.version_number} ${row.state} ${row.created_by_actor}`)
+  const currentText = async (id: string) => {
+    const [row] = Array.from(await as(anna, () => db.execute<{ file_id: string }>(sql`SELECT file_id FROM documents WHERE id = ${id}::uuid`)))
+    return new TextDecoder().decode(stored.get(row.file_id))
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+    mocks.files.forgetFile.mockImplementation(async (_org: string, id: string) => void stored.delete(id))
+    mocks.files.bytes.mockImplementation(async (_org: string, id: string) => {
+      const bytes = stored.get(id)
+      if (!bytes) throw new Error(`no file ${id}`)
+      return new Response(new Uint8Array(bytes))
+    })
+    mocks.files.upload.mockImplementation(async (_org: string, id: string, sent: { home: string; contentType: string; body: Blob | Uint8Array<ArrayBuffer> }) => {
+      const bytes = new Uint8Array(await new Blob([sent.body]).arrayBuffer())
+      stored.set(id, bytes)
+      return { id, home: sent.home, media: sent.contentType, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), created: '2026-12-15T00:00:00Z' }
+    })
+    ;({ withTenant, withPlatformAccess } = await import('@/lib/db/tenant-context'))
+    db = (await import('@/lib/db')).getDb()
+    service = await import('./service')
+    settle = await import('./settle')
+    annotations = await import('@/lib/annotations/repository')
+    const [project] = Array.from(
+      await as(anna, () =>
+        db.execute<{ id: string }>(
+          sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Schule Bregenz', ${ANNA}, ${`coll_${STAMP}`}) RETURNING id`,
+        ),
+      ),
+    )
+    projectId = project.id
+  }, 60_000)
+
+  beforeEach(() => {
+    mocks.writer = PERSON
+    mocks.declareDocuments.mockClear()
+    mocks.publishToDocumentRoom.mockClear()
+  })
+
+  afterAll(async () => {
+    if (!db) return
+    await withPlatformAccess('test teardown', async () => {
+      await db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`)
+      await db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
+    })
+    const { closeDb } = await import('@/lib/db')
+    await closeDb()
+  })
+
+  it('is not made under a name the office holds back unless the person releases the name', async () => {
+    await expect(create('Honorar Statiker')).rejects.toMatchObject({ code: 'UPLOAD_SCREENED' })
+    expect(await create('Honorar Statiker', { screeningRelease: 'name' })).toMatchObject({ title: 'Honorar Statiker', mayEdit: true })
+  })
+
+  it('is there for a colleague as soon as it is made, empty and theirs to write in', async () => {
+    const page = await create('Unbenannte Seite')
+    expect(page).toMatchObject({ title: 'Unbenannte Seite', markdown: '\n', standing: 'settled', mayEdit: true, linkedFrom: [] })
+    expect(await read(page.id, bert)).toMatchObject({ id: page.id, mayEdit: true })
+    expect(await read(page.id, session(VIEWER))).toMatchObject({ id: page.id, mayEdit: false, editRefusal: { reason: 'no-right' } })
+    expect((await create('Unbenannte Seite')).title).toBe('Unbenannte Seite 2')
+  })
+
+  it('takes a page another tool’s fetch answered over in one call, as an edit to keep or undo, and says what stayed behind', async () => {
+    const { page, leftOut } = await byTheAgent(() =>
+      as(anna, () => service.createPage(anna, { kind: 'project', projectId }, { title: 'Jour fixe', markdown: FETCHED_PAGE }, REQUEST)),
+    )
+    expect(page).toMatchObject({ title: 'Jour fixe', standing: 'agent_edit' })
+    expect(page.markdown).toContain(':::callout{tone="tip"}\n**Zuerst lesen:** Hier steht alles.')
+    expect(page.markdown).not.toContain('<callout')
+    expect(leftOut).toContainEqual({ kind: 'page', name: 'Aufgaben', source: 'https://app.example.com/p/2' })
+    expect(await edit(page.id, { insert: [{ markdown: '<b>Neu</b>', position: 'end' }] })).toMatchObject({ standing: 'agent_edit' })
+    expect((await read(page.id)).markdown.trimEnd()).toMatch(/\n\n\*\*Neu\*\*$/)
+  })
+
+  it('keeps every save in one draft, shows it to colleagues at once, and becomes current after a quiet while', async () => {
+    const { id } = await create('Aufbauten')
+    await save(id, '# Dach')
+    await save(id, '# Dach\n\nU-Wert 0,15', bert)
+    expect(await versions(id)).toEqual(['1 published human', '2 draft human'])
+    expect(await read(id, bert)).toMatchObject({ markdown: '# Dach\n\nU-Wert 0,15', standing: 'typing', editedBy: `Name von ${BERT}` })
+    expect(await currentText(id)).toBe('\n')
+
+    await settleAt(new Date())
+    expect(await versions(id), 'nobody has been quiet for long enough').toEqual(['1 published human', '2 draft human'])
+
+    mocks.declareDocuments.mockClear()
+    await settleAt(later())
+    expect(await versions(id)).toEqual(['1 superseded human', '2 published human'])
+    expect(await currentText(id)).toBe('# Dach\n\nU-Wert 0,15')
+    expect(mocks.declareDocuments).toHaveBeenCalledWith(ORG, [id])
+    expect(await read(id, session(VIEWER)), 'a page that settled stays readable while the file service reads it').toMatchObject({ standing: 'settled' })
+
+    await save(id, '# Dach\n\nU-Wert 0,12')
+    expect(await versions(id)).toEqual(['1 superseded human', '2 published human', '3 draft human'])
+  })
+
+  it('leaves no file behind that no version names', async () => {
+    const before = stored.size
+    const { id } = await create('Dateien')
+    for (const text of ['a', 'ab', 'abc']) await save(id, text)
+    expect(stored.size - before, 'the empty first version and the draft').toBe(2)
+  })
+
+  it('refuses a save over text the writer has not seen, and hands it to them', async () => {
+    const { id, contentHash } = await create('Gleichzeitig')
+    await save(id, 'Von Anna', anna, contentHash)
+    mocks.captureServer.mockClear()
+    await expect(save(id, 'Von Bert', bert, contentHash)).rejects.toMatchObject({
+      status: 409,
+      details: { reason: 'page_changed', markdown: 'Von Anna', standing: 'typing' },
+    })
+    expect(mocks.captureServer, 'the newer text reached them, so it counts as an open').toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'document_downloaded', distinctId: bert.userId, properties: expect.objectContaining({ document_id: id, access: 'open' }) }),
+    )
+  })
+
+  it('takes two saves at once without losing either silently', async () => {
+    const { id, contentHash } = await create('Wettlauf')
+    const outcomes = await Promise.allSettled([save(id, 'eins', anna, contentHash), save(id, 'zwei', bert, contentHash)])
+    expect(outcomes.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(outcomes.find(({ status }) => status === 'rejected')).toMatchObject({ reason: { status: 409, details: { reason: 'page_changed' } } })
+  })
+
+  describe('an agent’s edit', () => {
+    it('is a version of its own over what the person had written, which a person undoes with one click', async () => {
+      const { id } = await create('Checkliste')
+      await save(id, '- [ ] Vermesser\n')
+      const saved = await append(id, '- [ ] Statiker')
+      expect(saved.standing).toBe('agent_edit')
+      expect(await versions(id)).toEqual(['1 superseded human', '2 published human', '3 draft agent'])
+      expect(await read(id)).toMatchObject({
+        standing: 'agent_edit',
+        markdown: '- [ ] Vermesser\n- [ ] Statiker\n',
+        baseMarkdown: '- [ ] Vermesser\n',
+      })
+      await settleAt(later())
+      expect(await versions(id), 'what an agent wrote waits for a person').toContain('3 draft agent')
+
+      const undone = await as(anna, () => service.decidePageEdit(anna, id, { keep: false, ifMatch: saved.contentHash }, REQUEST))
+      expect(undone.standing).toBe('settled')
+      expect((await read(id)).markdown).toBe('- [ ] Vermesser\n')
+    })
+
+    it('is kept by a person who says so, and by one who goes on writing', async () => {
+      const { id } = await create('Weiter')
+      const kept = await append(id, 'Vom Agenten')
+      await as(anna, () => service.decidePageEdit(anna, id, { keep: true, ifMatch: kept.contentHash }, REQUEST))
+      expect(await currentText(id)).toBe('Vom Agenten\n')
+
+      await append(id, 'Noch etwas')
+      await save(id, 'Vom Agenten\n\nNoch etwas, ergänzt\n')
+      expect(await versions(id)).toEqual(['1 superseded human', '2 superseded agent', '3 published agent', '4 draft human'])
+    })
+
+    it('puts new blocks where it says, and writes the whole text anew in one field', async () => {
+      const { id } = await create('Aufbau')
+      await save(id, '# Dach\n\nText\n\n# Wand\n')
+      await edit(id, { edits: [{ oldText: 'Text', newText: 'U-Wert 0,15' }], insert: [{ markdown: ':::callout{tone="note"}\nPrüfen\n:::', before: '# Wand' }] })
+      expect((await read(id)).markdown).toBe('# Dach\n\nU-Wert 0,15\n\n:::callout{tone="note"}\nPrüfen\n:::\n\n# Wand\n')
+      await edit(id, { wholeText: '# Neu' })
+      expect(await read(id)).toMatchObject({ markdown: '# Neu\n', baseMarkdown: '# Dach\n\nText\n\n# Wand\n' })
+    })
+
+    it('is refused word for word when it does not fit, and changes nothing', async () => {
+      const { id } = await create('Genau')
+      await save(id, 'EI 60 oder EI 60')
+      const swap = (oldText: string, newText = 'EI 90') => edit(id, { edits: [{ oldText, newText }] })
+      await expect(swap('REI 90')).rejects.toMatchObject({ status: 422, details: { field: 'edits[0].oldText', reason: 'not_found' } })
+      await expect(swap('EI 60')).rejects.toMatchObject({ status: 422, details: { field: 'edits[0].oldText', reason: 'found_more_than_once', count: 2 } })
+      await expect(swap('oder', 'oder')).rejects.toMatchObject({ status: 422, details: { reason: 'nothing_changed' } })
+      await expect(edit(id, { insert: [{ markdown: 'Neu', after: '## Wand' }] })).rejects.toMatchObject({
+        status: 422,
+        details: { field: 'insert[0].after', reason: 'not_found' },
+      })
+      expect(await versions(id)).toEqual(['1 published human', '2 draft human'])
+      await swap('oder EI 60')
+      expect((await read(id)).markdown).toBe('EI 60 EI 90')
+    })
+
+    it('never shows in a refusal what is masked, and does not write the whole text over it', async () => {
+      const { id } = await create('Konto')
+      await save(id, 'Vorab')
+      await settleAt(later())
+      const [{ file_id: fileId }] = Array.from(await as(anna, () => db.execute<{ file_id: string }>(sql`SELECT file_id FROM document_versions WHERE document_id = ${id}::uuid AND state = 'published'`)))
+      stored.set(fileId, new TextEncoder().encode('Konto AT61 1904 3002 3457 3201 bei der Bank\n\nBaujahr 1904\n'))
+
+      const refusal = await edit(id, { edits: [{ oldText: 'Konto [IBAN entfernt], Bank', newText: 'x' }] }).catch((error: Error) => error)
+      expect(refusal).toMatchObject({ status: 422, message: expect.stringContaining('Konto [IBAN entfernt] bei der Bank') })
+      expect(JSON.stringify([(refusal as Error).message, (refusal as { details?: unknown }).details])).not.toContain('AT61')
+      await expect(edit(id, { edits: [{ oldText: 'Konto [IBAN entfernt]', newText: 'x' }] })).rejects.toMatchObject({ message: expect.stringContaining('masked for you') })
+      await expect(edit(id, { edits: [{ oldText: 'Konto A', newText: 'x' }] }), 'a guess at what is masked is not confirmed').rejects.toMatchObject({ details: { reason: 'not_found' } })
+      await expect(edit(id, { edits: [{ oldText: '1904', newText: '1905', replaceAll: true }] }), 'nor changed unseen').rejects.toMatchObject({ details: { reason: 'masked' } })
+      await expect(edit(id, { wholeText: '# Neu' })).rejects.toMatchObject({ status: 422, details: { reason: 'masked', field: 'wholeText' } })
+      await edit(id, { edits: [{ oldText: 'bei der Bank', newText: 'bei der Hausbank' }] })
+      expect((await byTheAgent(() => read(id))).markdown).toBe('Konto [IBAN entfernt] bei der Hausbank\n\nBaujahr 1904\n')
+    })
+
+    it('waits for a draft someone has open and for a review, and the page says so before it is tried', async () => {
+      const { id } = await create('Entwurf')
+      await save(id, 'Von Anna')
+      await as(anna, () => db.execute(sql`UPDATE pages SET settles_at = NULL WHERE document_id = ${id}::uuid`))
+      const draft = await byTheAgent(() => read(id))
+      expect(draft).toMatchObject({ standing: 'draft', mayEdit: false, editRefusal: { reason: 'open-draft' } })
+      await expect(append(id, 'Neu')).rejects.toMatchObject({ status: 409, message: draft.editRefusal?.message, details: { reason: 'open-draft' } })
+      expect(await read(id), 'a person goes on writing in it').toMatchObject({ mayEdit: true, editRefusal: null })
+
+      await as(anna, () =>
+        db.execute(sql`
+          INSERT INTO document_version_reviews (organization_id, document_id, version_id, requested_by, requested_by_actor, requested_at)
+          VALUES (${ORG}, ${id}::uuid, ${draft.draftVersionId}::uuid, ${ANNA}, 'human', now())`),
+      )
+      expect(await byTheAgent(() => read(id))).toMatchObject({ standing: 'in_review', mayEdit: false, editRefusal: { reason: 'in-review' } })
+      expect(await read(id)).toMatchObject({ mayEdit: false, editRefusal: { reason: 'in-review' } })
+      await expect(append(id, 'Neu')).rejects.toMatchObject({ status: 409, details: { reason: 'in-review', next: 'withdraw' } })
+    })
+
+    it('cannot be kept by the agent itself', async () => {
+      const { id } = await create('Entscheidung')
+      const saved = await append(id, 'Text')
+      const deciding = byTheAgent(() => as(anna, () => service.decidePageEdit(anna, id, { keep: true, ifMatch: saved.contentHash }, REQUEST)))
+      await expect(deciding).rejects.toMatchObject({ status: 403 })
+    })
+
+    it('opens a page it makes as an edit too, and reads what the screening masks', async () => {
+      const page = await byTheAgent(() => create('Vom Agenten', { markdown: '# Neu' }))
+      expect(page).toMatchObject({ standing: 'agent_edit', markdown: '# Neu\n' })
+      await as(anna, () => service.decidePageEdit(anna, page.id, { keep: true, ifMatch: page.contentHash }, REQUEST))
+      await save(page.id, 'Konto AT61 1904 3002 3457 3201')
+      expect((await byTheAgent(() => read(page.id))).markdown).toBe('Konto [IBAN entfernt]')
+    })
+  })
+
+  it('is pictured by how its working copy starts, masked for an agent, and by nothing for who may not open it', async () => {
+    const { getDocumentThumbnail } = await import('@/lib/documents/document-delivery')
+    const pictured = (who: AuthorizedSession, id: string) => as(who, () => getDocumentThumbnail(who, id))
+    const { id } = await create('Bankdaten')
+    expect(await pictured(anna, id)).toEqual({ url: null, opening: [] })
+    await save(id, 'IBAN AT61 1904 3002 3457 3201')
+    expect(await pictured(bert, id)).toEqual({ url: null, opening: [{ kind: 'text', runs: [{ text: 'IBAN AT61 1904 3002 3457 3201' }] }] })
+    expect(JSON.stringify(await byTheAgent(() => pictured(anna, id)))).not.toContain('AT61 1904')
+    await expect(pictured(session('user_elsewhere', OTHER_ORG), id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('stays a draft while it holds what the office keeps back, says so, and settles once that is gone', async () => {
+    const { id } = await create('Bankverbindung')
+    expect(await save(id, 'IBAN AT61 1904 3002 3457 3201')).toMatchObject({ standing: 'typing', held: [{ kind: 'iban' }] })
+    await settleAt(later())
+    expect(await versions(id)).toEqual(['1 published human', '2 draft human'])
+    expect((await read(id, bert)).held).toEqual([{ kind: 'iban' }])
+    expect(await byTheAgent(() => read(id))).toMatchObject({ mayEdit: false, editRefusal: { reason: 'held' } })
+    await expect(append(id, 'Neu')).rejects.toMatchObject({ status: 409, details: { reason: 'held' } })
+
+    expect(await save(id, 'Siehe Buchhaltung')).toMatchObject({ held: [] })
+    await settleAt(later())
+    expect(await currentText(id)).toBe('Siehe Buchhaltung')
+  })
+
+  describe('links', () => {
+    it('show on the page they name, only to who may open both, and go when the text goes', async () => {
+      const target = await create('Brandschutz')
+      const source = await create('Schulbau')
+      const href = `/app/projects/${projectId}/files?doc=${target.id}`
+      await save(source.id, `Siehe [Brandschutz](${href}) und [weg](/app/office-shelf?doc=${randomUUID()})`)
+
+      expect((await read(target.id)).linkedFrom).toEqual([{ id: source.id, title: 'Schulbau', href: `/app/projects/${projectId}/files?doc=${source.id}` }])
+      expect((await read(source.id)).links).toEqual([{ id: target.id, title: 'Brandschutz', href }])
+
+      await save(source.id, 'Ohne Verweis')
+      expect((await read(target.id)).linkedFrom).toEqual([])
+    })
+
+    it('lead back from a page to the one it was made in, and down to those made in it', async () => {
+      const parent = await create('Handbuch')
+      const child = await create('Kapitel 1', { parentId: parent.id })
+      const second = await create('Kapitel 2', { parentId: parent.id })
+      expect(child.parent).toEqual({ id: parent.id, title: 'Handbuch', href: parent.href })
+      expect((await read(parent.id)).children).toEqual([child, second].map(({ id, title, href }) => ({ id, title, href })))
+      expect(child).toMatchObject({ href: `/app/projects/${projectId}/files?doc=${child.id}`, children: [] })
+    })
+  })
+
+  describe('an Anmerkung on its words', () => {
+    const DEADLINE = { exact: 'bis Freitag', prefix: 'Der Statiker liefert ', suffix: '.' }
+
+    const markOn = async (documentId: string, versionId: string | null) => {
+      const [mark] = await as(anna, () =>
+        annotations.insertDocumentAnnotations({
+          organizationId: ORG,
+          documentId,
+          versionId,
+          authorKind: 'person',
+          createdBy: ANNA,
+          marks: [
+            {
+              page: 1, shape: 'point', x: 0.5, y: 0.5, w: null, h: null, kind: 'hint', body: 'Welcher Freitag?', basis: null, assigneeUserId: null, dueOn: null,
+              anchor: 'passage', passageExact: DEADLINE.exact, passagePrefix: DEADLINE.prefix, passageSuffix: DEADLINE.suffix,
+            },
+          ],
+        }),
+      )
+      const now = async () => {
+        const row = await as(anna, () => annotations.findDocumentAnnotation(ORG, documentId, mark.id))
+        return { words: row?.passageExact, versionId: row?.versionId }
+      }
+      return now
+    }
+    const publishedVersionOf = async (id: string) =>
+      Array.from(await as(anna, () => db.execute<{ id: string }>(sql`SELECT published_version_id AS id FROM documents WHERE id = ${id}::uuid`)))[0].id
+    const settled = async (title: string, markdown: string) => {
+      const page = await create(title)
+      await save(page.id, markdown)
+      await settleAt(later())
+      return page.id
+    }
+
+    it('goes along when the words are reworded, and stays with the page when it settles', async () => {
+      const id = await settled('Termine', 'Der Statiker liefert bis Freitag.\n')
+      const mark = await markOn(id, await publishedVersionOf(id))
+      await save(id, 'Kick-off am Montag.\n\nDer Statiker liefert bis kommenden Freitag.\n')
+      expect(await mark()).toMatchObject({ words: 'bis kommenden Freitag' })
+      await settleAt(later())
+      expect(await mark()).toEqual({ words: 'bis kommenden Freitag', versionId: await publishedVersionOf(id) })
+    })
+
+    it('goes along with an edit of the agent, and back when a person undoes it', async () => {
+      const id = await settled('Rückweg', 'Der Statiker liefert bis Freitag.\n')
+      const mark = await markOn(id, await publishedVersionOf(id))
+      const edited = await edit(id, { edits: [{ oldText: 'bis Freitag', newText: 'bis zum Freitag' }] })
+      expect(await mark()).toMatchObject({ words: 'bis zum Freitag' })
+      await as(anna, () => service.decidePageEdit(anna, id, { keep: false, ifMatch: edited.contentHash }, REQUEST))
+      expect(await mark()).toEqual({ words: 'bis Freitag', versionId: await publishedVersionOf(id) })
+    })
+  })
+
+  it('does not exist for another office', async () => {
+    const { id } = await create('Intern')
+    const stranger = session('user_stranger', OTHER_ORG)
+    await expect(read(id, stranger)).rejects.toMatchObject({ status: 404 })
+    await expect(as(stranger, () => service.savePage(stranger, id, { markdown: 'x', ifMatch: 'y' }))).rejects.toMatchObject({ status: 404 })
+  })
+})

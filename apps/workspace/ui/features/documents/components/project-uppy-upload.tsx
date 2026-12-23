@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { cn } from '@/lib/utils'
-import { Camera, ChevronDown, FolderUp, Images, Mail, MailPlus, Upload } from 'lucide-react'
+import { BookUp, Camera, ChevronDown, FolderUp, Images, Mail, MailPlus, NotebookText, Plus, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,9 +16,11 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { useInSectionToolRow, useSectionToolTier } from '@/components/shell/project-section-frame'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import type { NewPage } from '@/hooks/use-new-page-offer'
 import { useLocale, useTranslations } from '@/i18n'
 import { captureCopy } from '@/i18n/namespaces/capture'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { formatBytes } from '@/lib/format'
 import { useAppConfig } from '@/shared/context'
 import { DEFAULT_ACCEPTED_FILE_TYPES, DEFAULT_MAX_FILE_SIZE } from '../constants'
@@ -36,10 +38,12 @@ interface ProjectUppyUploadProps {
   label?: string
   glyphOnly?: boolean
   allowFolders?: boolean
+  newPage?: NewPage
   pickFilesRef?: MutableRefObject<((folderId?: string | null) => void) | null>
   pickFolderRef?: MutableRefObject<(() => void) | null>
   onSendByMail?: () => void
   onImportMailArchive?: () => void
+  onImportPages?: () => void
   acceptsMailArchives?: boolean
 }
 
@@ -51,14 +55,17 @@ export function ProjectUppyUpload({
   label,
   glyphOnly = false,
   allowFolders = false,
+  newPage,
   pickFilesRef,
   pickFolderRef,
   onSendByMail,
   onImportMailArchive,
+  onImportPages,
   acceptsMailArchives = false,
 }: ProjectUppyUploadProps) {
   const t = useTranslations(filesCopy)
   const tCapture = useTranslations(captureCopy)
+  const tPages = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const pickedInto = useRef<string | null | undefined>(undefined)
@@ -82,7 +89,10 @@ export function ProjectUppyUpload({
       if (pickFolderRef) pickFolderRef.current = null
     }
   }, [pickFilesRef, pickFolderRef])
-  const buttonLabel = label ?? t('upload.upload')
+  const createsToo = glyphOnly && newPage !== undefined
+  const buttonLabel = label ?? t(createsToo ? 'upload.createOrUpload' : 'upload.upload')
+  const creating = createsToo && newPage.creating
+  const Glyph = createsToo ? Plus : Upload
   const tier = useSectionToolTier()
   const headerInstance = useInSectionToolRow() && !glyphOnly
   const compact = headerInstance && tier === 'narrow'
@@ -172,14 +182,15 @@ export function ProjectUppyUpload({
     <Button
       type="button"
       onClick={allowFolders ? undefined : () => pickFiles(undefined)}
-      disabled={isUploading}
+      disabled={isUploading || creating}
+      aria-busy={creating || undefined}
       size={size}
       variant={headerInstance ? 'secondary' : variant}
       className={cn('gap-2', compact && 'gap-1 px-2.5')}
       title={compact ? buttonLabel : undefined}
     >
-      {isUploading ? <Spinner size="sm" /> : <Upload className="size-4" aria-hidden />}
-      <span className={cn((glyphOnly || compact) && 'sr-only')}>{isUploading ? t('upload.uploading') : buttonLabel}</span>
+      {isUploading || creating ? <Spinner size="sm" /> : <Glyph className="size-4" aria-hidden />}
+      <span className={cn((glyphOnly || compact) && 'sr-only')}>{isUploading ? t('upload.uploading') : creating ? tPages('creating') : buttonLabel}</span>
       {allowFolders && !glyphOnly && <ChevronDown className="size-3.5 opacity-70" aria-hidden />}
     </Button>
   )
@@ -204,6 +215,21 @@ export function ProjectUppyUpload({
           align="end"
           className="w-72 max-w-[calc(100vw-2rem)]"
         >
+          {newPage && (
+            <>
+              <DropdownMenuItem
+                disabled={newPage.creating}
+                onSelect={() => void newPage.create()}
+                className="pointer-coarse:min-h-11"
+                data-attr="files-upload-new-page"
+                data-testid="files-upload-new-page"
+              >
+                <NotebookText className="size-4" aria-hidden />
+                {tPages('create')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {photoEntries && (
             <>
               <DropdownMenuItem
@@ -259,6 +285,12 @@ export function ProjectUppyUpload({
             >
               <FolderUp className="size-4" aria-hidden />
               {t('upload.uploadFolder')}
+            </DropdownMenuItem>
+          )}
+          {onImportPages && (
+            <DropdownMenuItem onSelect={onImportPages} data-attr="files-upload-import-pages" data-testid="files-upload-import-pages">
+              <BookUp className="size-4" aria-hidden />
+              <DropdownMenuItemText title={tPages('import.menu')} hint={tPages('import.menuHint')} />
             </DropdownMenuItem>
           )}
           {(onSendByMail || onImportMailArchive) && (

@@ -7,6 +7,7 @@ import {
   isIndexedFromRendition,
   isInlinePreviewable,
   isRenditionSource,
+  isTextFile,
 } from '@/lib/documents/preview-types'
 
 export interface StoredDocumentRef {
@@ -54,8 +55,6 @@ export type CitationTarget =
     }
   | { kind: 'info'; title: string; snippet?: string }
 
-const isPreviewableContentType = isInlinePreviewable
-
 const renditionPage = (filename: string, locus: CitationLocus | undefined): number => {
   const page = locus?.page
   if (
@@ -67,6 +66,14 @@ const renditionPage = (filename: string, locus: CitationLocus | undefined): numb
     return page
   return 1
 }
+
+const pageIn = (stored: StoredDocumentRef, locus: CitationLocus | undefined): number | undefined => {
+  if (isTextFile(stored)) return undefined
+  return isRenditionSource(stored) ? renditionPage(stored.filename, locus) : locus?.page
+}
+
+const opensInView = (stored: StoredDocumentRef): boolean =>
+  isInlinePreviewable(stored.contentType) || isRenditionSource(stored) || isTextFile(stored)
 
 const supersededByOf = (row: StoredDocumentRef): { supersededBy?: RevisionRef } =>
   row.supersededBy ? { supersededBy: row.supersededBy } : {}
@@ -152,13 +159,12 @@ export const resolveCitationTarget = (
       ? options?.storedDocuments?.find((row) => row.id === storedId)
       : storedByName(options?.storedDocuments ?? [], wanted ?? '', shelf, isStoredShelf)
 
-    const isOffice = storedDoc != null && isRenditionSource(storedDoc)
-    if (storedDoc && (isPreviewableContentType(storedDoc.contentType) || isOffice)) {
+    if (storedDoc && opensInView(storedDoc)) {
       return {
         kind: 'document',
         title: doc.title,
         fileName: storedDoc.filename,
-        page: isOffice ? renditionPage(storedDoc.filename, locus) : locus?.page,
+        page: pageIn(storedDoc, locus),
         snippet,
         document: {
           type: 'stored',

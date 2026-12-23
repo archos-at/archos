@@ -1,8 +1,9 @@
-import { FolderPlus, FolderUp, Upload } from 'lucide-react'
+import { FolderPlus, FolderUp, NotebookText, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { defaultDirectionFor, type FileSort, type FileSortKey } from '../lib/file-sort'
 
 export interface ListingActionLabels {
+  newPage: string
   newFolder: string
   uploadFiles: string
   uploadFolder: string
@@ -19,6 +20,8 @@ export interface ListingActionEntriesInput {
   labels: ListingActionLabels
   view: 'cards' | 'list'
   sort: FileSort
+  isCreatingPage?: boolean
+  onNewPage?: () => void
   onNewFolder?: () => void
   onUploadFiles?: () => void
   onUploadFolder?: () => void
@@ -38,6 +41,8 @@ export function listingActionEntries({
   labels,
   view,
   sort,
+  isCreatingPage = false,
+  onNewPage,
   onNewFolder,
   onUploadFiles,
   onUploadFolder,
@@ -46,6 +51,18 @@ export function listingActionEntries({
 }: ListingActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = []
 
+  if (onNewPage) {
+    entries.push({
+      type: 'item',
+      id: 'new-page',
+      label: labels.newPage,
+      icon: NotebookText,
+      disabled: isCreatingPage,
+      onSelect: onNewPage,
+      testId: 'listing-new-page',
+      attr: 'listing-new-page',
+    })
+  }
   if (onNewFolder) {
     entries.push({
       type: 'item',

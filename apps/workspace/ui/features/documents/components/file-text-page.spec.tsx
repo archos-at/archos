@@ -8,6 +8,7 @@ describe('DocumentView', () => {
       id: 'doc-text',
       filename,
       displayName: null,
+      authoredBy: 'agent' as const,
       fileSize: 2048,
       contentType,
       status: 'completed',

@@ -25,6 +25,7 @@ const ANNOUNCED_ELSEWHERE: Record<string, string> = {
   'lib/projects/folder-derived-repository.ts': 'a derived report’s source marker; nothing a listing shows',
   'lib/session-documents/repository.ts': 'chat attachments, which are on no shelf',
   'lib/personal-shelf/repository.ts': 'the personal-shelf delete; `lib/personal-shelf/service.ts` announces it',
+  'lib/pages/repository.ts': 'the passed check of a page’s text; `lib/pages/settle.ts` announces a settled page, `lib/documents/shelf-upload.ts` a new one',
 }
 
 const ANNOUNCERS = [
@@ -34,6 +35,7 @@ const ANNOUNCERS = [
   'lib/projects/cleanup-service.ts',
   'lib/documents/lifecycle.ts',
   'lib/documents/version-content.ts',
+  'lib/pages/settle.ts',
 ]
 
 function isTextLiteral(

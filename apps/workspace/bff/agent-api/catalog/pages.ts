@@ -1,0 +1,58 @@
+import { z } from 'zod'
+import { createPageRequestSchema, editPageRequestSchema } from '@/lib/pages/page-wire'
+import type { AgentOperation } from '../operation'
+
+const pageParams = z.object({
+  id: z.string().describe('The page’s document id, from a document listing, workspace-search or another page’s `links`.'),
+})
+
+export const pageOperations = [
+  {
+    name: 'wiki-read',
+    domain: 'documents',
+    summary: 'Read a wiki page with its links and backlinks',
+    description:
+      'A page is a Markdown document people write in the workspace. `markdown` is its exact text now, with what someone is still typing; ' +
+      '`parent` and `children` name the page it was made in and those made in it, `links` and `linkedFrom` what it names and what names it. ' +
+      '`editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that waits for a person to keep or undo it.',
+    method: 'GET',
+    path: '/api/documents/[id]/page',
+    params: pageParams,
+    load: () => import('@/app/api/documents/[id]/page/route'),
+  },
+  {
+    name: 'wiki-add',
+    domain: 'documents',
+    summary: 'Add a new wiki page',
+    description:
+      'Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text ' +
+      '(`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. ' +
+      'It takes Notion-flavored Markdown as it is, so a page moves over in two calls: fetch it there, send its `title` and `text` here. ' +
+      'It answers the `href` other pages link it by, and what stayed behind.',
+    method: 'POST',
+    path: '/api/pages',
+    shelfSelector: { in: 'body', required: true },
+    body: createPageRequestSchema,
+    load: () => import('@/app/api/pages/route'),
+  },
+  {
+    name: 'wiki-edit',
+    domain: 'review',
+    summary: 'Add a paragraph to a wiki page, or change its text',
+    description:
+      'Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, ' +
+      '`wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and ' +
+      'the refusal says what to send. Notion-flavored Markdown fits here too. It shows to everyone at once as your edit; a person keeps or undoes it.',
+    method: 'PATCH',
+    path: '/api/documents/[id]/page',
+    params: pageParams,
+    body: editPageRequestSchema,
+    examples: [
+      {
+        params: { id: '6d0c1c7e-4a55-4f3e-9d3f-0a1b2c3d4e5f' },
+        body: { edits: [{ oldText: '- [ ] Book the surveyor', newText: '- [x] Book the surveyor' }], insert: [{ markdown: '- [ ] Call the engineer', after: '- [x] Book' }] },
+      },
+    ],
+    load: () => import('@/app/api/documents/[id]/page/route'),
+  },
+] as const satisfies readonly AgentOperation[]

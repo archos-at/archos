@@ -76,6 +76,12 @@ describe('the markdown-only contract', () => {
     expect(sections.title).toBe('Fluchtwege in Gebäudeklasse 4')
   })
 
+  it('names a person in that heading, without the id', () => {
+    const { sections: named } = documentSections(parse({ markdown: '# Fragen an :person[Anna]{user="user_01"}\n\nText' }))
+    expect(named.title).toBe('Fragen an @Anna')
+    expect(allText(named.body)).toBe('Text')
+  })
+
   it('does not print that title again as the first line of the body', () => {
     expect(headings(sections.body)).not.toContain('1: Fluchtwege in Gebäudeklasse 4')
     expect(headings(sections.body)).not.toContain('2: Fluchtwege in Gebäudeklasse 4')

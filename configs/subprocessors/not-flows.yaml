@@ -36,6 +36,7 @@ hosts:
   www.w3.org: an XML namespace, never fetched
   schemas.openxmlformats.org: an Office XML namespace, never fetched
   www.oib.or.at: a link to the OIB guidelines, shown to people
+  www.notion.so: a link of an imported page a person may click, and the icon names its callouts are told apart by; the app loads nothing from it
   www.openstreetmap.org: a link a person may click to see a photo's location; the app loads nothing from it
   www.wien.gv.at: a source link in the norm registry, shown to people
   data.gv.at: a link in the public-sources reader's User-Agent string, never fetched
@@ -154,18 +155,26 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-blockquote'
+    - 'js:@tiptap/extension-code'
+    - 'js:@tiptap/extension-code-block'
     - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extension-list'
+    - 'js:@tiptap/extension-table'
     - 'js:@tiptap/extensions'
     - 'js:@tiptap/markdown'
     - 'js:@tiptap/pm'
     - 'js:@tiptap/react'
     - 'js:@tiptap/starter-kit'
+    - 'js:@ui-sdk/core'
+    - 'js:@ui-sdk/react'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
     - 'js:remark-frontmatter'
     - 'js:remark-mdx'
     - 'js:remark-parse'
+    - 'js:remark-stringify'
     - 'js:safe-regex2'
     - 'js:unified'
     - 'js:@xstate/react'

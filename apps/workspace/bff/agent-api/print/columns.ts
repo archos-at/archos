@@ -3,6 +3,7 @@ import { isRecord } from '../json-record'
 import { callOfRoute } from './call'
 import { isEmpty, type Row } from './cell'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
@@ -309,6 +310,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'document-get': documentRecord,
   'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: [...onlyFrom(body, 'documents added'), ...nearestSpelling(body)] })),
   'workspace-search': search,
+  'wiki-read': wikiPage,
   'passage-check': checkedQuotes,
   'proposal-list': openProposals,
   'design-system-draft-preview': (body) =>

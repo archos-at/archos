@@ -10,9 +10,11 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { cn } from '@/lib/utils'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import {
   answerDocuments,
   citationNumbers,
+  documentClauses,
   documentPages,
   refHost,
   type CitedDocument,
@@ -65,6 +67,10 @@ const useSourceMeta = (): ((doc: CitedDocument) => string | undefined) => {
   const t = useTranslations(chatCopy)
   const closedNoteFor = useClosedProjectNote()
   const precedentNoteFor = usePrecedentNote()
+  const clausesOf = (doc: CitedDocument): string | undefined => {
+    const clauses = isTextFileName(doc.fileName) ? documentClauses(doc) : []
+    return clauses.length > 0 ? t('answerSources.clause', { clause: clauses.join(', ') }) : undefined
+  }
   return (doc) => {
     const pages = documentPages(doc)
     const base =
@@ -72,7 +78,7 @@ const useSourceMeta = (): ((doc: CitedDocument) => string | undefined) => {
         ? t('answerSources.page', { page: pages[0]! })
         : pages.length > 1
           ? t('answerSources.pages', { pages: pages.join(', ') })
-          : refHost({ document: doc })
+          : clausesOf(doc) ?? refHost({ document: doc })
     const note = precedentNoteFor(doc) ?? closedNoteFor(doc)
     if (!note) return base
     return base ? `${base} · ${note}` : note

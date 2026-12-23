@@ -7,6 +7,7 @@ import { documentsOperations } from './documents'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
+import { pageOperations } from './pages'
 import { projectsOperations } from './projects'
 import { reviewOperations } from './review'
 import { routeNamed } from './route-named'
@@ -14,6 +15,7 @@ import { sheetRevisionOperations } from './sheet-revisions'
 
 const ROUTES = [
   ...documentsOperations,
+  ...pageOperations,
   ...foldersOperations,
   ...reviewOperations,
   ...documentRoomOperations,
@@ -107,6 +109,7 @@ export const documentRead = mergeOperations({
     'document: passage-read or knowledge-search; a page as an image: document-look.',
   valueText: {
     text: '`text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it).',
+    page: '`page` a wiki page with its links, before you edit it.',
     visual: '`visual` what the visual reading saw on the pages of a drawing or image.',
     model: '`model` the building model record behind an IFC document (question the model with bim-model-query).',
     rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
@@ -115,6 +118,7 @@ export const documentRead = mergeOperations({
   discriminator: 'how',
   variants: {
     text: route(READ_ROUTES.text),
+    page: route(READ_ROUTES.page),
     visual: route(READ_ROUTES.visual),
     model: route(READ_ROUTES.model),
     rooms: route(READ_ROUTES.rooms),
@@ -159,7 +163,7 @@ export const documentUpload = mergeOperations({
   description:
     'Stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`file` (the default) onto one `shelf`, ' +
-    'optionally into `folderId` (from folder-list); `conversation` onto one conversation only, outside every shelf ' +
+    'optionally into `folderId` (from folder-list); `page` a new wiki page (`title`; a JSON body, no file); `conversation` onto one conversation only, outside every shelf ' +
     '(`fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`id`, ' +
     'the older document); `draft` replaces the file of a draft version that is not text (`id`, `versionId` ' +
     'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
@@ -172,6 +176,7 @@ export const documentUpload = mergeOperations({
   defaultValue: 'file',
   variants: {
     file: route(UPLOAD_ROUTES.file),
+    page: route(UPLOAD_ROUTES.page),
     conversation: route(UPLOAD_ROUTES.conversation),
     revision: route(UPLOAD_ROUTES.revision),
     draft: route(UPLOAD_ROUTES.draft),

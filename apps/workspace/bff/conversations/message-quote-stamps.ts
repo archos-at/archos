@@ -1,3 +1,5 @@
+import { isTextFileName } from '@/lib/documents/text-file-name'
+
 export type QuoteStampStatus = 'verbatim' | 'not_found' | 'unchecked'
 
 export interface QuoteStamp {
@@ -41,7 +43,7 @@ function sanitizeStamp(input: unknown): QuoteStamp | undefined {
   const fileName = cap(input.fileName ?? input.file_name, MAX_NAME_CHARS)
   if (fileName) stamp.fileName = fileName
   const page = positive(input.page)
-  if (page !== undefined) stamp.page = page
+  if (page !== undefined && !isTextFileName(fileName)) stamp.page = page
   const clause = cap(input.clause ?? input.punkt, MAX_CLAUSE_CHARS)
   if (clause) stamp.clause = clause
   const url = cap(input.url, MAX_URL_CHARS)

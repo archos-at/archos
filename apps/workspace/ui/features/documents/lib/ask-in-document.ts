@@ -1,6 +1,6 @@
 import { dropAskFrame, holdAskFrame, type DrawnFrame } from '@/features/chat/ask-frame'
 import { AnnotationRequestError, documentThread } from '@/lib/annotations/client'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import { conversationHref } from './conversation-href'
@@ -27,7 +27,7 @@ export async function askInDocumentConversation({
 }: AskInDocument): Promise<AskInDocumentOutcome> {
   let conversationId: string
   try {
-    conversationId = await resolveThread(file.id, { title: documentDisplayName(file) })
+    conversationId = await resolveThread(file.id, { title: documentTitle(file) })
   } catch (error) {
     dropAskFrame(file.id)
     return error instanceof AnnotationRequestError && error.status === 403 ? 'refused' : 'failed'

@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-const NOTES = { ...mockFile, id: 'doc-md', filename: 'Baubeschreibung.md', displayName: null, contentType: 'text/markdown' }
+const NOTES = { ...mockFile, id: 'doc-md', filename: 'Baubeschreibung.md', displayName: null, contentType: 'text/markdown', authoredBy: 'agent' as const }
 const HEIGHT = 'Die Raumhöhe beträgt 2,50 m im Erdgeschoss.'
 const onWords = (exact: string, overrides: Partial<AnnotationView> = {}) =>
   mark({ documentId: 'doc-md', anchor: 'passage', passage: { exact, prefix: '', suffix: '' }, ...overrides })

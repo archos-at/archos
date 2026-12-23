@@ -1,0 +1,23 @@
+'use client'
+
+import { createContext, useContext } from 'react'
+import { documentIdIn } from '../lib/page-elements'
+
+export interface PageSurroundings {
+  readonly documentId: string
+  readonly projectId: string | null
+  readonly titles: ReadonlyMap<string, string>
+  readonly known: boolean
+  readonly openDocument: (href: string) => void
+}
+
+const ALONE: PageSurroundings = { documentId: '', projectId: null, titles: new Map(), known: false, openDocument: () => undefined }
+
+export const PageSurroundingsContext = createContext<PageSurroundings>(ALONE)
+
+export const usePageSurroundings = (): PageSurroundings => useContext(PageSurroundingsContext)
+
+export function useDocumentTitle(href: string, label: string): string {
+  const { titles } = usePageSurroundings()
+  return titles.get(documentIdIn(href) ?? '') ?? label
+}

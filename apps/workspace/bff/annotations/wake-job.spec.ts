@@ -49,7 +49,7 @@ import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
 import { markRegion } from './region'
-import { MAX_WAKE_WAITS, runAgentWake, waitAfter, WAKE_REQUIRES } from './wake-job'
+import { MAX_WAKE_WAITS, runAgentWake, waitAfter } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
 
@@ -152,7 +152,13 @@ describe('a wake that runs', () => {
     const request = sentRequest()
     expect(request.url).toBe('ws://aiq-agent:8000/websocket')
     expect(request.conversationId).toBe(THREAD)
-    expect(request.requires).toEqual(WAKE_REQUIRES)
+    expect([...request.requires].sort()).toEqual([
+      'user_message.focus_region',
+      'user_message.focus_region.points',
+      'user_message.if_idle',
+      'user_message.reply_in_thread',
+      'user_message.trigger',
+    ])
     expect(request.message).toEqual({
       type: 'user_message',
       conversation_id: THREAD,
@@ -169,6 +175,28 @@ describe('a wake that runs', () => {
       reasoning_effort: 'low',
     })
     expect(settleWake).toHaveBeenCalledWith('org_1', WAKE_ID, { status: 'started' })
+  })
+
+  it('hands an Anmerkung on words over as those words, and names its thread by what woke it', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'point', anchor: 'passage', passageExact: 'Die Tür ist breit' })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    const { message, requires } = sentRequest()
+    expect(message).toMatchObject({
+      focus_passage: { text: 'Die Tür ist breit' },
+      reply_in_thread: true,
+      trigger: { annotation_id: MARK_ID },
+    })
+    expect(message).not.toHaveProperty('focus_region')
+    expect(requires).toContain('user_message.focus_passage')
+    expect(requires).not.toContain('user_message.focus_region')
+  })
+
+  it('waits for an agent host that takes the thread from what woke it: an older one would not withhold restricted sources there', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, anchor: 'passage', passageExact: 'Die Tür ist breit' })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(sentRequest().requires).toContain('user_message.reply_in_thread.trigger')
   })
 
   it('hands a free-shape Anmerkung over as its own outline, and a pin as the box around it', async () => {

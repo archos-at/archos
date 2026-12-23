@@ -3,7 +3,7 @@
 import { type FC } from 'react'
 import Link from 'next/link'
 import { ChevronRight, CircleAlert, Download, ExternalLink, FileSearch, FolderOpen, Link2 } from 'lucide-react'
-import { useTranslations } from '@/i18n'
+import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -17,7 +17,15 @@ import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import { EVIDENCE_INK } from '@/shared/cards/look'
-import { documentPages, refPage, type CitationRef, type CitedDocument } from '../lib/citations'
+import { passageInWords } from '@/lib/documents/passage-in-words'
+import { isTextFileName } from '@/lib/documents/text-file-name'
+import {
+  documentClauses,
+  documentPages,
+  refPage,
+  type CitationRef,
+  type CitedDocument,
+} from '../lib/citations'
 import { isPrecedent } from '../lib/precedent'
 import type { Shelf } from '@/lib/source-kinds'
 import { useCitedVersion, type CitedVersionState } from '../hooks/use-cited-version'
@@ -100,13 +108,22 @@ export const ExternalSourceLink: FC<{ url: string; tint: string; label?: string 
   )
 }
 
+const textPlace = ({ document, locus }: CitationRef, t: Translator): string => {
+  const clauses = locus ? [locus.clause?.trim()].filter(Boolean) : documentClauses(document)
+  if (clauses.length > 0) return t('answerSources.clause', { clause: clauses.join(', ') })
+  const quotes = locus ? Boolean(locus.snippet) : document.loci.some((held) => held.snippet)
+  return quotes ? '' : t('citationPeek.wholeDocument')
+}
+
 export const LocusLine: FC<{ citation: CitationRef; also?: string | null }> = ({ citation, also }) => {
   const t = useTranslations(chatCopy)
   const page = refPage(citation)
   const pages = documentPages(citation.document)
 
   const clause = citation.locus?.clause?.trim()
-  const text = citation.locus
+  const text = isTextFileName(citation.document.fileName)
+    ? textPlace(citation, t)
+    : citation.locus
     ? page != null
       ? clause
         ? t('answerSources.clausePage', { clause, page })
@@ -120,11 +137,9 @@ export const LocusLine: FC<{ citation: CitationRef; also?: string | null }> = ({
         ? t('answerSources.pages', { pages: pages.join(', ') })
         : t('citationPeek.wholeDocument')
 
-  return (
-    <p className="text-xs tabular-nums text-muted-foreground">
-      {also ? `${text} · ${also}` : text}
-    </p>
-  )
+  const line = [text, also].filter(Boolean).join(' · ')
+  if (!line) return null
+  return <p className="text-xs tabular-nums text-muted-foreground">{line}</p>
 }
 
 const WAY_ON = <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
@@ -232,7 +247,8 @@ const VersionMarker: FC<{
   citation: CitationRef
   standing: CitedVersionState
   supersededBy: RevisionRef | null | undefined
-}> = ({ citation, standing, supersededBy }) => {
+  onOpen?: () => void
+}> = ({ citation, standing, supersededBy, onOpen }) => {
   const t = useTranslations(chatCopy)
   const openCurrent = useOpenCurrentRevision()
   const { cited, newerThanCited, draftCited, citedNumber, currentNumber } = standing
@@ -273,10 +289,11 @@ const VersionMarker: FC<{
   if (quoted && newerThanCited && currentNumber !== null) {
     const { document } = citation
     const current = { id: cited.documentId, filename: document.fileName ?? document.title }
+    const openAtPassage = isTextFileName(document.fileName) ? onOpen : undefined
     return (
       <span data-citation-newer-version="" className="shrink-0">
         <AsksYouChip
-          onPress={() => void openCurrent(current)}
+          onPress={openAtPassage ?? (() => void openCurrent(current))}
           label={t('citationPeek.openCurrentVersion', { number: currentNumber })}
           attr="chat-open-current-version"
         >
@@ -325,7 +342,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
         {laneLabel && <span className="text-xs font-medium text-muted-foreground">{laneLabel}</span>}
         <BindingStatusChip status={doc.bindingStatus} />
         <div className={cn('ms-auto flex empty:hidden', !sheet && '-my-1.5')}>
-          <VersionMarker citation={citation} standing={standing} supersededBy={supersededBy} />
+          <VersionMarker citation={citation} standing={standing} supersededBy={supersededBy} onOpen={onOpen} />
         </div>
       </div>
 
@@ -390,7 +407,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
                 sheet ? 'max-h-[38dvh] text-base' : 'max-h-32 text-sm'
               )}
             >
-              {snippet}
+              {passageInWords(doc.fileName, snippet)}
             </p>
           </Quote>
         </figure>

@@ -40,6 +40,7 @@ export const MERGED_ROUTES = {
   },
   'document-read': {
     text: 'document-text-get',
+    page: 'wiki-read',
     visual: 'document-visual-details-get',
     model: 'document-model-get',
     rooms: 'document-rooms-list',
@@ -58,6 +59,7 @@ export const MERGED_ROUTES = {
   },
   'document-upload': {
     file: 'document-upload',
+    page: 'wiki-add',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
     draft: 'document-version-file-replace',
@@ -100,6 +102,7 @@ export const MERGED_ROUTES = {
     fork: 'document-version-fork',
     restore: 'document-version-restore',
     edit: 'document-version-content-replace',
+    'edit-page': 'wiki-edit',
     submit: 'document-version-submit',
     withdraw: 'document-version-withdraw',
     publish: 'document-version-publish',

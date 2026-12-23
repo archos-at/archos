@@ -9,6 +9,10 @@ import {
   ANSWER_MARKER_TAG,
   ANSWER_PLACE_TAG,
   ANSWER_PROJECT_TAG,
+  CALLOUT_TAG,
+  COLUMNS_TAG,
+  COLUMN_TAG,
+  UNTITLED_CARD_TAG,
 } from './directives'
 import {
   BLOCK_BODY_TAG,
@@ -44,6 +48,7 @@ import { MarkdownCode } from './code-renderer'
 import { MarkdownH1, MarkdownH2, MarkdownH3, MarkdownH4, MarkdownH5, MarkdownH6 } from './heading-renderers'
 import { MarkdownLink } from './link-renderer'
 import { MarkdownListItem, MarkdownOrderedList, MarkdownTaskMark, MarkdownUnorderedList } from './list-renderers'
+import { Callout, Column, Columns, UntitledCard } from './page-elements'
 import { useMarkdownRenderState } from './render-state-context'
 import { MARKDOWN_SLOT_TAG, useMarkdownSlotRenderer } from './slot-context'
 import { MarkdownCaret, STREAMING_CARET_TAG } from './streaming-caret'
@@ -107,6 +112,10 @@ export const MARKDOWN_COMPONENTS = {
   [ANSWER_ENERGY_TAG]: AnswerEnergy,
   [ANSWER_PROJECT_TAG]: AnswerProject,
   [ANSWER_PLACE_TAG]: AnswerPlace,
+  [CALLOUT_TAG]: Callout,
+  [COLUMNS_TAG]: Columns,
+  [COLUMN_TAG]: Column,
+  [UNTITLED_CARD_TAG]: UntitledCard,
   [NOT_FOUND_TAG]: NotFound,
   [PANE_TAG]: Pane,
   [SUBSUMPTION_TAG]: Subsumption,

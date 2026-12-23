@@ -8,6 +8,7 @@ import { type Row, isEmpty, isLong, label, plain, quoted, quotedWord } from './c
 import type { Answer, Section } from './page'
 import { nounOfRoute, shapeOf } from './shape'
 import { FOLLOW, REPLACES_WITHOUT_SAYING, type RouteCall, UNDO, idOf, nextOf } from './undo'
+import { whatStayedBehind } from './wiki-page-layout'
 
 export interface Receipt {
   readonly op: AgentOperation
@@ -136,7 +137,7 @@ export function receiptAnswer(receipt: Receipt): Answer {
   return {
     head: [`${follow ? 'Started' : 'Done'}: ${summary}`],
     sections,
-    notes: links,
+    notes: [...links, ...(isRecord(body) ? whatStayedBehind(body) : [])],
     calls: [follow ? `Follow it: ${callText(follow)}` : '', undoLine(receipt, changed)].filter((line) => line !== ''),
   }
 }

@@ -125,6 +125,13 @@ export function isRenditionSource(file: { contentType?: string | null; filename?
   return isOfficeRenditionSource(file) || isDrawingRenditionSource(file)
 }
 
+const textTypes = new Set<string>(TEXT_PREVIEW_CONTENT_TYPES)
+
+const MODEL_NAME = /\.(?:ifc|ifczip)\s*$/i
+
+export const isTextFile = (file: { contentType?: string | null; filename?: string | null }): boolean =>
+  !MODEL_NAME.test(file.filename ?? '') && !isRenditionSource(file) && textTypes.has(mediaTypeOf(storedContentType({ name: file.filename ?? '', type: file.contentType ?? '' })))
+
 export const RENDITION_INDEXED_EXTENSIONS = [
   '.docx',
   '.docm',
