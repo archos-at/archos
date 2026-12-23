@@ -633,7 +633,7 @@
     "navigator_create_elevations": {"access": "change", "title": "CreateElevations", "reviewed": "ff7a2e4c8b793d37", "rehearsed": false},
     "navigator_create_interior_elevations": {"access": "change", "title": "CreateInteriorElevations", "reviewed": "b91c61296845188c", "rehearsed": false},
     "navigator_create_layout": {"access": "change", "title": "CreateLayout", "reviewed": "5e830cbf6a0f996c", "rehearsed": false},
-    "navigator_create_sections": {"access": "change", "title": "CreateSections", "reviewed": "a052ac5d1a6ece33", "rehearsed": false},
+    "navigator_create_sections": {"access": "change", "title": "CreateSections", "reviewed": "a052ac5d1a6ece33", "rehearsed": false, "withheld": {"SectionData": {"name": "Archicad 30 refuses a new section that comes with a name: give it in a second step, with navigator_modify_sections.", "id": "Archicad 30 refuses a new section that comes with an ID: give it in a second step, with navigator_modify_sections."}}},
     "navigator_create_views_in_view_map": {"access": "change", "title": "CreateViewsInViewMap", "reviewed": "6659cb1a4f8e3e95", "rehearsed": false},
     "navigator_create_worksheet_markers": {"access": "change", "title": "CreateWorksheetMarkers", "reviewed": "f1dc1752ff7febe0", "rehearsed": false},
     "navigator_create_worksheets": {"access": "change", "title": "CreateWorksheets", "reviewed": "81a46b0bf517e6be", "rehearsed": false},

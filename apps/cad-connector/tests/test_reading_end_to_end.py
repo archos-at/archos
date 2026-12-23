@@ -186,6 +186,12 @@ def test_a_command_shows_what_a_later_step_can_name_of_its_answer(shared_office)
     assert found["answers"] == ["databases[0].databaseId.guid"]
 
 
+def test_what_archicad_refuses_a_command_is_said_in_its_schema(shared_office):
+    found = shared_office.workspace.result("command", {"name": "navigator_create_sections"})
+    name = found["schema"]["$defs"]["SectionData"]["properties"]["name"]
+    assert name["not"] == {} and "navigator_modify_sections" in name["description"]
+
+
 def test_a_read_command_answers_its_whole_list_at_once(shared_office):
     ask = shared_office.workspace.result
     assert len(ask("call", {"name": "project_get_stories"})["answer"]["stories"]) == 4
