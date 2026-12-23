@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { connectorChatCopy } from '@/i18n/namespaces/connector-chat'
+import { humanizeKey } from '@/lib/text/humanize-key'
 import { cn } from '@/lib/utils'
 import type { ConnectorArgument } from '../lib/connector-call'
 import { holdsHidden } from '../lib/hidden-characters'
-import { humanizeKey } from '../lib/operation-input'
 import { SpelledOutText } from './SpelledOutText'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

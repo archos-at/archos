@@ -18,6 +18,7 @@ import { selectConnections, type Connection, type Person } from './repository'
 import { callTool } from './server'
 import { misfitOf } from './tool-input'
 import { settingOf, verdictOf } from './tool-settings'
+import { toolTitleOf } from './tool-title'
 import type { ConnectorTool } from './vocabulary'
 import { connectorCallSchema, type ConnectorAnswer, type ConnectorCall, type ConnectorFind, type ConnectorFindResponse, type FoundTool } from './wire'
 
@@ -159,10 +160,10 @@ export async function callConnectorTool(
   const given = input.arguments ?? {}
   const setting = settingOf(connection.account?.settings ?? {}, tool)
   const verdict = verdictOf(setting, readRestricted(await conversationRecord(session.organizationId, conversationId, projectId)))
-  if (verdict === 'hidden') throw new ForbiddenError(`The person blocked ${tool.title ?? tool.name} at ${connector.name}.`, { reason: 'connector-blocked' })
+  if (verdict === 'hidden') throw new ForbiddenError(`The person blocked ${toolTitleOf(tool)} at ${connector.name}.`, { reason: 'connector-blocked' })
   const misfit = misfitOf(tool, given)
   if (misfit) throw new BadRequestError(misfit)
-  if (verdict === 'asks' && !approved) throw new ConnectorNeedsPersonError(`${connector.name}: ${tool.title ?? tool.name}`)
+  if (verdict === 'asks' && !approved) throw new ConnectorNeedsPersonError(`${connector.name}: ${toolTitleOf(tool)}`)
   if (!(await admitConnectorUse({ ...person, conversationId }))) throw onlyAlone()
   const called = (outcome: string) => audit(session, 'connector.called', id, { tool: tool.name, setting, outcome, conversationId }, request)
   try {

@@ -8,6 +8,7 @@ import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { connectorChatCopy } from '@/i18n/namespaces/connector-chat'
+import { toolTitleOf } from '@/lib/connectors/tool-title'
 import { connectorIconPath } from '@/lib/connectors/wire'
 import { useDecidedProposals } from '../decided-proposals'
 import { useEscape, useFocusFromField } from '../hooks/use-approval-focus'
@@ -249,7 +250,7 @@ function ApprovalRequest({ proposalId, summary, field, onCoversField, onDecidedH
 
 function headingOf({ read, summary }: ConnectorCallDecision, t: Translator): string {
   if (read.status !== 'loaded' || !read.tool) return t('approval.wantsUnnamed', { call: summary })
-  return t('approval.wants', { tool: read.tool.title ?? read.tool.name, connector: read.connector })
+  return t('approval.wants', { tool: toolTitleOf(read.tool), connector: read.connector })
 }
 
 const Quiet = ({ late = false, children }: { late?: boolean; children: string }): JSX.Element => (

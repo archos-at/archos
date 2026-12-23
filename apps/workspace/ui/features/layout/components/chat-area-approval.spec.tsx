@@ -76,6 +76,16 @@ describe('a turn that paused at a connector call', () => {
     expect(document.querySelectorAll('[id^="message-"]')).toHaveLength(3)
   })
 
+  test('does not call the answer general knowledge when the call was all it did', async () => {
+    serve(shareCall(undefined, decidedByAnna('applied', [{ label: SUMMARY, ok: true }])))
+    const reply = replyTurnId('s_1', { turnId: 'm1', interactionId: 'p1' })
+    const looked: StoredThinkingStep = { id: 'status:documents', userMessageId: reply, timestamp: at(2).toISOString(), isComplete: true, kind: 'status', slot: 'documents' }
+    chatWith([QUESTION, { ...DECIDED, thinkingSteps: [looked] }, ANSWER])
+    render(<ChatArea isAuthenticated />)
+    await waitFor(() => expect(within(row('m1')).getByTestId('connector-call-line')).toHaveTextContent('done'))
+    expect(screen.queryByTestId('derivation-no-research')).toBeNull()
+  })
+
   test('says that it looks for the answer while the turn after a decision is lost', async () => {
     serve(shareCall(undefined, decidedByAnna('applied', [{ label: SUMMARY, ok: true }])))
     chatWith([QUESTION, DECIDED])

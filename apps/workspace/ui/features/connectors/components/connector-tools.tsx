@@ -7,6 +7,7 @@ import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
+import { toolTitleOf } from '@/lib/connectors/tool-title'
 import type { ToolSetting } from '@/lib/connectors/vocabulary'
 import type { ConnectorToolView } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,7 @@ function ToolGroupSection({ group, tools, onChange }: GroupedTools & { onChange:
 
 function ToolRow({ tool, onChange }: { tool: ConnectorToolView; onChange: ChangeSetting }): JSX.Element {
   const t = useTranslations(connectorsCopy)
-  const title = tool.title ?? tool.name
+  const title = toolTitleOf(tool)
   return (
     <Collapsible asChild>
       <li className={cn(ROW_HAIRLINE, '[--row-text:2.25rem]')} data-testid="connector-tool">
@@ -94,7 +95,7 @@ function ToolRow({ tool, onChange }: { tool: ConnectorToolView; onChange: Change
           <p className="max-w-prose whitespace-pre-line text-pretty [overflow-wrap:anywhere]">
             {tool.description || t('tools.noDescription')}
           </p>
-          {tool.title && <p className="text-meta font-mono [overflow-wrap:anywhere]">{tool.name}</p>}
+          {title !== tool.name && <p className="text-meta font-mono [overflow-wrap:anywhere]">{tool.name}</p>}
         </CollapsibleContent>
       </li>
     </Collapsible>

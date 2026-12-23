@@ -281,6 +281,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               enabledDataSources={turn?.question.enabledDataSources}
                               messageFiles={turn?.question.messageFiles}
                               userQuestion={turn?.question.content}
+                              besideApproval={asksForYes || endsOnApproval(message)}
                               answerConfidence={agentMsg?.answerConfidence}
                               citations={agentMsg?.citations}
                               confidenceCheck={agentMsg?.confidenceCheck}

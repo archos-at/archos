@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
 import { TASK_ROUTES } from './task-routes'
 
@@ -520,40 +521,7 @@ export const MERGED_ROUTES = {
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
   },
-  'preference-get': {
-    'saved-searches': 'saved-search-list',
-    'release-notes': 'release-note-list',
-    user: 'user-preference-get',
-    push: 'push-preference-get',
-    'push-devices': 'push-device-list',
-    'release-notice': 'release-summary-notice-get',
-    'release-unseen': 'release-summary-unseen-get',
-    connectors: 'connector-overview-get',
-    connector: 'connector-get',
-    'connector-chat': 'connector-chat-get',
-    'connector-tools': 'connector-tool-find',
-    'connector-directory': 'connector-directory-search',
-  },
-  'preference-change': {
-    'saved-search-create': 'saved-search-create',
-    'saved-search-update': 'saved-search-update',
-    'saved-search-delete': 'saved-search-delete',
-    user: 'user-preference-update',
-    push: 'push-preference-update',
-    'push-device-remove': 'push-device-remove',
-    'release-notice': 'release-summary-notice-set',
-    'release-seen': 'release-summary-seen-mark',
-    'connector-call': 'connector-call',
-    'connector-tools-refresh': 'connector-tools-refresh',
-    'connector-sign-out': 'connector-sign-out',
-    'connector-remove': 'connector-remove',
-  },
-  'connector-setup-change': {
-    add: 'connector-add',
-    'sign-in': 'connector-sign-in',
-    'tool-setting': 'connector-setting-set',
-    'chat-switch': 'connector-chat-set',
-  },
+  ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>
 
