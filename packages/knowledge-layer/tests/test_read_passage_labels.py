@@ -7,6 +7,8 @@ from knowledge_layer.read_passage import labels
 from knowledge_layer.read_passage.models import Fetched
 from knowledge_layer.read_passage.models import PassageTarget
 
+from agent.common.door_calls import door_call
+
 TARGET = PassageTarget(collection="base_at", file_name="oib-begriffsbestimmungen-2019.pdf", shelf="base")
 
 
@@ -32,6 +34,23 @@ def test_the_printed_heading_reads_the_passage_stored_under_the_scanned_path(mon
 
     assert stored == "-Richtlinien › Begriffsbestimmungen"
     assert asked == [{"$and": [TARGET.selector, {"clause_title": {"$eq": "Begriffsbestimmungen"}}]}]
+
+
+def _entry(clause_id: str) -> SimpleNamespace:
+    return SimpleNamespace(clause_id=clause_id)
+
+
+def test_a_missed_term_names_the_nearest_clause_with_its_call(monkeypatch):
+    async def outline_for(targets, query):
+        return SimpleNamespace(entries=[_entry("Wohnungstreppen"), _entry("Wohngebäude"), _entry("3.5")])
+
+    monkeypatch.setattr(labels, "outline_for", outline_for)
+    similar = asyncio.run(labels.similar_clauses([TARGET], "Wohnungstreppe"))
+    text = asyncio.run(labels.missed_place([TARGET], "Begriffsbestimmungen", "Wohnungstreppe", None))
+
+    assert similar == ["Wohnungstreppen"]
+    assert text.endswith(door_call("passage-read", document="Begriffsbestimmungen", clause="Wohnungstreppen"))
+    assert asyncio.run(labels.similar_clauses([TARGET], "3.6")) == []
 
 
 def test_a_label_no_stored_path_prints_as_finds_nothing(monkeypatch):
