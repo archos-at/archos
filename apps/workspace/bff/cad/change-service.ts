@@ -42,6 +42,7 @@ import {
 } from './errors'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
+import { endEarlierHighlight } from './show-service'
 import { releaseCalls } from './sweep'
 import { cadUndoneSchema, type CadUndone } from './take-back-wire'
 import { changeView } from './views'
@@ -275,6 +276,14 @@ function requireOpen(change: CadChange): void {
   if (change.withdrawnAt) throw changeWithdrawn()
 }
 
+async function seenPlainly(owner: CadOwner, model: LiveModel): Promise<void> {
+  try {
+    await endEarlierHighlight(owner, model)
+  } catch (error) {
+    console.warn('[CAD] An earlier highlight stays over the change:', error instanceof Error ? error.message : error)
+  }
+}
+
 export async function applyChange(
   session: AuthorizedSession,
   projectId: string,
@@ -294,6 +303,7 @@ export async function applyChange(
     without.length > 0 ? await selectionOf(owner, model, change, without, endsAt) : { input: change.input, basis: change.basis, leftOutRows: [] }
   if (writing) await write(owner, model, change, writing, endsAt)
   const settled = await changeOf(owner, projectId, changeId)
+  if (settled.status === 'applied') await seenPlainly(owner, model)
   if (settled.status === 'previewed') {
     requireOpen(settled)
     if (settled.outcome?.error) throw callFailure(settled.outcome.error)
@@ -374,6 +384,7 @@ export async function revertChange(session: AuthorizedSession, projectId: string
   const inverse = inverseOf(change)
   if (typeof inverse === 'string' && !isOnUndoList(change)) throw notRevertible(inverse)
   const model = await modelOfChange(owner, change)
+  await seenPlainly(owner, model)
   const undone = await undoneByProgram(owner, model, change, endsAt)
   if (undone && undone.why !== 'not_last') return changeView(await settleUndone(owner, change, undone))
   if (typeof inverse === 'string') throw undone ? notLastStep(namesIn(change, undone.elements), undone.elements) : notRevertible(inverse)
