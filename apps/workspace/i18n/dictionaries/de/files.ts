@@ -1330,6 +1330,7 @@ export const files: typeof en.files = {
     headlineAll: '{count, plural, one {Das Dokument ist gelesen} other {Alle # Dokumente gelesen}}',
     headlineAllOfKnowledge: '{count, plural, one {Das eine Dokument der Wissensbasis ist gelesen} other {Alle # Dokumente der Wissensbasis gelesen}}',
     headlineSome: '{readable} von {count, plural, one {# Dokument} other {# Dokumenten}} gelesen',
+    headlineReading: '{count, plural, one {Das Dokument wird gelesen} other {Alle # Dokumente werden gelesen}}',
     headlineNone: '{count, plural, one {Das Dokument ist noch nicht gelesen} other {Noch keines der # Dokumente gelesen}}',
     headlineNothingToRead: '{count, plural, one {# Dokument, nicht in der Wissensbasis} other {# Dokumente, keines in der Wissensbasis}}',
     unreadHint: '{count, plural, one {# Dokument konnte nicht gelesen werden.} other {# Dokumente konnten nicht gelesen werden.}}',
