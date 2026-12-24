@@ -1,4 +1,4 @@
-import { factForm } from '@/lib/project-intake/fact-names'
+import { factForm } from '@/lib/project-intake/fact-keys'
 import type { BimModelSummary } from './types'
 
 export type BimSuggestionConfidence = 'low' | 'medium' | 'high'

@@ -41,6 +41,11 @@ describe.skipIf(!url)('what a listed model file is, against Postgres', () => {
   const copyOf = async (documentId: string, versionId: string) => {
     const [{ id }] = await execute<{ id: string }>(sql`
       INSERT INTO cad_models (organization_id, project_id, name, document_id, created_by) VALUES (${ORG}, ${projectId}, 'Haus', ${documentId}, 'anna') RETURNING id`)
+    await tenant({ organizationId: ORG, userId: 'anna' }, () =>
+      database.getDb().execute(sql`
+        INSERT INTO cad_project_links (organization_id, user_id, project_key, project_id, model_id, shares)
+        VALUES (${ORG}, 'anna', ${id.replaceAll('-', '').padEnd(64, '0')}, ${projectId}, ${id}, true)`)
+    )
     await execute(sql`
       INSERT INTO cad_states (organization_id, project_id, model_id, content_hash, frame, elements, occasion, created_by, created_at, version_id)
       VALUES (${ORG}, ${projectId}, ${id}, ${'a'.repeat(64)}, '{}', '{}', 'opened', 'anna', '2026-12-22T18:27:00Z', ${versionId})`)

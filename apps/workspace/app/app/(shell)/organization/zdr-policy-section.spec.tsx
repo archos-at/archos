@@ -1,5 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OfficeCopyingProvider, OfficeRolloutCard } from '@/features/cad'
+import { I18nProvider } from '@/i18n'
+import type { CadInstaller } from '@/lib/cad/setup-wire'
+import { providerKeeping, type ZdrStanding } from '@/lib/model-config/provider-keeping'
+import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
+import { AppConfigProvider } from '@/shared/context'
 import { ZdrGroupNotice, ZdrPolicySection, type ZdrCoverage } from './zdr-policy-section'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -85,6 +91,37 @@ describe('ZdrPolicySection', () => {
   it('says the coverage is unknown when the ZDR list could not be read', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
     expect(screen.getByTestId('zdr-coverage-unknown')).toBeInTheDocument()
+  })
+})
+
+describe('the AI settings and the page about Archicad', () => {
+  const INSTALLER: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: null }
+  const bothPages = (standing: ZdrStanding) => {
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+          <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable !== false} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
+          <OfficeCopyingProvider initial canEdit save={(on) => Promise.resolve(on)}>
+            <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing), models: null }} />
+          </OfficeCopyingProvider>
+        </AppConfigProvider>
+      </I18nProvider>
+    )
+    return { archicad: screen.getByTestId('cad-rollout-where').textContent ?? '' }
+  }
+
+  it('say the same thing when it cannot be checked that every model runs at a provider that keeps nothing', () => {
+    const { archicad } = bothPages({ zdrOnly: true, zdrApplicable: true, zdrCoverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
+    const warning = screen.getByTestId('zdr-coverage-unknown').textContent ?? ''
+    expect(warning.length).toBeGreaterThan(0)
+    expect(archicad).toContain(warning)
+    expect(archicad).not.toContain('Dort wird nichts davon gespeichert')
+  })
+
+  it('promise that nothing is kept only where the AI settings warn of nothing', () => {
+    const { archicad } = bothPages({ zdrOnly: true, zdrApplicable: true, zdrCoverage: { status: 'checked', blockedGroups: [], unresolvedGroups: [] } })
+    expect(screen.queryByTestId('zdr-coverage-unknown')).toBeNull()
+    expect(archicad).toContain('Dort wird nichts davon gespeichert oder zum Trainieren verwendet.')
   })
 })
 

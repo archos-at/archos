@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { zoneUses } from '@/lib/project-intake/fact-names'
+import { zoneUses } from '@/lib/project-intake/needs'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { BIM_MAIN_USE } from './query-schema'
 import { BIM_MAIN_USE_OF_USE, bimRuleFacts } from './rule-facts'

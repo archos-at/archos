@@ -1,4 +1,4 @@
-import { factKey, valuesByBuilding, type ProfileFacts } from '@/lib/project-intake/fact-names'
+import { factKey, valuesByBuilding, type ProfileFacts } from '@/lib/project-intake/fact-keys'
 import { buildingClassNumber } from '@/lib/project-profile/answer-bindings'
 import type { BimMainUse } from './query-schema'
 

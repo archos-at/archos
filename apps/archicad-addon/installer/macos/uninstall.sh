@@ -2,7 +2,7 @@
 set -euo pipefail
 
 main() {
-    local here root path index panel entry person
+    local here root path index panel entry person address
     here="$(cd "$(dirname "$0")" && pwd)"
     root="${here%/Library/Application Support/WorkspacePanel}"
     . "$here/settings.sh"
@@ -42,6 +42,9 @@ main() {
         fi
     done
     if person="$(person_at_the_screen)"; then
+        address="$(given_workspace)"
+        as_person "$person" "$state/cad-connector/cad-connector" disconnect ${address:+--workspace "$address"} ||
+            echo "The connection of $person could not be ended here; it ends when the office ends it"
         as_person "$person" osascript -l JavaScript "$state/set_tapir_online_checks.js" restore ||
             echo "Tapir's onlineChecks could not be set back for $person"
     fi

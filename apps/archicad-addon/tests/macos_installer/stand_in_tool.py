@@ -48,6 +48,10 @@ def launchctl() -> None:
 
 
 def sudo() -> None:
+    with (STATE / "sudo.log").open("a") as log:
+        log.write(" ".join(GIVEN[2:]) + "\n")
+    if shutil.which(GIVEN[2]) is None:
+        sys.exit(1)
     os.execvp(GIVEN[2], GIVEN[2:])
 
 

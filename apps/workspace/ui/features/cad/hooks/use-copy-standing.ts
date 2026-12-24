@@ -41,6 +41,7 @@ export function useCopyStanding(): (standing: ModelCopyStanding) => CopyStanding
       return { version, stopped: null, since: t('sharing.onSince', { time: time(copying.since) }), answers: held ? answersText(answers, t, when) : null }
     }
     if (copying.kind === 'office-off') return { version, stopped: t('sharing.off'), since: null, answers: held ? answersText(answers, t, when) : null }
+    if (copying.kind === 'not-sent') return { version, stopped: t('sharing.notSent'), since: null, answers: held ? answersText(answers, t, when) : null }
     return {
       version,
       stopped: t('sharing.stopped', { when: when({ at: copying.since, by: copying.by }) }),

@@ -20,6 +20,7 @@ import { useComputerSaid } from '../hooks/use-computer-said'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COMPUTERS_ANCHOR, DEVICES_PATH } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
+import { usePlaceName } from './place-link'
 
 export interface OfficeComputersCardProps {
   seesAll: boolean
@@ -29,12 +30,13 @@ export interface OfficeComputersCardProps {
 /** Every computer of the office whose CAD program is connected, for whoever manages its people. */
 export function OfficeComputersCard({ seesAll, client }: OfficeComputersCardProps): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   return (
     <Card ref={useArrival(COMPUTERS_ANCHOR)} id={COMPUTERS_ANCHOR} data-testid="office-computers" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />
-          {t('office.computers.title')}
+          {nameOf('officeComputers')}
         </CardTitle>
         <CardDescription>{t(seesAll ? 'office.computers.description' : 'office.computers.managersOnly')}</CardDescription>
       </CardHeader>
@@ -43,7 +45,7 @@ export function OfficeComputersCard({ seesAll, client }: OfficeComputersCardProp
           <Computers client={client ?? HTTP_OFFICE_CAD_CLIENT} />
         ) : (
           <Button asChild variant="secondary" size="sm" data-attr="office-computers-own">
-            <Link href={DEVICES_PATH}>{t('office.computers.own')}</Link>
+            <Link href={DEVICES_PATH}>{nameOf('ownComputers')}</Link>
           </Button>
         )}
       </CardContent>

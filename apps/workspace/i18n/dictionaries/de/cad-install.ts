@@ -44,7 +44,6 @@ export const cadInstall: typeof en = {
   send: 'Link an mich schicken',
   others: 'Für einen anderen Rechner:',
   office: {
-    open: 'Für das ganze Büro einrichten',
     card: 'Ein Fenster in Archicad. Ihr Team fragt dort nach dem offenen Modell und lässt es prüfen oder ändern.',
     where: {
       title: 'Was wo geschieht',
@@ -57,7 +56,6 @@ export const cadInstall: typeof en = {
         name: 'Bei {productName}, in {place}',
         copy: 'Gehört ein Modell zu einem Projekt, wird jede neue Fassung von selbst in 3D hierher kopiert.',
         without: 'Ohne Projekt wird nichts kopiert. Fragen und Antworten liegen auch hier, wie bei jedem Chat.',
-        more: 'Was kopiert wird',
         security: 'Mehr zur Datensicherheit',
       },
       models: {
@@ -69,6 +67,8 @@ export const cadInstall: typeof en = {
         unnamed: 'Für {models} ist kein Unternehmen hinterlegt.',
         keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
         kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
+        keptAsked: 'So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.',
+        refused: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Anfragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
         more: 'Einstellungen dazu',
       },
     },
@@ -81,9 +81,13 @@ export const cadInstall: typeof en = {
         body: 'Guten Tag,\n\nwir möchten {productName} in Archicad in unserem Büro einsetzen. Bitte schicken Sie uns dafür den Auftragsverarbeitungsvertrag (Art. 28 DSGVO).\n\nBüro:\nAnsprechperson:\n\nMit freundlichen Grüßen\n',
       },
       providers: 'Alle beteiligten Dienstleister',
+      copying: 'Entscheiden Sie, ob Modelle aus Archicad in ihr Projekt kopiert werden. Das gilt für das ganze Büro.',
+      copyingNow: { on: 'Derzeit eingeschaltet', off: 'Derzeit ausgeschaltet' },
       people: 'Einladen, wer noch keinen Zugang hat.',
       invite: 'Personen einladen',
       send: 'Diesen fertigen Text an Ihre IT schicken. Der Link zur Datei steht darin.',
+      updates:
+        'Später, neue Versionen: In der Liste steht bei jedem Rechner seine Version, mit „{newest}“ oder „{newer}“. Eine Nachricht bekommen Sie dafür nicht, sehen Sie dort ab und zu nach. Braucht ein Rechner die neue, schicken Sie Ihrer IT denselben Text noch einmal: Er hat immer den Link zur neuesten Datei.',
     },
     its: {
       title: 'Das macht Ihre IT',
@@ -122,14 +126,15 @@ export const cadInstall: typeof en = {
         macos: 'Mac: Der Befehl endet mit 0. Sonst steht der Grund in /var/log/install.log.',
       },
       opens: '{productName} öffnet sich beim nächsten Start von Archicad. Jede Person meldet sich dort einmal mit ihrem eigenen Zugang an. Fragt Archicad stattdessen nach einem Code, holt sich die Person den unter {address}, bei „Archicad fragt nach einem Code“.',
-      copies: 'Danach: Gehört ein Modell zu einem Projekt, kopiert {productName} es von selbst dorthin. Abschalten lässt sich das für das ganze Büro unter {address}, für ein einzelnes Modell auch von allen, die im Projekt Dateien bearbeiten dürfen.',
+      copies: 'Danach: Gehört ein Modell zu einem Projekt, kopiert {productName} es von selbst dorthin, das Büro hat es eingeschaltet. Abschalten lässt sich das für das ganze Büro unter {address}, für ein einzelnes Modell auch von allen, die im Projekt Dateien bearbeiten dürfen.',
+      copiesOff: 'Danach: In ein Projekt kopiert wird nichts, das Büro hat es ausgeschaltet. Einschalten lässt es sich für das ganze Büro unter {address}.',
       later: 'Später:',
       update: 'Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: {address}. Das Büro schickt dann diesen Text noch einmal, mit dem Link zur neuen Datei. Mit ihr denselben Befehl ausführen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
-      signIn: 'Nach dem Entfernen dem Büro Bescheid geben. Es beendet die Verbindung dieses Rechners: {address}. Erst dann gilt die Anmeldung nicht mehr, die im Benutzerkonto jeder Person zurückbleibt, die sich dort angemeldet hat:',
+      signIn: 'Nach dem Entfernen: Eine Anmeldung, die in einem Benutzerkonto zurückbleibt, gilt nicht mehr, sobald das Büro die Verbindung dieses Rechners beendet: {address}. Welche zurückbleibt:',
       stored: {
-        windows: 'Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
-        macos: 'Mac: Schlüsselbundverwaltung, Eintrag „cad-connector“',
+        windows: 'Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
+        macos: 'Mac: Wer beim Entfernen am Bildschirm angemeldet ist, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt in der Schlüsselbundverwaltung, Eintrag „cad-connector“.',
       },
       questions: 'Fragen an uns: {email}',
     },

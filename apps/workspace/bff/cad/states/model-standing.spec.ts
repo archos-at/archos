@@ -17,6 +17,7 @@ const facts = (over: Partial<StandingFacts> = {}): StandingFacts => ({
   model: { pausedAt: null, pausedBy: null, copyingSince: new Date('2026-11-01T08:00:00Z') },
   newest: { createdAt: new Date('2026-12-23T12:20:00Z'), createdBy: 'anna' },
   officeCopies: true,
+  sentHere: true,
   read: { status: 'ready', newerVersion: null },
   filed: { at: '2026-12-23T12:20:00.000Z', by: 'Anna Berger', copied: true },
   ...over,
@@ -34,6 +35,13 @@ describe('the standing of a model copy', () => {
   it('says who switched copying off and when, and the office switch above that', () => {
     const paused = facts({ model: { pausedAt: new Date('2026-12-23T13:51:00Z'), pausedBy: 'ben', copyingSince: new Date('2026-11-01') } })
     expect(standingOf(paused, nameOf).copying).toEqual({ kind: 'paused', since: '2026-12-23T13:51:00.000Z', by: 'Ben Huber' })
+    expect(standingOf({ ...paused, officeCopies: false }, nameOf).copying).toEqual({ kind: 'office-off' })
+  })
+
+  it('says nothing new comes where no link sends the model, whether switched on or off, below the office switch', () => {
+    expect(standingOf(facts({ sentHere: false }), nameOf).copying).toEqual({ kind: 'not-sent' })
+    const paused = facts({ sentHere: false, model: { pausedAt: new Date('2026-12-23T13:51:00Z'), pausedBy: 'ben', copyingSince: new Date('2026-11-01') } })
+    expect(standingOf(paused, nameOf).copying).toEqual({ kind: 'not-sent' })
     expect(standingOf({ ...paused, officeCopies: false }, nameOf).copying).toEqual({ kind: 'office-off' })
   })
 

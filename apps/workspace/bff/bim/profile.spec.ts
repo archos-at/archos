@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { intakeFact } from '@/lib/project-intake/fact-names'
+import { intakeFact } from '@/lib/project-intake/fact-keys'
 import { deriveProfileSuggestions, renderProfileSuggestions } from './profile'
 import type { BimModelSummary, BimStorey } from './types'
 

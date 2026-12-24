@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/ui/page-header'
-import { OfficeComputersCard, OfficeCopiesCard, OfficeRolloutCard } from '@/features/cad'
+import { OfficeComputersCard, OfficeCopiesCard, OfficeCopyingProvider, OfficeRolloutCard } from '@/features/cad'
 import { getLocale, getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -22,13 +22,11 @@ export default async function OrganizationCadPage(): Promise<JSX.Element> {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t('sections.cad.title')} subtitle={t('sections.cad.subtitle')} />
-        {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
-        <OfficeComputersCard seesAll={canManageMembers(session)} />
-        <OfficeCopiesCard
-          canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
-          initial={await modelSharingOn(session.organizationId)}
-          storedIn={hostedIn(locale)}
-        />
+        <OfficeCopyingProvider initial={await modelSharingOn(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}>
+          {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
+          <OfficeComputersCard seesAll={canManageMembers(session)} />
+          <OfficeCopiesCard storedIn={hostedIn(locale)} />
+        </OfficeCopyingProvider>
       </div>
     )
   })

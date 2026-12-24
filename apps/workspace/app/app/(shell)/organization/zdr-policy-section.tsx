@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
 import { isKnownProvider } from './llm-credentials-card'
 
@@ -64,7 +65,7 @@ export const ZdrPolicySection: FC<{
   }
 
   const enforced = zdrOnly && zdrApplicable
-  const blockedCount = coverage ? new Set(coverage.blockedGroups.map((entry) => entry.group)).size : 0
+  const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage })
 
   return (
     <div className="flex flex-col gap-3">
@@ -125,16 +126,16 @@ export const ZdrPolicySection: FC<{
           <AlertDescription>{t('models.zdrOffBody')}</AlertDescription>
         </Alert>
       )}
-      {enforced && coverage?.status === 'unknown' && (
+      {keeping.kind === 'unchecked' && (
         <Alert variant="warning" data-testid="zdr-coverage-unknown">
           <ShieldAlert />
           <AlertDescription>{t('models.zdrCoverageUnknown')}</AlertDescription>
         </Alert>
       )}
-      {enforced && blockedCount > 0 && (
+      {keeping.kind === 'keeps-nothing' && keeping.refusedFunctions > 0 && (
         <Alert variant="warning" data-testid="zdr-blocked-summary">
           <ShieldAlert />
-          <AlertDescription>{t('models.zdrBlockedSummary', { count: blockedCount })}</AlertDescription>
+          <AlertDescription>{t('models.zdrBlockedSummary', { count: keeping.refusedFunctions })}</AlertDescription>
         </Alert>
       )}
     </div>

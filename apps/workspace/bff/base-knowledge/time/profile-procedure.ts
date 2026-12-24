@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import { procedureSchema, type Procedure } from '@/lib/base-knowledge/wire/time'
-import { factKey, type ProfileFacts } from '@/lib/project-intake/fact-names'
+import type { ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
+
+type ProfileFacts = Readonly<Record<string, { value?: unknown } | undefined>>
 
 const calendarDay = z.iso.date()
 const isDay = (value: unknown): value is string => calendarDay.safeParse(value).success
 
-function read(facts: ProfileFacts, name: string, procedureId: string): unknown {
-  return facts[factKey(name, { procedure: procedureId })]?.value ?? null
+function read(facts: ProfileFacts, name: ProcedureDateKey, procedureId: string): unknown {
+  return facts[`${name}@${procedureId}`]?.value ?? null
 }
 
 function dateOr<T extends string>(value: unknown, word: T): string | T | null {

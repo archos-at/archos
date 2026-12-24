@@ -3,12 +3,14 @@
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Laptop, X } from 'lucide-react'
+import { menuCadPlace } from '@/components/shell/cad-places'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { cn } from '@/lib/utils'
 import { useCadOffered, useEndOffer } from '../hooks/cad-offer'
 import { DOORWAY_PATH } from '../lib/office'
+import { usePlaceName } from './place-link'
 
 /** One quiet line where a person thinks of a model. A no in one place is a no everywhere. */
 export function CadOffer({
@@ -19,6 +21,7 @@ export function CadOffer({
   className?: string
 }): JSX.Element | null {
   const t = useTranslations(cadCopy, 'offer')
+  const nameOf = usePlaceName()
   const offered = useCadOffered()
   const end = useEndOffer()
   const [declined, setDeclined] = useState(false)
@@ -30,7 +33,7 @@ export function CadOffer({
         className={cn('text-muted-foreground text-sm text-pretty', short && 'bg-sheet rounded-surface max-w-72 px-3 py-2 shadow-sm', className)}
         data-testid="cad-offer-later"
       >
-        {t('later')}
+        {t('later', { place: nameOf(menuCadPlace()) })}
       </p>
     )
   if (!offered) return null

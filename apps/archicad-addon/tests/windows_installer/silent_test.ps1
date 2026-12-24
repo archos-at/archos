@@ -117,14 +117,19 @@ Assert ((Install) -eq 0) 'and the next run ends with 0'
 Assert (-not (Test-Path $workshop)) 'and leaves nothing half done'
 Assert (Test-Path $apx) 'and the add-on is there'
 
+function SignedIn { (cmdkey.exe /list:cad-connector | Out-String) -match 'office\.example\.com' }
+if ($WithConnector) { cmdkey.exe /generic:cad-connector /user:https://office.example.com /pass:stand-in | Out-Null }
+
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Assert ((Uninstall) -eq 1) 'while Archicad runs the removal ends with 1'
 Assert (Test-Path $apx) 'and removes nothing'
+if ($WithConnector) { Assert (SignedIn) 'and keeps the sign-in of the person' }
 Stop-Process $running -Force
 $running.WaitForExit()
 
 [IO.File]::AppendAllText((Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx'), 'updated')
 Assert ((Uninstall) -eq 0) 'the silent removal ends with 0'
+if ($WithConnector) { Assert (-not (SignedIn)) 'the sign-in of the person who removed it is gone' }
 Assert (@(Get-ChildItem $first -Recurse).Count -eq 0) 'nothing of the installation remains in 27'
 Assert (Test-Path (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) 'a Tapir changed since then stays'
 Assert (-not (Test-Path (Join-Path $second 'WorkspacePanel'))) 'and the add-on beside it is gone'
