@@ -8,6 +8,7 @@ from cad_connector.asked_elements import FLOOR_PLAN, as_elements
 from cad_connector.attribute_names import AttributeList, AttributeProperty
 from cad_connector.element_groups import groups_of, kinship, only
 from cad_connector.element_places import PLACE, Places, in_order, read_places, walked, with_place
+from cad_connector.height_references import with_references
 from cad_connector.instances import Instance, Story
 from cad_connector.property_catalogue import Property
 from cad_connector.wire import ROWS, CallFailed, Condition, ElementRow, ElementsInput, PropertiesInput, Walk
@@ -61,7 +62,7 @@ async def read_elements(instance: Instance, wanted: ElementsInput) -> dict:
     alike = kinship(await instance.catalogue())
     rows = await with_values(instance, page.rows, list({one.key: one for one in [*columns, *alike]}.values()))
     matched = rows if len(rows) == page.total else await _all_matched(instance, wanted, properties, chosen, page, alike)
-    shown = only(rows, columns)
+    shown = await with_references(instance, only(rows, columns), keys)
     if PLACE.key in wanted.columns:
         columns.append(PLACE)
         places = await _places(instance, shown)

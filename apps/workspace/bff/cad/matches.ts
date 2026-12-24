@@ -1,5 +1,6 @@
 import { UnprocessableError, UpstreamError, type ApiError } from '@/lib/api/errors'
-import { CAD_LIMITS, type CadElements } from './wire'
+import type { CadElements } from './read-wire'
+import { CAD_LIMITS } from './wire'
 
 export type MatchedRows = Pick<CadElements, 'rows' | 'total'>
 export type ReadRows = (input: Record<string, unknown>) => Promise<Record<string, unknown>>

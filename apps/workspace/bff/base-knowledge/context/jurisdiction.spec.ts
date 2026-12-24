@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
+import { CONTACT_EMAIL, PRODUCT_NAME, WORKSPACE_PROVIDER } from '@/lib/brand'
+import { RELEASED_BY, resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
 import { releasedCountries } from './resolve'
 import type { KnowledgeContext } from './wire'
 
@@ -85,8 +86,14 @@ describe('resolveJurisdiction', () => {
     const refused = resolveJurisdiction([], withSourceAliases, 'Steiermark')
     expect(refused).toMatchObject({ ok: false, reason: 'unavailable', candidates: [] })
     if (refused.ok) throw new Error('expected refusal')
-    expect(refused.message).toContain('The platform operator releases')
+    expect(refused.message).toContain(`Only ${WORKSPACE_PROVIDER} releases`)
     expect(refused.message).toContain('nobody in the office can')
+  })
+
+  it('names who releases building law in the office’s words, with how to reach them', () => {
+    expect(RELEASED_BY).toContain(`provider of this office’s ${PRODUCT_NAME} workspace`)
+    expect(RELEASED_BY).toContain(CONTACT_EMAIL)
+    expect(RELEASED_BY.toLowerCase()).not.toContain('platform operator')
   })
 })
 

@@ -1,5 +1,6 @@
 import 'server-only'
 import { z } from 'zod'
+import { WORKSPACE_PROVIDER } from '@/lib/brand'
 import type { KnowledgeContext } from './wire'
 
 const territorySchema = z.object({
@@ -27,8 +28,7 @@ export type JurisdictionResolution =
 
 const LISTED = 16
 
-export const RELEASED_BY =
-  'The platform operator releases a country’s building law to an office; nobody in the office can, its administrators neither.'
+export const RELEASED_BY = `Only ${WORKSPACE_PROVIDER} releases a country’s building law to an office; nobody in the office can, its administrators neither.`
 
 export const NOTHING_RELEASED = `No country’s building law is released for this office, so no \`jurisdiction\` can be read. ${RELEASED_BY}`
 

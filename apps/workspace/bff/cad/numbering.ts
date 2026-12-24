@@ -1,6 +1,7 @@
 import { UnprocessableError } from '@/lib/api/errors'
 import { guidKey } from './change-selection'
-import type { CadChangeInput, CadElements, CadNumbering } from './wire'
+import type { CadElements } from './read-wire'
+import type { CadChangeInput, CadNumbering } from './wire'
 
 type Rows = CadElements['rows']
 

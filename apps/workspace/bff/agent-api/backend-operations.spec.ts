@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { WORKSPACE_PROVIDER } from '@/lib/brand'
 import { NotFoundError } from '@/lib/api/errors'
 import { verifyRequestContextEnvelope } from '@/lib/request-context'
 import { AGENT_OPERATIONS } from './catalog'
@@ -736,7 +737,7 @@ describe('a project without a site', () => {
     releasedJurisdictions.mockResolvedValueOnce([])
     const none = refusalOf(await callBackendOperation('law-lookup', { instrument: 'Bauordnung' }, session, { projectId: PROJECT, kind: 'external' }))
     expect(none.error).toContain('No country’s building law is released for this office')
-    expect(none.error).toContain('The platform operator releases')
+    expect(none.error).toContain(`Only ${WORKSPACE_PROVIDER} releases`)
     expect(none.error).not.toContain('Pass `jurisdiction`')
   })
 

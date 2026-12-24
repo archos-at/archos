@@ -5,6 +5,7 @@ import {
   GESTURE_SETTLE_MS,
   READER_SCROLL_MS,
   UNSEEN_SLACK_PX,
+  coveredAtFoot,
   layoutTop,
   visibleBottom,
 } from '../components/chat-area/chat-area-helpers'
@@ -238,7 +239,18 @@ export function useThreadFollow(
     })
     observer.observe(content)
     if (viewport) observer.observe(viewport)
-    const composerWatch = new MutationObserver(() => fitAnchorSpacer())
+    let covered = viewport ? coveredAtFoot(viewport) : 0
+    const composerWatch = new MutationObserver(() => {
+      fitAnchorSpacer()
+      if (!viewport) return
+      const grew = coveredAtFoot(viewport) - covered
+      covered += grew
+      const unseen = unseenBelow()
+      if (grew > 0 && unseen > 0 && unseen - grew <= UNSEEN_SLACK_PX && !touchActiveRef.current && !isTargetPending()) {
+        scrollToContentEnd('auto')
+      }
+      updateScrollButton()
+    })
     for (let host = viewport?.parentElement; host; host = host.parentElement) {
       composerWatch.observe(host, { attributes: true, attributeFilter: ['style'] })
     }
@@ -251,6 +263,7 @@ export function useThreadFollow(
     scrollToContentEnd,
     fitAnchorSpacer,
     updateScrollButton,
+    unseenBelow,
     isTargetPending,
     isEmpty,
     listReady,

@@ -273,14 +273,6 @@ class PublishInput(Wire):
     translator: str | None = None
 
 
-class ElementRow(Wire):
-    guid: str
-    type: str
-    element_id: str | None
-    story: int | None
-    values: dict[str, Any] = {}
-
-
 class SaysWhatItKnows(Wire):
     """Leaves a key out where nothing is known, for the keys a reader may never have heard of."""
 
@@ -292,8 +284,32 @@ class SaysWhatItKnows(Wire):
         return {key: value for key, value in handler(self).items() if value is not None or key not in quiet}
 
 
+type Reference = Literal["projectZero", "seaLevel", "story", "wallBase", "wallTop"]
+
+
+class MeasuredFrom(SaysWhatItKnows):
+    """What a height or an elevation counts from. A story's floor comes with the story, by index and by name."""
+
+    silent = frozenset({"story", "story_name"})
+
+    point: Reference
+    story: int | None = None
+    story_name: str | None = None
+
+
+class ElementRow(SaysWhatItKnows):
+    silent = frozenset({"measured_from"})
+
+    guid: str
+    type: str
+    element_id: str | None
+    story: int | None
+    values: dict[str, Any] = {}
+    measured_from: dict[str, MeasuredFrom] | None = None
+
+
 class ChangeRow(SaysWhatItKnows):
-    silent = frozenset({"before_status", "after_status", "section", "kept", "follows", "part", "unit"})
+    silent = frozenset({"before_status", "after_status", "section", "kept", "follows", "part", "unit", "measured_from"})
 
     guid: str | None
     type: str | None
@@ -310,6 +326,7 @@ class ChangeRow(SaysWhatItKnows):
     kept: bool | None = None
     follows: bool | None = None
     part: str | None = None
+    measured_from: MeasuredFrom | None = None
 
 
 class NotConfirmed(ChangeRow):

@@ -51,6 +51,16 @@ def test_a_filtered_read_answers_the_columns_asked_for(shared_office):
     assert row["values"] == {WIDTH: 0.8, FIRE: None, ANGLE: 90.0}
 
 
+def test_a_height_says_what_it_is_measured_from(shared_office):
+    sill, elevation = "WindowDoor_SillHeightFromAnchor", "General_ElevationToProjectZero"
+    asked = {"types": ["Window"], "stories": [0], "columns": [sill, elevation, WIDTH], "limit": 5}
+    rows = shared_office.workspace.result("elements", asked)["rows"]
+    measured = {sill: {"point": "wallBase"}, elevation: {"point": "projectZero"}}
+    assert [one["measuredFrom"] for one in rows] == [measured] * len(rows) != []
+    widths = shared_office.workspace.result("elements", {"types": ["Window"], "columns": [WIDTH]})["rows"]
+    assert "measuredFrom" not in widths[0]
+
+
 def test_pages_cover_everything_once(shared_office):
     everything = shared_office.workspace.result("elements", {"limit": 500})
     pages = [shared_office.workspace.result("elements", {"limit": 30, "offset": at}) for at in range(0, 90, 30)]

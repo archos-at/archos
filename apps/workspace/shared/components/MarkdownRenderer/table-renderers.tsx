@@ -30,6 +30,7 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
   const { tableRef, columns } = useStreamedColumns(streamedHere)
   const isCut = useIsCut(tableRef)
   const stack = useHeldStack(shaped, settled, streamedHere) ?? (isCut ? 'phone' : undefined)
+  const labelFit = useLabelFit(tableRef, stack)
   const frame = (
     <div className={tableFrameClass(variant)} data-variant={variant === 'plain' ? undefined : variant}>
       {tally.length > 0 && !passed && (
@@ -56,7 +57,7 @@ export function MarkdownTable({ children, node }: React.ComponentPropsWithoutRef
           data-stack={stack}
           data-columns={columns ? 'held' : undefined}
           className={cn(tableClass(variant), streamedHere && '[&_td]:align-top')}
-          style={columns?.style}
+          style={labelFit ? { ...columns?.style, ...labelFit } : columns?.style}
         >
           {columns && (
             <colgroup>
@@ -107,6 +108,34 @@ export function useIsCut(tableRef: RefObject<HTMLTableElement | null>): boolean 
     return () => observer.disconnect()
   }, [tableRef, measure])
   return needed > room
+}
+
+const LABEL_FIT = '--label-fit'
+/** Where a label may wrap without breaking a word: at a space, and after a hyphen, a dash or a slash. */
+const BETWEEN_WORDS = /\s+|(?<=[-\u2010-\u2014/])/
+
+export const unbrokenWordsOf = (labels: readonly string[]): string[] =>
+  [...new Set(labels.flatMap((label) => label.split(BETWEEN_WORDS)).filter(Boolean))]
+
+/** A stacked table's label column is as wide as its longest label word, so no label breaks between two letters. */
+export function useLabelFit(tableRef: RefObject<HTMLTableElement | null>, stack: TableStack | undefined): CSSProperties | null {
+  const [fit, setFit] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const table = tableRef.current
+    const cell = table?.querySelector('tbody td')
+    if (stack !== 'phone' || !table || !cell) return
+    const words = unbrokenWordsOf([...table.querySelectorAll('thead th')].map((head) => head.textContent ?? ''))
+    const probe = document.createElement('span')
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:0.75rem;line-height:1.25rem'
+    cell.append(probe)
+    const widest = words.reduce((most, word) => {
+      probe.textContent = word
+      return Math.max(most, probe.getBoundingClientRect().width)
+    }, 0)
+    probe.remove()
+    setFit(widest > 0 ? Math.ceil(widest) : null)
+  }, [tableRef, stack])
+  return stack === 'phone' && fit !== null ? ({ [LABEL_FIT]: `${fit}px` } as CSSProperties) : null
 }
 
 type HeldColumns = { widths: number[]; style: CSSProperties }

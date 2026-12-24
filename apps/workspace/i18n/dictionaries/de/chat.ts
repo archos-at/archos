@@ -1314,7 +1314,7 @@ export const chat: typeof en.chat = {
         looksUp: { doing: 'Sucht im Modell die Eigenschaft „{property}“', done: 'Eigenschaft „{property}“ im Modell gesucht', weighing: 'Wertet „{property}“ aus' },
         findsCommand: { doing: 'Sucht den Befehl in Archicad', done: 'Befehl in Archicad gesucht', weighing: 'Bereitet den nächsten Schritt in Archicad vor' },
         showedNothing: { doing: 'Nichts in Archicad hervorgehoben', done: 'Nichts in Archicad hervorgehoben' },
-        clears: { doing: 'Hebt die Hervorhebung in Archicad auf', done: 'Hervorhebung in Archicad aufgehoben' },
+        clears: { doing: 'Beendet die Hervorhebung in Archicad', done: 'Hervorhebung in Archicad beendet' },
         weighing: {
           openModelRead: 'Wertet das Modell aus',
           openModelPreview: 'Fasst die Vorschau zusammen',

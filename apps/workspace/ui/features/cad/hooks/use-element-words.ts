@@ -4,8 +4,9 @@ import { useCallback, useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { CLAUSE_JOIN, formatCount } from '@/lib/format'
+import type { CadMeasuredFrom } from '@/lib/cad/read-wire'
 import type { CadChangeRow } from '@/lib/cad/wire'
-import { commonPart, commonType, countByType } from '../lib/change-table'
+import { commonPart, commonReference, commonType, countByType } from '../lib/change-table'
 import type { StoryPlan } from '../lib/plan-shapes'
 import { fieldWordOf, isGuessed, isPlace, isSurface, measureOf, type Measure } from '../lib/field-names'
 import { formatPair, type ValueWords } from '../lib/values'
@@ -24,6 +25,7 @@ export interface ElementWords {
   counted: (rows: readonly CadChangeRow[], count: number) => string
   countedPart: (rows: readonly CadChangeRow[], part: number, count: number) => string
   field: (name: string) => string
+  heading: (name: string, rows: readonly CadChangeRow[]) => string
   /** Each field by name, with every group of equal values before and after. */
   computed: (rows: readonly CadChangeRow[]) => string
   adjusted: (rows: readonly CadChangeRow[]) => string
@@ -60,6 +62,15 @@ export function useElementWords(): ElementWords {
     },
     [t, told]
   )
+  const measured = useCallback(
+    (from: CadMeasuredFrom | undefined): string => {
+      if (!from) return ''
+      if (from.point !== 'story') return t(`measuredFrom.${from.point}`)
+      return from.storyName ? t('measuredFrom.story', { story: from.storyName }) : t('measuredFrom.storyNumber', { index: from.story ?? '' })
+    },
+    [t]
+  )
+  const named = (name: string | null, from: CadMeasuredFrom | undefined): string => [field(name ?? ''), measured(from)].filter(Boolean).join(' ')
   const measure = useCallback((name: string): Measure | null => told[name]?.measure ?? measureOf(fieldWordOf(name, KNOWN_FIELDS)), [told])
   const words = useMemo<ValueWords>(
     () => ({ yes: t('table.yes'), no: t('table.no'), empty: t('table.empty'), field, measure }),
@@ -79,8 +90,8 @@ export function useElementWords(): ElementWords {
   }
   const fieldsWithSteps = (rows: readonly CadChangeRow[]): string => {
     const pairs = new Map<string, Pair[]>()
-    for (const { field: name, before, after } of rows) {
-      const said = field(name ?? '')
+    for (const { field: name, before, after, measuredFrom } of rows) {
+      const said = named(name, measuredFrom)
       const told = before != null || after != null
       pairs.set(said, [...(pairs.get(said) ?? []), told ? pair(before, after, name) : { before: '', after: '' }])
     }
@@ -126,6 +137,7 @@ export function useElementWords(): ElementWords {
         : part(commonType(rows), some, many)
     },
     field,
+    heading: (name, rows) => named(name, commonReference(rows)),
     computed: fieldsWithSteps,
     plan: ({ story, storyName }) =>
       t('plan.label', {

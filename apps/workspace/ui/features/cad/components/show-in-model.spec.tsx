@@ -35,7 +35,7 @@ describe('the elements of a change shown in the program', () => {
     const { show } = drawn(['guid-1'])
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
-    expect(screen.queryByRole('button', { name: 'Farben entfernen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hervorhebung beenden' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
     await waitFor(() => expect(show.mock.calls[1]?.[1]).toMatchObject({ mode: 'highlight', zoom: true }))
   })

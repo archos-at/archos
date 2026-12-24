@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { cadCautionSchema, type CadCaution } from './caution-wire'
+import { cadMeasuredFromSchema } from './read-wire'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
 import { cadTrailSchema } from './take-back-wire'
@@ -299,6 +300,7 @@ export const cadChangeRowSchema = z.object({
   kept: z.literal(true).optional(),
   follows: z.literal(true).optional(),
   part: z.string().max(300).optional(),
+  measuredFrom: cadMeasuredFromSchema.optional(),
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
 
@@ -555,35 +557,6 @@ export type CadWorkDone =
   | { status: 'filed'; document: CadFiledView }
   | { status: 'failed'; reason: string; message: string }
 export type CadWorkView = CadPending | CadWorkDone
-
-export interface CadPropertyColumn {
-  key: string
-  type: string
-  unit: string | null
-  editable: boolean
-}
-
-export interface CadElementRow {
-  guid: string
-  type: string
-  elementId: string | null
-  story: number | null
-  values: Record<string, unknown>
-}
-
-export interface CadOverview {
-  projectName: string
-  stories: { index: number; name: string; elevation: number }[]
-  elementCounts: Record<string, number>
-  selection: { count: number; rows: CadElementRow[] }
-}
-
-export interface CadElements {
-  rows: CadElementRow[]
-  total: number
-  columns: CadPropertyColumn[]
-  unknownColumns: string[]
-}
 
 export const openModelNamed = { projectKey: projectKey.optional().describe('Which open model, when the project has several open.') }
 

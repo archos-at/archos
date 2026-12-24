@@ -323,9 +323,17 @@ export const cad: typeof en.cad = {
     no: 'nein',
     empty: 'leer',
   },
+  measuredFrom: {
+    projectZero: 'ab Projekt-Nullpunkt',
+    seaLevel: 'ab Meereshöhe',
+    story: 'ab Geschoss „{story}“',
+    storyNumber: 'ab Geschoss {index}',
+    wallBase: 'ab Wandunterkante',
+    wallTop: 'ab Wandoberkante',
+  },
   shown: {
     show: 'In Archicad zeigen',
-    end: 'Farben entfernen',
+    end: 'Hervorhebung beenden',
     showing: 'Wird in Archicad gezeigt',
     shown: 'In Archicad hervorgehoben',
     missing: 'Im geöffneten Modell nicht gefunden',

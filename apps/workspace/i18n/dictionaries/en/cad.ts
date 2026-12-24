@@ -309,9 +309,17 @@ export const cad = {
     no: 'no',
     empty: 'empty',
   },
+  measuredFrom: {
+    projectZero: 'from project zero',
+    seaLevel: 'from sea level',
+    story: 'from story “{story}”',
+    storyNumber: 'from story {index}',
+    wallBase: 'from the wall base',
+    wallTop: 'from the wall top',
+  },
   shown: {
     show: 'Show in Archicad',
-    end: 'Remove colours',
+    end: 'End highlight',
     showing: 'Showing in Archicad',
     shown: 'Highlighted in Archicad',
     missing: 'Not found in the open model',

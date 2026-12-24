@@ -1870,8 +1870,10 @@ body {
     pointer-events: none;
   }
 
+  /* The label column fits its longest label word (`useLabelFit`), up to
+     45% of the card, so a word breaks between letters only past that. */
   table[data-stack] {
-    --label: 6rem;
+    --label: min(max(6rem, var(--label-fit, 0px)), 45cqi);
     display: block;
   }
   table[data-stack] > thead {
@@ -1900,7 +1902,7 @@ body {
     min-width: 0;
     padding: 0.125rem 0 0.125rem calc(var(--label) + 0.5rem);
     text-align: left;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   table[data-stack] > tbody > tr > td::before {
     content: attr(data-label);
