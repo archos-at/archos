@@ -33,7 +33,7 @@ def _tool_tokens(name: str, description: str, schema: dict) -> int:
     return _tokens(json.dumps(payload, ensure_ascii=False))
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def chat_tools() -> dict[str, int]:
     built = built_tools()
     names: list[str] = []

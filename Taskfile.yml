@@ -13,7 +13,7 @@ vars:
   RUFF: '{{.VENV_BIN}}/ruff{{.EXE}}'
   LINT_IMPORTS: '{{.VENV_BIN}}/lint-imports{{.EXE}}'
   XDIST: -n logical
-  VERIFY_SKIP: ruff-check,ruff-format,english-names
+  VERIFY_SKIP: ruff-check,ruff-format,english-names,tool-declarations
   RELNOTES: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes/cli.py
 
 env:

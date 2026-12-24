@@ -1,3 +1,4 @@
+// @disk-inputs: shared/document-design/default/fonts/GeneralSans-Medium.ttf, shared/typefaces/EBGaramond-Regular.ttf
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { render, screen, waitFor, within } from '@testing-library/react'

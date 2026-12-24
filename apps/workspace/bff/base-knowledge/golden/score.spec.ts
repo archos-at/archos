@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json, ../../tests/fixtures/golden/scoring_parity.json
+// @disk-inputs: ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../tests/fixtures/golden/scoring_parity.json
 /**
  * @vitest-environment node
  *

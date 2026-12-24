@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/inbound-address.json, ../contracts/inbound-address.json, contracts/inbound-address.json
 /**
  * @vitest-environment node
  */

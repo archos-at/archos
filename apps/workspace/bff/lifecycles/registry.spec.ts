@@ -1,4 +1,4 @@
-// @disk-inputs: bff/**/*.ts, bff/**/*.tsx, bff/**/*.js, bff/**/*.mjs
+// @disk-inputs: bff/**, bff/**/*.js, bff/**/*.mjs, bff/**/*.ts, bff/**/*.tsx
 /**
  * @vitest-environment node
  */

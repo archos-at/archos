@@ -10,6 +10,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.parse
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -18,13 +19,14 @@ from typing import Any
 
 from passed_tiers import available
 from passed_tiers import jobs_of
+from shared_testmon import RECORDING
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = "apps/workspace/"
 
 Get = Callable[[str], Any]
 
-CACHE_PREFIX = "testmon-"
+CACHE_PREFIX = f"testmon-{RECORDING}-"
 
 PY_FULL = (
     "**/conftest.py",
@@ -199,6 +201,8 @@ def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
 
 
 SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
+MEASURED_CHILD = "packages/agent/tests/testing/agent_testing/measured_child.py"
+MEASURES_CHILDREN = re.compile(r"\bagent_testing\.measured_child\b")
 READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b|\brepo_files\b""")
 
 
@@ -208,19 +212,23 @@ def _tree_readers(test_files: dict[str, str]) -> set[str]:
     }
 
 
-def _spawners(test_files: dict[str, str]) -> tuple[set[str], str | None]:
+def _spawners(test_files: dict[str, str]) -> tuple[set[str], set[str], str | None]:
     spawners: set[str] = set()
+    measured: set[str] = set()
     for file, text in test_files.items():
-        if not SPAWNS_PYTHON.search(text):
+        if file == MEASURED_CHILD:
+            continue
+        found = spawners if SPAWNS_PYTHON.search(text) else measured if MEASURES_CHILDREN.search(text) else None
+        if found is None:
             continue
         if Path(file).name.startswith("test_"):
-            spawners.add(file)
+            found.add(file)
             continue
         importers = _importers(file, test_files)
         if importers is None:
-            return set(), file
-        spawners |= importers
-    return spawners, None
+            return set(), set(), file
+        found |= importers
+    return spawners, measured - spawners, None
 
 
 def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool) -> tuple[str, list[str], str]:
@@ -248,12 +256,17 @@ def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool
             return "full", [], f"{path} is package data no test names"
         extra |= named
     reason = f"{len(changed)} changed files; testmon selects, plus {len(extra)} test files naming a non-Python change"
-    if any(_matches(path, PY_PACKAGE_SRC) for path in changed):
-        spawners, unconnected = _spawners(test_files)
+    package = [path for path in changed if _matches(path, PY_PACKAGE_SRC)]
+    if package:
+        spawners, measured, unconnected = _spawners(test_files)
         if unconnected:
             return "full", [], f"{unconnected} runs Python in a subprocess, and no test file connects to it"
         extra |= spawners
         reason += f" and {len(spawners)} that run package code in a subprocess"
+        data = [path for path in package if not path.endswith(".py")]
+        if data:
+            extra |= measured
+            reason += f" and {len(measured)} whose measured subprocess may read {data[0]}"
     tree_readers = _tree_readers(test_files) - set(changed)
     if tree_readers:
         extra |= tree_readers
@@ -331,18 +344,24 @@ def _python_test_files() -> dict[str, str]:
     return files
 
 
+def _not_run_by_bun(ui: Path) -> tuple[str, ...]:
+    config = tomllib.loads((ui / "bunfig.toml").read_text(encoding="utf-8"))
+    return tuple(config.get("test", {}).get("pathIgnorePatterns", ()))
+
+
 def _disk_readers() -> DiskReaders:
     ui = ROOT / UI
+    ignored = _not_run_by_bun(ui)
     readers: DiskReaders = {}
     for directory, subdirs, names in os.walk(ui):
-        subdirs[:] = [name for name in subdirs if name not in ("node_modules", ".next", "coverage")]
+        subdirs[:] = [name for name in subdirs if name not in ("node_modules", ".next", "coverage", ".cache")]
         for name in names:
             path = Path(directory, name)
             relative = path.relative_to(ui).as_posix()
-            if not _matches(relative, UI_SPECS):
+            if not _matches(relative, UI_SPECS) or _matches(relative, ignored):
                 continue
             source = path.read_text(encoding="utf-8", errors="ignore")
-            if READS_DISK.search(source):
+            if READS_DISK.search(source) or DISK_INPUTS.search(source):
                 readers[relative] = declared_inputs(source)
     return dict(sorted(readers.items()))
 

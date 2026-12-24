@@ -1,3 +1,4 @@
+// @disk-inputs: app/**, bff/**, shared/**, tests/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */

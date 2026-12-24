@@ -52,7 +52,7 @@ LINT_ALL = "lint:repo"
 LINT_CHANGED = "lint:changed"
 SELECTED = "be:verify:affected"
 BACKEND_RUNNERS = frozenset({"be:verify:fast", SELECTED})
-BACKEND_COVERS = ("ruff-check", "ruff-format", "english-names")
+BACKEND_COVERS = ("ruff-check", "ruff-format", "english-names", "tool-declarations")
 
 
 UI_CHANGED = "workspace:test:changed"
