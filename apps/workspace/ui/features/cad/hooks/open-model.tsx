@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
 import type { CadModelView } from '@/lib/cad/wire'
 import { rememberAskingComputer } from '@/shared/asked-on-computer'
+import { useSignInWait } from '@/shared/hooks/use-sign-in-wait'
 import { NO_OFFICE, type CadOffice } from '../lib/office'
 import { noticeOf, troubleOf, type Notice } from '../lib/station'
 import { rememberToldOfCopying, toldOfCopying } from '../lib/told-of-copying'
@@ -38,6 +39,7 @@ export function OpenModelProvider({
 }): JSX.Element {
   const { station, connection, host } = useCadStation(office.name)
   const { data, reload } = connection
+  const signInAskedByThePage = useSignInWait() !== 'none'
   const here =
     station.kind === 'linked' && station.projectId === projectId
       ? station.model
@@ -69,11 +71,12 @@ export function OpenModelProvider({
         inside: host.inside,
         wasOpen: seen !== null && seen === projectId,
         toldOfCopying: told,
+        signInAskedByThePage,
       }),
       reload,
       toldOfCopying: (modelId) => setTold(rememberToldOfCopying(modelId)),
     }),
-    [projectId, office, host.inside, here, painted, data, station, seen, told, reload]
+    [projectId, office, host.inside, here, painted, data, station, seen, told, signInAskedByThePage, reload]
   )
   return <OpenModelContext.Provider value={value}>{children}</OpenModelContext.Provider>
 }

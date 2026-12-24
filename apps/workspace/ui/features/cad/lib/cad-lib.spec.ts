@@ -237,7 +237,7 @@ describe('where the person stands', () => {
       { status, ...where }: { status?: HostStatus; inside?: boolean; wasOpen?: boolean; projectId?: string | null; toldOfCopying?: ReadonlySet<string> | null }
     ) => {
       const now = connection(over)
-      const place = { projectId: 'p', inside: status !== undefined, wasOpen: false, toldOfCopying: new Set<string>(), ...where }
+      const place = { projectId: 'p', inside: status !== undefined, wasOpen: false, toldOfCopying: new Set<string>(), signInAskedByThePage: false, ...where }
       return noticeOf(stationOf(now, around({ host: status ?? null })), now, place)
     }
     const blocked = { ...device, problems: [{ reason: 'not_answering', message: '', instanceId: 'i' }] }
@@ -254,11 +254,12 @@ describe('where the person stands', () => {
       const about = { ...blocked, problems: [{ ...blocked.problems[0], instanceId: 'x' }] }
       expect(notice({ models: [two[0]], devices: [about] }, { status: host('connected') })).toBeNull()
     })
-    it('asks to sign in again inside the program, where a chat would otherwise wait in silence, and leaves a browser to its own sign-in', () => {
-      const place = { projectId: 'p', wasOpen: true, toldOfCopying: new Set<string>() }
+    it('asks to sign in again inside the program, where a chat would otherwise wait in silence, and leaves it to the page once the page asks', () => {
+      const place = { projectId: 'p', wasOpen: true, toldOfCopying: new Set<string>(), signInAskedByThePage: false }
       const now = connection({ models: [two[0]] })
       const signedOut = stationOf(now, around({ host: host('connected'), signedOut: true }))
       expect(noticeOf(signedOut, now, { ...place, inside: true })).toMatchObject({ kind: 'signed-out' })
+      expect(noticeOf(signedOut, now, { ...place, inside: true, signInAskedByThePage: true })).toBeNull()
       expect(noticeOf(stationOf(now, around({ signedOut: true })), now, { ...place, inside: false })).toBeNull()
     })
     it('says that the program waits for an answer, beside any chat', () => {

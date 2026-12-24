@@ -173,11 +173,17 @@ export type Notice =
 
 const SAID_BY_THE_PAGE: readonly string[] = ['offline', 'loading', 'connecting']
 
-/** What a person chatting about `projectId` has to know about the model; `wasOpen` when this page has seen it, `toldOfCopying` null until this computer's memory is read. */
+/** What a person chatting about `projectId` has to know about the model; `wasOpen` when this page has seen it, `toldOfCopying` null until this computer's memory is read, `signInAskedByThePage` while the page's own dialog or band asks to sign in. */
 export function noticeOf(
   station: Station,
   connection: CadConnectionView | null,
-  { projectId, inside, wasOpen, toldOfCopying }: { projectId: string | null; inside: boolean; wasOpen: boolean; toldOfCopying: ReadonlySet<string> | null }
+  {
+    projectId,
+    inside,
+    wasOpen,
+    toldOfCopying,
+    signInAskedByThePage,
+  }: { projectId: string | null; inside: boolean; wasOpen: boolean; toldOfCopying: ReadonlySet<string> | null; signInAskedByThePage: boolean }
 ): Notice | null {
   const ours = connection?.models.filter((model) => projectId !== null && model.linkedProjectId === projectId) ?? []
   const unasked = connection?.sharesModels ? ours.find((model) => model.shares === null) : undefined
@@ -204,6 +210,8 @@ export function noticeOf(
       return ours.length > 0 ? null : { kind: 'several' }
     case 'not-connected':
       return { kind: 'not-connected' }
+    case 'signed-out':
+      return signInAskedByThePage ? null : station
     default:
       return SAID_BY_THE_PAGE.includes(station.kind) ? null : station
   }
