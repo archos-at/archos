@@ -32,7 +32,7 @@ export function SearchFacetRail({ state, facets, withoutDetails = null, onToggle
   const t = useTranslations(searchCopy, 'facets')
   if (!facets) return null
   const dimensions = SEARCH_FACET_DIMENSIONS.filter(
-    (dimension) => (dimension !== 'project' || showProjects) && (facets[dimension]?.length || extras?.[dimension])
+    (dimension) => (dimension !== 'project' || showProjects) && (Boolean(facets[dimension]?.length) || Boolean(extras?.[dimension]))
   )
   return (
     <>
