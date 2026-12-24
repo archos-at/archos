@@ -41,6 +41,7 @@ class TurnFacts:
     research_truncated: bool = False
     run_id: str | None = None
     emitted_card_types: frozenset[str] = frozenset()
+    refused_calls: tuple[str, ...] = ()
     confidence: Any = field(default=None, repr=False)
 
     enabled_stages: frozenset[str] | None = None

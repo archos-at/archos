@@ -735,7 +735,9 @@ describe('a project without a site', () => {
 
     releasedJurisdictions.mockResolvedValueOnce([])
     const none = refusalOf(await callBackendOperation('law-lookup', { instrument: 'Bauordnung' }, session, { projectId: PROJECT, kind: 'external' }))
-    expect(none.error).toContain('The office has no building law released to read.')
+    expect(none.error).toContain('No country’s building law is released for this office')
+    expect(none.error).toContain('The platform operator releases')
+    expect(none.error).not.toContain('Pass `jurisdiction`')
   })
 
   it('says a conversation in no project has no project site', async () => {

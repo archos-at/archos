@@ -994,5 +994,12 @@
         "uses"
       ]
     }
-  ]
+  ],
+  "site": {
+    "setBy": "project-update `set: site`",
+    "register": [
+      "municipality",
+      "site_territory"
+    ]
+  }
 }

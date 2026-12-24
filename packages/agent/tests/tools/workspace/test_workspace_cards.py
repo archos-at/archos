@@ -92,7 +92,8 @@ async def test_a_proposed_write_puts_the_card_in_the_chat_with_the_servers_propo
     text = await workspace.run_call("folder-rename", CALL_INPUT)
 
     assert text.startswith(f"{PROPOSED_TEXT} Proposal {PROPOSAL_ID}: Rename (folder-rename).")
-    assert "already sees this proposal as a card" in text and "finish now with one sentence" in text
+    assert "already sees this proposal under your answer" in text and "finish now with one sentence" in text
+    assert "card" not in text.lower()
     (card,) = registry.snapshot()
     assert card == {
         "type": "operation_proposal",

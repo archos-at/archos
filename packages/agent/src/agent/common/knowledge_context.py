@@ -455,7 +455,7 @@ _GATE_NOTES: dict[str, str] = {
         "## Building law: the office's country is not set\n\n"
         "No country's building law is read for this turn: the legal corpus and the legal-database tools are "
         "withheld. Answer from the project's documents and general planning knowledge, present no rule as "
-        "binding, and say once that an administrator sets the office's country in the settings."
+        "binding, and say once that the office's country is not set. {set_by}"
     ),
     "site_unknown": (
         "## Building law: site not stated\n\n"
@@ -471,7 +471,7 @@ _GATE_NOTES: dict[str, str] = {
         "## Building law: {country}, not included\n\n"
         "The site is in {country}, whose building law this office's workspace does not include. Present no rule "
         "as binding for it, derive no building class, and do not cite another country's law as a requirement "
-        "here. Say so once; the project's documents and general planning knowledge still answer."
+        "here. Say so once; the project's documents and general planning knowledge still answer. {released_by}"
     ),
     "knowledge_unavailable": (
         "## Building law: not available this turn\n\n"
@@ -505,11 +505,22 @@ WEB_IS_INFORMATION = (
 )
 
 
+RELEASED_BY = (
+    "The platform operator releases a country's building law to an office; nobody in the office can, its "
+    "administrators neither."
+)
+
+HOME_COUNTRY_SET_BY = (
+    "A person who manages the office's settings states it once: organization-change `act: settings` with `homeCountry`."
+)
+
+
 def covered_sentences(countries: frozenset[str]) -> str:
     if not countries:
         return (
-            "This office's base covers no country, so no country's primary law is read here: a place the "
-            "question names is not covered, so say so plainly."
+            "No country's building law is released for this office: no law, ordinance or technical guideline "
+            "is read or checked against here, for whatever place, and no requirement is cited from one. Say so "
+            f"plainly where it matters. {RELEASED_BY}"
         )
     covered = ", ".join(sorted(countries))
     return (
@@ -536,7 +547,8 @@ def gate_note(context: KnowledgeContext, law_source_countries: frozenset[str] = 
     if context.gate == "none" and (context.site_country or "").upper() not in law_source_countries:
         note = NO_LAW_SOURCE_NOTE
     covered = covered_sentences(context.retrieval_countries)
-    lines = [note.format(country=context.site_country or "the site's country", covered=covered)] if note else []
+    facts = {"covered": covered, "released_by": RELEASED_BY, "set_by": HOME_COUNTRY_SET_BY}
+    lines = [note.format(country=context.site_country or "the site's country", **facts)] if note else []
     if note:
         lines.append(WEB_IS_INFORMATION)
     if site := _site_note(context):

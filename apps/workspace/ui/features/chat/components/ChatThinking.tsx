@@ -335,7 +335,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     if (besidePrompt && status === 'done') return null
     return (
       <SettleFrame variant="no-research">
-        <NoResearchLine status={status} warning={warning?.text} />
+        <NoResearchLine status={status} warning={warning?.text} readOpenWork={overview.readOpenWork} />
       </SettleFrame>
     )
   }

@@ -10,10 +10,13 @@ from typing import Any
 from typing import Literal
 
 from agent.profile_names import normalize_profile_key
+from agent.profile_names import normalize_profile_value
 
 PROFILE_FACT_NAMES_PATH = Path(__file__).with_name("profile_fact_names.json")
 
 Scope = Literal["project", "procedure", "building", "zone"]
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,25 @@ class FactValue:
             return "[" + "|".join(self.options) + "]"
         return self.type
 
+    def holds(self, value: object) -> bool:
+        if self.type == "one_of":
+            return isinstance(value, str) and value in self.options
+        if self.type == "list_of":
+            return isinstance(value, list) and all(isinstance(item, str) and item in self.options for item in value)
+        if self.type == "boolean":
+            return isinstance(value, bool)
+        if self.type == "number":
+            return isinstance(value, int | float) and not isinstance(value, bool)
+        if self.type == "day":
+            return isinstance(value, str) and (value == self.word or _DAY.fullmatch(value) is not None)
+        return isinstance(value, str)
+
+
+@dataclass(frozen=True)
+class SiteFacts:
+    set_by: str
+    register: tuple[str, ...]
+
 
 @dataclass(frozen=True)
 class ProfileFact:
@@ -49,6 +71,7 @@ class ProfileFactNames:
     building_prefix: str
     procedures: tuple[str, ...]
     facts: tuple[ProfileFact, ...]
+    site: SiteFacts
 
     def named(self, name: str) -> ProfileFact | None:
         return next((fact for fact in self.facts if fact.name == name), None)
@@ -92,6 +115,7 @@ def profile_fact_names() -> ProfileFactNames:
         building_prefix=raw["buildingPrefix"],
         procedures=tuple(raw["procedures"]),
         facts=tuple(_fact(fact) for fact in raw["facts"]),
+        site=SiteFacts(set_by=raw["site"]["setBy"], register=tuple(raw["site"]["register"])),
     )
 
 
@@ -110,12 +134,31 @@ def fact_key_refusal(key: str) -> str | None:
     names = profile_fact_names()
     name, *scopes = normalize_profile_key(key).split("@")
     fact = names.named(name)
+    if name in names.site.register:
+        return (
+            f"the address register writes {name} when {names.site.set_by} sets the site: propose that call, not a card"
+        )
     if fact is None:
         return f"'{name}' is no fact the workspace reads: use a key from the list the path names"
     if names.reads(fact, scopes):
         return None
     uses = f" for a use of {'|'.join(fact.uses)}" if fact.scope == "zone" else ""
     return f"the workspace reads {fact.name} as {names.form(fact)}{uses}, e.g. {fact.key}; '{key}' is not that"
+
+
+def _normalized(name: str, value: object) -> object:
+    if isinstance(value, list):
+        return [normalize_profile_value(name, item) if isinstance(item, str) else item for item in value]
+    return normalize_profile_value(name, value) if isinstance(value, str) else value
+
+
+def fact_value_refusal(key: str, value: object) -> str | None:
+    name = normalize_profile_key(key).split("@")[0]
+    fact = profile_fact_names().named(name)
+    given = _normalized(name, value)
+    if fact is None or fact.value.holds(given):
+        return None
+    return f"{fact.name} takes {fact.value.shown()}, not {json.dumps(value, ensure_ascii=False)}"
 
 
 def _listed(facts: Iterable[ProfileFact]) -> str:

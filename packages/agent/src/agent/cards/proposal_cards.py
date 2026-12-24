@@ -8,6 +8,7 @@ from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
 from agent.profile_fact_names import fact_key_refusal
+from agent.profile_fact_names import fact_value_refusal
 from agent.profile_fact_names import render_profile_fact_names
 
 PROPOSAL_ID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -65,7 +66,8 @@ class ProjectProfilePatchOperation(CardModel):
         key = rest.split("/")[0].replace("~1", "/").replace("~0", "~")
         if self.op == "remove" or section not in ("facts", "assumptions") or key in ("", "-"):
             return self
-        refusal = fact_key_refusal(key)
+        plain = "/" not in rest or rest.endswith("/value")
+        refusal = fact_key_refusal(key) or (fact_value_refusal(key, self.value) if plain else None)
         if refusal:
             raise ValueError(refusal)
         return self

@@ -129,3 +129,27 @@ def test_the_names_the_agent_is_told_in_prose_are_the_workspace_names():
     for name in named | {name.split("@")[0] for name in held}:
         assert profile_fact(name), name
     assert "construction_status@bldgN" in measure and "major_renovation@bldgN" in measure
+
+
+def test_a_fact_only_the_address_register_writes_is_sent_to_the_call_that_sets_the_site():
+    assert {"municipality", "site_territory"} <= set(NAMES.site.register)
+    for name in NAMES.site.register:
+        refusal = fact_key_refusal(name) or ""
+        assert "address register" in refusal and NAMES.site.set_by in refusal
+
+
+def test_the_card_refuses_a_value_the_workspace_refuses_and_names_the_values_it_takes():
+    card, refusal = validate_model_card(_card({"op": "add", "path": "/facts/federal_state", "value": "Wien"}))
+    assert card is None and refusal is not None
+    assert "vienna" in refusal.detail and '"Wien"' in refusal.detail
+
+    card, refusal = validate_model_card(_card({"op": "add", "path": "/facts/escape_level_m@bldg1", "value": "25 m"}))
+    assert card is None and refusal is not None and "escape_level_m takes number" in refusal.detail
+
+    card, refusal = validate_model_card(
+        _card(
+            {"op": "add", "path": "/facts/country", "value": "at"},
+            {"op": "add", "path": "/facts/federal_state", "value": "vienna"},
+        )
+    )
+    assert refusal is None and card is not None

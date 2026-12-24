@@ -2065,6 +2065,7 @@ export const chat: typeof en.chat = {
         '{count, plural, one {#\u00A0Aussage widerspricht ihrer Quelle} other {#\u00A0Aussagen widersprechen ihrer Quelle}}',
     },
     noResearch: 'Nichts nachgeschlagen',
+    openWorkRead: 'Offene Arbeit im Projekt angesehen',
     noResearchNote: 'Keine Quelle zitiert',
     askedBack: 'R\u00FCckfrage',
     flagged: 'Mit Hinweis',
