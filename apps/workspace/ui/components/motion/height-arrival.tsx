@@ -6,8 +6,11 @@ import { cn } from '@/lib/utils'
 import { motionDeliberateEntrance, motionInstant, motionQuickExit, useMotionToken } from './index'
 import { usePresenceAnimation, type PresenceFrames } from './presence-animation'
 
-const inFlow = (element: Element | null, step: 'previousElementSibling' | 'nextElementSibling'): Element | null => {
-  for (let at = element; at; at = at[step]) {
+const previous = (element: Element): Element | null => element.previousElementSibling
+const next = (element: Element): Element | null => element.nextElementSibling
+
+const nearestInFlow = (element: Element, step: (from: Element) => Element | null): Element | null => {
+  for (let at = step(element); at; at = step(at)) {
     const { position, display } = getComputedStyle(at)
     if (display !== 'none' && position !== 'absolute' && position !== 'fixed') return at
   }
@@ -19,10 +22,10 @@ export function marginWithoutRoom(frame: HTMLElement): number {
   const box = frame.getBoundingClientRect()
   const own = getComputedStyle(frame)
   const marginBottom = Number.parseFloat(own.marginBottom) || 0
-  const before = inFlow(frame.previousElementSibling, 'previousElementSibling')
+  const before = nearestInFlow(frame, previous)
   if (before) return marginBottom - Math.max(0, box.top - before.getBoundingClientRect().bottom)
   const marginTop = Number.parseFloat(own.marginTop) || 0
-  const after = inFlow(frame.nextElementSibling, 'nextElementSibling')
+  const after = nearestInFlow(frame, next)
   const gap = after ? Math.max(0, after.getBoundingClientRect().top - box.bottom) : marginBottom
   return marginBottom - gap - marginTop
 }
