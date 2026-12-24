@@ -124,7 +124,7 @@ describe('the fact names the agent proposes under', () => {
 
   it('are the names the profile-patch operation shows its callers', () => {
     const operation = projectsOperations.find((entry) => entry.name === 'project-profile-patch')!
-    const paths = operation.examples!.flatMap((example) => (example.body as { patch: ProjectProfilePatchOperation[] }).patch.map((entry) => entry.path))
+    const paths = operation.examples!.flatMap((example) => (example.body as { patch: readonly { path: string }[] }).patch.map((entry) => entry.path))
     const keys = new Set(NAMES.facts.map((fact) => fact.key))
     for (const path of paths.filter((entry) => entry.startsWith('/facts/'))) expect(keys, path).toContain(path.split('/')[2])
   })
