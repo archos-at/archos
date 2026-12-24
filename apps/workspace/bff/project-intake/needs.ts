@@ -5,13 +5,14 @@ import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
 import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectIntakeDefinition, ProjectIntakeOption, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
+import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
   ProjectFact,
   ProjectPrimitiveValue,
   ProjectProfile,
 } from '@/lib/project-profile/types'
 import { deriveBuildingClass } from './derivations'
+import { factWriters, undecidedValueOf, zoneUses, type FactScope } from './fact-names'
 import { buildingClassificationOf, classificationInputs, setupScopeOf, type BuildingClassification } from './setup-scope'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
@@ -132,10 +133,6 @@ function candidatesFor(
   return [...staged, ...procedureCandidates(definition.procedureDates ?? PROCEDURE_DATE_QUESTIONS)]
 }
 
-function undecidedValueOf(options: readonly ProjectIntakeOption[]): string {
-  return options.some((option) => option.value === 'undecided') ? 'undecided' : 'open'
-}
-
 export function needOptionsFor(
   question: ProjectIntakeQuestion,
   key: string,
@@ -149,13 +146,6 @@ export function needOptionsFor(
   return question.options
     .filter((option) => option.value !== undecided && !refused.has(option.value))
     .map((option) => ({ token: option.value, label: option.label }))
-}
-
-function zoneUses(definition: ProjectIntakeDefinition): Array<{ value: string; label: string }> {
-  return (
-    definition.stages.flatMap((stage) => stage.questions).find((question) => question.id === 'D0')
-      ?.options ?? []
-  )
 }
 
 function labelFor(candidate: Candidate, definition: ProjectIntakeDefinition): string {
@@ -317,10 +307,8 @@ export interface KeyQuestion {
   zone: string | null
 }
 
-type WriterScope = 'project' | 'procedure' | 'building' | 'zone'
-
 function scopedParts(
-  scope: WriterScope,
+  scope: FactScope,
   parts: string[]
 ): { buildingId: string | null; zone: string | null } | null {
   const [, buildingId, zone] = parts
@@ -332,33 +320,13 @@ function scopedParts(
   return parts.length === 3 && zone ? { buildingId, zone } : null
 }
 
-function writers(definition: ProjectIntakeDefinition): Array<{
-  question: ProjectIntakeQuestion
-  scope: WriterScope
-  uses: readonly string[] | null
-}> {
-  const allUses = zoneUses(definition).map((option) => option.value)
-  const procedure = PROCEDURE_DATE_QUESTIONS.map((question) => ({ question, scope: 'procedure' as const, uses: null }))
-  return [...procedure, ...definition.stages.flatMap((stage) => [
-    ...stage.questions.map((question) => ({
-      question,
-      scope: stage.scope === 'building' ? ('building' as const) : ('project' as const),
-      uses: null,
-    })),
-    ...(stage.zoneCommon ?? []).map((question) => ({ question, scope: 'zone' as const, uses: allUses })),
-    ...Object.entries(stage.zoneDefinitions ?? {}).flatMap(([use, zone]) =>
-      zone.questions.map((question) => ({ question, scope: 'zone' as const, uses: [use] }))
-    ),
-  ])]
-}
-
 export function questionForKey(
   definition: ProjectIntakeDefinition,
   key: string
 ): KeyQuestion | null {
   const parts = key.split('@')
   const baseKey = parts[0]
-  for (const writer of writers(definition)) {
+  for (const writer of factWriters(definition)) {
     if (baseKeyOf(writer.question) !== baseKey) continue
     const scoped = scopedParts(writer.scope, parts)
     if (!scoped || !isNeedType(writer.question.type)) return null
