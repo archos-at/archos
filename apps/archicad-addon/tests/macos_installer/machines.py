@@ -48,6 +48,7 @@ class ScriptedMachine:
                     archive.writestr(name, contents)
         for processor in ("arm64", "x86_64"):
             write_all(scratch / "connector" / processor, {"cad-connector/cad-connector": processor.encode()})
+            (scratch / "connector" / processor / "cad-connector" / "cad-connector").chmod(0o755)
         build = [sys.executable, FOLDER / "tools" / "build_macos_installer.py", "--stage-only"]
         inputs = ["--panels", scratch / "panels", "--tapir", self.tapir, "--connector", scratch / "connector"]
         subprocess.run([*build, "--out", self.built, *inputs], check=True)

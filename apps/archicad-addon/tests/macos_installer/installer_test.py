@@ -1,6 +1,8 @@
 import argparse
 import json
+import plistlib
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,7 @@ from machines import SUPPORT
 from machines import RealMachine
 from machines import ScriptedMachine
 from machines import bundle_files
+from updater_steps import UpdaterSteps
 
 TRANSLATED = "Расширения ArchiCAD"
 DECOMPOSED = unicodedata.normalize("NFD", "애드온")
@@ -95,6 +98,20 @@ class Scenario:
                 self.is_released_tapir(add_ons, version), f"Tapir for {version} is byte-identical to the release"
             )
         self.check(self.stored_address() == "https://office.example.com", "the workspace address is stored")
+        self.updater_installed()
+
+    def daemon(self) -> Path:
+        return self.machine.root / "Library" / "LaunchDaemons" / f"{self.setting('package_id')}.updater.plist"
+
+    def updater_installed(self) -> None:
+        self.installed_daemon = self.daemon()
+        said = plistlib.loads(self.installed_daemon.read_bytes())
+        program = [str(self.support / "cad-connector" / "cad-connector"), "machine-update"]
+        self.check(said["ProgramArguments"] == program, "a LaunchDaemon runs the connector as the computer's updater")
+        self.check(said["WatchPaths"] == [str(self.support / "offers")], "whenever someone leaves it an offer")
+        self.check((said["RunAtLoad"], said["StartInterval"]) == (True, 3600), "at start-up and every hour")
+        modes = {name: stat.S_IMODE((self.support / name).stat().st_mode) for name in ("offers", "updater")}
+        self.check(modes == {"offers": 0o1733, "updater": 0o755}, "anyone may leave an offer, nobody may read another")
 
     def stored_address(self) -> str:
         return json.loads((self.panel / "installation.json").read_text())["workspaceUrl"]
@@ -122,6 +139,7 @@ class Scenario:
         self.check(self.tapir(self.second, 29).exists(), "a Tapir changed since then stays")
         self.check(not (self.second / "WorkspacePanel").exists(), "and the add-on beside it is gone")
         self.check(not self.support.exists(), "the shared folder is gone")
+        self.check(not self.installed_daemon.exists(), "and so is the computer's updater")
 
     def foreign_tapir(self) -> None:
         old = bundle_files("TapirAddOn_AC27_Mac", "27.0.0.3001")
@@ -221,11 +239,14 @@ class ScriptedScenario(Scenario):
 
 class RealScenario(Scenario):
     config = Path.home() / "Documents" / "Tapir" / "config.json"
+    release_keys: Path | None = None
 
     def installation(self) -> None:
         older, newer = version_in_name(self.machine.older), version_in_name(self.machine.package)
         self.check(self.machine.install(self.machine.older) == 0, f"an older build of this release, {older}, installs")
         self.check(self.receipt() == self.setting("package_version") == older, "and the Mac's receipt names it")
+        if self.release_keys is not None:
+            UpdaterSteps(self, self.release_keys, self.machine.scratch).run(older, newer)
         super().installation()
         self.check(self.receipt() == self.setting("package_version") == newer, f"the newer build {newer} replaces it")
 
@@ -284,11 +305,14 @@ def main() -> None:
     parser.add_argument("--older-package", type=Path, help="an older build of the same release, installed first")
     parser.add_argument("--tapir", type=Path)
     parser.add_argument("--with-connector", action="store_true")
+    parser.add_argument("--release-keys", type=Path, help="the key the older package also trusts, for its updater")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         if args.package:
             machine = RealMachine(Path(folder), args.package, args.older_package, args.tapir)
-            RealScenario(machine).run(args.with_connector)
+            scenario = RealScenario(machine)
+            scenario.release_keys = args.release_keys
+            scenario.run(args.with_connector)
         else:
             ScriptedScenario(ScriptedMachine(Path(folder))).run()
     print("installer: passed")

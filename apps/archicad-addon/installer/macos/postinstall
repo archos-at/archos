@@ -102,6 +102,41 @@ $existing"
     remember_tapir "$own"
 }
 
+# The computer's updater: a LaunchDaemon that runs the connector as root on what people's connectors offer it.
+install_updater() {
+    local program="$state/cad-connector/cad-connector" daemon="$root/Library/LaunchDaemons/$updater_label.plist"
+    if [ ! -x "$program" ]; then
+        return
+    fi
+    mkdir -p "$state/offers" "$state/updater/downloads" "$(dirname "$daemon")"
+    chmod 1733 "$state/offers"
+    chmod 755 "$state/updater"
+    chmod 700 "$state/updater/downloads"
+    cat > "$daemon" << PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$updater_label</string>
+    <key>ProgramArguments</key><array><string>$program</string><string>machine-update</string></array>
+    <key>RunAtLoad</key><true/>
+    <key>StartInterval</key><integer>3600</integer>
+    <key>WatchPaths</key><array><string>$state/offers</string></array>
+    <key>ThrottleInterval</key><integer>60</integer>
+    <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
+PLIST
+    chmod 644 "$daemon"
+    if [ "$(id -u)" = 0 ]; then
+        chown root:wheel "$state/offers" "$state/updater" "$state/updater/downloads" "$daemon"
+    fi
+    # A running update is this very installation: the loaded daemon stays, or its job would end the installer too.
+    if [ -z "$root" ] && ! launchctl print "system/$updater_label" > /dev/null 2>&1; then
+        launchctl bootstrap system "$daemon" || echo "The updater starts with the next start of this Mac"
+    fi
+}
+
 stop_online_checks() {
     local person
     if [ ! -s "$tapir_record" ] || ! person="$(person_at_the_screen)"; then
@@ -119,6 +154,7 @@ for ((index = 0; index < ${#folders[@]}; index++)); do
     install_panel "${versions[$index]}" "${add_ons[$index]}"
     install_tapir "${versions[$index]}" "${add_ons[$index]}"
 done
+install_updater
 stop_online_checks
 if [ -n "$unsuitable" ]; then
     tell_person "The Tapir add-on already installed here is not version $tapir_major, so $product_name cannot connect to this Archicad yet. Update Tapir from its menu in Archicad:$unsuitable" \

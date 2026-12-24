@@ -10,6 +10,14 @@ namespace PanelSetup
     {
         private static readonly DottedVersion Installed = DottedVersion.Parse("0.1.0.147")!;
 
+        /// <summary>An offer the release helper of the tests made with openssl, for a build that pins its key.</summary>
+        public static void RegisterMade(string file) =>
+            Checks.Add("an offer signed with openssl, as the release workflow signs, holds", () =>
+            {
+                OfferData offer = Json.Read<OfferData>(File.ReadAllBytes(file))!;
+                Checks.That(Offers.Best(new[] { offer }, Releases.Pinned, DottedVersion.Parse("0.0.0.1")!, "windows") != null, "the offer is taken");
+            });
+
         public static void Register()
         {
             Checks.Add("the latest release later than the installed one is taken", () =>

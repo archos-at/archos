@@ -1,5 +1,7 @@
 import argparse
+import base64
 import json
+import re
 import shlex
 import shutil
 import subprocess
@@ -8,12 +10,16 @@ from xml.sax.saxutils import escape
 
 from build_version import add_build_argument
 from build_version import version_of_build
+from machine_contract import release_key_argument
+from policy_templates import configuration_profile
 
 FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 SOURCES = FOLDER / "installer" / "macos"
 PROCESSORS = ("arm64", "x86_64")
 PREVIEW_ONLY = 'class="preview"'
+UPDATES_ONLY = 'class="updates"'
+TEAM = re.compile(r"^Developer ID Installer: .+ \(([A-Z0-9]{10})\)$")
 INSTALLED_AT = "/Library/Application Support/WorkspacePanel"
 DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
@@ -35,6 +41,26 @@ DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 def run(*command: str | Path) -> None:
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args  # noqa: E501
     subprocess.run(command, check=True)
+
+
+def team_of(identity: str | None) -> str:
+    """The team the package is signed for, which the computer's updater holds later packages to; none when unsigned."""
+    if identity is None:
+        return ""
+    if not (found := TEAM.match(identity)):
+        raise SystemExit(
+            f"Name the signing identity in full, as 'Developer ID Installer: Name (TEAM)', not {identity!r}."
+        )
+    return found.group(1)
+
+
+def stage_for_it(payload: Path, settings: dict[str, str], release_keys: list[tuple[str, bytes]]) -> None:
+    """What IT deploys the office's settings with, and for a build that tests take, the release keys it also trusts."""
+    (payload / "policy").mkdir()
+    (payload / "policy" / f"{settings['package_id']}.mobileconfig").write_bytes(configuration_profile())
+    if release_keys:
+        keys = {key_id: base64.b64encode(key).decode() for key_id, key in release_keys}
+        (payload / "release-keys.json").write_text(json.dumps(keys), encoding="utf-8")
 
 
 def stage(target: Path, settings: dict[str, str], panels: Path, tapir: Path, connector: Path | None) -> None:
@@ -60,13 +86,14 @@ def stage(target: Path, settings: dict[str, str], panels: Path, tapir: Path, con
         shutil.copytree(connector / processor / "cad-connector", scripts / "connector" / processor, symlinks=True)
 
 
-def write_pages(target: Path, name: str, title: str, registered: bool) -> None:
+def write_pages(target: Path, name: str, title: str, registered: bool, updates: bool) -> None:
+    dropped = ([PREVIEW_ONLY] if registered else []) + ([] if updates else [UPDATES_ONLY])
     for folder in sorted((SOURCES / "pages").iterdir()):
         localized = target / f"{folder.name}.lproj"
         localized.mkdir(parents=True)
         for page in folder.iterdir():
             lines = page.read_text(encoding="utf-8").splitlines(keepends=True)
-            text = "".join(line for line in lines if not (registered and PREVIEW_ONLY in line))
+            text = "".join(line for line in lines if not any(mark in line for mark in dropped))
             (localized / page.name).write_text(
                 text.replace("{productName}", name).replace("{title}", title), encoding="utf-8"
             )
@@ -101,6 +128,14 @@ def main() -> None:
     parser.add_argument("--registered", action="store_true", help="the add-on carries an id registered with Graphisoft")
     parser.add_argument("--signing-identity", help="a Developer ID Installer certificate in the keychain")
     parser.add_argument("--stage-only", action="store_true")
+    parser.add_argument(
+        "--release-key",
+        type=release_key_argument,
+        action="append",
+        default=[],
+        metavar="KEYID=PEM",
+        help="for a build that tests take: its updater also trusts releases signed with this key",
+    )
     add_build_argument(parser)
     args = parser.parse_args()
 
@@ -118,13 +153,15 @@ def main() -> None:
         "tapir_major": pins["tapir"]["version"].split(".")[0],
         "first_archicad": archicads[0],
         "last_archicad": archicads[-1],
+        "package_team": team_of(args.signing_identity),
     }
     folder = args.out / "stage"
     stage(folder, settings, args.panels, args.tapir, args.connector)
+    stage_for_it(folder / "payload", settings, args.release_key)
     if args.stage_only:
         return
     title = f"{identity['name']} in Archicad"
-    write_pages(folder / "resources", identity["name"], title, args.registered)
+    write_pages(folder / "resources", identity["name"], title, args.registered, args.connector is not None)
     target = args.out / "-".join(marks) / f"{identity['name']}-in-Archicad-{version}.pkg"
     target.parent.mkdir(parents=True, exist_ok=True)
     build(folder, target, title, settings, args.signing_identity)

@@ -53,6 +53,15 @@ def machine_policy() -> MachinePolicy:
         return MachinePolicy()
 
 
+def computer_policy() -> MachinePolicy:
+    """Only what IT set for the whole computer: what its updater honours, acting for everyone who works on it."""
+    try:
+        return policy_from(_places()[:1])
+    except (OSError, ValueError, plistlib.InvalidFileException) as error:
+        log.warning("The office's settings for this computer could not be read (%s).", type(error).__name__)
+        return MachinePolicy()
+
+
 def _first[T](places: list[Mapping[str, object]], name: str, valid: Callable[[object], T | None]) -> T | None:
     for place in places:
         if name in place and (value := valid(place[name])) is not None:

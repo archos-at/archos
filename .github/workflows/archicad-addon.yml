@@ -10,6 +10,7 @@ on:
       - contracts/cad-addon-pipe.json
       - contracts/cad-connector.json
       - contracts/cad-machine-policy.json
+      - contracts/cad-machine-update.json
   push:
     branches: [develop]
     paths: *paths
@@ -216,7 +217,7 @@ jobs:
     name: Installer
     needs: [core, addon, connector, connector-tests]
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       CONNECTOR_BUILT: ${{ needs.connector.outputs.built }}
     steps:
@@ -238,6 +239,19 @@ jobs:
           path: apps/archicad-addon/build/connector
       - name: Fetch the pinned Tapir add-ons
         run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
+      - name: Make a release key for this run, which only the older build trusts
+        run: python tests/release_for_test.py key --out "$env:RUNNER_TEMP/release"
+      - name: Check how the updater verifies a release, weighs offers, honours IT and keeps its outcomes
+        run: |
+          $release, $checks = "$env:RUNNER_TEMP/release", "$env:RUNNER_TEMP/checks"
+          New-Item -ItemType Directory -Force $checks | Out-Null
+          python tools/machine_contract.py "$checks/Contract.g.cs" --release-key "ci-test-1=$release/release.pub"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/release_for_test.py offer --key "$release/release.key" --key-id ci-test-1 --version 0.1.0.2 --system windows --installer tools/build_installer.py --address https://downloads.example.com/installer.exe --out "$checks/made.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build tests/windows_updater/UpdaterChecks.csproj -c Release -nologo -v quiet -o "$checks/out" "-p:Contract=$checks/Contract.g.cs"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet "$checks/out/UpdaterChecks.dll" ../.. "$checks/made.json"
       - name: Import the signing certificate, when there is one
         id: signing
         if: github.event_name != 'pull_request'
@@ -270,7 +284,9 @@ jobs:
           if ($env:SIGNING_THUMBPRINT) { $arguments += @('--sign-with', 'tools/sign.ps1') }
           python tools/build_installer.py @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/build_installer.py @contents --out build/older --build ([int] $env:BUILD_NUMBER - 1)
+          python tools/build_installer.py @contents --out build/older --build ([int] $env:BUILD_NUMBER - 1) --release-key "ci-test-1=$env:RUNNER_TEMP/release/release.pub"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/policy_templates.py --out build/deployment
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item -Recurse build/installer/stage, build/older/stage
           Move-Item build/installer/pictures.exe build
@@ -286,6 +302,12 @@ jobs:
           $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
           $older = (Get-ChildItem build/older -Recurse -Filter *.exe).FullName
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Older $older -Pictures build/pictures/seen
+      - name: Update the older build to this one through the computer's updater
+        if: ${{ !cancelled() }}
+        run: |
+          $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
+          $older = (Get-ChildItem build/older -Recurse -Filter *.exe).FullName
+          ./tests/windows_installer/updater_test.ps1 -Setup $setup -Older $older -Keys "$env:RUNNER_TEMP/release"
       - name: Draw every screen
         if: ${{ !cancelled() }}
         run: Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait
@@ -299,6 +321,12 @@ jobs:
         with:
           name: archicad-addon-installer
           path: apps/archicad-addon/build/installer/**/*.exe
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployment-templates
+          path: apps/archicad-addon/build/deployment
           retention-days: 30
           if-no-files-found: error
 
@@ -411,7 +439,8 @@ jobs:
         run: |
           contents=(--panels build/panels --tapir build/tapir --connector build/connector)
           if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then contents+=(--registered); fi
-          python tools/build_macos_installer.py "${contents[@]}" --out build/older --build "$((BUILD_NUMBER - 1))"
+          python tests/release_for_test.py key --out build/release
+          python tools/build_macos_installer.py "${contents[@]}" --out build/older --build "$((BUILD_NUMBER - 1))" --release-key "ci-test-1=build/release/release.pub"
           arguments=("${contents[@]}" --out build/installer --build "$BUILD_NUMBER")
           if [ -n "$INSTALLER_IDENTITY" ]; then arguments+=(--signing-identity "$INSTALLER_IDENTITY"); fi
           python tools/build_macos_installer.py "${arguments[@]}"
@@ -442,6 +471,12 @@ jobs:
           path: apps/archicad-addon/build/older/**/*-in-Archicad-*.pkg
           retention-days: 1
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-release-test-key
+          path: apps/archicad-addon/build/release
+          retention-days: 1
+          if-no-files-found: error
       - name: Take a picture of its first page
         continue-on-error: true
         run: |
@@ -464,7 +499,7 @@ jobs:
     name: Installation (${{ matrix.runner }})
     needs: installer-macos
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -484,9 +519,13 @@ jobs:
         with:
           name: macos-installer-older
           path: apps/archicad-addon/build/older
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-release-test-key
+          path: apps/archicad-addon/build/release
       - name: Fetch the pinned Tapir add-ons
         run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
-      - name: Install, update and remove it beside a stand-in Archicad
+      - name: Install, update by hand and through the computer's updater, and remove it beside a stand-in Archicad
         run: |
           packages=(--package "$(find build/installer -name '*.pkg')" --older-package "$(find build/older -name '*.pkg')")
-          python tests/macos_installer/installer_test.py "${packages[@]}" --tapir build/tapir --with-connector
+          python tests/macos_installer/installer_test.py "${packages[@]}" --tapir build/tapir --with-connector --release-keys build/release

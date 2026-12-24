@@ -34,6 +34,8 @@ UNFILTERED = {
     "apps/archicad-addon/**": "built and tested by archicad-addon.yml, which filters on it",
     "apps/cad-connector/**": "linted, tested and frozen by archicad-addon.yml, which filters on it",
     "contracts/cad-addon-pipe.json": "read by both of them, under archicad-addon.yml",
+    "contracts/cad-machine-policy.json": "read by both of them, under archicad-addon.yml",
+    "contracts/cad-machine-update.json": "read by both of them, under archicad-addon.yml",
     "taskfiles/repo.yml": "the Repo checks job's own tasks",
     ".pre-commit-config.yaml": "the hooks Repo checks runs on every pull request",
     ".gitleaks.toml": "gitleaks, run by Repo checks",

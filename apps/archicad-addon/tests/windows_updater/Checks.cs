@@ -21,6 +21,7 @@ namespace PanelSetup
             OfferChecks.Register();
             PolicyChecks.Register();
             OutcomeChecks.Register();
+            if (arguments.Length > 1) OfferChecks.RegisterMade(arguments[1]);
             int failed = 0;
             foreach ((string name, Action body) in All)
             {
