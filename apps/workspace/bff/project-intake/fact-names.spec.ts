@@ -1,4 +1,4 @@
-// @disk-inputs: ../../packages/agent/src/agent/profile_fact_names.json, ../../configs/knowledge-packs/at-setup.json
+// @disk-inputs: ../../packages/agent/src/agent/profile_fact_names.json, bff/project-intake/profile-fact-names.json, ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -25,6 +25,7 @@ import { factWriters, questionForKey } from './needs'
 import { THREE_COUNTRIES } from './setup-countries.fixtures'
 
 const AGENT_LIST = resolve(__dirname, '../../../../packages/agent/src/agent/profile_fact_names.json')
+const WORKSPACE_LIST = resolve(__dirname, 'profile-fact-names.json')
 
 const NAMES = profileFactNames(projectIntakeDefinitionV1)
 
@@ -54,19 +55,23 @@ const proposed = (facts: readonly ProfileFactName[]): ProjectProfilePatchOperati
 const accepted = (patch: ProjectProfilePatchOperation[]) =>
   applyProjectProfilePatch(emptyProjectProfile(), confirmAcceptedFacts(patch, '2026-12-24T09:00:00.000Z'))
 
+const committedList = (readBy: string): string =>
+  JSON.stringify(
+    {
+      comment: `Written by apps/workspace/bff/project-intake/fact-names.spec.ts from the intake definition (profileFactNames). Read by ${readBy}. Regenerate with \`task generate\`.`,
+      ...NAMES,
+    },
+    null,
+    2
+  ) + '\n'
+
 describe('the fact names the agent proposes under', () => {
   it('are the committed list the agent reads', () => {
-    const generated =
-      JSON.stringify(
-        {
-          comment:
-            'Written by apps/workspace/bff/project-intake/fact-names.spec.ts from the intake definition (profileFactNames). Read by agent/profile_fact_names.py. Regenerate with `task generate`.',
-          ...NAMES,
-        },
-        null,
-        2
-      ) + '\n'
-    expectGenerated(AGENT_LIST, generated)
+    expectGenerated(AGENT_LIST, committedList('agent/profile_fact_names.py'))
+  })
+
+  it('are the committed list the workspace names a fact by, outside the intake', () => {
+    expectGenerated(WORKSPACE_LIST, committedList('fact-keys.ts'))
   })
 
   it('name every fact the intake writes, once', () => {

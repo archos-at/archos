@@ -200,8 +200,8 @@ export const OPEN_PROJECT_KIND: Need = {
 }
 
 export const OPEN_ZONING: Need = {
-  key: 'land_designation',
-  baseKey: 'land_designation',
+  key: 'zoning',
+  baseKey: 'zoning',
   buildingId: null,
   label: 'Flächenwidmung (Kategorie)',
   type: 'text',

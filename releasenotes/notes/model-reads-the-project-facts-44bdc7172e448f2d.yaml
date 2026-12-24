@@ -1,0 +1,14 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    The requirements check of a model, in the model view and from Archicad, now takes the building class and the
+    main use from your project's buildings. Before, it looked for them under names the project setup never writes,
+    so they always showed as missing.
+  - >
+    The project facts read from a model are now offered under the questions of your project setup: the escape
+    level in metres and the uses of the building. The room count is no longer offered as the number of use units.
+  - >
+    The project brief now lists the facts asked per use and the procedure dates under their stage, with the use
+    named, instead of under "Additional context".

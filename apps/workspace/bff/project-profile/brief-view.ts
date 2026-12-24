@@ -1,6 +1,8 @@
 import { BUILDING_ID_IN_KEY, buildingTag } from './intake-building-keys'
 import { flattenIntakeQuestions } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
+import { USES } from './intake-options'
+import { PROCEDURE_DATE_QUESTIONS, PROJECT_BASIS_STAGE } from './intake-stages/project-basis'
 import { formatIntakeAnswer } from './intake-vocabulary'
 import type { ProjectIntakeQuestion } from './intake-types'
 import { ProjectProfileSchema } from './types'
@@ -59,16 +61,26 @@ function humanizeKey(key: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
+const FACT_PATH = /^\/facts\/([^/]+)/
+
+const factNameOf = (question: ProjectIntakeQuestion): string | null =>
+  FACT_PATH.exec(question.writesTo ?? '')?.[1] ?? question.derives ?? null
+
 function questionByFactKey(): Map<string, { question: ProjectIntakeQuestion; stageId: string }> {
   const map = new Map<string, { question: ProjectIntakeQuestion; stageId: string }>()
-  for (const stage of projectIntakeDefinitionV1.stages) {
-    for (const question of stage.questions) {
-      const match = question.writesTo?.match(/^\/facts\/([^/]+)/)
-      if (match) map.set(match[1], { question, stageId: stage.id })
-    }
+  const file = (question: ProjectIntakeQuestion, stageId: string) => {
+    const name = factNameOf(question)
+    if (name && !map.has(name)) map.set(name, { question, stageId })
   }
+  for (const stage of projectIntakeDefinitionV1.stages) {
+    const perUse = Object.values(stage.zoneDefinitions ?? {}).flatMap((zone) => zone.questions)
+    for (const question of [...stage.questions, ...(stage.zoneCommon ?? []), ...perUse]) file(question, stage.id)
+  }
+  for (const question of PROCEDURE_DATE_QUESTIONS) file(question, PROJECT_BASIS_STAGE.id)
   return map
 }
+
+const USE_LABELS = new Map(USES.map((option) => [option.value, option.label]))
 
 export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const parsed = ProjectProfileSchema.safeParse(rawProfile ?? {})
@@ -84,10 +96,7 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const other: BriefFactGroup = { id: 'other', title: 'Additional context', facts: [] }
 
   const factKeys = Object.keys(profile.facts)
-  const orderedBaseKeys = flattenIntakeQuestions(projectIntakeDefinitionV1)
-    .map((question) => question.writesTo?.match(/^\/facts\/([^/]+)/)?.[1])
-    .filter((key): key is string => Boolean(key))
-  const rank = new Map(orderedBaseKeys.map((key, i) => [key, i]))
+  const rank = new Map([...byKey.keys()].map((key, i) => [key, i]))
   const orderedKeys = [...factKeys].sort((a, b) => {
     const ra = rank.get(baseKeyOf(a)) ?? Infinity
     const rb = rank.get(baseKeyOf(b)) ?? Infinity
@@ -97,8 +106,9 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const scopeSuffix = (key: string): string => {
     const m = key.match(BUILDING_ID_IN_KEY)
     if (!m) return ''
+    const use = USE_LABELS.get(key.split('@')[2] ?? '')
     const name = profile.facts[`building_name@${m[1]}`]?.value
-    return typeof name === 'string' && name ? ` · ${name}` : ` · ${buildingTag(m[1])}`
+    return `${use ? ` · ${use}` : ''}${typeof name === 'string' && name ? ` · ${name}` : ` · ${buildingTag(m[1])}`}`
   }
 
   for (const key of orderedKeys) {
