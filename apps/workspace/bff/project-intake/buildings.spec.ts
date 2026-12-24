@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  */

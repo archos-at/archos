@@ -370,9 +370,30 @@ def test_the_disk_readers_are_found_by_what_they_do(mod):
 
     assert readers, "no UI spec reads from disk any more? then the rule is stale"
     assert all(not path.startswith("node_modules/") for path in readers)
-    for path in list(readers)[:20]:
-        assert mod.READS_DISK.search((ROOT / mod.UI / path).read_text(encoding="utf-8"))
+    for path in readers:
+        source = (ROOT / mod.UI / path).read_text(encoding="utf-8")
+        assert mod.READS_DISK.search(source) or mod.DISK_INPUTS.search(source), path
     assert "tests/english-names.spec.ts" in readers
+
+
+def test_a_spec_reads_disk_by_what_it_calls_or_by_what_it_declares_and_only_if_bun_runs_it(mod, tmp_path, monkeypatch):
+    specs = {
+        "bunfig.toml": '[test]\npathIgnorePatterns = ["e2e/**"]\n',
+        "bff/reads.spec.ts": "import { readFileSync } from 'node:fs'\n",
+        "bff/through-a-helper.spec.ts": "// @disk-inputs: shared/**\nimport { walk } from './walk'\n",
+        "bff/pure.spec.ts": "import { walk } from './walk'\n",
+        "e2e/browser.spec.ts": "import { readFileSync } from 'node:fs'\n",
+        ".cache/left-by-a-run.spec.ts": "import { readFileSync } from 'node:fs'\n",
+    }
+    for path, text in specs.items():
+        (tmp_path / mod.UI / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / mod.UI / path).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+
+    assert mod._disk_readers() == {
+        "bff/reads.spec.ts": None,
+        "bff/through-a-helper.spec.ts": ("apps/workspace/shared/**",),
+    }
 
 
 def test_a_declaring_reader_runs_only_when_its_inputs_change(mod):

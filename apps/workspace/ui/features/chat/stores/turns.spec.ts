@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { WireEvent } from '@/adapters/api/wire-v2'
 import { wireEvents } from '@/test-utils/wire-v2-fixtures'

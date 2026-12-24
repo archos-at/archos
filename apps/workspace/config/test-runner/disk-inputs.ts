@@ -11,7 +11,9 @@
  * Globs are relative to `apps/workspace`, the way `process.cwd()` is in a spec.
  * The selection runs a declaring spec only when a changed path matches one, and
  * this file keeps the declaration honest: it records every path the spec reads
- * while it runs and fails the file when one falls outside the declaration.
+ * while it runs, itself or through what it imports, and fails the file when one
+ * falls outside the declaration, or when a spec with no declaration read any.
+ * Only a spec that starts a process goes undeclared, and runs on every selection.
  *
  * `DISK_INPUTS=record` writes what each spec read to `.disk-inputs/` instead of
  * checking, which is how a declaration is first written
@@ -51,14 +53,28 @@ export function asInput(target: unknown): string | null {
   return path.relative(UI_ROOT, absolute).split(path.sep).join('/')
 }
 
-function wrap<T extends object>(target: T, names: string[]): void {
+const WILDCARD = /[*?[{]/
+
+/** The directory a glob walks from, resolved against its `cwd`: the tree itself is `.`. */
+export function walkedFrom(pattern: unknown, options: unknown): string[] {
+  const cwd = (options as { cwd?: unknown } | undefined)?.cwd
+  const from = typeof cwd === 'string' ? cwd : isFileUrl(cwd) ? cwd.pathname : process.cwd()
+  return [pattern].flat().flatMap((glob) => {
+    if (typeof glob !== 'string') return []
+    const segments = glob.split('/')
+    const wild = segments.findIndex((segment) => WILDCARD.test(segment))
+    const base = path.resolve(from, segments.slice(0, wild === -1 ? undefined : wild).join('/'))
+    return base === UI_ROOT ? ['.'] : [asInput(base) ?? []].flat()
+  })
+}
+
+function wrap<T extends object>(target: T, names: string[], inputs = (args: unknown[]) => [asInput(args[0]) ?? []].flat()) {
   const record = target as Record<string, unknown>
   for (const name of names) {
     const original = record[name]
     if (typeof original !== 'function') continue
     record[name] = function (this: unknown, ...args: unknown[]) {
-      const input = asInput(args[0])
-      if (input) state.reads.add(input)
+      for (const input of inputs(args)) if (input) state.reads.add(input)
       return (original as (...a: unknown[]) => unknown).apply(this, args)
     }
   }
@@ -66,8 +82,12 @@ function wrap<T extends object>(target: T, names: string[]): void {
 
 if (!state.installed) {
   state.installed = true
-  wrap(fs, ['readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'opendirSync', 'globSync'])
-  wrap(fs.promises, ['readFile', 'readdir', 'stat', 'glob'])
+  wrap(fs, ['readFileSync', 'readdirSync', 'existsSync', 'statSync', 'lstatSync', 'opendirSync'])
+  wrap(fs.promises, ['readFile', 'readdir', 'stat'])
+  wrap(fs, ['globSync', 'glob'], ([pattern, options]) => walkedFrom(pattern, options))
+  wrap(fs.promises, ['glob'], ([pattern, options]) => walkedFrom(pattern, options))
+  const bun = (globalThis as { Bun?: object }).Bun
+  if (bun) wrap(bun, ['file'])
   syncBuiltinESMExports()
 }
 state.reads.clear()
@@ -127,11 +147,19 @@ if (spec) {
       fs.writeFileSync(path.join(out, `${own!.replaceAll('/', '__')}.json`), JSON.stringify({ spec: own, reads }))
       return
     }
-    if (!declared) return
     if (SPAWNS.test(source)) {
+      if (!declared) return
       throw new Error(
         `${own} starts a process, whose reads config/test-runner/disk-inputs.ts cannot see, so it cannot ` +
           `declare @disk-inputs: delete the line, and it runs on every selection`,
+      )
+    }
+    if (!declared) {
+      if (!reads.length) return
+      throw new Error(
+        `${own} read ${reads.length} path(s) from the tree and declares no @disk-inputs line, so a pull ` +
+          `request changing them would not run it: \`node scripts/declare-disk-inputs.mjs ${own}\` writes ` +
+          `the line (config/test-runner/disk-inputs.ts):\n  ${reads.slice(0, 20).join('\n  ')}`,
       )
     }
     const globs = declared.split(',').map((glob) => glob.trim()).filter(Boolean)

@@ -1,4 +1,4 @@
-// @disk-inputs: shared/document-design/**
+// @disk-inputs: shared/document-design/**, shared/document-design/default/**
 /**
  * @vitest-environment node
  */

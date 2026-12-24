@@ -1,3 +1,4 @@
+// @disk-inputs: ../../packages/ifc-spatial-py/tests/fixtures/Ifc4_SampleHouse.ifc
 /**
  * @vitest-environment node
  */

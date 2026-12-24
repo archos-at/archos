@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({

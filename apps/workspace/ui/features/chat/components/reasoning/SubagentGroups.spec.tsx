@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import { describe, expect, test } from 'vitest'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'

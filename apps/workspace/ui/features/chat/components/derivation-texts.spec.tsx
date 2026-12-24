@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { fireEvent, render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import { describe, expect, test } from 'vitest'

@@ -1,7 +1,7 @@
+// @disk-inputs: app/**, app/**/loading.tsx
 /**
  * @vitest-environment node
  */
-// @disk-inputs: app/**/loading.tsx
 import { expect, it } from 'vitest'
 import { importsOf, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 

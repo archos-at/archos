@@ -10,6 +10,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.parse
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -343,18 +344,24 @@ def _python_test_files() -> dict[str, str]:
     return files
 
 
+def _not_run_by_bun(ui: Path) -> tuple[str, ...]:
+    config = tomllib.loads((ui / "bunfig.toml").read_text(encoding="utf-8"))
+    return tuple(config.get("test", {}).get("pathIgnorePatterns", ()))
+
+
 def _disk_readers() -> DiskReaders:
     ui = ROOT / UI
+    ignored = _not_run_by_bun(ui)
     readers: DiskReaders = {}
     for directory, subdirs, names in os.walk(ui):
-        subdirs[:] = [name for name in subdirs if name not in ("node_modules", ".next", "coverage")]
+        subdirs[:] = [name for name in subdirs if name not in ("node_modules", ".next", "coverage", ".cache")]
         for name in names:
             path = Path(directory, name)
             relative = path.relative_to(ui).as_posix()
-            if not _matches(relative, UI_SPECS):
+            if not _matches(relative, UI_SPECS) or _matches(relative, ignored):
                 continue
             source = path.read_text(encoding="utf-8", errors="ignore")
-            if READS_DISK.search(source):
+            if READS_DISK.search(source) or DISK_INPUTS.search(source):
                 readers[relative] = declared_inputs(source)
     return dict(sorted(readers.items()))
 
