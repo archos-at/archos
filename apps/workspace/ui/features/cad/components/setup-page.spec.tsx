@@ -372,6 +372,14 @@ describe('the connection in the profile', () => {
     expect(screen.getByRole('link', { name: 'Weiteren Rechner verbinden' }).getAttribute('href')).toBe('/app/cad?install=1')
   })
 
+  it.each([
+    ['windows', `Kam Tapir mit ${PRODUCT_NAME}, geht es mit, und Ihre Anmeldung auf diesem Rechner wird gelöscht.`],
+    ['macos', 'Sind Sie dabei am Mac angemeldet, wird auch Ihre Anmeldung gelöscht.'],
+  ] as const)('says that removing it from %s also deletes the sign-in left on that computer', async (platform, removal) => {
+    card([device({ platform })])
+    expect((await screen.findByTestId('cad-about')).textContent).toContain(removal)
+  })
+
   it('ends the connection of a computer on the second press, and shows it gone', async () => {
     const devices = [device()]
     const scene = { connection: { sharesModels: true, installers: [], devices, models: [] } }

@@ -129,10 +129,10 @@ export const cadInstall = {
       later: 'Later:',
       update: 'Updating: which computer needs a new version is shown in the list of the office’s computers: {address}. The office then sends this text again, with the link to the new file. Run the same command with it.',
       remove: 'Removing ({system}), with Archicad closed:',
-      signIn: 'After removing, tell the office. It ends the connection of this computer: {address}. Only then does the sign-in stop working that stays in the user account of each person who signed in there:',
+      signIn: 'After removing it: a sign-in left behind in a user account stops working once the office ends the connection of this computer: {address}. Which one is left behind:',
       stored: {
-        windows: 'Windows: Credential Manager › Windows Credentials › Generic Credentials: “cad-connector”',
-        macos: 'Mac: Keychain Access, entry “cad-connector”',
+        windows: 'Windows: whoever removes it themselves under “Installed apps”, or runs the command in their own user account, is signed out. The sign-in of every other account stays under Credential Manager › Windows Credentials › Generic Credentials: “cad-connector”.',
+        macos: 'Mac: whoever is signed in at the screen during the removal is signed out. The sign-in of every other account stays in Keychain Access, entry “cad-connector”.',
       },
       questions: 'Questions to us: {email}',
     },

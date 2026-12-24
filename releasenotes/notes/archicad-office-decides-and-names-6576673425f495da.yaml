@@ -28,3 +28,7 @@ fixes:
     the day the computer was connected.
   - >
     In the text for your IT, every checksum and every command stands on a line of its own.
+  - >
+    Removing ARCHOS in Archicad now also deletes the sign-in of the person who removes it, on Windows and on a Mac, so
+    nothing of theirs is left on the computer. The text for your IT says which sign-ins of other user accounts stay, and
+    that they stop working once the office ends the connection of that computer.

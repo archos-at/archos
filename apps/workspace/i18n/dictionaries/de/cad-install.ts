@@ -131,10 +131,10 @@ export const cadInstall: typeof en = {
       later: 'Später:',
       update: 'Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: {address}. Das Büro schickt dann diesen Text noch einmal, mit dem Link zur neuen Datei. Mit ihr denselben Befehl ausführen.',
       remove: 'Entfernen ({system}), bei geschlossenem Archicad:',
-      signIn: 'Nach dem Entfernen dem Büro Bescheid geben. Es beendet die Verbindung dieses Rechners: {address}. Erst dann gilt die Anmeldung nicht mehr, die im Benutzerkonto jeder Person zurückbleibt, die sich dort angemeldet hat:',
+      signIn: 'Nach dem Entfernen: Eine Anmeldung, die in einem Benutzerkonto zurückbleibt, gilt nicht mehr, sobald das Büro die Verbindung dieses Rechners beendet: {address}. Welche zurückbleibt:',
       stored: {
-        windows: 'Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
-        macos: 'Mac: Schlüsselbundverwaltung, Eintrag „cad-connector“',
+        windows: 'Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
+        macos: 'Mac: Wer beim Entfernen am Bildschirm angemeldet ist, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt in der Schlüsselbundverwaltung, Eintrag „cad-connector“.',
       },
       questions: 'Fragen an uns: {email}',
     },

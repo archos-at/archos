@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace PanelSetup
@@ -26,6 +28,7 @@ namespace PanelSetup
 
         private static int RunQuietly(Options options, string[] arguments)
         {
+            if (options.Remove) EndOwnConnectionUnlessOpen(ArchicadSearch.Run().Supported);
             if (!Worker.IsAdministrator) return Worker.RunElevated("\"" + string.Join("\" \"", arguments) + "\"");
             Result result = Work.Run(options, new NoProgress());
             if (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir)
@@ -34,6 +37,11 @@ namespace PanelSetup
                 else PersonalSettings.Adjust();
             }
             return result.ExitCode(options.Remove);
+        }
+
+        private static void EndOwnConnectionUnlessOpen(IReadOnlyList<Archicad> archicads)
+        {
+            if (!archicads.Any(one => one.IsOpen())) OwnConnection.End(archicads);
         }
     }
 }

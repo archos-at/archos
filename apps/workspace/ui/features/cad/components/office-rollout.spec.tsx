@@ -66,8 +66,8 @@ describe('what the office sends its IT', () => {
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
       `Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: ${window.location.origin}/app/organization/cad#office-computers. Das Büro schickt dann diesen Text noch einmal`,
       'in Archicad\\remove.exe" /VERYSILENT',
-      `die Verbindung dieses Rechners: ${window.location.origin}/app/organization/cad#office-computers`,
-      'die sich dort angemeldet hat:\n  Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
+      `die Verbindung dieses Rechners beendet: ${window.location.origin}/app/organization/cad#office-computers`,
+      'Welche zurückbleibt:\n  Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
       `nur ausgehende ${window.location.protocol === 'http:' ? 'HTTP' : 'HTTPS'}-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || (window.location.protocol === 'http:' ? '80' : '443')}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
       `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
@@ -81,7 +81,7 @@ describe('what the office sends its IT', () => {
     expect(text()).toContain('Die Windows-Datei ist noch nicht signiert')
     expect(text()).not.toContain('Die Mac-Datei ist noch nicht signiert')
     expect(text()).toContain('uninstall.sh')
-    expect(text()).toContain('Generische Anmeldeinformationen: „cad-connector“\n  Mac: Schlüsselbundverwaltung, Eintrag „cad-connector“')
+    expect(text()).toContain('Generische Anmeldeinformationen: „cad-connector“.\n  Mac: Wer beim Entfernen am Bildschirm angemeldet ist, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt in der Schlüsselbundverwaltung, Eintrag „cad-connector“.')
   })
 
   it('shows what Windows asks and what to press, only while the file is not signed', () => {
