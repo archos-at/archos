@@ -9,6 +9,7 @@ on:
       - apps/cad-connector/**
       - contracts/cad-addon-pipe.json
       - contracts/cad-connector.json
+      - contracts/cad-machine-policy.json
   push:
     branches: [develop]
     paths: *paths
