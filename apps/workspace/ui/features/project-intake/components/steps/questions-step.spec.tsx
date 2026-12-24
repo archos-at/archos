@@ -80,7 +80,7 @@ describe('questionRound', () => {
       'contradiction:storeys_above_ground@bldg1',
     ])
     expect(round.settledIds).toEqual(['request:zoning'])
-    expect(round.more.map((need) => need.key)).toEqual(['work_type', 'land_designation'])
+    expect(round.more.map((need) => need.key)).toEqual(['work_type', 'zoning'])
   })
 
   it('asks the Bundesland first when the address was typed', () => {

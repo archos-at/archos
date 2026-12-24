@@ -1,3 +1,4 @@
+import { factWriters, profileFactNames, zoneUses } from '@/lib/project-intake/fact-names'
 import { BUILDING_ID_IN_KEY, buildingTag } from './intake-building-keys'
 import { flattenIntakeQuestions } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
@@ -59,16 +60,29 @@ function humanizeKey(key: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
+const FACT_PATH = /^\/facts\/([^/]+)/
+
+const DERIVED = new Set(
+  profileFactNames(projectIntakeDefinitionV1)
+    .facts.filter((fact) => fact.derivedFrom)
+    .map((fact) => fact.name)
+)
+
+const factNameOf = (question: ProjectIntakeQuestion): string | null =>
+  FACT_PATH.exec(question.writesTo ?? '')?.[1] ?? (DERIVED.has(question.derives ?? '') ? (question.derives ?? null) : null)
+
 function questionByFactKey(): Map<string, { question: ProjectIntakeQuestion; stageId: string }> {
   const map = new Map<string, { question: ProjectIntakeQuestion; stageId: string }>()
-  for (const stage of projectIntakeDefinitionV1.stages) {
-    for (const question of stage.questions) {
-      const match = question.writesTo?.match(/^\/facts\/([^/]+)/)
-      if (match) map.set(match[1], { question, stageId: stage.id })
-    }
+  const writers = factWriters(projectIntakeDefinitionV1)
+  const staged = [...writers.filter((writer) => writer.scope !== 'procedure'), ...writers.filter((writer) => writer.scope === 'procedure')]
+  for (const { question, stage } of staged) {
+    const name = factNameOf(question)
+    if (name && !map.has(name)) map.set(name, { question, stageId: stage })
   }
   return map
 }
+
+const USE_LABELS = new Map(zoneUses(projectIntakeDefinitionV1).map((option) => [option.value, option.label]))
 
 export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const parsed = ProjectProfileSchema.safeParse(rawProfile ?? {})
@@ -84,10 +98,7 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const other: BriefFactGroup = { id: 'other', title: 'Additional context', facts: [] }
 
   const factKeys = Object.keys(profile.facts)
-  const orderedBaseKeys = flattenIntakeQuestions(projectIntakeDefinitionV1)
-    .map((question) => question.writesTo?.match(/^\/facts\/([^/]+)/)?.[1])
-    .filter((key): key is string => Boolean(key))
-  const rank = new Map(orderedBaseKeys.map((key, i) => [key, i]))
+  const rank = new Map([...byKey.keys()].map((key, i) => [key, i]))
   const orderedKeys = [...factKeys].sort((a, b) => {
     const ra = rank.get(baseKeyOf(a)) ?? Infinity
     const rb = rank.get(baseKeyOf(b)) ?? Infinity
@@ -97,8 +108,9 @@ export function buildProjectBriefView(rawProfile: unknown): ProjectBriefView {
   const scopeSuffix = (key: string): string => {
     const m = key.match(BUILDING_ID_IN_KEY)
     if (!m) return ''
+    const use = USE_LABELS.get(key.split('@')[2] ?? '')
     const name = profile.facts[`building_name@${m[1]}`]?.value
-    return typeof name === 'string' && name ? ` · ${name}` : ` · ${buildingTag(m[1])}`
+    return `${use ? ` · ${use}` : ''}${typeof name === 'string' && name ? ` · ${name}` : ` · ${buildingTag(m[1])}`}`
   }
 
   for (const key of orderedKeys) {

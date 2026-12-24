@@ -42,7 +42,7 @@ const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
-const fact = (value: string | number) => ({
+const fact = (value: string | number | string[]) => ({
   value,
   confidence: 'confirmed' as const,
   source: 'onboarding' as const,
@@ -51,10 +51,10 @@ const fact = (value: string | number) => ({
 
 const PROFILE: ProjectProfile = {
   facts: {
-    hauptnutzung: fact('residential'),
-    gebaeudeklasse: fact('GK4'),
-    escape_level: fact('<=11m'),
-    storeys_below_ground: fact(1),
+    'uses@bldg1': fact(['residential']),
+    'building_class@bldg1': fact(4),
+    'escape_level_m@bldg1': fact(9.5),
+    'storeys_below_ground@bldg1': fact(1),
   },
   goals: {},
   unknowns: ['Stellplatznachweis'],

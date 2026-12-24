@@ -1,20 +1,15 @@
+import { factForm } from '@/lib/project-intake/fact-names'
 import type { BimModelSummary } from './types'
 
 export type BimSuggestionConfidence = 'low' | 'medium' | 'high'
 
 export interface BimProfileSuggestion {
+  name: string
   key: string
-  value: string | number
+  value: string | number | string[]
   confidence: BimSuggestionConfidence
   evidence: string
 }
-
-const ESCAPE_LEVEL_BANDS: Array<{ limit: number; band: string }> = [
-  { limit: 7, band: '<=7m' },
-  { limit: 11, band: '7-11m' },
-  { limit: 22, band: '11-22m' },
-  { limit: Number.POSITIVE_INFINITY, band: '>22m' },
-]
 
 const USE_MARKERS: Array<{ use: string; markers: string[] }> = [
   { use: 'residential', markers: ['wohn', 'schlafzimmer', 'kinderzimmer', 'küche', 'kueche', 'bad', 'wc '] },
@@ -22,13 +17,20 @@ const USE_MARKERS: Array<{ use: string; markers: string[] }> = [
   { use: 'lodging', markers: ['hotel', 'gästezimmer', 'gaestezimmer', 'zimmer '] },
   { use: 'assembly', markers: ['saal', 'versammlung', 'foyer', 'aula'] },
   { use: 'healthcare', markers: ['patienten', 'behandlung', 'ordination', 'station'] },
-  { use: 'manufacturing', markers: ['produktion', 'werkstatt', 'fertigung'] },
-  { use: 'storage', markers: ['lager', 'archiv', 'abstellraum'] },
+  { use: 'production', markers: ['produktion', 'werkstatt', 'fertigung', 'lagerhalle'] },
 ]
 
-const NON_USE_MARKERS = ['flur', 'gang', 'treppe', 'stiege', 'technik', 'schacht', 'keller', 'garage']
+const NON_USE_MARKERS = ['flur', 'gang', 'treppe', 'stiege', 'technik', 'schacht', 'keller', 'garage', 'abstellraum', 'archiv']
 
-function classifyUse(spaceNames: readonly string[]): { use: string; hits: number } | null {
+const ROOMS_FOR_A_USE = 2
+
+const suggestion = (name: string, fields: Omit<BimProfileSuggestion, 'name' | 'key'>): BimProfileSuggestion => ({
+  name,
+  key: factForm(name),
+  ...fields,
+})
+
+function usesOf(spaceNames: readonly string[]): Array<{ use: string; rooms: number }> {
   const tally = new Map<string, number>()
   for (const raw of spaceNames) {
     const name = raw.toLowerCase()
@@ -40,12 +42,10 @@ function classifyUse(spaceNames: readonly string[]): { use: string; hits: number
       }
     }
   }
-  const ranked = [...tally.entries()].sort(([, a], [, b]) => b - a)
-  const top = ranked[0]
-  if (!top) return null
-  if (top[1] < 2) return null
-  if (ranked[1] && top[1] - ranked[1][1] <= 1) return null
-  return { use: top[0], hits: top[1] }
+  return [...tally.entries()]
+    .filter(([, rooms]) => rooms >= ROOMS_FOR_A_USE)
+    .sort(([, a], [, b]) => b - a)
+    .map(([use, rooms]) => ({ use, rooms }))
 }
 
 export interface BimProfileInput {
@@ -62,24 +62,26 @@ export function deriveProfileSuggestions(input: BimProfileInput): BimProfileSugg
     const above = placed.filter((storey) => (storey.elevation ?? 0) >= 0)
     const below = placed.filter((storey) => (storey.elevation ?? 0) < 0)
 
-    suggestions.push({
-      key: 'storeys_above_ground',
-      value: above.length,
-      confidence: placed.length === summary.storeys.length ? 'high' : 'medium',
-      evidence: `${above.length} Geschoße mit Höhenlage ≥ 0 im Modell: ${above
-        .map((storey) => storey.name ?? '—')
-        .join(', ')}`,
-    })
-
-    if (below.length > 0) {
-      suggestions.push({
-        key: 'storeys_below_ground',
-        value: below.length,
+    suggestions.push(
+      suggestion('storeys_above_ground', {
+        value: above.length,
         confidence: placed.length === summary.storeys.length ? 'high' : 'medium',
-        evidence: `${below.length} Geschoße mit negativer Höhenlage: ${below
-          .map((storey) => `${storey.name ?? '—'} (${storey.elevation} m)`)
+        evidence: `${above.length} Geschoße mit Höhenlage ≥ 0 im Modell: ${above
+          .map((storey) => storey.name ?? '—')
           .join(', ')}`,
       })
+    )
+
+    if (below.length > 0) {
+      suggestions.push(
+        suggestion('storeys_below_ground', {
+          value: below.length,
+          confidence: placed.length === summary.storeys.length ? 'high' : 'medium',
+          evidence: `${below.length} Geschoße mit negativer Höhenlage: ${below
+            .map((storey) => `${storey.name ?? '—'} (${storey.elevation} m)`)
+            .join(', ')}`,
+        })
+      )
     }
 
     const occupied = placed.filter((storey) => storey.elementCount > 0)
@@ -88,37 +90,28 @@ export function deriveProfileSuggestions(input: BimProfileInput): BimProfileSugg
       null
     )
     if (highest !== null) {
-      const band = ESCAPE_LEVEL_BANDS.find((entry) => highest <= entry.limit)?.band
-      if (band) {
-        suggestions.push({
-          key: 'escape_level',
-          value: band,
+      suggestions.push(
+        suggestion('escape_level_m', {
+          value: Math.round(highest * 100) / 100,
           confidence: 'medium',
           evidence: `Oberstes belegtes Geschoß liegt bei ${highest} m (${
             occupied.find((storey) => storey.elevation === highest)?.name ?? '—'
-          })`,
+          }), gemessen vom Nullpunkt des Modells, nicht vom Gelände`,
         })
-      }
+      )
     }
   }
 
-  const use = classifyUse(spaceNames)
-  if (use) {
-    suggestions.push({
-      key: 'main_use',
-      value: use.use,
-      confidence: use.hits >= 5 ? 'medium' : 'low',
-      evidence: `${use.hits} Räume im Modell tragen Namen dieser Nutzung`,
-    })
-  }
-
-  if (summary.totals.spaces > 0) {
-    suggestions.push({
-      key: 'unit_count',
-      value: summary.totals.spaces,
-      confidence: 'low',
-      evidence: `${summary.totals.spaces} Räume (IfcSpace) im Modell — nicht dasselbe wie Nutzungseinheiten`,
-    })
+  const uses = usesOf(spaceNames)
+  if (uses.length > 0) {
+    const rooms = uses.reduce((sum, entry) => sum + entry.rooms, 0)
+    suggestions.push(
+      suggestion('uses', {
+        value: uses.map((entry) => entry.use),
+        confidence: rooms >= 5 ? 'medium' : 'low',
+        evidence: `Räume im Modell tragen Namen dieser Nutzungen: ${uses.map((entry) => `${entry.use} ${entry.rooms}`).join(', ')}`,
+      })
+    )
   }
 
   return suggestions
@@ -131,7 +124,7 @@ export function renderProfileSuggestions(suggestions: readonly BimProfileSuggest
   return suggestions
     .map(
       (suggestion) =>
-        `${suggestion.key} = ${suggestion.value} (${suggestion.confidence}) — ${suggestion.evidence}`
+        `${suggestion.key} = ${JSON.stringify(suggestion.value)} (${suggestion.confidence}) — ${suggestion.evidence}`
     )
     .join('\n')
 }
