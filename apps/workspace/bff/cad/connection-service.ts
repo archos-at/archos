@@ -37,15 +37,15 @@ export async function requireCadProject(session: AuthorizedSession, projectId: s
 export async function getConnection(session: AuthorizedSession, now = new Date()): Promise<CadConnectionView> {
   requireCadConnector(session)
   const owner = personOf(session)
-  const [devices, live, sharesModels] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId)])
+  const [devices, live, sharesModels, installers] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId), listInstallers()])
   const models = await withoutLostProjects(session, live)
-  return { sharesModels, installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { sharesModels, installers, devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
 }
 
-export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
+export async function getInstaller(session: AuthorizedSession, system: string | undefined): Promise<Response> {
   requireCadConnector(session)
-  const address = installerAddress(system)
-  const offered = listInstallers().find((one) => one.address === address)
+  const address = await installerAddress(system)
+  const offered = (await listInstallers()).find((one) => one.address === address)
   if (offered) captureCadStep({ owner: personOf(session), computer: null }, 'cad_installer_downloaded', { system: offered.system, version: offered.version, signed: offered.signed })
   return Response.redirect(address, 302)
 }

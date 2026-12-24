@@ -10,8 +10,9 @@ import { projectsHolding } from '@/lib/projects/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { endDevice } from './device-ending'
 import { liveSince } from './device-repository'
-import { versionStanding } from './installers'
-import type { OfficeComputers } from './office-wire'
+import type { OfficeComputers, OfficeComputerUpdate } from './office-wire'
+import { currentOffer, versionStanding } from './release-offer'
+import type { CadMachineUpdates } from './update-wire'
 
 interface OfficeDevice extends Record<string, unknown> {
   id: string
@@ -23,6 +24,16 @@ interface OfficeDevice extends Record<string, unknown> {
   last_seen_at: string | null
   version: string | null
   project_ids: string[]
+}
+
+interface OfficeDeviceUpdate extends Record<string, unknown> {
+  device_id: string
+  updates_by: CadMachineUpdates | null
+  version: string | null
+  part: OfficeComputerUpdate['part'] | null
+  outcome: OfficeComputerUpdate['outcome'] | null
+  reason: string | null
+  happened_at: string | null
 }
 
 type Manager = Pick<AuthorizedSession, 'organizationId' | 'userId' | 'role' | 'permissions'>
@@ -37,6 +48,21 @@ const officeDevices = (manager: Manager, deviceId?: string): Promise<OfficeDevic
       ORDER BY last_seen_at DESC NULLS LAST, id`)),
   ])
 
+/** For each computer, what its IT set for updates and the newest update it told of; as above, nothing without the right to manage people. */
+async function officeDeviceUpdates(manager: Manager): Promise<Map<string, OfficeDeviceUpdate>> {
+  const rows = await withTenant({ organizationId: manager.organizationId, userId: manager.userId }, () =>
+    getDb().execute<OfficeDeviceUpdate>(sql`
+      SELECT device_id, updates_by, version, part, outcome, reason, happened_at
+      FROM cad_office_device_updates(${canManageMembers(manager)})`)
+  )
+  return new Map([...rows].map((row) => [row.device_id, row]))
+}
+
+const updateOf = (row: OfficeDeviceUpdate | undefined): OfficeComputerUpdate | null =>
+  row?.version && row.part && row.outcome && row.happened_at
+    ? { version: row.version, part: row.part, outcome: row.outcome, reason: row.reason, at: new Date(row.happened_at).toISOString() }
+    : null
+
 function requireManager(session: AuthorizedSession): void {
   if (!canManageMembers(session)) throw new ForbiddenError('Only whoever manages the people of the office sees all of its computers.')
 }
@@ -44,9 +70,11 @@ function requireManager(session: AuthorizedSession): void {
 export async function listOfficeComputers(session: AuthorizedSession, now = new Date()): Promise<OfficeComputers> {
   requireManager(session)
   const devices = await officeDevices(session)
-  const [people, projects] = await Promise.all([
+  const [people, projects, updates, offer] = await Promise.all([
     loadOrganizationDirectory(session.organizationId),
     listProjectsInOrg(session.organizationId),
+    officeDeviceUpdates(session),
+    currentOffer(),
   ])
   const worked = projects.filter(({ id }) => devices.some((device) => device.project_ids.includes(id)))
   const open = new Map((await projectsHolding(session, worked)).map((project) => [project.id, project]))
@@ -64,7 +92,9 @@ export async function listOfficeComputers(session: AuthorizedSession, now = new 
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
       live: lastSeenAt !== null && lastSeenAt > liveSince(now),
       version: device.version,
-      ...versionStanding(device.platform, device.version),
+      ...versionStanding(offer, device, device.version),
+      updatesBy: updates.get(device.id)?.updates_by ?? null,
+      update: updateOf(updates.get(device.id)),
       projects: seen.map(({ id, name }) => ({ id, name })),
       hiddenProjects: worked.filter((project) => device.project_ids.includes(project.id)).length - seen.length,
     }

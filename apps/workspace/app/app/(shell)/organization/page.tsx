@@ -162,7 +162,7 @@ export default async function OrganizationOverviewPage(): Promise<JSX.Element> {
           </CardContent>
         </Card>
 
-        {isCadConnectorEnabled(session) && <OfficeCadWay canRollOut={listInstallers().length > 0} />}
+        {isCadConnectorEnabled(session) && <OfficeCadWay canRollOut={(await listInstallers()).length > 0} />}
 
         {(settings || settingsError) && (
           <Card>

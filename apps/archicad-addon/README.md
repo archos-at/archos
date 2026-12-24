@@ -41,6 +41,17 @@ The workspace offers a file by its address, in `CAD_INSTALLER_WINDOWS_URL` and `
 the version on offer from the file's name, so keep the name the build gives it. Add the file's checksum to it as
 `#sha256=…` (`sha256sum <file>`), and the text for an office's IT shows it with the command to compare.
 
+## Updates that arrive by themselves
+
+Every build signs a `release.json` (`tools/release.py`, the formats in `contracts/cad-release.json`) and uploads it
+with the installers and connector archives as the artifact `release`; a push to develop signs it with the
+`cad-release` environment's `CAD_RELEASE_SIGNING_KEY`, any other build with a key of its own that no workspace
+trusts. With the repository variable `CAD_RELEASE_PUBLISH` set to `true`, a develop build also publishes it as the
+GitHub prerelease `cad-<version>` and as the rolling `cad-develop`. A workspace whose `CAD_RELEASE_URL` names
+`https://github.com/<repository>/releases/download/cad-develop/release.json` offers that release in place of the
+`CAD_INSTALLER_*` addresses, and a connector that may update itself takes it, as `contracts/cad-addon-pipe.json`
+says under `versions`.
+
 ## Installing silently on Windows
 
 The Windows installer builds on Linux too, with the .NET SDK 8:

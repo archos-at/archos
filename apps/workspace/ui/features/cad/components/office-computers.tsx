@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { useComputerSaid } from '../hooks/use-computer-said'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COMPUTERS_ANCHOR, DEVICES_PATH } from '../lib/office'
+import { ComputerUpdate } from './computer-update'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { usePlaceName } from './place-link'
 
@@ -150,9 +151,10 @@ function ComputerRow({ computer, onEnd }: { computer: OfficeComputerView; onEnd:
           <p className="text-meta text-muted-foreground">
             {t('office.computers.version', { version: computer.version })}
             {computer.knownNewest && ` · ${t('office.computers.newest')}`}
-            {computer.newerVersion && <span className="text-foreground"> · {t('office.computers.newer', { version: computer.newerVersion })}</span>}
+            {computer.newerVersion && computer.updatesBy !== 'automatic' && <span className="text-foreground"> · {t('office.computers.newer', { version: computer.newerVersion })}</span>}
           </p>
         )}
+        <ComputerUpdate computer={computer} />
         {projects && (
           <p className="text-meta text-muted-foreground [overflow-wrap:anywhere]">{t('office.computers.projects', { projects })}</p>
         )}

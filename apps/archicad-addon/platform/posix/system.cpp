@@ -2,10 +2,14 @@
 
 #include "descriptor.hpp"
 #include "module_folder.hpp"
+#include "pipe.hpp"
 
 #include <cerrno>
+#include <cstdio>
+#include <cstdlib>
 #include <ctime>
 
+#include <dirent.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
 
@@ -14,6 +18,27 @@ namespace workspace_panel {
 namespace {
 
 const off_t LongestFile = 64 * 1024;
+const mode_t FileMode = 0644;
+
+std::string environmentValue (const char* name)
+{
+    const char* const value = std::getenv (name);
+    return value != nullptr ? value : "";
+}
+
+bool writeAll (int file, const std::string& contents)
+{
+    std::size_t written = 0;
+    while (written < contents.size ()) {
+        const ssize_t count = ::write (file, contents.data () + written, contents.size () - written);
+        if (count > 0) {
+            written += static_cast<std::size_t> (count);
+        } else if (count < 0 && errno != EINTR) {
+            return false;
+        }
+    }
+    return true;
+}
 
 }
 
@@ -70,6 +95,63 @@ bool readSmallFile (const std::string& path, std::string& contents)
         }
     }
     return true;
+}
+
+bool writeSmallFile (const std::string& path, const std::string& contents)
+{
+    const std::string written = path + ".new";
+    bool complete = false;
+    {
+        const Descriptor file (open (written.c_str (), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, FileMode));
+        complete = file && writeAll (file.get (), contents) && fsync (file.get ()) == 0;
+    }
+    if (!complete || rename (written.c_str (), path.c_str ()) != 0) {
+        unlink (written.c_str ());
+        return false;
+    }
+    return true;
+}
+
+std::vector<std::string> foldersIn (const std::string& folder)
+{
+    std::vector<std::string> names;
+    DIR* const listing = opendir (folder.c_str ());
+    if (listing == nullptr) {
+        return names;
+    }
+    while (const dirent* const entry = readdir (listing)) {
+        const std::string name = entry->d_name;
+        struct stat found = {};
+        if (name != "." && name != ".." && lstat (pathInFolder (folder, { name }).c_str (), &found) == 0 && S_ISDIR (found.st_mode)) {
+            names.push_back (name);
+        }
+    }
+    closedir (listing);
+    return names;
+}
+
+std::string connectorDataFolder ()
+{
+    const std::string chosen = environmentValue ("CAD_CONNECTOR_HOME");
+    if (!chosen.empty ()) {
+        return chosen;
+    }
+#if defined (__APPLE__)
+    return pathInFolder (environmentValue ("HOME"), { "Library", "Application Support", ProductName, "Connector" });
+#else
+    const std::string state = environmentValue ("XDG_STATE_HOME");
+    return pathInFolder (state.empty () ? pathInFolder (environmentValue ("HOME"), { ".local", "state" }) : state, { "cad-connector" });
+#endif
+}
+
+std::string utcNow ()
+{
+    const std::time_t now = std::time (nullptr);
+    std::tm parts = {};
+    char text[32] = {};
+    gmtime_r (&now, &parts);
+    std::strftime (text, sizeof (text), "%Y-%m-%dT%H:%M:%SZ", &parts);
+    return text;
 }
 
 std::int64_t steadyMs ()

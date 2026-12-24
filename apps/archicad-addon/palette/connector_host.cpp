@@ -1,12 +1,15 @@
 #include "connector_host.hpp"
 
+#include "connector_versions.hpp"
 #include "devkit.hpp"
+#include "pipe.hpp"
 
 namespace workspace_panel {
 
 ConnectorHost::ConnectorHost (const Installation& installation, MainThread& mainThread, const Texts& texts) :
     installation (installation),
     mainThread (mainThread),
+    staged (installation.connectorProgram, connectorDataFolder ()),
     connectorSession (*this, texts)
 {
 }
@@ -16,15 +19,24 @@ bool ConnectorHost::connectorInstalled ()
     return fileExists (installation.connectorProgram);
 }
 
-bool ConnectorHost::launchConnector ()
+Launch ConnectorHost::launchConnector ()
 {
     child.reset ();
+    const ConnectorChoice choice = staged.choose ();
     child = ChildProcess::start (
-        { installation.connectorProgram, { "run", "--parent", "addon", "--workspace", installation.origin } },
+        { choice.program, connectorArguments (installation.origin, PipeVersion) },
         [this] (std::string line) { mainThread.post ([this, line] { connectorSession.connectorSaid (line); }); },
-        [this] { mainThread.post ([this] { connectorSession.connectorExited (); }); },
+        [this] (int exitCode) { mainThread.post ([this, exitCode] { connectorSession.connectorExited (exitCode); }); },
         quitLine ());
-    return child != nullptr;
+    Launch launch;
+    launch.started = child != nullptr;
+    launch.stagedVersion = choice.stagedVersion;
+    return launch;
+}
+
+bool ConnectorHost::markBad (const std::string& version, const std::string& reason)
+{
+    return staged.markBad (version, reason);
 }
 
 void ConnectorHost::writeToConnector (const std::string& line)

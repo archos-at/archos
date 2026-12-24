@@ -35,7 +35,7 @@ export async function cadStandingForTurn(
   now = new Date()
 ): Promise<CadStanding> {
   if (!isCadConnectorEnabled(session)) return { switchedOn: false, systems: [], computers: null }
-  const systems = listInstallers().map(({ system }) => system)
+  const systems = (await listInstallers()).map(({ system }) => system)
   if (!onlyAskerReads) return { switchedOn: true, systems, computers: null }
   const devices = await listDevices(personOf(session))
   return {

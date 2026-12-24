@@ -11,6 +11,7 @@ import { folderMergedOperations } from './folder-operations'
 import { knowledgeMergedOperations } from './knowledge-operations'
 import { mailMergedOperations } from './mail-operations'
 import { organizationMergedOperations } from './organization-operations'
+import { platformCadReleaseMergedOperations } from './platform-cad-releases'
 import { projectMergedOperations } from './project-operations'
 import { reviewMergedOperations } from './review-operations'
 import { sensitiveMergedOperations } from './sensitive-operations'
@@ -32,6 +33,7 @@ export const MERGED_OPERATIONS = [
   ...organizationMergedOperations,
   ...connectorMergedOperations,
   ...sensitiveMergedOperations,
+  ...platformCadReleaseMergedOperations,
 ] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]

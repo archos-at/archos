@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "connector_session.hpp"
 #include "pages.hpp"
+#include "pipe.hpp"
 
 #include <vector>
 
@@ -22,12 +23,26 @@ public:
     std::vector<Question> asked;
     std::vector<std::pair<std::int64_t, std::function<void ()>>> later;
     std::function<void ()> whileAsking;
+    std::string staged;
+    bool marks = true;
+    std::vector<std::pair<std::string, std::string>> marked;
 
     bool connectorInstalled () override { return installed; }
-    bool launchConnector () override
+    Launch launchConnector () override
     {
         ++launchCount;
-        return launches;
+        Launch launch;
+        launch.started = launches;
+        launch.stagedVersion = staged;
+        return launch;
+    }
+    bool markBad (const std::string& version, const std::string& reason) override
+    {
+        marked.emplace_back (version, reason);
+        if (marks) {
+            staged.clear ();
+        }
+        return marks;
     }
     void writeToConnector (const std::string& line) override { written.push_back (line); }
     bool ask (const Question& question) override
@@ -138,7 +153,7 @@ void forgetsAnAnswerForAConnectorThatStopped ()
     Fixture f;
     f.session.connect ("code");
     f.host.whileAsking = [&f] {
-        f.session.connectorExited ();
+        f.session.connectorExited (1);
         f.host.runNext ();
     };
     const std::size_t before = f.host.written.size ();
@@ -151,11 +166,11 @@ void restartsWithGrowingDelaysAndGivesUp ()
 {
     Fixture f;
     for (std::int64_t expected = 1000; expected <= 16000; expected *= 2) {
-        f.session.connectorExited ();
+        f.session.connectorExited (1);
         CHECK (f.shows ("\"state\":\"starting\""));
         CHECK_EQUAL (f.host.runNext (), expected);
     }
-    f.session.connectorExited ();
+    f.session.connectorExited (1);
     CHECK_EQUAL (f.host.later.size (), 1u);
     CHECK (f.shows ("\"state\":\"problem\""));
     CHECK (f.shows ("\"reason\":\"connector_stopped\""));
@@ -166,7 +181,7 @@ void restartsWithGrowingDelaysAndGivesUp ()
     f.session.retryAfterProblem ();
     CHECK_EQUAL (f.host.launchCount, 7);
     f.host.later.clear ();
-    f.session.connectorExited ();
+    f.session.connectorExited (1);
     CHECK_EQUAL (f.host.runNext (), 1000);
 }
 
@@ -212,12 +227,12 @@ void tellsWhichProjectThisArchicadHasOpen ()
 void forgivesOldCrashesAfterAStableRun ()
 {
     Fixture f;
-    f.session.connectorExited ();
+    f.session.connectorExited (1);
     f.host.runNext ();
-    f.session.connectorExited ();
+    f.session.connectorExited (1);
     f.host.runNext ();
     f.host.now += RestartPolicy::StableRunMs;
-    f.session.connectorExited ();
+    f.session.connectorExited (1);
     CHECK_EQUAL (f.host.runNext (), 1000);
 }
 
@@ -239,6 +254,104 @@ void reportsAMissingOrUnstartableConnector ()
     }
     CHECK_EQUAL (broken.launchCount, 6);
     CHECK (other.status ().find ("problem") != std::string::npos);
+}
+
+const std::string Newer = "0.1.0.149";
+
+void startsTheNewerConnectorAtOnceWhenAsked ()
+{
+    Fixture f;
+    f.session.connectorExited (NewerConnectorExit);
+    CHECK_EQUAL (f.host.launchCount, 2);
+    CHECK (f.host.later.empty ());
+    CHECK (f.shows ("\"state\":\"starting\""));
+    f.session.connectorExited (NewerConnectorExit);
+    f.session.connectorExited (NewerConnectorExit);
+    CHECK_EQUAL (f.host.launchCount, 4);
+    f.session.connectorExited (NewerConnectorExit);
+    CHECK_EQUAL (f.host.launchCount, 4);
+    CHECK_EQUAL (f.host.runNext (), 1000);
+    CHECK_EQUAL (f.host.launchCount, 5);
+    CHECK (f.host.marked.empty ());
+}
+
+void fallsBackAtOnceFromANewConnectorThatSaysNothing ()
+{
+    FakeHost host;
+    host.staged = Newer;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    CHECK_EQUAL (host.later.size (), 1u);
+    CHECK_EQUAL (host.runNext (), FirstStatusMs + 0);
+    CHECK_EQUAL (host.marked.size (), 1u);
+    CHECK_EQUAL (host.marked.at (0).first, Newer);
+    CHECK_EQUAL (host.marked.at (0).second, "no_status");
+    CHECK_EQUAL (host.launchCount, 2);
+    CHECK (host.later.empty ());
+}
+
+void keepsANewConnectorThatSpeaks ()
+{
+    FakeHost host;
+    host.staged = Newer;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    session.connectorSaid (Connected);
+    host.runNext ();
+    CHECK (host.marked.empty ());
+    CHECK_EQUAL (host.launchCount, 1);
+    host.now += ShortRunMs;
+    session.connectorExited (1);
+    CHECK (host.marked.empty ());
+    CHECK_EQUAL (host.runNext (), 1000);
+}
+
+void fallsBackFromANewConnectorThatKeepsStopping ()
+{
+    FakeHost host;
+    host.staged = Newer;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    session.connectorSaid (Connected);
+    host.runNext ();
+    session.connectorExited (1);
+    CHECK (host.marked.empty ());
+    CHECK_EQUAL (host.runNext (), 1000);
+    CHECK_EQUAL (host.launchCount, 2);
+    session.connectorSaid (Connected);
+    host.now += 5000;
+    session.connectorExited (1);
+    CHECK_EQUAL (host.marked.size (), 1u);
+    CHECK_EQUAL (host.marked.at (0).second, "exits");
+    CHECK_EQUAL (host.launchCount, 3);
+    CHECK (host.staged.empty ());
+}
+
+void fallsBackFromANewConnectorThatCannotStart ()
+{
+    FakeHost host;
+    host.staged = Newer;
+    host.launches = false;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    CHECK_EQUAL (host.marked.size (), 1u);
+    CHECK_EQUAL (host.marked.at (0).second, "exits");
+    CHECK_EQUAL (host.launchCount, 2);
+    CHECK_EQUAL (host.runNext (), 1000);
+}
+
+void waitsWhenTheMarkCannotBeWritten ()
+{
+    FakeHost host;
+    host.staged = Newer;
+    host.marks = false;
+    ConnectorSession session (host, textsIn (Language::English));
+    session.start ();
+    host.runNext ();
+    CHECK_EQUAL (host.marked.size (), 1u);
+    CHECK_EQUAL (host.launchCount, 1);
+    CHECK_EQUAL (host.runNext (), 1000);
+    CHECK_EQUAL (host.launchCount, 2);
 }
 
 void choosesTheLanguageOfArchicad ()
@@ -330,6 +443,12 @@ int main ()
     tellsWhichProjectThisArchicadHasOpen ();
     forgivesOldCrashesAfterAStableRun ();
     reportsAMissingOrUnstartableConnector ();
+    startsTheNewerConnectorAtOnceWhenAsked ();
+    fallsBackAtOnceFromANewConnectorThatSaysNothing ();
+    keepsANewConnectorThatSpeaks ();
+    fallsBackFromANewConnectorThatKeepsStopping ();
+    fallsBackFromANewConnectorThatCannotStart ();
+    waitsWhenTheMarkCannotBeWritten ();
     choosesTheLanguageOfArchicad ();
     asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ();
     promisesNoQuestionThatAnEarlierYesLeavesOut ();

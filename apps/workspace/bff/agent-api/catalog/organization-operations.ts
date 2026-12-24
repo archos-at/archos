@@ -51,7 +51,8 @@ export const organizationGet = mergeOperations({
     'names), each line with its `key`, the projects showing it and the office’s `decision`; `holds` the open legal ' +
     'holds with their entity, reason and id, which needs the compliance permission; `computers` the computers whose ' +
     'Archicad is connected, whose they are and when last seen, which needs org:members:manage; `model-copies` which ' +
-    'Archicad models leave copies in which project, since when. Confirm a convention or place a ' +
+    'Archicad models leave copies in which project, since when; `cad-updates` when the computers take a new version of the ' +
+    'Archicad connection, as the office chose, and the newest version there is. Confirm a convention or place a ' +
     'hold with organization-change.',
   discriminator: 'view',
   variants: {
@@ -62,6 +63,7 @@ export const organizationGet = mergeOperations({
     holds: route(ORGANIZATION_GET.holds),
     computers: route(ORGANIZATION_GET.computers),
     'model-copies': route(ORGANIZATION_GET['model-copies']),
+    'cad-updates': route(ORGANIZATION_GET['cad-updates']),
     usage: route(ORGANIZATION_GET.usage),
     'usage-notice': route(ORGANIZATION_GET['usage-notice']),
     budgets: route(ORGANIZATION_GET.budgets),
@@ -106,7 +108,7 @@ export const organizationSettingsGet = mergeOperations({
 export const organizationChange = mergeOperations({
   name: 'organization-change',
   domain: 'organization',
-  summary: 'Confirm or decline a convention learned from the office’s projects, place a legal hold, or end the connection of a lost computer',
+  summary: 'Confirm or decline a convention learned from the office’s projects, place a legal hold, end the connection of a lost computer, or choose when computers update',
   description:
     'Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of ' +
     'organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a ' +
@@ -115,7 +117,8 @@ export const organizationChange = mergeOperations({
     'folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance ' +
     'permission and answers the hold. Releasing one is the person’s own decision, with control-change. ' +
     '`computer-end` ends the connection of a lost or stolen computer (`deviceId` from organization-get `view: computers`): its access ' +
-    'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage.',
+    'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage. ' +
+    '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage.',
   discriminator: 'act',
   variants: {
     'conventions-decide': route(ORGANIZATION_CHANGE['conventions-decide']),
@@ -127,6 +130,7 @@ export const organizationChange = mergeOperations({
     'model-config': route(ORGANIZATION_CHANGE['model-config']),
     'model-config-activate': route(ORGANIZATION_CHANGE['model-config-activate']),
     'computer-end': route(ORGANIZATION_CHANGE['computer-end']),
+    'cad-updates': route(ORGANIZATION_CHANGE['cad-updates']),
   },
 })
 

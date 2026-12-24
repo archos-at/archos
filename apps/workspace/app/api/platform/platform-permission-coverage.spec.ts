@@ -44,6 +44,9 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => {
 
 const EXPECTED: Record<string, string> = {
   'audit-portal/route.ts POST': 'organizationsView',
+  'cad-releases/[version]/route.ts PUT': 'settingsManage',
+  'cad-releases/[version]/withdraw/route.ts POST': 'settingsManage',
+  'cad-releases/route.ts GET': 'settingsView',
   'cards/route.ts GET': 'settingsView',
   'citation-health/export/route.ts GET': 'organizationsView',
   'citation-health/route.ts GET': 'organizationsView',

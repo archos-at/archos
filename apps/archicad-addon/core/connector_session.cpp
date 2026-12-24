@@ -1,5 +1,6 @@
 #include "connector_session.hpp"
 
+#include "pipe.hpp"
 #include "project_watch.hpp"
 
 namespace workspace_panel {
@@ -23,10 +24,49 @@ void ConnectorSession::start ()
     codeSent = false;
     ++launches;
     lastStatus = ConnectorStatus ();
-    restarts.started (host.nowMs ());
-    if (!host.launchConnector ()) {
+    heardStatus = false;
+    launchedAtMs = host.nowMs ();
+    restarts.started (launchedAtMs);
+    const Launch launch = host.launchConnector ();
+    runningStaged = launch.stagedVersion;
+    if (!launch.started) {
+        if (runningStaged.empty ()) {
+            restartOrGiveUp ();
+        } else {
+            fallBack ("exits");
+        }
+        return;
+    }
+    if (!runningStaged.empty ()) {
+        watchForFirstStatus ();
+    }
+}
+
+void ConnectorSession::watchForFirstStatus ()
+{
+    const int launchedAs = launches;
+    host.runLater (FirstStatusMs, [this, launchedAs] {
+        if (phase == Phase::Running && launches == launchedAs && !heardStatus && !runningStaged.empty ()) {
+            fallBack ("no_status");
+        }
+    });
+}
+
+void ConnectorSession::fallBack (const std::string& reason)
+{
+    const bool marked = host.markBad (runningStaged, reason);
+    runningStaged.clear ();
+    if (marked) {
+        startAgainAtOnce ();
+    } else {
         restartOrGiveUp ();
     }
+}
+
+void ConnectorSession::startAgainAtOnce ()
+{
+    phase = Phase::Idle;
+    start ();
 }
 
 void ConnectorSession::retryAfterProblem ()
@@ -37,11 +77,21 @@ void ConnectorSession::retryAfterProblem ()
     }
 }
 
-void ConnectorSession::connectorExited ()
+void ConnectorSession::connectorExited (int exitCode)
 {
-    if (phase == Phase::Running) {
-        restartOrGiveUp ();
+    if (phase != Phase::Running) {
+        return;
     }
+    const std::int64_t nowMs = host.nowMs ();
+    if (exitCode == NewerConnectorExit && restarts.startsNewerAtOnce (nowMs)) {
+        startAgainAtOnce ();
+        return;
+    }
+    if (!runningStaged.empty () && nowMs - launchedAtMs < ShortRunMs && ++shortRuns[runningStaged] >= ShortRunsUntilBad) {
+        fallBack ("exits");
+        return;
+    }
+    restartOrGiveUp ();
 }
 
 void ConnectorSession::restartOrGiveUp ()
@@ -83,6 +133,7 @@ void ConnectorSession::connectorSaid (const std::string& line)
     }
     const ConnectorMessage message = readConnectorLine (line);
     if (message.kind == ConnectorMessage::Kind::Status) {
+        heardStatus = true;
         lastStatus = message.status;
     } else if (message.kind == ConnectorMessage::Kind::Confirm) {
         askToConnect (message.personName, message.organizationName);

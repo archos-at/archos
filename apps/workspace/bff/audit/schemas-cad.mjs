@@ -10,4 +10,16 @@ export const CAD_AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'cad_model' }],
     metadata: { projectId: 'string', documentId: 'string', copies: 'number' },
   },
+  'org.cad_updates.updated': {
+    targets: [{ type: 'organization' }],
+    metadata: { mode: 'string', previous: 'string', delayDays: 'number', approvedVersion: 'string' },
+  },
+  'platform.cad_release.rollout_set': {
+    targets: [{ type: 'cad_release_version' }],
+    metadata: { share: 'number', previous: 'number' },
+  },
+  'platform.cad_release.withdrawn': {
+    targets: [{ type: 'cad_release_version' }],
+    metadata: { reason: 'string' },
+  },
 })

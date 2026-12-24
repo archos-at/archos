@@ -60,6 +60,7 @@ export interface WebPushConfig {
 export interface CadInstallersConfig {
   windowsUrl: string;
   macosUrl: string;
+  releaseUrl: string;
 }
 
 export interface SkillsConfig {
@@ -135,6 +136,7 @@ export function loadAppServices(
     cadInstallers: {
       windowsUrl: cfg.get("cadInstallerWindowsUrl") ?? "",
       macosUrl: cfg.get("cadInstallerMacosUrl") ?? "",
+      releaseUrl: cfg.get("cadReleaseUrl") ?? "",
     },
     skills: {
       minIntervalMinutes: num(cfg, "skillMinIntervalMinutes", 15),

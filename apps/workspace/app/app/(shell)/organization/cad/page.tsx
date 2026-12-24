@@ -1,7 +1,7 @@
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/ui/page-header'
-import { OfficeComputersCard, OfficeCopiesCard, OfficeCopyingProvider, OfficeRolloutCard } from '@/features/cad'
+import { OfficeComputersCard, OfficeCopiesCard, OfficeCopyingProvider, OfficeRolloutCard, OfficeUpdatesCard } from '@/features/cad'
 import { getLocale, getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -10,6 +10,7 @@ import { canManageMembers, isOrgAdmin } from '@/lib/authz/organizations'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { listInstallers } from '@/lib/cad/installers'
 import { officeFacts } from '@/lib/cad/office-facts'
+import { officeUpdatesStanding } from '@/lib/cad/office-updates'
 import { hostedIn } from '@/lib/legal'
 import { modelSharingStanding } from '@/lib/organizations/model-sharing-standing'
 
@@ -18,13 +19,14 @@ export default async function OrganizationCadPage(): Promise<JSX.Element> {
     if (!isCadConnectorEnabled(session)) notFound()
     const t = await getTranslations(organizationCopy)
     const locale = await getLocale()
-    const installers = isOrgAdmin(session) ? listInstallers() : []
+    const installers = isOrgAdmin(session) ? await listInstallers() : []
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t('sections.cad.title')} subtitle={t('sections.cad.subtitle')} />
         <OfficeCopyingProvider initial={await modelSharingStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}>
           {installers.length > 0 && <OfficeRolloutCard installers={installers} facts={await officeFacts(session, locale)} />}
           <OfficeComputersCard seesAll={canManageMembers(session)} />
+          <OfficeUpdatesCard initial={await officeUpdatesStanding(session.organizationId)} canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
           <OfficeCopiesCard storedIn={hostedIn(locale)} />
         </OfficeCopyingProvider>
       </div>

@@ -38,4 +38,6 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'whether linked CAD models share their state with their project is switched through PUT /api/organization/model-sharing, which takes a boolean and audits it',
   modelSharingChoice:
     'who switched the sharing of CAD models and when is written by PUT /api/organization/model-sharing with the switch itself',
+  cadUpdates:
+    'when the computers of the office take a new version of the CAD connector is changed through PUT /api/organization/cad-updates, which validates the choice and audits it',
 } as const

@@ -2689,6 +2689,13 @@
       "when": 1797956160000,
       "tag": "0383_cad_device_telemetry",
       "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1797956220000,
+      "tag": "0384_cad_updates",
+      "breakpoints": true
     }
   ]
 }

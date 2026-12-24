@@ -158,6 +158,9 @@ bool ProcessGroup::hasExited ()
     if (waitid (P_PID, static_cast<id_t> (leader), &info, WEXITED | WNOHANG | WNOWAIT) != 0) {
         return errno == ECHILD;
     }
+    if (info.si_code == CLD_EXITED) {
+        code = info.si_status;
+    }
     return info.si_code == CLD_EXITED || info.si_code == CLD_KILLED || info.si_code == CLD_DUMPED;
 }
 

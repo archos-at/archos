@@ -106,7 +106,7 @@ bool needsEscaping (const ChildProcess::Command& command)
 
 class WindowsChildProcess final : public ChildProcess {
 public:
-    WindowsChildProcess (std::function<void (std::string)> onLine, std::function<void ()> onExit, const std::string& farewellLine) :
+    WindowsChildProcess (std::function<void (std::string)> onLine, std::function<void (int)> onExit, const std::string& farewellLine) :
         onLine (std::move (onLine)), onExit (std::move (onExit)), farewellLine (farewellLine)
     {
     }
@@ -165,7 +165,7 @@ public:
 
 private:
     std::function<void (std::string)> onLine;
-    std::function<void ()> onExit;
+    std::function<void (int)> onExit;
     std::string farewellLine;
     Handle job;
     Handle process;
@@ -240,11 +240,15 @@ private:
             }
         }
         const HANDLE either[] = { process.get (), stopEvent.get () };
+        int code = UnknownExit;
         if (WaitForMultipleObjects (2, either, FALSE, ExitGraceMs) == WAIT_TIMEOUT) {
             TerminateJobObject (job.get (), 1);
+        } else {
+            DWORD exited = STILL_ACTIVE;
+            code = GetExitCodeProcess (process.get (), &exited) && exited != STILL_ACTIVE ? static_cast<int> (exited) : UnknownExit;
         }
         if (!stopping) {
-            onExit ();
+            onExit (code);
         }
     }
 
@@ -273,7 +277,7 @@ private:
 std::unique_ptr<ChildProcess> ChildProcess::start (
     const Command& command,
     std::function<void (std::string)> onLine,
-    std::function<void ()> onExit,
+    std::function<void (int)> onExit,
     const std::string& farewellLine)
 {
     std::unique_ptr<WindowsChildProcess> child (new WindowsChildProcess (std::move (onLine), std::move (onExit), farewellLine));

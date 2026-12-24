@@ -477,6 +477,7 @@ export const MERGED_ROUTES = {
     holds: 'hold-list',
     computers: 'organization-computers-get',
     'model-copies': 'organization-model-copies-get',
+    'cad-updates': 'organization-cad-updates-get',
     usage: 'organization-usage-get',
     'usage-notice': 'organization-usage-notice-get',
     budgets: 'organization-budget-get',
@@ -505,6 +506,7 @@ export const MERGED_ROUTES = {
     'model-config': 'organization-model-config-set',
     'model-config-activate': 'organization-model-config-version-activate',
     'computer-end': 'organization-computer-end',
+    'cad-updates': 'organization-cad-updates-set',
   },
   'design-system-get': {
     resolved: 'design-system-resolve',
@@ -522,6 +524,11 @@ export const MERGED_ROUTES = {
     'file-delete': 'design-system-file-delete',
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
+  },
+  'platform-cad-release': {
+    get: 'platform-cad-releases-get',
+    rollout: 'platform-cad-release-rollout-set',
+    withdraw: 'platform-cad-release-withdraw',
   },
   ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,

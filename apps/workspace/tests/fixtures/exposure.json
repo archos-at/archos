@@ -6876,6 +6876,20 @@
     "organization-model-copies-get"
    ]
   },
+  "organization-get#cad-updates": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-updates-get"
+   ]
+  },
   "organization-get#usage": {
    "kind": "variant",
    "domain": "organization",
@@ -7273,6 +7287,20 @@
    "reason": null,
    "routes": [
     "organization-computer-end"
+   ]
+  },
+  "organization-change#cad-updates": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-cad-updates-set"
    ]
   },
   "design-system-get#resolved": {
@@ -8385,6 +8413,48 @@
    "reason": null,
    "routes": [
     "organization-audit-portal-link-create"
+   ]
+  },
+  "platform-cad-release#get": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-releases-get"
+   ]
+  },
+  "platform-cad-release#rollout": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-release-rollout-set"
+   ]
+  },
+  "platform-cad-release#withdraw": {
+   "kind": "variant",
+   "domain": "platform",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": true,
+   "withheld": null,
+   "reason": "the operator console is the platform operator’s, not an office’s: every write there reaches every tenant",
+   "routes": [
+    "platform-cad-release-withdraw"
    ]
   },
   "knowledge-search": {

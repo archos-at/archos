@@ -27,7 +27,7 @@ const std::size_t MostWaitingLines = 256;
 
 class PosixChildProcess final : public ChildProcess {
 public:
-    PosixChildProcess (std::function<void (std::string)> onLine, std::function<void ()> onExit, const std::string& farewellLine) :
+    PosixChildProcess (std::function<void (std::string)> onLine, std::function<void (int)> onExit, const std::string& farewellLine) :
         onLine (std::move (onLine)), onExit (std::move (onExit)), farewellLine (farewellLine)
     {
     }
@@ -78,7 +78,7 @@ public:
 
 private:
     std::function<void (std::string)> onLine;
-    std::function<void ()> onExit;
+    std::function<void (int)> onExit;
     std::string farewellLine;
     ProcessGroup group;
     Descriptor input;
@@ -129,7 +129,7 @@ private:
             sendOnce ();
         }
         if (waitForExit (ExitGraceMs)) {
-            onExit ();
+            onExit (group.exitCode ());
         }
     }
 
@@ -226,7 +226,7 @@ private:
 std::unique_ptr<ChildProcess> ChildProcess::start (
     const Command& command,
     std::function<void (std::string)> onLine,
-    std::function<void ()> onExit,
+    std::function<void (int)> onExit,
     const std::string& farewellLine)
 {
     std::unique_ptr<PosixChildProcess> child (new PosixChildProcess (std::move (onLine), std::move (onExit), farewellLine));

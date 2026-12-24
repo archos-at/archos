@@ -14,6 +14,7 @@ run          bff/bim/model-shelf.integration.spec.ts
 run          bff/bim/model-kinds-repository.integration.spec.ts
 run          bff/cad/cad.integration.spec.ts
 run          bff/cad/office-computers.integration.spec.ts
+run          bff/cad/update-outcomes.integration.spec.ts
 run          bff/cad/change-approval.integration.spec.ts
 run          bff/cad/states/states.integration.spec.ts
 run          bff/cad/states/issued-states.integration.spec.ts

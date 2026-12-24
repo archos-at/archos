@@ -2,15 +2,19 @@
 #include "heard.hpp"
 #include "module_folder.hpp"
 #include "platform.hpp"
+#include "staged_check.hpp"
 
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <thread>
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <ftw.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -59,6 +63,7 @@ void talksBothWaysAndReportsTheExit ()
     CHECK_EQUAL (heard.lines.at (2), "https://app.example.com");
     CHECK_EQUAL (heard.lines.at (3), "a \"quoted\" one\\");
     CHECK_EQUAL (heard.lines.at (4), "heard crash");
+    CHECK_EQUAL (heard.exitCode, 7);
 }
 
 void deliversEveryLineBeforeTheExit ()
@@ -76,6 +81,7 @@ void noticesACrashWhenAGrandchildHoldsThePipe ()
     const auto child = heard.start ({ "leave-grandchild" });
     CHECK (heard.waitFor ([&heard] { return heard.exited; }));
     CHECK_EQUAL (heard.lines.size (), 1u);
+    CHECK_EQUAL (heard.exitCode, 3);
     CHECK (endsSoon (numberIn (heard.lines.at (0))));
 }
 
@@ -161,7 +167,7 @@ void startsInItsFolderWithoutTheHostsSignals ()
 
 void refusesWhatItCannotStart ()
 {
-    CHECK (ChildProcess::start ({ "/missing/none", {} }, [] (std::string) {}, [] {}, "") == nullptr);
+    CHECK (ChildProcess::start ({ "/missing/none", {} }, [] (std::string) {}, [] (int) {}, "") == nullptr);
 }
 
 void leavesNoDescriptorsBehind ()
@@ -237,6 +243,44 @@ void readsSmallFiles ()
     CHECK (fileChangedAt (pathInFolder (addOnFolder (), { "missing" })) == 0);
 }
 
+int removeOne (const char* path, const struct stat*, int, FTW*)
+{
+    return std::remove (path);
+}
+
+void choosesAStagedConnectorInAFolder ()
+{
+    std::string root = pathInFolder (addOnFolder (), { "staged-XXXXXX" });
+    CHECK (mkdtemp (&root[0]) != nullptr);
+    checks::choosesTheNewestHealthyConnector (root, [] (const std::string& folder) { mkdir (folder.c_str (), 0700); });
+    checks::replacesASmallFileWhole (root);
+    const std::string outside = pathInFolder (root, { "outside" });
+    mkdir (outside.c_str (), 0700);
+    CHECK (symlink (outside.c_str (), pathInFolder (root, { "data", "versions", "0.9.0.1" }).c_str ()) == 0);
+    CHECK_EQUAL (foldersIn (pathInFolder (root, { "data", "versions" })).size (), 6u);
+    nftw (root.c_str (), removeOne, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+void findsTheConnectorDataFolder ()
+{
+    const char* const home = std::getenv ("HOME");
+    const std::string homeBefore = home == nullptr ? "" : home;
+    setenv ("CAD_CONNECTOR_HOME", "/data/connector", 1);
+    CHECK_EQUAL (connectorDataFolder (), "/data/connector");
+    unsetenv ("CAD_CONNECTOR_HOME");
+    setenv ("HOME", "/home/anna", 1);
+#if defined (__APPLE__)
+    CHECK_EQUAL (connectorDataFolder (), std::string ("/home/anna/Library/Application Support/") + ProductName + "/Connector");
+#else
+    unsetenv ("XDG_STATE_HOME");
+    CHECK_EQUAL (connectorDataFolder (), "/home/anna/.local/state/cad-connector");
+    setenv ("XDG_STATE_HOME", "/state", 1);
+    CHECK_EQUAL (connectorDataFolder (), "/state/cad-connector");
+    unsetenv ("XDG_STATE_HOME");
+#endif
+    setenv ("HOME", homeBefore.c_str (), 1);
+}
+
 void findsTheFolderTheBundleLiesIn ()
 {
     CHECK_EQUAL (folderOfModule ("/Add-Ons/WorkspacePanel/Panel.bundle/Contents/MacOS/Panel"), "/Add-Ons/WorkspacePanel");
@@ -267,5 +311,7 @@ int main (int count, char** arguments)
     connectorDiesWithAHostThatIsKilled (arguments[0], "host-after-farewell");
     readsSmallFiles ();
     findsTheFolderTheBundleLiesIn ();
+    choosesAStagedConnectorInAFolder ();
+    findsTheConnectorDataFolder ();
     return checks::report ("posix platform");
 }

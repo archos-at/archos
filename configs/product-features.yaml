@@ -563,6 +563,12 @@ not_a_use:
     - {event: cad_palette_signed_out, reason: the palette waiting for a sign-in; the sign-in click is counted}
     - {event: cad_palette_offline, reason: failure}
     - {event: cad_palette_problem, reason: failure}
+    - {event: cad_update_staged, reason: a computer fetching a newer connector by itself}
+    - {event: cad_update_started, reason: a computer starting the connector it fetched}
+    - {event: cad_update_installed, reason: a computer installing a newer version by itself}
+    - {event: cad_update_failed, reason: a computer telling an update failed}
+    - {event: cad_update_rolled_back, reason: a computer going back to its installed connector}
+    - {event: cad_update_withdrawn, reason: a computer leaving a version the platform took back}
   tools:
     - {tool: workspace__describe, reason: read an operation's input before the door ran it; retired, search_operations shows the input now}
     - {tool: call_operation, reason: the agent's door to every workspace operation; the operation is in its input}

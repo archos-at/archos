@@ -63,11 +63,12 @@ class AddonPipe:
     source: IO[bytes]
     target: IO[bytes]
     origin: str
+    pipe: int | None = None
     connector: Connector = field(init=False)
     lines: asyncio.Queue[bytes] = field(default_factory=asyncio.Queue)
 
     async def run(self) -> None:
-        self.connector = Connector(self.origin, self.tell)
+        self.connector = Connector(self.origin, self.tell, self.pipe)
         loop = asyncio.get_running_loop()
         threading.Thread(target=self._read, args=(loop,), daemon=True).start()
         running = asyncio.create_task(self.connector.run())

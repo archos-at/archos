@@ -24,6 +24,10 @@ EXAMPLES = {
 STAND_INS = {"basis": "0" * 64}
 
 
+def flat_literal(words: object) -> list[str]:
+    return [word for one in get_args(words) for word in (flat_literal(one) if get_args(one) else [one])]
+
+
 def test_every_example_is_known():
     assert CONNECTOR["examples"].keys() == EXAMPLES.keys()
 
@@ -52,10 +56,23 @@ def test_the_sync_names_only_input_fields_this_connector_reads():
     sent = wire.SyncRequest(
         connector_version="0.1.0", busy=False, working_on=[], wait_seconds=0, instances=[], problems=[]
     ).model_dump(by_alias=True)
-    assert sent["accepts"] == list(wire.ACCEPTED_INPUT_FIELDS) == CONNECTOR["examples"]["syncRequest"]["accepts"]
+    named = [*wire.ACCEPTED_INPUT_FIELDS, *wire.ACCEPTED_ANSWER_FIELDS]
+    assert sent["accepts"] == named == CONNECTOR["examples"]["syncRequest"]["accepts"]
     for accepted in wire.ACCEPTED_INPUT_FIELDS:
         kind, field = accepted.split(".")
         assert field in {info.alias for info in KINDS[kind][0].model_fields.values()}
+    answered = {info.alias or name for name, info in wire.SyncResponse.model_fields.items()}
+    assert set(wire.ACCEPTED_ANSWER_FIELDS) <= answered
+
+
+def test_the_update_words_are_the_contract_s():
+    updates = CONNECTOR["updates"]
+    assert list(get_args(wire.UpdatePart)) == updates["parts"]
+    assert list(get_args(wire.UpdateOutcomeKind)) == updates["outcomes"]
+    assert list(get_args(wire.MachineUpdates)) == updates["machineUpdates"]
+    assert updates["mostPerSync"] == wire.MOST_OUTCOMES_A_SYNC
+    assert updates["reasonPattern"] == wire.UPDATE_REASON
+    assert flat_literal(wire.ConnectorReason) == updates["connectorReasons"]
 
 
 def test_the_kinds_are_the_contract_s():

@@ -21,9 +21,11 @@ public:
     bool hasExited ();
     void kill ();
     bool collect ();
+    int exitCode () const { return code; }
 
 private:
     pid_t leader = -1;
+    int code = -1;
     pid_t guard = -1;
     Descriptor lifeline;
 

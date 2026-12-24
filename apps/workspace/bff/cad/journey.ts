@@ -5,13 +5,21 @@ import type { EndedBecause } from './device-ending'
 import type { CadOwner } from './live'
 import { telemetryAllows, type CadSignal } from './machine-telemetry'
 import type { CadInstallOutcome } from './report-wire'
+import type { CadUpdateOutcome, CadUpdatePart } from './update-wire'
 import type { CadCallKind, CadErrorCode, CadTakeBack } from './wire'
 
 export type CadCallEnd = 'completed' | 'failed' | 'lost'
 export type CadTakenBackBy = 'written' | 'undone_in_program' | 'already_former'
+interface CadUpdateStep {
+  version: string
+  from_version: string | null
+  part: CadUpdatePart
+  reason: string | null
+}
+type CadUpdateSteps = { [O in CadUpdateOutcome as `cad_update_${O}`]: CadUpdateStep }
 
 /** Each step of a person's way with the CAD program, and all it carries: codes, versions, counts, durations; never a name, text, path or value. */
-export interface CadJourney {
+export interface CadJourney extends CadUpdateSteps {
   cad_installer_downloaded: { system: string; version: string | null; signed: boolean }
   cad_install_finished: { action: 'install' | 'remove'; outcome: CadInstallOutcome; version: string; installed_version: string | null; quiet: boolean }
   cad_computer_connected: { again: boolean }
@@ -34,6 +42,8 @@ const FAILS: { [S in CadStep]?: (properties: CadJourney[S]) => boolean } = {
   cad_install_finished: ({ outcome }) => outcome !== 'done',
   cad_call_finished: ({ outcome }) => outcome !== 'completed',
   cad_change_refused: () => true,
+  cad_update_failed: () => true,
+  cad_update_rolled_back: () => true,
 }
 
 export function signalOf<S extends CadStep>(step: S, properties: CadJourney[S]): CadSignal {

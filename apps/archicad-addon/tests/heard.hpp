@@ -13,6 +13,7 @@ struct Heard {
     std::condition_variable changed;
     std::vector<std::string> lines;
     bool exited = false;
+    int exitCode = workspace_panel::ChildProcess::UnknownExit;
 
     template <typename Condition>
     bool waitFor (Condition condition)
@@ -30,8 +31,9 @@ struct Heard {
                 lines.push_back (line);
                 changed.notify_all ();
             },
-            [this] {
+            [this] (int code) {
                 const std::lock_guard<std::mutex> lock (mutex);
+                exitCode = code;
                 exited = true;
                 changed.notify_all ();
             },

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 
 namespace workspace_panel {
@@ -18,12 +19,18 @@ struct Question {
     std::string no;
 };
 
+struct Launch {
+    bool started = false;
+    std::string stagedVersion;
+};
+
 class SessionHost {
 public:
     virtual ~SessionHost () = default;
 
     virtual bool connectorInstalled () = 0;
-    virtual bool launchConnector () = 0;
+    virtual Launch launchConnector () = 0;
+    virtual bool markBad (const std::string& version, const std::string& reason) = 0;
     virtual void writeToConnector (const std::string& line) = 0;
     virtual bool ask (const Question& question) = 0;
     virtual void runLater (std::int64_t delayMs, std::function<void ()> task) = 0;
@@ -40,7 +47,7 @@ public:
     void start ();
     void retryAfterProblem ();
     void connectorSaid (const std::string& line);
-    void connectorExited ();
+    void connectorExited (int exitCode);
 
     bool connect (const std::string& code);
     void projectShown (const std::string& path);
@@ -56,6 +63,10 @@ private:
     RestartPolicy restarts;
     Phase phase = Phase::Idle;
     int launches = 0;
+    std::string runningStaged;
+    bool heardStatus = false;
+    std::int64_t launchedAtMs = 0;
+    std::map<std::string, int> shortRuns;
     bool codeSent = false;
     bool asking = false;
     bool declined = false;
@@ -63,6 +74,9 @@ private:
     std::int64_t codeSentAtMs = 0;
 
     void restartOrGiveUp ();
+    void startAgainAtOnce ();
+    void fallBack (const std::string& reason);
+    void watchForFirstStatus ();
     void giveUp (const std::string& message, const std::string& reason);
     bool canAsk () const;
     bool askPerson (const Question& question);

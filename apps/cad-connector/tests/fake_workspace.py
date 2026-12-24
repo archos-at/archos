@@ -17,6 +17,7 @@ CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
 STATE_PATH = "/api/cad/connector/states"
 CALL_PATH = re.compile(r"^/api/cad/connector/calls/([^/]+)/(result|file)$")
+DOWNLOADS = "/downloads/"
 
 
 @dataclass
@@ -54,6 +55,11 @@ class FakeWorkspace:
         self.states: list[dict] = []
         self.before_delivery: Callable[[], None] = lambda: None
         self.before_file: Callable[[], object] = lambda: None
+        self.update: dict | None = None
+        self.downloads: dict[str, bytes] = {}
+        self.fetched: list[tuple[str, str | None]] = []
+        self.failing_downloads = 0
+        self.cut_download_after: int | None = None
         self.changed = threading.Condition()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (_Handler,), {"workspace": self}))
         self.server.daemon_threads = True
@@ -167,6 +173,34 @@ class _Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:
         self._route("DELETE", b"")
 
+    def do_GET(self) -> None:
+        workspace = self.workspace
+        name = self.path.removeprefix(DOWNLOADS)
+        wanted = self.headers.get("Range")
+        workspace.fetched.append((name, wanted))
+        data = workspace.downloads.get(name) if self.path.startswith(DOWNLOADS) else None
+        if workspace.failing_downloads > 0:
+            workspace.failing_downloads -= 1
+            self._send_bytes(503, b"")
+        elif data is None:
+            self._send_bytes(404, b"")
+        elif wanted and (start := int(wanted.removeprefix("bytes=").split("-")[0])) < len(data):
+            self._send_bytes(206, data[start:], {"Content-Range": f"bytes {start}-{len(data) - 1}/{len(data)}"})
+        else:
+            cut, workspace.cut_download_after = workspace.cut_download_after, None
+            self._send_bytes(200, data, sent=cut)
+
+    def _send_bytes(
+        self, status: int, body: bytes, headers: dict[str, str] | None = None, sent: int | None = None
+    ) -> None:
+        self.send_response_only(status)
+        for name, value in {"Content-Length": str(len(body)), **(headers or {})}.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body[:sent])
+        if sent is not None:
+            self.close_connection = True
+
     def _route(self, method: str, body: bytes) -> None:
         workspace = self.workspace
         workspace.requests.append((method, self.path))
@@ -237,7 +271,10 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if call is not None:
             workspace.before_delivery()
-        self._send(200, {"call": call.document if call else None, "bindings": workspace.bindings})
+        answer = {"call": call.document if call else None, "bindings": workspace.bindings}
+        if "update" in request.accepts:
+            answer["update"] = workspace.update
+        self._send(200, answer)
 
     def _next_call(self, request: SyncRequest) -> PlacedCall | None:
         if request.busy:

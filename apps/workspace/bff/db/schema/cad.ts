@@ -18,6 +18,7 @@ import type {
 } from '@/lib/cad/wire'
 import type { CadTelemetry } from '@/lib/cad/machine-telemetry'
 import type { CadShowInput } from '@/lib/cad/show-wire'
+import type { CadMachineUpdates } from '@/lib/cad/update-wire'
 import type { CadTrail } from '@/lib/cad/take-back-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
@@ -52,6 +53,7 @@ export const cadDevices = pgTable(
     telemetry: text('telemetry').$type<CadTelemetry>().notNull().default('on'),
     addonVersion: text('addon_version'),
     cadLanguage: text('cad_language'),
+    updatesBy: text('updates_by').$type<CadMachineUpdates>(),
   },
   (table) => ({
     credentialKnown: check('cad_devices_credential_known', sql`${table.credential} IN ('code', 'token')`),
