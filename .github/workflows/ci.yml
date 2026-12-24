@@ -58,7 +58,8 @@ jobs:
       py_extra: ${{ steps.pysel.outputs.py_extra || '[]' }}
       py_matrix: ${{ steps.pysel.outputs.py_matrix || '[]' }}
       ui_mode: ${{ steps.pysel.outputs.ui_mode || 'full' }}
-      ui_files: ${{ steps.pysel.outputs.ui_files || '[]' }}
+      ui_specs: ${{ steps.pysel.outputs.ui_specs || '[]' }}
+      ui_since: ${{ steps.pysel.outputs.ui_since || '' }}
       rls_mode: ${{ steps.pysel.outputs.rls_mode || 'full' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -557,13 +558,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+      - name: The commit the selection diffs from
+        if: github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ needs.changes.outputs.ui_since }}
+        run: |
+          . ci/git_auth.sh
+          git fetch --no-tags --quiet --depth=1 origin "$SINCE"
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
           RLS_SUITE_REQUIRED: "1"
           RLS_MIGRATION_CHECKS: ${{ needs.changes.outputs.migrations == 'true' && '1' || '0' }}
           # A pull request runs the suites its change reaches; every push runs all of them.
-          RLS_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select' && needs.changes.outputs.ui_files || '' }}
+          RLS_SINCE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rls_mode == 'select' && needs.changes.outputs.ui_since || '' }}
 
   workspace-test:
     name: Workspace tests (shard ${{ matrix.shard }}/4)
@@ -586,9 +595,13 @@ jobs:
       - name: The specs this change reaches, shard ${{ matrix.shard }}/4
         if: needs.changes.outputs.ui_mode == 'select'
         env:
+          GH_TOKEN: ${{ github.token }}
           SHARD: ${{ matrix.shard }}/4
-          FILES_JSON: ${{ needs.changes.outputs.ui_files }}
-        run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
+          SINCE: ${{ needs.changes.outputs.ui_since }}
+          SPECS_JSON: ${{ needs.changes.outputs.ui_specs }}
+        run: |
+          (. ci/git_auth.sh && git fetch --no-tags --quiet --depth=1 origin "$SINCE")
+          task workspace:test:changed SHARD="$SHARD" BASE="$SINCE" SPECS="$(jq -r 'join(" ")' <<<"$SPECS_JSON")"
 
   workspace-e2e:
     name: Workspace browser tests (Playwright, Chromium)

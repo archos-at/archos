@@ -79,30 +79,43 @@ export async function findConnectorTools(session: AuthorizedSession, input: Conn
       return [{ id: connector.id, connector: connector.name, tool: name, title, description, inputSchema, changes, waitsForPerson: verdict === 'asks' }]
     }),
   )
-  const ranked = rankedTools(tools, input.query ?? '')
-  const limit = input.limit ?? DEFAULT_FOUND
-  const listed = ranked.slice(0, limit)
+  const listed = toolsFor(tools, input.query ?? '', input.limit ?? DEFAULT_FOUND)
+  const shown = new Set(listed)
   return {
     instructions: usable.flatMap(({ connector, account }) =>
       account?.instructions && listed.some(({ id }) => id === connector.id) ? [{ connector: connector.name, text: account.instructions }] : [],
     ),
     tools: listed,
-    more: Math.max(0, ranked.length - limit),
+    others: usable.flatMap(({ connector: { id, name } }) => {
+      const names = tools.filter((tool) => tool.id === id && !shown.has(tool)).map(({ tool }) => tool)
+      return names.length > 0 ? [{ id, connector: name, tools: names }] : []
+    }),
     unavailable: offered
       .filter((connection) => !usable.includes(connection))
       .map(({ connector }) => ({ connector: connector.name, why: on.get(connector.id) ? ('signed-out' as const) : ('switched-off-here' as const) })),
   }
 }
 
+/** Tools asked for by name come alone. A query that singles none out shows them only where they all fit. */
+function toolsFor(tools: FoundTool[], query: string, limit: number): FoundTool[] {
+  const words = query.split(/[\s,]+/).filter(Boolean)
+  const named = tools.filter(({ tool }) => words.includes(tool))
+  if (named.length > 0 && words.every((word) => named.some(({ tool }) => tool === word))) return named
+  const ranked = rankedTools(tools, query)
+  if (named.length === 0 && ranked.length === 0) return tools.length > limit ? [] : tools
+  return [...new Set([...named, ...ranked])].slice(0, limit)
+}
+
 function rankedTools(tools: FoundTool[], query: string): FoundTool[] {
-  if (!query) return tools
   const texts = tools.map((tool) => ({
     tool,
     text: { name: tool.tool, summary: `${tool.connector} ${tool.title ?? ''}`, description: tool.description },
   }))
   const score = operationScorer(query, texts.map(({ text }) => text))
-  return texts
-    .map(({ tool, text }) => ({ tool, score: score(text) }))
+  const hits = texts.map(({ tool, text }) => ({ tool, score: score(text) }))
+  if (hits.every((hit) => hit.score === hits[0]?.score)) return []
+  return hits
+    .filter((hit) => hit.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((hit) => hit.tool)
 }
@@ -141,7 +154,7 @@ async function standingOf(session: AuthorizedSession, asked: { id: string } & Co
 async function requireTool(person: Person, connection: Connection, name: string): Promise<ConnectorTool> {
   const known = requireSignedIn(connection).tools.find((tool) => tool.name === name)
   const tool = known ?? (await readToolsAgain(person, connection)).find((now) => now.name === name)
-  if (!tool) throw new NotFoundError(`${connection.connector.name} has no tool ${name}. connector-tool-find lists what it has.`)
+  if (!tool) throw new NotFoundError(`${connection.connector.name} has no tool ${name}. connector-tool-find lists what it has.`, { reason: 'connector-tool-gone' })
   return tool
 }
 
@@ -166,7 +179,7 @@ export async function callConnectorTool(
   const verdict = verdictOf(setting, readRestricted(await conversationRecord(session.organizationId, conversationId, projectId)))
   if (verdict === 'hidden') throw new ForbiddenError(`The person blocked ${toolTitleOf(tool)} at ${connector.name}.`, { reason: 'connector-blocked' })
   const misfit = misfitOf(tool, given)
-  if (misfit) throw new BadRequestError(misfit)
+  if (misfit) throw new BadRequestError(misfit, { reason: 'connector-misfit' })
   if (verdict === 'asks' && !approved) throw new ConnectorNeedsPersonError(`${connector.name}: ${toolTitleOf(tool)}`)
   if (!(await admitConnectorUse({ ...person, conversationId }))) throw onlyAlone()
   const called = (outcome: string) => audit(session, 'connector.called', id, { tool: tool.name, setting, outcome, conversationId }, request)

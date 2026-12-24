@@ -16,5 +16,5 @@ export function recordSections(row: Row, columns: readonly Column[]): Section[] 
     const rows = recordsIn(value)
     return sharedInLead(wholeTable(rows, `${name} (${rows.length}):`))
   })
-  return [...(lines.length > 0 ? [{ blocks: lines }] : []), ...tables]
+  return [...(lines.length > 0 ? [{ blocks: [lines.join('\n')] }] : []), ...tables]
 }

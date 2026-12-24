@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent, type JSX } from 'react'
+import { useRef, useState, type FormEvent, type JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,13 +22,16 @@ export interface SignInKeyDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (key: string) => Promise<void>
+  /** Takes the focus once the person is signed in, as the button that opened this is gone then. */
+  focusAfterwards: () => void
 }
 
-export function SignInKeyDialog({ name, open, onOpenChange, onSubmit }: SignInKeyDialogProps): JSX.Element {
+export function SignInKeyDialog({ name, open, onOpenChange, onSubmit, focusAfterwards }: SignInKeyDialogProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<SignInProblem | null>(null)
+  const signedIn = useRef(false)
 
   const change = (next: boolean): void => {
     if (busy) return
@@ -43,6 +46,7 @@ export function SignInKeyDialog({ name, open, onOpenChange, onSubmit }: SignInKe
     setProblem(null)
     try {
       await onSubmit(key.trim())
+      signedIn.current = true
       setKey('')
       onOpenChange(false)
     } catch (error) {
@@ -54,7 +58,15 @@ export function SignInKeyDialog({ name, open, onOpenChange, onSubmit }: SignInKe
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent aria-busy={busy || undefined}>
+      <DialogContent
+        aria-busy={busy || undefined}
+        onCloseAutoFocus={(event) => {
+          if (!signedIn.current) return
+          signedIn.current = false
+          event.preventDefault()
+          focusAfterwards()
+        }}
+      >
         <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t('key.title', { name })}</DialogTitle>

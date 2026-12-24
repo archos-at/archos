@@ -49,8 +49,8 @@ export async function removeConnector(id: string): Promise<void> {
   await request(connectorPath(id), 'DELETE')
 }
 
-export async function signInToConnector(id: string, key?: string): Promise<ConnectorSignInResponse> {
-  const response = await request(`${connectorPath(id)}/sign-in`, 'POST', key ? { key } : {})
+export async function signInToConnector(id: string, key?: string, signal?: AbortSignal): Promise<ConnectorSignInResponse> {
+  const response = await request(`${connectorPath(id)}/sign-in`, 'POST', key ? { key } : {}, signal)
   return connectorSignInResponseSchema.parse(await response.json())
 }
 

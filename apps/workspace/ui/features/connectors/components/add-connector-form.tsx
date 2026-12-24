@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react'
 import { ArrowLeft, ChevronRight, Info } from 'lucide-react'
 import { addConnector, removeConnector, signInToConnector } from '@/adapters/api/connectors-client'
 import { ApiRequestError } from '@/adapters/api/api-error'
@@ -14,11 +14,13 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { MAX_CONNECTOR_NAME, MAX_CONNECTOR_URL, type ConnectorAdd, type ConnectorView, type DirectoryEntry } from '@/lib/connectors/wire'
 import { cn } from '@/lib/utils'
+import { AGAIN_BECAUSE, type AddAgain } from '../hooks/use-adding'
 import { fullAddress } from '../lib/full-address'
 import { leaveForSignIn } from '../lib/leave-for-sign-in'
 
@@ -27,25 +29,33 @@ type SignInWay = (typeof SIGN_IN_WAYS)[number]
 
 const WAY_LABELS: Record<SignInWay, string> = { automatic: 'form.automatic', key: 'form.withKey', app: 'form.withApp' }
 
-const ADD_PROBLEMS = ['urlInvalid', 'urlRefused', 'unreachable', 'exists', 'keyRefused', 'needsApp', 'appRefused', 'failed'] as const
-type AddProblem = (typeof ADD_PROBLEMS)[number]
+type AddressProblem = 'urlInvalid' | 'urlRefused' | 'unreachable' | 'issuerMismatch' | 'exists'
+type AddProblem = AddressProblem | AddAgain['because'] | 'keyRefused' | 'limit' | 'failed'
 
-const ADDRESS_PROBLEMS: readonly (AddProblem | null)[] = ['urlInvalid', 'urlRefused', 'unreachable', 'exists']
+const ADDRESS_PROBLEMS: readonly (AddProblem | null)[] = ['urlInvalid', 'urlRefused', 'unreachable', 'issuerMismatch', 'exists']
+
+const WAY_BECAUSE: Partial<Record<AddProblem, 'app' | 'key'>> = { needsApp: 'app', appRefused: 'app', needsKey: 'key' }
+const FIELD_OF_WAY = { app: '#connector-form-client-id', key: '#connector-form-key' } as const
 
 const PROBLEM_OF_REASON: Readonly<Record<string, AddProblem>> = {
   'connector-address': 'urlRefused',
   'connector-unreachable': 'unreachable',
+  'connector-issuer-mismatch': 'issuerMismatch',
   'connector-exists': 'exists',
+  'connector-limit': 'limit',
   'connector-signed-out': 'keyRefused',
 }
 
 const addProblemOf = (error: unknown): AddProblem =>
   (error instanceof ApiRequestError && error.reason && PROBLEM_OF_REASON[error.reason]) || 'failed'
 
+/** While it waits, the person can still give up. Once they are leaving for the sign-in page, it is too late. */
+export type AddingStage = 'filling' | 'waiting' | 'leaving'
+
 export interface AddConnectorFormProps {
   forOffice: boolean
-  /** A connector whose service wants a registered app: it is added again, with one. */
-  again: ConnectorView | null
+  connectors: readonly ConnectorView[]
+  again: AddAgain | null
   /** Picked in the directory: its address is fixed, and how it signs people in is known. */
   entry: DirectoryEntry | null
   /** What the address field starts with. */
@@ -53,32 +63,49 @@ export interface AddConnectorFormProps {
   onBack: (() => void) | null
   onAdded: (connector: ConnectorView) => void
   onListChanged: () => void
-  busy: boolean
-  onBusy: (busy: boolean) => void
+  stage: AddingStage
+  onStage: (stage: AddingStage) => void
 }
 
 export function AddConnectorForm({
   forOffice,
+  connectors,
   again,
   entry,
   address: startAddress,
   onBack,
   onAdded,
   onListChanged,
-  busy,
-  onBusy,
+  stage,
+  onStage,
 }: AddConnectorFormProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
-  const [name, setName] = useState(again?.name ?? entry?.title.slice(0, MAX_CONNECTOR_NAME) ?? '')
-  const [url, setUrl] = useState(again?.url ?? entry?.url ?? startAddress)
-  const [way, setWay] = useState<SignInWay>(again ? 'app' : (entry?.signIn ?? 'automatic'))
+  const [name, setName] = useState(again?.connector.name ?? entry?.title.slice(0, MAX_CONNECTOR_NAME) ?? '')
+  const [url, setUrl] = useState(again?.connector.url ?? entry?.url ?? startAddress)
+  const [way, setWay] = useState<SignInWay>((again && WAY_BECAUSE[again.because]) ?? entry?.signIn ?? 'automatic')
   const [key, setKey] = useState('')
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const [advanced, setAdvanced] = useState(again !== null)
   const [confirmed, setConfirmed] = useState(false)
-  const [problem, setProblem] = useState<AddProblem | null>(again ? 'needsApp' : null)
-  const [toReplace, setToReplace] = useState(again?.id ?? null)
+  const [problem, setProblem] = useState<AddProblem | null>(again?.because ?? null)
+  const [toReplace, setToReplace] = useState<string | null>(null)
+  const busy = stage !== 'filling'
+  const form = useRef<HTMLFormElement>(null)
+  const waited = useRef(false)
+  const open = useRef(new AbortController())
+  useEffect(() => {
+    const until = new AbortController()
+    open.current = until
+    return () => until.abort()
+  }, [])
+
+  useEffect(() => {
+    const cameBack = waited.current && stage === 'filling'
+    waited.current = stage !== 'filling'
+    const wayNow = problem && WAY_BECAUSE[problem]
+    if (cameBack && wayNow && !isCoarsePointer()) form.current?.querySelector<HTMLElement>(FIELD_OF_WAY[wayNow])?.focus()
+  }, [stage, problem])
 
   const keyGiven = way !== 'key' || forOffice || key.trim() !== ''
   const appGiven = way !== 'app' || clientId.trim() !== ''
@@ -95,10 +122,11 @@ export function AddConnectorForm({
 
   const takeBack = async (id: string, because: AddProblem): Promise<void> => {
     setProblem(because)
-    if (because === 'needsApp') {
-      setWay('app')
-      setAdvanced(true)
-    }
+    const wayNow = WAY_BECAUSE[because]
+    if (wayNow) setWay(wayNow)
+    if (wayNow || (because === 'keyRefused' && !wantsKey)) setAdvanced(true)
+    const wasThereBefore = connectors.some((connector) => connector.id === id)
+    if (wasThereBefore) return onListChanged()
     try {
       await removeConnector(id)
     } catch {
@@ -113,12 +141,17 @@ export function AddConnectorForm({
       setToReplace(null)
       onListChanged()
     }
+    const { signal } = open.current
     const connector = await addConnector(inputWith(address))
-    if (forOffice && way === 'key') return onAdded(connector)
     try {
-      const answer = await signInToConnector(connector.id, way === 'key' ? key.trim() : undefined)
-      if (answer.needs === 'registered-app') return await takeBack(connector.id, way === 'app' ? 'appRefused' : 'needsApp')
-      if (answer.signInUrl && !forOffice) return leaveForSignIn(answer.signInUrl)
+      signal.throwIfAborted()
+      if (forOffice && way === 'key') return onAdded(connector)
+      const answer = await signInToConnector(connector.id, way === 'key' ? key.trim() : undefined, signal)
+      if (answer.needs === 'registered-app' || answer.needs === 'key') return await takeBack(connector.id, AGAIN_BECAUSE[answer.needs])
+      if (answer.signInUrl && !forOffice) {
+        onStage('leaving')
+        await leaveForSignIn(answer.signInUrl)
+      }
       onAdded(answer.connector)
     } catch (error) {
       await takeBack(connector.id, addProblemOf(error))
@@ -131,13 +164,14 @@ export function AddConnectorForm({
     if (!address) return setProblem('urlInvalid')
     setUrl(address)
     setProblem(null)
-    onBusy(true)
+    onStage('waiting')
     try {
       await add(address)
     } catch (error) {
       setProblem(addProblemOf(error))
+      if (error instanceof ApiRequestError && error.status === 403) onListChanged()
     } finally {
-      onBusy(false)
+      onStage('filling')
     }
   }
 
@@ -160,7 +194,7 @@ export function AddConnectorForm({
   )
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="flex min-w-0 flex-col gap-5">
+    <form ref={form} onSubmit={(event) => void submit(event)} noValidate className="flex min-w-0 flex-col gap-5">
       <DialogHeader>
         {onBack && (
           <Button
@@ -241,8 +275,8 @@ export function AddConnectorForm({
             {t('form.advanced')}
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-4 pt-3">
-            {(problem === 'needsApp' || problem === 'appRefused') && (
-              <Alert variant="warning" data-testid="connector-form-app-note">
+            {problem && WAY_BECAUSE[problem] && (
+              <Alert variant="warning" data-testid="connector-form-note">
                 <Info aria-hidden />
                 <AlertDescription className="text-foreground">{t(`form.${problem}`)}</AlertDescription>
               </Alert>
@@ -300,12 +334,12 @@ export function AddConnectorForm({
             {t(forOffice ? 'form.responsibleOffice' : 'form.responsibleMine')}
           </Label>
         </div>
-        {problem === 'failed' && <FieldError>{t('form.failed')}</FieldError>}
+        {(problem === 'failed' || problem === 'limit') && <FieldError>{t(`form.${problem}`)}</FieldError>}
       </FieldGroup>
 
       <DialogFooter>
         <DialogClose asChild>
-          <Button type="button" variant="ghost" disabled={busy} data-testid="connector-form-cancel">
+          <Button type="button" variant="ghost" disabled={stage === 'leaving'} data-testid="connector-form-cancel">
             {t('form.cancel')}
           </Button>
         </DialogClose>

@@ -69,8 +69,6 @@ UI_FULL = (
     UI + "bunfig.toml",
     UI + "next.config.ts",
     UI + "config/test-runner/**",
-    UI + "scripts/related-specs.mjs",
-    UI + "scripts/blast-radius.mjs",
     UI + "tests/mocks/**",
     UI + "ui/adapters/api/documents-schemas.ts",
     UI + "ui/features/documents/types.ts",
@@ -270,15 +268,16 @@ def decide_ui(changed: list[str], disk_readers: DiskReaders) -> tuple[str, list[
     declared = {glob for inputs in disk_readers.values() if inputs for glob in inputs}
     if not any(_matches(path, UI_INPUTS) or _matches(path, declared) for path in changed):
         return "none", [], "nothing a UI spec reads changed"
-    mine = sorted(path.removeprefix(UI) for path in changed if path.startswith(UI))
+    mine = {path.removeprefix(UI) for path in changed if path.startswith(UI)}
     undeclared = {spec for spec, inputs in disk_readers.items() if inputs is None}
     reached = {spec for spec, inputs in disk_readers.items() if inputs and any(_matches(p, inputs) for p in changed)}
-    files = sorted(set(mine) | undeclared | reached)
+    readers = sorted((undeclared | reached) - mine)
     reason = (
-        f"{len(mine)} changed UI files, plus {len(reached)} of {len(disk_readers) - len(undeclared)} "
-        f"tree-reading specs whose declared inputs changed and {len(undeclared)} that declare none"
+        f"{len(mine)} changed UI files for `bun test --changed`, plus {len(reached)} of "
+        f"{len(disk_readers) - len(undeclared)} tree-reading specs whose declared inputs changed "
+        f"and {len(undeclared)} that declare none"
     )
-    return "select", files, reason
+    return "select", readers, reason
 
 
 def decide_rls(changed: list[str], disk_readers: DiskReaders) -> tuple[str, str]:
@@ -378,6 +377,11 @@ def cheaper(candidates: list[Reference], cost: Callable[[Reference], int]) -> Re
     return min(candidates, key=lambda candidate: (cost(candidate), len(candidate[0])))
 
 
+def changed_since(base: str, chosen: Reference) -> str:
+    *_, reference, commit = chosen
+    return _git("rev-parse", base).strip() if reference == "base" else commit
+
+
 def recorded_database(get: Get) -> bool:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     query = urllib.parse.urlencode({"key": CACHE_PREFIX, "ref": "refs/heads/develop", "per_page": "1"})
@@ -414,15 +418,16 @@ def main(argv: list[str]) -> int:
         ui = "ui" in redefined or decide_ui(paths, disk_readers)[0] == "full"
         return python + ui
 
-    changed, since, reference, commit = cheaper(changed_paths(argv[1], os.environ.get("TESTED", "")), full_suites)
+    chosen = cheaper(changed_paths(argv[1], os.environ.get("TESTED", "")), full_suites)
+    changed, since, reference, commit = chosen
     py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
-    ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
+    ui_mode, ui_specs, ui_reason = decide_ui(changed, disk_readers)
     rls_mode, rls_reason = decide_rls(changed, disk_readers)
     redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
     if "py" in redefined:
         py_mode, py_extra, py_reason = "full", [], "the job that runs it changed"
     if "ui" in redefined:
-        ui_mode, ui_files, ui_reason = "full", [], "the job that runs it changed"
+        ui_mode, ui_specs, ui_reason = "full", [], "the job that runs it changed"
     if "rls" in redefined:
         rls_mode, rls_reason = "full", "the job that runs it changed"
     print(f"changes since {since}: {len(changed)} files")
@@ -435,7 +440,8 @@ def main(argv: list[str]) -> int:
             handle.write(f"since={since}\nreference={reference}\n")
             handle.write(f"py_mode={py_mode}\npy_extra={json.dumps(py_extra)}\n")
             handle.write(f"py_matrix={json.dumps(python_jobs(changed, py_extra))}\n")
-            handle.write(f"ui_mode={ui_mode}\nui_files={json.dumps(ui_files)}\n")
+            handle.write(f"ui_mode={ui_mode}\nui_specs={json.dumps(ui_specs)}\n")
+            handle.write(f"ui_since={changed_since(argv[1], chosen)}\n")
             handle.write(f"rls_mode={rls_mode}\n")
     return 0
 

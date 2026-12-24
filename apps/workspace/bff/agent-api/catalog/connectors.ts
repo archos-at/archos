@@ -73,7 +73,9 @@ export const connectorOperations = [
     summary: 'Connect an outside service by its MCP server’s address',
     description:
       'Adds an MCP server for the caller alone, or with `forOffice` for every member, who each sign in themselves. The ' +
-      'person confirms that they are responsible for the server and for what is sent there.',
+      'person confirms that they are responsible for the server and for what is sent there. An address the caller already ' +
+      'has is refused, unless `clientId` or `signIn: key` gives another way to sign in: that changes the connector they have ' +
+      'and keeps the settings of its tools.',
     method: 'POST',
     path: '/api/connectors',
     body: connectorAddSchema,

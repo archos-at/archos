@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { MAX_ICON_BYTES, findIcon, iconsOfPage } from './icon'
+import { MAX_ICON_BYTES, findIcon, iconIsFresh, iconsOfPage } from './icon'
 import type { Outbound } from './outbound'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -55,6 +55,24 @@ describe('the picture of a connected service', () => {
       'https://service.example/touch.png': PNG,
     })
     expect(await findIcon(SERVER, {}, outbound)).toMatchObject({ type: 'image/png', namedByServer: false })
+  })
+
+  it('is found at the top of a page however long that is', async () => {
+    const page = `<html><link rel="icon" href="/mark.png">${'<p>text</p>'.repeat(200_000)}</html>`
+    const outbound = web({ 'https://service.example/': page, 'https://service.example/mark.png': PNG })
+    expect(await findIcon(SERVER, {}, outbound)).toMatchObject({ type: 'image/png' })
+  })
+
+  it('is found on the last of its sites when the others name some that do not load', async () => {
+    const broken = '<link rel="icon" href="/a.svg"><link rel="icon" href="/b.svg">'
+    const outbound = web({
+      'https://docs.service.example/': broken,
+      'https://mcp.service.example/': broken,
+      'https://service.example/': '<link rel="icon" href="/mark.png">',
+      'https://service.example/mark.png': PNG,
+    })
+    const named = [{ src: 'https://cdn.example/1.png' }, { src: 'https://cdn.example/2.png' }]
+    expect(await findIcon(SERVER, { icons: named, websiteUrl: 'https://docs.service.example/' }, outbound)).toMatchObject({ type: 'image/png' })
   })
 
   it('falls back to the picture browsers ask every website for', async () => {
@@ -114,4 +132,17 @@ describe('the picture of a connected service', () => {
       'https://service.example/a.png',
     ])
   })
+})
+
+describe('when a picture is looked for again', () => {
+  const HOUR = 60 * 60 * 1000
+  const DAY = 24 * HOUR
+  it.each([
+    ['one that was found', true, 29 * DAY, true],
+    ['one that was found', true, 31 * DAY, false],
+    ['none, which may have been a site that was down', false, 0.9 * HOUR, true],
+    ['none, which may have been a site that was down', false, 1.1 * HOUR, false],
+  ])('%s: found %j, %d ms ago', (_, wasFound, age, fresh) => expect(iconIsFresh(new Date(Date.now() - age), wasFound)).toBe(fresh))
+
+  it('is at once where nobody ever looked', () => expect(iconIsFresh(null, false)).toBe(false))
 })

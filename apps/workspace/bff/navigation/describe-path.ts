@@ -30,7 +30,7 @@ const APP_SECTIONS: Record<string, PathLabel> = {
   organization: { namespace: 'nav', key: 'returnTargets.organization' },
   platform: { namespace: 'nav', key: 'returnTargets.platform' },
   profile: { namespace: 'nav', key: 'returnTargets.profile' },
-  'profile/connectors': { namespace: 'nav', key: 'sections.connectors' },
+  'profile/connectors': { namespace: 'nav', key: 'returnTargets.connectors' },
   chat: { namespace: 'nav', key: 'sections.chat' },
 }
 

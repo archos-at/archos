@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -18,8 +19,10 @@ from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.wire_v2 import StepStartedBody
 from agent.core.deep.middleware.grounding import GroundingMiddleware
+from agent.tools.door_records import EVIDENCE_KEY
 from agent.tools.execute.tool_data import handing_tool_data_to_the_door
 from agent.tools.workspace import register as workspace
+from agent.tools.workspace.client import RECORDS_META_KEY
 from agent.tools.workspace.connector_calls import CONNECTOR_CALL
 from agent.tools.workspace.connector_calls import CONNECTOR_TOOL_FIND
 from agent.tools.workspace.connector_calls import OUTSIDE_PROVENANCE
@@ -145,6 +148,17 @@ async def test_the_links_of_an_answer_stay_with_its_result(server) -> None:  # n
     assert links_of(ToolMessage(content="x", tool_call_id="1", artifact=with_facts(None, facts))) == [page]
 
 
+async def test_what_the_service_said_is_there_for_the_check_of_the_answer(server) -> None:  # noqa: F811
+    answer = json.loads(structured_answer(answered(), PRINTED))
+    answer["result"]["_meta"] = {RECORDS_META_KEY: {EVIDENCE_KEY: PRINTED}}
+    server.append(json.dumps(answer))
+
+    with collecting_facts() as facts:
+        await workspace.run_call(CONNECTOR_CALL, CALL)
+
+    assert facts.evidence == PRINTED
+
+
 async def test_the_reading_carries_the_connector(server) -> None:  # noqa: F811
     server.append(structured_answer(answered(), PRINTED))
 
@@ -229,7 +243,7 @@ async def test_nothing_a_service_answers_becomes_a_source(server) -> None:  # no
 
 async def test_a_search_over_several_connectors_names_none(server) -> None:  # noqa: F811
     server.append(
-        structured_answer({"tools": [DRIVE_TOOL, NOTION_TOOL], "more": 0, "unavailable": []}, "Found 2 tools.")
+        structured_answer({"tools": [DRIVE_TOOL, NOTION_TOOL], "others": [], "unavailable": []}, "Found 2 tools.")
     )
 
     with capturing_settled_rows() as rows:

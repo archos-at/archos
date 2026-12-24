@@ -53,7 +53,8 @@ export interface ConnectorStoreProps {
 
 export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenConnector, onAddByHand, onAddAddress }: ConnectorStoreProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
-  const { found, failed, retry, loadMore, address, searching, scrolledTo } = search
+  const { failed, retry, loadMore, address, searching, scrolledTo } = search
+  const found = address && (searching || failed || !search.found?.entries.length) ? null : search.found
   const field = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
 
@@ -99,8 +100,8 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
     }
     if (count <= before.count || results.current?.contains(document.activeElement)) return
     if (document.activeElement === field.current) return
-    goTo(cardsIn(results.current)[before.count])
-  }, [round, count])
+    goTo(cardsIn(results.current)[before.count + (address ? 1 : 0)])
+  }, [round, count, address])
 
   const byHand = (
     <Button variant="secondary" onClick={onAddByHand} data-testid="connector-store-by-hand" data-attr="connector-store-by-hand">
@@ -109,18 +110,9 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
   )
 
   const shown = (): ReactNode => {
-    if (address) {
-      return (
-        <ul onKeyDown={betweenCards}>
-          <li className="flex min-w-0">
-            <AddressCard address={address} onChoose={() => onAddAddress(address)} />
-          </li>
-        </ul>
-      )
-    }
-    if (failed) return <LoadError title={t('store.loadError')} onRetry={retry} />
-    if (!found) return <LoadingCards label={t('store.loading')} />
-    if (found.entries.length === 0) {
+    if (failed && !address) return <LoadError title={t('store.loadError')} onRetry={retry} />
+    if (!found && !address) return <LoadingCards label={t('store.loading')} />
+    if (found?.entries.length === 0) {
       return (
         <EmptyState
           variant="bare"
@@ -135,8 +127,13 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
     return (
       <>
         <ul className={COLUMNS} onKeyDown={betweenCards}>
-          {found.entries.map((entry) => {
-            const there = connectors.find(({ url }) => url === entry.url)
+          {address && (
+            <li className="col-span-full flex min-w-0">
+              <AddressCard address={address} onChoose={() => onAddAddress(address)} />
+            </li>
+          )}
+          {found?.entries.map((entry) => {
+            const there = connectors.find(({ id, url }) => id === entry.connectorId || url === entry.url)
             return (
               <li key={entry.id} className="flex min-w-0">
                 <DirectoryCard entry={entry} added={there !== undefined} onChoose={() => (there ? onOpenConnector(there.id) : onPick(entry))} />
@@ -144,16 +141,18 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
             )
           })}
         </ul>
-        <LoadMore
-          auto={false}
-          hasMore={found.more}
-          loading={found.paging === 'loading'}
-          failed={found.paging === 'failed'}
-          onLoadMore={loadMore}
-          loadMoreLabel={t('store.more')}
-          loadingLabel={t('store.loadingMore')}
-          failedLabel={t('store.moreFailed')}
-        />
+        {found && (
+          <LoadMore
+            auto={false}
+            hasMore={found.more}
+            loading={found.paging === 'loading'}
+            failed={found.paging === 'failed'}
+            onLoadMore={loadMore}
+            loadMoreLabel={t('store.more')}
+            loadingLabel={t('store.loadingMore')}
+            failedLabel={t('store.moreFailed')}
+          />
+        )}
       </>
     )
   }
@@ -175,8 +174,7 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
         onKeyDown={fromField}
       />
       <p role="status" className="sr-only" data-testid="connector-store-count">
-        {address && `${t('store.addAddress')}: ${address}`}
-        {!address && found && !searching && !failed && countText(found, t)}
+        {[address && `${t('store.addAddress')}: ${address}`, found && !searching && !failed && countText(found, t)].filter(Boolean).join('. ')}
       </p>
       <div
         ref={results}
@@ -191,7 +189,7 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-2">
-        {!address && !failed && found && found.entries.length > 0 && <Source />}
+        {!failed && found && found.entries.length > 0 && <Source />}
         <p className="text-muted-foreground text-sm">
           {t('store.notListed')}{' '}
           <Button variant="inline" onClick={onAddByHand} data-testid="connector-store-own" data-attr="connector-store-own">

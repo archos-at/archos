@@ -80,8 +80,8 @@ export class ResourceRightsLostError extends ApiError {
 }
 
 export class NotFoundError extends ApiError {
-  constructor(message = 'Not found') {
-    super(404, 'NOT_FOUND', message)
+  constructor(message = 'Not found', details?: unknown) {
+    super(404, 'NOT_FOUND', message, details)
   }
 }
 

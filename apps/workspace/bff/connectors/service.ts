@@ -11,7 +11,7 @@ import { audit, hostOf, keepIcon, mayServeOffice, personOf, readToolsAgain, requ
 import { ConnectorAddressError } from './errors'
 import { requireConnectors } from './feature'
 import { openOutbound } from './outbound'
-import { countConnectors, deleteConnector, insertConnector, selectConnections, selectIcon } from './repository'
+import { changeOwnConnector, countConnectors, deleteConnector, insertConnector, selectConnections, selectConnectorsAt, selectIcon } from './repository'
 import { forgetSignIn } from './signing-in'
 import { MAX_CONNECTOR_URL, type ConnectorAdd, type ConnectorList, type ConnectorSettingChange, type ConnectorView } from './wire'
 
@@ -52,6 +52,25 @@ function checkedAddress(given: string): string {
   throw new ConnectorAddressError(`The address is longer than ${MAX_CONNECTOR_URL} characters.`)
 }
 
+const wayToSignIn = async ({ organizationId }: AuthorizedSession, id: string, input: ConnectorAdd) => ({
+  signIn: input.signIn ?? 'automatic',
+  clientId: input.clientId ?? null,
+  sealedClientSecret: input.clientSecret ? await sealAppSecret(organizationId, id, input.clientSecret) : null,
+})
+
+/** An address the person already has, given with another way to sign in, changes their connector there: its tool settings stay. */
+async function changeWayToSignIn(session: AuthorizedSession, url: string, input: ConnectorAdd, request: Request): Promise<ConnectorView | null> {
+  const person = personOf(session)
+  const id = (await selectConnectorsAt(person, [url])).get(url)
+  const [held] = id ? await selectConnections(person, id) : []
+  if (!id || held?.connector.ownerUserId !== session.userId) return null
+  if (!input.clientId && (input.signIn !== 'key' || held.connector.signIn === 'key')) return null
+  await forgetSignIn(person, held)
+  await changeOwnConnector(person, id, { name: input.name, ...(await wayToSignIn(session, id, input)) })
+  await audit(session, 'connector.sign_in_way_changed', id, { host: hostOf(url) }, request)
+  return viewNow(session, id)
+}
+
 export async function addConnector(session: AuthorizedSession, input: ConnectorAdd, request: Request): Promise<ConnectorView> {
   requireConnectors(session)
   const forOffice = input.forOffice === true
@@ -59,20 +78,20 @@ export async function addConnector(session: AuthorizedSession, input: ConnectorA
   if (!forOffice && !(await memberConnectorsAllowed(session.organizationId))) {
     throw new ForbiddenError('The office does not let members add connectors of their own.')
   }
+  const url = checkedAddress(input.url)
+  const changed = forOffice ? null : await changeWayToSignIn(session, url, input, request)
+  if (changed) return changed
   if ((await countConnectors(personOf(session), forOffice)) >= MAX_CONNECTORS) {
     throw new ConflictError(`There can be at most ${MAX_CONNECTORS}. Remove one that nobody uses.`, { reason: 'connector-limit' })
   }
   const id = randomUUID()
-  const url = checkedAddress(input.url)
   const added = await insertConnector({
     id,
     organizationId: session.organizationId,
     ownerUserId: forOffice ? null : session.userId,
     name: input.name,
     url,
-    signIn: input.signIn ?? 'automatic',
-    clientId: input.clientId ?? null,
-    sealedClientSecret: input.clientSecret ? await sealAppSecret(session.organizationId, id, input.clientSecret) : null,
+    ...(await wayToSignIn(session, id, input)),
     confirmedBy: session.userId,
   })
   if (!added) throw new ConflictError('There is already a connector with this address.', { reason: 'connector-exists' })

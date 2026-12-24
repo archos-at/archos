@@ -272,16 +272,37 @@ def test_the_next_push_of_a_pull_request_repeats_only_the_checks_of_the_whole_tr
 
 
 def test_only_a_pull_request_runs_part_of_the_isolation_suite():
-    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_CHANGED" in step.get("env", {}))
-    changed = step["env"]["RLS_CHANGED"]
-    outputs = {"rls_mode": "select", "ui_files": '["bff/a.ts"]'}
+    step = next(step for step in JOBS["workspace-rls"]["steps"] if "RLS_SINCE" in step.get("env", {}))
+    since = step["env"]["RLS_SINCE"]
+    outputs = {"rls_mode": "select", "ui_since": "b4se"}
 
     def given(event, **more):
-        return resolve(changed, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
+        return resolve(since, github={"event_name": event}, needs={"changes": {"outputs": outputs | more}})
 
-    assert given("pull_request") == '["bff/a.ts"]'
+    assert given("pull_request") == "b4se"
     assert given("pull_request", rls_mode="full") == ""
     assert given("push") == ""
+
+
+@pytest.mark.parametrize("job", ["workspace-test", "workspace-rls"])
+def test_a_selecting_job_fetches_the_commit_bun_diffs_from_before_it_runs(job):
+    steps = JOBS[job]["steps"]
+    reads = [i for i, step in enumerate(steps) if "needs.changes.outputs.ui_since" in str(step.get("env", {}))]
+    fetches = [i for i in reads if 'git fetch --no-tags --quiet --depth=1 origin "$SINCE"' in steps[i]["run"]]
+
+    assert fetches
+    assert fetches[0] == reads[0]
+    assert ". ci/git_auth.sh" in steps[fetches[0]]["run"]
+    assert steps[fetches[0]]["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
+def test_every_output_the_jobs_read_from_the_plan_is_one_it_writes():
+    plan = (ROOT / "ci" / "pr_selection.py").read_text(encoding="utf-8")
+    outputs = JOBS["changes"]["outputs"]
+
+    for name in ("ui_mode", "ui_specs", "ui_since", "rls_mode"):
+        assert f"steps.pysel.outputs.{name}" in outputs[name]
+        assert f"{name}=" in plan
 
 
 def test_a_selected_result_counts_only_where_it_is_proven():

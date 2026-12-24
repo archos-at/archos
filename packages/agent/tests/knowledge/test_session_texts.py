@@ -4,7 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from agent.common import bff_http
 from agent.common import files_contract
+from agent.common.stored_file import StoredFileUnavailable
+from agent.common.stored_file import locate_stored_file
+from agent.common.version_ref import VersionSelector
 from agent.knowledge import session_texts
 from tests.file_service_fakes import install as install_file_service
 
@@ -68,3 +72,44 @@ def test_outside_a_chat_of_an_organisation_nothing_is_kept(service, turn, conver
 def test_a_home_holds_only_what_the_service_takes_in_a_home():
     assert session_texts.chat_home("s_abc/def ghi") == "chat.abc_def_ghi"
     assert len(session_texts.chat_home("s_" + "x" * 400)) == 200
+
+
+SCOPE = f"s_{CONVERSATION}"
+
+
+@pytest.fixture
+def app_without_the_document(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise bff_http.BffRefusedError("Document not found", status=404, body={"code": "NOT_FOUND"})
+
+    monkeypatch.setattr(bff_http, "get_json", refuse)
+
+
+def test_a_kept_text_is_found_again_although_the_app_has_no_document_of_it(service, turn, app_without_the_document):
+    session_texts.keep("§ 1 Scope", "law.txt", "https://example.org/a")
+    kept = session_texts.document_id(SCOPE, "law.txt")
+
+    found = locate_stored_file(SCOPE, "law.txt", {}, document_id=kept)
+
+    assert (found.organization_id, found.document_id) == ("org-1", kept)
+    assert service.files[found.file_id].content.endswith("§ 1 Scope".encode())
+
+
+@pytest.mark.parametrize(
+    ("scope", "document_id", "version", "reason"),
+    [
+        (SCOPE, "0b0d6f5e-7a53-4a37-8c0e-5d0d7f2f9c44", None, "refused"),
+        ("s_another-chat", session_texts.document_id("s_another-chat", "law.txt"), None, "refused"),
+        (SCOPE, session_texts.document_id(SCOPE, "law.txt"), VersionSelector("v2"), "no_such_version"),
+        (SCOPE, session_texts.document_id(SCOPE, "never-kept.txt"), None, "refused"),
+    ],
+)
+def test_only_the_text_this_chat_kept_is_found_so(
+    service, turn, app_without_the_document, scope, document_id, version, reason
+):
+    session_texts.keep("§ 1 Scope", "law.txt", "https://example.org/a")
+
+    with pytest.raises(StoredFileUnavailable) as refused:
+        locate_stored_file(scope, "law.txt", {}, document_id=document_id, version=version)
+
+    assert refused.value.reason == reason

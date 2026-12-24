@@ -2,6 +2,7 @@
 
 import { useRef, type JSX } from 'react'
 import { toast } from 'sonner'
+import { ApiRequestError } from '@/adapters/api/api-error'
 import { removeConnector } from '@/adapters/api/connectors-client'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslations } from '@/i18n'
@@ -26,8 +27,11 @@ export function RemoveConnectorDialog({ connector, open, onOpenChange, onRemoved
     try {
       await removeConnector(id)
     } catch (error) {
-      toast.error(t('errors.remove'))
-      throw error
+      const alreadyGone = error instanceof ApiRequestError && error.status === 404
+      if (!alreadyGone) {
+        toast.error(t('errors.remove'))
+        throw error
+      }
     }
     removed.current = true
     toast.success(t('removed', { name }))

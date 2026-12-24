@@ -57,6 +57,7 @@ import {
   worstFinding,
 } from '../lib/derivation-header'
 import { splitCount } from '../lib/split-count-label'
+import { isConnectorStep } from '../lib/workspace-operations'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
 import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
@@ -346,7 +347,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     todos.length === 0 &&
     !showTechnicalSteps
   ) {
-    if (overview.single.action.proposed) return null
+    if (overview.single.action.proposed && (besidePrompt || !isConnectorStep(overview.single.action))) return null
     return citationScope(<SingleStepLine step={overview.single} card={sourceCards[0]} />, 'single')
   }
 

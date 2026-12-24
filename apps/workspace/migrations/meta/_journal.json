@@ -2574,85 +2574,92 @@
     {
       "idx": 367,
       "version": "7",
-      "when": 1797951660000,
-      "tag": "0367_cad_connection",
+      "when": 1797955200000,
+      "tag": "0367_connector_directory_rules",
       "breakpoints": true
     },
     {
       "idx": 368,
       "version": "7",
-      "when": 1797951720000,
-      "tag": "0368_cad_showings",
+      "when": 1797955260000,
+      "tag": "0368_cad_connection",
       "breakpoints": true
     },
     {
       "idx": 369,
       "version": "7",
-      "when": 1797951780000,
-      "tag": "0369_cad_change_decisions",
+      "when": 1797955320000,
+      "tag": "0369_cad_showings",
       "breakpoints": true
     },
     {
       "idx": 370,
       "version": "7",
-      "when": 1797951840000,
-      "tag": "0370_cad_instance_waiting",
+      "when": 1797955380000,
+      "tag": "0370_cad_change_decisions",
       "breakpoints": true
     },
     {
       "idx": 371,
       "version": "7",
-      "when": 1797951900000,
-      "tag": "0371_open_model_skill",
+      "when": 1797955440000,
+      "tag": "0371_cad_instance_waiting",
       "breakpoints": true
     },
     {
       "idx": 372,
       "version": "7",
-      "when": 1797951960000,
-      "tag": "0372_bim_newer_version",
+      "when": 1797955500000,
+      "tag": "0372_open_model_skill",
       "breakpoints": true
     },
     {
       "idx": 373,
       "version": "7",
-      "when": 1797952020000,
-      "tag": "0373_cad_model_states",
+      "when": 1797955560000,
+      "tag": "0373_bim_newer_version",
       "breakpoints": true
     },
     {
       "idx": 374,
       "version": "7",
-      "when": 1797952080000,
-      "tag": "0374_cad_link_shares",
+      "when": 1797955620000,
+      "tag": "0374_cad_model_states",
       "breakpoints": true
     },
     {
       "idx": 375,
       "version": "7",
-      "when": 1797952140000,
-      "tag": "0375_cad_office_computers",
+      "when": 1797955680000,
+      "tag": "0375_cad_link_shares",
       "breakpoints": true
     },
     {
       "idx": 376,
       "version": "7",
-      "when": 1797952200000,
-      "tag": "0376_open_model_skill_unscripted",
+      "when": 1797955740000,
+      "tag": "0376_cad_office_computers",
       "breakpoints": true
     },
     {
       "idx": 377,
       "version": "7",
-      "when": 1797952260000,
-      "tag": "0377_cad_showings_painted_nothing",
+      "when": 1797955800000,
+      "tag": "0377_open_model_skill_unscripted",
       "breakpoints": true
     },
     {
       "idx": 378,
       "version": "7",
-      "when": 1797952380000,
-      "tag": "0378_open_model_skill_zoom",
+      "when": 1797955860000,
+      "tag": "0378_cad_showings_painted_nothing",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797955920000,
+      "tag": "0379_open_model_skill_zoom",
       "breakpoints": true
     }
   ]

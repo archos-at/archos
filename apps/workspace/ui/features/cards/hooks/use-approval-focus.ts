@@ -21,11 +21,20 @@ export function useFocusFromField(
   useLayoutEffect(() => {
     if (!coversField) return
     const section = panel.current
-    const covered = field.current
-    if (covered && document.activeElement === covered) section?.focus({ preventScroll: true })
+    if (!section) return
+    let wasLastHere = false
+    const follow = ({ target }: Event): void => {
+      wasLastHere = target instanceof Node && section.contains(target)
+    }
+    document.addEventListener('focusin', follow)
+    document.addEventListener('pointerdown', follow)
+    if (field.current && document.activeElement === field.current) section.focus({ preventScroll: true })
     return () => {
-      if (!section?.contains(document.activeElement) || !window.matchMedia?.('(pointer: fine)').matches) return
-      giveBack(field, section)
+      document.removeEventListener('focusin', follow)
+      document.removeEventListener('pointerdown', follow)
+      const wentWithItsButton = wasLastHere && document.activeElement === document.body
+      if (!wentWithItsButton && !section.contains(document.activeElement)) return
+      if (window.matchMedia?.('(pointer: fine)').matches) giveBack(field, section)
     }
   }, [panel, field, coversField])
 }

@@ -113,6 +113,13 @@ tasks:
       - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
 
+  lint:changed:
+    desc: 'The pre-commit hooks (prek) on the files a change touches, as a commit runs them (verify:fast runs it; LINT_FILES names a NUL-separated list)'
+    requires:
+      vars: [LINT_FILES]
+    cmds:
+      - '{{.VENV_BIN}}/prek{{.EXE}} run --files0-from "{{.LINT_FILES}}"'
+
   legacy:soon:
     desc: 'Fail when a legacy marker expires within 7 days, the warning CI gives on every PR and daily on develop: task legacy:soon [-- --today YYYY-MM-DD]'
     cmds:
