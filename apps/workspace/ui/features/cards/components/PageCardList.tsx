@@ -1,7 +1,8 @@
 'use client'
 
-import { useId, useState, type FC } from 'react'
+import { useId, useRef, useState, type FC } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -68,13 +69,15 @@ const PageRow: FC<{ said: SaidPage }> = ({ said }) => {
 export const PageCardList: FC<{ pages: readonly SaidPage[] }> = ({ pages }) => {
   const t = useTranslations(chatCopy)
   const [isOpen, setOpen] = useState(false)
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, isOpen)
   const folds = pages.length > ALL_SHOWN_UP_TO
   const shown = folds && !isOpen ? pages.slice(0, FIRST_SHOWN) : pages
   const heading = t('cards.page.several', { count: pages.length })
   return (
     <Card role="group" aria-label={heading} data-testid="page-card-list" className={cn(CARD_SHELL, 'gap-1 p-4 sm:p-5')}>
       <SectionLabel>{heading}</SectionLabel>
-      <ul className="flex flex-col">
+      <ul ref={rowsRef} className="flex flex-col">
         {shown.map((said) => (
           <PageRow key={said.document_id} said={said} />
         ))}

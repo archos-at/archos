@@ -197,6 +197,12 @@ function Sidebar({
 }): React.JSX.Element | null {
   const { state, peek, setPeek } = useSidebar()
   const peekHandlers = useSidebarPeek(peekOnHover && collapsible === 'icon' && state === 'collapsed', peek, setPeek)
+  const [shown, setShown] = React.useState({ state, peek })
+  const [unfolding, setUnfolding] = React.useState(false)
+  if (shown.state !== state || shown.peek !== peek) {
+    setShown({ state, peek })
+    setUnfolding(state === 'expanded' && shown.state === 'collapsed' && !shown.peek)
+  }
 
   if (useIsMobileOnceKnown() === true) {
     return drawer ? <SidebarDrawerPanel drawer={drawer} side={side} {...props}>{children}</SidebarDrawerPanel> : null
@@ -209,6 +215,7 @@ function Sidebar({
       data-collapsible={state === 'collapsed' && !peek ? collapsible : ''}
       data-gap={state === 'collapsed' ? collapsible : ''}
       data-peek={peek || undefined}
+      data-unfolding={(collapsible === 'icon' && unfolding) || undefined}
       data-side={side}
       data-slot="sidebar"
     >
@@ -244,6 +251,7 @@ function Sidebar({
             : 'right-0 group-data-[collapsible=offcanvas]:translate-x-full',
           'group-data-[side=left]:border-r group-data-[side=right]:border-l border-sidebar-border', 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
           'group-data-[peek]:z-30 group-data-[peek]:animate-rail-peek motion-reduce:group-data-[peek]:animate-none',
+          'group-data-[unfolding]:animate-rail-peek motion-reduce:group-data-[unfolding]:animate-none',
           className,
         )}
         {...props}

@@ -1,7 +1,8 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { HelpCircle } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { motion, springGlide } from '@/components/motion'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -198,10 +199,8 @@ export function QuestionControl({
 
 export function QuestionHeader({ question, domId }: { question: ProjectIntakeQuestion; domId: string }) {
   const t = useTranslations(projectsCopy)
-  const [whyOpen, setWhyOpen] = useState(false)
-  const whyId = `${domId}-why`
   return (
-    <div className="flex flex-col gap-1">
+    <Collapsible className="flex flex-col gap-1">
       {/* `items-center` on touch: the rationale glyph beside the label is a full
           44px control there, and baseline alignment would hang it off the label's
           text baseline instead of centring it in the row it now defines. */}
@@ -227,29 +226,22 @@ export function QuestionHeader({ question, domId }: { question: ProjectIntakeQue
             control beside every label — an accordion the length of the form
             competing with the questions it annotates. */}
         {question.why && (
-          <button data-attr="project-why-open"
-            type="button"
-            onClick={() => setWhyOpen((previous) => !previous)}
-            aria-expanded={whyOpen}
-            aria-controls={whyId}
+          <CollapsibleTrigger data-attr="project-why-open"
             aria-label={t('intake.why')}
             title={t('intake.why')}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/40 pointer-coarse:size-11 inline-flex size-4 shrink-0 items-center justify-center self-center rounded-full transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
           >
             <HelpCircle className="size-3.5" aria-hidden />
-          </button>
+          </CollapsibleTrigger>
         )}
       </div>
-      {question.why && whyOpen && (
-        <p
-          id={whyId}
-          className="bg-muted text-muted-foreground max-w-prose rounded-control px-3 py-2 text-xs"
-        >
+      {question.why && (
+        <CollapsibleContent className="bg-muted text-muted-foreground max-w-prose rounded-control px-3 py-2 text-xs">
           {question.why}
-        </p>
+        </CollapsibleContent>
       )}
       {question.help && <p className="text-muted-foreground text-xs">{question.help}</p>}
-    </div>
+    </Collapsible>
   )
 }
 

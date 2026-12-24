@@ -1,0 +1,14 @@
+---
+# area: general
+# date: 2026-12-24
+improvements:
+  - >
+    Sections, lists and tables of contents now open and close smoothly in place, and what stands below moves along
+    instead of jumping. Switching a tab, a filter or a view fades the new content in.
+  - >
+    The app keeps still wherever you have asked your device for reduced motion, also when it scrolls to a place for
+    you.
+fixes:
+  - >
+    Menus no longer change their size while they open, and the ring around the focused control is there at once. The
+    switch between light and dark turns the whole page in one step.

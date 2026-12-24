@@ -296,9 +296,13 @@
    | ambient-slow     | 2600ms | the slowest loop (text shimmer) — slow enough to |
    |                  |        | read as breathing rather than as a progress bar  |
    |                  |        | making a claim about how long something takes.   |
+   | pointing         | 1100ms | one beat of a mark saying "this one" (a citation's|
+   |                  |        | chip, its passage in the plan). It plays twice   |
+   |                  |        | and rests; nobody waits for it to end.           |
 
-   Nothing above 320ms is an INTERACTION duration: the two ambient values are
-   for things that loop, and a loop is not a response.
+   Nothing above 320ms is an INTERACTION duration: the ambient values are for
+   things that loop and `pointing` for a mark that beats, and neither is a
+   response.
    ============================================================================= */
 :root {
   --motion-snap: 120ms;
@@ -307,6 +311,7 @@
   --motion-deliberate: 320ms;
   --motion-ambient: 1600ms;
   --motion-ambient-slow: 2600ms;
+  --motion-pointing: 1100ms;
 }
 
 /* Easings.

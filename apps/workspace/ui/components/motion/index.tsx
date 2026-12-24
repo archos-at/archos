@@ -1,7 +1,8 @@
 'use client'
 
-import { type ReactNode, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import { motion, type HTMLMotionProps, type Transition, type Variants } from 'motion/react'
+import { usePrefersReducedMotion } from './reduced-motion'
 
 type Bezier = [number, number, number, number]
 
@@ -92,33 +93,6 @@ export function useMotionToken<T extends Transition | SpringTransition>(
   return usePrefersReducedMotion() ? motionInstant : token
 }
 
-export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false)
-}
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
-let reducedMotionList: { list: MediaQueryList; from: typeof window.matchMedia } | null = null
-
-function reducedMotionQuery(): MediaQueryList | null {
-  if (typeof window.matchMedia !== 'function') return null
-  if (reducedMotionList?.from !== window.matchMedia) {
-    reducedMotionList = { list: window.matchMedia(REDUCED_MOTION_QUERY), from: window.matchMedia }
-  }
-  return reducedMotionList.list
-}
-
-function readReducedMotion(): boolean {
-  return reducedMotionQuery()?.matches ?? false
-}
-
-function subscribeReducedMotion(onChange: () => void): () => void {
-  const mql = reducedMotionQuery()
-  if (!mql) return () => {}
-  mql.addEventListener('change', onChange)
-  return () => mql.removeEventListener('change', onChange)
-}
-
 export const iconSwapTransition: Transition = { ...springSnap, opacity: motionQuick }
 
 export const iconSwapExitTransition: Transition = motionQuickExit
@@ -195,3 +169,4 @@ export const StaggerItem = ({ children, ...props }: HTMLMotionProps<'div'>): Rea
 )
 
 export { motion, AnimatePresence, LayoutGroup } from 'motion/react'
+export { prefersReducedMotion, scrollTravel, usePrefersReducedMotion } from './reduced-motion'

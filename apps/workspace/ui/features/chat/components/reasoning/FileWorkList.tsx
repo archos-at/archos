@@ -13,12 +13,10 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DraftFileFormat } from '@/lib/conversations/draft-media'
@@ -177,7 +175,6 @@ const retryPrompt = (t: Translator, work: FileWork): string =>
 export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ work, defaultOpen = false }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
-  const reducedMotion = useReducedMotion()
   const [open, setOpen] = useState(defaultOpen)
   const Icon = iconOf(work)
   const headline = fileWorkHeadline(t, work, locale)
@@ -188,8 +185,6 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
     !running && !failed && work.steps > 1 ? t('thinking.files.steps', { count: work.steps }) : null,
     !running && longEnough(work.elapsedMs) ? formatElapsed(Math.round(work.elapsedMs / 1000)) : null,
   ].filter((part): part is string => Boolean(part))
-  const enter = reducedMotion ? motionInstant : motionQuick
-  const leave = reducedMotion ? motionInstant : motionQuickExit
 
   return (
     <li
@@ -233,23 +228,12 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
             />
           </button>
         </CollapsibleTrigger>
-        <AnimatePresence initial={false}>
-          {open && (
-            <CollapsibleContent forceMount asChild>
-              <motion.div
-                key="phases"
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0, transition: enter }}
-                exit={{ opacity: 0, transition: leave }}
-              >
-                <PhaseList work={work} />
-                <div className="pl-[26px]">
-                  <Inputs inputs={work.documents} />
-                </div>
-              </motion.div>
-            </CollapsibleContent>
-          )}
-        </AnimatePresence>
+        <CollapsibleContent>
+          <PhaseList work={work} />
+          <div className="pl-[26px]">
+            <Inputs inputs={work.documents} />
+          </div>
+        </CollapsibleContent>
       </Collapsible>
       {failed && (
         <div data-testid="file-work-failed" className="flex flex-col items-start gap-2 pb-2 pl-[26px]">

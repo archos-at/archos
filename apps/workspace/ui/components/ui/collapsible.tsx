@@ -7,6 +7,14 @@ import { cn } from '@/lib/utils'
 
 const OpenContext = React.createContext(false)
 
+/** The space a stacked parent sets before the body, which the closed frame has to give back. */
+function stackGap(content: HTMLElement): string {
+  if (!content.parentElement) return '0px'
+  const { display, flexDirection, rowGap } = getComputedStyle(content.parentElement)
+  const stacks = display.endsWith('grid') || (display.endsWith('flex') && flexDirection.startsWith('column'))
+  return stacks && Number.parseFloat(rowGap) > 0 ? rowGap : '0px'
+}
+
 const Collapsible = React.forwardRef<
   React.ElementRef<typeof CollapsiblePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.Root>
@@ -41,17 +49,24 @@ CollapsibleTrigger.displayName = CollapsiblePrimitive.CollapsibleTrigger.display
 const CollapsibleContent = React.forwardRef<
   React.ElementRef<typeof CollapsiblePrimitive.CollapsibleContent>,
   React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.CollapsibleContent>
->(({ className, ...props }, ref) => (
-  <CollapsiblePrimitive.CollapsibleContent
-    ref={ref}
-    data-slot="collapsible-content"
-    className={cn(
-      'motion-reduce:animate-none',
-      className
-    )}
-    {...props}
-  />
-))
+>(({ className, ...props }, ref) => {
+  const open = React.useContext(OpenContext)
+  const content = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(ref, () => content.current as HTMLDivElement)
+  React.useLayoutEffect(() => {
+    if (!open || !content.current) return
+    content.current.style.setProperty('--collapsible-gap', stackGap(content.current))
+    content.current.dataset.opened = ''
+  }, [open])
+  return (
+    <CollapsiblePrimitive.CollapsibleContent
+      ref={content}
+      data-slot="collapsible-content"
+      className={cn('motion-reduce:animate-none', className)}
+      {...props}
+    />
+  )
+})
 CollapsibleContent.displayName = CollapsiblePrimitive.CollapsibleContent.displayName
 
 export { Collapsible, CollapsibleTrigger, CollapsibleContent }

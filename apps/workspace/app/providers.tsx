@@ -79,7 +79,13 @@ const PostHogIdentitySync = (): null => {
 const useThemeEffect = (theme: ThemeMode): void => {
   useLayoutEffect(() => {
     const applyDark = (isDark: boolean): void => {
-      document.documentElement.classList.toggle('dark', isDark)
+      const root = document.documentElement
+      if (root.classList.contains('dark') !== isDark) {
+        root.setAttribute('data-theme-turning', '')
+        root.classList.toggle('dark', isDark)
+        void root.offsetHeight
+        root.removeAttribute('data-theme-turning')
+      }
       const color = isDark ? THEME_COLOR.dark : THEME_COLOR.light
       document
         .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')

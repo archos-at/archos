@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import Link from 'next/link'
 import { ChevronDown, CircleAlert, Loader2, MessageCircleDashed, MessageCircleQuestion, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { AnimatePresence, motion, motionSnap, springGlide, useIconSwapTransition, useMotionToken } from '@/components/motion'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -208,6 +209,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   const fade = useMotionToken(motionSnap)
   const [firstIds] = useState(() => new Set(chats.items.map((chat) => chat.id)))
   const listRef = useRef<HTMLUListElement>(null)
+  useSwapFade(listRef, collapsed)
   const renamedByKeys = useRef<string | null>(null)
   useEffect(() => {
     const id = renamedByKeys.current

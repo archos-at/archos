@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { AlertTriangle, Check, CheckCheck, ChevronRight, FileText, MessageSquareText, RefreshCw, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -133,6 +134,8 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
     const rest = params.toString()
     window.history.replaceState(null, '', rest ? `${pathname}?${rest}` : pathname)
   }
+  const listRef = useRef<HTMLDivElement>(null)
+  useSwapFade(listRef, list.load)
   const phone = useMediaQuery(PHONE_QUERY)
   const protocol = (
     <ProjectProtocolMenu
@@ -217,108 +220,110 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           </ToggleGroupItem>
         </ToggleGroup>
 
-        {list.load === 'loading' ? (
-          <div className="flex justify-center py-12" role="status" aria-label={t('openPoints.loading')}>
-            <Spinner size="sm" />
-          </div>
-        ) : list.load === 'error' ? (
-          <EmptyState
-            variant="bare"
-            icon={AlertTriangle}
-            tone="destructive"
-            title={t('openPoints.loadError')}
-            action={
-              <Button variant="secondary" size="sm" onClick={list.retry} data-testid="open-points-retry">
-                <RefreshCw className="size-3.5" aria-hidden />
-                {t('openPoints.retry')}
-              </Button>
-            }
-          />
-        ) : list.marks.length + list.issues.length === 0 ? (
-          <EmptyState variant="bare"
-            icon={CheckCheck}
-            title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
-            description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
-            data-testid="open-points-empty"
-          />
-        ) : shown.length + issues.length === 0 ? (
-          <>
+        <div ref={listRef} className="flex flex-col gap-6 md:gap-8">
+          {list.load === 'loading' ? (
+            <div className="flex justify-center py-12" role="status" aria-label={t('openPoints.loading')}>
+              <Spinner size="sm" />
+            </div>
+          ) : list.load === 'error' ? (
             <EmptyState
               variant="bare"
-              icon={SearchX}
-              title={t('openPoints.search.noneTitle', { query })}
-              description={t('openPoints.search.noneHint')}
-              data-testid="open-points-no-match"
+              icon={AlertTriangle}
+              tone="destructive"
+              title={t('openPoints.loadError')}
               action={
-                <Button variant="secondary" size="sm" onClick={() => search('')}>
-                  {t('openPoints.search.clear')}
+                <Button variant="secondary" size="sm" onClick={list.retry} data-testid="open-points-retry">
+                  <RefreshCw className="size-3.5" aria-hidden />
+                  {t('openPoints.retry')}
                 </Button>
               }
             />
-            {loadMore}
-          </>
-        ) : (
-          <>
-            {issues.length > 0 && (
-              <section aria-label={t('openPoints.fromChats')} className="flex flex-col" data-testid="open-points-from-chats">
-                <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
-                  <span className="flex w-6 shrink-0 justify-start">
-                    <MessageSquareText className="text-muted-foreground size-4" aria-hidden />
-                  </span>
-                  <h2 className="min-w-0 flex-1 text-section">{t('openPoints.fromChats')}</h2>
-                </div>
-                <ul className="-mx-2.5 flex flex-col">
-                  {issues.map((issue) => (
-                    <li key={issue.id} className={ROW_HAIRLINE_MARKS}>
-                      <IssueRow issue={issue} viewerId={currentUserId} onOpen={() => showIssue(issue.id)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {byDocument(shown).map((group) => (
-              <section key={group.documentId} aria-label={group.documentName} className="flex flex-col" data-testid="open-points-document">
-                {/* The glyph on the column's edge in the points' 24px marker column, so the name stands on their text's
-                    edge. A line as tall as its tonal press (32px, 44px under touch): an overhanging fill reached the first
-                    point on a phone. */}
-                <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
-                  <span className="flex w-6 shrink-0 justify-start">
-                    <FileText className="text-muted-foreground size-4" aria-hidden />
-                  </span>
-                  {/* The heading is the one action of the group: it opens the document. No second press beside it. */}
-                  <h2 className="min-w-0 flex-1 text-section">
-                    <Link
-                      href={reviewFilesHref(projectId, { documentId: group.documentId }, { back: here })}
-                      aria-label={t('openPoints.openDocumentOf', { name: group.documentName })}
-                      className="group/head inline-flex max-w-full items-center gap-1 rounded-control hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      <span className="truncate">{group.documentName}</span>
-                      <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    </Link>
-                  </h2>
-                </div>
-                <ul className="-mx-2.5 flex flex-col">
-                  {group.marks.map((mark) => (
-                    <li key={mark.id} className={ROW_HAIRLINE_MARKS}>
+          ) : list.marks.length + list.issues.length === 0 ? (
+            <EmptyState variant="bare"
+              icon={CheckCheck}
+              title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
+              description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
+              data-testid="open-points-empty"
+            />
+          ) : shown.length + issues.length === 0 ? (
+            <>
+              <EmptyState
+                variant="bare"
+                icon={SearchX}
+                title={t('openPoints.search.noneTitle', { query })}
+                description={t('openPoints.search.noneHint')}
+                data-testid="open-points-no-match"
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => search('')}>
+                    {t('openPoints.search.clear')}
+                  </Button>
+                }
+              />
+              {loadMore}
+            </>
+          ) : (
+            <>
+              {issues.length > 0 && (
+                <section aria-label={t('openPoints.fromChats')} className="flex flex-col" data-testid="open-points-from-chats">
+                  <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+                    <span className="flex w-6 shrink-0 justify-start">
+                      <MessageSquareText className="text-muted-foreground size-4" aria-hidden />
+                    </span>
+                    <h2 className="min-w-0 flex-1 text-section">{t('openPoints.fromChats')}</h2>
+                  </div>
+                  <ul className="-mx-2.5 flex flex-col">
+                    {issues.map((issue) => (
+                      <li key={issue.id} className={ROW_HAIRLINE_MARKS}>
+                        <IssueRow issue={issue} viewerId={currentUserId} onOpen={() => showIssue(issue.id)} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {byDocument(shown).map((group) => (
+                <section key={group.documentId} aria-label={group.documentName} className="flex flex-col" data-testid="open-points-document">
+                  {/* The glyph on the column's edge in the points' 24px marker column, so the name stands on their text's
+                      edge. A line as tall as its tonal press (32px, 44px under touch): an overhanging fill reached the first
+                      point on a phone. */}
+                  <div className="flex min-h-8 items-center gap-3 pointer-coarse:min-h-11">
+                    <span className="flex w-6 shrink-0 justify-start">
+                      <FileText className="text-muted-foreground size-4" aria-hidden />
+                    </span>
+                    {/* The heading is the one action of the group: it opens the document. No second press beside it. */}
+                    <h2 className="min-w-0 flex-1 text-section">
                       <Link
-                        href={reviewFilesHref(
-                          projectId,
-                          { documentId: mark.documentId, annotationId: mark.id },
-                          { back: here }
-                        )}
-                        className={cn(markRowClassName(), 'hover:bg-hover')}
-                        data-testid="open-point-row"
+                        href={reviewFilesHref(projectId, { documentId: group.documentId }, { back: here })}
+                        aria-label={t('openPoints.openDocumentOf', { name: group.documentName })}
+                        className="group/head inline-flex max-w-full items-center gap-1 rounded-control hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
-                        <MarkRowContent annotation={mark} viewerId={currentUserId} showPage marker="verdict" columns />
+                        <span className="truncate">{group.documentName}</span>
+                        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
                       </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            {loadMore}
-          </>
-        )}
+                    </h2>
+                  </div>
+                  <ul className="-mx-2.5 flex flex-col">
+                    {group.marks.map((mark) => (
+                      <li key={mark.id} className={ROW_HAIRLINE_MARKS}>
+                        <Link
+                          href={reviewFilesHref(
+                            projectId,
+                            { documentId: mark.documentId, annotationId: mark.id },
+                            { back: here }
+                          )}
+                          className={cn(markRowClassName(), 'hover:bg-hover')}
+                          data-testid="open-point-row"
+                        >
+                          <MarkRowContent annotation={mark} viewerId={currentUserId} showPage marker="verdict" columns />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {loadMore}
+            </>
+          )}
+        </div>
       </div>
       {openIssue && <IssueDialog key={openIssue} projectId={projectId} issueId={openIssue} onChanged={list.refresh} onClose={() => showIssue(null)} />}
     </div>
