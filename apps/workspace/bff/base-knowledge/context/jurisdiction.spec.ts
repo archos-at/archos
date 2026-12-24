@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { releasedCountries, resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
+import { resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
+import { releasedCountries } from './resolve'
 import type { KnowledgeContext } from './wire'
 
 const released: ReleasedJurisdiction[] = [

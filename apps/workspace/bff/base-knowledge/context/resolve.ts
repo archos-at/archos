@@ -3,6 +3,7 @@ import { countryOf } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
+import type { Jurisdiction } from './jurisdiction'
 import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import { interpretedEditions } from './interpretations'
@@ -161,6 +162,11 @@ function commentariesOf(graph: KnowledgeGraph, boundWorks: ReadonlySet<string | 
 }
 
 export { countryOf }
+
+export function releasedCountries(released: readonly Jurisdiction[], entitled: readonly string[]): string[] {
+  const named = new Set(released.flatMap((item) => countryOf(item.territoryId) ?? []))
+  return [...new Set(entitled)].filter((country) => named.has(country)).sort()
+}
 
 export function weakerGate(a: GateState, b: GateState): GateState {
   return GATE_STATES.indexOf(a) <= GATE_STATES.indexOf(b) ? a : b
