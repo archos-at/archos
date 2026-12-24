@@ -95,13 +95,13 @@ function PressablePicture({
   const elements = useMemo(
     () =>
       new Map(
-        plan.shapes.flatMap(({ guid, name, role }): [string, PlanElement][] => {
-          if (!guid || !name || role === 'context') return []
+        plan.shapes.flatMap(({ guid, name, type, role }): [string, PlanElement][] => {
+          if (!guid || role === 'context') return []
           const element = sameElement(guid)
-          return [[element, { guid, name, ticked: element === shown }]]
+          return [[element, { guid, name: name ?? words.place(type, null), ticked: element === shown }]]
         })
       ),
-    [plan, shown]
+    [plan, shown, words]
   )
   const pointed = useMemo(
     () => new Set([resting && sameElement(resting), shown].filter((guid) => guid !== null)),
@@ -120,7 +120,7 @@ function PressablePicture({
       onToggle={(guid) => toggle({ key: `${answerId}:${sameElement(guid)}`, guids: [guid] })}
     >
       <span className={cn('min-w-0 text-center [overflow-wrap:anywhere]', named && 'text-foreground')}>
-        {named?.name ?? t('shown.pressOne')}
+        {named?.name ?? (elements.size > 0 ? t('shown.pressOne') : null)}
       </span>
     </StoryPicture>
   )

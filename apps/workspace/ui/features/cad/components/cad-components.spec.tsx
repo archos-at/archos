@@ -668,15 +668,20 @@ describe('the elements an answer highlighted', () => {
     expect(screen.getByRole('button', { name: 'Im Modell zeigen' })).toBeTruthy()
   })
 
-  it('draws the story with the elements marked when the answer brings one', async () => {
+  it('draws the story with the elements marked, and shows one alone on a press though Archicad gave it no name', async () => {
     const box = [[0, 0], [9, 0], [9, 1], [0, 1]] as const
     const wall = { guid: 'g', type: 'Wall', points: box, closed: true }
     const plan = { story: 0, storyName: 'EG', shapes: [{ ...wall, role: 'changed' as const }, { ...wall, guid: 'h', role: 'context' as const }] }
     const shown = vi.fn(() => Promise.resolve({ elements: 1, showing: true, paintedNothing: false, plan }))
-    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
+    const show = vi.fn((..._: Parameters<CadClient['show']>) => Promise.resolve({ shown: 1, notFound: 0 }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown, show }))
     const drawing = await screen.findByRole('group', { name: 'Grundriss EG' })
     expect(drawing.querySelectorAll('[data-tone="changes"]')).toHaveLength(1)
-    expect(within(drawing).queryAllByRole('checkbox')).toHaveLength(0)
+    const [only, ...others] = within(drawing).getAllByRole('checkbox')
+    expect(others).toHaveLength(0)
+    expect(only).toHaveAccessibleName('Wand')
+    fireEvent.click(only)
+    await waitFor(() => expect(show.mock.lastCall?.[1]).toMatchObject({ mode: 'highlight', groups: [{ guids: ['g'] }] }))
   })
 
   it('is not there for an answer that showed nothing', async () => {
