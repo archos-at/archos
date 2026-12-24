@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { CadRelease } from './release'
-import { fileOf, isLaterVersion } from './release'
+import { fileOf } from './release'
 import type { CadReleaseRules } from './release-rules'
-import { CAD_UPDATE_ACCEPTED, DOTTED_VERSION, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
+import { CAD_UPDATE_ACCEPTED, DOTTED_VERSION, isLaterVersion, officeSaidYesTo, type CadMachineUpdates, type CadOfficeUpdates, type CadUpdateAnswer } from './update-wire'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const BUCKETS = 100
@@ -35,7 +35,7 @@ export function nextVersionFor(release: CadRelease | null, rules: CadReleaseRule
 export function officeLets(choice: CadOfficeUpdates, version: string, publishedAt: string, now: Date): boolean {
   if (choice.mode === 'automatic') return true
   if (choice.mode === 'delayed') return now.getTime() >= Date.parse(publishedAt) + choice.delayDays * DAY_MS
-  return choice.approvedVersion !== null && !isLaterVersion(version, choice.approvedVersion)
+  return officeSaidYesTo(choice, version)
 }
 
 export interface UpdateAsked {
@@ -63,6 +63,5 @@ export type CadUpdatePath = 'itself' | 'tell' | 'silent'
 export function updatePath(choice: CadOfficeUpdates, next: string, accepts: readonly string[], machineUpdates: CadMachineUpdates | null | undefined): CadUpdatePath {
   if (machineUpdates === 'off') return 'silent'
   if (!accepts.includes(CAD_UPDATE_ACCEPTED) || machineUpdates === 'notify') return 'tell'
-  const approved = choice.mode !== 'manual' || (choice.approvedVersion !== null && !isLaterVersion(next, choice.approvedVersion))
-  return approved ? 'itself' : 'tell'
+  return officeSaidYesTo(choice, next) ? 'itself' : 'tell'
 }

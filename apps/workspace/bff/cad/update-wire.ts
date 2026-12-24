@@ -70,6 +70,18 @@ export const cadOfficeUpdatesSchema = z.discriminatedUnion('mode', [
 ])
 export type CadOfficeUpdates = z.infer<typeof cadOfficeUpdatesSchema>
 
+export function isLaterVersion(version: string, than: string): boolean {
+  const [first, second] = [version, than].map((one) => one.split('.').map(Number))
+  for (let index = 0; index < Math.max(first.length, second.length); index++) {
+    const difference = (first[index] ?? 0) - (second[index] ?? 0)
+    if (difference !== 0) return difference > 0
+  }
+  return false
+}
+
+export const officeSaidYesTo = (choice: CadOfficeUpdates, version: string): boolean =>
+  choice.mode !== 'manual' || (choice.approvedVersion !== null && !isLaterVersion(version, choice.approvedVersion))
+
 export interface CadOfficeUpdatesStanding {
   choice: CadOfficeUpdates
   set: { chosenAt: string; by: string | null } | null

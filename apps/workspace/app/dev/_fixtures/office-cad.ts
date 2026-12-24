@@ -38,8 +38,8 @@ export const officeComputers: OfficeComputerView[] = [
     knownNewest: false,
     projects: [{ id: PROJECT_ID, name: 'Wohnbau Lindengasse' }],
     hiddenProjects: 1,
-    updatesBy: 'automatic',
-    update: { version: '1.0.0', part: 'connector', outcome: 'rolled_back', reason: 'no_status', at: ago(90) },
+    updatesBy: 'notify',
+    update: null,
   },
   {
     id: 'computer-3',
@@ -56,8 +56,8 @@ export const officeComputers: OfficeComputerView[] = [
     knownNewest: true,
     projects: [{ id: guid(960), name: 'Schule Aspern, Zubau' }],
     hiddenProjects: 0,
-    updatesBy: null,
-    update: null,
+    updatesBy: 'automatic',
+    update: { version: '1.0.1', part: 'connector', outcome: 'rolled_back', reason: 'no_status', at: ago(90) },
   },
 ]
 

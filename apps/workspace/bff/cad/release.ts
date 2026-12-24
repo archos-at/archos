@@ -1,5 +1,4 @@
 import 'server-only'
-import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { getCached } from '@/lib/cache'
 import { CAD_RELEASE_KEYS } from './release-keys'
@@ -7,6 +6,7 @@ import { CAD_SYSTEMS, type CadSystem } from './setup-wire'
 import { DOTTED_VERSION, type CadReleaseEnvelope } from './update-wire'
 
 export const CAD_RELEASE_URL = 'CAD_RELEASE_URL'
+const RELEASE_KEY = 'cad:release'
 const RELEASE_SECONDS = 5 * 60
 const UNREACHABLE_SECONDS = 60
 const FETCH_MS = 10_000
@@ -104,8 +104,7 @@ export interface ReleaseSource {
 export async function currentRelease({ env = process.env, keys = CAD_RELEASE_KEYS, fetcher = fetch }: ReleaseSource = {}): Promise<CadRelease | null> {
   const address = releaseAddress(env)
   if (address === null) return null
-  const key = `cad:release:${createHash('sha256').update(address.href).digest('hex')}`
-  const envelope = await getCached(key, RELEASE_SECONDS * 1000, () => fetchEnvelope(address, fetcher), { negativeTtlMs: UNREACHABLE_SECONDS * 1000 })
+  const envelope = await getCached(RELEASE_KEY, RELEASE_SECONDS * 1000, () => fetchEnvelope(address, fetcher), { negativeTtlMs: UNREACHABLE_SECONDS * 1000 })
   const manifest = envelope ? await verifiedManifest(envelope, keys) : null
   if (!envelope || !manifest) return null
   const files = manifest.artifacts.map((artifact) => ({ ...artifact, address: new URL(artifact.file, address).href }))
@@ -114,13 +113,3 @@ export async function currentRelease({ env = process.env, keys = CAD_RELEASE_KEY
 
 export const fileOf = (release: CadRelease, kind: CadReleaseKind, system: string | null): CadReleaseFile | null =>
   release.files.find((one) => one.kind === kind && one.system === system) ?? null
-
-/** Part by part, a missing part counting as 0, so the build 0.1.0.10 comes after 0.1.0.9 and both after the release 0.1.0. */
-export function isLaterVersion(version: string, than: string): boolean {
-  const [first, second] = [version, than].map((one) => one.split('.').map(Number))
-  for (let index = 0; index < Math.max(first.length, second.length); index++) {
-    const difference = (first[index] ?? 0) - (second[index] ?? 0)
-    if (difference !== 0) return difference > 0
-  }
-  return false
-}

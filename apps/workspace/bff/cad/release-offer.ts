@@ -2,11 +2,11 @@ import 'server-only'
 import type { CadDevice } from '@/lib/db/schema/cad'
 import { AT_ONCE, officeUpdates } from './office-updates'
 import type { OfficeComputerView } from './office-wire'
-import { currentRelease, fileOf, isLaterVersion, type CadRelease } from './release'
+import { currentRelease, fileOf, type CadRelease } from './release'
 import { NO_RULES, releaseRules, type CadReleaseRules } from './release-rules'
 import { CAD_SYSTEMS, type CadInstaller, type CadSystem } from './setup-wire'
 import { inRollout, releasedVersionFor, updateAnswer, updatePath, type CadUpdatePath } from './update-offer'
-import type { CadMachineUpdates, CadUpdateAnswer } from './update-wire'
+import { isLaterVersion, type CadMachineUpdates, type CadUpdateAnswer } from './update-wire'
 
 const VARIABLES: Readonly<Record<CadSystem, string>> = {
   windows: 'CAD_INSTALLER_WINDOWS_URL',

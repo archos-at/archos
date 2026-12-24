@@ -36,4 +36,8 @@ export const GLOBAL_CACHE_KEYS = Object.freeze({
     "OpenRouter's public model list. Fetched with the platform key, identical for every caller, and it is upstream data rather than ours.",
   'openrouter:zdr-endpoints:v3':
     "OpenRouter's zero-data-retention endpoint list. Upstream data, same as the catalog above.",
+  'cad:release':
+    'The signed release of the CAD connector that CAD_RELEASE_URL names: one file for the deployment, published by our own build, the same for every office.',
+  'cad:release-rules':
+    'What the platform said of versions of the CAD connector (rollout shares, versions taken back): platform rows that hold for every office alike.',
 })
