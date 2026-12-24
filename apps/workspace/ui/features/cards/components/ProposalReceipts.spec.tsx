@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { cleanup, render, screen, waitFor } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -114,6 +114,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetKit()
+  cleanup()
   resetDecidedProposals()
 })
 
