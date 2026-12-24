@@ -550,6 +550,7 @@ describe('collaboration rows', () => {
     const table = (name) => deletes.findIndex((call) => call.text.includes(name))
 
     expect(table('inbox_items')).toBeGreaterThanOrEqual(0)
+    expect(deletes.find((call) => call.text.includes("inbox_items WHERE resource_type = 'project'"))?.values).toEqual(['p1'])
     expect(table('mention_requests')).toBeGreaterThanOrEqual(0)
     expect(table('resource_shares')).toBeGreaterThanOrEqual(0)
     expect(table('resource_assignments')).toBeGreaterThanOrEqual(0)

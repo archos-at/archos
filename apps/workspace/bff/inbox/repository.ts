@@ -28,6 +28,8 @@ export {
 } from './inbox-item-queries'
 export type { InboxCursor, ListedInboxItem, ListInboxOptions, RequestsByWork } from './inbox-item-queries'
 
+export { endItemsOfDeletedProjects } from './inbox-deleted-projects'
+
 export { EVERY_INBOX_TYPE } from './inbox-item-predicates'
 export type { InboxTypeScope } from './inbox-item-predicates'
 

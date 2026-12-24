@@ -106,6 +106,7 @@ vi.mock('@/lib/mentions/repository', () => ({
 }))
 
 vi.mock('@/lib/inbox/repository', () => ({
+  endItemsOfDeletedProjects: vi.fn(async () => []),
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
   countInboxBadge: vi.fn(),
@@ -127,15 +128,14 @@ vi.mock('@/lib/inbox/repository', () => ({
   upsertInboxItems: vi.fn(),
 }))
 
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
   findProjectWorkosResourceId: vi.fn(),
   insertProject: vi.fn(),
   listProjectsInOrg: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/lib/sharing/directory', async (importActual) => ({
@@ -178,6 +178,7 @@ import {
   countInboxBadge,
   deleteItemsForResource,
   deleteOrphanedInboxItems,
+  endItemsOfDeletedProjects,
   markItemsInertForResource,
   markItemsInertForSubjectInProject,
   markItemsInertForSubjectRow,
@@ -456,9 +457,10 @@ describe('the orphan sweep (matrix A6)', () => {
     vi.mocked(deleteOrphanedGrants).mockRejectedValue(new Error('lock timeout'))
     vi.mocked(deleteOrphanedMentionRequests).mockResolvedValue(4)
     vi.mocked(deleteOrphanedInboxItems).mockResolvedValue(7)
+    vi.mocked(endItemsOfDeletedProjects).mockResolvedValue(['user_anna', 'user_ben'])
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    expect(await sweepOrphanedCollaborationRows()).toEqual({ grants: 0, requests: 4, inboxItems: 7 })
+    expect(await sweepOrphanedCollaborationRows()).toEqual({ grants: 0, requests: 4, inboxItems: 9 })
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
   })

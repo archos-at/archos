@@ -34,6 +34,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/inbox/inbox-item-writes.ts#deleteOrphanedInboxItems': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its inbox rows.',
   'lib/inbox/inbox-item-queries.ts#projectScopePredicate':
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
+  'lib/inbox/inbox-deleted-projects.ts#aboutTheProjectOrItsDocuments':
+    'Ends and returns the inbox rows of a deleted project: a held document is part of it too, or its rows stay open. Ids only, no document leaves.',
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
   'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':

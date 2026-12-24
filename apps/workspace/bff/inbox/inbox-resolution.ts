@@ -3,6 +3,7 @@ import { publishToUser } from '@/lib/events/bus'
 import type { DbTransaction } from '@/lib/db/executor'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
+import { nudgeInbox } from './inbox-nudge'
 import {
   markItemsInertAnchoredOn,
   markItemsInertForResource,
@@ -55,11 +56,6 @@ export async function resolveInboxItemsOfType(input: OpenItemsOfType): Promise<n
 
 export async function resolveInboxItemsOfMatter(input: Parameters<typeof resolveItemsOfMatter>[0]): Promise<number> {
   return nudgeInbox(await resolveItemsOfMatter(input))
-}
-
-export async function nudgeInbox(recipients: readonly string[]): Promise<number> {
-  await Promise.all(recipients.map((userId) => publishToUser(userId, { kind: 'inbox.changed', pending: -1 })))
-  return recipients.length
 }
 
 export async function markInboxItemsInertAnchoredOn(input: AnchoredRows): Promise<number> {

@@ -2,6 +2,7 @@ import 'server-only'
 import {
   deleteItemsForResource,
   deleteOrphanedInboxItems,
+  endItemsOfDeletedProjects,
   markItemsInertForResource,
   markItemsInertForSubjectInProject,
 } from '@/lib/inbox/repository'
@@ -117,7 +118,7 @@ export async function neutralizeCollaborationForProject(
 export async function sweepOrphanedCollaborationRows(
   limit = 500,
 ): Promise<CollaborationCleanupResult> {
-  const [grants, requests, inboxItems] = await Promise.all([
+  const [grants, requests, orphaned, ended] = await Promise.all([
     deleteOrphanedGrants(limit).catch((error) => {
       console.warn('[collaboration-cleanup] orphan grant sweep failed:', error)
       return 0
@@ -130,6 +131,10 @@ export async function sweepOrphanedCollaborationRows(
       console.warn('[collaboration-cleanup] orphan inbox sweep failed:', error)
       return 0
     }),
+    endItemsOfDeletedProjects().catch((error) => {
+      console.warn('[collaboration-cleanup] inbox items of deleted projects failed:', error)
+      return []
+    }),
   ])
-  return { grants, requests, inboxItems }
+  return { grants, requests, inboxItems: orphaned + ended.length }
 }
