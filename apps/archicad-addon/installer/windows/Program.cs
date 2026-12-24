@@ -28,8 +28,11 @@ namespace PanelSetup
 
         private static int RunQuietly(Options options, string[] arguments)
         {
-            if (options.Remove) EndOwnConnectionUnlessOpen(ArchicadSearch.Run().Supported);
-            if (!Worker.IsAdministrator) return Worker.RunElevated("\"" + string.Join("\" \"", arguments) + "\"");
+            if (!Worker.IsAdministrator)
+            {
+                if (options.Remove) EndOwnConnectionUnlessOpen(ArchicadSearch.Run().Supported);
+                return Worker.RunElevated("\"" + string.Join("\" \"", arguments) + "\"");
+            }
             Result result = Work.Run(options, new NoProgress());
             if (result.Outcome == Outcome.Done || result.Outcome == Outcome.UnsuitableTapir)
             {

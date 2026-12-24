@@ -114,12 +114,33 @@ else {
 Press 'Close'
 Start-Sleep 1
 
+function SignedIn { (cmdkey.exe /list:cad-connector | Out-String) -match 'office\.example\.com' }
+$connector = Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')
+if ($connector) {
+    Set-Content (Join-Path $panel 'installation.json') '{"workspaceUrl": "https://office.example.com"}' -Encoding ASCII
+    cmdkey.exe /generic:cad-connector /user:https://office.example.com /pass:stand-in | Out-Null
+}
+
+$running = Start-Process (Join-Path $archicad 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
+Start-Process $remover
+See "Remove $($product)?"
+Press 'Remove'
+See 'Archicad is still open'
+Press 'Close'
+Start-Sleep 4
+Stop-Process $running -Force
+$running.WaitForExit()
+Start-Sleep 2
+Assert (Test-Path (Join-Path $panel "$product.apx")) 'a removal given up while Archicad is open removes nothing'
+if ($connector) { Assert (SignedIn) 'and keeps the sign-in of the person' }
+
 Start-Process $remover
 See "Remove $($product)?"
 Press 'Remove'
 See "$product is removed"
 Press 'Close'
 Assert (@(Get-ChildItem (Join-Path $archicad 'Add-Ons')).Count -eq 0) 'nothing of the installation remains'
+if ($connector) { Assert (-not (SignedIn)) 'the sign-in of the person who removed it is gone' }
 Assert (-not (Test-Path (Split-Path $remover))) 'and nothing of the program'
 Assert (-not (Test-Path $shortcut)) 'nor of its entry in the start menu'
 

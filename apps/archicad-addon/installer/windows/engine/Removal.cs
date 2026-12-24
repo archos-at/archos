@@ -23,6 +23,7 @@ namespace PanelSetup
             foreach (Archicad archicad in archicads) archicad.Recover();
             progress.Report(0.2);
             SetAside(archicads.Where(one => Directory.Exists(one.Panel)));
+            progress.EndOwnConnection(archicads);
             Tapir.Remove();
             progress.Report(0.6);
             foreach (Archicad archicad in archicads) Disk.DeleteFolder(archicad.Workshop);

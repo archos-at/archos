@@ -13,6 +13,9 @@ namespace PanelSetup
         /// <summary>False when nobody is there to close Archicad.</summary>
         public abstract bool WaitUntilClosed(IReadOnlyList<Archicad> archicads);
 
+        /// <summary>The removal calls this once nothing can stop it any more, so a removal given up keeps the person signed in.</summary>
+        public abstract void EndOwnConnection(IReadOnlyList<Archicad> archicads);
+
         protected static bool AnyOpen(IEnumerable<Archicad> archicads)
         {
             Archicad? open = archicads.FirstOrDefault(one => one.IsOpen());
@@ -28,18 +31,28 @@ namespace PanelSetup
         }
 
         public override bool WaitUntilClosed(IReadOnlyList<Archicad> archicads) => !AnyOpen(archicads);
+
+        public override void EndOwnConnection(IReadOnlyList<Archicad> archicads) => OwnConnection.End(archicads);
     }
 
     internal sealed class ProgressForWindow : Progress
     {
         private readonly Action<string> say;
         private readonly Func<bool> isWatched;
+        private readonly Func<string, string?> ask;
         private int last = -1;
 
-        public ProgressForWindow(Action<string> say, Func<bool> isWatched)
+        public ProgressForWindow(Action<string> say, Func<bool> isWatched, Func<string, string?> ask)
         {
             this.say = say;
             this.isWatched = isWatched;
+            this.ask = ask;
+        }
+
+        public override void EndOwnConnection(IReadOnlyList<Archicad> archicads)
+        {
+            string? answer = ask(Worker.RemovalGoesAhead);
+            if (answer != Worker.OwnConnectionEnded) Log.Write("The window did not end the connection of this person: " + (answer ?? "no answer"));
         }
 
         public override void Report(double share)

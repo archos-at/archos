@@ -18,6 +18,9 @@ namespace PanelSetup
     internal static class Worker
     {
         private const int DeclinedByPerson = 1223;
+        private const int AnswerTime = 30_000;
+        public const string RemovalGoesAhead = "removing";
+        public const string OwnConnectionEnded = "signed-out";
 
         public static bool IsAdministrator
         {
@@ -27,8 +30,8 @@ namespace PanelSetup
             }
         }
 
-        /// <summary>Runs in the window's process. <paramref name="heard"/> gets every line the worker says.</summary>
-        public static async Task<Result> Run(Options options, Action<string> heard)
+        /// <summary>Runs in the window's process. <paramref name="heard"/> gets every line the worker says; <paramref name="endOwnConnection"/> runs as the person when the removal goes ahead.</summary>
+        public static async Task<Result> Run(Options options, Action<string> heard, Action endOwnConnection)
         {
             string name = "workspace-panel-" + Guid.NewGuid().ToString("N");
             using (NamedPipeServerStream pipe = Listen(name))
@@ -44,11 +47,17 @@ namespace PanelSetup
                         await Task.WhenAny(connected, Task.Delay(200));
                     }
                     var result = new Result(Outcome.Failed);
+                    var answer = new StreamWriter(pipe, new UTF8Encoding(false), 256, true) { AutoFlush = true };
                     using (var reader = new StreamReader(pipe, Encoding.UTF8))
                         for (string? line; (line = await reader.ReadLineAsync()) != null;)
                         {
                             string[] parts = line.Split(new[] { ' ' }, 3);
                             if (parts[0] == "ended") result = new Result((Outcome)Enum.Parse(typeof(Outcome), parts[1]), parts.Length > 2 ? parts[2] : "");
+                            else if (line == RemovalGoesAhead)
+                            {
+                                await Task.Run(endOwnConnection);
+                                await answer.WriteLineAsync(OwnConnectionEnded);
+                            }
                             else heard(line);
                         }
                     return result;
@@ -59,10 +68,11 @@ namespace PanelSetup
         /// <summary>Runs in the worker.</summary>
         public static int Serve(Options options)
         {
-            using (var pipe = new NamedPipeClientStream(".", options.WorkFor!, PipeDirection.InOut))
+            using (var pipe = new NamedPipeClientStream(".", options.WorkFor!, PipeDirection.InOut, PipeOptions.Asynchronous))
             {
                 pipe.Connect(10_000);
                 var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true };
+                var reader = new StreamReader(pipe, Encoding.UTF8);
                 bool watched = true;
                 void Say(string line)
                 {
@@ -75,7 +85,22 @@ namespace PanelSetup
                         watched = false;
                     }
                 }
-                Result result = Work.Run(options, new ProgressForWindow(Say, () => watched));
+                string? Ask(string line)
+                {
+                    Say(line);
+                    if (!watched) return null;
+                    try
+                    {
+                        Task<string> answer = reader.ReadLineAsync();
+                        return answer.Wait(AnswerTime) ? answer.Result : null;
+                    }
+                    catch (AggregateException)
+                    {
+                        watched = false;
+                        return null;
+                    }
+                }
+                Result result = Work.Run(options, new ProgressForWindow(Say, () => watched, Ask));
                 Say("ended " + result.Outcome + " " + result.Detail);
                 return result.ExitCode(options.Remove);
             }
