@@ -50,6 +50,12 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
   const dailySweep = () => asPlatform(() => sweeps.sweepCollaborationRetention())
   const deleteIt = () => projects.softDeleteProjectAndEnqueue(deleted, 'user_anna', new Date(Date.now() + 86_400_000))
 
+  const deleteAsBeforeItemsEndedWithIt = async () => {
+    await deleteIt()
+    await asClara(() => db.execute(sql`update inbox_items set inert_at = null where inert_at <> ${EARLIER}::timestamptz`))
+    publishToUsers.mockClear()
+  }
+
   beforeAll(async () => {
     vi.stubEnv('APP_DATABASE_URL', url)
     context = await import('@/lib/db/tenant-context')
@@ -98,12 +104,30 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
   })
 
   it('is settled by the daily sweep when it was deleted before items ended with it, and can still be restored', async () => {
-    await deleteIt()
-    await asClara(() => db.execute(sql`update inbox_items set inert_at = null where inert_at <> ${EARLIER}::timestamptz`))
+    await deleteAsBeforeItemsEndedWithIt()
     expect(await waiting()).toBe(4)
     await dailySweep()
     expect(await waiting()).toBe(2)
+    expect(publishToUsers.mock.calls).toEqual([[[CLARA, CLARA], { kind: 'inbox.changed', pending: -1 }]])
     await projects.restoreProjectIfPending(deleted.id, ORG)
+    expect(await waiting()).toBe(4)
+  })
+
+  it('has everything back when two people had deleted it', async () => {
+    await deleteIt()
+    await deleteIt()
+    await projects.restoreProjectIfPending(deleted.id, ORG)
+    expect(await waiting()).toBe(4)
+  })
+
+  it('keeps its items through a sweep that meets its restore', async () => {
+    await deleteAsBeforeItemsEndedWithIt()
+    await asPlatform(() =>
+      db.transaction(async (restoring) => {
+        await restoring.execute(sql`update deletion_queue set status = 'restored' where entity_id = ${deleted.id}`)
+        await dailySweep()
+      })
+    )
     expect(await waiting()).toBe(4)
   })
 

@@ -10,6 +10,13 @@ import { announceProject } from './repository'
 
 const INBOX_CHANGED = { kind: 'inbox.changed', pending: -1 } as const
 
+const restorableProject = () =>
+  and(
+    eq(deletionQueue.entityType, 'project'),
+    inArray(deletionQueue.status, DELETION_LIFECYCLE.sourcesOf('restore')),
+    isNull(deletionQueue.claimedAt)
+  )
+
 export async function softDeleteProjectAndEnqueue(
   project: Pick<Project, 'id' | 'name' | 'organizationId' | 'collectionName'>,
   requestedBy: string,
@@ -19,7 +26,13 @@ export async function softDeleteProjectAndEnqueue(
   const now = new Date()
   const told = await withTenant({ organizationId: project.organizationId }, () =>
     db.transaction(async (tx) => {
-      await tx.update(projects).set({ deletedAt: now }).where(eq(projects.id, project.id))
+      const [deletedNow] = await tx
+        .update(projects)
+        .set({ deletedAt: now })
+        .where(and(eq(projects.id, project.id), isNull(projects.deletedAt)))
+        .returning({ id: projects.id })
+      if (!deletedNow) return []
+
       await tx
         .insert(deletionQueue)
         .values({
@@ -32,7 +45,7 @@ export async function softDeleteProjectAndEnqueue(
           payload: { collectionName: project.collectionName },
         })
         .onConflictDoNothing()
-      return endItemsOfDeletedProjects(project.id, tx)
+      return endItemsOfDeletedProjects([project.id], tx)
     })
   )
   announceProject(project.organizationId, project.id, { listed: true })
@@ -50,13 +63,7 @@ export async function restoreProjectIfPending(
         .update(deletionQueue)
         .set({ status: 'restored' })
         .where(
-          and(
-            eq(deletionQueue.entityType, 'project'),
-            eq(deletionQueue.entityId, projectId),
-            eq(deletionQueue.organizationId, organizationId),
-            inArray(deletionQueue.status, DELETION_LIFECYCLE.sourcesOf('restore')),
-            isNull(deletionQueue.claimedAt)
-          )
+          and(restorableProject(), eq(deletionQueue.entityId, projectId), eq(deletionQueue.organizationId, organizationId))
         )
         .returning()
 
@@ -74,4 +81,17 @@ export async function restoreProjectIfPending(
   announceProject(organizationId, projectId, { listed: true })
   await publishToUsers(told, INBOX_CHANGED)
   return true
+}
+
+export async function endInboxItemsOfProjectsAwaitingPurge(): Promise<number> {
+  const told = await getDb().transaction(async (tx) => {
+    const awaiting = await tx
+      .select({ projectId: deletionQueue.entityId })
+      .from(deletionQueue)
+      .where(restorableProject())
+      .for('update', { skipLocked: true })
+    return endItemsOfDeletedProjects(awaiting.map((entry) => entry.projectId), tx)
+  })
+  await publishToUsers(told, INBOX_CHANGED)
+  return told.length
 }

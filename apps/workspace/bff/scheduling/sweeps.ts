@@ -3,7 +3,6 @@ import { endLostAsks } from '@/lib/agent-asks/service'
 import { exportUsageToPosthog } from '@/lib/analytics/usage-export'
 import { enqueueDueReminders } from '@/lib/annotations/due-reminders'
 import { sweepOrphanedCollaborationRows } from '@/lib/collaboration/cleanup'
-import { endItemsOfDeletedProjects } from '@/lib/inbox/inbox-deleted-projects'
 import { pruneExpiredInboxItems } from '@/lib/collaboration/retention'
 import { readDirectorySources } from '@/lib/connectors/directory/reading'
 import { reconcileStalePending } from '@/lib/documents/stale-pending'
@@ -35,6 +34,7 @@ import {
 import { report } from './log'
 import { runSourceMonitor } from '@/lib/base-knowledge/platform/monitor'
 import { sweepNewEditionNotices } from '@/lib/base-knowledge/office/new-edition-notice'
+import { endInboxItemsOfProjectsAwaitingPurge } from '@/lib/projects/deletion-repository'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_ROUNDS = 20
@@ -186,7 +186,7 @@ export async function sweepCollaborationRetention(): Promise<void> {
     settled.requests += orphans.requests
     settled.inboxItems += orphans.inboxItems
   }
-  settled.endedWithTheirProject = (await endItemsOfDeletedProjects()).length
+  settled.endedWithTheirProject = await endInboxItemsOfProjectsAwaitingPurge()
   if (Object.values(settled).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(settled)}`)
 }
 

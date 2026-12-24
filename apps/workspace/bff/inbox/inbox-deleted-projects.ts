@@ -1,7 +1,7 @@
 import 'server-only'
-import { and, eq, exists, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
-import type { DbExecutor, DbTransaction } from '@/lib/db/executor'
+import type { DbTransaction } from '@/lib/db/executor'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems } from '@/lib/db/schema/inbox'
 import { projects } from '@/lib/db/schema/projects'
@@ -25,15 +25,15 @@ const aboutTheProjectOrItsDocuments = () =>
 
 const endedByTheDeletion = () => sql`${inboxItems.inertAt} = ${projects.deletedAt}`
 
-export async function endItemsOfDeletedProjects(projectId?: string, db: DbExecutor = getDb()): Promise<string[]> {
-  const rows = await db
+export async function endItemsOfDeletedProjects(projectIds: readonly string[], tx: DbTransaction): Promise<string[]> {
+  const rows = await tx
     .update(inboxItems)
     .set({ inertAt: sql`${projects.deletedAt}` })
     .from(projects)
     .where(
       and(
         isNotNull(projects.deletedAt),
-        projectId ? eq(projects.id, projectId) : undefined,
+        inArray(projects.id, [...projectIds]),
         isNull(inboxItems.inertAt),
         isNull(inboxItems.resolvedAt),
         isNull(inboxItems.archivedAt),
