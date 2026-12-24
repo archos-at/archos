@@ -2675,6 +2675,13 @@
       "when": 1797956040000,
       "tag": "0381_open_model_skill_answer",
       "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797956100000,
+      "tag": "0382_open_model_skill_sized_by_question",
+      "breakpoints": true
     }
   ]
 }

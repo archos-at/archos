@@ -190,7 +190,8 @@ describe('the change print', () => {
     const change = { id: GUID, title: 'Türnummern', cadProjectName: 'Haus', leftOut: [], outcome: null }
     const printed = (status: string, beforeStatus: string) =>
       said(cadChange({ ...change, status, changes: [{ ...numbered, beforeStatus, afterStatus: 'own' }] }))
-    expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s)')
+    expect(printed('previewed', 'calculated')).toContain('A formula gives Doors/Number now, and typed values would replace it on 1 element(s). The card warns of it')
+    expect(printed('previewed', 'calculated')).not.toMatch(/tell the person/i)
     expect(printed('previewed', 'own')).not.toContain('formula')
     expect(printed('applied', 'calculated')).not.toContain('formula')
   })
@@ -285,7 +286,8 @@ describe('the change print', () => {
     const outcome = { verified: 1, unverified: 0, updatedZones: zones(2), outdatedZones: zones(1) }
     const text = said(cadChange({ ...change, status: 'applied', outcome }))
     expect(text).toContain('zones updated along with it, with their area: 2 (')
-    expect(text).toContain('zones that could NOT be updated, tell the person: 1 (')
+    expect(text).toContain('zones that could NOT be updated, which the card names and asks the person to update in Archicad: 1 (')
+    expect(text).not.toMatch(/tell the person/i)
     expect(said(cadChange({ ...change, status: 'applied', outcome: { ...outcome, zonesFollow: true } }))).toContain('zones being updated right now: 1 (')
     expect(said(cadChange({ ...change, status: 'applying', waiting: 'drawing' }))).toContain('the person is drawing in Archicad')
   })

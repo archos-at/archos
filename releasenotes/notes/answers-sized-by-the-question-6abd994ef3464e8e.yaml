@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-24
+improvements:
+  - >
+    Answers no longer repeat what their card already shows, such as values a
+    change will fix or rooms you still have to update in Archicad. Nor do they
+    end with a list of sources of their own beside the one ARCHOS adds.

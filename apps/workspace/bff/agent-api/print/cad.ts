@@ -186,7 +186,7 @@ function formulaFacts(rows: readonly Row[]): string[] {
   const replaced = rows.filter(replacesFormula)
   if (replaced.length === 0) return []
   const fields = [...new Set(replaced.map(({ field }) => String(field)))].join(', ')
-  return [`A formula gives ${fields} now, and typed values would replace it on ${replaced.length} element(s): tell the person.`]
+  return [`A formula gives ${fields} now, and typed values would replace it on ${replaced.length} element(s). The card warns of it`]
 }
 
 const thicknessOn = (row: Row, side: 'before' | 'after'): unknown => {
@@ -256,7 +256,7 @@ function zoneFacts(body: Row, outcome: Row): string[] {
   if (body.status === 'applied')
     return [
       ...(updated.length > 0 ? [`zones updated along with it, with their area: ${zonesCounted(updated)}`] : []),
-      ...(outdated.length > 0 ? [`zones that could NOT be updated, tell the person: ${zonesCounted(outdated)}`] : []),
+      ...(outdated.length > 0 ? [`zones that could NOT be updated, which the card names and asks the person to update in Archicad: ${zonesCounted(outdated)}`] : []),
     ]
   if (beside.length === 0) return []
   return [`zones that applying it updates along with it, with their area as the card shows it: ${zonesCounted(beside)}. The person has nothing to do for them`]
