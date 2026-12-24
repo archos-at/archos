@@ -4,9 +4,11 @@ import { getDb } from '@/lib/db'
 import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { projects, type Project } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
+import { publishToUsers } from '@/lib/events/bus'
 import { endItemsOfDeletedProjects, returnItemsOfDeletedProject } from '@/lib/inbox/inbox-deleted-projects'
-import { nudgeInbox } from '@/lib/inbox/inbox-nudge'
 import { announceProject } from './repository'
+
+const INBOX_CHANGED = { kind: 'inbox.changed', pending: -1 } as const
 
 export async function softDeleteProjectAndEnqueue(
   project: Pick<Project, 'id' | 'name' | 'organizationId' | 'collectionName'>,
@@ -34,7 +36,7 @@ export async function softDeleteProjectAndEnqueue(
     })
   )
   announceProject(project.organizationId, project.id, { listed: true })
-  await nudgeInbox(told)
+  await publishToUsers(told, INBOX_CHANGED)
 }
 
 export async function restoreProjectIfPending(
@@ -70,6 +72,6 @@ export async function restoreProjectIfPending(
   )
   if (!told) return false
   announceProject(organizationId, projectId, { listed: true })
-  await nudgeInbox(told)
+  await publishToUsers(told, INBOX_CHANGED)
   return true
 }

@@ -7,8 +7,8 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const publishToUser = vi.hoisted(() => vi.fn(async () => undefined))
-vi.mock('@/lib/events/bus', () => ({ publishToUser }))
+const publishToUsers = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('@/lib/events/bus', () => ({ publishToUsers }))
 vi.mock('@/lib/realtime/door-events', () => ({ publishProjectChanged: vi.fn(), publishProjectListChanged: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
@@ -20,7 +20,7 @@ const EARLIER = '2026-10-01 10:00:00+00'
 describe.skipIf(!url)('the inbox and a deleted project', () => {
   let inbox: typeof import('./repository')
   let projects: typeof import('@/lib/projects/deletion-repository')
-  let cleanup: typeof import('@/lib/collaboration/cleanup')
+  let sweeps: typeof import('@/lib/scheduling/sweeps')
   let context: typeof import('@/lib/db/tenant-context')
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let deleted: Parameters<typeof projects.softDeleteProjectAndEnqueue>[0]
@@ -47,6 +47,7 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
     return rows.map((row) => (row.payload as { excerpt?: string }).excerpt).sort()
   }
   const waiting = async () => (await asClara(() => inbox.countInboxFilters(ORG, CLARA, inbox.EVERY_INBOX_TYPE))).requests
+  const dailySweep = () => asPlatform(() => sweeps.sweepCollaborationRetention())
   const deleteIt = () => projects.softDeleteProjectAndEnqueue(deleted, 'user_anna', new Date(Date.now() + 86_400_000))
 
   beforeAll(async () => {
@@ -55,7 +56,7 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
     db = (await import('@/lib/db')).getDb()
     inbox = await import('./repository')
     projects = await import('@/lib/projects/deletion-repository')
-    cleanup = await import('@/lib/collaboration/cleanup')
+    sweeps = await import('@/lib/scheduling/sweeps')
   })
 
   const clear = () =>
@@ -66,7 +67,7 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
 
   beforeEach(async () => {
     await clear()
-    publishToUser.mockClear()
+    publishToUsers.mockClear()
     await asClara(async () => {
       const gone = await project('gone')
       const kept = await project('kept')
@@ -86,7 +87,7 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
     await deleteIt()
     expect(await listed('all')).toEqual(['note elsewhere', 'open point elsewhere'])
     expect(await waiting()).toBe(2)
-    expect(publishToUser.mock.calls).toEqual([[CLARA, { kind: 'inbox.changed', pending: -1 }]])
+    expect(publishToUsers.mock.calls).toEqual([[[CLARA, CLARA], { kind: 'inbox.changed', pending: -1 }]])
   })
 
   it('has everything back when it is restored, except what had ended before', async () => {
@@ -100,16 +101,15 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
     await deleteIt()
     await asClara(() => db.execute(sql`update inbox_items set inert_at = null where inert_at <> ${EARLIER}::timestamptz`))
     expect(await waiting()).toBe(4)
-    expect((await asPlatform(() => cleanup.sweepOrphanedCollaborationRows())).inboxItems).toBe(2)
+    await dailySweep()
     expect(await waiting()).toBe(2)
-    expect((await asPlatform(() => cleanup.sweepOrphanedCollaborationRows())).inboxItems).toBe(0)
     await projects.restoreProjectIfPending(deleted.id, ORG)
     expect(await waiting()).toBe(4)
   })
 
   it('leaves no item behind once it is purged', async () => {
     await asPlatform(() => db.execute(sql`delete from projects where id = ${deleted.id}::uuid`))
-    await asPlatform(() => cleanup.sweepOrphanedCollaborationRows())
+    await dailySweep()
     expect([...(await listed('all')), ...(await listed('done'))]).toEqual(['note elsewhere', 'open point elsewhere'])
   })
 })

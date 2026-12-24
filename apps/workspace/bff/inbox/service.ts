@@ -2,12 +2,12 @@ import 'server-only'
 
 export type { InboxEmission } from './inbox-emission'
 export { emitInboxItems, upsertWaves } from './inbox-emission'
-export { nudgeInbox } from './inbox-nudge'
 export {
   markInboxItemsInertAnchoredOn,
   markInboxItemsInertWithin,
   markItemsInertForDeletedResource,
   markItemsInertForSubject,
+  nudgeInbox,
   openRecipientsOf,
   reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,

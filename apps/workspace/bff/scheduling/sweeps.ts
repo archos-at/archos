@@ -3,6 +3,7 @@ import { endLostAsks } from '@/lib/agent-asks/service'
 import { exportUsageToPosthog } from '@/lib/analytics/usage-export'
 import { enqueueDueReminders } from '@/lib/annotations/due-reminders'
 import { sweepOrphanedCollaborationRows } from '@/lib/collaboration/cleanup'
+import { endItemsOfDeletedProjects } from '@/lib/inbox/inbox-deleted-projects'
 import { pruneExpiredInboxItems } from '@/lib/collaboration/retention'
 import { readDirectorySources } from '@/lib/connectors/directory/reading'
 import { reconcileStalePending } from '@/lib/documents/stale-pending'
@@ -176,16 +177,17 @@ export async function sweepDownloadLogRetention(): Promise<void> {
 }
 
 export async function sweepCollaborationRetention(): Promise<void> {
-  const deleted = { expired: 0, grants: 0, requests: 0, inboxItems: 0 }
+  const settled = { expired: 0, grants: 0, requests: 0, inboxItems: 0, endedWithTheirProject: 0 }
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const [retention, orphans] = await Promise.all([pruneExpiredInboxItems(), sweepOrphanedCollaborationRows()])
     if (retention.deleted + orphans.grants + orphans.requests + orphans.inboxItems === 0) break
-    deleted.expired += retention.deleted
-    deleted.grants += orphans.grants
-    deleted.requests += orphans.requests
-    deleted.inboxItems += orphans.inboxItems
+    settled.expired += retention.deleted
+    settled.grants += orphans.grants
+    settled.requests += orphans.requests
+    settled.inboxItems += orphans.inboxItems
   }
-  if (Object.values(deleted).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(deleted)}`)
+  settled.endedWithTheirProject = (await endItemsOfDeletedProjects()).length
+  if (Object.values(settled).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(settled)}`)
 }
 
 export async function sweepPlatformLessons(): Promise<void> {
