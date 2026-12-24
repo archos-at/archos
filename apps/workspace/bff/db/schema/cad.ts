@@ -17,6 +17,7 @@ import type {
   CadWorkDone,
 } from '@/lib/cad/wire'
 import type { CadShowInput } from '@/lib/cad/show-wire'
+import type { CadMachineUpdates } from '@/lib/cad/update-wire'
 import type { CadTrail } from '@/lib/cad/take-back-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
 import type { CadStateFrame, CadStateList, CadStateOccasion } from '@/lib/cad/states/piece'
@@ -48,6 +49,7 @@ export const cadDevices = pgTable(
     connectedAt: at('connected_at'),
     lastSeenAt: at('last_seen_at'),
     problem: text('problem'),
+    updatesBy: text('updates_by').$type<CadMachineUpdates>(),
   },
   (table) => ({
     credentialKnown: check('cad_devices_credential_known', sql`${table.credential} IN ('code', 'token')`),

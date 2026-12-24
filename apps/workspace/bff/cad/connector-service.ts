@@ -18,6 +18,9 @@ import { endDevice, endEarlierConnections, endedWithMembership } from './device-
 import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
 import { tellOfOutdatedComputer } from './outdated-notice'
+import { updateStanding } from './release-offer'
+import { recordUpdatesTold } from './update-outcomes'
+import type { CadUpdateAnswer } from './update-wire'
 import { untilAnswered } from './wake'
 import type { CadResult, CadSyncRequest, cadEnrollSchema } from './wire'
 import type { output } from 'zod'
@@ -58,7 +61,6 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
     ))
   if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
   await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
-  await bestEffort('telling the office of a computer that connected with an older version', () => tellOfOutdatedComputer(device, input.connectorVersion))
   const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
   await tellPerson(ownerOf(device), { kind: 'cad.connection' })
   return { token: minted.token, personName: person?.name ?? null, organizationName: person?.organizationName ?? null }
@@ -90,19 +92,23 @@ async function linkedModels(owner: CadOwner, projectKeys: readonly string[]): Pr
 export interface SyncAnswer {
   call: { id: string; instanceId: string; kind: string; input: unknown; deadlineAt: string } | null
   bindings: CadBinding[]
+  /** Only to a connector that accepts it, and only with something to say. */
+  update?: CadUpdateAnswer
 }
 
 export async function sync(device: CadDevice, report: CadSyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncAnswer> {
   const owner = ownerOf(device)
   const changes = await recordSync(device, report, now)
+  await recordUpdatesTold(device, report.updates ?? [], now)
+  const updating = await updateStanding(device, report, now)
   if (changes.connection) {
     await tellPerson(owner, { kind: 'cad.connection' })
-    await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, report.connectorVersion))
+    await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, report.connectorVersion, updating))
   }
   if (changes.selection) await tellPerson(owner, { kind: 'cad.selection' })
   if (changes.model) await tellPerson(owner, { kind: 'cad.model' })
-  const bindings = await linkedModels(owner, report.instances.map((instance) => instance.projectKey))
-  if (report.busy) return { call: null, bindings }
+  const answered = { bindings: await linkedModels(owner, report.instances.map((instance) => instance.projectKey)), ...(updating.answer ? { update: updating.answer } : {}) }
+  if (report.busy) return { call: null, ...answered }
 
   const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
   for (const call of lost) await announce(device, call)
@@ -110,13 +116,13 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   const nextCall = async () => (await claimNextCall(device, new Date())) ?? ((await stillConnected(device)) ? null : 'ended')
   const claimed = await untilAnswered(deviceTopic(device.id), nextCall, { waitMs: report.waitSeconds * 1000, signal })
   if (claimed === 'ended') throw notConnected()
-  if (!claimed) return { call: null, bindings }
+  if (!claimed) return { call: null, ...answered }
   if (signal.aborted) {
     await returnUndelivered(device, claimed.id)
-    return { call: null, bindings }
+    return { call: null, ...answered }
   }
   const { id, instanceId, kind, input, deadlineAt } = claimed
-  return { call: { id, instanceId, kind, input: inputItReads(kind, input, report.accepts), deadlineAt: deadlineAt.toISOString() }, bindings }
+  return { call: { id, instanceId, kind, input: inputItReads(kind, input, report.accepts), deadlineAt: deadlineAt.toISOString() }, ...answered }
 }
 
 export async function acceptResult(device: CadDevice, callId: string, result: CadResult): Promise<void> {

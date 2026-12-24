@@ -86,6 +86,13 @@ export type ServerEvent =
   | 'personal_memory_changed'
   | 'dictation_used'
   | 'document_release_changed'
+  // A computer's connector or installer telling how an update went (ADR-0230).
+  | 'cad_update_staged'
+  | 'cad_update_started'
+  | 'cad_update_installed'
+  | 'cad_update_failed'
+  | 'cad_update_rolled_back'
+  | 'cad_update_withdrawn'
 
 let client: PostHog | null = null
 let resolved = false

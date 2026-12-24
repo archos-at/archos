@@ -1,5 +1,6 @@
 import type { Exposure } from '../exposure.config'
 import type { platformOperations } from '../catalog/platform'
+import type { VariantKey, VariantRouteName } from '../catalog/merged'
 
 export const PLATFORM_PUBLIC = {
   platform: true,
@@ -32,6 +33,8 @@ export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | Tena
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
 
+type PlatformRow = Exclude<PlatformOperationName, VariantRouteName> | Extract<VariantKey, `platform-${string}`>
+
 const CONVERSATIONS = 'the conversations of every office, their questions and answers'
 const FEEDBACK = 'product feedback people in offices wrote, with their names and emails'
 const LESSONS = 'lessons distilled from offices’ down-voted turns, with the turns they came from'
@@ -61,6 +64,9 @@ export const PLATFORM_EXPOSURE = {
   'platform-lesson-sweep-run': tenantContent(`reads offices’ down-voted turns to distil ${LESSONS}`),
   'platform-lesson-update': tenantContent(`a write that answers with the lesson: ${LESSONS}`),
   'platform-model-defaults-get': PLATFORM_PUBLIC,
+  'platform-cad-release#get': PLATFORM_PUBLIC,
+  'platform-cad-release#rollout': PLATFORM_PUBLIC,
+  'platform-cad-release#withdraw': PLATFORM_PUBLIC,
   'platform-model-defaults-update': PLATFORM_PUBLIC,
   'platform-model-search': PLATFORM_PUBLIC,
   'platform-norm-registry-get': PLATFORM_PUBLIC,
@@ -91,4 +97,4 @@ export const PLATFORM_EXPOSURE = {
   'platform-skill-category-update': PLATFORM_PUBLIC,
   'platform-storage-overview': PLATFORM_PUBLIC,
   'platform-vectors-reconcile': tenantContent('changes what is searchable in every office at once, and its failures name the offices'),
-} as const satisfies Record<PlatformOperationName, PlatformExposure>
+} as const satisfies Record<PlatformRow, PlatformExposure>

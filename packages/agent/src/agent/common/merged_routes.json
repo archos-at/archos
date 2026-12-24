@@ -700,7 +700,8 @@
         "instructions": "organization-instructions-set",
         "model-config": "organization-model-config-set",
         "model-config-activate": "organization-model-config-version-activate",
-        "computer-end": "organization-computer-end"
+        "computer-end": "organization-computer-end",
+        "cad-updates": "organization-cad-updates-set"
       }
     },
     "organization-get": {
@@ -714,6 +715,7 @@
         "holds": "hold-list",
         "computers": "organization-computers-get",
         "model-copies": "organization-model-copies-get",
+        "cad-updates": "organization-cad-updates-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -778,6 +780,15 @@
         "topic-rename": "personal-memory-topic-rename",
         "topic-delete": "personal-memory-topic-delete",
         "clear": "personal-memory-clear"
+      }
+    },
+    "platform-cad-release": {
+      "discriminator": "act",
+      "defaultValue": "get",
+      "routes": {
+        "get": "platform-cad-releases-get",
+        "rollout": "platform-cad-release-rollout-set",
+        "withdraw": "platform-cad-release-withdraw"
       }
     },
     "preference-change": {
@@ -3817,6 +3828,10 @@
     "organization-budget-set": {
       "body": true
     },
+    "organization-cad-updates-get": {},
+    "organization-cad-updates-set": {
+      "body": true
+    },
     "organization-colleague-invite": {
       "body": true
     },
@@ -4054,6 +4069,19 @@
       ]
     },
     "platform-audit-portal-link": {},
+    "platform-cad-release-rollout-set": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-release-withdraw": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-releases-get": {},
     "platform-card-list": {},
     "platform-citation-health-export": {
       "query": [

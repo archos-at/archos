@@ -43024,6 +43024,158 @@
         }
       }
     },
+    "/api/organization/cad-updates": {
+      "get": {
+        "operationId": "organization-cad-updates-get",
+        "summary": "Read when the office’s computers take a new version of the Archicad connection",
+        "description": "The office’s choice (`choice.mode`): `automatic` a computer takes a new version as soon as it is out, `delayed` once it has been out `delayDays` days, `manual` only the version the office said yes to (`approvedVersion`); then the office is told of each computer that runs an older one. `newest` is the newest version there is and when it came out, `set` who chose when. Unset, it is `automatic`. What a computer’s own IT set comes on top, as organization-get `view: computers` shows. Any member may read. Change it with organization-change `act: cad-updates`.",
+        "tags": [
+          "organization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read when the office’s computers take a new version of the Archicad connection",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "put": {
+        "operationId": "organization-cad-updates-set",
+        "summary": "Choose when the office’s computers take a new version of the Archicad connection, or say yes to one",
+        "description": "Sets the choice for the whole office: `{ mode: automatic }`, `{ mode: delayed, delayDays }` or `{ mode: manual, approvedVersion }`. To let the computers take the newest version under `manual`, send its `newest.version` from organization-get `view: cad-updates` as `approvedVersion`. A computer never goes to an earlier version this way. Needs org:settings:manage; audited.",
+        "tags": [
+          "organization"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "const": "automatic"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "const": "delayed"
+                      },
+                      "delayDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 90,
+                        "description": "Days a version must have been out, 1 to 90."
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "delayDays"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "const": "manual"
+                      },
+                      "approvedVersion": {
+                        "default": null,
+                        "description": "The newest version the office said yes to, from `newest.version`; computers take it and none later. None: no version yet.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{1,9}(?:\\.\\d{1,9}){1,3}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "mode"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Choose when the office’s computers take a new version of the Archicad connection, or say yes to one",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/invitations": {
       "post": {
         "operationId": "organization-colleague-invite",
@@ -47265,6 +47417,202 @@
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/cad-releases/{version}": {
+      "put": {
+        "operationId": "platform-cad-release-rollout-set",
+        "summary": "Offer a version of the Archicad connection to a share of the computers",
+        "description": "Offers `version` to `share` percent of the computers of every office, always the same ones for one version; 100 offers it to all, 0 to none. An office’s own choice still holds on top. Refused for a version taken back. Audited.",
+        "tags": [
+          "platform"
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,9}(?:\\.\\d{1,9}){1,3}$",
+              "description": "A version of the connector, such as 0.1.0.148, from platform-cad-releases-get."
+            },
+            "description": "A version of the connector, such as 0.1.0.148, from platform-cad-releases-get."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "share": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "The percentage of computers the version goes to, 0 to 100; each computer is always in or out the same way."
+                  }
+                },
+                "required": [
+                  "share"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Offer a version of the Archicad connection to a share of the computers",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/cad-releases/{version}/withdraw": {
+      "post": {
+        "operationId": "platform-cad-release-withdraw",
+        "summary": "Take a version of the Archicad connection back for good",
+        "description": "The kill switch: `version` is never offered again, and every computer that runs it goes back to the version its installer brought at its next start. It cannot be undone; a fixed build is a new version. Give the `reason`. Audited.",
+        "tags": [
+          "platform"
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,9}(?:\\.\\d{1,9}){1,3}$",
+              "description": "A version of the connector, such as 0.1.0.148, from platform-cad-releases-get."
+            },
+            "description": "A version of the connector, such as 0.1.0.148, from platform-cad-releases-get."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the version is taken back, for the audit log and whoever reads the list."
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Take a version of the Archicad connection back for good",
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/platform/cad-releases": {
+      "get": {
+        "operationId": "platform-cad-releases-get",
+        "summary": "Read the release of the Archicad connection on offer and what the platform said of its versions",
+        "description": "The signed release the workspace offers every office (`release`: its version, commit, when it came out and its files), none while CAD_RELEASE_URL is unset, unreachable or its signature does not hold; and each version the platform rolled out to a share of computers or took back (`versions`). A version without a row goes to every computer.",
+        "tags": [
+          "platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read the release of the Archicad connection on offer and what the platform said of its versions",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
           "openWorldHint": false
         }
       }

@@ -36,14 +36,14 @@ export async function requireCadProject(session: AuthorizedSession, projectId: s
 export async function getConnection(session: AuthorizedSession, now = new Date()): Promise<CadConnectionView> {
   requireCadConnector(session)
   const owner = personOf(session)
-  const [devices, live, sharesModels] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId)])
+  const [devices, live, sharesModels, installers] = await Promise.all([listDevices(owner), listLiveModels(owner, now), modelSharingOn(session.organizationId), listInstallers()])
   const models = await withoutLostProjects(session, live)
-  return { sharesModels, installers: listInstallers(), devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
+  return { sharesModels, installers, devices: devices.map((device) => deviceView(device, now)), models: models.map(modelView) }
 }
 
-export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
+export async function getInstaller(session: AuthorizedSession, system: string | undefined): Promise<Response> {
   requireCadConnector(session)
-  return Response.redirect(installerAddress(system), 302)
+  return Response.redirect(await installerAddress(system), 302)
 }
 
 /** A model whose project this person may no longer open is one they can link again, not a door that is shut. */

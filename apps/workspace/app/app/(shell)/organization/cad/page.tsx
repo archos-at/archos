@@ -18,7 +18,7 @@ export default async function OrganizationCadPage(): Promise<JSX.Element> {
     if (!isCadConnectorEnabled(session)) notFound()
     const t = await getTranslations(organizationCopy)
     const locale = await getLocale()
-    const installers = isOrgAdmin(session) ? listInstallers() : []
+    const installers = isOrgAdmin(session) ? await listInstallers() : []
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={t('sections.cad.title')} subtitle={t('sections.cad.subtitle')} />

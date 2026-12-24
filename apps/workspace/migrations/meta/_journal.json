@@ -2682,6 +2682,13 @@
       "when": 1797956100000,
       "tag": "0382_open_model_skill_sized_by_question",
       "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797956160000,
+      "tag": "0383_cad_updates",
+      "breakpoints": true
     }
   ]
 }

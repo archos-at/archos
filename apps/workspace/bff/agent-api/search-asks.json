@@ -2391,6 +2391,14 @@
         "erkannte Normen bestätigen oder verwerfen"
       ]
     },
+    "organization-change#cad-updates": {
+      "en": [
+        "let the office computers take a new Archicad connection only a week after it came out"
+      ],
+      "de": [
+        "neue Versionen der Archicad-Verbindung erst eine Woche nach Erscheinen auf die Rechner des Büros lassen"
+      ]
+    },
     "organization-change#computer-end": {
       "en": [
         "end the connection of a stolen office computer"
@@ -2413,6 +2421,14 @@
       ],
       "de": [
         "Aufbewahrungssperre setzen"
+      ]
+    },
+    "organization-get#cad-updates": {
+      "en": [
+        "when do the office computers take a new version of the Archicad connection"
+      ],
+      "de": [
+        "wann die Rechner des Büros eine neue Version der Archicad-Verbindung bekommen"
       ]
     },
     "organization-get#computers": {

@@ -1,4 +1,5 @@
 import type { ModelCopyStanding } from './states/state-wire'
+import type { CadMachineUpdates, CadUpdateOutcome, CadUpdatePart } from './update-wire'
 
 export interface OfficePerson {
   id: string
@@ -24,9 +25,19 @@ export interface OfficeComputerView {
   version: string | null
   newerVersion: string | null
   knownNewest: boolean
+  updatesBy: CadMachineUpdates | null
+  update: OfficeComputerUpdate | null
   /** The projects of the models last open on it, as far as the reader may open them. */
   projects: { id: string; name: string }[]
   hiddenProjects: number
+}
+
+export interface OfficeComputerUpdate {
+  version: string
+  part: CadUpdatePart
+  outcome: CadUpdateOutcome
+  reason: string | null
+  at: string
 }
 
 export interface OfficeModelView {

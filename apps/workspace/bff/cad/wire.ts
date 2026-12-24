@@ -4,6 +4,7 @@ import { cadMeasuredFromSchema } from './read-wire'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
 import { cadTrailSchema } from './take-back-wire'
+import { cadSyncUpdateFields } from './update-wire'
 
 export const CAD_PROTOCOL = 1
 export const CAD_LIMITS = {
@@ -112,6 +113,7 @@ export const cadSyncSchema = z.object({
     .refine((all) => new Set(all.map((one) => one.instanceId.toLowerCase())).size === all.length, 'An instance is reported twice.'),
   problems: z.array(cadDeviceProblemSchema).max(10),
   accepts: z.array(text(80)).max(50).default([]),
+  ...cadSyncUpdateFields,
 })
 export type CadSyncRequest = z.infer<typeof cadSyncSchema>
 
