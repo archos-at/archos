@@ -35,7 +35,7 @@ COOKIE=$(task local:session -- anna 2>/dev/null)
 - `LOCAL_STACK_UI_MODE=dev task local:up` puts `next dev` behind the same address, for watching an edit land. `explore`, `measure` and `check` refuse it.
 
 A fresh office has no projects, no notes, no chats. Every journey creates what
-it needs. When your change needs content, `task local:sample` makes it in 5 s: the
+it needs. When your change needs content, `task local:sample` makes it in 5 to 10 s: the
 project `Wohnhaus Lindengasse` with plans in two indexes, a model, a photo, a
 page, notes, an answered chat, an open point in Clara's inbox and a weekly task.
 For a clean slate, `task local:reset`, which drops this stack's data and keeps

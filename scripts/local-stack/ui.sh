@@ -136,7 +136,6 @@ page_renders() {
 cmd_previews() {
   LOCAL_STACK_UI_MODE=dev
   ui_preflight
-  take_place
   release_notes
   claim_port previews "$LOCAL_STACK_PREVIEW_PORT"
   if ! running previews; then

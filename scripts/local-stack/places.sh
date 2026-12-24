@@ -29,7 +29,6 @@ find_place() {
     dir="$(place_dir "$place")"
     owner="$(place_owner "$dir")"
     if [ "$owner" = "$REPO_ROOT" ]; then echo "$place"; return; fi
-    if [ -d "$dir/checkout.claim" ]; then continue; fi
     if [ -z "$owner" ]; then
       unused="${unused:-$place}"
     elif [ -z "$left" ] && [ ! -d "$owner" ] && ! place_runs "$dir"; then
@@ -40,18 +39,43 @@ find_place() {
   echo "${unused:-$left}"
 }
 
-# claim_place DIR: DIR is this checkout's from now on. Fails when another one
-# that exists was faster: two first starts at once find the same place.
+# One command at a time works on a place. The lock is on descriptor 9 and ends with this process, however it ends.
+lock_place() {
+  mkdir -p "$1"
+  exec 9>>"$1/lock"
+  if command -v flock >/dev/null 2>&1; then
+    flock -n 9
+  else
+    perl -MFcntl=:flock -e 'open(my $lock, ">>&=", 9) or die; flock($lock, LOCK_EX | LOCK_NB) or exit 1'
+  fi
+}
+
+# Until this process has DIR to itself. Fails when the one at work there is another checkout's.
+wait_for_place() {
+  local dir=$1 owner told=""
+  until lock_place "$dir"; do
+    owner="$(place_owner "$dir")"
+    if [ "$owner" = "$REPO_ROOT" ]; then
+      [ -n "$told" ] || echo "local-stack: another command (pid $(cat "$dir/lock")) works on $dir; waiting for it" >&2
+      told=1
+    elif [ -d "$owner" ]; then
+      return 1
+    fi
+    sleep 0.2
+  done
+  echo "$$" >"$dir/lock"
+}
+
+# claim_place DIR: DIR is this checkout's from now on. Fails when it is by now
+# another one's that exists, or still runs the stack of one that is gone.
 claim_place() {
   local dir=$1 owner
-  mkdir -p "$dir"
-  if [ "$(place_owner "$dir")" != "$REPO_ROOT" ] && mkdir "$dir/checkout.claim" 2>/dev/null; then
-    owner="$(place_owner "$dir")"
-    if [ ! -d "$owner" ]; then
-      echo "$REPO_ROOT" >"$dir/checkout"
-      [ -z "$owner" ] || echo "local-stack: $dir was the stack of $owner, which is gone. Its data is still there; task local:reset starts empty" >&2
-    fi
-    rmdir "$dir/checkout.claim"
+  wait_for_place "$dir" || return 1
+  owner="$(place_owner "$dir")"
+  [ "$owner" != "$REPO_ROOT" ] || return 0
+  if [ -n "$owner" ]; then
+    if [ -d "$owner" ] || place_runs "$dir"; then return 1; fi
+    echo "local-stack: $dir was the stack of $owner, which is gone. Its data is still there; task local:reset starts empty" >&2
   fi
-  [ "$(place_owner "$dir")" = "$REPO_ROOT" ]
+  echo "$REPO_ROOT" >"$dir/checkout"
 }

@@ -21,6 +21,7 @@ from knowledge_layer_testing.pdf_fixtures import build_pdf  # noqa: E402
 READ_WITHIN_S = 120
 ANSWERED_WITHIN_S = 180
 PROJECT = "Wohnhaus Lindengasse"
+UNFINISHED = f"{PROJECT} (unvollständig)"
 OTHER_PROJECTS: list[dict[str, Any]] = [
     {"name": "Schulzubau Meidling", "description": "Vier Klassen und ein Turnsaal, Vorentwurf"},
     {
@@ -133,7 +134,7 @@ def file_documents(office: Office, project: str) -> dict[str, str]:
     return documents
 
 
-def work_in(office: Office, project: str) -> None:
+def work_in(office: Office, project: str) -> dict[str, Any]:
     documents = file_documents(office, project)
     page = {"scope": "project", "projectId": project, "title": "Protokoll Baubesprechung 14", "markdown": MINUTES}
     office.call("POST", "/api/pages", json=page)
@@ -141,19 +142,18 @@ def work_in(office: Office, project: str) -> None:
         office.call("POST", f"/api/projects/{project}/memory", json=note)
     question = "Welche Durchbrüche fehlen im Tragwerksplan?"
     asked = office.answer(question, project)
+    weekly = {"name": "Wochenbericht", "prompt": "Fasse die Woche im Projekt zusammen", "scheduleCron": "0 9 * * 1"}
+    weekly["scheduleTimezone"] = "Europe/Vienna"
+    office.call("POST", f"/api/projects/{project}/tasks", json=weekly)
+    office.wait_until_read(documents)
     people = office.call("GET", "/api/organization/members")["members"]
-    issue = {
+    return {
         "conversationId": asked["conversationId"],
         "messageId": asked["answer"]["messageId"],
         "body": "Durchbruch im Bad mit der Tragwerksplanung klären",
         "assigneeUserId": next(person["id"] for person in people if person["name"].startswith("Clara")),
         "dueOn": "2027-01-15",
     }
-    office.call("POST", f"/api/projects/{project}/issues", json=issue)
-    weekly = {"name": "Wochenbericht", "prompt": "Fasse die Woche im Projekt zusammen", "scheduleCron": "0 9 * * 1"}
-    weekly["scheduleTimezone"] = "Europe/Vienna"
-    office.call("POST", f"/api/projects/{project}/tasks", json=weekly)
-    office.wait_until_read(documents)
 
 
 def main() -> None:
@@ -163,17 +163,18 @@ def main() -> None:
     if PROJECT in known:
         print(known[PROJECT])
         return
+    if UNFINISHED in known:
+        office.call("DELETE", f"/api/projects/{known[UNFINISHED]}", json={"confirmName": UNFINISHED})
     office.upload("Bürostandard Stiegenhaus.pdf", paper(OFFICE_STANDARD), scope="office_shelf", onConflict="replace")
     for project in OTHER_PROJECTS:
         if project["name"] not in known:
             office.call("POST", "/api/projects", json={"setup": "self", **project})
     site = {"address": "Lindengasse 12, 1070 Wien", "country": "at", "federalState": "wien"}
-    made = office.call("POST", "/api/projects", json={"name": PROJECT, "setup": "self", **site})["id"]
-    try:
-        work_in(office, made)
-    except Exception:
-        office.call("DELETE", f"/api/projects/{made}", json={"confirmName": PROJECT})
-        raise
+    made = office.call("POST", "/api/projects", json={"name": UNFINISHED, "setup": "self", **site})["id"]
+    open_point = work_in(office, made)
+    office.call("PATCH", f"/api/projects/{made}", json={"name": PROJECT})
+    # The assignee's inbox keeps the name the project has at this moment.
+    office.call("POST", f"/api/projects/{made}/issues", json=open_point)
     print(made)
 
 

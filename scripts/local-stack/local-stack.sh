@@ -73,9 +73,11 @@ components_needed() {
 
 # This checkout's place from its first start on, or the next free one when another checkout just took it.
 take_place() {
-  if [ -n "$LOCAL_STACK_PLACE" ] && ! claim_place "$LOCAL_STACK_DIR"; then
+  if [ -z "$LOCAL_STACK_PLACE" ]; then
+    wait_for_place "$LOCAL_STACK_DIR" || die "$(place_owner "$LOCAL_STACK_DIR") works on $LOCAL_STACK_DIR right now"
+  elif ! claim_place "$LOCAL_STACK_DIR"; then
     say "$(place_owner "$LOCAL_STACK_DIR") took $LOCAL_STACK_DIR first; taking the next place"
-    exec bash "$0" "$command"
+    exec bash "$0" "$command" 9>&-
   fi
   mkdir -p "$RUN_DIR" "$LOG_DIR"
 }
@@ -99,7 +101,6 @@ preflight() {
   [ -x "$PGBIN/initdb" ] || die "no PostgreSQL server binaries; install postgresql-16 or set PGBIN"
   command -v redis-server >/dev/null 2>&1 || die "redis-server is not installed (it stands in for Dragonfly)"
   ui_preflight
-  take_place
   pg_running || ! port_taken "$LOCAL_STACK_PG_PORT" || die "port $LOCAL_STACK_PG_PORT (postgres) is taken by another process"
   for name in $(components_needed); do claim_port "$name" "$(port_of "$name")"; done
   [ "$LOCAL_STACK_UI_MODE" = production ] || running next || next_lock_free
@@ -182,6 +183,7 @@ cmd_flags() { mkdir -p "$LOCAL_STACK_DIR" && "${WORKOS_ENV[@]}" node "$STACK_SCR
 cmd_files() {
   mkdir -p "$LOG_DIR"
   files_build
+  take_place
   [ "$(cat "$LOCAL_STACK_DIR/files-kind" 2>/dev/null)" != fake ] ||
     say "files: what was uploaded so far stays with fake-files.mjs; LOCAL_STACK_FILES=fake task local:up shows it again"
   echo real >"$LOCAL_STACK_DIR/files-kind"
@@ -272,8 +274,13 @@ command=${1:-}
 shift || true
 case "$command" in up | previews | files) ;; *) place_is_not_anothers ;; esac
 case "$command" in
-  up) cmd_up ;;
-  down) cmd_down ;;
+  # What these two start must not inherit the lock, or it outlives them.
+  up) take_place; cmd_up 9>&- ;;
+  down)
+    wait_for_place "$LOCAL_STACK_DIR" || die "$LOCAL_STACK_DIR is the stack of $(place_owner "$LOCAL_STACK_DIR") by now; nothing stopped"
+    place_is_not_anothers
+    cmd_down
+    ;;
   reset) cmd_reset ;;
   status) cmd_status ;;
   flags) cmd_flags "$@" ;;
@@ -291,6 +298,6 @@ case "$command" in
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
   measure) with_flags "+${LOCAL_STACK_MEASURE_FLAGS//,/,+}" cmd_measure "$@" ;;
-  previews) cmd_previews ;;
+  previews) take_place; cmd_previews 9>&- ;;
   *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
