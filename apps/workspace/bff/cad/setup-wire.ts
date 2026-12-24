@@ -1,4 +1,5 @@
 import type { OfficeModels } from '@/lib/model-config/model-makers'
+import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 
 export const CAD_SYSTEMS = ['windows', 'macos'] as const
 export type CadSystem = (typeof CAD_SYSTEMS)[number]
@@ -16,8 +17,7 @@ export interface CadInstaller {
 /** What whoever answers for the office's data asks before agreeing. */
 export interface OfficeFacts {
   storedIn: string
-  /** Whether the providers of the language models may keep nothing of what they are sent. */
-  providersKeepNothing: boolean
+  keeping: ProviderKeeping
   models: OfficeModels | null
 }
 

@@ -14,6 +14,10 @@ improvements:
     message comes for it.
 fixes:
   - >
+    The page about Archicad and the AI settings now say the same about what the AI providers keep. When it cannot be
+    checked that every model runs at a provider that keeps nothing, both say so, and both say how many tasks are
+    refused for want of such a provider.
+  - >
     The date beside a copied model now says it is the day copying into the project began, so it no longer reads like
     the day the computer was connected.
   - >

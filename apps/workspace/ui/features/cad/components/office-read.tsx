@@ -3,11 +3,13 @@
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
 import { Building2, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
-import { useLocale, useTranslations } from '@/i18n'
+import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { OfficeFacts } from '@/lib/cad/setup-wire'
 import { countryName } from '@/lib/format'
 import type { OfficeModels } from '@/lib/model-config/model-makers'
+import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
 import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, PEOPLE_PATH } from '../lib/office'
@@ -33,6 +35,7 @@ export const More = ({ href, 'data-attr': dataAttr, children }: { href: string; 
 /** Three places, in the order the data travels: what stays, what is copied and what is asked. */
 export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element {
   const t = useTranslations(cadCopy, 'install.office.where')
+  const tOrganization = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const security = publicSiteLink(usePublicSiteUrl(), 'security', locale)
   const madeBy = madeByLines(facts.models, t, locale)
@@ -48,7 +51,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
             </More>
           )}
         </Place>
-        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...madeBy, t(facts.providersKeepNothing ? 'models.keptNot' : 'models.kept')]}>
+        <Place icon={Sparkles} name={t('models.name')} lines={[t('models.asked'), ...madeBy, ...keepingLines(facts.keeping, t, tOrganization)]}>
           <More href={MODELS_PATH} data-attr="cad-rollout-models">
             {t('models.more')}
           </More>
@@ -111,4 +114,15 @@ export function HowToStop(): JSX.Element {
       </ul>
     </OfficeQuestion>
   )
+}
+
+function keepingLines(keeping: ProviderKeeping, t: Translator, tOrganization: Translator): string[] {
+  switch (keeping.kind) {
+    case 'may-keep':
+      return [t('models.kept')]
+    case 'keeps-nothing':
+      return [t('models.keptNot'), ...(keeping.refusedFunctions > 0 ? [t('models.refused', { count: keeping.refusedFunctions })] : [])]
+    case 'unchecked':
+      return [t('models.keptAsked'), tOrganization('models.zdrCoverageUnknown')]
+  }
 }

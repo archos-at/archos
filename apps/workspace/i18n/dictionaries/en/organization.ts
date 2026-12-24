@@ -471,7 +471,7 @@ export const organization = {
       platform: 'platform default',
       workflow: 'workflow configuration',
     },
-    zdrCoverageUnknown: 'Right now it cannot be checked whether every model below is offered by a provider that keeps nothing. Your data is protected all the same: if there is no such provider, the request is refused.',
+    zdrCoverageUnknown: 'Right now it cannot be checked whether every model of your office is offered by a provider that keeps nothing. Your data is protected all the same: if there is no such provider, the request is refused.',
     zdrUnresolved: 'The default model for this task could not be determined, so whether a provider that keeps nothing runs it is unknown.',
     zdrListUnavailable: 'The list of providers that keep nothing could not be loaded, so no model can be offered right now. Try again shortly.',
     noZdrResults: 'No model offered by a provider that keeps nothing matches.',

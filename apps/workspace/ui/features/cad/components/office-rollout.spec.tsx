@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
+import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
+import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -13,7 +15,8 @@ import { OfficeRolloutCard } from './office-rollout'
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
 const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: null }
 
-let keepsNothing = true
+const KEEPS_NOTHING: ProviderKeeping = { kind: 'keeps-nothing', refusedFunctions: 0 }
+let keeping: ProviderKeeping = KEEPS_NOTHING
 const TWO_COMPANIES: OfficeFacts['models'] = {
   makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
   modelsWithoutMaker: [],
@@ -26,7 +29,7 @@ const card = (...installers: CadInstaller[]) =>
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
         <OfficeCopyingProvider {...copying}>
-          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, models }} />
+          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', keeping, models }} />
         </OfficeCopyingProvider>
       </AppConfigProvider>
     </I18nProvider>
@@ -41,7 +44,7 @@ const clipboard = (writeText: (value: string) => Promise<void>) =>
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
 
 afterEach(() => {
-  keepsNothing = true
+  keeping = KEEPS_NOTHING
   models = TWO_COMPANIES
   copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
   cleanup()
@@ -106,10 +109,25 @@ describe('what the office sends its IT', () => {
     expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Dort wird nichts davon gespeichert oder zum Trainieren verwendet/)
     cleanup()
-    keepsNothing = false
+    keeping = { kind: 'may-keep' }
     card(WINDOWS)
     expect(all()).toContain('darf der Anbieter sie speichern')
     expect(all()).not.toContain('Trainieren')
+  })
+
+  it('says what the AI settings say when it cannot be checked that no provider keeps anything', () => {
+    keeping = { kind: 'unchecked' }
+    card(WINDOWS)
+    const provider = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
+    expect(provider).toContain('So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.')
+    expect(provider).toContain(organizationCopy.messages.de.models.zdrCoverageUnknown)
+    expect(provider).not.toContain('Dort wird nichts davon gespeichert')
+  })
+
+  it('says how many tasks are refused because their model runs at no provider that keeps nothing', () => {
+    keeping = { kind: 'keeps-nothing', refusedFunctions: 2 }
+    card(WINDOWS)
+    expect(all()).toMatch(/Dort wird nichts davon gespeichert oder zum Trainieren verwendet\.2 Funktionen laufen mit dem gewählten Modell bei keinem Anbieter, der nichts speichert\./)
   })
 
   it('names in plain words the companies whose models this office uses, and the country each is from', () => {
@@ -201,7 +219,7 @@ describe('the decision whether models are copied', () => {
       <I18nProvider initialLocale="de" fixedLocale>
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <OfficeCopyingProvider {...copying}>
-            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', providersKeepNothing: true, models }} />
+            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping: KEEPS_NOTHING, models }} />
             <OfficeCopiesCard storedIn="Wien" client={office} />
           </OfficeCopyingProvider>
         </AppConfigProvider>

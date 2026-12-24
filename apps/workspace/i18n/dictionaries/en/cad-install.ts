@@ -65,6 +65,8 @@ export const cadInstall = {
         unnamed: 'No company is on record for {models}.',
         keptNot: 'This is how your office is set: none of it is kept there or used for training.',
         kept: 'With the present settings of your office the provider may keep it.',
+        keptAsked: 'This is how your office is set: the providers may keep none of it or use it for training.',
+        refused: '{count, plural, one {# task cannot run} other {# tasks cannot run}} with the chosen model at a provider that keeps nothing. Requests for it are refused until your office chooses another model.',
         more: 'Settings for this',
       },
     },

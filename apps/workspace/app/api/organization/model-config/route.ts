@@ -5,8 +5,8 @@ import { FEATURE_FLAGS, requireFeature } from '@/lib/authz/feature-flags'
 import { AGENT_GROUPS, isAgentGroupId } from '@/lib/model-config/agent-groups'
 import { getGroupDefaults } from '@/lib/model-config/backend-defaults'
 import { catalogUnavailableError, validateOverrides } from '@/lib/model-config/openrouter'
-import { getCatalogForOrg, isZdrApplicableForOrg } from '@/lib/model-config/org-catalog'
-import { getZdrCoverage, UNKNOWN_COVERAGE } from '@/lib/model-config/zdr-coverage'
+import { getCatalogForOrg } from '@/lib/model-config/org-catalog'
+import { zdrStandingOf } from '@/lib/model-config/zdr-standing'
 import { createAndActivateVersion, getOrgModelConfig } from '@/lib/model-config/service'
 import { isZdrOnlyForOrg } from '@/lib/organizations/service'
 import { modelConfigPutSchema } from '@/lib/organizations/organization-wire'
@@ -22,27 +22,17 @@ export const GET = apiRoute(
       getGroupDefaults(),
       isZdrOnlyForOrg(session.organizationId),
     ])
-    const [catalog, applicable, coverage] = await Promise.allSettled([
-      getCatalogForOrg(session.organizationId),
-      isZdrApplicableForOrg(session.organizationId),
-      zdrOnly ? getZdrCoverage(session.organizationId) : Promise.resolve(null),
+    const [[catalog], { zdrApplicable, zdrCoverage }] = await Promise.all([
+      Promise.allSettled([getCatalogForOrg(session.organizationId)]),
+      zdrStandingOf(session.organizationId, zdrOnly),
     ])
-    for (const failed of [catalog, applicable, coverage]) {
-      if (failed.status === 'rejected') {
-        console.warn('[Model Config API] Part of the model configuration is unknown:', failed.reason)
-      }
+    if (catalog.status === 'rejected') {
+      console.warn('[Model Config API] The model catalog is unknown:', catalog.reason)
     }
     const catalogSource =
       catalog.status === 'fulfilled'
         ? { source: catalog.value.source, provider: catalog.value.provider, validation: catalog.value.validation }
         : null
-    const zdrApplicable = applicable.status === 'fulfilled' ? applicable.value : null
-    const zdrCoverage =
-      !zdrOnly || zdrApplicable === false
-        ? null
-        : coverage.status === 'fulfilled'
-          ? coverage.value
-          : UNKNOWN_COVERAGE
     return {
       agentGroups: AGENT_GROUPS,
       defaults,

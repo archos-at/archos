@@ -67,6 +67,8 @@ export const cadInstall: typeof en = {
         unnamed: 'Für {models} ist kein Unternehmen hinterlegt.',
         keptNot: 'So ist Ihr Büro eingestellt: Dort wird nichts davon gespeichert oder zum Trainieren verwendet.',
         kept: 'Nach den jetzigen Einstellungen Ihres Büros darf der Anbieter sie speichern.',
+        keptAsked: 'So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.',
+        refused: '{count, plural, one {# Funktion läuft} other {# Funktionen laufen}} mit dem gewählten Modell bei keinem Anbieter, der nichts speichert. Anfragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
         more: 'Einstellungen dazu',
       },
     },

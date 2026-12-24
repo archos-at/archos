@@ -480,7 +480,7 @@ export const organization: typeof en.organization = {
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell unten bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
+    zdrCoverageUnknown: 'Gerade lässt sich nicht prüfen, ob es jedes Modell Ihres Büros bei einem Anbieter gibt, der nichts speichert. Geschützt sind Ihre Daten trotzdem: Gibt es keinen solchen, wird die Anfrage abgelehnt.',
     zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
     zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
     noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',
