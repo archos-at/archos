@@ -81,6 +81,8 @@ export interface AgentOperation {
   readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
 }
 
+export const MAX_OUTSIDE_ANSWER_CHARS = 200_000
+
 /** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
 export interface OutsideAnswer {
   readonly from: string

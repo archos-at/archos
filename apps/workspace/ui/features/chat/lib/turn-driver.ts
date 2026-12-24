@@ -66,6 +66,8 @@ interface SentSteer {
 
 const store = () => useChatStore.getState()
 
+/** Turns that show as running while their question still waits to go out: the server cannot be asked for them yet. */
+export const notAskedYet = new Set<string>()
 
 export const createTurnDriver = (conversationId: string, projectId: string | undefined, hooks: DriverHooks): TurnDriver => {
   const unacknowledged = new Map<string, ClientMessage>()
@@ -93,7 +95,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     const now = Date.now()
     return Object.values(store().turns).flatMap((view): OpenTurn[] => {
       if (view.conversationId !== conversationId || unacknowledged.has(view.turnId)) return []
-      if (ending.has(view.turnId)) return []
+      if (ending.has(view.turnId) || notAskedYet.has(view.turnId)) return []
       if (view.phase === 'running') return [{ turnId: view.turnId, lastSeq: view.lastSeq }]
       const finished = finishedAt.get(view.turnId)
       const stagesPending =
@@ -338,8 +340,15 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
       socket.close()
     },
-    busy: () => unacknowledged.size > 0 || waiting.length > 0 || openTurns().length > 0,
-    ask: (message) => startTurn(message.message_id, message),
+    busy: () =>
+      unacknowledged.size > 0 ||
+      waiting.length > 0 ||
+      openTurns().length > 0 ||
+      runningTurns().some(({ turnId }) => notAskedYet.has(turnId)),
+    ask: (message) => {
+      notAskedYet.delete(message.message_id)
+      startTurn(message.message_id, message)
+    },
     reply: (turnId, message) => {
       replies.set(message.turn_id, turnId)
       startTurn(turnId, message)

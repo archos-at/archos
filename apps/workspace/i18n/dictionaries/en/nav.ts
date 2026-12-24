@@ -86,6 +86,7 @@ export const nav = {
     organization: 'the organization',
     platform: 'the platform',
     profile: 'your profile',
+    connectors: 'your connectors',
   },
   tabTitle: {
     intake: 'Project brief',

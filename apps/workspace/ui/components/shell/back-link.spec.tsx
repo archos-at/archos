@@ -1,4 +1,4 @@
-import { describe, expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { I18nProvider } from '@/i18n'
@@ -86,6 +86,34 @@ describe('BackLink — where it points', () => {
 })
 
 describe('BackLink — how it navigates', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'navigation')
+  })
+
+  const tabWent = (...paths: string[]): void => {
+    const entries = paths.map((path) => ({ url: `${window.location.origin}${path}` }))
+    Object.defineProperty(window, 'navigation', {
+      configurable: true,
+      value: { entries: () => entries, currentEntry: { index: entries.length - 1 } },
+    })
+  }
+
+  test.each<[string, string[], number]>([
+    ['the page itself, whatever was open on it', ['/app/projects/p1/files?doc=d1', '/app/office-shelf'], 1],
+    ['a page outside the app, as after a sign-in elsewhere', ['/app/office-shelf'], 0],
+    ['another view of this page', ['/app/projects/p1/files', '/app/office-shelf', '/app/office-shelf?doc=d2'], 0],
+  ])('steps back only onto the page it names: behind it is %s', async (_, paths, steps) => {
+    tabWent(...paths)
+    writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
+    const user = userEvent.setup()
+    renderBackLink()
+    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Documents'))
+
+    await user.click(screen.getByTestId('back-link'))
+    expect(back).toHaveBeenCalledTimes(steps)
+    expect(screen.getByTestId('back-link')).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
   test('goes back through history, so the page is restored as it was left', async () => {
     writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
     const user = userEvent.setup()

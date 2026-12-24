@@ -31,8 +31,8 @@ async function changeAccount(person: Person, connectorId: string, patch: Account
   return changed.length > 0
 }
 
-export const saveSignIn = (person: Person, connectorId: string, sealedSignIn: string): Promise<boolean> =>
-  changeAccount(person, connectorId, { status: 'signed_in', sealedSignIn })
+export const saveSignIn = (person: Person, connectorId: string, stateHash: string, sealedSignIn: string): Promise<boolean> =>
+  changeAccount(person, connectorId, { status: 'signed_in', sealedSignIn }, eq(connectorAccounts.pendingStateHash, stateHash))
 
 export const replaceSignIn = (person: Person, connectorId: string, held: string, renewed: string): Promise<boolean> =>
   changeAccount(person, connectorId, { sealedSignIn: renewed, renewingUntil: null }, eq(connectorAccounts.sealedSignIn, held))
@@ -108,6 +108,17 @@ export const claimToolReading = (person: Person, connectorId: string): Promise<b
     ),
   )
 
+const pendingAt = (person: Person, stateHash: string) =>
+  and(accountOf(person), eq(connectorAccounts.pendingStateHash, stateHash), gt(connectorAccounts.pendingUntil, sql`now()`))
+
+export async function findPending(person: Person, stateHash: string): Promise<string | null> {
+  const [pending] = await getDb()
+    .select({ connectorId: connectorAccounts.connectorId })
+    .from(connectorAccounts)
+    .where(pendingAt(person, stateHash))
+  return pending?.connectorId ?? null
+}
+
 /** Hands a started sign-in out once, and only to the person who started it. Null in place of it says that it was handed out before. */
 export async function takePending(person: Person, stateHash: string): Promise<{ connectorId: string; sealedPending: string | null } | null> {
   const pending = getDb()
@@ -116,13 +127,7 @@ export async function takePending(person: Person, stateHash: string): Promise<{ 
       getDb()
         .select({ connectorId: connectorAccounts.connectorId, sealedPending: connectorAccounts.sealedPending })
         .from(connectorAccounts)
-        .where(
-          and(
-            accountOf(person),
-            eq(connectorAccounts.pendingStateHash, stateHash),
-            gt(connectorAccounts.pendingUntil, sql`now()`),
-          ),
-        )
+        .where(pendingAt(person, stateHash))
         .for('update'),
     )
   const [taken] = await getDb()

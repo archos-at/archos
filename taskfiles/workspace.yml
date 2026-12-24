@@ -124,20 +124,20 @@ tasks:
       - node scripts/merge-test-timings.mjs .timings tests/test-timings.json
       - rm -rf .timings
 
-  workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/4 FILES="...")'
+  workspace:test:changed:
+    desc: 'The UI specs a change since BASE reaches (`bun test --changed`), then the named SPECS that read the tree; CI runs one SHARD of each (SHARD=1/4)'
     dir: '{{.UI}}'
     requires:
-      vars: [SHARD, FILES]
+      vars: [BASE]
     vars:
       WORKERS:
         sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-$(nproc)}"
     cmds:
-      - |
-        specs=$(node scripts/related-specs.mjs {{range splitList " " .FILES}}{{shellQuote .}} {{end}})
-        [ -z "$specs" ] || bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD}} --timings=tests/test-timings.json $(printf './%s ' $specs)
+      - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --changed={{shellQuote .BASE}} --pass-with-no-tests --timings=tests/test-timings.json
+      - cmd: bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --pass-with-no-tests --timings=tests/test-timings.json {{range splitList " " (.SPECS | default "")}}{{shellQuote (print "./" .)}} {{end}}
+        if: '[ -n "{{.SPECS}}" ]'
       - cmd: bun run test:rules
-        if: '[ "{{index (splitList "/" .SHARD) 0}}" = 1 ] && printf "%s\n" {{range splitList " " .FILES}}{{shellQuote .}} {{end}} | grep -q "^eslint-rules/"'
+        if: '[ "{{index (splitList "/" (.SHARD | default "1/1")) 0}}" = 1 ] && { ! git diff --quiet {{shellQuote .BASE}} -- eslint-rules || [ -n "$(git ls-files --others --exclude-standard -- eslint-rules)" ]; }'
 
   workspace:build:
     desc: Production build of the UI

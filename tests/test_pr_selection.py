@@ -239,11 +239,25 @@ def test_a_lookup_failure_answers_no_database(mod):
     assert mod.recorded_database(lambda _path: {"actions_caches": [{"key": "testmon-x"}]}) is True
 
 
-def test_a_ui_change_selects_its_files_and_every_disk_reader(mod):
+def test_a_ui_change_leaves_its_importers_to_bun_and_selects_every_disk_reader(mod):
     mode, files, _ = mod.decide_ui(["apps/workspace/ui/features/chat/x.tsx"], READERS)
 
     assert mode == "select"
-    assert files == ["bff/authz/authz-coverage.spec.ts", "ui/features/chat/x.tsx"]
+    assert files == ["bff/authz/authz-coverage.spec.ts"]
+
+
+def test_a_changed_disk_reader_is_left_to_bun_so_it_runs_once(mod):
+    _, files, _ = mod.decide_ui(["apps/workspace/app/api/authz-coverage.spec.ts"], DECLARED)
+
+    assert files == ["tests/english-names.spec.ts"]
+
+
+def test_bun_diffs_from_the_base_itself_and_from_the_green_commit_it_chose(mod, monkeypatch):
+    monkeypatch.setattr(mod, "_git", lambda *args: "b4se\n" if args == ("rev-parse", "origin/develop") else "")
+    paths = ["apps/workspace/ui/x.tsx"]
+
+    assert mod.changed_since("origin/develop", (paths, "the base m3rge", "base", "m3rge")) == "b4se"
+    assert mod.changed_since("origin/develop", (paths, "gr33n, whose tests passed", "green", "gr33n")) == "gr33n"
 
 
 @pytest.mark.parametrize(
@@ -320,7 +334,7 @@ def test_a_declaring_reader_runs_only_when_its_inputs_change(mod):
     mode, files, _ = mod.decide_ui(["apps/workspace/ui/features/chat/x.tsx"], DECLARED)
 
     assert mode == "select"
-    assert files == ["tests/english-names.spec.ts", "ui/features/chat/x.tsx"]
+    assert files == ["tests/english-names.spec.ts"]
 
     _, files, _ = mod.decide_ui(["apps/workspace/app/api/projects/route.ts"], DECLARED)
     assert "app/api/authz-coverage.spec.ts" in files

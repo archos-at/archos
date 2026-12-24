@@ -31,6 +31,7 @@ const STATES = [
   'member',
   'not-allowed',
   'wants-app',
+  'wants-key',
   'refuses-key',
   'loading',
   'error',
@@ -103,18 +104,19 @@ function answer(path: string, method: string, sent: Sent, asked: URLSearchParams
   }
   if (path === '/api/connectors') {
     const [like] = connectorListFixture().connectors
+    const held = server.list.connectors.find((one) => !sent.forOffice && !one.forOffice && one.url === sent.url)
     const connector: ConnectorView = {
       ...like,
-      id: crypto.randomUUID(),
+      id: held?.id ?? crypto.randomUUID(),
       name: sent.name ?? '',
       url: sent.url ?? '',
       forOffice: sent.forOffice ?? false,
       signIn: sent.signIn ?? 'automatic',
       status: 'signed_out',
-      toolsReadAt: null,
-      tools: [],
+      toolsReadAt: held?.toolsReadAt ?? null,
+      tools: held?.tools ?? [],
     }
-    server.list = { ...server.list, connectors: [...server.list.connectors, connector] }
+    server.list = { ...server.list, connectors: [...server.list.connectors.filter((one) => one !== held), connector] }
     return json({ connector }, 201)
   }
   const [, id, action] = /^\/api\/connectors\/([^/]+)(?:\/([\w-]+))?$/.exec(path) ?? []
@@ -136,6 +138,7 @@ function answer(path: string, method: string, sent: Sent, asked: URLSearchParams
   if (action === 'tools') return json({ connector: keep({ ...current, ...read }) })
   if (method === 'DELETE') return json({ connector: keep({ ...current, status: 'signed_out' }) })
   if (server.state === 'wants-app') return json({ needs: 'registered-app', signInUrl: null, connector: current })
+  if (server.state === 'wants-key' && !sent.key) return json({ needs: 'key', signInUrl: null, connector: current })
   if (server.state === 'refuses-key' && sent.key) return refusal('connector-signed-out', 409)
   return json({ needs: 'none', signInUrl: null, connector: keep({ ...current, status: 'signed_in', ...read }) })
 }

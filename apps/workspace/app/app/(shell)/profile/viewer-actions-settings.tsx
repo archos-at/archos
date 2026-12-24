@@ -8,11 +8,11 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { profileCopy } from '@/i18n/namespaces/profile'
-import { autoPreference, setViewerActionsAuto, useViewerActionStore } from '@/features/chat/lib/viewer-actions'
+import { setViewerActionsAuto, useViewerActionsAuto } from '@/features/chat/lib/viewer-actions'
 
 export const ViewerActionsSettings: FC = () => {
   const t = useTranslations(profileCopy, 'viewerActions')
-  const auto = useViewerActionStore(autoPreference)
+  const auto = useViewerActionsAuto()
   return (
     <Card>
       <CardHeader>

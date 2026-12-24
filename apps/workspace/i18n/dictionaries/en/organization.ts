@@ -652,7 +652,7 @@ export const organization = {
     description:
       'Members can connect services with an MCP server themselves. {productName} uses them only for the person who added the connector. That person confirms that they are responsible for it.',
     label: 'Members may add their own connectors',
-    hint: 'Off, the ones already added are paused. Connectors the office adds for everybody stay.',
+    hint: 'When this is off, connectors already added are paused. Connectors the office adds for everybody stay.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
     readOnly: 'Only organization admins can change this.',

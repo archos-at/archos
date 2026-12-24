@@ -9,11 +9,12 @@ vars:
     tests/test_repo_layout.py tests/test_ci_filter_reads.py tests/test_lead_time.py
     tests/test_check_brand_prose.py tests/test_migration_contract.py tests/test_dependabot_merge.py
     tests/test_verify_plan.py tests/test_test_servers_stop_fast.py tests/test_check_country_in_code.py
-    tests/test_expand_switch.py tests/test_ci_depth.py tests/test_ci_toolchain_pins.py
+    tests/test_expand_switch.py tests/test_ci_depth.py tests/test_ci_toolchain_pins.py tests/test_testmon_trace.py tests/test_python_selection.py
   # A file's tests share one worker, so what they set up together is set up once.
   BY_FILE: --dist loadfile --no-loadscope-reorder
   PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search
-  TESTMON_ENV: TESTMON_DATAFILE=.testmondata-
+  TESTMON_TRACE: COVERAGE_CORE=ctrace
+  TESTMON_ENV: '{{.TESTMON_TRACE}} TESTMON_DATAFILE=.testmondata-'
   TESTMON_PATHS:
     map:
       core: tests/ packages/agent/tests/ evals/
@@ -43,6 +44,13 @@ tasks:
     desc: The tests of the repository's own machinery (CI workflows and plan scripts, release notes, PR hygiene)
     cmds:
       - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.HARNESS_TESTS}}'
+
+  be:test:files:
+    desc: 'The named Python test files, as be:test:harness runs them (verify:fast: TESTS="..." the harness tests a product change reaches)'
+    requires:
+      vars: [TESTS]
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.TESTS}}'
 
   be:test:sources:
     desc: The Python packages' suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
@@ -245,13 +253,25 @@ tasks:
       - task: be:test:sources
 
   be:verify:affected:
-    desc: 'The backend tier on the tests a change reaches, from this checkout''s testmon databases (verify:fast runs it; EXTRA="test files")'
+    desc: 'The backend tier on the tests a change reaches: testmon selects from the databases in TESTMON_DIR and records what it runs there (verify:fast passes the one its clone shares), and EXTRA_CORE, EXTRA_API and EXTRA_SOURCES name test files to run beside'
+    requires:
+      vars: [TESTMON_DIR]
     cmds:
       - task: be:lint
-      - for: [core, api, sources]
-        task: be:test:affected
-        vars: { SUITE: '{{.ITEM}}', SHARD: '', EXTRA: '' }
-      - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}'
+      - task: be:test:selected
+        vars: { SUITE: core, TESTMON_DIR: '{{.TESTMON_DIR}}', EXTRA: '{{.EXTRA_CORE}}' }
+      - task: be:test:selected
+        vars: { SUITE: api, TESTMON_DIR: '{{.TESTMON_DIR}}', EXTRA: '{{.EXTRA_API}}' }
+      - task: be:test:selected
+        vars: { SUITE: sources, TESTMON_DIR: '{{.TESTMON_DIR}}', EXTRA: '{{.EXTRA_SOURCES}}' }
+
+  be:test:selected:
+    desc: 'One suite (SUITE=core|api|sources) on the tests whose code changed since the database in TESTMON_DIR saw them pass, and the test files EXTRA names; an empty database runs and records the whole suite'
+    requires:
+      vars: [SUITE, TESTMON_DIR]
+    cmds:
+      - '{{.TESTMON_TRACE}} TESTMON_DATAFILE="{{.TESTMON_DIR}}/.testmondata-{{.SUITE}}" "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .SUITE}} -q {{.XDIST}} --testmon-forceselect || [ $? -eq 5 ]'
+      - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}{{if eq .SUITE "sources"}} --dist loadfile{{end}}'
         if: '[ -n "{{.EXTRA}}" ]'
 
   be:test:postgres:

@@ -10,13 +10,12 @@ from agent.cards.card_model import CardModel
 PROFILE_FACT_VOCABULARY = (
     "main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; "
     "building_class: GK1|GK2|GK3|GK4|GK5; "
-    "escape_level: <=7m|7-11m|11-22m|>22m; "
     "existing_or_new: existing|new_build|extension_and_conversion; "
     "land_designation: building_land|traffic_area|open_land|core|mixed; "
     "development_pattern: open|semi_detached|closed; "
     "safety_category: low|medium|high; "
     "existing_age: <10|10-30|30-50|>50; "
-    "storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; "
+    "escape_level_m / storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; "
     "plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; "
     "high_rise_details: free text"
 )
@@ -29,6 +28,9 @@ SERVER_FILLED_CARD_FIELDS = frozenset({"proposal_id"})
 
 
 SERVER_SET_CARD_FIELDS = SERVER_FILLED_CARD_FIELDS | {"site_binding"}
+
+
+ProfileValue = str | int | float | bool | list[str] | None
 
 
 class ProjectProfilePatchOperation(CardModel):
@@ -44,13 +46,18 @@ class ProjectProfilePatchOperation(CardModel):
             + PROFILE_FACT_VOCABULARY
         )
     )
-    value: Any = Field(
+    value: ProfileValue = Field(
         default=None,
         description=(
             'The PLAIN value only (e.g. "GK4", 3, true) — never wrap it in an object; the app adds '
             "provenance metadata when the user accepts."
         ),
     )
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _plain_value_of_a_fact(cls, v: Any) -> Any:
+        return v["value"] if isinstance(v, dict) and "value" in v else v
 
     @field_validator("path")
     @classmethod

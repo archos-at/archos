@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { McpServer, createMcpHandler, type Tool } from '@modelcontextprotocol/server'
+import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
 export const SERVICE_URL = 'https://service.example/mcp'
 const RESOURCE_METADATA = 'https://service.example/.well-known/oauth-protected-resource/mcp'
 const LOGIN = 'https://login.example'
+const LOGIN_METADATA_PATH = '/.well-known/oauth-authorization-server'
 
 interface Behaviour {
   signIn?: boolean
@@ -14,7 +15,8 @@ interface Behaviour {
   key?: string
   icons?: { src: string }[]
   instructions?: string
-  tools?: readonly Tool[]
+  tools?: readonly unknown[]
+  answer?: unknown
 }
 
 interface Grant {
@@ -23,7 +25,9 @@ interface Grant {
   redirectUri: string
 }
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+type Answer = (request: Request, usual: () => Promise<Response>) => Response | Promise<Response>
+
+export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
 
 /** An MCP server with its own sign-in server, answering in memory. It hands out every renewal token once. */
@@ -36,6 +40,7 @@ export function outsideService({
   icons,
   instructions,
   tools,
+  answer: answered,
 }: Behaviour = {}) {
   const access = new Set<string>()
   const renewals = new Set<string>()
@@ -45,6 +50,7 @@ export function outsideService({
   const revoked: string[] = []
   const labels = { deleteReadOnly: false }
   const meanwhile: { asked: string; then: () => Promise<unknown> }[] = []
+  const otherwise = new Map<string, Answer>()
   let tokenLife = 3600
   let down = false
   let accessWithdrawn = false
@@ -109,13 +115,21 @@ export function outsideService({
       const challenge = key ? 'Bearer' : `Bearer resource_metadata="${RESOURCE_METADATA}", scope="files"`
       return json({ error: 'unauthorized' }, 401, { 'www-authenticate': challenge })
     }
-    if (tools && body.includes('"tools/list"')) return json({ jsonrpc: '2.0', id: JSON.parse(body).id, result: { tools } })
+    const resultOf = (result: unknown) => json({ jsonrpc: '2.0', id: JSON.parse(body).id, result })
+    if (tools && body.includes('"tools/list"')) return resultOf({ tools })
+    if (answered && body.includes('"tools/call"')) return resultOf(answered)
     return handler.fetch(request)
   }
 
   async function respond(request: Request): Promise<Response> {
     const { origin, pathname } = new URL(request.url)
     requests.push(`${request.method} ${origin}${pathname}`)
+    const usual = () => usualAnswer(request)
+    return otherwise.get(pathname)?.(request, usual) ?? usual()
+  }
+
+  async function usualAnswer(request: Request): Promise<Response> {
+    const { origin, pathname } = new URL(request.url)
     const body = request.method === 'GET' ? '' : await request.clone().text()
     const waiting = meanwhile.findIndex(({ asked }) => request.method === asked || body.includes(asked))
     if (waiting >= 0) await meanwhile.splice(waiting, 1)[0].then()
@@ -127,7 +141,7 @@ export function outsideService({
       }
     }
     if (origin === LOGIN) {
-      if (pathname === '/.well-known/oauth-authorization-server') {
+      if (pathname === LOGIN_METADATA_PATH) {
         return json({
           issuer: LOGIN,
           authorization_endpoint: `${LOGIN}/authorize`,
@@ -181,6 +195,12 @@ export function outsideService({
     /** What happens while the service still works on the next request that carries these words. */
     during: (asked: string, then: () => Promise<unknown>) => {
       meanwhile.push({ asked, then })
+    },
+    answerFromNowOn: (path: string, answer: Answer) => {
+      otherwise.set(path, answer)
+    },
+    describeSignInDifferently: (changed: Record<string, unknown>) => {
+      otherwise.set(LOGIN_METADATA_PATH, async (_request, usual) => json({ ...(await (await usual()).json()), ...changed }))
     },
     withdrawAccess: () => {
       accessWithdrawn = true

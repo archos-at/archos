@@ -71,7 +71,7 @@ const memoryCard = (
   />
 )
 
-const PATCH: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/facts/heat_supply', value: 'heat_pump' }]
+const PATCH = [{ op: 'add' as const, path: '/facts/heat_supply', value: 'heat_pump' }] satisfies ProjectProfilePatchOperation[]
 
 const profileProposal = (patch: Partial<ProfileProposal> = {}): ProfileProposal => ({
   ...proposalBase(),
@@ -492,7 +492,7 @@ describe('AnswerCards hands a card its proposal_id', () => {
     ],
     [
       'project_profile_patch',
-      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH.map((op) => ({ ...op, value: op.value })), proposal_id: PROPOSAL_ID },
+      { type: 'project_profile_patch', title: 'Update', rationale: 'Because.', patch: PATCH, proposal_id: PROPOSAL_ID },
     ],
     [
       'file_operation_proposal',

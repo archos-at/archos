@@ -20,7 +20,7 @@ describe('describeAppPath', () => {
     ['/app/projects/p1/members', 'returnTargets.members'],
     ['/app/organization/connectors', 'returnTargets.organization'],
     ['/app/profile', 'returnTargets.profile'],
-    ['/app/profile/connectors?connector=c1', 'sections.connectors'],
+    ['/app/profile/connectors?connector=c1', 'returnTargets.connectors'],
   ])('names %s', (path, key) => {
     expect(describeAppPath(path)).toEqual({ namespace: 'nav', key })
   })

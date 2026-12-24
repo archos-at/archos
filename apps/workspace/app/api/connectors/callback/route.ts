@@ -9,8 +9,7 @@ import { appOriginOf } from '@/lib/app-origin'
 
 async function outcomeOf(session: AuthorizedSession, request: Request): Promise<SignInOutcome | { connectorId: null; problem: 'failed' }> {
   try {
-    const { state, code, iss } = parseQuery(request, connectorCallbackQuery)
-    return await finishConnectorSignIn(session, { state, code, iss }, request)
+    return await finishConnectorSignIn(session, parseQuery(request, connectorCallbackQuery), request)
   } catch (error) {
     if (!(error instanceof ApiError)) console.error('[connectors] a sign-in could not be finished', error)
     return { connectorId: null, problem: 'failed' }

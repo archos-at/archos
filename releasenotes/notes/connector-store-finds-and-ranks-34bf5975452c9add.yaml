@@ -1,0 +1,20 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    If you paste a web address into the search for connectors, you now also see the programs in the list that belong to
+    it. You can still add the address itself.
+fixes:
+  - >
+    The search for connectors now finds a program whether you write its name as one word, as two or as a web address.
+    Names with umlauts are found too.
+  - >
+    The company behind a website now stands before others that only offer something for it.
+  - >
+    The list no longer offers programs you could not have signed in to. Logos that were missing appear once they can be
+    loaded.
+operators:
+  - >
+    Migration 0367 makes the hourly job read the whole registry of connectors once more. The list stays filled
+    meanwhile.

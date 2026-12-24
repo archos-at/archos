@@ -14,7 +14,7 @@ export interface Person {
 export interface Connection {
   connector: ConnectorRow
   account: ConnectorAccountRow | null
-  icon: { version: string | null; namedByServer: boolean; lookedAt: Date } | null
+  icon: { lookedAt: Date; version: string | null; namedByServer: boolean } | null
 }
 
 export const MAX_CONNECTORS_LISTED = 200
@@ -40,7 +40,7 @@ export async function selectConnections(person: Person, connectorId?: string): P
     .select({
       connector: connectors,
       account: connectorAccounts,
-      icon: { version: connectorIcons.version, namedByServer: connectorIcons.namedByServer, lookedAt: connectorIcons.lookedAt },
+      icon: { lookedAt: connectorIcons.lookedAt, version: connectorIcons.version, namedByServer: connectorIcons.namedByServer },
     })
     .from(connectors)
     .leftJoin(connectorAccounts, and(eq(connectorAccounts.connectorId, connectors.id), accountOf(person)))
@@ -96,6 +96,17 @@ export async function selectConnectorsAt(person: Person, urls: readonly string[]
 export async function insertConnector(values: NewConnectorRow): Promise<ConnectorRow | null> {
   const [row] = await getDb().insert(connectors).values(values).onConflictDoNothing().returning()
   return row ?? null
+}
+
+export async function changeOwnConnector(
+  { organizationId, userId }: Person,
+  connectorId: string,
+  change: Pick<ConnectorRow, 'name' | 'signIn' | 'clientId' | 'sealedClientSecret'>,
+): Promise<void> {
+  await getDb()
+    .update(connectors)
+    .set({ ...change, updatedAt: new Date() })
+    .where(and(eq(connectors.organizationId, organizationId), eq(connectors.ownerUserId, userId), eq(connectors.id, connectorId)))
 }
 
 export async function deleteConnector(person: Person, connectorId: string): Promise<boolean> {

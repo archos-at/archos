@@ -194,6 +194,36 @@ describe('a connector call the agent waits for', () => {
     expect(document.body).toHaveFocus()
   })
 
+  describe('once it is decided', () => {
+    const decideWith = async (press: (decline: HTMLElement) => Promise<void>): Promise<void> => {
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query === '(pointer: fine)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+      ask()
+      show()
+      await looked()
+      await press(await button(/^Decline/))
+      await waitFor(() => expect(respond).toHaveBeenCalledOnce())
+    }
+    const goesOn = (): void => act(() => chatWith([QUESTION]))
+
+    test('the message field has the focus, though the pressed button is gone', async () => {
+      const user = userEvent.setup()
+      await decideWith((decline) => user.click(decline))
+      goesOn()
+      await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
+    })
+
+    test('a person who went on to something else keeps their place', async () => {
+      const user = userEvent.setup()
+      const elsewhere = document.body.appendChild(document.createElement('p'))
+      await decideWith((decline) => user.click(decline))
+      await user.click(elsewhere)
+      goesOn()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      expect(document.body).toHaveFocus()
+      elsewhere.remove()
+    })
+  })
+
   test('a press aimed at what stood here a moment ago allows nothing', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(1000)
     ask()

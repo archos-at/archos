@@ -1,10 +1,10 @@
 import 'server-only'
 import {
-  OAuthClientFlowError,
   OAuthError,
   OAuthErrorCode,
   RegistrationRejectedError,
   auth,
+  discoverOAuthServerInfo,
   refreshAuthorization,
   type FetchLike,
   type OAuthClientMetadata,
@@ -43,7 +43,11 @@ function withTokens(record: SignInRecord, tokens: StoredOAuthTokens): SignInReco
   return { ...rest, tokens, ...(tokens.expires_in ? { expiresAt: Date.now() + tokens.expires_in * 1000 } : {}) }
 }
 
-export class RegisteredAppNeeded extends Error {}
+export class OtherSignInNeeded extends Error {
+  constructor(readonly needs: 'registered-app' | 'key') {
+    super(`The service needs another sign-in: ${needs}`)
+  }
+}
 
 export class SignInLapsed extends Error {}
 
@@ -74,6 +78,13 @@ export function clientMetadataDocument(): OAuthClientMetadata & { client_id: str
   return { client_id: `${origin}${CLIENT_METADATA_PATH}`, ...clientMetadataOf(origin) }
 }
 
+const APP_AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'] as const
+
+function appAuthMethodFor(discovery: OAuthDiscoveryState | undefined): string {
+  const supported = discovery?.authorizationServerMetadata?.token_endpoint_auth_methods_supported
+  return APP_AUTH_METHODS.find((method) => supported?.includes(method)) ?? 'none'
+}
+
 interface BrowserSignIn {
   readonly provider: OAuthClientProvider
   readonly signInUrl: () => URL | undefined
@@ -89,7 +100,7 @@ function browserSignIn(record: SignInRecord, app: RegisteredApp | null, state: s
     signInUrl: () => signInUrl,
     provider: {
       redirectUrl: `${origin}${CALLBACK_PATH}`,
-      clientMetadata: clientMetadataOf(origin),
+      clientMetadata: { ...clientMetadataOf(origin), token_endpoint_auth_method: appAuthMethodFor(record.discovery) },
       ...(origin.startsWith('https:') ? { clientMetadataUrl: `${origin}${CLIENT_METADATA_PATH}` } : {}),
       sdkLogger: SILENT,
       state: () => {
@@ -125,10 +136,15 @@ function browserSignIn(record: SignInRecord, app: RegisteredApp | null, state: s
   }
 }
 
-const wantsRegisteredApp = (error: unknown): boolean =>
-  error instanceof RegistrationRejectedError ||
-  error instanceof OAuthClientFlowError ||
-  (error instanceof Error && /dynamic client registration/i.test(error.message))
+const isPassing = (status: number): boolean => status >= 500 || status === 408 || status === 429
+
+function registersNoApps(error: unknown): boolean {
+  if (error instanceof RegistrationRejectedError) return !isPassing(error.status)
+  return error instanceof Error && /dynamic client registration/i.test(error.message)
+}
+
+const namesSignInServer = ({ discovery }: SignInRecord): boolean =>
+  Boolean(discovery?.authorizationServerMetadata || discovery?.resourceMetadata?.authorization_servers?.length)
 
 export async function startSignIn(
   serverUrl: string,
@@ -137,12 +153,14 @@ export async function startSignIn(
   fetchFn: FetchLike,
   challenge: Challenge = {},
 ): Promise<{ record: SignInRecord; signInUrl: string }> {
-  const record: SignInRecord = {}
+  const { resourceMetadataUrl } = challenge
+  const found = await discoverOAuthServerInfo(serverUrl, { resourceMetadataUrl, fetchFn })
+  const record: SignInRecord = { discovery: { ...found, resourceMetadataUrl: resourceMetadataUrl?.toString() } }
   const signIn = browserSignIn(record, app, state)
   try {
     await auth(signIn.provider, { serverUrl, fetchFn, ...challenge })
   } catch (error) {
-    if (!app && wantsRegisteredApp(error)) throw new RegisteredAppNeeded()
+    if (!app && registersNoApps(error)) throw new OtherSignInNeeded(namesSignInServer(record) ? 'registered-app' : 'key')
     throw error
   }
   const signInUrl = signIn.signInUrl()?.toString()
@@ -170,11 +188,16 @@ export async function finishSignIn(
   return record
 }
 
-const GONE_FOR_GOOD: ReadonlySet<string> = new Set([
-  OAuthErrorCode.InvalidGrant,
-  OAuthErrorCode.InvalidClient,
-  OAuthErrorCode.UnauthorizedClient,
-])
+export const refusesApp = (error: unknown): boolean =>
+  error instanceof OAuthError && (error.code === OAuthErrorCode.InvalidClient || error.code === OAuthErrorCode.UnauthorizedClient)
+
+const ERRORS_THAT_PASS: ReadonlySet<unknown> = new Set(['server_error', 'temporarily_unavailable', 'slow_down', 'too_many_requests'])
+
+async function refusesForGood(answer: Response): Promise<boolean> {
+  if (isPassing(answer.status)) return false
+  const said: unknown = await answer.clone().json().catch(() => null)
+  return !(typeof said === 'object' && said !== null && 'error' in said && ERRORS_THAT_PASS.has(said.error))
+}
 
 function clientOf(record: SignInRecord, app: RegisteredApp | null): StoredOAuthClientInformation | null {
   if (app) return { client_id: app.clientId, ...(app.clientSecret ? { client_secret: app.clientSecret } : {}) }
@@ -186,17 +209,22 @@ export async function renewSignIn(record: SignInRecord, app: RegisteredApp | nul
   const refreshToken = record.tokens?.refresh_token
   const clientInformation = clientOf(record, app)
   if (!refreshToken || !record.discovery || !clientInformation) throw new SignInLapsed()
+  let forGood = false
   try {
     const tokens = await refreshAuthorization(record.discovery.authorizationServerUrl, {
       metadata: record.discovery.authorizationServerMetadata,
       clientInformation,
       refreshToken,
       resource: record.resource,
-      fetchFn,
+      fetchFn: async (url, init) => {
+        const answer = await fetchFn(url, init)
+        forGood = await refusesForGood(answer)
+        return answer
+      },
     })
     return withTokens(record, { ...tokens, issuer: record.tokens?.issuer })
   } catch (error) {
-    if (error instanceof OAuthError && GONE_FOR_GOOD.has(error.code)) throw new SignInLapsed()
+    if (error instanceof OAuthError && forGood) throw new SignInLapsed()
     throw error
   }
 }

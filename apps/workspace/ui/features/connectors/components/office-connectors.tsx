@@ -31,6 +31,7 @@ export function OfficeConnectors(): JSX.Element {
   const { list, failed, load } = connectors
   const adding = useAdding()
   const root = useRef<HTMLDivElement>(null)
+  const focusNext = useRef(ADD_BUTTONS)
   const offered = list?.connectors.filter((connector) => connector.forOffice) ?? []
   const mayAdd = list?.mayAddForOffice ?? false
 
@@ -106,12 +107,13 @@ export function OfficeConnectors(): JSX.Element {
           onAdded={added}
           onListChanged={() => void load()}
           onOpenConnector={(id) => {
+            focusNext.current = rowOf(id)
             adding.close()
-            root.current?.querySelector<HTMLElement>(rowOf(id))?.focus()
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            root.current?.querySelector<HTMLElement>(ADD_BUTTONS)?.focus()
+            root.current?.querySelector<HTMLElement>(focusNext.current)?.focus()
+            focusNext.current = ADD_BUTTONS
           }}
         />
       )}

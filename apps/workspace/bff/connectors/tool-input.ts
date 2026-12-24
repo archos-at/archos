@@ -1,7 +1,8 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+import { clip } from '@/lib/agent-api/print/cell'
 import type { ConnectorTool } from './vocabulary'
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+type InputSchema = ConnectorTool['inputSchema']
 
 function kindOf(value: unknown): string {
   if (value === null) return 'null'
@@ -9,9 +10,11 @@ function kindOf(value: unknown): string {
   return typeof value
 }
 
+const JSON_KINDS: readonly unknown[] = ['null', 'boolean', 'number', 'integer', 'string', 'array', 'object']
+
 function fits(value: unknown, type: unknown): boolean {
-  const kinds = (Array.isArray(type) ? type : [type]).filter((kind): kind is string => typeof kind === 'string')
-  if (kinds.length === 0) return true
+  const kinds: readonly unknown[] = Array.isArray(type) ? type : [type]
+  if (kinds.length === 0 || !kinds.every((kind) => JSON_KINDS.includes(kind))) return true
   const kind = kindOf(value)
   return kinds.includes(kind) || (kinds.includes('integer') && Number.isInteger(value))
 }
@@ -28,7 +31,8 @@ export function misfitOf(tool: Pick<ConnectorTool, 'name' | 'inputSchema'>, give
   const required = Array.isArray(tool.inputSchema.required)
     ? tool.inputSchema.required.filter((name): name is string => typeof name === 'string')
     : []
-  const missing = required.filter((name) => given[name] === undefined)
+  const filledIn = (name: string) => isRecord(properties[name]) && 'default' in properties[name]
+  const missing = required.filter((name) => given[name] === undefined && !filledIn(name))
   const strange = takesOnly(tool.inputSchema) ? Object.keys(given).filter((name) => !known.includes(name)) : []
   const wrong = known.filter((name) => {
     const property = properties[name]
@@ -41,4 +45,27 @@ export function misfitOf(tool: Pick<ConnectorTool, 'name' | 'inputSchema'>, give
     wrong.length > 0 ? `wrong kind of value: ${wrong.join(', ')}` : null,
   ].filter(Boolean)
   return said.length > 0 ? `${tool.name} was not called. ${said.join('; ')}.` : null
+}
+
+const SHORTENED = 'Shortened: the service’s own schema is too long to show, so long parts of its arguments are left out.'
+const SHORT_PART_CHARS = 300
+
+const sizeOf = (value: unknown): number => JSON.stringify(value)?.length ?? 0
+
+function withoutLongParts(argument: unknown): unknown {
+  if (!isRecord(argument)) return argument
+  const parts = Object.entries(argument).filter(([, part]) => typeof part === 'string' || sizeOf(part) <= SHORT_PART_CHARS)
+  return Object.fromEntries(parts.map(([name, part]) => [name, typeof part === 'string' ? clip(part, SHORT_PART_CHARS) : part]))
+}
+
+export function schemaWithin(schema: InputSchema, maxChars: number): InputSchema {
+  if (sizeOf(schema) <= maxChars) return schema
+  const { properties, required } = schema
+  const unnamed = { type: 'object', description: SHORTENED }
+  const shortened = {
+    ...unnamed,
+    ...(isRecord(properties) ? { properties: Object.fromEntries(Object.entries(properties).map(([name, argument]) => [name, withoutLongParts(argument)])) } : {}),
+    ...(Array.isArray(required) ? { required } : {}),
+  }
+  return sizeOf(shortened) <= maxChars ? shortened : unnamed
 }
