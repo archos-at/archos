@@ -1,3 +1,4 @@
+import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import { cadFields } from './cad-fields'
 
@@ -323,7 +324,7 @@ export const cad = {
   },
   shown: {
     show: 'Show in Archicad',
-    end: 'End highlight',
+    end: cadHighlight.end,
     showing: 'Showing in Archicad',
     shown: 'Highlighted in Archicad',
     missing: 'Not found in the open model',
@@ -331,6 +332,7 @@ export const cad = {
     clear: 'Shows the plan in Archicad as it was before. Nothing in the model changes.',
     pressOne: 'Click one to show it alone in Archicad',
     byAnswer: '{elements} highlighted',
+    where: '{elements}, to be found on {plan}',
   },
   marks: {
     open: '{count, plural, one {# open annotation on the model} other {{shown} open annotations on the model}}',

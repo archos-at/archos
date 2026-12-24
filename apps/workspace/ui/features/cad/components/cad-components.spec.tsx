@@ -684,6 +684,13 @@ describe('the elements an answer highlighted', () => {
     await waitFor(() => expect(show.mock.lastCall?.[1]).toMatchObject({ mode: 'highlight', groups: [{ guids: ['g'] }] }))
   })
 
+  it('says where the elements are when showing them lit up nothing the person sees', async () => {
+    const plan = { story: 1, storyName: '1. OG', shapes: [{ guid: 'g', type: 'Window', points: [[0, 0], [1, 0]] as const, closed: false, role: 'changed' as const }] }
+    const shown = vi.fn(() => Promise.resolve({ elements: 8, showing: false, paintedNothing: true, plan }))
+    draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))
+    expect(await screen.findByText('8 Elemente, zu finden im Grundriss 1. OG')).toBeTruthy()
+  })
+
   it('is not there for an answer that showed nothing', async () => {
     const shown = vi.fn(() => Promise.resolve({ elements: 0, showing: false, paintedNothing: false, plan: null }))
     draw(<ShownByAnswer projectId="p1" answerId="a1" />, client({ shown }))

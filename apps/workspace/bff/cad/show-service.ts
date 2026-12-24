@@ -1,7 +1,9 @@
 import 'server-only'
+import { highlightEnd } from '@/i18n/highlight-end'
 import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
 import { callDecisionSource } from '@/lib/agent-api/person-decision'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import { NotFoundError } from '@/lib/api/errors'
 import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
@@ -51,9 +53,11 @@ export async function showInModel(
   await replaceShowing(owner, kept, new Date())
   await tellPerson(owner, { kind: 'cad.shown' })
   const unused = colorsWithoutElements(input.groups)
-  const told = unused.length > 0 ? { ...answer, matchedNothing: unused } : answer
+  const told = { ...answer, ...(unused.length > 0 ? { matchedNothing: unused } : {}), ...(painted ? { endedBy: await endButtonOf(session) } : {}) }
   return plan && !actingReaderIsAgent() ? { ...told, plan } : told
 }
+
+const endButtonOf = async (session: AuthorizedSession): Promise<string> => highlightEnd[await personLocale(session)]
 
 /** A view the agent opens is seen as it is, not through what an earlier answer dimmed. */
 export async function endEarlierHighlight(owner: CadOwner, model: LiveModel, signal?: AbortSignal): Promise<void> {

@@ -41,6 +41,19 @@ class PersonsSight:
     async def arrive(self, story_view: "StoryView") -> None:
         self.ours = await _sight(story_view)
 
+    def forget(self) -> None:
+        """The person stays wherever they are now: what was shown no longer stands, or they moved themselves."""
+        self.before = self.ours = None
+        self.chosen = ()
+
+    async def notice(self, story_view: "StoryView") -> None:
+        """Looked at before the program moves anything: a person anywhere else than it took them went there alone."""
+        if self.ours is None:
+            return
+        now = await _sight(story_view)
+        if now is None or not now.is_same(self.ours):
+            self.forget()
+
     async def give_back(self, story_view: "StoryView") -> None:
         before, ours = self.before, self.ours
         self.before = self.ours = None

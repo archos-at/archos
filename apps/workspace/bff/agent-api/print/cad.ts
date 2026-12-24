@@ -497,6 +497,9 @@ function foundAndNotShown(body: Row): string[] {
 const matchedNothing = (colors: unknown): string[] =>
   Array.isArray(colors) ? colors.map((color) => `No element matches the group in ${String(color)}, so this color is nowhere in the model.`) : []
 
+const howItEnds = (button: unknown): string[] =>
+  typeof button === 'string' && button.trim() ? [`The highlight stays until the person presses "${button.trim()}", or the next highlight replaces it.`] : []
+
 export function cadShow(body: Row): Layout | null {
   if (typeof body.shown !== 'number') return null
   const missing = Array.isArray(body.notFound) ? body.notFound : []
@@ -506,6 +509,6 @@ export function cadShow(body: Row): Layout | null {
     rows: missing.map((id) => ({ id })),
     columns: [plainColumn('id')],
     head: [`Shown in Archicad${placeOf(body.window)}: ${body.shown} ${body.shown === 1 ? 'element' : 'elements'}${found}.`],
-    facts: [...matchedNothing(body.matchedNothing), ...foundAndNotShown(body)],
+    facts: [...matchedNothing(body.matchedNothing), ...foundAndNotShown(body), ...howItEnds(body.endedBy)],
   }
 }

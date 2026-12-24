@@ -114,6 +114,9 @@ class PersonsCamera:
         self.ours = now.framing(space)
         await _look(archicad, self.ours)
 
+    def forget(self) -> None:
+        self.before = self.ours = None
+
     async def give_back(self, archicad: ArchicadPort) -> None:
         before, ours = self.before, self.ours
         self.before = self.ours = None

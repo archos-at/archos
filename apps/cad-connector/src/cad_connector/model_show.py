@@ -39,7 +39,7 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     colors, missing = await _colored_elements(instance, wanted.groups)
     if not colors:
         if wanted.mode == "highlight":
-            await _highlight(instance, {})
+            await _colors_off_view_kept(instance)
         return {"shown": 0, "notFound": missing}
     rows = await read_rows(instance, list(colors))
     stories = {one.guid: one.story for one in rows}
@@ -50,7 +50,7 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
     else:
         seen = await _where_the_person_looks(instance, wanted, stories, colors)
     refused = await _select(instance, list(colors)) if seen.visible and wanted.mode == "select" else []
-    if not seen.visible and wanted.mode == "highlight":
+    if not seen.visible and wanted.mode == "highlight" and wanted.brings_into_view:
         await _highlight(instance, {})
     drawn = await unless_it_fails("the floor plan", read_plan(instance, stories, {}))
     if drawn:
@@ -66,12 +66,16 @@ async def show(instance: Instance, wanted: ShowInput) -> dict:
 async def _where_the_person_looks(
     instance: Instance, wanted: ShowInput, stories: Stories, colors: dict[str, list[int]]
 ) -> Seen:
-    now = await StoryView(instance).look()
+    view = StoryView(instance)
+    await instance.sight.notice(view)
+    now = await view.look()
     if now is None:
         return Seen("other")
     seen = await _seen_in(instance, now, wanted.model_copy(update={"zoom": False}), stories)
     if seen.visible and wanted.mode == "highlight":
         await _highlight(instance, {guid: color for guid, color in colors.items() if guid in seen.visible})
+    elif wanted.mode == "highlight":
+        await _colors_off_view_kept(instance)
     return seen
 
 
@@ -95,7 +99,9 @@ async def _bring_into_view(
     view = StoryView(instance)
     now = await view.look()
     is_painted = wanted.mode == "select"
-    seen = Seen(WINDOWS.get(now.window, "other") if now else "other")
+    seen = Seen("other")
+    if now:
+        seen = Seen(WINDOWS.get(now.window, "other"), story=now.story if now.is_floor_plan else None)
     in_one_spot = await _belong_on_plan(instance, now, wanted, stories)
     for target in _places(now, wanted, stories, in_one_spot):
         if target != now and not await view.open(target):
@@ -193,6 +199,12 @@ async def _colored_elements(instance: Instance, groups: Sequence[ShowGroup]) -> 
     missing = [guid for guid in given if guid not in found]
     missing.extend(one for one in dict.fromkeys(ifc_ids) if not by_ifc_id.get(one))
     return colors, missing
+
+
+async def _colors_off_view_kept(instance: Instance) -> None:
+    await _highlight(instance, {})
+    instance.sight.forget()
+    instance.camera.forget()
 
 
 async def _highlight(instance: Instance, colors: dict[str, list[int]]) -> None:

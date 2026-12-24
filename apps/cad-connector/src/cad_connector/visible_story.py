@@ -116,6 +116,7 @@ class StoryView:
 @asynccontextmanager
 async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
     view = StoryView(instance)
+    await instance.sight.notice(view)
     try:
         yield view
     finally:
@@ -126,6 +127,7 @@ async def story_view(instance: Instance) -> AsyncIterator[StoryView]:
 @asynccontextmanager
 async def same_view(instance: Instance) -> AsyncIterator[None]:
     view = StoryView(instance)
+    await instance.sight.notice(view)
     before = await view.look()
     try:
         yield

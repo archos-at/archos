@@ -22,6 +22,7 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const client = useCadClient()
+  const words = useElementWords()
   const { data, problem: unread, reload, replace } = useLiveResource(`${projectId}:${answerId}`, (signal) =>
     client.shown(projectId, answerId, signal)
   )
@@ -51,10 +52,11 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   }
   const { plan } = data
   const elements = t('change.elements', { count: data.elements, shown: formatCount(data.elements, locale) })
+  const unseen = data.paintedNothing && plan ? t('shown.where', { elements, plan: words.plan(plan) }) : elements
   const toggleButton = (
     <HighlightButton
       problem={problem}
-      note={standing ? t('shown.byAnswer', { elements }) : elements}
+      note={standing ? t('shown.byAnswer', { elements }) : unseen}
       onShow={() => void showAgain()}
       dataAttr="cad-answer-show-again"
       state={standing ? 'shown' : 'rest'}

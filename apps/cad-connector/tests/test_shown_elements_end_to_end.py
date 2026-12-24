@@ -213,6 +213,36 @@ def test_the_story_the_person_moved_to_stays(office):
     assert view(office) == ("FloorPlan", 2)
 
 
+def test_a_person_seen_elsewhere_since_stays_where_they_go_back_to_themselves(office):
+    office.archicad.plan_area = {"xMin": 1.0, "yMin": 2.0, "xMax": 9.0, "yMax": 7.0}
+    assert shown(office, of_kind(office, 1, kind="Zone")) == (2, "plan", True)
+    office.archicad.active_story = 0
+    office.workspace.result("apply", rehearsed(office, change(steps=(moving(*of_kind(office, 2, count=1)),))))
+    office.archicad.active_story = 1
+    office.workspace.result("show", {"mode": "clear"})
+    assert view(office) == ("FloorPlan", 1)
+
+
+def test_a_take_back_that_finds_the_person_elsewhere_leaves_them_where_they_go_next(office):
+    found = office.workspace.result("apply", rehearsed(office, change(steps=(moving(),))))
+    assert shown(office, of_kind(office, 1, kind="Zone")) == (2, "plan", True)
+    office.archicad.active_story = 2
+    assert office.workspace.result("undo", {"trail": found["trail"]})["takenBack"] is True
+    assert view(office) == ("FloorPlan", 2)
+    office.archicad.active_story = 1
+    office.workspace.result("show", {"mode": "clear"})
+    assert view(office) == ("FloorPlan", 1)
+
+
+def test_colors_taken_off_with_the_view_kept_owe_the_person_no_way_back(office):
+    zones = of_kind(office, 1, kind="Zone")
+    assert shown(office, zones) == (2, "plan", True)
+    office.workspace.result("show", {"mode": "highlight", "groups": [], "zoom": False})
+    assert asked(office, zones)["shown"] == 2
+    office.workspace.result("show", {"mode": "clear"})
+    assert view(office) == ("FloorPlan", 1)
+
+
 def test_marks_on_stories_the_plan_does_not_show_are_counted(office):
     zones = [*of_kind(office, 0, kind="Zone", count=1), *of_kind(office, 1, kind="Zone")]
     found = office.workspace.result("show", {"groups": [{"guids": zones}], "bringsIntoView": True})
@@ -258,7 +288,10 @@ def test_what_the_3d_window_cuts_away_is_not_shown(office):
 
 def test_an_archicad_that_keeps_its_window_shows_nothing_and_says_so(office):
     office.archicad.keeps_its_window = True
-    assert shown(office, of_kind(office, 2))[:2] == (0, "plan")
+    walls = of_kind(office, 2)
+    found = office.workspace.result("show", {"groups": [{"guids": walls}], "bringsIntoView": True})
+    assert (found["shown"], found["window"], found["onOtherStories"]) == (0, "plan", {"2": 2})
+    assert view(office) == ("FloorPlan", 0)
     pressed = {"groups": [{"guids": of_kind(office, 2)}], "window": "3d", "bringsIntoView": True}
     assert "3D window" in office.workspace.error("show", pressed)["message"]
 

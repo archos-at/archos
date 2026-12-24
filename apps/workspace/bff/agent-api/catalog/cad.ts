@@ -206,8 +206,8 @@ export const cadOperations = [
       '`select` makes them the selection, `clear` ends a highlight. Groups name elements by type, story, condition, selection or id. ' +
       'Without `zoom` it paints what the window and story the person has open show and moves neither, and a highlight leaves their selection alone. ' +
       'The answer counts what was shown and what was found; what is found and not shown waits until the person shows the answer ' +
-      'in Archicad themselves, or a call with `zoom: true` takes them to it. A highlight dims the rest until the person clears it, ' +
-      'which they can do from the palette at any time, or until the next one replaces it; clearing it gives back the window, story ' +
+      'in Archicad themselves, or a call with `zoom: true` takes them to it. A highlight dims the rest until the person ends it ' +
+      'with the button whose words the answer gives, or until the next one replaces it; ending it gives back the window, story ' +
       'and zoom a `zoom: true` replaced, unless they moved on themselves. The model is not changed.',
     method: 'POST',
     path: '/api/projects/[id]/cad/show',

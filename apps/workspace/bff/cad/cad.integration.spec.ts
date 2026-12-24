@@ -497,7 +497,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       machine.work(() => completed({ shown: 57, found: 57, notFound: [], plan })),
     ])
     expect(byAgent.input).toEqual({ ...asked, zoom: false, bringsIntoView: false })
-    expect(told).toEqual({ shown: 57, found: 57, notFound: [] })
+    expect(told).toEqual({ shown: 57, found: 57, notFound: [], endedBy: 'Hervorhebung beenden' })
     expect(await shown()).toEqual({ elements: 57, showing: true, paintedNothing: false, plan })
     expect(await runAsActingSession(ANNA, shown, 'agent')).toMatchObject({ plan: null })
     expect(await showing.getShown(BEN, projectId, answerId)).toEqual({ elements: 0, showing: false, paintedNothing: false, plan: null })

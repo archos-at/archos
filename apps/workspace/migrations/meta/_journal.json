@@ -2668,6 +2668,13 @@
       "when": 1797955980000,
       "tag": "0380_cad_models_sent",
       "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797956040000,
+      "tag": "0381_open_model_skill_answer",
+      "breakpoints": true
     }
   ]
 }

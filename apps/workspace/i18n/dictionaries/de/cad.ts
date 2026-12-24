@@ -1,3 +1,4 @@
+import { cadHighlight } from './cad-highlight'
 import { cadInstall } from './cad-install'
 import type { en } from '../en'
 import { cadFields } from './cad-fields'
@@ -337,7 +338,7 @@ export const cad: typeof en.cad = {
   },
   shown: {
     show: 'In Archicad zeigen',
-    end: 'Hervorhebung beenden',
+    end: cadHighlight.end,
     showing: 'Wird in Archicad gezeigt',
     shown: 'In Archicad hervorgehoben',
     missing: 'Im geöffneten Modell nicht gefunden',
@@ -345,6 +346,7 @@ export const cad: typeof en.cad = {
     clear: 'Zeigt den Plan in Archicad wieder wie vorher. Am Modell ändert sich nichts.',
     pressOne: 'Anklicken zeigt eines allein in Archicad',
     byAnswer: '{elements} hervorgehoben',
+    where: '{elements}, zu finden im {plan}',
   },
   marks: {
     open: '{count, plural, one {# offene Anmerkung am Modell} other {{shown} offene Anmerkungen am Modell}}',

@@ -41,6 +41,13 @@ describe('the open model print', () => {
     expect(text).not.toContain('hidden, cut away')
   })
 
+  it('names the button that ends a highlight in the words the person reads on it', () => {
+    expect(said(cadShow({ shown: 8, found: 8, notFound: [], window: 'plan', endedBy: 'Hervorhebung beenden' }))).toContain(
+      'The highlight stays until the person presses "Hervorhebung beenden", or the next highlight replaces it.',
+    )
+    expect(said(cadShow({ shown: 8, found: 8, notFound: [], window: 'plan' }))).not.toContain('stays until')
+  })
+
   it('states what was shown and leaves what to say about it to the agent', () => {
     const text = said(cadShow({ shown: 0, found: 2, notFound: [], window: 'plan', onOtherStories: { 2: 2 } }))
     expect(text).not.toMatch(/\b(say so|tell the person|offer)\b/i)
