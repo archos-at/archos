@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
+import { modelName } from '@/lib/model-config/model-makers'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 
 type BudgetUnit = 'credit' | 'token'
@@ -116,7 +117,9 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
                 {usage.perModel.map((entry) => (
                   <Item key={entry.model}>
                     <ItemContent>
-                      <ItemTitle className="font-mono text-xs">{entry.model}</ItemTitle>
+                      <ItemTitle className="text-xs" title={entry.model}>
+                        {modelName(entry.model)}
+                      </ItemTitle>
                     </ItemContent>
                     <ItemActions className="text-muted-foreground gap-4 text-xs tabular-nums">
                       <span>{t('project.usage.requests', { count: entry.month.events })}</span>
