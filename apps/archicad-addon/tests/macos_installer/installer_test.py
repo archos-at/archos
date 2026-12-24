@@ -1,10 +1,12 @@
 import argparse
 import json
+import plistlib
 import re
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -18,6 +20,11 @@ from machines import bundle_files
 TRANSLATED = "Расширения ArchiCAD"
 DECOMPOSED = unicodedata.normalize("NFD", "애드온")
 OWN_CONFIG = {"repositories": [{"displayName": "Büro"}], "localFolders": [], "onlineChecks": "daily"}
+OUTCOME = json.loads((FOLDER.parent.parent / "contracts" / "cad-install-outcome.json").read_text(encoding="utf-8"))
+IDENTITY = json.loads((FOLDER.parent.parent / "packages" / "brand" / "identity.json").read_text(encoding="utf-8"))
+PACKAGE_ID = ".".join([*reversed(IDENTITY["domain"].split(".")), "workspace-panel"])
+ADDRESS = "https://office.example.com"
+KEPT_BACK = "Not reported, as the office's IT set telemetry"
 
 
 def files_in(folder: Path) -> dict[str, bytes]:
@@ -40,9 +47,17 @@ class Scenario:
 
     def recorded(self, outcome: str, action: str = "install") -> bool:
         record = self.record()
-        fields = ("schema", "version", "action", "outcome", "installed", "quiet", "at")
         at_second = re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", record["at"]) is not None
-        return list(record) == list(fields) and (record["action"], record["outcome"]) == (action, outcome) and at_second
+        an_id = re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", record["install"]) is not None
+        ended = (record["action"], record["outcome"]) == (action, outcome)
+        return list(record) == list(OUTCOME["fields"]) and ended and at_second and an_id
+
+    def telemetry(self, level: str | None, person: str = "") -> None:
+        place = self.machine.root / "Library" / "Managed Preferences" / person / f"{PACKAGE_ID}.plist"
+        if level is None:
+            self.machine.remove(place)
+        else:
+            self.machine.write(place, plistlib.dumps({"Telemetry": level}).decode())
 
     def check(self, holds: bool, what: str) -> None:
         if not holds:
@@ -110,7 +125,8 @@ class Scenario:
             self.check(
                 self.is_released_tapir(add_ons, version), f"Tapir for {version} is byte-identical to the release"
             )
-        self.check(self.stored_address() == "https://office.example.com", "the workspace address is stored")
+        self.check(self.stored_address() == ADDRESS, "the workspace address is stored")
+        self.installed = record["install"]
 
     def stored_address(self) -> str:
         return json.loads((self.panel / "installation.json").read_text())["workspaceUrl"]
@@ -127,11 +143,13 @@ class Scenario:
         self.check(self.stored_address() == "https://office.example.com", "and keeps the workspace address")
         self.check(changed.read_text() == "updated since", "and a Tapir changed since then")
         self.check(self.is_released_tapir(self.first, 27), "and has one unchanged Tapir where it was")
+        self.check(self.record()["install"] == self.installed, "and stays the same installation")
 
     def removal(self) -> None:
         self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
         self.check(self.machine.uninstall() != 0, "while Archicad runs nothing is removed")
         self.check(self.recorded("archicad_open", "remove"), "and the record says why")
+        self.check(self.record()["install"] == self.installed, "of the same installation")
         self.machine.stop()
         self.machine.write(self.address, "https://Office.example.com/\n")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
@@ -148,6 +166,7 @@ class Scenario:
         self.check(not self.tapir(self.first, 27).exists(), "and adds no second Tapir")
         self.check("is not version 3" in self.reported(), "and says that the old one does not fit")
         self.check(self.recorded("unsuitable_tapir"), "and records it")
+        self.check(self.record()["install"] != self.installed, "as a new installation, once the one before was removed")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
         self.check(files_in(self.first / "Tools") == old, "and leaves that Tapir as it was")
         self.renewed_tapir(old)
@@ -168,7 +187,9 @@ class Scenario:
 
 class ScriptedScenario(Scenario):
     def run(self) -> None:
+        self.telemetry("off")
         self.refusals()
+        self.reports()
         asked = self.machine.tools / "osascript.log"
         texts = asked.read_text()
         self.check("wurde kein Archicad von 25 bis 30 gefunden" in texts, "a dialog gives the reason in German")
@@ -176,6 +197,8 @@ class ScriptedScenario(Scenario):
         self.check(
             self.machine.install(COMMAND_LINE_INSTALL="1") == 0, "an installation from the command line succeeds"
         )
+        self.check(self.last_said() == f"{KEPT_BACK} errors", "and with telemetry errors does not report it")
+        self.telemetry(None)
         self.check("display alert" not in asked.read_text(), "and opens no dialog")
         self.check("set_tapir_online_checks.js" in asked.read_text(), "and sets Tapir's online checks")
         self.installation()
@@ -188,8 +211,68 @@ class ScriptedScenario(Scenario):
         self.tapir_of_a_person()
         self.later_build()
 
+    def last_said(self) -> str:
+        return re.findall(rf"^(Reporting to .*|{KEPT_BACK} .*)$", self.machine.log, re.MULTILINE)[-1]
+
+    def report_of(self, **wanted: object) -> tuple[str, dict]:
+        """The installer sends in the background, so this waits for the report it looks for."""
+        log, waited = self.machine.tools / "curl.log", 0.0
+        while waited < 15:
+            calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+            for call in calls:
+                report = json.loads(call[call.index("--data-binary") + 1])
+                if all(report.get(key) == value for key, value in wanted.items()):
+                    return call[-1], report
+            time.sleep(0.05)
+            waited += 0.05
+        raise SystemExit(f"FAILED: no report with {wanted}")
+
+    def reports(self) -> None:
+        route = OUTCOME["report"]["route"].removeprefix("POST {workspace}")
+        self.check("Reporting to" not in self.machine.log, "with telemetry off the installer sends nothing")
+        self.check(self.last_said() == f"{KEPT_BACK} off", "and says why")
+        self.telemetry(None)
+        self.machine.remove(self.address)
+        self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
+        self.check(self.machine.install_unattended() != 0, "without a word from IT, a refused installation")
+        address, report = self.report_of(outcome="archicad_open")
+        record, built = self.record(), self.setting_built("default_workspace")
+        self.check(address == built + route, "is reported to the workspace the package was built for")
+        self.check(list(report) == list(OUTCOME["report"]["fields"]), "in the contract's fields, in its order")
+        said = {"install": record["install"], "version": record["version"], "at": record["at"], "quiet": True}
+        expected = {"system": "macos", "action": "install", "part": "preinstall", "outcome": "archicad_open"}
+        found = {"reason": None, "archicad": [27, 28, 29, 30]}
+        self.check(report == {"schema": 1, **said, **expected, **found}, "as the record has it, with every Archicad")
+        self.telemetry("off", "somebody")
+        self.check(
+            self.machine.install_unattended() != 0 and self.last_said() == f"{KEPT_BACK} off", "the person's off holds"
+        )
+        self.telemetry("on")
+        self.check(
+            self.machine.install_unattended() != 0 and self.last_said().startswith("Reporting"),
+            "unless the machine's says on",
+        )
+        self.telemetry(None, "somebody")
+        self.machine.stop()
+        self.machine.write(self.address, f"{ADDRESS}\n")
+        self.telemetry("errors")
+        (self.machine.tools / "ditto-fails").touch()
+        self.check(self.machine.install() != 0 and self.recorded("failed"), "an installation that breaks off fails")
+        address, report = self.report_of(outcome="failed")
+        self.check(address == ADDRESS + route, "and with telemetry errors is reported to the address given")
+        reason = re.fullmatch(r"postinstall:\d+", report["reason"] or "")
+        self.check(report["part"] == "postinstall" and reason is not None, "with the script and its line, no more")
+        (self.machine.tools / "ditto-fails").unlink()
+
+    def setting_built(self, name: str) -> str:
+        lines = (self.machine.built / "stage" / "scripts" / "settings.sh").read_text(encoding="utf-8").splitlines()
+        return next(line.split("=", 1)[1] for line in lines if line.startswith(f"{name}=")).strip("'")
+
     def removal(self) -> None:
         super().removal()
+        address, report = self.report_of(action="remove", outcome="done")
+        self.check((report["part"], report["install"]) == ("uninstall", self.installed), "the removal reports itself")
+        self.check(address.startswith(ADDRESS), "to the office's address, read before the removal took it away")
         asked = (self.machine.tools / "sudo.log").read_text()
         ending = f"{self.support}/cad-connector/cad-connector disconnect --workspace https://office.example.com"
         self.check(ending in asked, "the connector first signs out the person at the screen, with the office's address")
@@ -260,7 +343,9 @@ class RealScenario(Scenario):
                 raise SystemExit(f"Run this on a Mac without Archicad: {taken} exists")
         self.config.parent.mkdir(parents=True, exist_ok=True)
         self.config.write_text(json.dumps(OWN_CONFIG), encoding="utf-8")
+        self.telemetry("off")
         self.refusals()
+        self.check(f"{KEPT_BACK} off" in self.reported(), "with telemetry off it reports nothing")
         self.installation()
         self.check(self.settings() == {**OWN_CONFIG, "onlineChecks": "onRequest"}, "only Tapir's online checks change")
         placed = [self.panel, self.tapir(self.first, 27), self.support]
@@ -289,6 +374,7 @@ class RealScenario(Scenario):
         subprocess.run(["osascript", "-l", "JavaScript", script, "restore"], check=True)
         self.check(not self.config.exists(), "and taken away again")
         self.machine.remove(self.archicads)
+        self.telemetry(None)
 
     def settings(self) -> dict:
         return json.loads(self.config.read_text(encoding="utf-8"))

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
+import json
 import os
 import plistlib
 import shutil
 import sys
 import time
 import unicodedata
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -13,6 +15,8 @@ STATE = Path(sys.argv[0]).parent
 
 
 def ditto() -> None:
+    if (STATE / "ditto-fails").exists():
+        sys.exit(1)
     if GIVEN[:2] == ["-x", "-k"]:
         zipfile.ZipFile(GIVEN[2]).extractall(GIVEN[3])
     else:
@@ -55,8 +59,17 @@ def sudo() -> None:
     os.execvp(GIVEN[2], GIVEN[2:])
 
 
+def curl() -> None:
+    with (STATE / "curl.log").open("a") as log:
+        log.write(json.dumps(GIVEN) + "\n")
+
+
+def uuidgen() -> None:
+    print(str(uuid.uuid4()).upper())
+
+
 SAYS = {"stat": "somebody", "id": "501", "sysctl": "1"}
 if NAME in SAYS:
     print(SAYS[NAME])
 else:
-    {one.__name__: one for one in (ditto, defaults, iconv, ps, osascript, launchctl, sudo)}[NAME]()
+    {one.__name__: one for one in (ditto, defaults, iconv, ps, osascript, launchctl, sudo, curl, uuidgen)}[NAME]()

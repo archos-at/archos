@@ -28,7 +28,7 @@ namespace PanelSetup
 
         public Outcome Outcome { get; }
 
-        /// <summary>For a full disk: the drive and the megabytes to free, as "C: 240".</summary>
+        /// <summary>For a full disk: the drive and the megabytes to free, as "C: 240"; for a failure: where it failed, as "IOException at Disk.MoveFolder".</summary>
         public string Detail { get; }
 
         public int ExitCode(bool removing)

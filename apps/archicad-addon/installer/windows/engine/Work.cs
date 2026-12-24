@@ -11,7 +11,8 @@ namespace PanelSetup
         public static Result Run(Options options, Progress progress)
         {
             Result result = Attempt(options, progress);
-            InstallRecord.Write(result, options);
+            DateTime at = DateTime.UtcNow;
+            InstallReport.Send(result, options, InstallRecord.Write(result, options, at), at);
             return result;
         }
 
@@ -33,7 +34,7 @@ namespace PanelSetup
                 catch (Exception error)
                 {
                     Log.Write(error.ToString());
-                    return Ended(new Result(Outcome.Failed));
+                    return Ended(new Result(Outcome.Failed, InstallReport.Reason(error)));
                 }
                 finally
                 {

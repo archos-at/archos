@@ -119,6 +119,7 @@ def main() -> None:
         "tapir_major": pins["tapir"]["version"].split(".")[0],
         "first_archicad": archicads[0],
         "last_archicad": archicads[-1],
+        "default_workspace": pins["defaultWorkspaceUrl"],
     }
     folder = args.out / "stage"
     stage(folder, settings, args.panels, args.tapir, args.connector)

@@ -71,6 +71,7 @@ find_archicads() {
     versions=()
     folders=()
     add_ons=()
+    archicads_found=()
     unsuitable_archicad=""
     for folder in "$root/Applications"/* "$root/Applications"/*/*; do
         case "$folder" in *.app | *.app/*) continue ;; esac
@@ -78,6 +79,7 @@ find_archicads() {
         if [ ! -d "$folder" ] || [ -z "$version" ] || ! holds_program "$folder"; then
             continue
         fi
+        archicads_found+=("$version")
         if [ "$version" -lt "$first_archicad" ] || [ "$version" -gt "$last_archicad" ]; then
             if [ "$version" -gt "${unsuitable_archicad:-0}" ]; then unsuitable_archicad="$version"; fi
             continue
