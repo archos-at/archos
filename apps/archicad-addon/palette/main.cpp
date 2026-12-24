@@ -39,9 +39,13 @@ short menuIn (Language language)
     return language == Language::German ? MENU_GERMAN : MENU_ENGLISH;
 }
 
-GSErrCode togglePalette (const API_MenuParams*)
+GSErrCode answerMenu (const API_MenuParams* params)
 {
-    WorkspacePalette::toggle ();
+    if (params->menuItemRef.itemIndex == MENU_INSTALLATION) {
+        WorkspacePalette::openAt (WorkspacePlace::Installation);
+    } else {
+        WorkspacePalette::toggle ();
+    }
     return NoError;
 }
 
@@ -121,7 +125,7 @@ GSErrCode Initialize ()
     ACAPI_KeepInMemory (true);
     WorkspacePalette::useContext (*addOn->palette);
 
-    GSErrCode error = installMenuHandler (menuIn (language), togglePalette);
+    GSErrCode error = installMenuHandler (menuIn (language), answerMenu);
     if (error == NoError) {
         error = WorkspacePalette::registerWithArchicad ();
     }

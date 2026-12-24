@@ -324,6 +324,8 @@ workspace:
   # workers/housekeeping-clock.spec.mjs holds the Compose clock to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
+  - 'apps/archicad-addon/palette/resources/addon.grc'
+  - 'contracts/cad-addon-pipe.json'
   - 'contracts/inbound-address.json'
   - 'contracts/inbound-mail-contract.json'
   - 'contracts/inbound-mail-signature.json'

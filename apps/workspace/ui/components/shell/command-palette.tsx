@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, Cable, FolderKanban, Laptop, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -48,7 +48,7 @@ import { navCopy } from '@/i18n/namespaces/nav'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { shortcutsCopy } from '@/i18n/namespaces/shortcuts'
-import { CAD_PLACES, menuCadPlace } from './cad-places'
+import { CAD_PLACES, MENU_ENTRY_OF, menuCadPlaces } from './cad-places'
 import { useCadWayIn } from './cad-way-in'
 import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY, MOD, type JumpTarget } from './shortcuts'
@@ -199,7 +199,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'new-project', label: tNav('projectSwitcher.newProject'), icon: Plus, run: () => openOverviewFor(NEW_PROJECT_PATH, instant ? 'keyboard' : 'pointer') },
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     ...(canViewOrganization ? [{ key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' }] : []),
-    ...(cadWayIn ? [{ key: 'cad', label: tCad(CAD_PLACES[menuCadPlace()].title), icon: Laptop, run: () => router.push(CAD_PLACES[menuCadPlace()].path) }] : []),
+    ...(cadWayIn ? menuCadPlaces().map((place) => ({ key: `cad-${place}`, label: tCad(CAD_PLACES[place].title), icon: MENU_ENTRY_OF[place].icon, run: () => router.push(CAD_PLACES[place].path) })) : []),
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
     ...(showConnectors ? [{ key: 'connectors', label: tNav('sections.connectors'), icon: Cable, run: () => router.push(OWN_CONNECTORS_PAGE) }] : []),
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },

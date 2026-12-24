@@ -500,7 +500,6 @@ export const cad = {
     untitled: 'Untitled',
     onlyYours: 'Only your own computers are listed here. Whoever manages the people of the office sees them too, with the last connection.',
     about: {
-      title: 'Good to know',
       model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
       installed: {
         label: 'Installed',
@@ -644,6 +643,7 @@ export const cad = {
     doorway: '{productName} in Archicad',
     ownComputers: 'Archicad on your computers',
     ownCopying: 'What goes into the project',
+    ownInstallation: 'Installation and removal',
     officeRollout: 'Set up for the whole office',
     officeComputers: 'Connected computers of the office',
     officeCopies: 'What is copied from Archicad to the project',

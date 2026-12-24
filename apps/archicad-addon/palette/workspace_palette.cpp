@@ -111,6 +111,14 @@ void WorkspacePalette::open ()
     instance->showPalette ();
 }
 
+void WorkspacePalette::openAt (WorkspacePlace place)
+{
+    open ();
+    if (instance != nullptr) {
+        instance->goTo (place);
+    }
+}
+
 void WorkspacePalette::toggle ()
 {
     if (isOpen ()) {
@@ -255,7 +263,16 @@ void WorkspacePalette::openWorkspace ()
     page.opening ();
     project.shown (currentProject ());
     context.session.projectShown (currentProject ());
-    browser.LoadURL (uniText (startAddress (context.installation.origin, context.language)));
+    browser.LoadURL (uniText (placeAddress (context.installation.origin, wanted, context.language)));
+    wanted = WorkspacePlace::Start;
+}
+
+void WorkspacePalette::goTo (WorkspacePlace place)
+{
+    wanted = place;
+    if (stage == Stage::ShowingWorkspace && context.installation.hasAddress ()) {
+        openWorkspace ();
+    }
 }
 
 void WorkspacePalette::followProject (ProjectWatch::Event event)

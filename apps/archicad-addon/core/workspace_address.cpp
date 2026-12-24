@@ -1,6 +1,7 @@
 #include "workspace_address.hpp"
 
 #include "json_object.hpp"
+#include "places.hpp"
 
 #include <algorithm>
 
@@ -133,6 +134,11 @@ bool readInstalledOrigin (const std::string& installationJson, std::string& orig
 std::string startAddress (const std::string& origin, Language language)
 {
     return origin + "/app/cad?lang=" + languageTag (language);
+}
+
+std::string placeAddress (const std::string& origin, WorkspacePlace place, Language language)
+{
+    return place == WorkspacePlace::Installation ? origin + InstallationPlace : startAddress (origin, language);
 }
 
 bool browserAddress (const std::string& origin, const std::string& path, std::string& address)

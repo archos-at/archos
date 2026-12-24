@@ -514,7 +514,6 @@ export const cad: typeof en.cad = {
     untitled: 'Ohne Titel',
     onlyYours: 'Hier stehen nur Ihre eigenen Rechner. Wer die Personen im Büro verwaltet, sieht sie auch, samt der letzten Verbindung.',
     about: {
-      title: 'Gut zu wissen',
       model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen.' },
       installed: {
         label: 'Installiert',
@@ -661,6 +660,7 @@ export const cad: typeof en.cad = {
     doorway: '{productName} in Archicad',
     ownComputers: 'Archicad auf Ihren Rechnern',
     ownCopying: 'Was ins Projekt kommt',
+    ownInstallation: 'Installation und Entfernen',
     officeRollout: 'Für das ganze Büro einrichten',
     officeComputers: 'Verbundene Rechner des Büros',
     officeCopies: 'Was aus Archicad ins Projekt kopiert wird',
