@@ -31,7 +31,10 @@ class TestCatalogSharedAcrossSurfaces:
             '"project_profile_patch" = { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation]'
             in index
         )
-        assert 'ProjectProfilePatchOperation = { op*: "add" | "replace" | "remove", path*: string' in index
+        assert (
+            'ProjectProfilePatchOperation = { op*: "add" | "replace" | "remove", path*: string, '
+            "value: string | integer | number | boolean | [string] }" in index
+        )
 
     def test_the_withheld_set_is_real(self):
         from agent.cards.models import AnswerCard
