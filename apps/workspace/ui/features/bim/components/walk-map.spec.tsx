@@ -30,7 +30,7 @@ describe('WalkMap', () => {
     stage()
     const map = await waitFor(() => screen.getByTestId('model-walk-map'))
     expect(drawPlan).toHaveBeenLastCalledWith(renderer, expect.closeTo(4), null, null)
-    expect(map.querySelector('g')?.getAttribute('transform')).toBe('translate(100.0 60.0) rotate(0.0)')
+    await waitFor(() => expect(map.querySelector('g')?.getAttribute('transform')).toBe('translate(100.0 60.0) rotate(0.0)'))
   })
 
   it('walks to the point clicked on the map, on the same storey', async () => {
