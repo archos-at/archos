@@ -36,6 +36,7 @@ UI_URL="http://localhost:$LOCAL_STACK_UI_PORT"
 WORKOS_URL="http://127.0.0.1:$LOCAL_STACK_WORKOS_PORT"
 DB_URL_RUNTIME="postgres://app_rw:$LOCAL_STACK_DB_PASSWORD@127.0.0.1:$LOCAL_STACK_PG_PORT/app"
 DB_URL_OWNER="postgres://agent@127.0.0.1:$LOCAL_STACK_PG_PORT/app"
+CHECKPOINT_URL="postgres://agent@127.0.0.1:$LOCAL_STACK_PG_PORT/checkpoints"
 REDIS_URL_LOCAL="redis://127.0.0.1:$LOCAL_STACK_REDIS_PORT/0"
 FILES_ENV=(FILES_URL="${FILES_URL:-http://localhost:$LOCAL_STACK_FILES_PORT}" FILES_TOKEN="$LOCAL_STACK_FILES_TOKEN")
 
@@ -156,6 +157,9 @@ database_migrate() {
   fi
   if [ "$(psql_super -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'app'")" != 1 ]; then
     psql_super -d postgres -c "CREATE DATABASE app OWNER agent"
+  fi
+  if [ "$(psql_super -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'checkpoints'")" != 1 ]; then
+    psql_super -d postgres -c "CREATE DATABASE checkpoints OWNER agent"
   fi
   local rename=(env PATH="$PGBIN:$PATH" PGHOST="$PG_DIR" PGPORT="$LOCAL_STACK_PG_PORT" PGUSER=postgres
     RUNTIME_PASSWORD="$LOCAL_STACK_DB_PASSWORD" sh "$REPO_ROOT/deploy/postgres/rename-legacy-names.sh")
@@ -361,7 +365,7 @@ backend_up() {
     FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
     REDIS_URL="$REDIS_URL_LOCAL" "${FILES_ENV[@]}" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" \
-    CHECKPOINT_DB="$data/checkpoints.db" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
+    CHECKPOINT_DB="$CHECKPOINT_URL" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
     SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" "${more_env[@]}" \
     "$REPO_ROOT/.venv/bin/nat" serve --config_file "$LOCAL_STACK_BACKEND_CONFIG" --host 127.0.0.1 --port "$port"
 }
