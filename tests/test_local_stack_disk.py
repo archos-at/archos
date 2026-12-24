@@ -14,7 +14,7 @@ def _sourced(tmp_path: Path, script: str, **env: str) -> str:
     source = "; ".join(f'. "{STACK / name}"' for name in ("defaults.sh", "processes.sh", "services.sh", "ui.sh"))
     given = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "UI_URL": "", "WORKOS_URL": "", "RUN_DIR": "", **env}
     given |= {"LOCAL_STACK_DIR": str(tmp_path / "stack"), "LOCAL_STACK_UI_DIR": str(tmp_path / "ui")}
-    command = ["bash", "-euc", f'{source}; REPO_ROOT="{tmp_path}"\n{script}']
+    command = ["bash", "-euo", "pipefail", "-c", f'{source}; REPO_ROOT="{tmp_path}"\n{script}']
     return subprocess.run(command, env=given, capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -81,3 +81,7 @@ def test_the_ui_build_cache_is_dropped_when_it_outgrows_its_limit(tmp_path, limi
     (cache / "compiled").write_bytes(os.urandom(2 * 1024 * 1024))
     _sourced(tmp_path, "drop_big_ui_cache", LOCAL_STACK_UI_CACHE_MB=limit)
     assert cache.exists() is kept
+
+
+def test_a_checkout_that_never_built_has_nothing_to_drop(tmp_path):
+    assert _sourced(tmp_path, "drop_big_ui_cache; drop_old_dev_build; echo went on") == "went on"

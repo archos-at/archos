@@ -92,9 +92,8 @@ ui_preflight() {
 
 # One gigabyte after the first build and 25 MB more with each: without it the next build takes two minutes once.
 drop_big_ui_cache() {
-  local kb
-  kb="$(du -sk "$UI_NEXT/cache" 2>/dev/null | cut -f1)"
-  if [ "${kb:-0}" -gt $((LOCAL_STACK_UI_CACHE_MB * 1024)) ]; then
+  [ -d "$UI_NEXT/cache" ] || return 0
+  if [ "$(du -sk "$UI_NEXT/cache" | cut -f1)" -gt $((LOCAL_STACK_UI_CACHE_MB * 1024)) ]; then
     say "ui: starting its build cache anew, it passed $LOCAL_STACK_UI_CACHE_MB MB"
     rm -rf "${LOCAL_STACK_UI_DIR:?}/.next/cache"
   fi
