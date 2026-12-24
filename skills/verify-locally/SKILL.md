@@ -62,7 +62,7 @@ driven. `task local:down`, then `up` again clears it; the data stays.
 ## Drive
 
 ```bash
-agent-browser open 'http://localhost:3000/api/auth/signin?loginHint=anna@testwerk.example&returnPathname=/app/memory'
+agent-browser open 'http://localhost:3000/api/auth/signin?loginHint=anna%40testwerk.example&returnPathname=/app/memory'
 agent-browser snapshot -i      # interactive elements with @refs; act on those
 ```
 
