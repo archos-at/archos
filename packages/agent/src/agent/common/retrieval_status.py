@@ -10,6 +10,7 @@ from agent.common.door_operations import as_handled
 from agent.common.estate_paths import reaches_platform_files
 from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
+from agent.common.status_keys import KEY_DOCUMENTS_AND_OPEN_WORK
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
 from agent.common.status_keys import KEY_DOCUMENTS_WAITING
 from agent.common.status_keys import KEY_ESCALATION
@@ -49,16 +50,19 @@ _SHELF_IDS = {
 _SHELF_SEVERAL = "several"
 
 
-def documents_loading_step(shelves: list[str] | None = None) -> StatusStep | None:
+def turn_setup_step(shelves: list[str] | None = None, *, reads_open_work: bool = False) -> StatusStep | None:
+    given = [str(shelf) for shelf in shelves or ()]
+    if reads_open_work:
+        return status_step("documents", KEY_DOCUMENTS_AND_OPEN_WORK, shelves=given)
     named: list[str] = []
-    for shelf in shelves or ():
-        shelf_id = _SHELF_IDS.get(canonical_shelf_value(str(shelf)))
+    for shelf in given:
+        shelf_id = _SHELF_IDS.get(canonical_shelf_value(shelf))
         if shelf_id and shelf_id not in named:
             named.append(shelf_id)
     if not named:
         return None
     where = named[0] if len(named) == 1 else _SHELF_SEVERAL
-    return status_step("documents", f"{KEY_DOCUMENTS_PREFIX}{where}", shelves=[str(shelf) for shelf in shelves or ()])
+    return status_step("documents", f"{KEY_DOCUMENTS_PREFIX}{where}", shelves=given)
 
 
 SUBJECT_DOCUMENT_SLOT = "documents:subject"

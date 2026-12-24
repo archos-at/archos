@@ -14,6 +14,9 @@ KEY_DOCUMENTS_PREFIX = "status.documents."
 KEY_DOCUMENTS_WAITING = "status.documents.waiting"
 
 
+KEY_DOCUMENTS_AND_OPEN_WORK = "status.documents.openWork"
+
+
 KEY_RETRIEVAL_WITH_QUERY = "status.retrieval.withQuery"
 
 
@@ -70,6 +73,7 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.documents.project",
     "status.documents.session",
     "status.documents.several",
+    "status.documents.openWork",
     "status.documents.waiting",
     "status.retrieval.withQuery",
     "status.retrieval.plain",

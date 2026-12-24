@@ -270,3 +270,13 @@ def test_fetch_answers_none_when_the_bff_cannot_decide(monkeypatch):
             is None
         )
     assert turn_decision.fetch_turn_decision(None, conversation_id="c", answer_message_id=None) is None
+
+
+@pytest.mark.parametrize(
+    ("workspace_read", "project_id", "reads"),
+    [("all", "p1", True), ("all", None, False), ("document+projectFacts", "p1", False), ("none", "p1", False)],
+)
+def test_a_turn_reads_the_projects_open_work_only_where_the_bff_loads_it(workspace_read, project_id, reads):
+    decision = signed_decision(may={"workspaceRead": workspace_read})
+
+    assert decision.reads_open_work(project_id) is reads

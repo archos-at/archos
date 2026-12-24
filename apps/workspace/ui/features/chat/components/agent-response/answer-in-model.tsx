@@ -2,14 +2,14 @@
 
 import type { JSX } from 'react'
 import { ShownByAnswer } from '@/features/cad'
-import { answerShowedModel } from '../../lib/open-model-words'
+import { answerHasModelElements } from '../../lib/open-model-words'
 import { useChatStore } from '../../store'
 
-/** The control for what this answer highlighted in the open model, above the words about it. */
+/** The control for the elements of the open model this answer highlighted or read, above the words about it. */
 export function AnswerInModel({ answerId }: { answerId?: string }): JSX.Element | null {
   const projectId = useChatStore((state) => state.projectId)
   const showed = useChatStore(
-    (state) => answerId !== undefined && answerShowedModel(state.currentConversation?.messages ?? [], answerId)
+    (state) => answerId !== undefined && answerHasModelElements(state.currentConversation?.messages ?? [], answerId)
   )
   return showed && projectId && answerId ? <ShownByAnswer projectId={projectId} answerId={answerId} /> : null
 }

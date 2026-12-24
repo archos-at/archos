@@ -385,10 +385,10 @@ describe('the decision about a change', () => {
   })
 
   it('names what else changed on the elements of the change, and never as if it were other elements', () => {
-    const own = rows(2).map((row) => ({ ...row, action: 'modify' as const, field: 'referenceLineLocation' }))
+    const own = rows(2).map((row) => ({ ...row, action: 'modify' as const, field: 'referenceLineLocation', before: 'Außen', after: 'Mitte' }))
     const outcome = { verified: 3, unverified: 0, undoName: '', alsoChanged: own }
     const { unmount } = draw(<ChangeBody change={change({ status: 'applied', outcome })} />)
-    expect(screen.getByTestId('cad-own-changed').textContent).toBe('Archicad hat dabei an denselben Elementen angepasst: Referenzlinie')
+    expect(screen.getByTestId('cad-own-changed').textContent).toBe('Archicad hat dabei an denselben Elementen angepasst: Referenzlinie (Außen → Mitte)')
     expect(screen.queryByTestId('cad-also-changed')).toBeNull()
     unmount()
     const raised = rows(2).map((row) => ({ ...row, action: 'modify' as const, field: 'topOffset', before: 0.2, after: 0.21 }))
@@ -400,9 +400,9 @@ describe('the decision about a change', () => {
   })
 
   it('names before the button the field it writes, so that an ID is not taken for a door number', () => {
-    const numbered = rows(2).map((row) => ({ ...row, field: 'General_ElementID' }))
+    const numbered = rows(2).map((row) => ({ ...row, field: 'General_ElementID', before: 'F-01', after: 'T-01' }))
     const { unmount } = draw(<ChangeBody change={change({ changes: numbered })} />)
-    expect(screen.getByTestId('cad-written-fields').textContent).toBe('Ändert: Element-ID')
+    expect(screen.getByTestId('cad-written-fields').textContent).toBe('Ändert: Element-ID (F-01 → T-01)')
     unmount()
     draw(<ChangeBody change={change({ changes: rows(2).map((row) => ({ ...row, action: 'delete' as const, field: null })) })} />)
     expect(screen.queryByTestId('cad-written-fields')).toBeNull()

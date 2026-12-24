@@ -20,12 +20,12 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, SETTLED_MS))
 describe('a card that is decided or closed', () => {
   beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
 
-  it('ends the highlight one of its own presses made', async () => {
+  it('ends the colours one of its own presses painted and leaves the person’s view where it is', async () => {
     useShownStore.setState({ key: 'change-1:all' })
     const { show, end } = drawn('change-1', false)
     end()
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
-    expect(show.mock.calls[0][1]).toMatchObject({ mode: 'clear' })
+    expect(show.mock.calls[0][1]).toMatchObject({ mode: 'highlight', zoom: false, groups: [] })
     expect(useShownStore.getState().key).toBeNull()
   })
 

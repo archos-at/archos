@@ -155,12 +155,16 @@ describe('a proposed change to the open model', () => {
     expect(await screen.findByRole('button', { name: '15 Wände ändern' })).toBeTruthy()
   })
 
-  it('names what the elements apart had so far, also where they had several values', async () => {
+  it('names what the elements apart had so far and which they are, also where they had several values', async () => {
+    const readOf = (testId: string) => screen.getByTestId(testId).textContent?.replaceAll('\u00A0', ' ')
     const [first, second, ...rest] = WALL_SCENE.changes.map((row) => ({ ...row, field: 'Höhe', before: 0.2, after: 0.9 }))
     const changes = [{ ...first, before: 2.46 }, { ...second, before: 0 }, ...rest]
     const unlike = [first, second].map(({ guid }) => guid ?? '')
     draw(drawn({ ...WALL_SCENE, changes, picture: { ...WALL_SCENE.picture, unlike } }, 'previewed', { id: 'several' }), 'proposed')
-    expect(await screen.findByText(/^2 haben bisher einen anderen Wert für Höhe als die übrigen \d+: 2,46.* und 0/)).toBeTruthy()
+    const told = await screen.findByText(/^2 haben bisher einen anderen Wert für Höhe als die übrigen \d+: 2,46.* und 0/)
+    expect(told.textContent).toContain(`2,46 (${first.elementId})`)
+    expect(told.textContent).toMatch(new RegExp(`und 0[^(]*\\(${second.elementId}\\)$`))
+    expect(readOf('cad-written-fields')).toBe('Ändert: Höhe (13 × 0,2 → 0,9; 1 × 2,46 → 0,9; 1 × 0 → 0,9)')
   })
 
   it('brings the one line that remains back into view when a card in sight is turned down', async () => {

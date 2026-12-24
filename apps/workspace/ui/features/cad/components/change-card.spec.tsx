@@ -80,6 +80,35 @@ describe('the card of a change', () => {
     expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe (12 cm → 20 cm), Parapethöhe (20 cm → 90 cm)')
   })
 
+  it('says from what to what for every group of equal values, also where the values were mixed', () => {
+    const window = (index: number, sill: number, lintel: number): CadChangeRow[] => {
+      const own = { ...DOOR_SCENE.changes[0], guid: `window-${index}`, elementId: `F-${index}`, type: 'Window' }
+      return [
+        { ...own, field: 'WindowDoor_SillHeightFromAnchor', before: sill, after: 0.9 },
+        { ...own, field: 'WindowDoor_HeadHeightFromAnchor', before: lintel, after: lintel + 0.9 - sill, follows: true },
+      ]
+    }
+    const usual = Array.from({ length: 7 }, (_, index) => window(index, 0.2, 3.25))
+    const picture = { plan: null, composites: {}, fields: { WindowDoor_HeadHeightFromAnchor: { name: 'Sturzhöhe', measure: 'length' as const } } }
+    const mixed = change('previewed', { id: 'mixed', picture, changes: [...usual, window(7, 2.462, 3.4), window(8, 2.462, 3.4), window(9, 0, 1)].flat() })
+    draw(<ChangeBody change={mixed} />)
+    expect(readAs('cad-written-fields')).toBe('Ändert: Parapethöhe (7 × 0,20 m → 0,90 m; 2 × 2,462 m → 0,90 m; 1 × 0,00 m → 0,90 m)')
+    expect(readAs('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (7 × 3,25 m → 3,95 m; 2 × 3,40 m → 1,838 m; 1 × 1,00 m → 1,90 m)')
+  })
+
+  it('says how many more there are past the groups it names', () => {
+    const rows = Array.from({ length: 6 }, (_, index): CadChangeRow => ({
+      ...DOOR_SCENE.changes[0],
+      guid: `window-${index}`,
+      type: 'Window',
+      field: 'WindowDoor_SillHeightFromAnchor',
+      before: index / 10,
+      after: 0.9,
+    }))
+    draw(<ChangeBody change={change('previewed', { id: 'many-values', changes: [...rows, { ...rows[0], guid: 'twin' }] })} />)
+    expect(readAs('cad-written-fields')).toMatch(/^Ändert: Parapethöhe \(2 × 0 cm → 90 cm; 1 × 10 cm → 90 cm; 1 × 20 cm → 90 cm; 1 × 30 cm → 90 cm; 2 weitere mit anderen Werten\)$/)
+  })
+
   it('puts a long count of elements below the field it writes, never the field one letter a line', () => {
     const windows = Array.from({ length: 7 }, (_, index): CadChangeRow => ({
       ...DOOR_SCENE.changes[0],
@@ -287,6 +316,8 @@ describe('what Archicad works out along with a change', () => {
     expect(screen.getByTestId('cad-computed-along').textContent).toContain('Sturzhöhe')
     expect(along.queryAllByRole('checkbox')).toEqual([])
     expect(readAs('cad-identities')).toBe('Tragende Funktion: Nicht tragend (2), Tragend (1)')
+    expect(within(screen.getByTestId('cad-identities-along')).getByText('Was die Elemente in Archicad sind')).toBeTruthy()
+    expect(within(screen.getByTestId('cad-computed-along')).queryByTestId('cad-identities')).toBeNull()
   })
 
   it('counts elements of one library part by its name, and leaving one out takes what Archicad worked out for it along', () => {

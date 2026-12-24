@@ -29,6 +29,7 @@ export const useShownStore = create<ShownStore>(() => ({
 }))
 
 const HIGHLIGHT = '#d92d20'
+const COLORS_REMOVED_VIEW_KEPT: Omit<ShowRequest, 'projectKey'> = { mode: 'highlight', zoom: false, groups: [] }
 const MAX_IDS = 2000
 const SETTLE_MS = 70
 
@@ -52,6 +53,7 @@ export function useShowElement(
 ): {
   show: (element: ElementToShow, how?: HowToShow) => void
   clear: () => void
+  removeColors: () => void
   toggle: (element: ElementToShow) => void
 } {
   const client = useCadClient()
@@ -103,6 +105,7 @@ export function useShowElement(
     () => void send(null, { mode: 'clear', zoom: false, groups: [] }),
     [send]
   )
+  const removeColors = useCallback(() => void send(null, COLORS_REMOVED_VIEW_KEPT), [send])
   const toggle = useCallback(
     (element: ElementToShow) => {
       const now = useShownStore.getState()
@@ -111,15 +114,15 @@ export function useShowElement(
     },
     [clear, show]
   )
-  return { show, clear, toggle }
+  return { show, clear, removeColors, toggle }
 }
 
 /** A card that is decided or closed ends what its own presses painted, and leaves alone what anyone else painted. */
 export function useHighlightEndsWithCard(projectId: string, cardKey: string, isOver: boolean): void {
-  const { clear } = useShowElement(projectId)
+  const { removeColors } = useShowElement(projectId)
   const wasOver = useRef(isOver)
   useEffect(() => {
-    if (isOver && !wasOver.current && useShownStore.getState().key?.startsWith(`${cardKey}:`)) clear()
+    if (isOver && !wasOver.current && useShownStore.getState().key?.startsWith(`${cardKey}:`)) removeColors()
     wasOver.current = isOver
-  }, [isOver, cardKey, clear])
+  }, [isOver, cardKey, removeColors])
 }

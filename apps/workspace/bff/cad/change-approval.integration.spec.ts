@@ -763,14 +763,14 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       await open()
       const highlight = () =>
         acting.runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups: [{ color: '#d92d20', guids: [W2], ifcGlobalIds: [] }], zoom: true, window: 'current' }), 'agent', { turn: { conversationId: CHAT, answerMessageId: randomUUID(), focus: null, kind: null } })
-      const modes = () => program.asked.filter(({ kind }) => kind === 'show').map(({ input }) => input.mode)
+      const modes = () => program.asked.filter(({ kind }) => kind === 'show').map(({ input }) => (Array.isArray(input.groups) && input.groups.length > 0 ? input.mode : `${String(input.mode)}, nothing painted`))
       const { proposal, view } = await ask(fire([W1]))
       await highlight()
       await click(proposal.id)
-      expect(modes()).toEqual(['highlight', 'clear'])
+      expect(modes()).toEqual(['highlight', 'highlight, nothing painted'])
       await highlight()
       await revert(view.id)
-      expect(modes()).toEqual(['highlight', 'clear', 'highlight', 'clear'])
+      expect(modes()).toEqual(['highlight', 'highlight, nothing painted', 'highlight', 'highlight, nothing painted'])
     })
 
     it('stands among the decisions of the project as taken back', async () => {

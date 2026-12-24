@@ -8,10 +8,10 @@ import { requireCadProject } from './connection-service'
 import { listLiveModels, type LiveModel } from './device-repository'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
-import { endOtherShowing, findShowing, replaceShowing } from './showing-repository'
+import { endOtherShowing, findShowing, keepUnlessHeld, replaceShowing } from './showing-repository'
 import { colorsWithoutElements, namedElements } from './shown-groups'
 import type { CadShownView } from './wire'
-import type { CadShowCall, CadShowInput, CadShowRequest } from './show-wire'
+import { COLORS_REMOVED_VIEW_KEPT, MOST_SHOWN, type CadShowCall, type CadShowInput, type CadShowRequest } from './show-wire'
 import { shownView } from './shown-view'
 
 const SHOW_MS = 20_000
@@ -58,7 +58,7 @@ export async function showInModel(
 /** A view the agent opens is seen as it is, not through what an earlier answer dimmed. */
 export async function endEarlierHighlight(owner: CadOwner, model: LiveModel, signal?: AbortSignal): Promise<void> {
   if (!(await endOtherShowing(owner, actingTurn()?.answerMessageId))) return
-  await ask(owner, model, { kind: 'show', input: { mode: 'clear', groups: [], zoom: false }, timeoutMs: SHOW_MS }, signal)
+  await ask(owner, model, { kind: 'show', input: COLORS_REMOVED_VIEW_KEPT, timeoutMs: SHOW_MS }, signal)
   await tellPerson(owner, { kind: 'cad.shown' })
 }
 
@@ -72,4 +72,15 @@ export async function getShown(session: AuthorizedSession, projectId: string, an
     paintedNothing: row?.paintedNothing === true,
     plan: actingReaderIsAgent() ? null : (row?.plan ?? null),
   }
+}
+
+const READ_COLOR = '#d92d20'
+
+/** The elements an agent read for an answer can be shown from that answer, as if it had shown them. */
+export async function keepElementsRead(owner: CadOwner, projectId: string, model: LiveModel, guids: readonly string[]): Promise<void> {
+  const answerId = actingTurn()?.answerMessageId
+  const elements = [...new Set(guids)].slice(0, MOST_SHOWN)
+  if (!answerId || !actingReaderIsAgent() || elements.length === 0) return
+  const input: CadShowInput = { mode: 'highlight', groups: [{ color: READ_COLOR, guids: elements, ifcGlobalIds: [] }], zoom: false }
+  await keepUnlessHeld(owner, { answerId, projectId, instanceId: model.instance.id, input, elements: elements.length, plan: null, showing: false, paintedNothing: false }, new Date())
 }

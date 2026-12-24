@@ -14,7 +14,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { CadCallKind, CadResult, CadSyncRequest } from './wire'
+import { cadReadInputSchema, type CadCallKind, type CadModelRead, type CadReadInput, type CadResult, type CadSyncRequest } from './wire'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => ({ role: 'project-editor' })) }))
 const DOCUMENT_ID = vi.hoisted(() => '00000000-0000-4000-8000-0000000000d1')
@@ -565,8 +565,32 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       during(second, () => model.readModel(ANNA, projectId, fit)),
       opened().then(() => machine.work(() => completed({ shown: 0, notFound: [] }))),
     ])
-    expect(cleared).toMatchObject({ kind: 'show', input: { mode: 'clear' } })
+    expect(cleared).toMatchObject({ kind: 'show', input: { mode: 'highlight', groups: [], zoom: false } })
     expect(await showing.getShown(ANNA, projectId, first)).toMatchObject({ showing: false })
+  })
+
+  it('keeps the elements an agent read for its answer to show from it, and never over what the answer showed itself', async () => {
+    const machine = await machineOf(ANNA)
+    await connection.linkModel(ANNA, projectId, KEY)
+    const [read, showed] = [randomUUID(), randomUUID()]
+    const during = <Result>(answerMessageId: string, act: () => Promise<Result>) =>
+      runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null, kind: null } })
+    const rows = [{ guid: DOOR, type: 'Zone', elementId: 'E02.09', story: 2, values: {} }]
+    const answered = () => machine.work(() => completed({ rows, total: 1, columns: [], unknownColumns: [] }))
+    const asked = (input: CadReadInput) => cadReadInputSchema.parse(input) as CadModelRead
+    await Promise.all([during(read, () => model.readModel(ANNA, projectId, asked({ view: 'elements', types: ['Zone'] }))), answered()])
+    expect(await showing.getShown(ANNA, projectId, read)).toEqual({ elements: 1, showing: false, paintedNothing: false, plan: null })
+    const [, again] = await Promise.all([showing.showInModel(ANNA, projectId, { mode: 'highlight', groups: [], zoom: true, again: read }), machine.work(() => completed({ shown: 1, found: 1, notFound: [] }))])
+    expect(again.input).toMatchObject({ mode: 'highlight', groups: [{ guids: [DOOR] }], bringsIntoView: true })
+
+    const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
+    await Promise.all([during(showed, () => showing.showInModel(ANNA, projectId, { mode: 'highlight', groups })), machine.work(() => completed({ shown: 1, found: 1, notFound: [] }))])
+    await Promise.all([during(showed, () => model.readModel(ANNA, projectId, asked({ view: 'elements', types: ['Zone'] }))), answered()])
+    expect(await showing.getShown(ANNA, projectId, showed)).toMatchObject({ elements: 1, showing: true })
+
+    const chosen = randomUUID()
+    await Promise.all([during(chosen, () => model.readModel(ANNA, projectId, asked({ view: 'elements', selected: true }))), answered()])
+    expect(await showing.getShown(ANNA, projectId, chosen)).toMatchObject({ elements: 0 })
   })
 
   it('shows elements of the filed model by their IFC ids to a person who may only read, and says what the open one lacks', async () => {

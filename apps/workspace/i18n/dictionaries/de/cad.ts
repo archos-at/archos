@@ -134,6 +134,8 @@ export const cad: typeof en.cad = {
   change: {
     writes: 'Ändert: {fields}',
     shifted: 'um {by} verschoben',
+    valueStep: '{shown} × {step}',
+    otherValues: '{shown} weitere mit anderen Werten',
     carried: '{count, plural, one {{elements} geht mit} other {{elements} gehen mit}}',
     paints: '{fields}: neu {surface}',
     replacesFormula:
@@ -235,6 +237,7 @@ export const cad: typeof en.cad = {
     followedHead: 'Mitgegangen',
     computed: 'Archicad rechnet dazu: {fields}',
     computedHead: 'Was Archicad dazu errechnet',
+    identitiesHead: 'Was die Elemente in Archicad sind',
     valuesRead:
       '{count, plural, one {Archicads eigene Werte sind für {read} von # Element gelesen} other {Archicads eigene Werte sind für {read} von {shown} Elementen gelesen}}; was Archicad für die übrigen errechnet, fehlt hier.',
     identity: '{name}: {values}',
@@ -279,6 +282,8 @@ export const cad: typeof en.cad = {
       unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',
     },
     leaveOut: 'Diese auslassen',
+    moreNamed: '{count, plural, one {und # weiteres} other {und # weitere}}',
+    unlikeWhich: '{unlike}: {which}',
     deleted: 'wird gelöscht',
     added: 'Neu',
     annotated: 'wird beschriftet',

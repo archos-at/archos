@@ -24,19 +24,28 @@ export interface ElementWords {
   counted: (rows: readonly CadChangeRow[], count: number) => string
   countedPart: (rows: readonly CadChangeRow[], part: number, count: number) => string
   field: (name: string) => string
+  /** Each field by name, with every group of equal values before and after. */
   computed: (rows: readonly CadChangeRow[]) => string
-  /** The fields by name, and how far a size went where it is the same everywhere. */
   adjusted: (rows: readonly CadChangeRow[]) => string
   /** Whether these are nothing but surfaces, whose colour the CAD program does not tell. */
   surfaces: (fields: readonly string[]) => boolean
   plan: (plan: Pick<StoryPlan, 'story' | 'storyName'>) => string
 }
 
-function whereItWent(pairs: readonly { before: string; after: string }[]): string {
-  const [{ before, after }] = pairs
-  if (!after || pairs.some((one) => one.after !== after)) return ''
-  if (pairs.some((one) => one.before !== before)) return `(→ ${after})`
-  return before ? `(${before} → ${after})` : `(${after})`
+type Pair = { before: string; after: string }
+type Step = Pair & { elements: number }
+
+export const STEPS_SHOWN = 4
+
+export function stepsOf(pairs: readonly Pair[]): Step[] {
+  const steps = new Map<string, Step>()
+  for (const { before, after } of pairs) {
+    if (!after) continue
+    const key = JSON.stringify([before, after])
+    const step = steps.get(key)
+    steps.set(key, { before, after, elements: (step?.elements ?? 0) + 1 })
+  }
+  return [...steps.values()].sort((a, b) => b.elements - a.elements)
 }
 
 export function useElementWords(): ElementWords {
@@ -60,15 +69,24 @@ export function useElementWords(): ElementWords {
     typeof before === 'number' && typeof after === 'number' && isPlace(fieldWordOf(field ?? '', KNOWN_FIELDS))
       ? { before: '', after: t('change.shifted', { by: formatPair(null, Math.abs(after - before), locale, words, field).after }) }
       : formatPair(before, after, locale, words, field, largest.get(field ?? ''))
-  const adjusted = (rows: readonly CadChangeRow[]): string => {
-    const pairs = new Map<string, { before: string; after: string }[]>()
+  const whereItWent = (pairs: readonly Pair[]): string => {
+    const steps = stepsOf(pairs)
+    const said = ({ before, after }: Pair): string => (before ? `${before} → ${after}` : after)
+    if (steps.length <= 1) return steps.length === 1 ? `(${said(steps[0])})` : ''
+    const shown = steps.slice(0, STEPS_SHOWN).map((step) => t('change.valueStep', { shown: formatCount(step.elements, locale), step: said(step) }))
+    const rest = steps.slice(STEPS_SHOWN).reduce((sum, step) => sum + step.elements, 0)
+    return `(${[...shown, ...(rest > 0 ? [t('change.otherValues', { shown: formatCount(rest, locale) })] : [])].join('; ')})`
+  }
+  const fieldsWithSteps = (rows: readonly CadChangeRow[]): string => {
+    const pairs = new Map<string, Pair[]>()
     for (const { field: name, before, after } of rows) {
-      const sized = typeof before === 'number' && typeof after === 'number' && measure(name ?? '') !== null
       const said = field(name ?? '')
-      pairs.set(said, [...(pairs.get(said) ?? []), sized ? pair(before, after, name) : { before: '', after: '' }])
+      const told = before != null || after != null
+      pairs.set(said, [...(pairs.get(said) ?? []), told ? pair(before, after, name) : { before: '', after: '' }])
     }
     return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
   }
+  const adjusted = fieldsWithSteps
   const typeName = (type: string): string => (KNOWN_TYPES.has(type) ? t(`types.${type}`) : type)
   const count: ElementWords['count'] = (type, count) =>
     t(type !== null && KNOWN_TYPES.has(type) ? `counts.${type}` : 'change.elements', {
@@ -108,14 +126,7 @@ export function useElementWords(): ElementWords {
         : part(commonType(rows), some, many)
     },
     field,
-    computed: (rows) => {
-      const pairs = new Map<string, { before: string; after: string }[]>()
-      for (const { field: name, before, after } of rows) {
-        const said = field(name ?? '')
-        pairs.set(said, [...(pairs.get(said) ?? []), pair(before, after, name)])
-      }
-      return [...pairs].map(([name, own]) => [name, whereItWent(own)].filter(Boolean).join(' ')).join(', ')
-    },
+    computed: fieldsWithSteps,
     plan: ({ story, storyName }) =>
       t('plan.label', {
         story: storyName ?? (story === null ? '' : t('table.story', { index: story })),

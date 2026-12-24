@@ -10,6 +10,7 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.documents.project': 'thinking.turnStatus.',
   'status.documents.session': 'thinking.turnStatus.',
   'status.documents.several': 'thinking.turnStatus.',
+  'status.documents.openWork': 'thinking.turnStatus.',
   'status.documents.waiting': 'thinking.turnStatus.',
   'status.retrieval.withQuery': 'thinking.turnStatus.',
   'status.retrieval.plain': 'thinking.turnStatus.',

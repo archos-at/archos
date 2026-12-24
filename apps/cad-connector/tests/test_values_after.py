@@ -67,10 +67,47 @@ def test_an_answer_that_does_not_match_the_reads_gives_nothing():
     assert values.computed(None) == []
 
 
+def enum(prop: Property, value: str, before: Shown, guid: str = WALL) -> Read:
+    return Read(guid, prop, value, before)
+
+
 def test_what_an_element_is_comes_from_archicads_own_choices():
-    values = ValuesAfter((read(), read(BEARING, WALL, Shown("Tragendes Element", "Tragendes Element"))))
+    bearing = enum(BEARING, "Tragendes Element", Shown("Tragendes Element", "Tragendes Element"))
+    values = ValuesAfter((read(), bearing))
     assert values.identities([WALL, WINDOW]) == {WALL: {BEARING.key: "Tragendes Element"}}
     assert values.identities([WINDOW]) == {}
+
+
+REFERENCE = Property(
+    "Wall_ReferenceLine", "33333333-0000-4000-8000-000000000003", "singleEnum", True, "Lage", name="Referenzlinie"
+)
+
+
+@pytest.mark.parametrize(
+    "read_back",
+    [
+        enum(REFERENCE, "Zentriert", Shown("Außen", "Zentriert")),
+        enum(REFERENCE, "", Shown(None, "Außen")),
+        enum(REFERENCE, "Zentriert", Shown(None, "Außen")),
+    ],
+)
+def test_a_value_the_two_reads_do_not_agree_on_is_not_told(read_back):
+    assert ValuesAfter((read_back,)).identities([WALL]) == {}
+
+
+def test_a_value_archicad_holds_under_two_keys_of_one_name_is_told_once():
+    twin = Property(
+        "Wall_ReferenceLineTwin",
+        "44444444-0000-4000-8000-000000000004",
+        "singleEnum",
+        True,
+        "Lage",
+        name="Referenzlinie",
+    )
+    values = ValuesAfter(
+        (enum(REFERENCE, "Zentriert", Shown("Zentriert", "Zentriert")), enum(twin, "Zentriert", Shown(None, None)))
+    )
+    assert values.identities([WALL]) == {WALL: {REFERENCE.key: "Zentriert"}}
 
 
 def test_a_computed_value_came_true_when_the_model_shows_it_after_the_apply():

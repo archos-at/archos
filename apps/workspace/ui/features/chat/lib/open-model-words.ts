@@ -52,13 +52,15 @@ export function openModelWords(t: Translator, action: StoredAction, form: 'doing
 
 const isQuestion = (message: ChatMessage): boolean => message.messageType === 'user' || message.role === 'user'
 
-/** Whether the turn this answer ends painted something in the open model. */
-export function answerShowedModel(messages: readonly ChatMessage[], answerId: string): boolean {
+const painted = (action: StoredAction): boolean =>
+  action.target === SHOW && action.query !== CLEARED && asItTurnedOut(action).status === 'ok'
+
+const readElements = (action: StoredAction): boolean =>
+  action.target === READ && action.status === 'ok' && action.query !== SELECTION && action.query !== COMMANDS
+
+/** Whether the turn this answer ends painted elements of the open model, or read some it can show. */
+export function answerHasModelElements(messages: readonly ChatMessage[], answerId: string): boolean {
   const at = messages.findLastIndex((message) => message.id === answerId)
   const question = messages.slice(0, Math.max(at, 0)).findLast(isQuestion)
-  return (
-    question?.thinkingSteps?.some(
-      ({ action }) => action?.target === SHOW && action.query !== CLEARED && asItTurnedOut(action).status === 'ok'
-    ) ?? false
-  )
+  return question?.thinkingSteps?.some(({ action }) => action !== undefined && action !== null && (painted(action) || readElements(action))) ?? false
 }

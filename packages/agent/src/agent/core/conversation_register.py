@@ -20,11 +20,12 @@ from agent.common.knowledge_context import trace_metadata as knowledge_trace_met
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.profiler import flush_after_answer
 from agent.common.profiler import track_agent_profile
-from agent.common.retrieval_status import documents_loading_step
+from agent.common.retrieval_status import turn_setup_step
 from agent.common.turn_decision import MISSING_TRACE
 from agent.common.turn_decision import TurnDecision
 from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import current_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
 from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import EventBody
@@ -418,6 +419,12 @@ async def _decide_turn(
     )
 
 
+def _setup_step(request: RequestContext | None, header_scope) -> StatusStep | None:
+    decision = current_turn_decision()
+    reads_open_work = decision is not None and decision.reads_open_work(getattr(request, "project_id", None))
+    return turn_setup_step(shelves_in_scope(header_scope or ()), reads_open_work=reads_open_work)
+
+
 def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_llms: dict):
     any_stage_llm = any(llm is not None for llm in stage_llms.values())
 
@@ -432,7 +439,7 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
             withhold_restricted_for_thread()
         bind_cross_project_turn(CrossProjectTurn())
         header_scope = get_scoped_collections_from_context()
-        if (loading := documents_loading_step(shelves_in_scope(header_scope or ()))) is not None:
+        if (loading := _setup_step(request, header_scope)) is not None:
             yield StepFinishedBody(step=loading)
         turn_metadata: dict[str, Any] = {}
         identity = turn_identity(request, conversation_id)
