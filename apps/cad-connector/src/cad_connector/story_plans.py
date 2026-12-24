@@ -299,6 +299,7 @@ def named_zones(zones: Mapping[str, dict]) -> list[dict]:
             "story": rows[guid].story,
             "name": one["details"].get("name"),
             "number": one["details"].get("numberStr"),
+            **({"area": one["area"]} if one.get("area") else {}),
         }
         for guid, one in zones.items()
     ]

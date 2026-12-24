@@ -19,6 +19,7 @@ import { AnswerDataProvider } from '@/shared/components/MarkdownRenderer/answer-
 import { AnswerProjectStrip } from '@/shared/components/MarkdownRenderer/project-binding'
 import { LookupFoundNothingNote } from './agent-response/answer-notes'
 import { AnswerInModel } from './agent-response/answer-in-model'
+import { proposesModelChange } from '@/shared/cards/model-change'
 import { AnswerFooter } from './agent-response/answer-footer'
 import { StreamingCaret } from './agent-response/answer-role'
 import { proseClass } from './agent-response/answer-prose'
@@ -209,7 +210,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                   {controller.leadingCards}
                   {/* The answer's masthead — verdict/topic and/or summary, flat above the prose. */}
                   {controller.masthead}
-                  {!props.readOnly && <AnswerInModel answerId={controller.messageId} />}
+                  {!props.readOnly && !proposesModelChange(props.cards) && <AnswerInModel answerId={controller.messageId} />}
                   {controller.textToggleBelowModel}
                   {controller.stripAbove && <AnswerProjectStrip keys={controller.stripKeys} />}
                   {controller.findings && (

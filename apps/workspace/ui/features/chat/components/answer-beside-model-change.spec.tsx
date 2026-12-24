@@ -139,6 +139,27 @@ describe('the text beside what the person or the model has moved on from', () =>
     expect(screen.getByTestId('prose')).toBeVisible()
   })
 
+  test('leaves showing the elements to the card of the change, with no second press for the answer', async () => {
+    const question = {
+      id: 'q-1',
+      role: 'user',
+      messageType: 'user',
+      content: 'Die Fenster im 1. OG auf 90 cm',
+      timestamp: new Date(0),
+      thinkingSteps: [{ id: 's', userMessageId: 'q-1', timestamp: '2026-12-24T09:00:00Z', kind: 'action', isComplete: true, action: { verb: 'workspace', status: 'ok', target: 'cad-show' } }],
+    }
+    const answer = { id: 'm-1', role: 'assistant', messageType: 'agent_response', content: 'Die Karte ist fertig.', timestamp: new Date(0) }
+    chat.state = { projectId: 'p1', currentConversation: { messages: [question, answer] } }
+    const shown = vi.fn(() => Promise.resolve({ elements: 10, showing: true, paintedNothing: false, plan: null }))
+    render(
+      <CadClientProvider value={{ ...HTTP_CAD_CLIENT, live: false, shown }}>
+        <AgentResponse content="Die Karte ist fertig." cards={[prepared]} messageId="m-1" />
+      </CadClientProvider>
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(shown).not.toHaveBeenCalled()
+  })
+
   test('does not fold an answer that proposes nothing', () => {
     render(<AgentResponse content="Die Wände sind 2,80 m hoch." messageId="m-1" />)
     expect(screen.queryByTestId('text-before-decision')).toBeNull()

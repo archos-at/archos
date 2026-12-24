@@ -315,7 +315,7 @@ export function useChatAreaController({
   const turnLiveRef = useRef(turnLive)
   turnLiveRef.current = turnLive
 
-  const { handleScroll, handleScrollToLatest, fitAnchorSpacer } = useThreadFollow(scroll, {
+  const { handleScroll, handleScrollToLatest, fitAnchorSpacer, settleAnchorSpacer } = useThreadFollow(scroll, {
     activeConversationId: currentConversation?.id,
     listReady,
     isEmpty,
@@ -324,6 +324,9 @@ export function useChatAreaController({
     stepsPhaseRef,
     reducedMotionRef,
   })
+  useEffect(() => {
+    if (!turnLive) settleAnchorSpacer()
+  }, [turnLive, settleAnchorSpacer])
   const answerId = useAnsweredQuestion(scroll, {
     conversationId: currentConversation?.id,
     messages: displayableMessages,

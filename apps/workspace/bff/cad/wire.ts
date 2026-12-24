@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cadCautionSchema, type CadCaution } from './caution-wire'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
 import { cadTrailSchema } from './take-back-wire'
@@ -255,10 +256,10 @@ export const cadChangeProposalSchema = changeFields.extend({
   reason: text(400).optional().describe('One sentence for the person: why this change, and why these elements.'),
   leftOut: z.array(leftOutSchema).max(50).default([]).describe('What the person excluded or might expect and is not in the change, with the reason. Matches of `sets` and `numbering` named here by guid stay as they are.'),
   cautions: z
-    .array(text(160))
+    .array(z.union([text(160), cadCautionSchema]))
     .max(3)
     .default([])
-    .describe('What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms beside them; a caution that repeats one of those stands on the card twice. Empty, the card shows no warning.'),
+    .describe('What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal and the rooms beside it with their area; what the elements are (their library part, whether they are load-bearing and the like) stands in its details. A caution that repeats one of those stands on the card twice. A caution about some of the elements names them in `elements`, and the card puts a button beside it that leaves them out; without `elements` it has no button. Empty, the card shows no warning.'),
   replaces: z
     .array(guid)
     .max(20)
@@ -301,8 +302,9 @@ export const cadChangeRowSchema = z.object({
 })
 export type CadChangeRow = z.infer<typeof cadChangeRowSchema>
 
+const zoneArea = z.object({ before: z.number(), after: z.number().nullable() })
 const outdatedZones = z
-  .array(z.object({ guid: z.string(), elementId: z.string().nullish(), story: z.number().int().nullish(), name: z.string().nullish(), number: z.string().nullish() }))
+  .array(z.object({ guid: z.string(), elementId: z.string().nullish(), story: z.number().int().nullish(), name: z.string().nullish(), number: z.string().nullish(), area: zoneArea.optional() }))
   .max(5000)
 export type CadOutdatedZone = z.infer<typeof outdatedZones>[number]
 
@@ -413,7 +415,7 @@ export interface CadChangeView {
   createdAt: string
   finishedAt: string | null
   reason: string | null
-  cautions: string[]
+  cautions: CadCaution[]
   leftOut: CadLeftOut[]
   leftOutByPerson: string[]
   revertible: boolean

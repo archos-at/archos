@@ -135,6 +135,8 @@ export const cad = {
     zonesPlanned:
       '{count, plural, one {# zone will be updated with it} other {# zones will be updated with it}}',
     zonesUpdated: '{count, plural, one {# zone updated} other {# zones updated}}',
+    zoneArea: '{name} {before} → {after}',
+    zoneAreaBefore: '{name} (so far {before})',
     zonesLeft:
       '{count, plural, one {{names} still has its old area.} other {{names} still have their old areas.}}',
     zonesLeftDo:
@@ -308,8 +310,7 @@ export const cad = {
     empty: 'empty',
   },
   shown: {
-    show: 'Show in the model',
-    inProgram: 'Show in Archicad',
+    show: 'Show in Archicad',
     end: 'Remove colours',
     showing: 'Showing in Archicad',
     shown: 'Highlighted in Archicad',

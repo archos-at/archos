@@ -101,7 +101,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
           />
         )}
         {status === 'previewed' && (
-          <BeforeApplying change={change} rows={selection?.kept ?? changes} />
+          <BeforeApplying change={change} rows={selection?.kept ?? changes} selection={selection} />
         )}
         <Outcome change={change} onChanged={onChanged} />
         <NextStep change={change} onAsk={onAsk} />

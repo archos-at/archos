@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable, Mapping
 
 from cad_connector.asked_elements import as_elements
-from cad_connector.element_details import exists, read_details
+from cad_connector.element_details import exists, leaves_of, read_details
 from cad_connector.instances import BeforeWriting, Instance
 from cad_connector.persons_selection import select_again, selected
 from cad_connector.phases import phase
@@ -12,6 +12,7 @@ from cad_connector.story_plans import named_zones, still_as_before
 from cad_connector.undo_history import History
 from cad_connector.visible_story import StoryView, most_common_story, story_view
 from cad_connector.wire import CallFailed, ZonesInput
+from cad_connector.zone_areas import measured_change
 
 UPDATE = "elements_update_zones"
 UPDATE_SECONDS = 10.0
@@ -37,8 +38,15 @@ async def update_zones(
                 await history.after()
                 trail = trail.model_copy(update={"steps": history.steps})
     updated = {guid: one for guid, one in zones.items() if guid not in left}
-    result = {"updatedZones": named_zones(updated), "outdatedZones": named_zones(left)}
+    result = {"updatedZones": named_zones(await _measured(instance, updated)), "outdatedZones": named_zones(left)}
     return result | ({"trail": trail.model_dump(by_alias=True)} if trail else {})
+
+
+async def _measured(instance: Instance, zones: Zones) -> Zones:
+    """The area of each room's outline before and after Archicad worked it out anew."""
+    now = await read_details(instance, list(zones)) if zones else {}
+    measured = {guid: measured_change(leaves_of(one), leaves_of(now.get(guid))) for guid, one in zones.items()}
+    return {guid: one | ({"area": measured[guid]} if measured[guid] else {}) for guid, one in zones.items()}
 
 
 async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]) -> Zones:

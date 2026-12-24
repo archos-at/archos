@@ -4,7 +4,7 @@ import { useEffect, useRef, type JSX } from 'react'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useShowElement, useShownStore } from '../hooks/shown-element'
-import { HighlightToggle } from './highlight-toggle'
+import { HighlightButton } from './highlight-button'
 import type { StoryView } from './story-picture'
 
 const WINDOWS = { plan: 'plan', space: '3d' } as const
@@ -24,7 +24,7 @@ export function ShowInModel({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
-  const { show, clear, removeColors } = useShowElement(projectId)
+  const { show, removeColors } = useShowElement(projectId)
   const mine = key?.startsWith(`${changeId}:`) ?? false
   const failed = mine && state === 'failed'
   const active = mine && !failed
@@ -39,14 +39,10 @@ export function ShowInModel({
   }, [all, removeColors, guids, show])
   if (guids.length === 0) return null
   return (
-    <HighlightToggle
-      active={active}
+    <HighlightButton
       problem={failed ? (problem ?? 'internal') : null}
       note={active ? t(`shown.${state}`) : null}
-      onToggle={() =>
-        active ? clear() : show({ key: all, guids }, { zoom: true, window: view && WINDOWS[view] })
-      }
-      label={view ? t('shown.inProgram') : undefined}
+      onShow={() => show({ key: all, guids }, { zoom: true, window: view && WINDOWS[view] })}
       dataAttr="cad-change-show-all"
       state={mine ? state : 'rest'}
     />

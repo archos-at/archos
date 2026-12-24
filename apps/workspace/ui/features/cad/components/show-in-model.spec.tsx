@@ -31,11 +31,12 @@ describe('the elements of a change shown in the program', () => {
     expect(show.mock.calls[1][1]).toMatchObject({ mode: 'highlight', zoom: false, groups: [] })
   })
 
-  it('takes the view back to where it was only on the person’s own press', async () => {
+  it('shows the elements again on a second press, and has no end of its own beside the one above the message field', async () => {
     const { show } = drawn(['guid-1'])
     fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
     await waitFor(() => expect(show).toHaveBeenCalledTimes(1))
-    fireEvent.click(await screen.findByRole('button', { name: 'Farben entfernen' }))
-    await waitFor(() => expect(show.mock.calls[1]?.[1]).toMatchObject({ mode: 'clear' }))
+    expect(screen.queryByRole('button', { name: 'Farben entfernen' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'In Archicad zeigen' }))
+    await waitFor(() => expect(show.mock.calls[1]?.[1]).toMatchObject({ mode: 'highlight', zoom: true }))
   })
 })

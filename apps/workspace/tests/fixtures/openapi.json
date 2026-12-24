@@ -39079,13 +39079,41 @@
                   },
                   "cautions": {
                     "default": [],
-                    "description": "What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal, what the elements are (their library part, whether they are load-bearing and the like) and the rooms beside them; a caution that repeats one of those stands on the card twice. Empty, the card shows no warning.",
+                    "description": "What the change runs into, breaks or leaves behind that the card’s values cannot show, such as what stands against the elements or the drawings and lists that refer to them: one short sentence each, in the language of the title, naming the elements or rooms, the gravest first. The card shows them as warnings above its button, beside every value Archicad works out along with the change in its rehearsal and the rooms beside it with their area; what the elements are (their library part, whether they are load-bearing and the like) stands in its details. A caution that repeats one of those stands on the card twice. A caution about some of the elements names them in `elements`, and the card puts a button beside it that leaves them out; without `elements` it has no button. Empty, the card shows no warning.",
                     "maxItems": 3,
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 160
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "elements": {
+                              "minItems": 1,
+                              "maxItems": 500,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "description": "The elements of the change the caution is about."
+                            }
+                          },
+                          "required": [
+                            "text",
+                            "elements"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "replaces": {

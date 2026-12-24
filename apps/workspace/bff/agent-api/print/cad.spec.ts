@@ -158,6 +158,8 @@ describe('the change print', () => {
     expect(said(cadChange({ ...change, status: 'previewed', cautions }))).toContain(`the card warns above its button: ${cautions.join(' ')}`)
     expect(said(cadChange({ ...change, status: 'applied', cautions }))).toContain(`the card warned before the person decided: ${cautions.join(' ')}`)
     expect(said(cadChange({ ...change, status: 'previewed', cautions: [] }))).not.toContain('warn')
+    const named = { text: 'Sieben davon heißen „Sonnensch_…".', elements: [`${GUID}1`, `${GUID}2`] }
+    expect(said(cadChange({ ...change, status: 'previewed', cautions: [named] }))).toContain(`${named.text} [beside it a button leaves out its 2 element(s)]`)
   })
 
   it('says when typed values replace a formula', () => {
@@ -247,12 +249,23 @@ describe('the change print', () => {
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {
     const zones = (count: number) => Array.from({ length: count }, (_, at) => ({ guid: `${GUID}${at}` }))
     const change = { id: GUID, title: 'AW dicker', cadProjectName: 'Haus', changes: [], outdatedZones: zones(3), outcome: null }
-    expect(said(cadChange({ ...change, status: 'previewed' }))).toContain('zones that applying it updates along with it: 3. The person has nothing to do for them')
+    expect(said(cadChange({ ...change, status: 'previewed' }))).toContain('zones that applying it updates along with it, with their area as the card shows it: 3 (')
     const outcome = { verified: 1, unverified: 0, updatedZones: zones(2), outdatedZones: zones(1) }
     const text = said(cadChange({ ...change, status: 'applied', outcome }))
-    expect(text).toContain('zones updated along with it: 2')
-    expect(text).toContain('zones that could NOT be updated, tell the person: 1')
-    expect(said(cadChange({ ...change, status: 'applied', outcome: { ...outcome, zonesFollow: true } }))).toContain('zones being updated right now: 1')
+    expect(text).toContain('zones updated along with it, with their area: 2 (')
+    expect(text).toContain('zones that could NOT be updated, tell the person: 1 (')
+    expect(said(cadChange({ ...change, status: 'applied', outcome: { ...outcome, zonesFollow: true } }))).toContain('zones being updated right now: 1 (')
     expect(said(cadChange({ ...change, status: 'applying', waiting: 'drawing' }))).toContain('the person is drawing in Archicad')
+  })
+
+  it('names each room with its area before and after, and only the area before where no face of a moving wall reaches it', () => {
+    const outdatedZones = [
+      { guid: `${GUID}1`, number: 'E02.22', name: 'Zimmer', area: { before: 18.4, after: 17.1 } },
+      { guid: `${GUID}2`, number: 'E02.23', name: 'Zimmer', area: { before: 14, after: null } },
+    ]
+    const text = said(cadChange({ id: GUID, title: 'Wand verschieben', cadProjectName: 'Haus', changes: [], outdatedZones, outcome: null, status: 'previewed' }))
+    expect(text).toContain('E02.22 Zimmer')
+    expect(text).toContain('18.4 m² → 17.1 m²')
+    expect(text).toContain('14 m² before')
   })
 })

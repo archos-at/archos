@@ -13,15 +13,18 @@ import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useElementWords } from '../hooks/use-element-words'
 import { useTakeBack, useTakingBack } from '../hooks/use-take-back'
+import type { CadCaution } from '@/lib/cad/caution-wire'
 import { CAD_REACHES, type CadChangeRow, type CadConflict } from '@/lib/cad/wire'
 import {
   alsoChangedOf,
+  canTakeOut,
   decisionOf,
   reachedBy,
   replacesFormula,
   type ChangeOnCard,
 } from '../lib/change-decision'
-import { elementsIn } from '@/lib/cad/change-selection'
+import { elementsIn, guidKey, guidSet } from '@/lib/cad/change-selection'
+import type { ChangeSelection } from '../hooks/use-change-selection'
 import { askedRows, computedRows, onlyAfter, readable, writtenFields, writtenRows } from '../lib/change-table'
 import { withUnitsBeside } from '../lib/values'
 import { AppliedZones, ZonesLine } from './change-zones'
@@ -114,9 +117,11 @@ function useFollowedWords(followed: readonly CadChangeRow[]): string {
 export function BeforeApplying({
   change,
   rows,
+  selection,
 }: {
   change: ChangeOnCard
   rows: readonly CadChangeRow[]
+  selection?: ChangeSelection
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -178,25 +183,62 @@ export function BeforeApplying({
       {stays.length > 0 && (
         <Remains lead={t(takeBack === 'not' ? 'change.staysAll' : 'change.staysSome')} what={takeBack === 'not' ? [] : stays} />
       )}
-      <Cautions cautions={change.cautions} />
+      <Cautions cautions={change.cautions} rows={change.changes} selection={selection} />
     </div>
   )
 }
 
 /** What the change runs into. Without any it says nothing: nobody has shown that nothing breaks. */
-export function Cautions({ cautions }: { cautions: readonly string[] }): JSX.Element | null {
+export function Cautions({
+  cautions,
+  rows = [],
+  selection,
+}: {
+  cautions: readonly CadCaution[]
+  rows?: readonly CadChangeRow[]
+  selection?: ChangeSelection
+}): JSX.Element | null {
   const t = useTranslations(cadCopy)
   if (cautions.length === 0) return null
   return (
     <ul className="flex flex-col gap-1.5" aria-label={t('change.cautions')} data-testid="cad-cautions">
       {cautions.map((caution, index) => (
-        <li key={index}>
+        <li key={index} className="flex min-w-0 flex-col items-start gap-0.5">
           <FactLine icon={AlertTriangle} tone="warning">
-            {withUnitsBeside(caution)}
+            {withUnitsBeside(caution.text)}
           </FactLine>
+          {selection && <LeaveOutNamed named={caution.elements} rows={rows} selection={selection} />}
         </li>
       ))}
     </ul>
+  )
+}
+
+function LeaveOutNamed({
+  named,
+  rows,
+  selection,
+}: {
+  named: readonly string[]
+  rows: readonly CadChangeRow[]
+  selection: ChangeSelection
+}): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const keys = guidSet(named)
+  const these = rows.filter((row) => canTakeOut(row) && keys.has(guidKey(row.guid)))
+  if (these.length === 0) return null
+  const out = these.every(({ guid }) => guid !== null && selection.without.has(guid))
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={cn(WRAPPING_LABEL.sm, 'ml-4 px-2')}
+      onClick={() => selection.set(these, out)}
+      data-attr={out ? 'cad-change-take-in-named' : 'cad-change-leave-out-named'}
+    >
+      {t(out ? 'plan.takeIn' : 'plan.leaveOut')}
+    </Button>
   )
 }
 

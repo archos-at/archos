@@ -213,7 +213,8 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
       await open()
       const leftOut = [{ guid: W3, what: 'W-3', why: 'Außenwand' }]
       const { view } = await ask(fire([W1], 'EI 90', { reason: 'Trennwand zum Stiegenhaus', cautions: ['Zwei Türen bleiben EI 30.'], leftOut }))
-      expect(await look(view.id)).toMatchObject({ reason: 'Trennwand zum Stiegenhaus', cautions: ['Zwei Türen bleiben EI 30.'], leftOut, leftOutByPerson: [], revertible: false, status: 'previewed', supersededBy: null })
+      const cautions = [{ text: 'Zwei Türen bleiben EI 30.', elements: [] }]
+      expect(await look(view.id)).toMatchObject({ reason: 'Trennwand zum Stiegenhaus', cautions, leftOut, leftOutByPerson: [], revertible: false, status: 'previewed', supersededBy: null })
       expect(program.asked.map(({ input }) => Object.keys(input).sort())).toEqual([['properties', 'steps', 'title']])
     })
 
@@ -444,14 +445,23 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
     it('gives way to the same change with a caution it did not have, and stays for one that adds none', async () => {
       await open()
-      const cautions = ['Zwei Türen bleiben EI 30.']
+      const cautions = [{ text: 'Zwei Türen bleiben EI 30.', elements: [] }]
       const silent = await ask(fire([W1]))
-      const warned = await ask(fire([W1], 'EI 90', { cautions }))
+      const warned = await ask(fire([W1], 'EI 90', { cautions: cautions.map(({ text }) => text) }))
       expect(warned.view).toMatchObject({ status: 'previewed', cautions })
       expect(await look(silent.view.id)).toMatchObject({ status: 'superseded', supersededBy: warned.view.id })
       expect((await ask(fire([W1]))).view).toMatchObject({ id: warned.view.id, cautions })
       await click(warned.proposal.id)
       expect(await look(warned.view.id)).toMatchObject({ status: 'applied', cautions })
+    })
+
+    it('keeps a caution about some of its elements by their identity, and refuses one about an element it does not change', async () => {
+      await open()
+      const named = { text: 'W-1 grenzt an das Nachbarhaus.', elements: [W1.toLowerCase()] }
+      const { view } = await ask(fire([W1, W2], 'EI 90', { cautions: [named] }))
+      expect(await look(view.id)).toMatchObject({ cautions: [{ text: named.text, elements: [W1.toUpperCase()] }] })
+      const elsewhere = { text: 'W-3 bleibt.', elements: [W3] }
+      await expect(ask(fire([W1], 'EI 60', { cautions: [elsewhere] }))).rejects.toMatchObject({ status: 422, details: { reason: 'not_in_preview', guids: [W3] } })
     })
 
     it('is shown again, not made twice, while the same still waits in this conversation', async () => {

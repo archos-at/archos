@@ -99,6 +99,14 @@ class ValuesAfter:
     def parameters(self) -> dict:
         return {DRY_RUN: True, "elementPropertyValues": [one.item for one in self.reads]}
 
+    def without_refused(self, answer: Mapping[str, Any]) -> "ValuesAfter":
+        results = answer.get("executionResults", ())
+        if len(results) != len(self.reads):
+            return replace(self, reads=())
+        return replace(
+            self, reads=tuple(one for one, result in zip(self.reads, results, strict=True) if result.get("success"))
+        )
+
     def computed(self, answer: Mapping[str, Any] | None) -> list[Computed]:
         results = (answer or {}).get("executionResults", ())
         if len(results) != len(self.reads):

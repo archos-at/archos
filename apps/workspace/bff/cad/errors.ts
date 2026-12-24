@@ -95,6 +95,9 @@ export const nothingToReplace = (ids: string[]): ApiError =>
 export const notInPreview = (guids: string[]): ApiError =>
   new UnprocessableError('Only elements of the preview can be left out. Nothing was changed.', { reason: 'not_in_preview', changed: 'none', guids })
 
+export const cautionNamesOthers = (guids: string[]): ApiError =>
+  new UnprocessableError('A caution names elements that are not in the preview. Name only elements the preview changes. Nothing was proposed.', { reason: 'not_in_preview', changed: 'none', guids })
+
 export const nothingLeft = (): ApiError =>
   new UnprocessableError('Every element was left out, so there is nothing to apply.', { reason: 'nothing_left', changed: 'none' })
 

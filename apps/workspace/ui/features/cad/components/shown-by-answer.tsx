@@ -13,11 +13,11 @@ import { useCadEvents } from '../hooks/use-cad-events'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { sameElement } from '../lib/plan-labels'
 import type { StoryPlan } from '../lib/plan-shapes'
-import { HighlightToggle } from './highlight-toggle'
+import { HighlightButton } from './highlight-button'
 import type { PlanElement } from './plan-presses'
 import { StoryPicture } from './story-picture'
 
-/** The elements an answer highlighted in the CAD program: end the highlight, or show it again. */
+/** The elements an answer highlighted in the CAD program, to show again. */
 export function ShownByAnswer({ projectId, answerId }: { projectId: string; answerId: string }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
@@ -38,18 +38,12 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   if (data.elements === 0) return null
 
   const standing = data.showing && !oneAlone
-  const toggle = async (): Promise<void> => {
-    const showing = !standing
+  const showAgain = async (): Promise<void> => {
     setProblem(null)
-    replace({ ...data, showing })
+    replace({ ...data, showing: true })
     useShownStore.setState({ key: null, state: 'shown', problem: null })
     try {
-      await client.show(
-        projectId,
-        showing
-          ? { mode: 'highlight', zoom: true, groups: [], again: answerId }
-          : { mode: 'clear', zoom: false, groups: [] }
-      )
+      await client.show(projectId, { mode: 'highlight', zoom: true, groups: [], again: answerId })
     } catch (error) {
       setProblem(problemOf(error))
       replace(data)
@@ -58,11 +52,10 @@ export function ShownByAnswer({ projectId, answerId }: { projectId: string; answ
   const { plan } = data
   const elements = t('change.elements', { count: data.elements, shown: formatCount(data.elements, locale) })
   const toggleButton = (
-    <HighlightToggle
-      active={standing}
+    <HighlightButton
       problem={problem}
       note={standing ? t('shown.byAnswer', { elements }) : elements}
-      onToggle={() => void toggle()}
+      onShow={() => void showAgain()}
       dataAttr="cad-answer-show-again"
       state={standing ? 'shown' : 'rest'}
     />
