@@ -138,7 +138,7 @@ cmd_up() {
   page_renders
   say "up in $((SECONDS - started)) s. Open $UI_URL and pick a person; for a script: $0 session anna"
   [ "$(app_db -c "SELECT count(*) FROM projects")" != 0 ] || say "office: empty. A project somebody has worked in: task local:sample"
-  [ "$FILES_KIND" != fake ] || say "files: fake-files.mjs, which reads no PDF. The real service: task local:files (nine minutes, once)"
+  [ "$FILES_KIND" != fake ] || say "files: fake-files.mjs, which reads no PDF. The real service: task local:files (seven to nine minutes, once per machine)"
   [ "$LOCAL_STACK_LLM" != fake ] || say "model: fake-llm.mjs, which answers every turn with one fixed text. A real one: LOCAL_STACK_LLM=provider with OPENROUTER_API_KEY"
 }
 

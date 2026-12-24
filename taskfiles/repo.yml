@@ -160,7 +160,7 @@ tasks:
       - bash scripts/local-stack/local-stack.sh flags {{.CLI_ARGS}}
 
   local:files:
-    desc: Build the real file service (apps/files) for the local stack, once per state of its code; `local:up` then reads PDFs and finds passages. Nine minutes the first time on four cores, needs Rust
+    desc: Build the real file service (apps/files) for the local stack, once per state of its code; `local:up` then reads PDFs and finds passages. Seven to nine minutes the first time on a machine with four cores, half a minute after a change. Needs Rust and 2 GB, shared by every checkout
     cmds:
       - bash scripts/local-stack/local-stack.sh files
 

@@ -633,8 +633,7 @@ jobs:
       LOCAL_STACK_LLM: fake
       LOCAL_STACK_FILES: real
       LOCAL_STACK_BACKEND_AUTH: "true"
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
+      LOCAL_STACK_FILES_BUILD: ${{ github.workspace }}/apps/files/target
       CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -34,12 +34,18 @@ release_notes() {
   [ "$LOCAL_STACK_UI_DIR" = "$own" ] || cp "$own/$notes" "$LOCAL_STACK_UI_DIR/$notes"
 }
 
+# The `next dev` that runs in the UI's directory, whoever started it.
+next_dev_pid() {
+  local pid
+  pid="$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$UI_NEXT/dev/lock" 2>/dev/null || true)"
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi
+}
+
 # Next allows one `next dev` per directory; say whose it is instead of its error.
 next_lock_free() {
-  local lock="$UI_NEXT/dev/lock" pid
-  [ -f "$lock" ] || return 0
-  pid="$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$lock")"
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "$pid" != "$(pid_of next)" ]; then
+  local pid
+  pid="$(next_dev_pid)"
+  if [ -n "$pid" ] && [ "$pid" != "$(pid_of next)" ]; then
     die "a next dev (pid $pid) already runs in $LOCAL_STACK_UI_DIR. Stop it, or run this stack from a copy: $0 copy-ui <dir>, then LOCAL_STACK_UI_DIR=<dir>"
   fi
 }
@@ -48,14 +54,19 @@ next_lock_free() {
 # keeps signalling changed modules: the page then reloads itself every second.
 # The stamp stands beside the build: `next dev` empties the directory itself.
 fresh_dev_build() {
-  local build="$UI_NEXT/dev" stamp="$UI_NEXT/dev-checkout" head
-  head="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo none)"
-  if [ -d "$build" ] && [ "$(cat "$stamp" 2>/dev/null)" != "$head" ]; then
-    say "next dev: dropping $build, built at another commit"
+  drop_old_dev_build
+  mkdir -p "$UI_NEXT/dev"
+  checkout_head >"$UI_NEXT/dev-checkout"
+}
+
+checkout_head() { git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo none; }
+
+# It takes a gigabyte, and the next `next dev` would not use it.
+drop_old_dev_build() {
+  if [ -d "$UI_NEXT/dev" ] && [ "$(cat "$UI_NEXT/dev-checkout" 2>/dev/null)" != "$(checkout_head)" ] && [ -z "$(next_dev_pid)" ]; then
+    say "next dev: dropping $UI_NEXT/dev, built at another commit"
     rm -rf "${LOCAL_STACK_UI_DIR:?}/.next/dev"
   fi
-  mkdir -p "$build"
-  echo "$head" >"$stamp"
 }
 
 # What `bun run dev:next` does before it starts, without its fixed port.
@@ -79,6 +90,16 @@ ui_preflight() {
   fi
 }
 
+# One gigabyte after the first build and 25 MB more with each: without it the next build takes two minutes once.
+drop_big_ui_cache() {
+  local kb
+  kb="$(du -sk "$UI_NEXT/cache" 2>/dev/null | cut -f1)"
+  if [ "${kb:-0}" -gt $((LOCAL_STACK_UI_CACHE_MB * 1024)) ]; then
+    say "ui: starting its build cache anew, it passed $LOCAL_STACK_UI_CACHE_MB MB"
+    rm -rf "${LOCAL_STACK_UI_DIR:?}/.next/cache"
+  fi
+}
+
 ui_hash() { checkout_hash "$LOCAL_STACK_UI_DIR" .; }
 
 # ui_build HASH: the build of exactly this code, or a new one. The build gets
@@ -86,6 +107,7 @@ ui_hash() { checkout_hash "$LOCAL_STACK_UI_DIR" .; }
 # into the build's production workers, which refuse it, and it sits idle.
 ui_build() {
   local stamp="$UI_NEXT/local-stack-build" is="$1 $UI_URL"
+  [ ! -f "$UI_NEXT/dev-checkout" ] || drop_old_dev_build
   if [ -f "$UI_NEXT/BUILD_ID" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$is" ]; then
     say "ui: the build is of this code"
     return 0
@@ -93,6 +115,7 @@ ui_build() {
   stop gateway
   say "ui: building (about 2 min the first time, 20 s after a change; log $LOG_DIR/build.log)"
   mkdir -p "$UI_NEXT"
+  drop_big_ui_cache
   echo unfinished >"$stamp"
   (cd "$LOCAL_STACK_UI_DIR" && env NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_WORKOS_REDIRECT_URI="$UI_URL/api/auth/callback" \
     bun run build) >"$LOG_DIR/build.log" 2>&1 </dev/null ||

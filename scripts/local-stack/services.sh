@@ -29,6 +29,8 @@ llm_up() {
 
 # The real service is built once per state of its code and kept, stripped to
 # 77 MB, beside this machine's caches: every checkout with that code runs it.
+FILES_PROGRAMS_KEPT=5
+
 files_binary() {
   echo "${FILES_BINARY:-${XDG_CACHE_HOME:-$HOME/.cache}/local-stack-files/$(checkout_hash "$REPO_ROOT/apps/files" .)}"
 }
@@ -41,7 +43,7 @@ files_kind() {
   if [ -n "${FILES_URL:-}" ]; then echo elsewhere; return; fi
   case "$LOCAL_STACK_FILES" in
     real | fake) echo "$LOCAL_STACK_FILES" ;;
-    auto) if [ -n "$last" ]; then echo "$last"; elif [ -x "$1" ] || [ -x "$REPO_ROOT/apps/files/target/debug/files" ]; then echo real; else echo fake; fi ;;
+    auto) if [ -n "$last" ]; then echo "$last"; elif [ -n "$(ls "$(dirname "$1")" 2>/dev/null)" ]; then echo real; else echo fake; fi ;;
     *) die "LOCAL_STACK_FILES is '$LOCAL_STACK_FILES'; it takes auto, real or fake" ;;
   esac
 }
@@ -66,12 +68,29 @@ files_build() {
   if [ -x "$FILES_RUNS" ]; then return 0; fi
   [ -z "${FILES_BINARY:-}" ] || die "FILES_BINARY names no program: $FILES_BINARY"
   command -v cargo >/dev/null 2>&1 || die "no cargo to build the file service with. Fix: install Rust (rustup.rs), or LOCAL_STACK_FILES=fake"
-  say "files: building apps/files (nine minutes the first time on four cores, seconds to a minute after a change; log $LOG_DIR/files-build.log)"
-  (cd "$REPO_ROOT/apps/files" && cargo build --locked -p service --bin files) >"$LOG_DIR/files-build.log" 2>&1 ||
+  say "files: building apps/files (seven to nine minutes the first time on this machine, half a minute after a change; log $LOG_DIR/files-build.log)"
+  (files_compile) >"$LOG_DIR/files-build.log" 2>&1 ||
     { tail -n 30 "$LOG_DIR/files-build.log" >&2; die "the file service does not build; its log is above ($LOG_DIR/files-build.log)"; }
-  mkdir -p "$(dirname "$FILES_RUNS")"
-  strip -o "$FILES_RUNS.part" "$REPO_ROOT/apps/files/target/debug/files"
-  mv "$FILES_RUNS.part" "$FILES_RUNS"
+  drop_old_programs "$(dirname "$FILES_RUNS")"
+}
+
+# Every checkout shares the compiled dependencies. Cargo tells the checkouts'
+# own crates apart by file times alone and would hand one the other's program,
+# so those are compiled for each, one checkout at a time, and not kept.
+files_compile() {
+  until lock_place "$LOCAL_STACK_FILES_BUILD"; do sleep 1; done
+  if [ -x "$FILES_RUNS" ]; then return 0; fi
+  export CARGO_TARGET_DIR="$LOCAL_STACK_FILES_BUILD" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+  cd "$REPO_ROOT/apps/files" && mkdir -p "$(dirname "$FILES_RUNS")" && cargo clean --workspace 9>&- &&
+    cargo build --locked -p service --bin files 9>&- && strip -o "$FILES_RUNS.part" "$CARGO_TARGET_DIR/debug/files" &&
+    mv "$FILES_RUNS.part" "$FILES_RUNS" && cargo clean --workspace 9>&-
+}
+
+# A stack that still runs one keeps it until it stops.
+drop_old_programs() {
+  local name
+  # shellcheck disable=SC2012  # the names are hashes
+  ls -t "$1" | tail -n "+$((FILES_PROGRAMS_KEPT + 1))" | while IFS= read -r name; do rm -f "${1:?}/${name:?}"; done
 }
 
 # Until the object store takes a signed request; the bucket may exist already.

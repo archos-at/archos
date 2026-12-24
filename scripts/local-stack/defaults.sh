@@ -40,6 +40,7 @@ LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-$((3311 + _step))}" # `pre
 # dev cache under .next/ grows by hundreds of MB; on a full disk it panics with
 # ENOSPC and every page answers 500.
 LOCAL_STACK_MIN_FREE_MB="${LOCAL_STACK_MIN_FREE_MB:-2048}"
+LOCAL_STACK_UI_CACHE_MB="${LOCAL_STACK_UI_CACHE_MB:-2048}" # what the production build may keep to build faster
 
 # The UI checkout `next dev` runs in. Next allows one `next dev` per directory
 # (`.next/dev/lock`), so a second stack beside a running one needs a copy:
@@ -99,9 +100,11 @@ LOCAL_STACK_LLM="${LOCAL_STACK_LLM:-fake}"
 # The file service behind the pages. `real`: apps/files, with a Qdrant and a
 # SeaweedFS of its own; it reads a PDF's pages, finds passages, packs folders.
 # `fake`: fake-files.mjs, which keeps and serves files and reads text only.
-# `auto`: the real one once `task local:files` has built it, else the fake
-# one: the first build takes nine minutes on four cores and 6 GB of disk.
+# `auto`: the real one once `task local:files` has built it on this machine,
+# else the fake one: the first build takes seven to nine minutes on four cores.
 LOCAL_STACK_FILES="${LOCAL_STACK_FILES:-auto}"
+# What cargo compiled for it, 2 GB that every checkout of this machine shares.
+LOCAL_STACK_FILES_BUILD="${LOCAL_STACK_FILES_BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/local-stack-files-build}"
 
 # `false`: the backend trusts every caller (REQUIRE_AUTH=false), as most local
 # work wants. `true`: it verifies the session's token against fake-workos.mjs
