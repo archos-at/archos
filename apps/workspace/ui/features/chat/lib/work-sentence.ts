@@ -280,7 +280,7 @@ const FOLDED_KEYS: Record<WorkSentenceKind, string> = {
 }
 
 const foldedObject = (t: Translator, action: StoredAction, count: number): string =>
-  t(`thinking.work.many.${FOLDED_KEYS[sentenceKind(action)]}`, { count })
+  t(`thinking.work.many.${isOpenModelCall(action) ? 'openModelCalls' : FOLDED_KEYS[sentenceKind(action)]}`, { count })
 
 const verbAndObject = (
   t: Translator,

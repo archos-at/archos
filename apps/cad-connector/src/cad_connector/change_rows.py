@@ -12,6 +12,7 @@ from cad_connector.element_drafts import RUNS, TEXT, FieldChange
 from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
 from cad_connector.object_settings import WRITE, ObjectSettings
+from cad_connector.property_catalogue import UNITS
 from cad_connector.shown_fields import ShownFields, kinds_of
 from cad_connector.values_after import Computed, says_the_same
 from cad_connector.wire import CHANGE_ROWS, CallFailed, ChangeRow, ElementRow
@@ -80,8 +81,9 @@ def _tells(row: ChangeRow, computed: Computed) -> bool:
 def _computed_row(plan: Plan, tried: Tried, one: Computed) -> ChangeRow:
     guid, reached = one.read.guid, tried.values.details
     known = plan.elements.get(guid) or (row_of(guid, reached[guid]) if guid in reached else None)
-    before, after = tried.values.reported(one)
-    return element_row(known, guid, "modify", field=one.read.prop.key, before=before, after=after, follows=True)
+    before, after, unit = tried.values.reported(one)
+    field = one.read.prop.key
+    return element_row(known, guid, "modify", field=field, before=before, after=after, unit=unit, follows=True)
 
 
 def part_of(detail: Mapping[str, Any] | None) -> str | None:
@@ -227,6 +229,7 @@ def _property_rows(plan: Plan) -> list[AnnouncedRow]:
                 field=one.prop.key,
                 before=one.before,
                 after=one.after,
+                unit=UNITS.get(one.prop.base_type),
                 **one.statuses,
             ),
             setting=one,

@@ -1,5 +1,6 @@
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { draftLinkPath } from './draft-links'
+import type { FailedSteps } from './failed-steps'
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import { asItTurnedOut } from './open-model-words'
 import type { RetrievalRound } from './retrieval-rounds'
@@ -64,7 +65,7 @@ const cameBackEmpty = (row: WorkRow): boolean =>
   !row.recovered &&
   (row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row))
 
-const plainlyFailed = (row: WorkRow): boolean =>
+export const plainlyFailed = (row: WorkRow): boolean =>
   row.action.status === 'error' && !row.recovered && !outcomeUnclear(row.action)
 
 const sum = (values: Array<number | undefined>): number | undefined =>
@@ -242,6 +243,7 @@ export interface RoundGist {
   calls: number
   misses: number
   failed: number
+  failedBy: FailedSteps
   marks: StoredAction[]
 }
 
@@ -256,6 +258,7 @@ export function roundGist(round: WorkRound): RoundGist {
     calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
     misses: rows.filter((row) => cameBackEmpty(row) && !plainlyFailed(row)).length,
     failed: rows.filter(plainlyFailed).length,
+    failedBy: rows.filter(plainlyFailed).map((row) => row.action),
     marks: [...marks.values()],
   }
 }

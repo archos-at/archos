@@ -109,3 +109,18 @@ describe('a table that streams in', () => {
     expect(columnsOf(container)).toEqual([])
   })
 })
+
+describe('a long word in a narrow column', () => {
+  it('breaks where the language of the answer hyphenates it, in every cell, before any letter may break', () => {
+    const steep = ['| Größe | Wert |', '|---|---|', '| Treppengesamthöhe | 4,20 m |'].join('\n')
+    const { container } = render(
+      <div lang="de">
+        <MarkdownRenderer content={steep} />
+      </div>
+    )
+    const table = container.querySelector('table')!
+    expect(table.className).toContain('hyphens-auto')
+    expect(table.className).toContain('[hyphenate-limit-chars:10_4_4]')
+    expect(table.closest('[lang]')?.getAttribute('lang')).toBe('de')
+  })
+})

@@ -65,7 +65,7 @@ describe('ChatThinking', () => {
           isThinking={false}
         />
       )
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 call failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 law lookup failed')
     })
 
     test('a failed call the turn made good by trying again warns of nothing', () => {
@@ -87,12 +87,12 @@ describe('ChatThinking', () => {
       expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
 
       rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 steps failed: 2 law lookups, 1 work step')
     })
 
     test('a turn whose every call failed shows a warning, never the green tick', () => {
       const { container } = render(<ChatThinking steps={foldScene(nothingWorkedScene())} isThinking={false} />)
-      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 calls failed')
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('2 queries in Archicad failed')
       expect(container.querySelector('.text-success')).toBeNull()
       expect(container.querySelector('.text-warning')).not.toBeNull()
     })

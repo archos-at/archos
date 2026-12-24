@@ -11,6 +11,7 @@ import {
 } from './citations'
 import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
+import { joinedSteps, type FailedSteps } from './failed-steps'
 import { retrievalRounds } from './retrieval-rounds'
 import { OPEN_WORK_STATUS } from './turn-event-keys'
 import {
@@ -430,6 +431,7 @@ export interface DerivationOverview {
   steps: number
   cited: number
   failed: number
+  failedBy: FailedSteps
   open: number
   nothingWorked: boolean
   researched: boolean
@@ -458,6 +460,7 @@ export function derivationOverview(
     steps: drawn.reduce((total, gist) => total + (gist?.calls ?? 1), 0),
     cited,
     failed: drawn.reduce((total, gist) => total + (gist?.failed ?? 0), 0),
+    failedBy: joinedSteps(drawn.map((gist) => gist?.failedBy)),
     open: drawn.reduce((total, gist) => total + (gist?.misses ?? 0), 0),
     nothingWorked:
       cited === 0 && settled.some((row) => row.action.status === 'error') && !settled.some((row) => row.action.status === 'ok'),

@@ -269,8 +269,18 @@ void leavesNoPlaceholderInATextOrPage ()
 
 void saysWhereInThePaletteCopyingIsSwitchedOff ()
 {
-    CHECK (textsIn (Language::German).connectExplanation.find ("hier in der Palette, unter \xE2\x80\x9EWas ins Projekt kommt\xE2\x80\x9C") != std::string::npos);
-    CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette, under \xE2\x80\x9CWhat goes into the project\xE2\x80\x9D") != std::string::npos);
+    const std::string german = textsIn (Language::German).connectExplanation;
+    const std::string english = textsIn (Language::English).connectExplanation;
+    CHECK (german.find ("jederzeit in der Palette von ") != std::string::npos);
+    CHECK (german.find ("), unter \xE2\x80\x9EWas ins Projekt kommt\xE2\x80\x9C. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
+    CHECK (english.find ("at any time in the ") != std::string::npos);
+    CHECK (english.find ("menu), under \xE2\x80\x9CWhat goes into the project\xE2\x80\x9D. If this is not your name, do not connect.") != std::string::npos);
+}
+
+void saysTheDialogIsNotThePalette ()
+{
+    CHECK (textsIn (Language::German).connectExplanation.find ("hier in der Palette") == std::string::npos);
+    CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette") == std::string::npos);
 }
 
 void saysWhenTheModelIsUploaded ()
@@ -306,6 +316,7 @@ int main ()
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();
     saysWhereInThePaletteCopyingIsSwitchedOff ();
+    saysTheDialogIsNotThePalette ();
     saysWhenTheModelIsUploaded ();
     leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();
