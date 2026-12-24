@@ -14,6 +14,9 @@ improvements:
     message comes for it.
 fixes:
   - >
+    A model linked to a new project no longer shows copying as on in the project it left. There it says that no
+    computer sends it any more and offers no switch, and the list of copied models names the project new versions go to.
+  - >
     The page about Archicad and the AI settings now say the same about what the AI providers keep. When it cannot be
     checked that every model runs at a provider that keeps nothing, both say so, and both say how many tasks are
     refused for want of such a provider.

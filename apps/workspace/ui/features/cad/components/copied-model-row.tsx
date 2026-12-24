@@ -10,6 +10,7 @@ import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { useLocale, useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { OfficeModelView } from '@/lib/cad/office-wire'
+import { isSentHere } from '@/lib/cad/states/state-wire'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -48,13 +49,27 @@ export function CopiedModelRow({ model: { name, places }, client, onChanged }: C
         <span className="[overflow-wrap:anywhere]">{name}</span>
         {places.length > 1 && <span className="text-meta text-muted-foreground font-normal">{t('office.copies.inProjects', { count: places.length })}</span>}
       </p>
-      {places.length > 1 && <p className="text-meta text-muted-foreground pl-6 text-pretty">{t('office.copies.whereNew')}</p>}
+      {places.length > 1 && <WhereNewVersionsGo places={places} />}
       <ul className="flex flex-col gap-3 pl-6">
         {places.map((place) => (
           <CopiedModelPlace key={place.id} model={place} client={client} onChanged={onChanged} />
         ))}
       </ul>
     </li>
+  )
+}
+
+function WhereNewVersionsGo({ places }: { places: readonly OfficeModelView[] }): JSX.Element | null {
+  const t = useTranslations(cadCopy)
+  const { locale } = useLocale()
+  if (places.some(({ standing }) => standing.copying.kind === 'office-off')) return null
+  const sentTo = places.filter(({ standing }) => isSentHere(standing.copying)).map(({ project }) => project.name)
+  const projects = new Intl.ListFormat(locale, { type: 'conjunction' }).format(sentTo)
+  const words = sentTo.length === 0 ? t('office.copies.whereNew.none') : t(sentTo.length === 1 ? 'office.copies.whereNew.one' : 'office.copies.whereNew.several', { projects })
+  return (
+    <p className="text-meta text-muted-foreground pl-6 text-pretty" data-testid="office-copied-where-new">
+      {words}
+    </p>
   )
 }
 
@@ -114,7 +129,7 @@ function CopiedModelPlace({ model, client, onChanged }: Changing & { model: Offi
       </div>
       {model.mayDelete && (
         <div className="flex flex-wrap items-center gap-3">
-          {model.standing.copying.kind !== 'office-off' && (
+          {isSentHere(model.standing.copying) && (
             <CopySwitch
               model={model.name}
               project={project.name}

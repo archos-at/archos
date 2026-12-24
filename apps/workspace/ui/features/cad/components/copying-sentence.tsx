@@ -12,11 +12,12 @@ import { PlaceLink } from './place-link'
 export function CopyingSentence({ standing }: { standing: ModelCopyStanding }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
-  const { since } = useCopyStanding()(standing)
+  const { since, stopped } = useCopyStanding()(standing)
   const { newest, copying } = standing
+  const lead = copying.kind === 'not-sent' ? stopped : since
   return (
     <p className="text-meta text-muted-foreground w-full text-pretty" data-testid="cad-copying-sentence" data-copying={copying.kind}>
-      {since && <span className="text-foreground">{since} </span>}
+      {lead && <span className="text-foreground">{lead} </span>}
       {copying.kind === 'on' ? (
         t('sharing.whileOn')
       ) : newest ? (

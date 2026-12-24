@@ -2661,6 +2661,13 @@
       "when": 1797955920000,
       "tag": "0379_open_model_skill_zoom",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797955980000,
+      "tag": "0380_cad_models_sent",
+      "breakpoints": true
     }
   ]
 }

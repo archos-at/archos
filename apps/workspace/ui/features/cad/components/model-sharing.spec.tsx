@@ -176,6 +176,12 @@ describe('a linked model', () => {
     expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Im Projekt ausgeschaltet seit .+, von Bert Zweiter\. Es kommt keine neue Fassung/)
   })
 
+  it('offers no switch where no computer sends the model, and says why nothing new comes', async () => {
+    draw(row, { models: () => Promise.resolve([shared({ standing: { copying: { kind: 'not-sent' } } })]) })
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Kein Rechner schickt die Datei aus Archicad in dieses Projekt\. Es kommt keine neue Fassung/)
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
   it('says that the office sees nothing where no copy was made before it was switched off', async () => {
     draw(row, { models: () => Promise.resolve([shared({ standing: { copying: paused(), newest: null } })]) })
     expect(await screen.findByText(/Das Büro sieht von diesem Modell nichts/)).toBeInTheDocument()

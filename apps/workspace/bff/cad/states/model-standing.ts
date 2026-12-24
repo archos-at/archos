@@ -1,8 +1,9 @@
 import 'server-only'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { filedStates } from '@/lib/bim/filed-state'
 import type { BimModelStatus, BimNewerVersion, FiledState } from '@/lib/bim/types'
 import { getDb } from '@/lib/db'
+import { sqlList } from '@/lib/db/sql-list'
 import { bimModels } from '@/lib/db/schema/bim'
 import type { CadModel, CadState } from '@/lib/db/schema/cad'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -20,12 +21,14 @@ export interface StandingFacts {
   model: Pick<CadModel, 'pausedAt' | 'pausedBy' | 'copyingSince'>
   newest: Pick<CadState, 'createdAt' | 'createdBy'> | null
   officeCopies: boolean
+  sentHere: boolean
   read: ModelRead | null
   filed: Omit<FiledState, 'version'> | null
 }
 
-function copyingOf({ model, officeCopies }: StandingFacts, nameOf: (userId: string | null) => string | null): ModelCopying {
+function copyingOf({ model, officeCopies, sentHere }: StandingFacts, nameOf: (userId: string | null) => string | null): ModelCopying {
   if (!officeCopies) return { kind: 'office-off' }
+  if (!sentHere) return { kind: 'not-sent' }
   if (model.pausedAt) return { kind: 'paused', since: model.pausedAt.toISOString(), by: nameOf(model.pausedBy) }
   return { kind: 'on', since: model.copyingSince.toISOString() }
 }
@@ -54,6 +57,12 @@ async function modelsRead(organizationId: string, documentIds: readonly string[]
   return new Map(rows.map(({ documentId, ...read }) => [documentId, read]))
 }
 
+async function modelsSentTo(models: readonly Pick<CadModel, 'id'>[]): Promise<Set<string>> {
+  const ids = sqlList(models.map(({ id }) => id))
+  const rows = await getDb().execute<{ id: string }>(sql`SELECT id FROM cad_models_sent(array[${ids}]::uuid[]) AS id`)
+  return new Set([...rows].map(({ id }) => id))
+}
+
 export interface CopiedModel {
   model: CadModel
   newest: StandingFacts['newest']
@@ -67,7 +76,11 @@ export async function withStandings<Entry extends CopiedModel>(
 ): Promise<(Entry & { standing: ModelCopyStanding })[]> {
   if (models.length === 0) return []
   const documentIds = models.flatMap(({ documentId }) => documentId ?? [])
-  const [officeCopies, read] = await Promise.all([modelSharingOn(organizationId), withTenant({ organizationId }, () => modelsRead(organizationId, documentIds))])
+  const [officeCopies, read, sent] = await Promise.all([
+    modelSharingOn(organizationId),
+    withTenant({ organizationId }, () => modelsRead(organizationId, documentIds)),
+    withTenant({ organizationId }, () => modelsSentTo(models.map(({ model }) => model))),
+  ])
   const readable = [...read].flatMap(([documentId, { status, extractedAt, newerVersion }]) => (status === 'ready' ? [{ documentId, extractedAt, newerVersion }] : []))
   const [filed, people] = await Promise.all([
     filedStates(organizationId, internalRead('reloaded'), readable),
@@ -81,6 +94,7 @@ export async function withStandings<Entry extends CopiedModel>(
         model: entry.model,
         newest: entry.newest,
         officeCopies,
+        sentHere: sent.has(entry.model.id),
         read: entry.documentId ? (read.get(entry.documentId) ?? null) : null,
         filed: entry.documentId ? (filed.get(entry.documentId) ?? null) : null,
       },

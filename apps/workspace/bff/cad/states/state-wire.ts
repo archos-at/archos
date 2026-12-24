@@ -38,6 +38,9 @@ export type ModelCopying =
   | { kind: 'on'; since: string }
   | { kind: 'paused'; since: string; by: string | null }
   | { kind: 'office-off' }
+  | { kind: 'not-sent' }
+
+export const isSentHere = (copying: ModelCopying): copying is Extract<ModelCopying, { kind: 'on' | 'paused' }> => copying.kind === 'on' || copying.kind === 'paused'
 
 export type ModelAnswers =
   | { kind: 'newest' }
