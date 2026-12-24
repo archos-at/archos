@@ -27,8 +27,11 @@ class TestCatalogSharedAcrossSurfaces:
 
     def test_a_card_that_asks_to_confirm_and_no_tool_files_comes_with_its_shape(self):
         index = render_card_index()
-        assert "title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation]" in index
-        assert '"type": "project_profile_patch"' in index
+        assert (
+            '"project_profile_patch" = { title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation]'
+            in index
+        )
+        assert 'ProjectProfilePatchOperation = { op*: "add" | "replace" | "remove", path*: string' in index
 
     def test_the_withheld_set_is_real(self):
         from agent.cards.models import AnswerCard
