@@ -36,13 +36,21 @@ def run_cli(
 
 
 class RunningConnector:
-    def __init__(self, folder: Path, workspace: FakeWorkspace, program: tuple[str, ...] = PROGRAM) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        workspace: FakeWorkspace,
+        program: tuple[str, ...] = PROGRAM,
+        pipe: int | None = 1,
+        more: dict[str, str] | None = None,
+    ) -> None:
         self.folder = folder
         self.lines: queue.Queue[dict] = queue.Queue()
         self.seen: list[dict] = []
+        piped = ["--pipe", str(pipe)] if pipe is not None else []
         self.process = subprocess.Popen(
-            [*program, "run", "--parent", "addon", "--workspace", workspace.url],
-            env=environment(folder),
+            [*program, "run", "--parent", "addon", "--workspace", workspace.url, *piped],
+            env=environment(folder) | (more or {}),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

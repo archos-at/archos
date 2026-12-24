@@ -14,11 +14,21 @@ SELECTION_GUIDS = 50
 CHANGE_ROWS = 5000
 MESSAGE_CHARACTERS = 2000
 ACCEPTED_INPUT_FIELDS = ("show.bringsIntoView",)
+ACCEPTED_ANSWER_FIELDS = ("update",)
+MOST_OUTCOMES_A_SYNC = 20
+UPDATE_REASON = r"^[a-z][a-z0-9_]{0,39}$"
 
 ErrorCode = Literal[
     "drift", "refused", "invalid", "archicad", "unavailable", "drawing", "timeout", "unlicensed", "internal"
 ]
 Waiting = Literal["question", "drawing"]
+UpdatePart = Literal["connector", "installer"]
+UpdateOutcomeKind = Literal["staged", "started", "installed", "failed", "rolled_back", "withdrawn"]
+MachineUpdates = Literal["automatic", "notify", "off"]
+DownloadReason = Literal["download", "size", "sha256"]
+ConnectorReason = Literal[
+    "key", "signature", "manifest", "no_archive", "not_later", "pipe", DownloadReason, "unpack", "no_status", "exits"
+]
 Changed = Literal["none", "unknown", "all"]
 Kind = Literal[
     "overview",
@@ -102,6 +112,14 @@ class Problem(Wire):
     instance_id: str | None = None
 
 
+class UpdateOutcome(Wire):
+    version: str
+    part: UpdatePart
+    outcome: UpdateOutcomeKind
+    reason: Annotated[str, StringConstraints(pattern=UPDATE_REASON)] | None
+    at: str
+
+
 class SyncRequest(Wire):
     protocol: int = PROTOCOL
     connector_version: str
@@ -110,7 +128,9 @@ class SyncRequest(Wire):
     wait_seconds: int
     instances: list[InstanceReport]
     problems: list[Problem]
-    accepts: list[str] = list(ACCEPTED_INPUT_FIELDS)
+    accepts: list[str] = [*ACCEPTED_INPUT_FIELDS, *ACCEPTED_ANSWER_FIELDS]
+    machine_updates: MachineUpdates | None = None
+    updates: list[UpdateOutcome] = []
 
 
 class Call(Answer):
@@ -128,9 +148,23 @@ class Binding(Answer):
     share: bool = False
 
 
+class ReleaseEnvelope(Answer):
+    key_id: str
+    payload: str
+    signature: str
+
+
+class Update(Answer):
+    release: ReleaseEnvelope | None = None
+    connector: str | None = None
+    installer: str | None = None
+    withdrawn: list[str] = []
+
+
 class SyncResponse(Answer):
     call: Call | None = None
     bindings: list[Binding] = []
+    update: Update | None = None
 
 
 class CallError(Wire):

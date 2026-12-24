@@ -12,6 +12,7 @@ from cad_connector.enrolment import Enrolment
 from cad_connector.leadership import Leadership
 from cad_connector.machine_files import for_workspace, write_whole
 from cad_connector.model_watch import ModelWatch
+from cad_connector.self_update import RestartForNewer, SelfUpdate
 from cad_connector.session import Session, Status
 from cad_connector.workspace import Workspace
 
@@ -23,6 +24,8 @@ FOLLOW_SECONDS = 1.0
 class Connector:
     origin: str
     tell: Callable[[Status], None]
+    pipe: int | None = None
+    newer_staged: bool = False
     workspace: Workspace = field(init=False)
     enrolment: Enrolment = field(init=False)
     session: Session | None = None
@@ -41,6 +44,9 @@ class Connector:
         try:
             await self._follow_until_leader()
             await self._lead()
+        except* RestartForNewer:
+            log.info("A newer connector is staged; this one ends so that it starts.")
+            self.newer_staged = True
         finally:
             self.leadership.give_up()
             await self.workspace.close()
@@ -49,10 +55,14 @@ class Connector:
         bridge = Bridge()
         watch = ModelWatch(bridge)
         self.session = Session(self.workspace, self.enrolment.credentials, watch, self._announce)
+        self.session.self_update = SelfUpdate(
+            self.origin, self.pipe, self.session.calls_running, self.session.quiet, watch.news.set
+        )
         try:
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(watch.run())
                 tasks.create_task(self.session.run())
+                tasks.create_task(self.session.self_update.run())
         finally:
             await bridge.close()
             with contextlib.suppress(PermissionError):

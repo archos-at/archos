@@ -13,6 +13,7 @@ from cad_connector.machine_files import for_workspace, log_to_file, remember_wor
 from cad_connector.official_server_process import ARGUMENT, run_official_server
 from cad_connector.process_guard import end_children_with_this_process
 from cad_connector.product import CONNECTOR_VERSION, PRODUCT_NAME
+from cad_connector.self_update import NEWER_EXIT_CODE
 from cad_connector.session import Status
 from cad_connector.workspace import NotSecure, Workspace, workspace_origin
 
@@ -45,6 +46,7 @@ def _arguments() -> argparse.Namespace:
     connect.set_defaults(action=_connect)
     run = actions.add_parser("run", parents=[shared], help="stay connected until stopped")
     run.add_argument("--parent", choices=["terminal", "addon"], default="terminal")
+    run.add_argument("--pipe", type=int, help="the version of the add-on's pipe, which the add-on names when it starts")
     run.set_defaults(action=_run)
     status = actions.add_parser("status", parents=[shared], help="show the connection")
     status.set_defaults(action=_status)
@@ -78,9 +80,12 @@ def _run(origin: str, given: argparse.Namespace) -> None:
     job = end_children_with_this_process()
     log_to_file()
     log.info("The connector %s starts for %s.", CONNECTOR_VERSION, given.parent)
+    newer = False
     try:
         if given.parent == "addon":
-            asyncio.run(AddonPipe(sys.stdin.buffer.raw, take_over_stdout(), origin).run())
+            pipe = AddonPipe(sys.stdin.buffer.raw, take_over_stdout(), origin, given.pipe)
+            asyncio.run(pipe.run())
+            newer = pipe.connector.newer_staged
         else:
             with contextlib.suppress(KeyboardInterrupt):
                 asyncio.run(_run_in_terminal(origin))
@@ -89,6 +94,8 @@ def _run(origin: str, given: argparse.Namespace) -> None:
         raise
     log.info("The connector stopped.")
     del job
+    if newer:
+        raise SystemExit(NEWER_EXIT_CODE)
 
 
 async def _run_in_terminal(origin: str) -> None:

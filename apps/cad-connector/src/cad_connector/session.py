@@ -11,6 +11,7 @@ from cad_connector.credentials import Credential, CredentialStore, NoCredentialS
 from cad_connector.model_sharing import ModelSharing
 from cad_connector.model_watch import ModelWatch
 from cad_connector.product import CONNECTOR_VERSION
+from cad_connector.self_update import SelfUpdate
 from cad_connector.wire import WAIT_SECONDS, Binding, CallError, CallFailed, Completed, Failed, SyncRequest
 from cad_connector.workspace import Rejected, Synced, Unauthorized, Unreachable, Workspace, backoff_seconds
 
@@ -45,9 +46,11 @@ class Session:
     unanswered: set[str] = field(default_factory=set)
     received: set[str] = field(default_factory=set)
     wake: asyncio.Event = field(default_factory=asyncio.Event)
+    quiet: asyncio.Event = field(default_factory=asyncio.Event)
     failures: int = 0
     refused_token: str | None = None
     token: str | None = None
+    self_update: SelfUpdate | None = None
     sharing: ModelSharing = field(init=False)
 
     def __post_init__(self) -> None:
@@ -57,7 +60,17 @@ class Session:
     def busy(self) -> bool:
         return self.open_calls > 0
 
+    def calls_running(self) -> bool:
+        return self.busy or bool(self.unanswered)
+
+    def _settle_quiet(self) -> None:
+        if self.calls_running():
+            self.quiet.clear()
+        else:
+            self.quiet.set()
+
     async def run(self) -> None:
+        self._settle_quiet()
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(self._work())
             tasks.create_task(self._stay_connected())
@@ -104,7 +117,7 @@ class Session:
         self.wake.clear()
         waits = 0 if self.busy or self.status.state != "connected" else WAIT_SECONDS
         request = self._report(busy=self.busy, wait_seconds=waits)
-        asking = asyncio.create_task(self.workspace.sync(credential.token, request))
+        asking = asyncio.create_task(self._send(credential.token, request))
         woken = asyncio.create_task(self.wake.wait())
         telling = asyncio.create_task(self._tell_news(credential))
         try:
@@ -122,12 +135,13 @@ class Session:
     async def _tell_news(self, credential: Credential) -> None:
         while True:
             await self.watch.news.wait()
-            told = await self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+            told = await self._send(credential.token, self._report(busy=True, wait_seconds=0))
             self._connected(told, credential)
 
     def _report(self, *, busy: bool, wait_seconds: int) -> SyncRequest:
         self.watch.news.clear()
         reported = self.watch.standing()
+        updating = self.self_update
         request = SyncRequest(
             connector_version=CONNECTOR_VERSION,
             busy=busy,
@@ -135,9 +149,18 @@ class Session:
             wait_seconds=wait_seconds,
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
+            machine_updates=updating.machine_updates() if updating else None,
+            updates=updating.outbox.pending() if updating else [],
         )
         self.watch.reported = reported
         return request
+
+    async def _send(self, token: str, request: SyncRequest) -> Synced:
+        synced = await self.workspace.sync(token, request)
+        if self.self_update is not None:
+            self.self_update.outbox.told(request.updates)
+            self.self_update.offered(synced.response.update)
+        return synced
 
     async def say_goodbye(self) -> None:
         """The workspace hears at once that the model closed, unless another Archicad here takes over."""
@@ -149,7 +172,7 @@ class Session:
         self.watch.open_instances.by_port = {}
         with contextlib.suppress(Unauthorized, Unreachable, Rejected, ValueError, TimeoutError):
             async with asyncio.timeout(GOODBYE_SECONDS):
-                goodbye = self.workspace.sync(credential.token, self._report(busy=True, wait_seconds=0))
+                goodbye = self._send(credential.token, self._report(busy=True, wait_seconds=0))
                 await asyncio.gather(self.sharing.say_goodbye(), goodbye)
 
     def _connected(self, synced: Synced, credential: Credential) -> None:
@@ -165,6 +188,7 @@ class Session:
             self.received.add(call.id)
             self.unanswered.add(call.id)
             self.open_calls += 1
+            self._settle_quiet()
             self.watch.nobody_asks.clear()
             self.calls.put_nowait((synced, credential))
         if self.busy:
@@ -178,6 +202,7 @@ class Session:
                 tasks.create_task(self._work_on(synced, credential.token, archicad_is_free))
                 await archicad_is_free.wait()
                 self.open_calls -= 1
+                self._settle_quiet()
                 if not self.busy:
                     self.watch.nobody_asks.set()
                 self.wake.set()
@@ -197,12 +222,13 @@ class Session:
             await self._answer(token, call.id, outcome)
         finally:
             self.unanswered.discard(call.id)
+            self._settle_quiet()
             archicad_is_free.set()
 
     async def _ask_whether_connected(self, token: str) -> None:
         """Asked right before a change is written: the connection may have been ended since the change was taken."""
         try:
-            await self.workspace.sync(token, self._report(busy=True, wait_seconds=0))
+            await self._send(token, self._report(busy=True, wait_seconds=0))
         except Unauthorized as error:
             raise CallFailed(
                 "unavailable", "The connection of this computer was ended. Nothing was written."

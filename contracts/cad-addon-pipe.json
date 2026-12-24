@@ -1,5 +1,23 @@
 {
   "about": "JSON lines between the Archicad add-on (apps/archicad-addon, the parent) and the connector it starts (apps/cad-connector, `--parent addon`): one object per line, UTF-8, no byte order mark. stdin carries `toConnector`, stdout carries `toAddon`; the connector logs to a file and never to stdout. End of stdin means Archicad closed: the connector stops.",
+  "version": 1,
+  "start": {
+    "about": "How the add-on starts a connector: `{workspace}` is the installation's workspace origin and `{pipe}` this contract's version, which the add-on speaks. A connector stages only a version that speaks the same pipe, and only when it was given one. It exits with `newerExitCode` when it staged a newer version and no call runs: the add-on then starts the newest healthy one at once.",
+    "arguments": ["run", "--parent", "addon", "--workspace", "{workspace}", "--pipe", "{pipe}"],
+    "newerExitCode": 75,
+    "firstStatusSeconds": 30,
+    "shortRunSeconds": 60,
+    "shortRunsUntilBad": 2
+  },
+  "versions": {
+    "about": "Connectors the connector staged for itself under its data folder (`CAD_CONNECTOR_HOME` when set, else the system's place below), each in `versions/<version>` holding the frozen connector folder. The add-on starts the newest one that has `verified.json`, no `bad` mark, a version later than the installed connector's and the add-on's own pipe; otherwise the installed connector beside it. A staged version that says no first status within `firstStatusSeconds`, or exits `shortRunsUntilBad` times each within `shortRunSeconds`, the add-on marks `bad` and starts the installed connector at once.",
+    "dataFolder": { "windows": "%LOCALAPPDATA%\\{productName}\\Connector", "macos": "~/Library/Application Support/{productName}/Connector", "other": "$XDG_STATE_HOME/cad-connector, else ~/.local/state/cad-connector" },
+    "folder": "versions",
+    "program": ["cad-connector", "{program}"],
+    "installedBuildNumber": ["_internal", "cad_connector", "build_number"],
+    "verified": { "name": "verified.json", "example": { "version": "0.1.0.148", "sha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "addonPipe": 1 } },
+    "bad": { "name": "bad", "example": { "reason": "no_status", "markedAt": "2026-12-24T22:00:00Z" }, "reasons": ["no_status", "exits", "withdrawn"] }
+  },
   "toConnector": {
     "enroll": { "type": "enroll", "code": "the one-time code, opaque", "note": "The connector redeems the code, then asks with `confirm`; nothing is stored and no model data leaves before `confirmed`." },
     "confirmed": { "type": "confirmed", "yes": true },
