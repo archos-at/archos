@@ -88,6 +88,7 @@ export const nav: typeof en.nav = {
     organization: 'der Organisation',
     platform: 'der Plattform',
     profile: 'Ihrem Profil',
+    connectors: 'Ihren Konnektoren',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',

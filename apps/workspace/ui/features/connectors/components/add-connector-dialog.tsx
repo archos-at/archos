@@ -7,7 +7,7 @@ import type { ConnectorView, DirectoryEntry } from '@/lib/connectors/wire'
 import type { AddConnectorStart, Adding } from '../hooks/use-adding'
 import { useStoreSearch } from '../hooks/use-store-search'
 import { typedAddress } from '../lib/full-address'
-import { AddConnectorForm } from './add-connector-form'
+import { AddConnectorForm, type AddingStage } from './add-connector-form'
 import { ADDRESS_CARD, cardOf, ConnectorStore, OWN_BUTTON } from './connector-store'
 
 interface Chosen {
@@ -36,7 +36,7 @@ export function AddConnectorDialog({
   onOpenConnector,
   onCloseAutoFocus,
 }: AddConnectorDialogProps): JSX.Element {
-  const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<AddingStage>('filling')
   const search = useStoreSearch(isOpen && start === 'store')
   const [step, setStep] = useState<AddConnectorStart>(start)
   const [chosen, setChosen] = useState<Chosen | null>(start === 'store' ? null : { entry: null, address: '' })
@@ -62,10 +62,10 @@ export function AddConnectorDialog({
   const inStore = step === 'store'
   const searchedAddress = search.address ?? typedAddress(`${search.text.trim()}/`) ?? ''
   return (
-    <Dialog open={isOpen} onOpenChange={(next) => !busy && !next && close()}>
+    <Dialog open={isOpen} onOpenChange={(next) => stage !== 'leaving' && !next && close()}>
       <DialogContent
         ref={panel}
-        aria-busy={busy || undefined}
+        aria-busy={stage !== 'filling' || undefined}
         className={inStore ? 'flex h-[min(85dvh,46rem)] flex-col sm:max-w-4xl' : undefined}
         fullScreenOnMobile={start === 'store'}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -94,8 +94,8 @@ export function AddConnectorDialog({
               entry={chosen.entry}
               address={chosen.address}
               onBack={start === 'store' ? () => setStep('store') : null}
-              busy={busy}
-              onBusy={setBusy}
+              stage={stage}
+              onStage={setStage}
             />
           </Activity>
         )}

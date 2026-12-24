@@ -159,6 +159,9 @@ function Everything() {
           <Panel title="Löscht oder überschreibt" note="Dieselbe Karte mit der stärkeren Zeile.">
             <Receipt call={CALLS.overwrites} />
           </Panel>
+          <Panel title="Immer erlaubt, fragt trotzdem" note="Der Chat hat vertrauliche Unterlagen gelesen: die Karte sagt, warum sie fragt.">
+            <Receipt call={CALLS.allowed} />
+          </Panel>
           <Panel title="Langer Text, immer fragen" note="Der lange Wert ist sichtbar gekürzt; erlaubt wird erst, wenn er ganz da stand. „Immer erlauben“ fehlt, weil das Werkzeug auf „Immer fragen“ steht.">
             <Receipt call={CALLS.long} />
           </Panel>
@@ -171,7 +174,7 @@ function Everything() {
           <Panel title="Erledigt" note="Die Antwort des Dienstes, aufklappbar, als reiner Text.">
             <Receipt call={CALLS.done} />
           </Panel>
-          <Panel title="Nicht geklappt" note="Mit dem Grund.">
+          <Panel title="Nicht geklappt" note="Mit den eigenen Worten des Dienstes, drei Zeilen und der Rest auf Wunsch.">
             <Receipt call={CALLS.failed} />
           </Panel>
           <Panel title="Nicht geklappt, nicht mehr angemeldet" note="Der Grund liegt bei uns: er steht in der Sprache der Person da.">

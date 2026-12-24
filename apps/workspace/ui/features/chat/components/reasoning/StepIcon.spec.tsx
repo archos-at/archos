@@ -75,6 +75,15 @@ describe('where a step stands', () => {
     expect(tile(container.querySelector('[data-derivation-label]')!)).toBeNull()
   })
 
+  test('a call that waits for a yes is told once, by the line that asks for it', () => {
+    const asked = [step('a', used(DRIVE, 'Google Drive', { proposed: true }))]
+    const { rerender } = render(<ChatThinking steps={asked} isThinking={false} />)
+    expect(screen.getByTestId('derivation-single')).toBeInTheDocument()
+
+    rerender(<ChatThinking steps={asked} isThinking={false} besidePrompt />)
+    expect(screen.queryByTestId('derivation-single')).not.toBeInTheDocument()
+  })
+
   test('a turn of one call ends on its connector', () => {
     render(<ChatThinking steps={[step('a', used(DRIVE, 'Google Drive'))]} isThinking={false} />)
     const single = screen.getByTestId('derivation-single')

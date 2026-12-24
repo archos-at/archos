@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 
 const api = vi.hoisted(() => ({ addConnector: vi.fn(), removeConnector: vi.fn(), signInToConnector: vi.fn(), searchDirectory: vi.fn() }))
 const leaveForSignIn = vi.hoisted(() => vi.fn())
@@ -110,6 +111,7 @@ describe('adding a connector', () => {
     expect(api.removeConnector).toHaveBeenCalledWith(added.id)
     expect(screen.getByLabelText('Name')).toHaveValue('Notes')
     await waitFor(() => expect(submit()).toBeDisabled())
+    expect(screen.getByLabelText('Client ID')).toHaveFocus()
 
     api.signInToConnector.mockResolvedValue({ connector: added, needs: 'browser', signInUrl: 'https://notizen.example/authorize' })
     await userEvent.type(screen.getByLabelText('Client ID'), 'app-1')
@@ -128,6 +130,7 @@ describe('adding a connector', () => {
     expect(await screen.findByTestId('connector-form-note')).toHaveTextContent('This service has no sign-in page and takes an API key.')
     expect(api.removeConnector).toHaveBeenCalledWith(added.id)
     expect(screen.getByLabelText('With an API key')).toBeChecked()
+    await waitFor(() => expect(screen.getByLabelText('Your API key')).toHaveFocus())
 
     const ready = { ...added, status: 'signed_in' as const }
     api.signInToConnector.mockResolvedValue({ connector: ready, needs: 'none', signInUrl: null })
@@ -161,7 +164,7 @@ describe('adding a connector', () => {
     await userEvent.click(submit())
 
     expect(await screen.findByText('The service does not accept this key.')).toBeInTheDocument()
-    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'wrong')
+    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'wrong', expect.any(AbortSignal))
     expect(api.removeConnector).toHaveBeenCalledWith(added.id)
     expect(onAdded).not.toHaveBeenCalled()
   })
@@ -213,6 +216,78 @@ describe('adding a connector', () => {
     await userEvent.click(submit())
 
     await waitFor(() => expect(onListChanged).toHaveBeenCalled())
+  })
+})
+
+describe('giving up while the service has not answered', () => {
+  function Closing({ connectors = [] }: Partial<AddConnectorDialogProps>) {
+    const [isOpen, setOpen] = useState(true)
+    return (
+      <AddConnectorDialog
+        adding={{ isOpen, start: 'form', again: null, attempt: 1, open: vi.fn(), close: () => setOpen(false) }}
+        forOffice={false}
+        connectors={connectors}
+        onAdded={onAdded}
+        onListChanged={onListChanged}
+        onOpenConnector={vi.fn()}
+        onCloseAutoFocus={vi.fn()}
+      />
+    )
+  }
+  const submitAndGiveUp = async (): Promise<void> => {
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+    await userEvent.click(screen.getByTestId('connector-form-cancel'))
+    expect(screen.queryByTestId('add-connector')).not.toBeInTheDocument()
+  }
+  const wantsBrowser = { connector: added, needs: 'browser', signInUrl: 'https://notizen.example/authorize' }
+
+  const untilGivenUp = (_id: string, _key: string | undefined, signal: AbortSignal): Promise<never> =>
+    new Promise((_, refuse) => signal.addEventListener('abort', () => refuse(signal.reason)))
+
+  test('closes at once and leaves nothing behind', async () => {
+    api.signInToConnector.mockImplementation(untilGivenUp)
+    render(<Closing />)
+    await submitAndGiveUp()
+
+    await waitFor(() => expect(api.removeConnector).toHaveBeenCalledWith(added.id))
+    expect(leaveForSignIn).not.toHaveBeenCalled()
+    expect(onAdded).not.toHaveBeenCalled()
+  })
+
+  test('starts no sign-in at a connector that was still being stored', async () => {
+    let stored!: (connector: typeof added) => void
+    api.addConnector.mockReturnValue(new Promise((resolve) => (stored = resolve)))
+    render(<Closing />)
+    await submitAndGiveUp()
+    await act(async () => stored(added))
+
+    await waitFor(() => expect(api.removeConnector).toHaveBeenCalledWith(added.id))
+    expect(api.signInToConnector).not.toHaveBeenCalled()
+  })
+
+  test('leaves a connector that was there before', async () => {
+    api.signInToConnector.mockImplementation(untilGivenUp)
+    render(<Closing connectors={[added]} />)
+    await submitAndGiveUp()
+
+    await waitFor(() => expect(onListChanged).toHaveBeenCalled())
+    expect(api.removeConnector).not.toHaveBeenCalled()
+  })
+
+  test('is too late once the page of the service is on its way', async () => {
+    leaveForSignIn.mockReturnValue(new Promise(() => {}))
+    api.signInToConnector.mockResolvedValue(wantsBrowser)
+    render(<Closing />)
+    await fill()
+    await accept()
+    await userEvent.click(submit())
+    await waitFor(() => expect(leaveForSignIn).toHaveBeenCalled())
+
+    expect(screen.getByTestId('connector-form-cancel')).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByTestId('add-connector')).toBeInTheDocument()
   })
 })
 

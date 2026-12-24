@@ -14,3 +14,13 @@ fixes:
   - >
     On a phone, "All connectors" now always leads to the list, and a tool setting or a switch in a chat no longer jumps
     back to what it was before.
+  - >
+    The first message of a new chat no longer gets lost when you switched a connector on or off before sending it.
+  - >
+    After signing in to a connected program, "Back to your profile" leads to your profile again and not to the
+    program's sign-in page.
+  - >
+    You can cancel adding a connector while its address does not answer. Nothing stays behind, and you no longer wait
+    half a minute.
+  - >
+    After you allow or decline a call, you can go on typing right away.

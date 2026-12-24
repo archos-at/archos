@@ -402,7 +402,7 @@ describe('adding one from the store', () => {
 
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added))
     expect(api.addConnector).toHaveBeenCalledWith(expect.objectContaining({ url: costs.url, signIn: 'key' }))
-    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'k-1')
+    expect(api.signInToConnector).toHaveBeenCalledWith(added.id, 'k-1', expect.any(AbortSignal))
   })
 
   test('the way back leads to the same search', async () => {

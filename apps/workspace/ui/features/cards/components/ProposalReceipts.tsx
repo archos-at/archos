@@ -32,8 +32,8 @@ export function FailureReasons({ results }: { results: readonly ProposedChangeRe
   return (
     <ul className="flex flex-col gap-1" data-testid="proposal-failures">
       {reasons.map(({ label, reason }, index) => (
-        <li key={`${label}-${index}`} className="card-caption text-muted-foreground">
-          <ClampedText lines={3} as="span" className="whitespace-pre-wrap">
+        <li key={`${label}-${index}`} className="card-caption text-muted-foreground flex flex-col">
+          <ClampedText lines={3} className="whitespace-pre-wrap">
             {reason}
           </ClampedText>
         </li>
