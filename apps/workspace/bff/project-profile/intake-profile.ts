@@ -1,6 +1,6 @@
 import { applyProjectProfilePatch, emptyProjectProfile } from './patch-engine'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
-import { BUILDING_ID_IN_KEY, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
+import { BUILDING_ID_IN_KEY, BUILDING_NAME_FACT, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
 import { FEDERAL_STATE_TOKENS, type WriteTarget, buildingsFromAnswers, evaluateIntakeCondition, flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
 import { applyLegacyAnswerBridges } from './intake-legacy-answers'
 import type { IntakeAnswerMode, ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from './intake-types'
@@ -135,7 +135,7 @@ export function buildIntakeProfile(
     for (const building of buildings) {
       ctx.patch.push({
         op: 'add',
-        path: `/facts/${encodeKey(`building_name@${building.id}`)}`,
+        path: `/facts/${encodeKey(`${BUILDING_NAME_FACT}@${building.id}`)}`,
         value: { value: building.name, confidence: 'confirmed', source: NOW_SOURCE, updatedAt: ctx.now },
       })
     }
@@ -298,7 +298,7 @@ export function mergeIntakeProfile(
   if (!stored) return built
   const previous = options?.buildings ? withoutRemovedBuildings(stored, options.buildings) : stored
 
-  const intakeFactBaseKeys = new Set<string>(['project_name', 'building_name'])
+  const intakeFactBaseKeys = new Set<string>(['project_name', BUILDING_NAME_FACT])
   const intakeGoalBaseKeys = new Set<string>()
   for (const question of flattenIntakeQuestions(definition)) {
     const target = resolveWriteTarget(question.writesTo)
@@ -364,7 +364,7 @@ export function answersFromProfile(
       : [...foundIds]
           .sort((a, b) => buildingNumber(a) - buildingNumber(b))
           .map((id, i) => {
-            const stored = profile.facts[`building_name@${id}`]?.value
+            const stored = profile.facts[`${BUILDING_NAME_FACT}@${id}`]?.value
             return { id, name: typeof stored === 'string' && stored ? stored : `Bauwerk ${i + 1}` }
           })
 

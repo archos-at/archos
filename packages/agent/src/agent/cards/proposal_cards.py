@@ -4,22 +4,11 @@ from typing import Literal
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import field_validator
+from pydantic import model_validator
 
 from agent.cards.card_model import CardModel
-
-PROFILE_FACT_VOCABULARY = (
-    "main_use: residential|office|lodging|assembly|healthcare|agriculture|manufacturing|storage|other; "
-    "building_class: GK1|GK2|GK3|GK4|GK5; "
-    "existing_or_new: existing|new_build|extension_and_conversion; "
-    "land_designation: building_land|traffic_area|open_land|core|mixed; "
-    "development_pattern: open|semi_detached|closed; "
-    "safety_category: low|medium|high; "
-    "existing_age: <10|10-30|30-50|>50; "
-    "escape_level_m / storeys_above_ground / storeys_below_ground / bed_count / unit_count: number; "
-    "plot_boundary / building_line / protection_zone / deviating_development_plan: boolean; "
-    "high_rise_details: free text"
-)
-
+from agent.profile_fact_names import fact_key_refusal
+from agent.profile_fact_names import render_profile_fact_names
 
 PROPOSAL_ID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
@@ -42,8 +31,8 @@ class ProjectProfilePatchOperation(CardModel):
     path: str = Field(
         description=(
             'For a confirmed hard fact use "/facts/<key>" with op "add" (works for both new and changed '
-            'values). For an uncertain inference use "/assumptions/<key>". Known fact keys and values: '
-            + PROFILE_FACT_VOCABULARY
+            'values). For an uncertain inference use "/assumptions/<key>". The key is a fact the workspace '
+            "reads, written as it reads it; any other key is refused. " + render_profile_fact_names()
         )
     )
     value: ProfileValue = Field(
@@ -69,6 +58,17 @@ class ProjectProfilePatchOperation(CardModel):
         if ".." in segments:
             raise ValueError("Patch path must not contain '..' segments")
         return v
+
+    @model_validator(mode="after")
+    def _a_fact_the_workspace_reads(self) -> ProjectProfilePatchOperation:
+        section, _, rest = self.path.removeprefix("/").partition("/")
+        key = rest.split("/")[0].replace("~1", "/").replace("~0", "~")
+        if self.op == "remove" or section not in ("facts", "assumptions") or key in ("", "-"):
+            return self
+        refusal = fact_key_refusal(key)
+        if refusal:
+            raise ValueError(refusal)
+        return self
 
 
 class ProjectProfilePatchPreviewItem(CardModel):
