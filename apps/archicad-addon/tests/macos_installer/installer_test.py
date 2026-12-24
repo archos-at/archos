@@ -109,10 +109,6 @@ class Scenario:
         self.machine.stop()
         self.machine.write(self.address, "https://Office.example.com/\n")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
-        asked = (self.machine.tools / "sudo.log").read_text()
-        ending = f"{self.support}/cad-connector/cad-connector disconnect --workspace https://office.example.com"
-        self.check(ending in asked, "the connector first signs out the person at the screen, with the office's address")
-        self.check("could not be ended here" in self.machine.log, "and the removal goes on where it cannot")
         self.check([one.name for one in self.first.iterdir()] == ["Files"], "nothing of the installation remains in 27")
         self.check(self.tapir(self.second, 29).exists(), "a Tapir changed since then stays")
         self.check(not (self.second / "WorkspacePanel").exists(), "and the add-on beside it is gone")
@@ -163,6 +159,13 @@ class ScriptedScenario(Scenario):
         self.foreign_tapir()
         self.waiting()
         self.tapir_of_a_person()
+
+    def removal(self) -> None:
+        super().removal()
+        asked = (self.machine.tools / "sudo.log").read_text()
+        ending = f"{self.support}/cad-connector/cad-connector disconnect --workspace https://office.example.com"
+        self.check(ending in asked, "the connector first signs out the person at the screen, with the office's address")
+        self.check("could not be ended here" in self.machine.log, "and the removal goes on where it cannot")
 
     def waiting(self) -> None:
         asked = self.machine.tools / "osascript.log"
