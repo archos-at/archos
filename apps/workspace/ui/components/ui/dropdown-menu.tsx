@@ -8,11 +8,54 @@ import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+const ToggleMenu = React.createContext<() => void>(() => {})
+
+function DropdownMenu({
+  open,
+  defaultOpen = false,
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen)
+  const isOpen = open ?? ownOpen
+  const change = (next: boolean): void => {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
+  return (
+    <ToggleMenu value={() => change(!isOpen)}>
+      <DropdownMenuPrimitive.Root {...props} open={isOpen} onOpenChange={change} />
+    </ToggleMenu>
+  )
+}
 
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+/** A mouse opens it on the press. A finger opens it on the tap, or the same tap would pick what appears under it. */
+const DropdownMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
+>(({ onPointerDown, onClick, ...props }, ref) => {
+  const toggleMenu = React.useContext(ToggleMenu)
+  const waitsForTap = React.useRef(false)
+  return (
+    <DropdownMenuPrimitive.Trigger
+      ref={ref}
+      {...props}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        waitsForTap.current = !event.defaultPrevented && ['touch', 'pen'].includes(event.pointerType)
+        if (waitsForTap.current) event.preventDefault()
+      }}
+      onClick={(event) => {
+        onClick?.(event)
+        if (waitsForTap.current && !event.defaultPrevented) toggleMenu()
+        waitsForTap.current = false
+      }}
+    />
+  )
+})
+DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group
 

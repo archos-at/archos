@@ -24,3 +24,9 @@ fixes:
     half a minute.
   - >
     After you allow or decline a call, you can go on typing right away.
+  - >
+    On a phone, one tap on "+" in the message field opens its menu and no longer picks the entry under your finger. The
+    same goes for every other menu.
+  - >
+    In your profile, "Open automatically" under "Places in the viewer" no longer reads as off after loading the page
+    while it is on.
