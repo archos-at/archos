@@ -254,6 +254,13 @@ describe('where the person stands', () => {
       const about = { ...blocked, problems: [{ ...blocked.problems[0], instanceId: 'x' }] }
       expect(notice({ models: [two[0]], devices: [about] }, { status: host('connected') })).toBeNull()
     })
+    it('asks to sign in again inside the program, where a chat would otherwise wait in silence, and leaves a browser to its own sign-in', () => {
+      const place = { projectId: 'p', wasOpen: true, toldOfCopying: new Set<string>() }
+      const now = connection({ models: [two[0]] })
+      const signedOut = stationOf(now, around({ host: host('connected'), signedOut: true }))
+      expect(noticeOf(signedOut, now, { ...place, inside: true })).toMatchObject({ kind: 'signed-out' })
+      expect(noticeOf(stationOf(now, around({ signedOut: true })), now, { ...place, inside: false })).toBeNull()
+    })
     it('says that the program waits for an answer, beside any chat', () => {
       expect(notice({ models: [two[0]] }, { status: host('asking') })).toMatchObject({ kind: 'asking' })
     })

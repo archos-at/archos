@@ -20,6 +20,10 @@ fixes:
   - >
     When your office ended the connection of a computer, the Archicad palette
     on it no longer says that Archicad is not connected yet.
+  - >
+    When your sign-in runs out while you chat in the Archicad palette, the
+    palette now says so above the message field, with a button to sign in
+    again, instead of waiting until you send something.
 improvements:
   - >
     When ARCHOS recalls an earlier model change, it now says how many elements
