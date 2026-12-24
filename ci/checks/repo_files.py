@@ -42,3 +42,17 @@ def named_files(root: Path, named: Sequence[str], shared: Iterable[str], *patter
             if (root / path).is_file() and (not patterns or any(_under(path, pattern) for pattern in patterns))
         }
     )
+
+
+def removed_lines(root: Path, *patterns: str) -> str | None:
+    patch = subprocess.run(
+        ["git", "diff-index", "-p", "-U0", "--no-renames", "HEAD", "--", *patterns],
+        cwd=root,
+        capture_output=True,
+        encoding="utf-8",
+        errors="ignore",
+        check=False,
+    )
+    if patch.returncode != 0:
+        return None
+    return "\n".join(line for line in patch.stdout.split("\n") if line.startswith("-"))

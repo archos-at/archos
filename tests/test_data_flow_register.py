@@ -10,18 +10,17 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load(name: str, directory: str):
-    path = REPO_ROOT / directory / f"{name}.py"
+def _load(path: Path):
     sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
+    sys.modules[path.stem] = module
     spec.loader.exec_module(module)
     return module
 
 
-check = _load("check_data_flow_register", "ci/checks")
-generate = _load("subprocessor_pages", "scripts/generate")
+check = _load(REPO_ROOT / "ci" / "checks" / "check_data_flow_register.py")
+generate = _load(REPO_ROOT / "scripts" / "generate" / "subprocessor_pages.py")
 
 
 @pytest.fixture(scope="module")
@@ -247,18 +246,76 @@ def test_a_named_file_is_judged_alone(tmp_path: Path) -> None:
     assert not any("api.old-vendor.io" in error for error in errors)
 
 
-def test_judging_one_file_still_finds_every_exemption_that_occurs_nowhere(tmp_path: Path) -> None:
-    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True)
+
+
+@pytest.fixture
+def committed(tmp_path: Path) -> Path:
     code = tmp_path / "apps" / "agent-host" / "src"
     code.mkdir(parents=True)
     legacy = f"{check._entrypoint().LEGACY_PREFIXES[0]}OLD_TOKEN"
-    (code / "kept.py").write_text(f'URL = "https://Docs.Kept.io/x"\nKEY = os.getenv("{legacy}")\n')
-    (code / "named.py").write_text("x = 1\n")
+    (code / "docs.py").write_text('URL = "https://Docs.Vendor.io/x"\n')
+    (code / "token.py").write_text(f'KEY = os.getenv("{legacy}")\n')
+    (code / "other.py").write_text("x = 1\n")
     (tmp_path / "apps" / "agent-host" / "tests").mkdir()
-    (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://gone.io"\n')
-    exempt = {"hosts": {"docs.kept.io": "a link", "gone.io": "was a link"}, "env": {"OLD_TOKEN": "read once"}}
+    (tmp_path / "apps" / "agent-host" / "tests" / "mentions.py").write_text('URL = "https://docs.vendor.io"\n')
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "x")
+    return tmp_path
 
-    errors = check.flow_errors(check.Register(not_flows=exempt), tmp_path, named=["apps/agent-host/src/named.py"])
 
-    assert errors == check.flow_errors(check.Register(not_flows=exempt), tmp_path)
-    assert errors == ["not-flows.yaml: gone.io no longer occurs; remove it"]
+EXEMPT = check.Register(
+    not_flows={"hosts": {"docs.vendor.io": "a link", "never.io": "a link"}, "env": {"OLD_TOKEN": "read once"}}
+)
+
+
+def _stale(repo: Path, *named: str) -> list[str]:
+    errors = check.flow_errors(EXEMPT, repo, named=[f"apps/agent-host/src/{name}" for name in named])
+    return [error.removeprefix("not-flows.yaml: ").split()[0] for error in errors]
+
+
+def test_a_change_that_drops_no_mention_looks_for_no_stale_exemption(committed: Path, monkeypatch) -> None:
+    (committed / "apps/agent-host/src/other.py").write_text("x = 2\n")
+    monkeypatch.setattr(check, "_containing", lambda *_: pytest.fail("the tree was searched"))
+
+    assert check.flow_errors(check.Register(), committed, named=["apps/agent-host/src/other.py"]) == []
+    assert _stale(committed, "other.py") == []
+
+
+def test_a_change_that_drops_the_last_mention_finds_the_stale_exemption(committed: Path) -> None:
+    code = committed / "apps/agent-host/src"
+    (code / "docs.py").write_text("x = 1\n")
+    (code / "token.py").unlink()
+
+    assert _stale(committed, "docs.py") == ["OLD_TOKEN", "docs.vendor.io"]
+
+
+def test_a_mention_moved_to_another_file_keeps_its_exemption(committed: Path) -> None:
+    code = committed / "apps/agent-host/src"
+    (code / "other.py").write_text((code / "docs.py").read_text() + (code / "token.py").read_text())
+    (code / "docs.py").write_text("x = 1\n")
+    (code / "token.py").unlink()
+
+    assert _stale(committed, "docs.py", "other.py") == []
+
+
+def test_the_whole_tree_finds_every_stale_exemption_whatever_the_change_dropped(committed: Path) -> None:
+    assert check.flow_errors(EXEMPT, committed) == ["not-flows.yaml: never.io no longer occurs; remove it"]
+
+
+@pytest.mark.parametrize(
+    ("path", "whole"),
+    [
+        ("apps/agent-host/src/agent_host/plugin.py", False),
+        ("configs/subprocessors/not-flows.yaml", True),
+        *((path, True) for path in check.SHARED),
+    ],
+)
+def test_a_register_or_shared_input_takes_every_verdict_again(monkeypatch, path: str, whole: bool) -> None:
+    judged = []
+    monkeypatch.setattr(check, "flow_errors", lambda _register, named: judged.append(named) or [])
+
+    assert check.main([path]) == 0
+    assert judged == [None if whole else [path]]
