@@ -181,6 +181,7 @@ JUDGES_NAMED_FILES = {
     "package-surfaces": "check_package_surfaces",
     "legacy-expiry": "check_legacy_expiry",
     "data-flow-register": "check_data_flow_register",
+    "english-names": "check_english_names",
 }
 
 

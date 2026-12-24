@@ -146,9 +146,9 @@ repos:
       - id: english-names
         priority: 20
         name: no Python file gains a German identifier
-        entry: bash scripts/checkout.sh run python -m pytest -q -p no:cacheprovider tests/test_english_names.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_english_names.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$|^ci/(german_stems|english_names_baseline_py)\.json$
 
       - id: import-contracts
