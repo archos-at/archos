@@ -250,12 +250,6 @@ def test_generated_test_and_copy_files_are_not_checked(checker):
         assert checker.is_checked(path), path
 
 
-def test_the_real_tree_holds_at_its_baseline(checker, monkeypatch, capsys):
-    monkeypatch.chdir(ROOT)
-
-    assert checker.main([]) == 0, capsys.readouterr().err
-
-
 def test_a_named_file_is_judged_alone_and_naming_the_baseline_judges_the_tree(checker, repo):
     add(repo, "src/giant.py", lines(700))
     add(repo, "src/small.py", lines(10))

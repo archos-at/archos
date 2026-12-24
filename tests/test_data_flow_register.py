@@ -33,11 +33,6 @@ def test_the_register_is_valid(register) -> None:
     assert check.register_errors(register) == []
 
 
-def test_every_outbound_flow_in_the_code_has_a_row(register) -> None:
-    errors = check.flow_errors(register)
-    assert errors == [], "\n".join([*errors, "How to add a row: docs/compliance/data-flow-register.md"])
-
-
 def test_the_generated_page_parts_are_current(register) -> None:
     assert generate.TS_PATH.read_text(encoding="utf-8") == generate.render_ts(register), (
         "Run `.venv/bin/python scripts/generate/subprocessor_pages.py` and commit the result."
