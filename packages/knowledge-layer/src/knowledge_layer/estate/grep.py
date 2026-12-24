@@ -536,6 +536,11 @@ def _next() -> str:
 
 
 def _no_match(query: Query, where: str, searched: int, gaps: Sequence[Gap]) -> str:
+    if searched == 0 and not gaps:
+        return (
+            f'Nothing was searched for "{query.pattern}": {where} holds no file this turn can read. This is NOT a '
+            "no: it says nothing about the wording of documents that are not here."
+        )
     if any(gap.reason != "capped" for gap in gaps):
         return "\n".join(
             [

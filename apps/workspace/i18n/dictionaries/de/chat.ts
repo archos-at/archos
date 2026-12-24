@@ -1877,6 +1877,7 @@ export const chat: typeof en.chat = {
           project: 'Sieht nach, was im Projekt liegt …',
           session: 'Sieht nach, was in diesem Chat liegt …',
           several: 'Sieht nach, welche Unterlagen da sind …',
+          openWork: 'Sieht nach, was im Projekt offen ist und welche Unterlagen da sind …',
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {

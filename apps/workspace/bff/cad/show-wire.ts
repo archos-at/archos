@@ -22,6 +22,9 @@ export const cadShowInputSchema = z.strictObject({
 })
 export type CadShowInput = z.infer<typeof cadShowInputSchema>
 
+/** Ends what an earlier answer painted without moving the person's view: `clear` would take it back to before that answer. */
+export const COLORS_REMOVED_VIEW_KEPT: CadShowInput = { mode: 'highlight', groups: [], zoom: false }
+
 /** What reaches the connector: the person's own press or an agent's `zoom: true` moves their view to the elements; anything else paints where they look. */
 export const cadShowCallSchema = cadShowInputSchema.extend({ bringsIntoView: z.boolean().default(false) })
 export type CadShowCall = z.infer<typeof cadShowCallSchema>

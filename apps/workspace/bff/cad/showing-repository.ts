@@ -38,6 +38,16 @@ export async function replaceShowing(owner: CadOwner, next: NewShowing | null, n
   )
 }
 
+/** Keeps what an answer read for it to show later; whatever the answer already holds, shown or read, stays. */
+export async function keepUnlessHeld(owner: CadOwner, next: NewShowing, now: Date): Promise<void> {
+  await withTenant(owner, () =>
+    getDb()
+      .insert(cadShowings)
+      .values({ ...owner, ...next, shownAt: now })
+      .onConflictDoNothing({ target: [cadShowings.organizationId, cadShowings.userId, cadShowings.answerId] })
+  )
+}
+
 /** True where another answer's highlight stood. */
 export async function endOtherShowing(owner: CadOwner, answerId?: string | null): Promise<boolean> {
   const others = and(showingsOf(owner), eq(cadShowings.showing, true), answerId ? ne(cadShowings.answerId, answerId) : undefined)

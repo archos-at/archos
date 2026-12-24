@@ -278,15 +278,13 @@ export function ChangeDetails({
               />
             )}
             {selection && selection.takenOut > 0 && <TakenOut selection={selection} />}
-            {(computed.length > 0 || Object.keys(identities).length > 0) && (
+            {computed.length > 0 && (
               <div className="flex flex-col gap-2" data-testid="cad-computed-along">
                 <p className="text-name">{t('change.computedHead')}</p>
-                {computed.length > 0 && (
-                  <ChangeGroups projectId={projectId} changeId={`${id}:computed`} groups={computed} status={status} />
-                )}
-                <Identities identities={identities} />
+                <ChangeGroups projectId={projectId} changeId={`${id}:computed`} groups={computed} status={status} />
               </div>
             )}
+            <Identities identities={identities} />
             {[
               { head: t('change.followedHead'), key: 'along', groups: along },
               { head: t('change.alsoChangedHead'), key: 'also', groups: also },
@@ -323,16 +321,19 @@ function Identities({ identities }: { identities: CadIdentities }): JSX.Element 
   const properties = useMemo(() => valuesByProperty(identities), [identities])
   if (properties.length === 0) return null
   return (
-    <ul className="flex flex-col gap-0.5 text-sm" data-testid="cad-identities">
-      {properties.map(({ key, values }) => (
-        <li key={key} className="text-pretty [overflow-wrap:anywhere] tabular-nums">
-          {t('change.identity', {
-            name: words.field(key),
-            values: values.map(({ value, elements }) => t('change.valueCount', { value, shown: formatCount(elements, locale) })).join(', '),
-          })}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2" data-testid="cad-identities-along">
+      <p className="text-name">{t('change.identitiesHead')}</p>
+      <ul className="flex flex-col gap-0.5 text-sm" data-testid="cad-identities">
+        {properties.map(({ key, values }) => (
+          <li key={key} className="text-pretty [overflow-wrap:anywhere] tabular-nums">
+            {t('change.identity', {
+              name: words.field(key),
+              values: values.map(({ value, elements }) => t('change.valueCount', { value, shown: formatCount(elements, locale) })).join(', '),
+            })}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

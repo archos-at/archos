@@ -2,10 +2,14 @@ import 'server-only'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ask, modelOf, personOf } from './ask'
 import { requireCadProject } from './connection-service'
-import { endEarlierHighlight } from './show-service'
+import { endEarlierHighlight, keepElementsRead } from './show-service'
 import type { CadModelRead } from './wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 const READ_MS = 45_000
+
+const guidsOf = (rows: unknown): string[] =>
+  Array.isArray(rows) ? rows.flatMap((row) => (isRecord(row) && typeof row.guid === 'string' ? [row.guid] : [])) : []
 const LOOK = 'The person sees another view now. Look at it with `project_get_current_view_image` before you describe it.'
 
 export async function readModel(
@@ -20,6 +24,7 @@ export async function readModel(
   const owner = personOf(session)
   const model = await modelOf(owner, projectId, projectKey)
   const { screen, ...found } = await ask(owner, model, { kind: view, input: question, timeoutMs: READ_MS }, signal)
+  if (view === 'elements' && !('selected' in asked && asked.selected)) await keepElementsRead(owner, projectId, model, guidsOf(found.rows))
   if (screen !== true) return found
   await endEarlierHighlight(owner, model, signal)
   return { ...found, next: LOOK }

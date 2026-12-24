@@ -118,14 +118,29 @@ export function unlikeOthers(change: ChangeOnCard): string[] {
 const RUNNING_NUMBER = /[\d\s._-]+/g
 const lettersOf = ({ elementId }: CadChangeRow): string => (elementId ?? '').replace(RUNNING_NUMBER, '').toUpperCase()
 
+export interface Which {
+  names: readonly string[]
+  more: number
+  part: string | null
+}
+
 export type UnlikeBy =
-  | { by: 'values'; field: string; values: readonly unknown[]; others: number }
-  | { by: 'field'; field: string; others: number }
-  | { by: 'thickness' }
+  | { by: 'values'; field: string; values: readonly { value: unknown; which: Which }[]; others: number }
+  | { by: 'field'; field: string; others: number; which: Which }
+  | { by: 'thickness'; which: Which }
   | { by: 'name'; example: string }
-  | { by: 'unsaid' }
+  | { by: 'unsaid'; which: Which }
 
 const VALUES_NAMED = 3
+const ELEMENTS_NAMED = 3
+
+function whichOf(own: readonly CadChangeRow[], rest: readonly CadChangeRow[]): Which {
+  const names = [...new Set(own.flatMap(({ elementId }) => (elementId ? [elementId] : [])))]
+  const parts = new Set(own.map(({ part }) => part ?? ''))
+  const [part] = parts
+  const theirs = usual(rest.map((row) => row.part ?? ''))
+  return { names: names.slice(0, ELEMENTS_NAMED), more: Math.max(0, names.length - ELEMENTS_NAMED), part: parts.size === 1 && part && part !== theirs ? part : null }
+}
 
 const usual = (values: readonly string[]): string | null => {
   const counts = new Map<string, number>()
@@ -153,14 +168,15 @@ export function unlikeBy({ changes }: Pick<ChangeOnCard, 'changes'>, unlike: rea
     if (most === null || values.length < own.length / fields.size || values.includes(most)) continue
     const told = [...new Set(of(own).map(({ before }) => before))].filter((before) => before !== '' && before != null)
     const others = new Set(of(rest).map(({ guid }) => guid)).size
+    const withValue = (value: unknown): Which => whichOf(of(own).filter((row) => print(row) === JSON.stringify(value ?? null)), rest)
     return told.length === new Set(values).size && told.length <= VALUES_NAMED
-      ? { by: 'values', field, values: told, others }
-      : { by: 'field', field, others }
+      ? { by: 'values', field, values: told.map((value) => ({ value, which: withValue(value) })), others }
+      : { by: 'field', field, others, which: whichOf(own, rest) }
   }
   if (own.every(({ section }) => section) && differs(({ section }) => String(section?.before?.thickness)))
-    return { by: 'thickness' }
+    return { by: 'thickness', which: whichOf(own, rest) }
   const named = own.find(({ elementId }) => elementId)
-  return named?.elementId && differs(lettersOf) ? { by: 'name', example: named.elementId } : { by: 'unsaid' }
+  return named?.elementId && differs(lettersOf) ? { by: 'name', example: named.elementId } : { by: 'unsaid', which: whichOf(own, rest) }
 }
 
 const HOSTS: ReadonlySet<string | null> = new Set(['Wall', 'CurtainWall', 'Slab', 'Roof', 'Shell'])

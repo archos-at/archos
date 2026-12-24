@@ -1,0 +1,13 @@
+---
+# area: answers
+# date: 2026-12-24
+fixes:
+  - >
+    An answer that said a change was waiting for your confirmation could be marked as contradicting its source. A
+    change ARCHOS offered you in the same answer is no longer treated as a source the answer can contradict.
+  - >
+    While ARCHOS got ready to answer, the line above the answer said it was only looking at documents, even while it
+    read the model open in your project. It now says it is looking at what is open in the project as well.
+  - >
+    A search through documents that found no file to read could report that a word does not occur in them. It now
+    says that nothing was searched.

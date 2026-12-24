@@ -263,8 +263,8 @@ async def test_a_turn_is_the_same_when_every_door_text_says_x(door) -> None:
         "dxf_measure (read)",
         "list_files (read)",
         "comment-list (read)",
-        "project-member-add (proposed)",
     ]
+    assert [offer.split(":")[0] for offer in said["evidence"]["offers"]] == ["project-member-add (proposed)"]
     assert OWN_COMMENT["text"] not in json.dumps(said["evidence"], ensure_ascii=False)
     assert said["work"]["proposed"][0]["ref"] == PROPOSAL_ID
     assert said["measured"] and said["rate_limited"] and len(said["rows"]) == len(CALLS)

@@ -1879,6 +1879,7 @@ export const chat = {
           project: 'Checking what is in the project …',
           session: 'Checking what is in this conversation …',
           several: 'Checking which documents there are …',
+          openWork: 'Checking what is open in the project and which documents there are …',
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
         retrieval: {

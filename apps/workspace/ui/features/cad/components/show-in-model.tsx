@@ -24,7 +24,7 @@ export function ShowInModel({
 }): JSX.Element | null {
   const t = useTranslations(cadCopy)
   const { key, state, problem } = useShownStore()
-  const { show, clear } = useShowElement(projectId)
+  const { show, clear, removeColors } = useShowElement(projectId)
   const mine = key?.startsWith(`${changeId}:`) ?? false
   const failed = mine && state === 'failed'
   const active = mine && !failed
@@ -35,8 +35,8 @@ export function ShowInModel({
     painted.current = guids
     if (useShownStore.getState().key !== all) return
     if (guids.length > 0) show({ key: all, guids }, { zoom: false })
-    else clear()
-  }, [all, clear, guids, show])
+    else removeColors()
+  }, [all, removeColors, guids, show])
   if (guids.length === 0) return null
   return (
     <HighlightToggle

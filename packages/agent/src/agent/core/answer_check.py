@@ -159,16 +159,16 @@ def evidence_for(answered: Answered, context: Sequence[str] = (), reason: str | 
     found = [stamp["text"] for stamp in answered.quote_stamps if stamp.get("status") == "verbatim"]
     if passages:
         found += [quote for quote in quoted_spans(answered.content) if quote not in not_found]
-    records = [
-        f"{r.operation} ({r.outcome}): {_with_input(r.asked, r.text)}" for r in records_from_messages(answered.turn)
-    ]
+    found_in_turn = records_from_messages(answered.turn)
+    said = [(r.outcome, f"{r.operation} ({r.outcome}): {_with_input(r.asked, r.text)}") for r in found_in_turn]
     refused = [f"{call.operation}: {_with_input(call.asked, call.reason)}" for call in refused_calls(answered.turn)]
     return Evidence(
         question=_question(answered.messages),
         answer=prose_without_references(answered.content),
         confidence_reason=reason or "",
         passages=passages,
-        records=records,
+        records=[text for outcome, text in said if outcome == "read"],
+        offers=[text for outcome, text in said if outcome == "proposed"],
         refused_calls=refused[-MAX_REFUSED_CALLS:],
         lookup_notes=lookup_notes(answered.turn),
         context=list(context),
@@ -184,7 +184,3 @@ class PendingCheck:
     evidence: Evidence
     judge: JudgeFn | None
     gates: tuple[Gate, ...] = ()
-
-
-def _drew_on_anything(evidence: Evidence) -> bool:
-    return bool(evidence.passages or evidence.records or evidence.measurements or evidence.readings)

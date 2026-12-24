@@ -66,8 +66,9 @@ class Read:
         }
 
     @property
-    def shown_before(self) -> str:
-        return self.before.holds if self.before.holds is not None else self.before.put or self.sent
+    def agreed_before(self) -> str | None:
+        held = self.before.holds if self.before.holds is not None else self.before.put
+        return self.sent if self.sent and held in (None, self.sent) else None
 
 
 @dataclass(frozen=True)
@@ -118,9 +119,13 @@ class ValuesAfter:
     def identities(self, guids: Iterable[str]) -> dict[str, dict[str, str]]:
         wanted = set(guids)
         found: dict[str, dict[str, str]] = {}
-        for one in self.reads:
-            if one.guid in wanted and one.prop.type == "singleEnum" and not one.prop.custom:
-                found.setdefault(one.guid, {})[one.prop.key] = one.shown_before
+        said: set[tuple[str, str, str]] = set()
+        enums = (one for one in self.reads if one.prop.type == "singleEnum" and not one.prop.custom)
+        for one in sorted(enums, key=lambda read: read.prop.key):
+            value = one.agreed_before
+            if one.guid in wanted and value is not None and (one.guid, one.prop.shown_name, value) not in said:
+                said.add((one.guid, one.prop.shown_name, value))
+                found.setdefault(one.guid, {})[one.prop.key] = value
         return found
 
     async def now(self, instance: Instance) -> dict[tuple[str, str], Shown]:

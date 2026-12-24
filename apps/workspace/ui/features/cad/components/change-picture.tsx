@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import type { ChangeSelection } from '../hooks/use-change-selection'
 import { useElementWords, type ElementWords } from '../hooks/use-element-words'
 import { usePointAt, usePointed } from '../hooks/pointed-elements'
-import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard } from '../lib/change-decision'
+import { canTakeOut, decisionOf, onlyNotesAreNew, unlikeBy, unlikeOthers, type ChangeOnCard, type Which } from '../lib/change-decision'
 import { askedRows, readable, writtenFields } from '../lib/change-table'
 import { layerChange } from '../lib/composites'
 import { sameElement, wordsAtElements } from '../lib/plan-labels'
@@ -137,20 +137,28 @@ function ChangePlan({
   const unlikeWords = useMemo(() => {
     const count = unlike.size
     const told = unlikeBy(change, [...unlike])
+    const whichWords = ({ names, more, part }: Which): string =>
+      [[...names, ...(more > 0 ? [t('plan.moreNamed', { count: more })] : [])].join(', '), part].filter(Boolean).join(CLAUSE_JOIN)
+    const withWhich = (unlike: string, which: Which): string => (whichWords(which) ? t('plan.unlikeWhich', { unlike, which: whichWords(which) }) : unlike)
     switch (told.by) {
       case 'values':
         return t('plan.unlikeBy.values', {
           count,
           others: told.others,
           field: words.field(told.field),
-          values: new Intl.ListFormat(locale).format(told.values.map((value) => words.pair(value, null, told.field).before)),
+          values: new Intl.ListFormat(locale).format(
+            told.values.map(({ value, which }) => {
+              const said = words.pair(value, null, told.field).before
+              return whichWords(which) ? `${said} (${whichWords(which)})` : said
+            })
+          ),
         })
       case 'field':
-        return t('plan.unlikeBy.field', { count, others: told.others, field: words.field(told.field) })
+        return withWhich(t('plan.unlikeBy.field', { count, others: told.others, field: words.field(told.field) }), told.which)
       case 'name':
         return t('plan.unlikeBy.name', { count, example: told.example })
       default:
-        return t(`plan.unlikeBy.${told.by}`, { count })
+        return withWhich(t(`plan.unlikeBy.${told.by}`, { count }), told.which)
     }
   }, [change, locale, t, unlike, words])
   const element = resting ? elements?.get(sameElement(resting)) : undefined

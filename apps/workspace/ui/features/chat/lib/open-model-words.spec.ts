@@ -3,7 +3,7 @@ import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import type { ChatMessage } from '../types'
-import { answerShowedModel, openModelWords } from './open-model-words'
+import { answerHasModelElements, openModelWords } from './open-model-words'
 import { openPoints } from './derivation-basis'
 import { recoveredFailures, workRounds } from './work-list'
 import { settledHead, workParts } from './work-sentence'
@@ -91,15 +91,22 @@ describe('a step in the open model', () => {
   })
 })
 
-describe('an answer that painted the model', () => {
+describe('an answer with elements of the model to show', () => {
   const message = (over: Partial<ChatMessage>): ChatMessage => ({ id: 'q', role: 'user', content: '', timestamp: new Date(0), messageType: 'user', ...over })
   const turn = (action: StoredAction) => [message({ thinkingSteps: [step('s', action)] }), message({ id: 'a', role: 'assistant', messageType: 'agent_response' })]
 
   it('is found through its question, and only when the call worked', () => {
-    expect(answerShowedModel(turn(call({ target: 'cad-show' })), 'a')).toBe(true)
-    expect(answerShowedModel(turn(call({ target: 'cad-show', query: 'clear' })), 'a')).toBe(false)
-    expect(answerShowedModel(turn(call({ target: 'cad-show', counts: { items: 0 } })), 'a')).toBe(false)
-    expect(answerShowedModel(turn(call({ target: 'cad-show', status: 'error' })), 'a')).toBe(false)
-    expect(answerShowedModel([...turn(call({ target: 'cad-show' })), message({ id: 'q2' }), message({ id: 'a2', role: 'assistant', messageType: 'agent_response' })], 'a2')).toBe(false)
+    expect(answerHasModelElements(turn(call({ target: 'cad-show' })), 'a')).toBe(true)
+    expect(answerHasModelElements(turn(call({ target: 'cad-show', query: 'clear' })), 'a')).toBe(false)
+    expect(answerHasModelElements(turn(call({ target: 'cad-show', counts: { items: 0 } })), 'a')).toBe(false)
+    expect(answerHasModelElements(turn(call({ target: 'cad-show', status: 'error' })), 'a')).toBe(false)
+    expect(answerHasModelElements([...turn(call({ target: 'cad-show' })), message({ id: 'q2' }), message({ id: 'a2', role: 'assistant', messageType: 'agent_response' })], 'a2')).toBe(false)
+  })
+
+  it('is also one that read elements it measured or named, and not one that read only the person’s selection', () => {
+    expect(answerHasModelElements(turn(call({ query: 'Zone' })), 'a')).toBe(true)
+    expect(answerHasModelElements(turn(call({ query: 'selected' })), 'a')).toBe(false)
+    expect(answerHasModelElements(turn(call({ query: 'commands' })), 'a')).toBe(false)
+    expect(answerHasModelElements(turn(call({ query: 'Zone', status: 'error' })), 'a')).toBe(false)
   })
 })

@@ -126,6 +126,8 @@ export const cad = {
   change: {
     writes: 'Changes: {fields}',
     shifted: 'moved by {by}',
+    valueStep: '{shown} × {step}',
+    otherValues: '{shown} more with other values',
     carried: '{count, plural, one {{elements} moves along} other {{elements} move along}}',
     paints: '{fields}: now {surface}',
     replacesFormula:
@@ -223,6 +225,7 @@ export const cad = {
     followedHead: 'Went along',
     computed: 'Archicad works out along with it: {fields}',
     computedHead: 'What Archicad works out along with it',
+    identitiesHead: 'What the elements are in Archicad',
     valuesRead:
       '{count, plural, one {Archicad’s own values were read for {read} of # element} other {Archicad’s own values were read for {read} of {shown} elements}}; what Archicad works out for the rest is not shown here.',
     identity: '{name}: {values}',
@@ -265,6 +268,8 @@ export const cad = {
       unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',
     },
     leaveOut: 'Leave these out',
+    moreNamed: '{count, plural, one {and # more} other {and # more}}',
+    unlikeWhich: '{unlike}: {which}',
     deleted: 'will be deleted',
     added: 'New',
     annotated: 'gets a label',

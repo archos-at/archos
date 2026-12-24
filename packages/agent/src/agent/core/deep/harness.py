@@ -156,8 +156,7 @@ def deep_pending_check(values: Mapping[str, Any], judge: Any) -> PendingCheck | 
     if not isinstance(raw, Mapping):
         return None
     evidence = Evidence(**{**raw, "passages": tuple(Passage(**passage) for passage in raw.get("passages") or ())})
-    drew = evidence.passages or evidence.records or evidence.measurements or evidence.readings
-    if not (result.get("source_lookup_attempted") or drew):
+    if not (result.get("source_lookup_attempted") or evidence.drew_on_anything()):
         return None
     return PendingCheck(evidence, judge)
 
