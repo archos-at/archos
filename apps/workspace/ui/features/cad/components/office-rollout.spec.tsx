@@ -135,9 +135,9 @@ describe('what the office sends its IT', () => {
     card(WINDOWS)
     expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.So ist Ihr Büro eingestellt/)
     cleanup()
-    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['typesafe/jev-1.13'], throughPlatformProvider: false }
+    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'], throughPlatformProvider: false }
     card(WINDOWS)
-    expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für typesafe/jev-1.13 ist kein Unternehmen hinterlegt.')
+    expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für Jev 1.13 ist kein Unternehmen hinterlegt.')
     cleanup()
     models = null
     card(WINDOWS)

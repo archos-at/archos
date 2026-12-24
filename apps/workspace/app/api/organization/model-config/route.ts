@@ -4,6 +4,7 @@ import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { FEATURE_FLAGS, requireFeature } from '@/lib/authz/feature-flags'
 import { AGENT_GROUPS, isAgentGroupId } from '@/lib/model-config/agent-groups'
 import { getGroupDefaults } from '@/lib/model-config/backend-defaults'
+import { modelsNamed } from '@/lib/model-config/model-makers'
 import { catalogUnavailableError, validateOverrides } from '@/lib/model-config/openrouter'
 import { getCatalogForOrg } from '@/lib/model-config/org-catalog'
 import { zdrStandingOf } from '@/lib/model-config/zdr-standing'
@@ -33,14 +34,21 @@ export const GET = apiRoute(
       catalog.status === 'fulfilled'
         ? { source: catalog.value.source, provider: catalog.value.provider, validation: catalog.value.validation }
         : null
+    const activeVersion = withoutRetiredGroups(config.activeVersion)
+    const catalogNames = new Map(catalog.status === 'fulfilled' ? catalog.value.models.map(({ id, name }) => [id, name]) : [])
+    const shown = [...Object.values(defaults), ...Object.values((activeVersion?.overrides ?? {}) as Record<string, { model?: unknown } | null>).map((value) => value?.model)]
+    const modelNames = Object.fromEntries(
+      shown.filter((value): value is string => typeof value === 'string' && value.length > 0).map((value) => [value, modelsNamed(value, (id) => catalogNames.get(id) ?? null)])
+    )
     return {
       agentGroups: AGENT_GROUPS,
       defaults,
+      modelNames,
       catalogSource,
       zdrOnly,
       zdrApplicable,
       zdrCoverage,
-      activeVersion: withoutRetiredGroups(config.activeVersion),
+      activeVersion,
       updatedBy: config.updatedBy,
       updatedAt: config.updatedAt,
     }
