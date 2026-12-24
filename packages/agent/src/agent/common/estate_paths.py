@@ -8,13 +8,14 @@ from typing import Literal
 
 from agent.common.legacy_document_namespace import LEGACY_AGENT_FILED_PREFIX
 
-Mount = Literal["drafts", "skills", "project", "office", "chat", "law"]
+Mount = Literal["drafts", "skills", "project", "office", "personal", "chat", "law"]
 
-ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "chat", "law")
+ESTATE_MOUNTS: tuple[Mount, ...] = ("project", "office", "personal", "chat", "law")
 
 MOUNT_ROOTS: dict[Mount, str] = {
     "project": "/project/",
     "office": "/office/",
+    "personal": "/personal/",
     "chat": "/chat/",
     "law": "/law/oib/",
     "drafts": "/drafts/",
@@ -52,6 +53,7 @@ UNSEEN_FILE_MOUNTS: frozenset[AgentFileMount] = frozenset({"context", *SCRATCH_R
 SHELF_MOUNTS: dict[str, Mount] = {
     "project": "project",
     "office_shelf": "office",
+    "personal": "personal",
     "session": "chat",
     "base": "law",
 }

@@ -132,6 +132,18 @@ describe('SimilarPassagesPanel', () => {
     expect(await screen.findByTestId('similar-headline')).toHaveTextContent('Found in the Office library')
   })
 
+  it.each([
+    [[], 'Found in My files'],
+    [['office_shelf'], 'Found in My files and 1 other place'],
+    [['office_shelf', 'project'], 'Found in My files and 2 other places'],
+  ] as const)('puts the person’s own files first and says where else it stands (%j)', async (others, headline) => {
+    const own = { ...RESPONSE.groups[0], kind: 'personal' as const, project: null }
+    const groups = [...RESPONSE.groups.filter((group) => (others as readonly string[]).includes(group.kind)), own]
+    renderPanel(answering({ ...RESPONSE, groups }))
+    expect(await screen.findByTestId('similar-headline')).toHaveTextContent(new RegExp(`^${headline}$`))
+    expect(document.querySelector('[data-similar-group]')).toHaveTextContent('My files')
+  })
+
   it('hands the stage the passage to open: its document, page, words and where it is', async () => {
     const { onOpen } = renderPanel(answering(RESPONSE))
     fireEvent.click(await screen.findByRole('button', { name: 'Open Brandschutzkonzept, page 5' }))

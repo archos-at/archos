@@ -2060,6 +2060,16 @@ table[data-stack="always"] > caption {
   }
 }
 
+/* A sheet that is on its way out no longer stands between the finger and the page.
+   The sheet's own inline style is what `!important` overrules. */
+[data-slot$='-viewport']:has(> [data-presentation='sheet'][data-closed]) {
+  pointer-events: none !important;
+
+  &::backdrop {
+    pointer-events: none;
+  }
+}
+
 /* A menu, select or popover on a phone: a sheet at the bottom edge, in the thumb's
    reach, over a dimmed page (`ui/components/ui/phone-sheet.ts`). Popper's inline
    position is what `!important` overrules. */

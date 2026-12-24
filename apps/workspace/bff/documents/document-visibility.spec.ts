@@ -47,6 +47,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Which of the documents a page links to exist in its office, so its links can be kept. Ids into `page_links`, nothing back; `refsFor` names a linked document only to a reader who may open it.",
   'lib/pages/repository.ts#listChildPageIds':
     'Which pages lie inside a page, in the order they were made. Ids only, to `readWikiPage`, whose `refsFor` keeps the ones the reader may open.',
+  'lib/pages/repository.ts#listUntimedAgentEdits':
+    'Sweep: the pages whose agent edit no clock was started for, so they become current like the others. Ids to `settlePage`, which screens the text first; nothing to a person.',
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
@@ -66,6 +68,10 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
+  'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
+    'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',
+  'lib/projects/subpage-bin-repository.ts#emptySubpageHolder': 'Restoring puts back every page that went along, held ones too.',
+  'lib/projects/bin-live.ts#pagesAmong': 'Which of the documents just binned or restored are pages, so their open rooms are told. Ids only.',
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
@@ -156,6 +162,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':
     "The agent's byte lookup, after `findReadableStoredFileById` / `onlyDocumentNamed` read the document behind `documentVisibleTo`.",
+  'lib/pages/repository.ts#listUntimedAgentEdits|documentVersions':
+    'Sweep: that no person asked for a review of the edit it is about to settle. Ids to `settlePage`, nothing to a person.',
+  'lib/pages/repository.ts#findVersionByPersonBefore|documentVersions':
+    'The version a person wrote before the agent did, of a page `requirePage` or `requirePageToWrite` read first.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
     'A version of a document the transition, the view or the content read loaded through its reader first.',
   'lib/documents/version-repository/review-queue.ts#listReviewQueue|documentVersions':

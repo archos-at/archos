@@ -16,19 +16,19 @@ vi.mock('@/features/search', () => ({ postSearch, documentHitHref: ({ id }: { id
 vi.mock('@/lib/assignments/client', () => ({ listAssignmentCandidates }))
 vi.mock('@/adapters/auth', () => ({ useAuth }))
 
-const page = { id: 'page', projectId: 'p1', links: [], linkedFrom: [], parent: null } as unknown as PageView
+const page = { id: 'page', scope: 'project', projectId: 'p1', links: [], linkedFrom: [], parent: null } as unknown as PageView
 const agent = createAgent()
 let editor: Editor | null = null
 
-function open(markdown: string, insertAs: InsertAs = 'link') {
+function open(markdown: string, insertAs: InsertAs = 'link', at: Partial<PageView> = {}) {
   const element = document.body.appendChild(document.createElement('div'))
   const made = new Editor({ element, extensions: PAGE_SCHEMA, content: pageContent(readPageSource(markdown)) })
   editor = made
   const onCreate = vi.fn()
-  const host = { projectId: 'p1', template: () => '', blocksFrom: () => [], addSubpage: vi.fn(), pickImage: vi.fn(), pickFromList: vi.fn() } satisfies BlockHost
+  const host = { projectId: 'p1', template: () => '', blocksFrom: () => [], addSubpage: vi.fn(), pickImage: vi.fn(), pickFromList: vi.fn(), cite: vi.fn() } satisfies BlockHost
   render(
     <I18nProvider initialLocale="de">
-      <CaretMenu editor={made} controller={createTriggerMenuController()} host={host} page={page} insertAs={insertAs} onCreate={onCreate} onClosed={vi.fn()} />
+      <CaretMenu editor={made} controller={createTriggerMenuController()} host={host} page={{ ...page, ...at }} insertAs={insertAs} onCreate={onCreate} onClosed={vi.fn()} />
     </I18nProvider>
   )
   act(() => {
@@ -71,6 +71,24 @@ describe('the menu a slash opens', () => {
     await waitFor(() => expect(offered()).toEqual([]))
   })
 
+  it('shows nothing else while it closes', async () => {
+    const { write, press } = open('')
+    await write('/hinw')
+    const seen = new Set<string>()
+    const watch = new MutationObserver(() => screen.queryAllByRole('option', { hidden: true }).forEach((option) => seen.add(option.dataset.testid ?? '')))
+    watch.observe(document.body, { childList: true, subtree: true })
+    await press('Enter')
+    await waitFor(() => expect(screen.queryByTestId('page-caret-menu')).not.toBeInTheDocument())
+    watch.disconnect()
+    expect([...seen].filter((id) => id !== 'page-menu-callout')).toEqual([])
+  })
+
+  it('knows the English words in German too', async () => {
+    const { write } = open('')
+    await write('/head')
+    expect(offered().map((text) => text.slice(0, 13))).toEqual(['Überschrift 1', 'Überschrift 2', 'Überschrift 3'])
+  })
+
   it('is walked with the arrows', async () => {
     const { write, press, written } = open('')
     await write('/')
@@ -90,11 +108,11 @@ describe('the menu a slash opens', () => {
     expect(written()).toBe('/h und/oder')
   })
 
-  it('does not open in a cell of a table, where no element fits', async () => {
+  it('offers in a cell of a table only what fits into a line', async () => {
     const { made, write } = open('| Bauteil |\n| - |\n| Dach |')
     act(() => void made.commands.setTextSelection(4))
     await write(' /')
-    expect(offered()).toEqual([])
+    expect(offered()).toEqual([expect.stringContaining('Seite verlinken'), expect.stringContaining('Quelle'), expect.stringContaining('Datum')])
   })
 })
 
@@ -114,12 +132,76 @@ describe('the menu an at sign opens', () => {
     expect(written()).toBe(`Siehe [Brandschutz](/app/projects/p1/files?doc=${DOC})`)
   })
 
+  it('finds the pages of one’s own shelf from a page there, and asks for no private ones on a shared shelf', async () => {
+    const own = { kind: 'document', id: DOC, name: 'Bauherrengespräch', filename: 'Bauherrengespräch.md', title: null, projectName: null, shelf: 'personal' }
+    postSearch.mockImplementation(async ({ scope }: { scope: string }) => ({ sections: scope === 'personal' ? { document: { hits: [own] } } : {} }))
+    const { write, press, written } = open('', 'link', { scope: 'personal', projectId: null })
+    await write('@Bauherren')
+    await waitFor(() => expect(offered()[0]).toContain('Bauherrengespräch'))
+    await press('Enter')
+    expect(written()).toContain('[Bauherrengespräch]')
+    cleanup()
+    postSearch.mockClear()
+    const { write: writeShared } = open('')
+    await writeShared('@Bauherren')
+    await waitFor(() => expect(postSearch).toHaveBeenCalled())
+    expect(postSearch.mock.calls.map(([{ scope }]) => scope)).toEqual(['office'])
+  })
+
   it('creates the page nobody has written yet', async () => {
     const { write, onCreate } = open('')
     await write('@Brandwand')
     await waitFor(() => expect(screen.queryByTestId('page-menu-create')).not.toBeNull())
     await act(async () => void fireEvent.click(screen.getByTestId('page-menu-create')))
     expect(onCreate).toHaveBeenCalledWith('Brandwand', { from: 1, to: 11 }, 'link')
+  })
+})
+
+describe('Enter before anything was found', () => {
+  const found = { sections: { document: { hits: [{ kind: 'document', id: DOC, name: 'Brandschutz', filename: 'Brandschutz.md', title: null, projectName: 'Schule' }] } } }
+  const lines = (made: Editor): string[] => made.state.doc.children.map((line) => line.textContent)
+
+  async function searching() {
+    let answer = (_found: unknown): void => undefined
+    postSearch.mockImplementation(() => new Promise((given) => (answer = given)))
+    const page = open('')
+    await page.write('@Brandsch')
+    await waitFor(() => expect(postSearch).toHaveBeenCalled())
+    await page.press('Enter')
+    expect(lines(page.made)).toEqual(['@Brandsch'])
+    return { ...page, answer: (given: unknown) => act(async () => answer(given)) }
+  }
+
+  it('takes the first hit when it arrives', async () => {
+    const { answer, written } = await searching()
+    await answer(found)
+    expect(written()).toBe(`[Brandschutz](/app/projects/p1/files?doc=${DOC})`)
+  })
+
+  it('is a new line as soon as the person types on', async () => {
+    const { made, press, write, answer } = await searching()
+    await press('x')
+    await write('x')
+    await answer(found)
+    expect(lines(made)).toEqual(['@Brandsch', 'x'])
+  })
+
+  it('is a new line, and no new page, when nothing is found', async () => {
+    const { made, answer, onCreate } = await searching()
+    await answer({ sections: {} })
+    expect(lines(made)).toEqual(['@Brandsch', ''])
+    expect(onCreate).not.toHaveBeenCalled()
+  })
+
+  it('takes no hit that was found for fewer letters', async () => {
+    postSearch.mockResolvedValue(found)
+    const { made, write, press } = open('')
+    await write('@Bra')
+    await waitFor(() => expect(screen.queryByTestId(`page-menu-document-${DOC}`)).not.toBeNull())
+    postSearch.mockReturnValue(new Promise(() => undefined))
+    await write('ndwand')
+    await press('Enter')
+    expect(lines(made)).toEqual(['@Brandwand'])
   })
 })
 

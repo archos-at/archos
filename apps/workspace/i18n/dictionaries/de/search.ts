@@ -102,6 +102,7 @@ export const search: typeof en.search = {
   },
   where: {
     officeShelf: 'Bürobibliothek',
+    personalShelf: 'Meine Ablage',
     folder: 'Ordner',
     separator: ' · ',
   },

@@ -31,6 +31,7 @@ from agent.cards.schematic_cards import StairDiagramCard
 from agent.cards.surface_card import SurfaceCard
 from agent.cards.workspace_cards import DocumentAnswerCard
 from agent.cards.workspace_cards import DocumentDraftCard
+from agent.cards.workspace_cards import PageCard
 from agent.cards.workspace_cards import TaskCreatedCard
 
 AnswerCard = (
@@ -49,6 +50,7 @@ AnswerCard = (
     | OperationProposalCard
     | DocumentAnswerCard
     | DocumentDraftCard
+    | PageCard
     | TaskCreatedCard
     | FileOperationProposalCard
     | CanvasActivityCard

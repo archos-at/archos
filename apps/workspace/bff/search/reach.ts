@@ -57,7 +57,7 @@ export function resolveScope(query: { scope?: SearchScopeQuery['scope']; project
   if (query.scope === 'project') throw new BadRequestError('projectId is required for the project scope')
   if (query.folderId) throw new BadRequestError('A folder is searched inside its project or the office shelf: pass projectId or scope=office_shelf')
   if (query.projectId) throw new BadRequestError('projectId names a project; the office shelf takes none')
-  return { kind: 'office' }
+  return query.scope === 'office_and_own' ? { kind: 'office', withOwn: true } : { kind: 'office' }
 }
 
 async function reachProject(session: AuthorizedSession, project: Project): Promise<ReachedProject> {
@@ -76,6 +76,11 @@ async function reachProject(session: AuthorizedSession, project: Project): Promi
 async function reachOfficeShelf(session: AuthorizedSession): Promise<NonNullable<SearchReach['officeShelf']>> {
   const reader = await shelfReaderFor(session, { scope: 'office_shelf', projectId: null })
   return { collection: officeShelfCollectionName(session.organizationId), reviewsQuarantine: reader.kind === 'reviewer' }
+}
+
+function reachOwnShelf(session: AuthorizedSession): NonNullable<SearchReach['personal']> {
+  requirePersonalShelfDoor(session)
+  return { collection: personalShelfCollectionName(session.organizationId, session.userId), userId: session.userId }
 }
 
 async function folderSubtree(
@@ -122,10 +127,8 @@ export async function reachFor(session: AuthorizedSession, scope: SearchScope): 
     return { ...base, projects: [reached], officeShelf: null, folderIds }
   }
   if (scope.kind === 'personal') {
-    requirePersonalShelfDoor(session)
-    const shelf = personalShelf(session.userId)
-    const folderIds = scope.folderId ? await folderSubtree(session.organizationId, shelf, scope.folderId, []) : null
-    const personal = { collection: personalShelfCollectionName(session.organizationId, session.userId), userId: session.userId }
+    const personal = reachOwnShelf(session)
+    const folderIds = scope.folderId ? await folderSubtree(session.organizationId, personalShelf(session.userId), scope.folderId, []) : null
     return { ...base, projects: [], officeShelf: null, personal, folderIds }
   }
   if (scope.kind === 'office_shelf') {
@@ -135,11 +138,12 @@ export async function reachFor(session: AuthorizedSession, scope: SearchScope): 
       : null
     return { ...base, projects: [], officeShelf: { ...officeShelf, hiddenFolderIds }, folderIds }
   }
+  const own = scope.withOwn ? { personal: reachOwnShelf(session) } : {}
   const [projects, officeShelf] = await Promise.all([
     listProjects(session).then((visible) => inPool(visible, PROJECTS_AT_ONCE, (project) => reachProject(session, project))),
     reachOfficeShelf(session),
   ])
-  return { ...base, projects, officeShelf, folderIds: null }
+  return { ...base, projects, officeShelf, ...own, folderIds: null }
 }
 
 export async function reachForAudience(
@@ -199,6 +203,7 @@ export function narrowReach(reach: SearchReach, projectIds: readonly string[]): 
     ...reach,
     projects: reach.projects.filter((reached) => wanted.has(reached.project.id)),
     officeShelf: null,
+    personal: null,
     narrowedToProjects: true,
   }
 }

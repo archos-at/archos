@@ -145,6 +145,7 @@ export const EXPOSURE = {
   'document-update#tags': OFFERED,
   'document-read#text': OFFERED,
   'document-read#page': OFFERED,
+  'document-read#page-sources': OFFERED,
   'document-get#page-rendition': OFFERED,
   'document-get#page-picture': {
     needs: NO_TURN,
@@ -161,12 +162,12 @@ export const EXPOSURE = {
   'document-upload#page': {
     agentWrites: 'direct',
     reason:
-      'A new page is empty until a person keeps what the agent wrote in it, and is deleted like any document; the route holds the agent to its filing confinement',
+      'A new page is marked as written by the agent until a person edits it, and is deleted like any document; the route holds the agent to its filing confinement',
   },
   'document-upload#page-copy': {
     agentWrites: 'direct',
     reason:
-      'A copy of a page a person has kept as it is; of any other page its text is an edit a person keeps or undoes; the route holds the agent to its filing confinement',
+      'The copy of a page a person wrote stays theirs; of any other page its text is marked as written by the agent; the route holds the agent to its filing confinement',
   },
   'document-read#visual': OFFERED,
   'organization-change#hold-place': OFFERED,
@@ -302,7 +303,7 @@ export const EXPOSURE = {
   'document-version-change#edit-page': {
     agentWrites: 'direct',
     reason:
-      'What an agent writes in a page is a version of its own that nothing current or indexed rests on until a person keeps it, with one click to undo it; a proposal would show the person a card instead of the page they are both writing in',
+      'What an agent writes in a page is a version of its own, screened like a person’s and indexed as written by the agent, never as a source for a normative value, and a person undoes it with one click, also later; a proposal would show the person a card instead of the page they are both writing in',
   },
   'document-version-change#discard': {
     agentWrites: 'direct',

@@ -3,7 +3,7 @@ import { calloutHead, calloutOpening } from './callout-tone'
 import { isPageIcon } from './page-icon'
 import { withoutBlankEdges } from './page-text'
 import type { LeftOut } from './page-wire'
-import { isFileLeftBehind, nameOfFile, oneLine, writeInline } from './tagged-inline'
+import { inOneCell, isFileLeftBehind, nameOfFile, oneLine, writeInline } from './tagged-inline'
 import type { TaggedNode, TaggedPart } from './tagged-tree'
 
 export interface Writing {
@@ -88,7 +88,7 @@ const list = (node: TaggedNode, writing: Writing): string =>
     .join('\n')
 
 function table(node: TaggedNode, writing: Writing): string {
-  const cell = ({ parts }: TaggedNode): string => oneLine(writeParts(parts, { ...writing, inCell: true })).replace(/(?<!\\)\|/g, '\\|')
+  const cell = ({ parts }: TaggedNode): string => inOneCell(writeParts(parts, { ...writing, inCell: true })).replace(/(?<!\\)\|/g, '\\|')
   const rows = nodesIn(node, 'tr').map((row) => nodesIn(row, 'th', 'td').map(cell))
   const width = Math.max(0, ...rows.map((row) => row.length))
   if (width === 0) return ''

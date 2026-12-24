@@ -121,7 +121,7 @@ beforeEach(() => {
   vi.mocked(getAccessibleDocument).mockReset().mockImplementation(async () => model())
   vi.mocked(findDocumentInOrg).mockReset().mockImplementation(async () => model())
   vi.mocked(listDeclarableDocuments).mockReset().mockImplementation(async () => [
-    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, digestFileId: row.digest },
+    { document: model(), inTheBin: false, publishedFileId: null, publishedContentHash: null, publishedByAgent: false, digestFileId: row.digest },
   ])
   vi.mocked(stampDeclarations).mockReset().mockResolvedValue(new Map())
   vi.mocked(files.declareMany).mockReset().mockImplementation(async (_organizationId, documents) =>

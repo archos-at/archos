@@ -15,6 +15,7 @@ from agent.common.estate_paths import SHELF_MOUNTS
 from agent.common.estate_paths import EstatePath
 from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
+from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
 from agent.common.licensed_text import licensed_body
 from agent.common.quoted_lines import one_line
@@ -201,11 +202,12 @@ async def _search(
     if isinstance(asked, str):
         return ToolOutput(asked, status="error")
     query, context_lines = asked
-    listable = await backend.listable_files()
+    listable = await backend.listable_files(mount_of_path(path))
     parsed = limited_to(listable, path) if path and path.strip() not in ("", "/") else None
     if parsed is not None and parsed.mount is None:
         return ToolOutput(f'No place "{parsed.path}". `ls("/")` lists the places there are.', status="error")
-    searchable = listable + [file for file in await _restricted_files(backend) if file not in listable]
+    held = {file.row.key for file in listable}
+    searchable = listable + [file for file in await _restricted_files(backend) if file.row.key not in held]
     versioned = await _versioned_search(backend, listable, parsed, query, output_mode, max_count, context_lines)
     if versioned is not None:
         return versioned

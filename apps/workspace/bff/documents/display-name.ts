@@ -6,7 +6,6 @@ export interface NamedDocument {
   modelCopy?: { name: string } | null
 }
 
-/** What somebody renamed it to, else the name of the model it is a copy of, else that of the file. */
 export function documentDisplayName(document: NamedDocument): string {
   return document.displayName?.trim() || document.modelCopy?.name || document.filename
 }
@@ -36,13 +35,22 @@ export type DocumentNameResult =
   | { ok: false; reason: DocumentNameError }
 
 // eslint-disable-next-line no-control-regex -- catching control characters is the point
-const INVALID_NAME_CHARACTERS = /[/\\\u0000-\u001f\u007f]/
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/
+const PATH_SEPARATOR = /[/\\]/g
 
-export function validateDocumentName(input: string): DocumentNameResult {
+export const fileNameOf = (name: string): string => name.replace(PATH_SEPARATOR, '-')
+
+/** A page keeps its title as it was typed, "1/50" too, and only the file it is stored as goes without the separator. */
+export function storedUnder(name: string): { filename: string; displayName: string | null } {
+  const filename = fileNameOf(name)
+  return { filename, displayName: filename === name ? null : name }
+}
+
+export function validateDocumentName(input: string, { isTitle = false } = {}): DocumentNameResult {
   const value = input.trim()
   if (value === '') return { ok: false, reason: 'empty' }
   if (value.length > MAX_DOCUMENT_NAME_LENGTH) return { ok: false, reason: 'tooLong' }
-  if (INVALID_NAME_CHARACTERS.test(value)) return { ok: false, reason: 'invalidCharacters' }
+  if (CONTROL_CHARACTER.test(value) || (!isTitle && fileNameOf(value) !== value)) return { ok: false, reason: 'invalidCharacters' }
   return { ok: true, value }
 }
 

@@ -75,6 +75,7 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
   let service: typeof import('./service')
   let restrictedCollectionName: typeof import('@/lib/authz/folder-access').restrictedCollectionName
   let officeShelf = ''
+  let ownShelf = ''
   const calls: BackendCall[] = []
   let answer: Array<{ collection: string; file_name: string; score: number }> = []
 
@@ -88,6 +89,8 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     source: '',
     heldSource: '',
     unreadableDoc: '',
+    ownSource: '',
+    colleaguesSource: '',
   }
   const collections = {
     current: `proj_sim_cur_${STAMP}`,
@@ -147,19 +150,19 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     projectId: string | null,
     filename: string,
     collection: string,
-    extra: { held?: 'quarantined' | 'in-flight'; createdBy?: string; folderId?: string; organizationId?: string } = {}
+    extra: { held?: 'quarantined' | 'in-flight'; createdBy?: string; folderId?: string; organizationId?: string; ownerUserId?: string } = {}
   ): Promise<string> {
     const status = extra.held === 'quarantined' ? 'quarantined' : extra.held === 'in-flight' ? 'processing' : 'completed'
     const outcome = extra.held === 'quarantined' ? 'quarantined' : extra.held === 'in-flight' ? null : 'clean'
     const organizationId = extra.organizationId ?? ORG
     return idOf(
-      await inOrg(organizationId, () =>
+      await withTenant({ organizationId, userId: extra.ownerUserId ?? USER }, () =>
         db.execute<{ id: string }>(sql`
           insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
-                                 status, screening_outcome, folder_id)
-          values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : 'office_shelf'}, ${filename},
-                  gen_random_uuid(), ${collection}, ${extra.createdBy ?? COLLEAGUE}, ${status},
-                  ${outcome}, ${extra.folderId ?? null}::uuid) returning id`)
+                                 status, screening_outcome, folder_id, owner_user_id)
+          values (${organizationId}, ${projectId}::uuid, ${projectId ? 'project' : extra.ownerUserId ? 'personal' : 'office_shelf'}, ${filename},
+                  gen_random_uuid(), ${collection}, ${extra.createdBy ?? extra.ownerUserId ?? COLLEAGUE}, ${status},
+                  ${outcome}, ${extra.folderId ?? null}::uuid, ${extra.ownerUserId ?? null}) returning id`)
       )
     )
   }
@@ -203,6 +206,11 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     ids.unreadableDoc = await document(ids.unreadable, 'Fremd.pdf', collections.unreadable)
     await document(null, 'Musterdetail-Treppe.pdf', officeShelf)
     await document(null, 'Archiv-gesperrt.pdf', officeShelf, { held: 'quarantined' })
+    const { personalShelfCollectionName } = await import('@/lib/personal-shelf/collection')
+    ownShelf = personalShelfCollectionName(ORG, USER)
+    ids.ownSource = await document(null, 'Eigene Notizen.pdf', ownShelf, { ownerUserId: USER })
+    await document(null, 'Eigene Skizze.pdf', ownShelf, { ownerUserId: USER })
+    ids.colleaguesSource = await document(null, 'Notizen der Kollegin.pdf', personalShelfCollectionName(ORG, COLLEAGUE), { ownerUserId: COLLEAGUE })
     const foreign = await project(OTHER_ORG, 'Anderes Büro', collections.current)
     await document(foreign, 'Baubeschreibung.pdf', collections.current, { organizationId: OTHER_ORG })
 
@@ -313,6 +321,26 @@ describe.skipIf(!url)('similar passages against live Postgres', () => {
     expect(response.origin).toBe('point')
     const passage = response.groups[0].documents[0].passages[0]
     expect(passage).toEqual({ page: 3, snippet: 'Auszug aus Baubeschreibung.pdf', score: 0.92 })
+  })
+
+  it('looks on the reader’s own shelf too for a passage from one of their own files, that shelf first', async () => {
+    answer = [
+      { collection: collections.neighbour, file_name: 'Treppendetail.pdf', score: 0.95 },
+      { collection: ownShelf, file_name: 'Eigene Notizen.pdf', score: 0.94 },
+      { collection: ownShelf, file_name: 'Eigene Skizze.pdf', score: 0.8 },
+    ]
+    const response = await ask(cited(ids.ownSource))
+
+    expect([...calls[0].body.collections].sort()).toEqual([collections.current, collections.cleared, collections.neighbour, collections.closed, officeShelf, ownShelf].sort())
+    expect(response.groups.map((group) => [group.kind, group.documents.map((document) => document.filename)])).toEqual([
+      ['personal', ['Eigene Skizze.pdf']],
+      ['project', ['Treppendetail.pdf']],
+    ])
+  })
+
+  it('does not find a source on a colleague’s own shelf', async () => {
+    await expect(ask(cited(ids.colleaguesSource))).rejects.toMatchObject({ status: 404 })
+    expect(calls).toHaveLength(0)
   })
 
   it('refuses a held source before anything is searched: its words would reach the embedder first', async () => {

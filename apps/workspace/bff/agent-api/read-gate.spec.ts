@@ -568,7 +568,19 @@ describe('outside a conversation', () => {
         expect(admitPersonalShelfForTurn).not.toHaveBeenCalled()
       })
 
-      it('lists nothing: without a project only a named document is read', async () => {
+      it.each([
+        ['listed where the call was signed for it', [OFFICE, OWN], true],
+        ['not listed where it was not', [OFFICE], false],
+        ['not listed for the shelf of a colleague', [OFFICE, 'personal_org_1__user_ina'], false],
+      ] as const)('has the person’s own shelf %s', async (_label, shelves, listed) => {
+        vi.mocked(placesOf).mockResolvedValue([])
+        const answer = await runOperation(ctx(outside([...shelves])), ...doorCall('personal-shelf-folder-list', {}))
+        if (listed) expect(answer.isError).toBeUndefined()
+        else expect(text(answer)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
+        expect(admitPersonalShelfForTurn).toHaveBeenCalledTimes(listed ? 1 : 0)
+      })
+
+      it('lists nothing else: without a project only a named document is read', async () => {
         vi.mocked(placesOf).mockResolvedValue([])
         expect(text(await runOperation(ctx(outside([OFFICE])), ...doorCall('project-list', {})))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
         expect(callOperation).not.toHaveBeenCalled()

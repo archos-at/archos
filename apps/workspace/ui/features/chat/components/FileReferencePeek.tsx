@@ -13,7 +13,7 @@ import { extChipTint, fileExtensionLabel, isPageFile } from '@/features/document
 import { isCitable, isFailedStatus, isHeldStatus, isNeverIndexed } from '@/features/documents/components/document-status'
 import { IngestionGlyph } from '@/features/documents/components/ingestion-atoms'
 import type { StoredFile } from '@/features/documents/hooks/use-surfaced-documents'
-import { PEEK_ACTION_CLASSES } from './CitationPeek'
+import { PEEK_ACTION_CLASSES } from './citation-card'
 
 export const FileReferencePeek: FC<{
   stored: StoredFile

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { Editor } from '@tiptap/core'
+import { TextSelection } from '@tiptap/pm/state'
 import { pageExtensions } from './page-extensions'
 import { pageContent, readPageSource } from './page-source'
-import { writeAtStart } from './page-top'
+import { leavesTop, writeAtStart } from './page-top'
 
 let editor: Editor
 afterEach(() => editor.destroy())
@@ -39,5 +40,45 @@ describe('writeAtStart', () => {
     writeAtStart(editor.view, 'Die Attika', 'after')
     editor.view.dispatch(editor.state.tr.insertText(' bleibt.'))
     expect(editor.state.doc.textContent).toBe('Die Attika bleibt.')
+  })
+})
+
+describe('leavesTop', () => {
+  const press = (key: string, held: KeyboardEventInit = {}): boolean => leavesTop(editor.view, new KeyboardEvent('keydown', { key, ...held }))
+
+  it('leads to the title from the start of the text, and from nowhere else in it', () => {
+    open('Der Rohbau steht.\n\nDanach')
+    editor.commands.setTextSelection(1)
+    expect([press('ArrowLeft'), press('Backspace')]).toEqual([true, true])
+    expect([press('ArrowLeft', { shiftKey: true }), press('Backspace', { metaKey: true }), press('ArrowRight')]).toEqual([false, false, false])
+    editor.commands.setTextSelection(2)
+    expect([press('ArrowLeft'), press('Backspace')]).toEqual([false, false])
+    editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1)
+    expect([press('ArrowLeft'), press('Backspace')]).toEqual([false, false])
+    expect(editor.state.doc.childCount).toBe(2)
+  })
+
+  it('takes an empty first line away on Backspace, but never the only one', () => {
+    open('Danach')
+    editor.commands.insertContentAt(0, { type: 'paragraph' })
+    editor.commands.setTextSelection(1)
+    expect(press('Backspace')).toBe(true)
+    expect(editor.state.doc.children.map((block) => block.textContent)).toEqual(['Danach'])
+    editor.commands.undo()
+    expect(editor.state.doc.childCount).toBe(2)
+    editor.destroy()
+    open('')
+    expect(press('Backspace')).toBe(true)
+    expect(editor.state.doc.childCount).toBe(1)
+  })
+
+  it('leaves Backspace to a heading and a list, which first become plain text', () => {
+    for (const text of ['## Stand', '- Stand']) {
+      open(text)
+      editor.commands.setTextSelection(TextSelection.atStart(editor.state.doc).from)
+      expect([press('Backspace'), press('ArrowLeft')]).toEqual([false, true])
+      editor.destroy()
+    }
+    open('')
   })
 })

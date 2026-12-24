@@ -82,7 +82,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
-      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
+      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept); nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
   },
   'lib/documents/upload-links.ts::linkedUploadFile': {
     exempt:

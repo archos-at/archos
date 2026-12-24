@@ -221,3 +221,33 @@ def test_a_commit_is_judged_by_its_own_files(checkout, monkeypatch):
     monkeypatch.setenv("GIT_INDEX_FILE", str(checkout / ".git" / "index"))
 
     assert repo_files(checkout, "*.py") == []
+
+
+def a_task(tmp_path: Path) -> dict[str, str]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    (bin_dir / "task").write_text(f'#!/bin/sh\necho "$@" >> "{tmp_path}/task-calls"\n')
+    (bin_dir / "task").chmod(0o755)
+    return {"PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+
+def test_a_fresh_worktree_is_told_to_set_itself_up_and_nothing_is_installed(checkout, tmp_path):
+    worktree = tmp_path / "worktree"
+    run(checkout, "git", "worktree", "add", "-q", str(worktree))
+
+    done = launcher(worktree, "first-session", **a_task(tmp_path))
+
+    assert done.returncode == 0
+    assert "run task setup before tests or a commit" in done.stderr
+    assert not (tmp_path / "task-calls").exists()
+    assert not (worktree / ".venv").exists()
+
+
+def test_a_worktree_that_is_set_up_and_the_main_checkout_hear_nothing(checkout, tmp_path):
+    worktree = tmp_path / "worktree"
+    run(checkout, "git", "worktree", "add", "-q", str(worktree))
+    (worktree / ".venv").mkdir()
+    (worktree / "apps" / "workspace" / "node_modules").mkdir(parents=True)
+
+    assert launcher(worktree, "first-session").stderr == ""
+    assert launcher(checkout, "first-session").stderr == ""

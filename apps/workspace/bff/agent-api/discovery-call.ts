@@ -1,8 +1,7 @@
 import 'server-only'
 
 import { withConversationOrigin } from './operation-origin'
-import { ownDocumentNamed } from './own-document-named'
-import { ownShelfReadable } from './own-shelf'
+import { ownShelfReadable, reachOf } from './own-shelf'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { ApiError } from '@/lib/api/errors'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
@@ -34,14 +33,14 @@ import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS } from './evidence-record'
 import { fromBackendResult, fromOperationResult, recordsIn, said, withRecords } from './discovery-results'
 import { faultsOf } from './input-faults'
 import { isRecord } from './json-record'
-import { type AgentOperation, annotationsOf } from './operation'
+import { type AgentOperation, PERSONAL_SHELF, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, findOperation, renamedTo } from './catalog'
 import { oncePerKey } from './door-idempotency'
 import { proposeOperation } from './operation-proposals'
 import { ANSWER_PAGE, oneLine } from './print'
 import { valuesBefore } from './read-before'
 import { type ProposalBudget, RUN_PROPOSALS_SPENT, returnProposal, takeProposal } from './proposal-budget'
-import { shelfWordOfSearch } from './shelf-word'
+import { SHELF_WORD, shelfWordOfSearch } from './shelf-word'
 import type { ActingTurn } from './acting-session'
 import {
   callDecision,
@@ -105,7 +104,7 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
-    const document = op.ownDocumentIn && !turn ? await ownDocumentNamed(ctx, input[op.ownDocumentIn]) : null
+    const ownShelf = !turn && ownShelfReadable(ctx) && (projectId === undefined || input[SHELF_WORD] === PERSONAL_SHELF)
     if (op.countsLooks) look = await takeLook(principal, Date.now())
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
@@ -113,7 +112,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
       ...(look ? { looks: look.before } : {}),
-      ...(document ? { document } : {}),
+      ...(ownShelf ? { ownShelf: true as const } : {}),
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (result.ok) shown = result.body
@@ -186,7 +185,7 @@ export async function readOperationBody(
     }
     const turn = turnOf(ctx.principal)
     const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
-      ownShelfReadable: ownShelfReadable(ctx),
+      ...reachOf(ctx),
       ...(turn ? { turn } : {}),
     })
     const late = result.ok ? await readGateFor(ctx.principal).afterRead(op, input) : null
@@ -436,8 +435,7 @@ export async function executeOperation(
     const result = await callOperation(op, withConversationOrigin(op, input, ctx.principal.conversationId), ctx.principal.session, 'agent', {
       decisionSource: ctx.decisionSource,
       clientId: ctx.principal.clientId ?? undefined,
-      ...actingDoorOf(ctx),
-      ownShelfReadable: ownShelfReadable(ctx),
+      ...reachOf(ctx),
       ...(turn ? { turn } : {}),
     })
     const late = annotationsOf(op).readOnlyHint ? await gate.afterRead(op, input) : null

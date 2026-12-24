@@ -13,10 +13,10 @@ import { leftToTheSweep } from '@/lib/documents/stale-pending'
 import { promoteVersionToPublished } from '@/lib/documents/version-repository'
 import { declareDocuments } from '@/lib/files/declaration'
 import { onPageSettled } from './mentions'
-import type { PageHold } from './page-wire'
-import { listPagesToSettle, passScreening, stopSettling } from './repository'
+import { settlesByItself, type PageHold } from './page-wire'
+import { listPagesToSettle, listUntimedAgentEdits, passScreening, stopSettling, type PageToSettle } from './repository'
 import { holdsOn } from './screening'
-import { storedText, workingCopyOf } from './working-copy'
+import { readWorkingCopy, storedText, type WorkingCopy } from './working-copy'
 
 export const PAGE_SETTLES_AFTER_MS = 2 * 60_000
 export const PAGES_SETTLED_AT_ONCE = 200
@@ -43,7 +43,7 @@ export async function settleDraft(document: Document, draft: DocumentVersion, by
     draft.id,
     id,
     organizationId,
-    { state: 'draft', round: 'none' },
+    { state: 'draft', round: 'none', contentHash: draft.contentHash },
     { state: 'published', origin: 'filing', publishedBy: by.userId, publishedAt: new Date(), screenedHash: draft.contentHash },
     undefined,
     draft.baseVersionId,
@@ -80,9 +80,15 @@ export interface PageSweep {
   failed: number
 }
 
+async function pagesDue(now: Date): Promise<PageToSettle[]> {
+  const timed = await listPagesToSettle(now, PAGES_SETTLED_AT_ONCE)
+  const room = PAGES_SETTLED_AT_ONCE - timed.length
+  return room > 0 ? [...timed, ...(await listUntimedAgentEdits(new Date(now.getTime() - PAGE_SETTLES_AFTER_MS), room))] : timed
+}
+
 export async function settleQuietPages(now: Date = new Date()): Promise<PageSweep> {
   const sweep: PageSweep = { settled: 0, held: 0, left: 0, failed: 0 }
-  for (const due of await listPagesToSettle(now, PAGES_SETTLED_AT_ONCE)) {
+  for (const due of await pagesDue(now)) {
     try {
       const settling = await withSystemReader(due.organizationId, 'ingestion-recovery', () => settlePage(due, now))
       if (settling.settled) sweep.settled += 1
@@ -96,13 +102,14 @@ export async function settleQuietPages(now: Date = new Date()): Promise<PageSwee
   return sweep
 }
 
-async function settlePage(due: { documentId: string; organizationId: string; editedBy: string }, dueBy: Date): Promise<Settling> {
+async function settlePage(due: PageToSettle, dueBy: Date): Promise<Settling> {
   const document = await findDocumentInOrg(due.documentId, due.organizationId, internalRead('reloaded'))
-  const working = document ? await workingCopyOf(document) : null
-  const settling =
-    working?.draft && working.standing === 'typing'
-      ? await settleDraft(working.document, working.draft, { userId: due.editedBy, email: null })
-      : LOST
+  const isQuiet = ({ page, standing }: WorkingCopy): boolean => settlesByItself(standing) && (!page?.settlesAt || page.settlesAt <= dueBy)
+  const settling = document
+    ? await readWorkingCopy(document, async (working) =>
+        working.draft && isQuiet(working) ? settleDraft(document, working.draft, { userId: due.editedBy, email: null }) : LOST,
+      )
+    : LOST
   await stopSettling(due.documentId, due.organizationId, dueBy, settling.settled || settling.held.length === 0 ? null : settling.held)
   return settling
 }

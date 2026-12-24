@@ -15,8 +15,24 @@ export function writeAtStart(view: EditorView, carried: string, caret: CaretBesi
   view.focus()
 }
 
-export function isAtTop(view: EditorView): boolean {
+const PLAIN_LINE_DEPTH = 1
+
+function withoutFirstLine(view: EditorView): void {
+  const { doc, tr } = view.state
+  const first = doc.firstChild
+  if (first && first.content.size === 0 && doc.childCount > 1) view.dispatch(closeHistory(tr.delete(0, first.nodeSize)))
+}
+
+/** Up, left and Backspace lead from the start of the text to the title above it; an empty first line goes with Backspace. */
+export function leavesTop(view: EditorView, { key, shiftKey, altKey, metaKey, ctrlKey }: KeyboardEvent): boolean {
   const { selection, doc } = view.state
-  if (!(selection instanceof TextSelection) || !selection.empty) return false
-  return selection.$from.sameParent(Selection.atStart(doc).$from) && view.endOfTextblock('up')
+  const isAlone = selection instanceof TextSelection && selection.empty && selection.$from.sameParent(Selection.atStart(doc).$from)
+  if (!isAlone || shiftKey || altKey || metaKey || ctrlKey) return false
+  const { $from } = selection
+  if (key === 'ArrowUp') return view.endOfTextblock('up')
+  if ($from.parentOffset > 0) return false
+  if (key === 'ArrowLeft') return true
+  if (key !== 'Backspace' || $from.depth > PLAIN_LINE_DEPTH || $from.parent.type.name !== 'paragraph') return false
+  withoutFirstLine(view)
+  return true
 }

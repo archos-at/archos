@@ -44,6 +44,7 @@ export const MERGED_ROUTES = {
   'document-read': {
     text: 'document-text-get',
     page: 'wiki-read',
+    'page-sources': 'wiki-sources-get',
     visual: 'document-visual-details-get',
     model: 'document-model-get',
     rooms: 'document-rooms-list',

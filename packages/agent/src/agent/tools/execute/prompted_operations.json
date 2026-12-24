@@ -71,7 +71,7 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus."
           },
           "context": {
             "maximum": 3,
@@ -127,7 +127,7 @@
           },
           "path": {
             "type": "string",
-            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
+            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
           },
           "query": {
             "description": "Search terms in the documents' language: topic and year, not the raw question.",
@@ -171,7 +171,7 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus."
           },
           "against": {
             "type": "string",
@@ -260,7 +260,7 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus."
           },
           "added_since": {
             "type": "string",
@@ -404,7 +404,7 @@
         "properties": {
           "projectId": {
             "type": "string",
-            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the conversation’s own files, the office shelf and the shared building-law corpus."
+            "description": "The project whose documents this call also reaches, from project-list. The person must be able to chat in it. Without it: the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus."
           },
           "contact_sheet": {
             "default": false,

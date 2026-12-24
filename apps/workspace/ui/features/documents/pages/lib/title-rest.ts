@@ -7,17 +7,17 @@ export interface TitleRestMoves {
   readonly onTakenAgain: (rest: string) => void
 }
 
-interface TitleRest {
+export interface TextFromTitle {
   readonly text: string
   readonly from: number
   readonly isInText: boolean
 }
 
-const key = new PluginKey<TitleRest | null>('pageTitleRest')
+const key = new PluginKey<TextFromTitle | null>('pageTitleRest')
 
-export const carryTitleRest = (tr: Transaction, text: string): Transaction => tr.setMeta(key, { text, from: 0, isInText: true } satisfies TitleRest)
+export const carryTitleRest = (tr: Transaction, text: string): Transaction => tr.setMeta(key, { text, from: 0, isInText: true } satisfies TextFromTitle)
 
-function followed(rest: TitleRest, tr: Transaction): TitleRest | null {
+export function followed(rest: TextFromTitle, tr: Transaction): TextFromTitle | null {
   const isUndoOrRedo = isHistoryTransaction(tr)
   if (rest.isInText) {
     const { pos, deletedAcross } = tr.mapping.mapResult(rest.from + 1)
@@ -36,11 +36,11 @@ export const TitleRestInText = Extension.create<TitleRestMoves>({
   addProseMirrorPlugins() {
     const { onReturned, onTakenAgain } = this.options
     return [
-      new Plugin<TitleRest | null>({
+      new Plugin<TextFromTitle | null>({
         key,
         state: {
           init: () => null,
-          apply: (tr, rest) => (tr.getMeta(key) as TitleRest | undefined) ?? (rest && tr.docChanged ? followed(rest, tr) : rest),
+          apply: (tr, rest) => (tr.getMeta(key) as TextFromTitle | undefined) ?? (rest && tr.docChanged ? followed(rest, tr) : rest),
         },
         view: () => ({
           update: ({ state }, before) => {

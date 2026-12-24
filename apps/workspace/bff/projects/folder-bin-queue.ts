@@ -13,6 +13,20 @@ export interface FolderBinPayload {
   derivedRemoval?: DerivedRemovalRecord
   purged?: FolderPurgeCounts
   documentId?: string
+  subpages?: SubpagesInBin
+}
+
+export interface SubpageHolder {
+  id: string
+  folderId: string | null
+  documentIds: string[]
+}
+
+export interface SubpagesInBin {
+  pages: number
+  holders: SubpageHolder[]
+  stayed: { id: string; from: string }[]
+  movedTo: string | null
 }
 
 export interface FolderPurgeCounts {

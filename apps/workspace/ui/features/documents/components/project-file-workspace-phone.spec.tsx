@@ -262,11 +262,11 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBeDefined())
   })
 
-  it('lets a reader who may only read select (to download a ZIP), but offers no new folder', async () => {
+  it('lets a reader who may only read select (to download a ZIP), but add nothing', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))
     await user.click(await screen.findByTestId('files-more'))
     expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
-    expect(screen.queryByTestId('files-new-folder')).toBeNull()
+    expect(screen.queryByTestId('files-add')).toBeNull()
   })
 })

@@ -13,6 +13,7 @@ import { AppConfigProvider, type AppConfig, useAppConfig } from '@/shared/contex
 import { useLayoutStore } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { useUnsavedChats } from '@/features/chat/hooks/use-unsaved-chats'
+import { useUnsentPages } from '@/features/documents/pages/hooks/use-unsent-pages'
 import type { ThemeMode } from '@/features/layout'
 import { I18nProvider, useLocale, type Locale } from '@/i18n'
 import { THEME_COLOR } from './theme-boot'
@@ -231,5 +232,6 @@ export const Providers = ({ children, config, locale }: ProvidersProps): ReactNo
 const ConversationsHydrator = ({ children }: { children: ReactNode }): ReactNode => {
   useConversationsInit()
   useUnsavedChats()
+  useUnsentPages()
   return <>{children}</>
 }

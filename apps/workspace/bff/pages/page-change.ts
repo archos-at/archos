@@ -1,6 +1,12 @@
+import { UnprocessableError } from '@/lib/api/errors'
 import { withInsert } from './page-insert'
-import { nearestLine, storedPageText, withEdit, withoutBlankEdges } from './page-text'
+import { nearestLine, storedPageText, wholePageText, withEdit } from './page-text'
 import { MAX_PAGE_CHARACTERS, type EditPageRequest } from './page-wire'
+
+export interface AbsentQuote {
+  readonly label: string
+  readonly quote: string
+}
 
 export type ChangeRefusal =
   | { reason: 'not_found'; field: string; wanted: string; text: string }
@@ -8,6 +14,9 @@ export type ChangeRefusal =
   | { reason: 'unbalanced' | 'page_left_open' | 'masked'; field: string }
   | { reason: 'too_long'; characters: number }
   | { reason: 'nothing_changed' }
+  | { reason: 'passage_id'; written: string }
+  | { reason: 'quote_absent'; absent: readonly AbsentQuote[] }
+  | { reason: 'unknown_source'; label: string; document: string }
 
 export type ChangedText = { ok: true; text: string } | { ok: false; refusal: ChangeRefusal }
 
@@ -35,7 +44,7 @@ export function changedText(stored: string, { edits = [], insert = [], wholeText
     if (inserted.reason === 'found_more_than_once') return refused({ reason: inserted.reason, field, count: inserted.count })
     return refused({ reason: inserted.reason, field: `insert[${index}].markdown` })
   }
-  if (wholeText !== undefined) text = `${withoutBlankEdges(inUnixLines(wholeText))}\n`
+  if (wholeText !== undefined) text = wholePageText(inUnixLines(wholeText))
   else if (text.length > MAX_PAGE_CHARACTERS) return refused({ reason: 'too_long', characters: text.length })
 
   const next = storedPageText(stored.includes('\r\n') ? text.replaceAll('\n', '\r\n') : text)
@@ -51,6 +60,9 @@ export function changedBehindMask(stored: string, change: EditPageRequest): Chan
 const LONGEST_LINE_SHOWN = 300
 
 const shown = (line: string): string => (line.length > LONGEST_LINE_SHOWN ? `${line.slice(0, LONGEST_LINE_SHOWN)}…` : line)
+
+const QUOTE_START = 80
+const startOf = (quote: string): string => (quote.length > QUOTE_START ? `${quote.slice(0, QUOTE_START)}…` : quote)
 
 const isEdit = (field: string): boolean => field.startsWith('edits')
 
@@ -80,5 +92,31 @@ export function refusalWords(refusal: ChangeRefusal): string {
       return `The page would be ${refusal.characters} characters long, over the ${MAX_PAGE_CHARACTERS} a page holds, so nothing was changed. Put the text in a page of its own and link it.`
     case 'nothing_changed':
       return 'The page says exactly this already, so nothing was changed.'
+    case 'passage_id':
+      return (
+        `\`${refusal.written}\` names a passage only in this conversation; nobody can open it from a page, so nothing was changed. ` +
+        'Write the source itself behind the sentence, `:cite[Title, clause, page]{document="…" page="…" clause="…" quote="…"}`, with the document, page and words that passage was printed with. ' +
+        'The office’s own agent may keep its passage ids if it calls the operation directly instead of from a script. If it is no source, put it in backticks.'
+      )
+    case 'quote_absent':
+      return (
+        `Quotes that do not stand in their document, so nothing was changed: ${refusal.absent.map(({ label, quote }) => `\`${shown(label)}\` "${startOf(quote)}"`).join(', ')}. ` +
+        'Send the words exactly as the document prints them, with "[...]" for what was left out, or leave `quote` out.'
+      )
+    case 'unknown_source':
+      return (
+        `\`${shown(refusal.label)}\` cites "${shown(refusal.document)}", which is neither a document id nor a file of the base knowledge, so nothing was changed. ` +
+        'Take the document id from the passage or a listing, or for a law its address as `url`.'
+      )
   }
+}
+
+export function changeRefused(refusal: ChangeRefusal): UnprocessableError {
+  const { reason, field, count } = { field: undefined, count: undefined, ...refusal }
+  return new UnprocessableError(refusalWords(refusal), {
+    reason,
+    ...(field === undefined ? {} : { field }),
+    ...(count === undefined ? {} : { count }),
+    ...(refusal.reason === 'quote_absent' && { quotes: refusal.absent.map(({ quote }) => quote) }),
+  })
 }

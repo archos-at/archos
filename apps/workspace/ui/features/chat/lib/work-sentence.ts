@@ -5,7 +5,7 @@ import { bindAbbreviations, nameForPerson } from './document-names'
 import { draftFileName, draftLinkPath } from './draft-links'
 import { formatOfFile } from './file-format'
 import { asItTurnedOut, isOpenModelCall, openModelWords } from './open-model-words'
-import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, isKnownChange, operationPhrase, outcomeUnclear, pageOfStep } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -24,10 +24,11 @@ export interface WorkFold {
   counts: StoredAction['counts']
 }
 
-const SHELF_KEYS: Record<string, string> = {
+export const SHELF_KEYS: Record<string, string> = {
   project: 'project',
   office: 'office',
   office_shelf: 'office',
+  personal: 'personal',
   base: 'base',
   web: 'web',
   session: 'session',
@@ -118,7 +119,7 @@ export const placeLabel = (t: Translator, place: ActionPlace): string => {
 
 const placedFolder = (t: Translator, place: ActionPlace, form: 'object' | 'in'): string =>
   t('thinking.work.place.folderIn', {
-    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`,
+    place: `${t(`thinking.work.place.article.${place.mount}.${form}`)} ${t(`thinking.work.place.crumb.${place.mount}`)}`.trim(),
     folder: breadcrumb(place.folder),
   })
 
@@ -371,7 +372,7 @@ export function workParts(
   const { running = false, fold, where, reading, measured } = options
   const folded = fold && fold.count > 1 ? fold : undefined
   const named = verbAndObject(t, action, where)
-  const countedInWords = folded !== undefined && !isConnectorStep(action) && !action.proposed
+  const countedInWords = folded !== undefined && !isConnectorStep(action) && !action.proposed && !pageOfStep(action)
   const object = countedInWords ? foldedObject(t, action, folded.count) : named.object
   const times = folded && !countedInWords ? { times: folded.count } : {}
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb

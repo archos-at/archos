@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import type { PageView } from '@/lib/pages/page-wire'
-import { PAGE_SCHEMA } from '../lib/page-schema'
+import { pageExtensions } from '../lib/page-extensions'
 import { PageText, pageContent, readPageSource } from '../lib/page-source'
 import { SelectionToolbar } from './selection-toolbar'
 
@@ -17,7 +17,7 @@ let editor: Editor | null = null
 
 function open(markdown: string, words: string) {
   const element = document.body.appendChild(document.createElement('div'))
-  const made = new Editor({ element, extensions: PAGE_SCHEMA, content: pageContent(readPageSource(markdown)) })
+  const made = new Editor({ element, extensions: pageExtensions({ placeholder: () => '', taskLabel: (text) => text, openBlockMenu: () => false }), content: pageContent(readPageSource(markdown)) })
   editor = made
   made.view.coordsAtPos = () => ({ left: 0, right: 0, top: 0, bottom: 0 })
   render(
@@ -25,24 +25,96 @@ function open(markdown: string, words: string) {
       <SelectionToolbar editor={made} page={page} onMark={null} onAsk={null} />
     </I18nProvider>
   )
-  const from = made.state.doc.textContent.indexOf(words) + 1
+  const from = made.state.doc.textBetween(0, made.state.doc.content.size, '\n').indexOf(words) + 1
   act(() => {
     made.view.focus()
     made.commands.setTextSelection({ from, to: from + words.length })
   })
-  return { made, written: () => new PageText().write(made.state.doc).trimEnd() }
+  return { made, written: () => new PageText().write(made.state.doc).trimEnd(), stillMarked: () => made.view.dom.querySelector('.page-selection')?.textContent ?? null }
 }
 const field = (): Promise<HTMLElement> => screen.findByRole('combobox')
 
-beforeEach(() => postSearch.mockResolvedValue({ sections: {} }))
+let isTold = false
+/** A browser tells of a new selection once it stands, the test DOM halfway through setting it. */
+const tellLater = (event: Event): void => {
+  if (isTold) return
+  event.stopImmediatePropagation()
+  setTimeout(() => {
+    isTold = true
+    document.dispatchEvent(new Event('selectionchange'))
+    isTold = false
+  })
+}
+const focusOfTheBrowser = HTMLElement.prototype.focus
+const focused: { readonly element: HTMLElement; readonly staysInPlace: boolean }[] = []
+
+beforeEach(() => {
+  postSearch.mockResolvedValue({ sections: {} })
+  document.addEventListener('selectionchange', tellLater, true)
+  vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
+    focused.push({ element: this, staysInPlace: options?.preventScroll === true })
+    focusOfTheBrowser.call(this, options)
+  })
+})
 afterEach(() => {
   cleanup()
+  document.removeEventListener('selectionchange', tellLater, true)
+  focused.length = 0
   editor?.view.dom.parentElement?.remove()
   editor?.destroy()
   editor = null
+  vi.restoreAllMocks()
+})
+
+describe('turning the marked words into another element', () => {
+  it('opens the choice, keeps the words marked meanwhile, and does what is chosen', async () => {
+    const { made, written, stillMarked } = open('Siehe Protokoll dazu.', 'Protokoll')
+    fireEvent.click(screen.getByTestId('page-turn-into'))
+    const heading = await screen.findByTestId('page-turn-heading2')
+    await waitFor(() => expect(made.view.hasFocus()).toBe(false))
+    expect(screen.getByTestId('page-selection-toolbar')).toBeInTheDocument()
+    expect(stillMarked()).toBe('Protokoll')
+    fireEvent.click(heading)
+    expect(written()).toBe('## Siehe Protokoll dazu.')
+    await waitFor(() => expect(screen.queryByTestId('page-turn-heading2')).not.toBeInTheDocument())
+    expect(made.view.hasFocus()).toBe(true)
+    expect(stillMarked()).toBeNull()
+    expect(screen.getByTestId('page-selection-toolbar')).toBeInTheDocument()
+  })
+
+  it('closes with Escape, back to the words that were marked', async () => {
+    const { made, written } = open('Siehe Protokoll dazu.', 'Protokoll')
+    fireEvent.click(screen.getByTestId('page-turn-into'))
+    fireEvent.keyDown(await screen.findByTestId('page-turn-heading2'), { key: 'Escape' })
+    await waitFor(() => expect(made.view.hasFocus()).toBe(true))
+    expect(written()).toBe('Siehe Protokoll dazu.')
+    const { from, to } = made.state.selection
+    expect(made.state.doc.textBetween(from, to)).toBe('Protokoll')
+  })
 })
 
 describe('a link on marked words', () => {
+  it('leaves the page where it is on a phone, however the field is left', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('iPhone')
+    const { made, written, stillMarked } = open('Siehe Protokoll dazu.', 'Protokoll')
+    focused.length = 0
+    const leave = async (key: string, address?: string): Promise<void> => {
+      fireEvent.click(screen.getByRole('button', { name: 'Link' }))
+      expect(stillMarked()).toBe('Protokoll')
+      if (address !== undefined) fireEvent.change(await field(), { target: { value: address } })
+      await act(async () => void fireEvent.keyDown(await field(), { key }))
+      await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
+      await new Promise((settled) => requestAnimationFrame(settled))
+    }
+    await leave('Escape')
+    await leave('Enter', 'https://example.com')
+    expect(written()).toBe('Siehe [Protokoll](https://example.com) dazu.')
+    await leave('Escape')
+    const backInText = focused.filter(({ element }) => element === made.view.dom)
+    expect(backInText.length).toBeGreaterThanOrEqual(3)
+    expect(backInText.filter(({ staysInPlace }) => !staysInPlace)).toEqual([])
+  })
+
   it('is asked for by Ctrl+K, before the search of the workspace hears of it', async () => {
     const { made } = open('Siehe Protokoll dazu.', 'Protokoll')
     const heard = fireEvent.keyDown(made.view.dom, { key: 'k', ctrlKey: true })

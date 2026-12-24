@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
-import { CitationSheet } from '@/features/chat/components/CitationMarker'
+import { CitationSheet } from '@/features/chat/components/cited-marker'
 import { CitationPeek } from '@/features/chat/components/CitationPeek'
 import { CitationTitle } from '@/features/chat/components/CitationTitle'
 import { buildCitationModel, type CitationRef } from '@/features/chat/lib/citations'

@@ -1,5 +1,6 @@
 import { closesCodeFence, openingCodeFence, type CodeFence } from './code-fence'
 import { isDelimiterRow } from './markdown-table'
+import { withCitationsNamed } from './page-citations'
 import { leafDirectiveText, withPersonsNamed } from './page-directives'
 
 export const withoutMarks = (markdown: string): string =>
@@ -49,7 +50,7 @@ const lineInWords = (line: string): string => {
 export function markdownInWords(markdown: string): string {
   const lines: string[] = []
   let fence: CodeFence | null = null
-  for (const line of markdown.split('\n')) {
+  for (const line of withCitationsNamed(markdown).split('\n')) {
     if (fence) {
       if (closesCodeFence(line, fence)) fence = null
       else lines.push(line)

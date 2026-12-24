@@ -8,7 +8,7 @@ import { type Row, isEmpty, isLong, label, plain, quoted, quotedWord } from './c
 import type { Answer, Section } from './page'
 import { nounOfRoute, shapeOf } from './shape'
 import { FOLLOW, REPLACES_WITHOUT_SAYING, UNDONE_BY_THE_PERSON, type RouteCall, UNDO, idOf, nextOf } from './undo'
-import { waitsForThePerson, whatStayedBehind } from './wiki-page-layout'
+import { whatStayedBehind, whenSearchUsesIt } from './wiki-page-layout'
 
 export interface Receipt {
   readonly op: AgentOperation
@@ -104,8 +104,8 @@ function undoLine(receipt: Receipt, changed: readonly Change[]): string {
     const { name, input: variant } = callOfRoute(next.route, {})
     return `To undo it, use ${name}${Object.entries(variant).map(([key, value]) => ` with ${key} ${String(value)}`).join('')}.`
   }
-  const byThePerson = UNDONE_BY_THE_PERSON[op.name as OperationName]
-  if (byThePerson) return `To undo it, use ${byThePerson}: that is the person’s decision.`
+  const where = UNDONE_BY_THE_PERSON[op.name as OperationName]
+  if (where) return `The person can undo it ${where}; you cannot.`
   return op.method === 'PATCH' || op.method === 'PUT' || REPLACES_WITHOUT_SAYING.has(op.name) ? 'The old value is not known here, so there is no call that takes this back.' : 'This cannot be undone.'
 }
 
@@ -149,7 +149,7 @@ export function receiptAnswer(receipt: Receipt): Answer {
   return {
     head: [`${follow ? 'Started' : 'Done'}: ${summary}`],
     sections,
-    notes: [...links, ...(isRecord(body) ? [...whatStayedBehind(body), ...waitsForThePerson(body)] : [])],
+    notes: [...links, ...(isRecord(body) ? [...whatStayedBehind(body), ...whenSearchUsesIt(body)] : [])],
     calls: [follow ? `Follow it: ${callText(follow)}` : '', undoLine(receipt, changed)].filter((line) => line !== ''),
   }
 }

@@ -9,6 +9,7 @@ import {
   calloutTone,
   isCardDirective,
 } from '@/lib/text/page-directives'
+import { withoutCitations } from '@/lib/text/page-citations'
 import { pageTree } from '@/lib/text/page-tree'
 import { pageIconIn } from './page-icon'
 import type { OpeningBlock, OpeningRun, PageOpening } from './opening-wire'
@@ -172,6 +173,6 @@ class Opening {
 }
 
 export function openingOf(markdown: string): PageOpening {
-  const { source, tree } = pageTree(markdown)
+  const { source, tree } = pageTree(withoutCitations(markdown))
   return new Opening(source).blocksOf(tree.children)
 }

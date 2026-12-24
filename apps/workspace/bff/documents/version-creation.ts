@@ -2,7 +2,7 @@ import 'server-only'
 import { ConflictError, ForbiddenError } from '@/lib/api/errors'
 import { fileOf } from './file-of'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { DocumentVersion } from '@/lib/db/schema/document-versions'
+import type { DocumentSubmitActor, DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { forgetFile } from '@/lib/storage/admission'
 import { getAccessibleDocument } from './access'
@@ -40,6 +40,7 @@ export interface CreateVersionInput {
   supplier?: BytesSupplier
   originConversationId?: string | null
   automatic?: { changeNote: string | null }
+  writtenBy?: DocumentSubmitActor
 }
 
 export async function createDocumentVersion(
@@ -65,7 +66,7 @@ export async function createDocumentVersion(
     screenedHash: screenedHashAtWrite(input.document, input.supplier ?? 'person', input.contentHash),
     createdBy: session.userId,
     originConversationId: input.originConversationId ?? null,
-    createdByActor: input.actingHuman === false ? ('agent' as const) : ('human' as const),
+    createdByActor: input.writtenBy ?? (input.actingHuman === false ? ('agent' as const) : ('human' as const)),
     createdInConversationId: input.originConversationId ?? null,
     baseVersionId: transition.to === 'draft' ? input.document.publishedVersionId : null,
     origin: ORIGIN_BY_OP[input.op],
@@ -93,6 +94,7 @@ export type UploadedBytes = Pick<DocumentVersion, 'contentType' | 'fileSize' | '
   fileId: string
   originConversationId?: string | null
   automatic?: CreateVersionInput['automatic']
+  writtenBy?: DocumentSubmitActor
 }
 
 export async function recordUploadedVersionOrForget(
@@ -112,6 +114,7 @@ export async function recordUploadedVersionOrForget(
         contentHash: stored.contentHash,
         originConversationId: stored.originConversationId ?? null,
         automatic: stored.automatic,
+        writtenBy: stored.writtenBy,
         request,
       }).catch((error: unknown) => {
         if (error instanceof DocumentDeletedError) return null

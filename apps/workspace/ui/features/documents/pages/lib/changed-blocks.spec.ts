@@ -1,8 +1,7 @@
 import { getSchema } from '@tiptap/core'
 import { Node as PageNode } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
-import { changesOfPage } from './changed-blocks'
-import { changesBetween } from './page-merge'
+import { changesBetween, changesOfPage } from './changed-blocks'
 import { PAGE_SCHEMA } from './page-schema'
 import { pageContent, readPageSource } from './page-source'
 

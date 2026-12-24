@@ -1,0 +1,18 @@
+diff --git a/lib/cookie/urilities/CookieStringUtility.js b/lib/cookie/urilities/CookieStringUtility.js
+index 13d6115aa694ddfeefccbc30a63bb12381ff5732..0e76c712a2df6644d518ec9c299f75ce6f6a7b20 100644
+--- a/lib/cookie/urilities/CookieStringUtility.js
++++ b/lib/cookie/urilities/CookieStringUtility.js
+@@ -38,9 +38,11 @@ export default class CookieStringUtility {
+                 case 'expires':
+                     cookie.expires = new Date(value);
+                     break;
+-                case 'max-age':
+-                    cookie.expires = new Date(parseInt(value, 10) * 1000 + Date.now());
++                case 'max-age': {
++                    const seconds = parseInt(value, 10);
++                    cookie.expires = new Date(seconds <= 0 ? 0 : seconds * 1000 + Date.now());
+                     break;
++                }
+                 case 'domain':
+                     cookie.domain = value;
+                     break;

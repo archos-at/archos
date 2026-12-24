@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { DocumentView } from './document-view'
 import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { documentKey } from '../../lib/selection-key'
 import { mockFile, openDetails } from './document-view.fixtures'
 
 describe('DocumentView', () => {
@@ -104,6 +105,20 @@ describe('DocumentView', () => {
     expect(screen.queryByText('dispatch_failed')).toBeNull()
   })
 
+  describe('asking a colleague, in Details', () => {
+    const page = { ...mockFile, filename: 'Bemusterung.md', contentType: 'text/markdown', authoredBy: 'user' as const }
+    it.each([
+      ['a file the agent has read', { ...mockFile, status: 'completed' }, true],
+      ['a file the agent is still reading', { ...mockFile, status: 'processing' }, false],
+      ['a page the agent has not read yet', { ...page, status: 'stored' }, true],
+      ['a page that is held back', { ...page, status: 'quarantined' }, false],
+    ])('%s', (_, file, offered) => {
+      render(<DocumentView placement="page" file={file} projectId="proj-1" canCollaborate />)
+      openDetails()
+      expect(screen.queryAllByRole('button', { name: 'Ask a colleague' })).toHaveLength(offered ? 1 : 0)
+    })
+  })
+
   describe('the file operations', () => {
     it('puts them behind the header ⋯ with Download, and not in Details', async () => {
       const user = userEvent.setup()
@@ -153,6 +168,16 @@ describe('DocumentView', () => {
       expect(onClose).toHaveBeenCalled()
     })
 
+    it('moves and duplicates a file, as its row does', async () => {
+      const onCopy = vi.fn(async () => 1)
+      const user = userEvent.setup()
+      render(<DocumentView placement="page" file={{ ...mockFile, folderId: 'f-1' }} projectId="proj-1" onCopy={onCopy} />)
+      await user.click(screen.getByTestId('document-actions-trigger'))
+      expect(await screen.findByTestId('document-action-move')).toBeInTheDocument()
+      await user.click(screen.getByTestId('document-action-duplicate'))
+      expect(onCopy).toHaveBeenCalledWith([documentKey('doc-1')], 'f-1')
+    })
+
     it('offers a read-only viewer nothing that mutates', async () => {
       const user = userEvent.setup()
       render(<DocumentView placement="page" file={mockFile} projectId="proj-1" canManage={false} />)
@@ -160,6 +185,7 @@ describe('DocumentView', () => {
 
       expect(await screen.findByRole('menuitem', { name: /^download/i })).toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: /rename/i })).toBeNull()
+      expect(screen.queryByTestId('document-action-move')).toBeNull()
       expect(screen.queryByRole('menuitem', { name: /delete/i })).toBeNull()
     })
   })

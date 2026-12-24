@@ -54,7 +54,7 @@ describe('POST /api/documents/zip/download', () => {
       name: 'Pläne.zip',
       bytes: 10,
       directories: ['Pläne'],
-      entries: [{ documentId: 'a', path: 'Pläne/Grundriss.pdf', size: 10 }],
+      entries: [{ documentId: 'a', path: 'Pläne/Grundriss.pdf', size: 10, isPage: false }],
     })
     vi.mocked(getAccessibleDocument).mockResolvedValue(doc)
     zip.mockImplementation(async () => new Response('PK-archive', { headers: { 'content-type': 'application/zip' } }))

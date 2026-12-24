@@ -60,7 +60,8 @@ describe('text pasted into a page', () => {
   })
 })
 
-it('drops pictures of other sites from pasted content and keeps our own', () => {
-  const pasted = pastedHtml('<p>a<img src="https://other.example/x.png"><img src="//other.example/y.png"><img src="/\\other.example/z.png"><img src="/api/documents/d/image"></p>')
-  expect(pasted).toBe('<p>a<img src="/api/documents/d/image"></p>')
+it('drops pictures of other sites from pasted content, counts them and keeps our own', () => {
+  const { html, leftOut } = pastedHtml('<p>a<img src="https://other.example/x.png"><img src="//other.example/y.png"><img src="/\\other.example/z.png"><img src="/api/documents/d/image"><img src="https://office.example/api/documents/e/image"></p>', 'https://office.example')
+  expect(html).toBe('<p>a</p><img src="/api/documents/d/image"><img src="/api/documents/e/image">')
+  expect(leftOut).toBe(3)
 })

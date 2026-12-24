@@ -1,8 +1,7 @@
 import type { Nodes } from 'mdast'
+import { withoutCitations } from '@/lib/text/page-citations'
 import { PERSON_DIRECTIVE } from '@/lib/text/page-directives'
 import { pageTree } from '@/lib/text/page-tree'
-
-const HTML_BREAK = /^<br\s*\/?>$/i
 
 const writtenAs = (node: Nodes, source: string): string => source.slice(node.position?.start.offset ?? 0, node.position?.end.offset ?? 0)
 
@@ -16,7 +15,7 @@ export function wordsIn(node: Nodes, source: string, beforePerson = ''): string 
     case 'break':
       return '\n'
     case 'html':
-      return HTML_BREAK.test(node.value) ? '\n' : node.value
+      return node.value
     case 'image':
     case 'imageReference':
       return node.alt ?? ''
@@ -44,7 +43,7 @@ function blocksIn(node: Nodes, source: string): string[] {
 }
 
 export function wordsOfMarkdown(markdown: string): string {
-  const { source, tree } = pageTree(markdown)
+  const { source, tree } = pageTree(withoutCitations(markdown))
   return blocksIn(tree, source)
     .map((block) => block.trim())
     .filter((block) => block !== '')
