@@ -271,8 +271,9 @@ export const cad: typeof en.cad = {
     stays: '{count, plural, one {# bleibt} other {# bleiben}}',
     takeIn: 'Dazunehmen',
     unlikeBy: {
-      values: '{count, plural, one {# weicht ab, {field} bisher {values}} other {# weichen ab, {field} bisher {values}}}',
-      field: '{count, plural, one {# weicht bisher von den übrigen ab: {field}} other {# weichen bisher von den übrigen ab: {field}}}',
+      values:
+        '{count, plural, one {# hat} other {# haben}} bisher einen anderen Wert für {field} als {others, plural, one {das übrige} other {die übrigen #}}: {values}',
+      field: '{count, plural, one {# hat} other {# haben}} bisher einen anderen Wert für {field} als {others, plural, one {das übrige} other {die übrigen #}}',
       thickness: '{count, plural, one {# ist bisher anders dick als die übrigen} other {# sind bisher anders dick als die übrigen}}',
       name: '{count, plural, one {# heißt anders: {example}} other {# heißen anders, etwa {example}}}',
       unsaid: '{count, plural, one {# hat einen anderen Aufbau oder Namen} other {# haben einen anderen Aufbau oder Namen}}',

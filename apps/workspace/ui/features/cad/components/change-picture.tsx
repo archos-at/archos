@@ -141,11 +141,12 @@ function ChangePlan({
       case 'values':
         return t('plan.unlikeBy.values', {
           count,
+          others: told.others,
           field: words.field(told.field),
           values: new Intl.ListFormat(locale).format(told.values.map((value) => words.pair(value, null, told.field).before)),
         })
       case 'field':
-        return t('plan.unlikeBy.field', { count, field: words.field(told.field) })
+        return t('plan.unlikeBy.field', { count, others: told.others, field: words.field(told.field) })
       case 'name':
         return t('plan.unlikeBy.name', { count, example: told.example })
       default:

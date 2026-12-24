@@ -258,8 +258,8 @@ export const cad = {
     stays: '{count, plural, one {# stays} other {# stay}}',
     takeIn: 'Include',
     unlikeBy: {
-      values: '{count, plural, one {# differs, {field} so far {values}} other {# differ, {field} so far {values}}}',
-      field: '{count, plural, one {# differs from the others so far: {field}} other {# differ from the others so far: {field}}}',
+      values: '{count, plural, one {# has} other {# have}} a different {field} so far than {others, plural, one {the other one} other {the other #}}: {values}',
+      field: '{count, plural, one {# has} other {# have}} a different {field} so far than {others, plural, one {the other one} other {the other #}}',
       thickness: '{count, plural, one {# differs in thickness from the others} other {# differ in thickness from the others}}',
       name: '{count, plural, one {# is named differently: {example}} other {# are named differently, such as {example}}}',
       unsaid: '{count, plural, one {# has another build-up or name} other {# have another build-up or name}}',

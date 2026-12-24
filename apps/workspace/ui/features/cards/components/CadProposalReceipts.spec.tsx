@@ -148,7 +148,7 @@ describe('a proposed change to the open model', () => {
 
   it('points out the elements unlike the others, and leaves them out with one press and back', async () => {
     draw(drawn(WALL_SCENE, 'previewed', { id: 'unlike' }), 'proposed')
-    expect(await screen.findByText(/^5 weichen ab, .* bisher .*Stahlbeton/)).toBeTruthy()
+    expect(await screen.findByText(/^5 haben bisher einen anderen Wert für .* als die übrigen 10: .*Stahlbeton/)).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Diese auslassen' }))
     expect(await screen.findByRole('button', { name: '10 Wände ändern' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dazunehmen' }))
@@ -160,7 +160,7 @@ describe('a proposed change to the open model', () => {
     const changes = [{ ...first, before: 2.46 }, { ...second, before: 0 }, ...rest]
     const unlike = [first, second].map(({ guid }) => guid ?? '')
     draw(drawn({ ...WALL_SCENE, changes, picture: { ...WALL_SCENE.picture, unlike } }, 'previewed', { id: 'several' }), 'proposed')
-    expect(await screen.findByText(/^2 weichen ab, Höhe bisher 2,46.* und 0/)).toBeTruthy()
+    expect(await screen.findByText(/^2 haben bisher einen anderen Wert für Höhe als die übrigen \d+: 2,46.* und 0/)).toBeTruthy()
   })
 
   it('brings the one line that remains back into view when a card in sight is turned down', async () => {
