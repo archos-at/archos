@@ -37,7 +37,7 @@ namespace PanelSetup
         public static Screen Looking(Texts texts) => new Screen(texts.Looking, "", track: Track.Running);
 
         public static Screen Ready(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir, bool bringsTapir) =>
-            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? string.Format(texts.FoundDemoBody, DemoShortcut.Name(archicads[0].Version)) : texts.FoundBody, texts.Install,
+            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? NamingStartMenuEntry(texts.FoundDemoBody, archicads[0].Version) : texts.FoundBody, texts.Install,
                 note: WhatGoesWhere(texts, archicads, bringsTapir && !oldTapir));
 
         public static Screen Update(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>
@@ -45,7 +45,7 @@ namespace PanelSetup
 
         public static Screen Interrupted(Texts texts) => new Screen(texts.Interrupted, texts.InterruptedBody, texts.Continue);
         public static Screen Repair(Texts texts) => new Screen(texts.RepairTitle, texts.RepairBody, texts.Repair);
-        public static Screen InstalledDemo(Texts texts, int archicad) => new Screen(texts.RepairTitle, texts.InstalledDemoBody, OpenButton(texts, archicad), light: 1);
+        public static Screen InstalledDemo(Texts texts, int archicad) => new Screen(texts.RepairTitle, NamingStartMenuEntry(texts.InstalledDemoBody, archicad), OpenButton(texts, archicad), light: 1);
         public static Screen Newer(Texts texts, int archicad) => new Screen(texts.NewerTitle, texts.NewerBody, OpenButton(texts, archicad), light: 1);
         public static Screen Asking(Texts texts) => new Screen(texts.AskingTitle, texts.AskingBody, track: Track.Running);
         public static Screen Working(Texts texts, bool removing, double share) =>
@@ -60,7 +60,8 @@ namespace PanelSetup
 
         public static Screen TooNew(Texts texts, int version) => new Screen(string.Format(texts.TooNew, "Archicad " + version), texts.TooNewBody, texts.OpenWorkspace);
 
-        public static Screen Done(Texts texts, int archicad) => new Screen(texts.Done, Facts.OnlyInDemoMode ? texts.DoneDemoBody : texts.DoneBody, OpenButton(texts, archicad), light: 1);
+        public static Screen Done(Texts texts, int archicad) =>
+            new Screen(texts.Done, Facts.OnlyInDemoMode ? NamingStartMenuEntry(texts.DoneDemoBody, archicad) : texts.DoneBody, OpenButton(texts, archicad), light: 1);
         public static Screen Starting(Texts texts, int archicad) => new Screen(string.Format(texts.Starting, "Archicad " + archicad), texts.StartingBody, track: Track.Running, light: 1);
         public static Screen AskRemove(Texts texts) => new Screen(texts.AskRemove, texts.AskRemoveBody, texts.Remove);
         public static Screen Removed(Texts texts) => new Screen(texts.Removed, texts.RemovedBody, texts.Close, light: 0.25);
@@ -89,6 +90,9 @@ namespace PanelSetup
 
         private static string WhatGoesWhere(Texts texts, IReadOnlyList<Archicad> archicads, bool withTapir) =>
             string.Format(withTapir ? texts.BringsWithTapir : texts.Brings, Name(texts, archicads)) + " " + (withTapir ? texts.WhereToRemoveWithTapir : texts.WhereToRemove);
+
+        /// <summary>A sentence about the entry that opens this Archicad in its demo mode, with the name the start menu shows for it.</summary>
+        private static string NamingStartMenuEntry(string sentence, int archicad) => string.Format(sentence, DemoShortcut.Name(archicad));
 
         private static string OpenButton(Texts texts, int archicad) => string.Format(Facts.OnlyInDemoMode ? texts.OpenArchicadDemo : texts.OpenArchicad, "Archicad " + archicad);
 
