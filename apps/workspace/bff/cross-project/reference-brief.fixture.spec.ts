@@ -11,6 +11,7 @@ import type { Project } from '@/lib/db/schema/projects'
 
 vi.mock('@/lib/projects/repository', () => ({ listProjectsInOrg: vi.fn(), findProjectInOrg: vi.fn() }))
 
+import { profileFactNames } from '@/lib/project-intake/fact-names'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { renderReferenceBrief } from './reference-brief'
@@ -42,11 +43,9 @@ interface FixtureOffice {
 }
 
 const PER_BUILDING: ReadonlySet<string> = new Set(
-  projectIntakeDefinitionV1.stages
-    .filter((stage) => stage.scope === 'building')
-    .flatMap((stage) => stage.questions)
-    .map((question) => /^\/facts\/([a-z_]+)\/value$/.exec(question.writesTo ?? '')?.[1])
-    .filter((key): key is string => Boolean(key))
+  profileFactNames(projectIntakeDefinitionV1)
+    .facts.filter((fact) => fact.scope === 'building')
+    .map((fact) => fact.name)
 )
 
 function asProject(office: FixtureOffice, fixture: FixtureProject): Project {

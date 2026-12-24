@@ -25,8 +25,7 @@ export const references = {
   fields: {
     period: 'Period',
     bundesland: 'Federal state',
-    oibEdition: 'OIB edition',
-    oibEditionValue: 'OIB guidelines {edition}',
+    filedOn: 'Filed',
     sharedTraits: 'In common',
     noSharedTraits: 'Nothing in common recorded.',
     notRecorded: 'not recorded',

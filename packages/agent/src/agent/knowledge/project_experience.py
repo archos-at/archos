@@ -194,10 +194,9 @@ FetchPages = Callable[[str, str], Iterable[tuple[Any, str]] | None]
 def _choose_system_prompt(limit: int) -> str:
     return (
         "You read the list of documents of one building project and choose the ones most likely to "
-        "state the building's facts (its country and Land, building class, Bauweise, Nutzungen, the Vorhabensart, "
-        "the edition of the technical rules it was planned under) or the decisions the project made and the "
-        "conditions it had to meet. Each "
-        "line gives a file name, the document's type and tags when known, and the start of its summary. Judge from "
+        "state the building's facts (its country and Land, building class, Bauweise, Nutzungen, the Vorhabensart) "
+        "or the decisions the project made and the conditions it had to meet. Each line gives a file name, the "
+        "document's type and tags when known, and the start of its summary. Judge from "
         f"those lines what each document is about. Choose at most {limit} files, most useful first, and copy each "
         "file name exactly as the list writes it. Reply with ONLY a JSON object with the key file_names."
     )

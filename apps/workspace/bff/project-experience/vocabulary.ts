@@ -4,8 +4,6 @@ import { flattenIntakeQuestions } from '@/lib/project-profile/intake-conditions'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ExperienceVocabulary, ExperienceVocabularyEntry } from './types'
 
-export const OIB_EDITIONS = ['2007', '2011', '2015', '2019', '2023', '2025'] as const
-
 const BUILDING_CLASSES = ['1', '2', '3', '4', '5'] as const
 
 function intakeEntry(key: Exclude<FingerprintKey, 'building_class'>): ExperienceVocabularyEntry {
@@ -30,9 +28,5 @@ export function experienceVocabulary(): ExperienceVocabulary {
     construction_method: intakeEntry('construction_method'),
     uses: intakeEntry('uses'),
     work_type: intakeEntry('work_type'),
-    oib_edition: {
-      multiple: false,
-      options: OIB_EDITIONS.map((year) => ({ token: year, label: `OIB-Richtlinien ${year}` })),
-    },
   }
 }

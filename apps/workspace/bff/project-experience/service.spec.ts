@@ -40,6 +40,8 @@ vi.mock('./readable-files', () => ({
   extractableFileNames: vi.fn(),
 }))
 
+import { FINGERPRINT_KEYS } from '@/lib/cross-project/fingerprint'
+import { intakeFact } from '@/lib/project-intake/fact-keys'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { projectClosedError } from '@/lib/projects/project-status'
 import { createProjectMemoryItemForProject, listProjectMemory } from '@/lib/projects/memory-service'
@@ -151,14 +153,13 @@ describe('extractProjectExperience', () => {
           { key: 'federal_state', value: 'lower_austria', evidence: [evidence('Niederösterreich')] },
           { key: 'building_class', value: '4', evidence: [evidence('Gebäudeklasse 4', '3')] },
           { key: 'construction_method', value: ['timber', 'reinforced_concrete'], evidence: [evidence('Holz-Stahlbeton')] },
-          { key: 'oib_edition', value: '2019', evidence: [evidence('OIB-RL 2019')] },
         ],
       })
     )
 
     const result = await extractProjectExperience(session, PROJECT_ID)
 
-    expect(result).toEqual({ suggested: 4, drafted: 0, documentsRead: ['Baubeschreibung.pdf'], error: null })
+    expect(result).toEqual({ suggested: 3, drafted: 0, documentsRead: ['Baubeschreibung.pdf'], error: null })
     expect(writtenAssumptions()).toEqual({
       federal_state: {
         value: 'lower_austria',
@@ -168,7 +169,7 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      building_class: {
+      'building_class@bldg1': {
         value: 4,
         status: 'unconfirmed',
         reason: 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4"',
@@ -176,7 +177,7 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      construction_method: {
+      'construction_method@bldg1': {
         value: ['timber', 'reinforced_concrete'],
         status: 'unconfirmed',
         reason: 'Baubeschreibung.pdf, S. 2: „Holz-Stahlbeton"',
@@ -184,15 +185,45 @@ describe('extractProjectExperience', () => {
         updatedAt: expect.any(String),
         evidence: [expect.objectContaining({ kind: 'document' })],
       },
-      oib_edition: {
-        value: '2019',
-        status: 'unconfirmed',
-        reason: 'Baubeschreibung.pdf, S. 2: „OIB-RL 2019"',
-        source: 'agent_suggested',
-        updatedAt: expect.any(String),
-        evidence: [expect.objectContaining({ kind: 'document' })],
-      },
     })
+  })
+
+  it('asks only for facts the intake defines, each under the name the intake gives it', async () => {
+    answerWith(backendAnswer())
+
+    await extractProjectExperience(session, PROJECT_ID)
+
+    expect(Object.keys(sentRequest().vocabulary).sort()).toEqual([...FINGERPRINT_KEYS].sort())
+    for (const key of Object.keys(sentRequest().vocabulary)) expect(() => intakeFact(key)).not.toThrow()
+  })
+
+  it('places a fact of a building on the one building, and on none when the project has several', async () => {
+    const named = (id: string) => [`building_name@${id}`, { value: id, confidence: 'confirmed', source: 'user_confirmed', updatedAt: '' }]
+    givenProfile({ ...emptyProfile, facts: Object.fromEntries([named('bldg1'), named('bldg2')]) })
+    answerWith(
+      backendAnswer({
+        fingerprint: [
+          { key: 'work_type', value: ['new_build'], evidence: [evidence('Neubau')] },
+          { key: 'uses', value: ['residential'], evidence: [evidence('Wohnhaus')] },
+        ],
+      })
+    )
+
+    const result = await extractProjectExperience(session, PROJECT_ID)
+
+    expect(result.suggested).toBe(1)
+    expect(Object.keys(writtenAssumptions())).toEqual(['work_type'])
+  })
+
+  it('leaves a suggestion the intake already holds for that building as it is', async () => {
+    const derived = { value: 3, status: 'unconfirmed', reason: 'abgeleitet', source: 'agent_suggested', updatedAt: '' }
+    givenProfile({ ...emptyProfile, assumptions: { 'building_class@bldg1': derived } })
+    answerWith(backendAnswer({ fingerprint: [{ key: 'building_class', value: '4', evidence: [evidence('GK 4')] }] }))
+
+    const result = await extractProjectExperience(session, PROJECT_ID)
+
+    expect(result.suggested).toBe(0)
+    expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
   })
 
   it('stores the structured evidence beside the reason, one entry per quote, the page as a number', async () => {
@@ -210,7 +241,7 @@ describe('extractProjectExperience', () => {
 
     await extractProjectExperience(session, PROJECT_ID)
 
-    expect(writtenAssumptions().building_class).toMatchObject({
+    expect(writtenAssumptions()['building_class@bldg1']).toMatchObject({
       reason: 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4"',
       evidence: [
         { kind: 'document', fileName: 'Baubeschreibung.pdf', page: 3, quote: 'Gebäudeklasse 4' },
@@ -228,7 +259,7 @@ describe('extractProjectExperience', () => {
 
     await extractProjectExperience(session, PROJECT_ID)
 
-    expect(writtenAssumptions().building_class).toMatchObject({
+    expect(writtenAssumptions()['building_class@bldg1']).toMatchObject({
       evidence: [{ quote: 'Bauwerberin [Name], GK 4' }],
     })
   })
@@ -243,12 +274,12 @@ describe('extractProjectExperience', () => {
     await extractProjectExperience(session, PROJECT_ID)
 
     expect(writtenAssumptions()).toMatchObject({
-      building_class: { reason: 'Baubeschreibung.pdf, S. 2: „Bauwerberin [Name], GK 4"' },
+      'building_class@bldg1': { reason: 'Baubeschreibung.pdf, S. 2: „Bauwerberin [Name], GK 4"' },
     })
   })
 
   it('asks for a key whose fact holds no value, and suggests it', async () => {
-    givenProfile({ ...emptyProfile, facts: { construction_method: { value: null, confidence: 'confirmed', source: 'onboarding', updatedAt: '' } } })
+    givenProfile({ ...emptyProfile, facts: { 'construction_method@bldg1': { value: null, confidence: 'confirmed', source: 'onboarding', updatedAt: '' } } })
     answerWith(backendAnswer({ fingerprint: [{ key: 'construction_method', value: ['timber'], evidence: [evidence('Holzbau')] }] }))
 
     const result = await extractProjectExperience(session, PROJECT_ID)
@@ -273,7 +304,7 @@ describe('extractProjectExperience', () => {
 
     expect(sentRequest().knownFacts.sort()).toEqual(['construction_method', 'federal_state'])
     expect(result.suggested).toBe(1)
-    expect(Object.keys(writtenAssumptions())).toEqual(['building_class'])
+    expect(Object.keys(writtenAssumptions())).toEqual(['building_class@bldg1'])
   })
 
   it('drops a value outside the vocabulary or without evidence, and keeps the rest of the patch', async () => {

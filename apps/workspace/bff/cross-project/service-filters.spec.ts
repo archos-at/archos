@@ -244,11 +244,11 @@ describe('the project facts a lookup narrows by', () => {
 
   function office(): Project[] {
     return [
-      project(1, { ...closed, profile: profileOf({ federal_state: 'tyrol', building_class: 4, uses: ['residential', 'office'] }) }),
-      project(2, { profile: profileOf({ federal_state: 'tyrol', building_class: 3, uses: ['residential'] }) }),
-      project(3, { ...closed, profile: profileOf({ federal_state: 'tyrol', uses: ['residential'] }, { building_class: 'GK 4' }) }),
-      project(4, { profile: profileOf({ federal_state: 'vienna', building_class: 4, uses: ['residential'] }) }),
-      project(5, { profile: profileOf({ federal_state: 'tyrol', uses: ['residential'] }) }),
+      project(1, { ...closed, profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 4, 'uses@bldg1': ['residential', 'office'] }) }),
+      project(2, { profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 3, 'uses@bldg1': ['residential'] }) }),
+      project(3, { ...closed, profile: profileOf({ federal_state: 'tyrol', 'uses@bldg1': ['residential'] }, { 'building_class@bldg1': 'GK 4' }) }),
+      project(4, { profile: profileOf({ federal_state: 'vienna', 'building_class@bldg1': 4, 'uses@bldg1': ['residential'] }) }),
+      project(5, { profile: profileOf({ federal_state: 'tyrol', 'uses@bldg1': ['residential'] }) }),
     ]
   }
 
@@ -292,17 +292,17 @@ describe('the project facts a lookup narrows by', () => {
   })
 
   it('narrows the likeness scopes and keeps their order and the search’s likeness lift', async () => {
-    const current = project(7, { profile: profileOf({ federal_state: 'tyrol', building_class: 4, construction_method: ['timber'] }) })
+    const current = project(7, { profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 4, 'construction_method@bldg1': ['timber'] }) })
     state.outOfReach = [current]
     state.reachable = [
-      project(1, { ...closed, profile: profileOf({ federal_state: 'tyrol', building_class: 2, uses: ['residential'] }) }),
+      project(1, { ...closed, profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 2, 'uses@bldg1': ['residential'] }) }),
       project(2, {
         ...closed,
-        profile: profileOf({ federal_state: 'tyrol', building_class: 4, construction_method: ['timber'], uses: ['residential'] }),
+        profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 4, 'construction_method@bldg1': ['timber'], 'uses@bldg1': ['residential'] }),
       }),
       project(3, {
         ...closed,
-        profile: profileOf({ federal_state: 'vienna', building_class: 4, construction_method: ['timber'], uses: ['residential'] }),
+        profile: profileOf({ federal_state: 'vienna', 'building_class@bldg1': 4, 'construction_method@bldg1': ['timber'], 'uses@bldg1': ['residential'] }),
       }),
     ]
     const [low, high] = state.reachable
@@ -327,7 +327,7 @@ describe('the project facts a lookup narrows by', () => {
   })
 
   it('never widens the audience: a matching project out of reach stays invisible, a shared chat searches no restricted folder', async () => {
-    const stranger = project(9, { ...closed, profile: profileOf({ federal_state: 'tyrol', building_class: 4, uses: ['residential'] }) })
+    const stranger = project(9, { ...closed, profile: profileOf({ federal_state: 'tyrol', 'building_class@bldg1': 4, 'uses@bldg1': ['residential'] }) })
     state.outOfReach = [stranger]
     state.reachable = office()
     state.restrictedFolders = false
@@ -372,7 +372,7 @@ describe('holdsFacts', () => {
   })
 
   it('is any of within a fact, all of across facts, and holds for every project without a filter', () => {
-    const hybrid = profileWith({ federal_state: 'Niederösterreich', construction_method: ['timber', 'reinforced_concrete'], work_type: ['new_build'] })
+    const hybrid = profileWith({ federal_state: 'Niederösterreich', 'construction_method@bldg1': ['timber', 'reinforced_concrete'], work_type: ['new_build'] })
 
     expect(holdsFacts(hybrid, undefined)).toBe(true)
     expect(holdsFacts(hybrid, {})).toBe(true)
@@ -384,6 +384,6 @@ describe('holdsFacts', () => {
 
   it('reads a site abroad and „noch offen" as no value, so neither matches', () => {
     expect(holdsFacts(profileWith({ federal_state: 'outside_austria' }), { federal_state: ['vienna'] })).toBe(false)
-    expect(holdsFacts(profileWith({ construction_method: ['open'] }), { construction_method: ['timber'] })).toBe(false)
+    expect(holdsFacts(profileWith({ 'construction_method@bldg1': ['open'] }), { construction_method: ['timber'] })).toBe(false)
   })
 })
