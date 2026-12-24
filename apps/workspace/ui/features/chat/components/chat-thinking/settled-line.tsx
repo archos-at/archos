@@ -14,7 +14,7 @@ import { StepIcon } from '../reasoning/StepIcon'
 
 const LINE_WITHOUT_BOX = 'w-full px-4 py-1.5'
 
-export function NoResearchLine({ status, warning }: { status: HeaderStatus; warning?: string }) {
+export function NoResearchLine({ status, warning, readOpenWork = false }: { status: HeaderStatus; warning?: string; readOpenWork?: boolean }) {
   const t = useTranslations(chatCopy)
   const askedBack = status === 'askedBack'
   const Glyph = askedBack ? CircleHelp : status === 'flagged' ? TriangleAlert : CircleMinus
@@ -23,7 +23,7 @@ export function NoResearchLine({ status, warning }: { status: HeaderStatus; warn
     <div data-testid={askedBack ? 'derivation-asked-back' : 'derivation-no-research'} className={LINE_WITHOUT_BOX}>
       <p className="text-foreground flex min-h-6 items-center gap-2 text-sm font-medium">
         <Glyph aria-hidden className={cn('size-5 shrink-0', tone)} />
-        {t(askedBack ? 'thinking.askedBackHeadline' : 'thinking.noResearch')}
+        {t(askedBack ? 'thinking.askedBackHeadline' : readOpenWork ? 'thinking.openWorkRead' : 'thinking.noResearch')}
         {warning && JOIN + warning}
       </p>
       <p className="text-muted-foreground pl-7 text-[13px] leading-[19px]">

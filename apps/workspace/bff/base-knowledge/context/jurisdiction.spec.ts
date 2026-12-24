@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
+import { releasedCountries, resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
 import type { KnowledgeContext } from './wire'
 
 const released: ReleasedJurisdiction[] = [
@@ -80,7 +80,22 @@ describe('resolveJurisdiction', () => {
     expect(result.message).toContain('matches more than one territory')
   })
 
-  it('says when no released territory record is readable', () => {
-    expect(resolveJurisdiction([], withSourceAliases, 'Steiermark')).toMatchObject({ ok: false, reason: 'unavailable', candidates: [] })
+  it('says when no released territory record is readable, and who releases one: nobody in the office', () => {
+    const refused = resolveJurisdiction([], withSourceAliases, 'Steiermark')
+    expect(refused).toMatchObject({ ok: false, reason: 'unavailable', candidates: [] })
+    if (refused.ok) throw new Error('expected refusal')
+    expect(refused.message).toContain('The platform operator releases')
+    expect(refused.message).toContain('nobody in the office can')
+  })
+})
+
+describe('releasedCountries', () => {
+  it('names each entitled country with a released country or state, once', () => {
+    expect(releasedCountries(released, ['DE', 'AT'])).toEqual(['AT'])
+  })
+
+  it('names none for an office entitled to a country nothing of which is released, or to none', () => {
+    expect(releasedCountries([], ['AT'])).toEqual([])
+    expect(releasedCountries(released, [])).toEqual([])
   })
 })

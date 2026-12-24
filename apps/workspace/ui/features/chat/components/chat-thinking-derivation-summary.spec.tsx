@@ -18,6 +18,8 @@ import {
   singleReadCitations,
   singleReadScene,
 } from '@/test-utils/work-list-scenes'
+import { storedStep } from '@/test-utils/wire-v2-steps'
+import { OPEN_WORK_STATUS } from '../lib/turn-event-keys'
 import { plain, tEn } from './chat-thinking.fixtures'
 
 const motionPref = vi.hoisted(() => ({ reduced: false }))
@@ -183,6 +185,14 @@ describe('ChatThinking', () => {
         `${tEn('thinking.noResearch')} · ${plain(tEn('thinking.derivationWarning.contradicted', { count: 2 }))}`
       )
       expect(line.querySelector('.text-warning')).not.toBeNull()
+    })
+
+    test('a turn that read the project’s open work says so instead of „nothing looked up“', () => {
+      const openWork = storedStep({ id: 'status:documents', kind: 'status', slot: 'documents', key: OPEN_WORK_STATUS })
+      render(<ChatThinking steps={[openWork]} answerText="Offen ist die Treppe." isThinking={false} userQuestion="Was ist offen?" />)
+      const line = screen.getByTestId('derivation-no-research')
+      expect(line).toHaveTextContent(tEn('thinking.openWorkRead'))
+      expect(line).not.toHaveTextContent(tEn('thinking.noResearch'))
     })
 
     test('beside an approval, only a warning is worth the „without research“ line', () => {

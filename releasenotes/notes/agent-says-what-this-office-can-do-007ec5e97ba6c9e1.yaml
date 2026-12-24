@@ -1,0 +1,19 @@
+---
+# area: answers
+# date: 2026-12-24
+fixes:
+  - >
+    ARCHOS could promise checks against building law that your office cannot run yet, and could tell an administrator
+    to ask their administrator. It now says from the start when no building law is available to your office, and that
+    the ARCHOS team releases it, not anyone in the office.
+  - >
+    An answer could point to a suggestion below it that never appeared. ARCHOS now hears in the same turn that the
+    suggestion could not be shown, and either fixes it or no longer mentions it.
+  - >
+    An answer built from your Archicad model or your project's open work could say it rested on general knowledge, or
+    that nothing was looked up. It now says what it read.
+  - >
+    The suggested next questions could ask ARCHOS for what it had just said it cannot do, or for details only you know.
+    They now leave those out.
+  - >
+    ARCHOS could call a change it offered a "Karte". It now calls it a suggestion, as you see it.

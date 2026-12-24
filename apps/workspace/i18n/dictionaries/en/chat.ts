@@ -2055,6 +2055,7 @@ export const chat = {
         '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
     noResearch: 'Nothing looked up',
+    openWorkRead: 'Looked at the project’s open work',
     noResearchNote: 'No source cited',
     askedBack: 'Question for you',
     flagged: 'With a note',

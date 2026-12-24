@@ -23,6 +23,7 @@ from agent.memory.restriction import restricted_digest_notes
 from agent.memory.restriction import restriction_evidence
 from agent.memory.shown_notes import ShownNotes
 from agent.stages import TurnFacts
+from agent.turn.refusals import refused_calls
 
 if TYPE_CHECKING:
     from agent.core.models import ConversationState
@@ -170,6 +171,7 @@ def post_answer_turn_facts(
         research_truncated=bool(state.research_truncated),
         run_id=state.run_id,
         emitted_card_types=emitted_card_types(cards),
+        refused_calls=refused_calls(state.messages),
         remembered_this_turn=remembered_this_turn,
         noted_this_turn=noted_this_turn,
         drew_on_other_projects=drew_on_other_projects(),

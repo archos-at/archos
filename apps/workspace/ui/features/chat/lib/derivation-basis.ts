@@ -12,6 +12,7 @@ import {
 import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
 import { retrievalRounds } from './retrieval-rounds'
+import { OPEN_WORK_STATUS } from './turn-event-keys'
 import {
   allRows,
   isInterrupted,
@@ -432,6 +433,7 @@ export interface DerivationOverview {
   open: number
   nothingWorked: boolean
   researched: boolean
+  readOpenWork: boolean
   single: WorkRow | null
 }
 
@@ -464,6 +466,7 @@ export function derivationOverview(
       rounds.length > 0 ||
       prefetch.size > 0 ||
       steps.some((step) => step.kind === 'look' || step.kind === 'sources' || (step.kind === 'tool' && step.tool !== ASK_USER_TOOL)),
+    readOpenWork: steps.some((step) => step.kind === 'status' && step.turnEvent?.key === OPEN_WORK_STATUS),
     single:
       only &&
       !only.running &&

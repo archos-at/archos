@@ -17,6 +17,8 @@ import type { BuildingScope } from '../rulesets/applicability'
 import { loadEditionBindings, loadGraph } from '../chain/load'
 import { readOrganizationCountries } from '../platform/entitlements'
 import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from '../time/profile-procedure'
+import { releasedCountries } from './jurisdiction'
+import { releasedJurisdictions } from './released-jurisdictions'
 import { countryOf, resolveKnowledgeContext, type SiteLeaf } from './resolve'
 import { lastAnswerPackSeqs, packsUpdatedSince } from './last-answer'
 import { rememberTurnContext } from './turn-snapshot'
@@ -47,6 +49,7 @@ const untimed: PhaseTimer = (_name, load) => load()
 export interface ContextDigestInputs {
   homeCountry: string | null
   entitled: readonly string[]
+  released: readonly string[]
   sites: readonly SiteLeaf[]
   date: string
   timeZone?: string
@@ -61,6 +64,7 @@ export function contextDigest(inputs: ContextDigestInputs): string {
   const canonical = JSON.stringify({
     homeCountry: inputs.homeCountry,
     entitled: [...inputs.entitled].sort(),
+    released: [...inputs.released].sort(),
     sites: inputs.sites,
     date: inputs.date,
     timeZone: inputs.timeZone ?? null,
@@ -129,6 +133,7 @@ async function resolveFor(organizationId: string, inputs: ContextDigestInputs, t
   const context = resolveKnowledgeContext({
     homeCountry: inputs.homeCountry,
     entitled: new Set(inputs.entitled),
+    released: new Set(inputs.released),
     sites: inputs.sites,
     graph,
     truncated: loaded?.truncated ?? false,
@@ -180,12 +185,13 @@ export async function readContextInputs(
   projectId: string | null,
   today: string | null = null,
 ): Promise<ContextDigestInputs> {
-  const [countries, profile, zone, stamp, setupRecords] = await Promise.all([
+  const [countries, profile, zone, stamp, setupRecords, jurisdictions] = await Promise.all([
     readOrganizationCountries(organizationId),
     projectId ? findProjectProfileInOrg(projectId, organizationId) : Promise.resolve(null),
     officeTimeZone(organizationId),
     recordsStamp(organizationId),
     readSetupRecords(organizationId),
+    releasedJurisdictions(organizationId),
   ])
   const entitled = countries.entitled.map((entry) => entry.countryId)
   const sites = siteLeaves(profile?.profile, subdivisionTerritories(setupRecords))
@@ -195,6 +201,7 @@ export async function readContextInputs(
   return {
     homeCountry: countries.homeCountry,
     entitled,
+    released: releasedCountries(jurisdictions, entitled),
     sites,
     date,
     timeZone: zone,

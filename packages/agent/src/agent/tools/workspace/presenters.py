@@ -70,12 +70,12 @@ hold_for_steer(memory_notes.MEMORY_NOTE, TASK_DELEGATE_OPERATION)
 
 TASK_GOAL_MAX_CHARS = 500
 
-_PROPOSED_WITHOUT_CARD = " The card could not be shown in this run; the proposal waits in the person's inbox."
+_PROPOSED_WITHOUT_CARD = " The proposal could not be shown under this answer; it waits in the person's inbox."
 
 _PROPOSED_ON_CARD = (
-    " The person already sees this proposal as a card and decides there. Do not prepare or check it again: "
+    " The person already sees this proposal under your answer and decides there. Do not prepare or check it again: "
     "if nothing else was asked, finish now with one sentence that says what was left out and why, or what there is to "
-    "decide; with neither, only that it is ready. No count in it: the numbers stand on the card."
+    "decide; with neither, only that the proposal is ready. No count in it: the numbers stand in the proposal."
 )
 
 

@@ -35,6 +35,7 @@ export interface SiteLeaf {
 export interface ContextInputs {
   homeCountry: string | null
   entitled: ReadonlySet<string>
+  released: ReadonlySet<string>
   sites: readonly SiteLeaf[]
   graph: KnowledgeGraph | null
   truncated: boolean
@@ -180,6 +181,8 @@ export function coverageAt(
 
 const sorted = (values: Iterable<string>): string[] => [...new Set(values)].sort()
 
+const nameable = (inputs: ContextInputs): string[] => sorted([...inputs.entitled].filter((country) => inputs.released.has(country)))
+
 function refusal(state: GateState, inputs: ContextInputs, leaves: Leaf[], retrieval: string[], reason: Gate['reason'] = null): KnowledgeContext {
   return {
     gate: { state, reason, leaves },
@@ -318,9 +321,9 @@ function retrievalOf(graph: KnowledgeGraph, chain: readonly string[], country: s
 export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext {
   if (!inputs.homeCountry) return refusal('organization_unplaced', inputs, [], [])
   const first = inputs.sites[0]
-  if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
+  if (!first) return withEditions(refusal('site_unknown', inputs, [], nameable(inputs), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
-  if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
+  if (!country) return withEditions(refusal('site_unknown', inputs, [], nameable(inputs), 'no_territory'), inputs)
   const leaf: Leaf = {
     ...first,
     places: [],
