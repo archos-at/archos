@@ -251,7 +251,8 @@ export async function recordSync(device: CadDevice, report: CadSyncRequest, now:
       }
       const wasAway = !device.lastSeenAt || device.lastSeenAt <= liveSince(now)
       const changes = differences(before, report.instances, liveSince(now))
-      return { ...changes, connection: changes.connection || wasAway || device.problem !== problem }
+      const otherConnector = device.connectorVersion !== report.connectorVersion
+      return { ...changes, connection: changes.connection || wasAway || otherConnector || device.problem !== problem }
     })
   )
 }

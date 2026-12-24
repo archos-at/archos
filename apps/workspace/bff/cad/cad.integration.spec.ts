@@ -98,7 +98,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
       return call
     }
     await sync()
-    return { code, token, request, sync, answer, work }
+    return { code, token, request, instanceId, sync, answer, work }
   }
 
   const completed = (result: Record<string, unknown>): CadResult => ({ outcome: 'completed', result })
@@ -168,6 +168,15 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await connection.getConnection(ANNA)).toMatchObject({ devices: [{ name: 'PC-07', live: true }], models: [{ projectName: 'Haus' }] })
     expect(await connection.getConnection(BEN)).toEqual({ installers: [], devices: [], models: [], sharesModels: true })
     expect(await execute(BEN, sql`SELECT id FROM cad_instances`)).toHaveLength(0)
+  })
+
+  it('counts a machine that comes back with another connector as a new connection, though it was never away', async () => {
+    const machine = await machineOf(ANNA)
+    const { recordSync } = await import('./device-repository')
+    const before = await connector.requireDevice(machine.request)
+    expect((await recordSync(before, report(machine.instanceId), new Date())).connection).toBe(false)
+    const updated = report(machine.instanceId, { connectorVersion: '0.1.0.147' })
+    expect((await recordSync(await connector.requireDevice(machine.request), updated, new Date())).connection).toBe(true)
   })
 
   it('keeps why a machine cannot reach its model, and forgets it once it can', async () => {
