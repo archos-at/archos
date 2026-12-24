@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type NewInboxItem } from '@/lib/db/schema/inbox'
+import { projects } from '@/lib/db/schema/projects'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows, storedItem } from './canonical-rows'
 
@@ -79,6 +80,12 @@ export async function deleteOrphanedInboxItems(limit = 500): Promise<number> {
             eq(inboxItems.resourceType, 'document'),
             notExists(
               db.select({ one: sql`1` }).from(documents).where(sql`${documents.id}::text = ${inboxItems.resourceId}`),
+            ),
+          ),
+          and(
+            eq(inboxItems.resourceType, 'project'),
+            notExists(
+              db.select({ one: sql`1` }).from(projects).where(sql`${projects.id}::text = ${inboxItems.resourceId}`),
             ),
           ),
         ),

@@ -60,13 +60,12 @@ import {
   insertProject,
   listProjectsInOrg,
   renameProjectInOrg,
-  restoreProjectIfPending,
   setProjectStatusInOrg,
   setProjectWorkosResourceId,
-  softDeleteProjectAndEnqueue,
   type ProjectProfileState,
   type ProjectStatusWrite,
 } from './repository'
+import { restoreProjectIfPending, softDeleteProjectAndEnqueue } from './deletion-repository'
 import { withOfficeTopic } from './office-memory-topics'
 
 export async function listProjects(

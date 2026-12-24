@@ -85,6 +85,7 @@ run          bff/turns/turn-steps.integration.spec.ts
 run          bff/residency/processing-policy.integration.spec.ts
 run          bff/inbox/repository.integration.spec.ts
 run          bff/inbox/inbox-state.integration.spec.ts
+run          bff/inbox/deleted-projects.integration.spec.ts
 run          bff/project-experience/readable-files.integration.spec.ts
 run          bff/projects/memory-evidence.integration.spec.ts
 run          bff/download-log/download-log.integration.spec.ts

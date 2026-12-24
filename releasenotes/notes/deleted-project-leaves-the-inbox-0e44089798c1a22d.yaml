@@ -1,0 +1,7 @@
+---
+# area: collaboration
+# date: 2026-12-24
+fixes:
+  - >
+    Requests from a deleted project no longer stay in your inbox without their text and project name. If the project
+    is restored, they come back complete.
