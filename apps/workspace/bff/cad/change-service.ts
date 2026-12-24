@@ -3,11 +3,13 @@ import { requireOwnCard, requirePersonDecision } from '@/lib/agent-api/person-de
 import { actingTurn } from '@/lib/agent-api/acting-session'
 import { ApiError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { bestEffortInBackground } from '@/lib/best-effort'
 import type { CadChange } from '@/lib/db/schema/cad'
 import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
 import { withdrawQueuedCall } from './call-repository'
 import { cautionOf, type CadCaution } from './caution-wire'
+import { noteChangeStep } from './change-journey'
 import {
   closePreview,
   dropUnsent,
@@ -43,6 +45,7 @@ import {
   otherModelOpen,
   tiedTogether,
 } from './errors'
+import { noteCadStep, type CadJourney, type CadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { pictureOf } from './picture'
 import { endEarlierHighlight } from './show-service'
@@ -54,6 +57,9 @@ import { writtenOut } from './written-out'
 import { cadRehearsalSchema, type CadApplyRequest, type CadCallError, type CadChangeInput, type CadChangeProposal, type CadChangeRow, type CadChangeView } from './wire'
 
 export const APPLY_OPERATION = 'cad-change-apply'
+
+const noted = <S extends CadStep>(owner: CadOwner, change: Pick<CadChange, 'projectKey'>, step: S, properties: CadJourney[S]): void =>
+  bestEffortInBackground(`recording the step ${step}`, () => noteChangeStep(owner, change, step, properties))
 
 const REHEARSE_MS = 90_000
 const READ_MS = 45_000
@@ -167,6 +173,9 @@ export async function previewChange(
   }, same ? [same.id] : replaces)
   await withdrawProposalsOf(owner, superseded)
   for (const id of [...superseded, change.id]) await tellChange(owner, { id, projectId })
+  const at = { deviceId: model.instance.deviceId, instanceId: model.instance.id }
+  const previewed = { rows: changes.length, rehearsed, take_back: takeBack, cautions: told.length, replaces: superseded.length }
+  bestEffortInBackground('recording a previewed change', () => noteCadStep(owner, at, 'cad_change_previewed', previewed))
   return changeView(change)
 }
 
@@ -265,6 +274,7 @@ async function selectionOf(owner: CadOwner, model: LiveModel, change: CadChange,
 async function refuseDrifted(owner: CadOwner, change: CadChange, conflicts: ReturnType<typeof conflictsOf>, leftOutRows: CadChangeRow[]): Promise<null> {
   await settleUnsent(owner, change.id, { status: 'refused', outcome: { error: drifted(namesOf(conflicts)), conflicts }, leftOutRows })
   await tellChange(owner, change)
+  noted(owner, change, 'cad_change_refused', { code: 'drift', changed: 'none', card_open: false })
   return null
 }
 
@@ -315,6 +325,7 @@ export async function applyChange(
   const model = await modelOfChange(owner, change)
   const writing =
     without.length > 0 ? await selectionOf(owner, model, change, without, endsAt) : { input: change.input, basis: change.basis, leftOutRows: [] }
+  if (writing) noted(owner, change, 'cad_change_approved', { rows: change.changes.length - writing.leftOutRows.length, left_out: writing.leftOutRows.length })
   if (writing) await write(owner, model, change, writing, endsAt)
   const settled = await changeOf(owner, projectId, changeId)
   if (settled.status === 'applied') await seenPlainly(owner, model)
@@ -381,6 +392,8 @@ async function settleUndone(owner: CadOwner, change: CadChange, { takenBack, ele
       : { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } }
   )
   for (const id of [revert.id, change.id]) await tellChange(owner, { id, projectId: change.projectId })
+  if (left) noted(owner, change, 'cad_change_refused', { code: 'internal', changed: 'unknown', card_open: false })
+  else noted(owner, change, 'cad_change_taken_back', { by: 'undone_in_program' })
   if (left) throw left
   return changeOf(owner, change.projectId, revert.id)
 }
@@ -415,6 +428,7 @@ export async function revertChange(session: AuthorizedSession, projectId: string
   if (alreadyFormer) {
     await settleUnsent(owner, revert.id, { status: 'applied', outcome: { verified: 0, unverified: 0, alsoChanged: [] } })
     for (const id of [revert.id, change.id]) await tellChange(owner, { id, projectId })
+    noted(owner, change, 'cad_change_taken_back', { by: 'already_former' })
     return getChange(session, projectId, revert.id)
   }
   try {
@@ -438,17 +452,22 @@ async function standingRevert(owner: CadOwner, changeId: string): Promise<CadCha
 
 export async function dismissChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<void> {
   const owner = personOf(session)
-  if (await closePreview(owner, projectId, changeId, 'dismissedAt')) await tellChange(owner, { id: changeId, projectId })
+  if (!(await closePreview(owner, projectId, changeId, 'dismissedAt'))) return
+  await tellChange(owner, { id: changeId, projectId })
+  const change = await findChange(owner, projectId, changeId)
+  if (change) noted(owner, change, 'cad_change_dismissed', { by: 'person' })
 }
 
 export async function withdrawChange(session: AuthorizedSession, projectId: string, changeId: string): Promise<CadChangeView> {
   await requireCadProject(session, projectId, 'project:edit')
   const owner = personOf(session)
-  if (await closePreview(owner, projectId, changeId, 'withdrawnAt')) {
+  const withdrawn = await closePreview(owner, projectId, changeId, 'withdrawnAt')
+  if (withdrawn) {
     await withdrawProposalsOf(owner, [changeId])
     await tellChange(owner, { id: changeId, projectId })
   }
   const change = await changeOf(owner, projectId, changeId)
+  if (withdrawn) noted(owner, change, 'cad_change_dismissed', { by: 'agent' })
   if (WRITTEN.includes(change.status)) throw alreadyDecided(titleOf(change))
   return viewOf(owner, change)
 }

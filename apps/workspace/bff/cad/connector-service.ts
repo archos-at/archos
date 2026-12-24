@@ -1,5 +1,5 @@
 import 'server-only'
-import { bestEffort } from '@/lib/best-effort'
+import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
 import { ApiError, ConflictError, NotFoundError, UnauthorizedError } from '@/lib/api/errors'
 import { declaredContentLength, streamBodyTo } from '@/lib/api/bounded-body'
 import { resolvePerson } from '@/lib/auth/person'
@@ -12,10 +12,11 @@ import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { stageFile } from '@/lib/storage/admission'
 import { attachFile, changesOfPurpose, claimNextCall, failForgottenCalls, findCall, finishCall, returnUndelivered } from './call-repository'
 import { inputItReads } from './connector-accepts'
+import { noteCallFinished, noteConnected, noteSync } from './computer-journey'
 import { sendsNewStates } from './copy-rule'
 import { cadTokens } from './credential'
 import { endDevice, endEarlierConnections, endedWithMembership } from './device-ending'
-import { bindingsFor, exchangeCode, findDeviceBySelector, ownerOfSelector, recordSync, stillConnected } from './device-repository'
+import { bindingsFor, exchangeCode, findDeviceBySelector, listDevices, ownerOfSelector, recordSync, stillConnected } from './device-repository'
 import { deviceTopic, tellPerson, wakeCaller, wakeDevice, type CadOwner } from './live'
 import { tellOfOutdatedComputer } from './outdated-notice'
 import { untilAnswered } from './wake'
@@ -57,7 +58,9 @@ export async function enroll(input: output<typeof cadEnrollSchema>, now = new Da
       now
     ))
   if (!device) throw new UnauthorizedError('This code is used up or too old. Ask for a new one.')
+  const before = (await bestEffort('reading the connections a machine had before', () => listDevices(ownerOf(device)))) ?? []
   await bestEffort('ending the earlier connections of a machine that signed in anew', () => endEarlierConnections(device, now))
+  await bestEffort('recording that a computer connected', () => noteConnected(device, input.telemetry, before))
   await bestEffort('telling the office of a computer that connected with an older version', () => tellOfOutdatedComputer(device, input.connectorVersion))
   const person = await resolvePerson(device.organizationId, device.userId).catch(() => null)
   await tellPerson(ownerOf(device), { kind: 'cad.connection' })
@@ -95,6 +98,7 @@ export interface SyncAnswer {
 export async function sync(device: CadDevice, report: CadSyncRequest, signal: AbortSignal, now = new Date()): Promise<SyncAnswer> {
   const owner = ownerOf(device)
   const changes = await recordSync(device, report, now)
+  await bestEffort('recording what a computer may tell and that it is back', () => noteSync(device, report, now))
   if (changes.connection) {
     await tellPerson(owner, { kind: 'cad.connection' })
     await bestEffort('telling the office of a computer that runs an older version', () => tellOfOutdatedComputer(device, report.connectorVersion))
@@ -105,7 +109,10 @@ export async function sync(device: CadDevice, report: CadSyncRequest, signal: Ab
   if (report.busy) return { call: null, bindings }
 
   const lost = await failForgottenCalls(device, report.workingOn, new Date(now.getTime() - DELIVERY_GRACE_MS), now)
-  for (const call of lost) await announce(device, call)
+  for (const call of lost) {
+    await announce(device, call)
+    bestEffortInBackground('recording a call its computer forgot', () => noteCallFinished(device, call, 'lost'))
+  }
 
   const nextCall = async () => (await claimNextCall(device, new Date())) ?? ((await stillConnected(device)) ? null : 'ended')
   const claimed = await untilAnswered(deviceTopic(device.id), nextCall, { waitMs: report.waitSeconds * 1000, signal })
@@ -131,6 +138,7 @@ export async function acceptResult(device: CadDevice, callId: string, result: Ca
   if (!call) throw new NotFoundError('Nobody waits for this call any more.')
   if (call.purpose?.use === 'change') await wakeDevice(device.id)
   await announce(device, call)
+  bestEffortInBackground('recording how a call ended', () => noteCallFinished(device, call, call.status === 'completed' ? 'completed' : 'failed'))
 }
 
 export async function acceptFile(device: CadDevice, callId: string, request: Request): Promise<void> {

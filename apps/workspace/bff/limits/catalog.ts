@@ -35,6 +35,7 @@ export const MAIL_ORIGINAL_DOWNLOAD_LIMIT: LimitRule = rules.MAIL_ORIGINAL_DOWNL
 export const CAD_ENROLL_CLIENT_LIMIT: LimitRule = rules.CAD_ENROLL_CLIENT_LIMIT
 export const CAD_ENROLL_LIMIT: LimitRule = rules.CAD_ENROLL_LIMIT
 export const CAD_CONNECTOR_LIMIT: LimitRule = rules.CAD_CONNECTOR_LIMIT
+export const CAD_REPORT_LIMIT: LimitRule = rules.CAD_REPORT_LIMIT
 export const CAD_CALL_LIMIT: LimitRule = rules.CAD_CALL_LIMIT
 
 export const LIMIT_CATALOG = {
@@ -72,6 +73,7 @@ export const LIMIT_CATALOG = {
   [CAD_ENROLL_CLIENT_LIMIT.name]: CAD_ENROLL_CLIENT_LIMIT,
   [CAD_ENROLL_LIMIT.name]: CAD_ENROLL_LIMIT,
   [CAD_CONNECTOR_LIMIT.name]: CAD_CONNECTOR_LIMIT,
+  [CAD_REPORT_LIMIT.name]: CAD_REPORT_LIMIT,
   [CAD_CALL_LIMIT.name]: CAD_CALL_LIMIT,
 } as const satisfies Record<string, LimitRule>
 

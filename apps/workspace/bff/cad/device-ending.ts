@@ -4,8 +4,10 @@ import { recordAuditEvent, SYSTEM_ACTORS, type AuditActor } from '@/lib/audit/se
 import { membershipNow } from '@/lib/auth/pinned-session'
 import { inPool } from '@/lib/utils/in-pool'
 import { removeDeviceWithCalls } from './call-repository'
+import { computerOf } from './computer-facts'
 import type { CadDevice } from '@/lib/db/schema/cad'
 import { dropCodes, listDevices, liveSince, ownersOfDevices } from './device-repository'
+import { captureCadStep } from './journey'
 import { tellPerson, wakeDevice, type CadOwner } from './live'
 import { finishRelease } from './sweep'
 
@@ -36,9 +38,10 @@ export async function endDevice(owner: CadOwner, deviceId: string, { because, ac
     metadata: { because, personId: owner.userId, name: device.name ?? '', platform: device.platform ?? '' },
     request,
   })
+  if (device.credential === 'token') captureCadStep({ owner, computer: computerOf(device) }, 'cad_connection_ended', { by: because })
 }
 
-const sameMachine = (one: CadDevice, other: CadDevice): boolean =>
+export const sameMachine = (one: CadDevice, other: CadDevice): boolean =>
   one.name === other.name && one.platform === other.platform && (one.model === other.model || one.model === null || other.model === null)
 
 export async function endEarlierConnections(device: CadDevice, now: Date): Promise<void> {
