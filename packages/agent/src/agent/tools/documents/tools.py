@@ -125,9 +125,9 @@ _ESTATE_DESCRIPTIONS = {
     "ls": (
         "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, "
         "Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), "
-        "/office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the "
-        f'OIB-Richtlinien), {DRAFT_ROOT} (this conversation\'s drafts), {SKILLS_ROOT} (procedures); `ls("/")` lists '
-        "the mounts this turn has. `depth` 2 to 4 returns the tree below, "
+        "/office/ (the Bürobibliothek), /personal/ (Meine Ablage), /chat/ (files dropped into this conversation), "
+        f"/law/oib/ (the OIB-Richtlinien), {DRAFT_ROOT} (this conversation's drafts), {SKILLS_ROOT} (procedures); "
+        '`ls("/")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, '
         "each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` "
         "and `offset=` pages through the rest. A listing is an index, never cited."
     ),

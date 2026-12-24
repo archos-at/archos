@@ -111,6 +111,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onDeleted,
     onMoved,
     onArranged,
+    onCopy,
     showMetadataPanel = true,
     visible = true,
     showModels = true,
@@ -229,7 +230,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
   })
   useBroughtAnswerMark(discussion, plan.bring, file.id)
   const router = useRouter()
-  const openLinked = useOpenLinked({ besideChat: chatHosted })
+  const openLinked = useOpenLinked({ from: file, besideChat: chatHosted })
   const mayChat = lifecyclePermissions ? lifecyclePermissions.includes('project:chat') : true
   const askShelf = projectId ? null : outsideProjectShelfOf(scope)
   const folderShelf = useMemo((): CopyTarget | null => (projectId ? { scope: 'project', projectId } : askShelf && { scope: askShelf }), [projectId, askShelf])
@@ -575,6 +576,7 @@ export function useDocumentViewState(props: DocumentViewProps, layout: ViewLayou
     onClose,
     onLifecycleChanged,
     onArranged,
+    onCopy,
     onMoved,
     onOpenDocument,
     onRenamed,

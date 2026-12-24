@@ -17,7 +17,7 @@ function german(ui: ReactElement): ReturnType<typeof render> {
 function controls(
   search: { placeholder?: string; onSubmit: () => void; value?: string },
   phone = false,
-  neighbours: { filter?: (compact: boolean) => ReactElement; upload?: ReactElement } = {}
+  neighbours: { filter?: (compact: boolean) => ReactElement; add?: ReactElement } = {}
 ): ReactElement {
   return (
     <FilesHeaderControls
@@ -25,7 +25,7 @@ function controls(
       view="list"
       onViewChange={() => {}}
       renderFilter={neighbours.filter ?? (() => null)}
-      upload={neighbours.upload}
+      add={neighbours.add}
       search={{ value: search.value ?? '', onChange: () => {}, onSubmit: search.onSubmit, onClear: () => {}, placeholder: search.placeholder }}
     />
   )

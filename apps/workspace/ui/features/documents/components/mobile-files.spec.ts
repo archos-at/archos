@@ -28,6 +28,7 @@ const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
   folders: 2,
   canRestore: true,
   document: null,
+  subpages: 0,
   ...overrides,
 })
 

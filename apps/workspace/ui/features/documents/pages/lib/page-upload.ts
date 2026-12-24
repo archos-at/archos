@@ -35,3 +35,9 @@ export async function uploadBesidePage(
 export const isPicture = (file: File): boolean => isPictureType(file.type)
 
 export const pictureSource = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}/file`
+
+export async function pictureLoaded(source: string): Promise<void> {
+  const picture = new Image()
+  picture.src = source
+  await picture.decode().catch(() => undefined)
+}

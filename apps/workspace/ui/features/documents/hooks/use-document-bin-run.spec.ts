@@ -44,6 +44,7 @@ const view = (patch: Partial<DocumentBinRunView>): DocumentBinRunView => ({
   restoreFailed: [],
   folders: { binned: [], refused: [], restored: [], restoreFailed: [] },
   restorableUntil: '2026-12-16T09:00:00.000Z',
+  subpages: 0,
   ...patch,
 })
 
@@ -91,6 +92,15 @@ describe('useDocumentBinRun', () => {
     })
     expect(restoreDocumentBinRun).toHaveBeenCalledWith('run_1')
     expect(vi.mocked(toast.success).mock.calls[1][0]).toContain('2 files restored')
+  })
+
+  it('says how many pages went along with the pages they lie in', async () => {
+    vi.mocked(startDocumentBinRun).mockResolvedValueOnce(view({ total: 1, done: 1, binned: ['a'], subpages: 2 })).mockResolvedValueOnce(view({ total: 1, done: 1, binned: ['b'] }))
+    const { hook } = harness([file('a'), file('b')])
+    await act(() => hook.result.current.binMany(['document:a']))
+    await act(() => hook.result.current.binMany(['document:b']))
+    const below = vi.mocked(toast.success).mock.calls.map(([, options]) => (options as { description?: string }).description)
+    expect(below).toEqual(['2 subpages went along.', undefined])
   })
 
   it('puts back and reports the files the reader may not delete', async () => {

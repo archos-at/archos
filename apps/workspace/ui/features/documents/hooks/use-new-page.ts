@@ -3,9 +3,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { loadPageDocument } from '../pages/lazy'
-import { newPageAsked, newPageGivenUp, newPageMade } from '../pages/lib/new-page-opening'
+import { useFilePreviewStore } from '../stores/file-preview-store'
+import { newPageNeverOpened, newPageStarted } from '../lib/new-pages-left'
+import { saveTypedAhead, sheetWritesInto } from '../lib/typed-ahead-saved'
+import { newPageAsked, newPageGivenUp, newPageMade, newPageSheetLeft, useNewPageOpening } from '../pages/lib/new-page-opening'
 import { pageClient, PageRequestError } from '../pages/lib/page-client'
 import type { NewPage, NewPageAsked } from '@/hooks/use-new-page-offer'
+import { flushSync } from 'react-dom'
 import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
@@ -18,11 +22,13 @@ export interface NewPageOptions {
   folderId: string | null
   parentId?: string
   onCreated: (page: PageView) => void
+  /** The person was gone before the page was there, and had written on it. */
+  onKept?: (page: PageView) => void
 }
 
 const isScreened = (error: unknown): boolean => error instanceof PageRequestError && error.status === 422 && error.code === UPLOAD_SCREENED_CODE
 
-export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOptions): NewPage {
+export function useNewPage({ shelf, folderId, parentId, onCreated, onKept }: NewPageOptions): NewPage {
   const t = useTranslations(pagesCopy)
   const [creating, setCreating] = useState(false)
   const underway = useRef(false)
@@ -31,18 +37,20 @@ export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOpti
     onScreen.current = true
     return () => {
       onScreen.current = false
+      if (underway.current) newPageSheetLeft()
     }
   }, [])
 
-  const create = useStableCallback(async ({ folderId: into = folderId, title = t('untitled') }: NewPageAsked = {}): Promise<boolean> => {
+  const create = useStableCallback(async ({ folderId: into = folderId, title }: NewPageAsked = {}): Promise<boolean> => {
     if (underway.current) return false
     underway.current = true
     setCreating(true)
-    newPageAsked()
+    const showsSheet = title === undefined && useFilePreviewStore.getState().mode === 'modal'
+    flushSync(() => newPageAsked(showsSheet ? (shelf.scope ?? 'project') : null))
     void loadPageDocument().catch(() => undefined)
     let page: PageView
     try {
-      page = await pageClient.create({ ...shelf, title, folderId: into, parentId })
+      page = await pageClient.create({ ...shelf, title: title ?? t('untitled'), folderId: into, parentId })
     } catch (error) {
       newPageGivenUp()
       toast.error(t(isScreened(error) ? 'createScreened' : 'createFailed'))
@@ -52,11 +60,17 @@ export function useNewPage({ shelf, folderId, parentId, onCreated }: NewPageOpti
       setCreating(false)
     }
     notifyDocumentsChanged()
-    if (!onScreen.current) {
-      newPageGivenUp()
+    const hasLeft = !onScreen.current || (showsSheet && useNewPageOpening.getState().shownOn === null)
+    if (hasLeft) {
+      const typed = newPageGivenUp()
+      if (title !== undefined) return true
+      if (!typed.title.trim() && !typed.text?.trim()) newPageNeverOpened(page.id)
+      else await saveTypedAhead(page, typed).then(onKept, () => toast.error(t('renameFailed')))
       return true
     }
+    if (title === undefined) newPageStarted(page.id)
     newPageMade(page)
+    if (showsSheet) sheetWritesInto(page)
     onCreated(page)
     return true
   })

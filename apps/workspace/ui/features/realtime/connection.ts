@@ -226,7 +226,7 @@ export function createRealtimeConnection({
         joined.set(ch, set)
         dropped.delete(ch)
         schedule()
-      }
+      } else if (dropped.delete(ch)) schedule()
       set.add(handlers)
       handlers.onStatus?.(status(ch))
       if (live && self && carried.has(ch)) handlers.onWelcome?.(self)

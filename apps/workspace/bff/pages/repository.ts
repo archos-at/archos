@@ -1,11 +1,13 @@
 import 'server-only'
-import { and, asc, eq, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { documentVersions, type DocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
 import { pageLinks, pages, type PageRow } from '@/lib/db/schema/pages'
 import { withTenant } from '@/lib/db/tenant-context'
 import { outsideTheBin } from '@/lib/documents/shelf'
+import { roundCondition } from '@/lib/documents/version-repository/rounds'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 import type { PageHold } from './page-wire'
 
@@ -17,7 +19,9 @@ export interface PageEdit {
   held: PageHold[] | null
 }
 
-export async function recordPageEdit({ documentId, organizationId, editedBy, settlesAt, held }: PageEdit): Promise<void> {
+export type LastEdit = Pick<PageRow, 'editedBy' | 'editedAt'>
+
+export async function recordPageEdit({ documentId, organizationId, editedBy, settlesAt, held }: PageEdit): Promise<LastEdit> {
   const edit = { editedBy, editedAt: new Date(), settlesAt, held }
   await withTenant({ organizationId }, () =>
     getDb()
@@ -25,6 +29,7 @@ export async function recordPageEdit({ documentId, organizationId, editedBy, set
       .values({ documentId, organizationId, ...edit })
       .onConflictDoUpdate({ target: pages.documentId, set: edit, setWhere: eq(pages.organizationId, organizationId) }),
   )
+  return edit
 }
 
 export async function insertPage(row: Pick<PageRow, 'documentId' | 'organizationId' | 'parentDocumentId' | 'editedBy' | 'icon'>): Promise<void> {
@@ -108,22 +113,66 @@ export function listParentsOnShelf(documentIds: readonly string[], organizationI
   )
 }
 
+const neverTimed = () => and(isNull(pages.settlesAt), isNull(pages.held))
+
 export async function stopSettling(documentId: string, organizationId: string, dueBy: Date, held: PageHold[] | null = null): Promise<void> {
   await withTenant({ organizationId }, () =>
     getDb()
       .update(pages)
       .set({ settlesAt: null, held })
-      .where(and(eq(pages.documentId, documentId), eq(pages.organizationId, organizationId), lte(pages.settlesAt, dueBy))),
+      .where(and(eq(pages.documentId, documentId), eq(pages.organizationId, organizationId), or(lte(pages.settlesAt, dueBy), neverTimed()))),
   )
 }
 
-export function listPagesToSettle(now: Date, limit: number): Promise<Pick<PageRow, 'documentId' | 'organizationId' | 'editedBy'>[]> {
+export type PageToSettle = Pick<PageRow, 'documentId' | 'organizationId' | 'editedBy'>
+
+const TO_SETTLE = { documentId: pages.documentId, organizationId: pages.organizationId, editedBy: pages.editedBy }
+
+export function listPagesToSettle(now: Date, limit: number): Promise<PageToSettle[]> {
+  return getDb().select(TO_SETTLE).from(pages).where(lte(pages.settlesAt, now)).orderBy(asc(pages.settlesAt)).limit(limit)
+}
+
+/** Edits of the agent that no clock was started for, quiet since `quietSince` and still written on the current version. */
+export function listUntimedAgentEdits(quietSince: Date, limit: number): Promise<PageToSettle[]> {
   return getDb()
-    .select({ documentId: pages.documentId, organizationId: pages.organizationId, editedBy: pages.editedBy })
-    .from(pages)
-    .where(and(isNotNull(pages.settlesAt), lte(pages.settlesAt, now)))
-    .orderBy(asc(pages.settlesAt))
+    .select(TO_SETTLE)
+    .from(documentVersions)
+    .innerJoin(pages, and(eq(pages.documentId, documentVersions.documentId), eq(pages.organizationId, documentVersions.organizationId)))
+    .innerJoin(documents, and(eq(documents.id, documentVersions.documentId), eq(documents.organizationId, documentVersions.organizationId)))
+    .where(
+      and(
+        eq(documentVersions.state, 'draft'),
+        eq(documentVersions.createdByActor, 'agent'),
+        roundCondition('none'),
+        sql`${documentVersions.baseVersionId} IS NOT DISTINCT FROM ${documents.publishedVersionId}`,
+        neverTimed(),
+        lte(pages.editedAt, quietSince),
+        lte(documentVersions.updatedAt, quietSince),
+      ),
+    )
+    .orderBy(asc(documentVersions.updatedAt))
     .limit(limit)
+}
+
+/** The newest version a person wrote below `versionNumber`, of those that were ever current. */
+export async function findVersionByPersonBefore(documentId: string, organizationId: string, versionNumber: number): Promise<DocumentVersion | null> {
+  const [row] = await withTenant({ organizationId }, () =>
+    getDb()
+      .select()
+      .from(documentVersions)
+      .where(
+        and(
+          eq(documentVersions.documentId, documentId),
+          eq(documentVersions.organizationId, organizationId),
+          eq(documentVersions.createdByActor, 'human'),
+          inArray(documentVersions.state, ['published', 'superseded']),
+          lt(documentVersions.versionNumber, versionNumber),
+        ),
+      )
+      .orderBy(desc(documentVersions.versionNumber))
+      .limit(1),
+  )
+  return row ?? null
 }
 
 export async function passScreening(documentId: string, organizationId: string, contentHash: string): Promise<void> {

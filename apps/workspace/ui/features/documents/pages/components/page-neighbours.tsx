@@ -18,6 +18,7 @@ import { isPlainClick } from '@/shared/utils/plain-click'
 import { useNewPage } from '../../hooks/use-new-page'
 import { BLOCK_ROW } from '../blocks/block-frame'
 import { hrefOfDocument, shelfOfPage } from '../lib/page-place'
+import { useShownTitle } from '../lib/shown-titles'
 import { PageIcon } from './page-icon'
 
 type Open = (href: string) => void
@@ -42,6 +43,7 @@ function PageLink({ href, openDocument, className, children, ...marks }: { href:
 /** The page this one is made in, and the pages made beside it. */
 export function PagesBeside({ page, parent, openDocument }: { page: PageView; parent: PageRef; openDocument: Open }): JSX.Element {
   const t = useTranslations(pagesCopy)
+  const ownTitle = useShownTitle(page.id)
   const label = t('beside', { title: parent.title })
   return (
     <span className="flex min-w-0 items-center gap-0.5">
@@ -70,7 +72,7 @@ export function PagesBeside({ page, parent, openDocument }: { page: PageView; pa
               {page.siblings.map(({ id, title, href, icon }) => (
                 <DropdownMenuRadioItem key={id} value={id} data-attr="page-sibling-open" onSelect={() => id !== page.id && openDocument(href)}>
                   <PageIcon icon={icon} />
-                  <span className="min-w-0 truncate">{title}</span>
+                  <span className="min-w-0 truncate">{(id === page.id && ownTitle) || title}</span>
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

@@ -806,6 +806,33 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('the person’s own shelf, which their own client reads as it reads a project', () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+    const asked = async (origin: Parameters<typeof callOperationTool>[0], input: Record<string, unknown>) => {
+      vi.mocked(callBackendOperation).mockResolvedValueOnce({ status: 200, ok: true, body: { result: 'hits' } })
+      await callOperationTool(origin, { name: 'knowledge-search', input: { query: 'Attika', ...input } })
+      return vi.mocked(callBackendOperation).mock.calls.at(-1)![3].ownShelf
+    }
+
+    it('is searched without a project, and where the call names it', async () => {
+      expect(await asked(ctx(person), {})).toBe(true)
+      expect(await asked(ctx(person), { shelf: 'personal' })).toBe(true)
+    })
+
+    it('stays out of a search in a project, which others’ answers draw on', async () => {
+      expect(await asked(ctx(person), { shelf: PROJECT })).toBeUndefined()
+      expect(await asked(ctx(person), { projectId: PROJECT })).toBeUndefined()
+    })
+
+    it.each(['a2a', 'platform'] as const)('is not signed for the %s door', async (door) => {
+      expect(await asked({ ...ctx(person), door }, {})).toBeUndefined()
+    })
+
+    it('is left to the chat’s own decision in a turn', async () => {
+      expect(await asked(ctx({ ...inProduct, signedTurn }), {})).toBeUndefined()
+    })
+  })
+
   describe('document-look, whose looks the door counts for every client alike (one-client step 4)', () => {
     const looked = (looks: number) => ({
       status: 200,

@@ -17,6 +17,8 @@ const file = (id: string): FileItem => ({ id, filename: `${id}.pdf`, folderId: n
 
 const shelf = { source: 'office', documentScope: 'officeShelf', projectId: null, canManage: true, canCollaborate: false, showModels: false } as unknown as FileShelf
 
+const copyItems = vi.fn()
+
 const shown = (): FileItem | null => useFilePreviewStore.getState().file
 
 const resetStores = (): void => {
@@ -42,7 +44,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
 
   it('opens a search hit that lives in a folder the listing has not loaded', () => {
     const hit = file('in-subfolder')
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state: stateWith([file('at-root')], [hit]) }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf, state: stateWith([file('at-root')], [hit]) }))
     act(() => result.current.selectFile(hit.id))
     expect(shown()?.id).toBe(hit.id)
   })
@@ -50,7 +52,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
   it('keeps an open file open when it leaves the loaded level, and closes it once deleted', () => {
     const held = file('d1')
     const { result, rerender } = renderHook(
-      ({ files }: { files: FileItem[] }) => useFileWorkspacePreview({ shelf, state: stateWith(files, []) }),
+      ({ files }: { files: FileItem[] }) => useFileWorkspacePreview({ copyItems, shelf, state: stateWith(files, []) }),
       { initialProps: { files: [held] } }
     )
     act(() => result.current.selectFile(held.id))
@@ -62,7 +64,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
 
   it('shows in the list where a page was put from its own menu, and reads the level again after a move to a folder', () => {
     const state = stateWith([file('d1'), file('d2')], [])
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf, state }))
     const listed = (): FileItem[] =>
       vi.mocked(state.setFiles).mock.calls.reduce<FileItem[]>((files, [change]) => (typeof change === 'function' ? change(files) : change), state.files)
     const pageFacts = { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-12-20T08:00:00.000Z', editedBy: 'Anna Berger' }
@@ -77,7 +79,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
   it('keeps a rename made while open after the file leaves the loaded level', () => {
     const held = file('d1')
     const { result, rerender } = renderHook(
-      ({ files }: { files: FileItem[] }) => useFileWorkspacePreview({ shelf, state: stateWith(files, []) }),
+      ({ files }: { files: FileItem[] }) => useFileWorkspacePreview({ copyItems, shelf, state: stateWith(files, []) }),
       { initialProps: { files: [held] } }
     )
     act(() => result.current.selectFile(held.id))
@@ -88,7 +90,7 @@ describe('opening a file from the shelf (useFileWorkspacePreview)', () => {
 
   it('applies an edit to an open search hit the listing does not hold', () => {
     const hit = file('in-subfolder')
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf, state: stateWith([], [hit]) }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf, state: stateWith([], [hit]) }))
     act(() => result.current.selectFile(hit.id))
     act(() => result.current.handlers.onRenamed(hit.id, 'Umbenannt'))
     expect(shown()?.displayName).toBe('Umbenannt')
@@ -117,7 +119,7 @@ describe('the project Ablage beside a chat that asks about a file', () => {
   it('keeps the chat asking about a file opened and closed here while the chat holds another one parked', () => {
     asksAbout(plan.id)
     parkBesideChat(spec)
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan, spec], []) }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf: ablage, state: stateWith([plan, spec], []) }))
 
     act(() => result.current.selectFile(plan.id))
     expect(useFilePreviewStore.getState()).toMatchObject({ file: { id: plan.id }, mode: 'modal' })
@@ -130,7 +132,7 @@ describe('the project Ablage beside a chat that asks about a file', () => {
     const target = { fileId: plan.id, page: 3, passage: null, regions: null, key: 'k' }
     parkBesideChat(plan)
     useFilePreviewStore.getState().setViewerTarget(target)
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan], []) }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf: ablage, state: stateWith([plan], []) }))
 
     act(() => result.current.selectFile(plan.id))
 
@@ -140,7 +142,7 @@ describe('the project Ablage beside a chat that asks about a file', () => {
   it('drops a parked file and the chat’s subject once it is deleted here', () => {
     asksAbout(plan.id)
     parkBesideChat(plan)
-    const { result } = renderHook(() => useFileWorkspacePreview({ shelf: ablage, state: stateWith([plan], []) }))
+    const { result } = renderHook(() => useFileWorkspacePreview({ copyItems, shelf: ablage, state: stateWith([plan], []) }))
 
     act(() => result.current.handlers.onDeleted(plan.id))
 

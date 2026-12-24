@@ -47,7 +47,7 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
     projectId: options.source === 'project' ? (options.projectId ?? undefined) : undefined,
     projectName: options.projectName ?? undefined,
     scope: options.source === 'office' ? 'officeShelf' : options.source === 'personal' ? 'personal' : 'files',
-    ...(shelf ? { shelf } : {}),
+    shelf,
     canManage: false,
     canCollaborate: options.canCollaborate,
   })

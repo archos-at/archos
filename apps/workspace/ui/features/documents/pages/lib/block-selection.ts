@@ -71,6 +71,12 @@ export function selectedRun({ doc, selection }: Pick<EditorState, 'doc' | 'selec
   return runBetween(doc, selection.from, selection.to) ?? blockAt(selection.$from)
 }
 
+/** The blocks that are chosen as a whole, however they were: none while the caret or a stretch of words is. */
+export function wholeBlocks({ doc, selection }: Pick<EditorState, 'doc' | 'selection'>): BlockRun | null {
+  const isWhole = selection instanceof BlockSelection || (selection instanceof NodeSelection && selection.node.isBlock)
+  return isWhole ? selectedRun({ doc, selection }) : null
+}
+
 export const blocksOf = (doc: PageNode, { from, to }: BlockRun): readonly PageNode[] => {
   const $from = doc.resolve(from)
   return $from.parent.content.cut($from.parentOffset, $from.parentOffset + to - from).content

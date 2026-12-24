@@ -1,6 +1,6 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { decidePageEditRequestSchema } from '@/lib/pages/page-wire'
-import { decidePageEdit } from '@/lib/pages/service'
+import { decidePageEdit } from '@/lib/pages/undo-agent-edit'
 
 type Params = { id: string }
 
@@ -11,7 +11,7 @@ export const POST = apiRoute<Params>(
   {
     authz: {
       enforcedBy:
-        'decidePageEdit -> requirePageToWrite (getAccessibleDocument write + requireTransitionPermission); refuses an agent, for whom a person decides',
+        'decidePageEdit -> requirePageToWrite (getAccessibleDocument write + requireTransitionPermission); refuses an agent, whose edits only a person takes back',
     },
   }
 )

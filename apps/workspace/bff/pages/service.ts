@@ -1,5 +1,5 @@
 import 'server-only'
-import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { BadRequestError, isApiError } from '@/lib/api/api-error'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { getTranslations } from '@/i18n/server'
@@ -14,19 +14,17 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
 import { requireMayWriteFromConversation } from '@/lib/documents/conversation-write'
-import { documentDisplayName, documentTitle } from '@/lib/documents/display-name'
+import { documentDisplayName, documentTitle, storedUnder } from '@/lib/documents/display-name'
+import { renameDocument } from '@/lib/documents/document-edits'
 import { draftBirthOf, draftWriter, type DraftWriter } from '@/lib/documents/draft-writer'
-import { createDocumentVersion, transitionDocumentVersion } from '@/lib/documents/lifecycle'
+import { createDocumentVersion } from '@/lib/documents/lifecycle'
 import { findDocumentVersionTransition } from '@/lib/documents/lifecycle-types'
 import { fileOf } from '@/lib/documents/file-of'
+import { readNewestFile } from '@/lib/documents/read-newest-file'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
-import { OpenVersionExistsError } from '@/lib/documents/unique-conflicts'
-import { versionMirrorsItem } from '@/lib/documents/version-content'
-import { runEffects } from '@/lib/documents/version-effects'
-import { insertDocumentVersion, swapVersionContent } from '@/lib/documents/version-repository'
 import { requireTransitionPermission } from '@/lib/documents/version-transition-rules'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { copyNameOf } from '@/lib/projects/document-copy-runs/naming'
@@ -36,33 +34,37 @@ import { mailThreadsOfDocuments } from '@/lib/mail-thread/document-threads'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { inPool } from '@/lib/utils/in-pool'
+import { withCheckedCitations } from './agent-citations'
+import { discardedDraft, rewrittenDraft, startedDraft } from './draft-version'
 import { iconOfFetched, takeOverChange, takeOverPage } from './fetched-page'
 import { fitForPageTitle } from './page-limits'
-import { changedBehindMask, changedText, refusalWords, type ChangedText, type ChangeRefusal } from './page-change'
+import { changedBehindMask, changedText, changeRefused, type ChangedText } from './page-change'
 import { isPage, PAGE_CONTENT_TYPE, PAGE_EXTENSION } from './page-document'
-import { documentsNamedIn, EMPTY_PAGE_TEXT, storedPageText } from './page-text'
-import { PAGE_CHANGED, type ArrangePageRequest, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type ReadPage, type SavePageRequest } from './page-wire'
-import { arrangePageIn, insertPage, listChildPageIds, listLinkedDocumentIds, listPagesAmong, passScreening, recordPageEdit, replacePageLinks } from './repository'
+import { documentsLinkedIn, EMPTY_PAGE_TEXT, storedPageText, wholePageText } from './page-text'
+import { PAGE_CHANGED, type ArrangePageRequest, type CreatePageRequest, type EditPageRequest, type EditRefusal, type LeftOut, type PageRef, type PageSaved, type PageView, type ReadPage, type SavePageRequest } from './page-wire'
+import { arrangePageIn, insertPage, listChildPageIds, listLinkedDocumentIds, listPagesAmong, passScreening, recordPageEdit, replacePageLinks, type LastEdit } from './repository'
 import { holdsOn, maskedForAgent } from './screening'
 import { settleDraft, settlesAfter } from './settle'
-import { storedText, workingCopyOf, type WorkingCopy } from './working-copy'
+import { agentEditView, readWorkingCopy, storedText, workingCopyOf, writtenBy, type WorkingCopy } from './working-copy'
 
-const WRITE_ATTEMPTS = 4
+export const WRITE_ATTEMPTS = 4
 const LINKS_SHOWN = 100
 const ACCESS_CHECKS_AT_ONCE = 8
 
 const refuses = (error: unknown): boolean => error instanceof NotFoundError || error instanceof ForbiddenError || error instanceof ConflictError
 
+export const isWikiPage = async (document: Document): Promise<boolean> =>
+  isPage(document) && !(await mailThreadsOfDocuments(document.organizationId, [document.id])).has(document.id)
+
 async function openPage(session: AuthorizedSession, documentId: string, access: 'read' | 'write'): Promise<Document> {
   const document = await getAccessibleDocument(session, documentId, access)
-  const isMail = isPage(document) && (await mailThreadsOfDocuments(document.organizationId, [document.id])).has(document.id)
-  if (isMail || !isPage(document)) throw new NotFoundError('This document is not a page')
+  if (!(await isWikiPage(document))) throw new NotFoundError('This document is not a page')
   return document
 }
 
 export const requirePage = (session: AuthorizedSession, documentId: string): Promise<Document> => openPage(session, documentId, 'read')
 
-async function requirePageToWrite(session: AuthorizedSession, documentId: string, writer: DraftWriter): Promise<Document> {
+export async function requirePageToWrite(session: AuthorizedSession, documentId: string, writer: DraftWriter): Promise<Document> {
   const document = await openPage(session, documentId, 'write')
   if (document.lifecycle === 'archived') throw new ConflictError('This page is archived; bring it back before you change it', { reason: 'archived' })
   if (document.status === 'quarantined') throw new ConflictError('This page is held by the upload screening', { reason: 'held' })
@@ -73,18 +75,19 @@ async function requirePageToWrite(session: AuthorizedSession, documentId: string
   return document
 }
 
+const OPEN_DRAFT: EditRefusal = { reason: 'open-draft', message: 'Someone has an open draft of this page that is not finished; it is theirs to file or discard first' }
 const HELD_BACK: EditRefusal = { reason: 'held', message: 'The page holds text the office’s upload screening keeps back; a person takes it out first' }
 
-function standingRefusal({ standing, page }: WorkingCopy, writer: DraftWriter): (EditRefusal & { next?: 'withdraw' }) | null {
+export function standingRefusal({ standing, page }: WorkingCopy, writer: DraftWriter): (EditRefusal & { next?: 'withdraw' }) | null {
   if (standing === 'in_review') return { reason: 'in-review', message: 'This page is in review; withdraw the review before you change it', next: 'withdraw' }
   if (writer.by === 'person') return null
-  if (standing === 'draft') {
-    return { reason: 'open-draft', message: 'Someone has an open draft of this page that is not finished; it is theirs to file or discard first' }
-  }
+  if (standing === 'draft') return OPEN_DRAFT
   return standing === 'typing' && page?.held?.length ? HELD_BACK : null
 }
 
-const refusedAs = ({ message, ...details }: EditRefusal & { next?: string }): ConflictError => new ConflictError(message, details)
+export const refusedAs = ({ message, ...details }: EditRefusal & { next?: string }): ConflictError => new ConflictError(message, details)
+
+export const keptChanging = (): ConflictError => new ConflictError('The page kept changing while this was being written; try again', { reason: 'busy' })
 
 async function editRefusal(session: AuthorizedSession, working: WorkingCopy, writer: DraftWriter): Promise<EditRefusal | null> {
   try {
@@ -133,21 +136,23 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
   const writer = await draftWriter()
   if (writer.by !== 'person') await refuseLicensedFileForAgent(session, documentId)
   const { organizationId } = session
-  const working = await workingCopyOf(document)
-  const { page, draft, published, standing } = working
-  const parentId = page?.parentDocumentId ?? null
-  const readsBase = writer.by === 'person' && standing === 'agent_edit' && published !== null
-  const [text, base, linked, childIds, siblingIds, refusal] = await Promise.all([
-    storedText(organizationId, working.fileId),
-    readsBase ? storedText(organizationId, fileOf(published)) : null,
-    listLinkedDocumentIds(documentId, organizationId, LINKS_SHOWN),
-    listChildPageIds(documentId, organizationId, LINKS_SHOWN),
-    writer.by === 'person' && parentId ? listChildPageIds(parentId, organizationId, LINKS_SHOWN) : [],
-    editRefusal(session, working, writer),
-  ])
-  const [refs, people] = await Promise.all([
+  const { working, parentId, found } = await readWorkingCopy(document, async (read) => {
+    const parent = read.page?.parentDocumentId ?? null
+    const asked = Promise.all([
+      storedText(organizationId, read.fileId),
+      agentEditView(read),
+      listLinkedDocumentIds(documentId, organizationId, LINKS_SHOWN),
+      listChildPageIds(documentId, organizationId, LINKS_SHOWN),
+      writer.by === 'person' && parent ? listChildPageIds(parent, organizationId, LINKS_SHOWN) : [],
+      editRefusal(session, read, writer),
+    ])
+    return { working: read, parentId: parent, found: await asked }
+  })
+  const { page, draft, standing } = working
+  const [text, agentEdit, linked, childIds, siblingIds, refusal] = found
+  const [refs, edited] = await Promise.all([
     refsFor(session, [...linked.links, ...linked.linkedFrom, ...childIds, ...siblingIds, ...(parentId ? [parentId] : [])]),
-    resolvePeople(organizationId, page ? [page.editedBy] : []),
+    lastEditShown(document, page),
   ])
   await recordDocumentAccess(session, document, 'version', draft ? { versionId: draft.id } : {})
   const parent = (parentId && refs.get(parentId)) || null
@@ -161,18 +166,23 @@ export async function readWikiPage(session: AuthorizedSession, documentId: strin
     contentHash: working.contentHash,
     standing,
     draftVersionId: draft?.id ?? null,
-    baseMarkdown: base,
-    held: page?.held ?? [],
+    agentEdit,
+    held: (draft && page?.held) || [],
     mayEdit: refusal === null,
     editRefusal: refusal,
-    editedAt: (page?.editedAt ?? document.updatedAt).toISOString(),
-    editedBy: page ? (people.get(page.editedBy)?.name ?? null) : null,
+    ...edited,
     parent,
     siblings: parent ? inOrder(siblingIds, refs) : [],
     children: inOrder(childIds, refs),
     links: inOrder(linked.links, refs),
     linkedFrom: inOrder(linked.linkedFrom, refs),
   }
+}
+
+export async function lastEditShown({ organizationId, updatedAt }: Document, last: LastEdit | null): Promise<Pick<PageView, 'editedAt' | 'editedBy'>> {
+  if (!last) return { editedAt: updatedAt.toISOString(), editedBy: null }
+  const people = await resolvePeople(organizationId, [last.editedBy])
+  return { editedAt: last.editedAt.toISOString(), editedBy: people.get(last.editedBy)?.name ?? null }
 }
 
 function requireOnShelf(parent: Document, shelf: DocumentShelf | null): void {
@@ -199,6 +209,8 @@ export async function createPage(
   const writer = await draftWriter()
   const parent = input.parentId ? await requirePage(session, input.parentId) : null
   if (parent) requireOnShelf(parent, shelf)
+  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
+  const text = content.trim() ? await textToWrite(session, writer, '', wholePageText(content)) : null
   const documentId = await makePage(
     session,
     shelf,
@@ -213,9 +225,28 @@ export async function createPage(
     writer,
     request,
   )
-  const { content, leftOut } = takeOverPage(input.markdown ?? '', input.title)
-  if (content.trim()) await editPage(session, documentId, { wholeText: content }, request)
+  if (text !== null) await writePage(session, documentId, request, async () => text)
   return { page: await readWikiPage(session, documentId), leftOut }
+}
+
+const AGENTS_WORDS: DraftWriter = { by: 'outside-agent' }
+
+const whoseWordsStay = ({ draft, published }: WorkingCopy, writer: DraftWriter): DraftWriter =>
+  writer.by === 'person' && writtenBy(draft ?? published) === 'agent' ? AGENTS_WORDS : writer
+
+/** Held text never becomes current, so a copy of the current text goes without it: it follows as a draft that is held again. */
+export async function bringHeldText(session: AuthorizedSession, from: Document, toId: string, request?: Request): Promise<void> {
+  if (!(await isWikiPage(from))) return
+  const { working, text } = await readWorkingCopy(from, async (read) => ({
+    working: read,
+    text: read.draft && read.page?.held?.length ? await storedText(from.organizationId, read.fileId) : null,
+  }))
+  if (text === null) return
+  const intoPage = async ({ draft }: WorkingCopy): Promise<string> => {
+    if (draft) throw refusedAs(OPEN_DRAFT)
+    return text
+  }
+  await writePage(session, toId, request, intoPage, whoseWordsStay(working, await draftWriter()))
 }
 
 export async function duplicatePage(session: AuthorizedSession, documentId: string, request: Request): Promise<ReadPage> {
@@ -224,11 +255,11 @@ export async function duplicatePage(session: AuthorizedSession, documentId: stri
   if (writer.by !== 'person') await refuseLicensedFileForAgent(session, documentId)
   const shelf = documentShelf(source)
   if (!shelf) throw new NotFoundError('This page lies on no shelf')
-  const working = await workingCopyOf(source)
-  const text = await storedText(session.organizationId, working.fileId)
+  const { working, text } = await readWorkingCopy(source, async (read) => ({ working: read, text: await storedText(session.organizationId, read.fileId) }))
   const parentId = working.page?.parentDocumentId ?? null
   const [t, held, parents] = await Promise.all([getTranslations(filesCopy), holdsOn(session.organizationId, text), refsFor(session, parentId ? [parentId] : [])])
-  const settled = held.length === 0 && (writer.by === 'person' || working.standing === 'settled')
+  const isAgentsText = writtenBy(working.draft ?? working.published) === 'agent'
+  const settled = held.length === 0 && !isAgentsText && (writer.by === 'person' || working.standing === 'settled')
   const copyId = await makePage(
     session,
     shelf,
@@ -243,8 +274,8 @@ export async function duplicatePage(session: AuthorizedSession, documentId: stri
     writer,
     request,
   )
-  if (settled) await replacePageLinks(copyId, session.organizationId, documentsNamedIn(text))
-  else await writePage(session, copyId, request, async () => text)
+  if (settled) await replacePageLinks(copyId, session.organizationId, documentsLinkedIn(text))
+  else await writePage(session, copyId, request, async () => text, whoseWordsStay(working, writer))
   return readWikiPage(session, copyId)
 }
 
@@ -276,11 +307,13 @@ async function makePage(
     }
   }
 
-  const file = new File([text], filename, { type: PAGE_CONTENT_TYPE })
+  const { filename: storedName, displayName } = storedUnder(filename)
+  const file = new File([text], storedName, { type: PAGE_CONTENT_TYPE })
   const { documentId } = await uploadToShelf(session, shelf, { file, folderId, onConflict: 'keep_both', screeningRelease: nameReleased }, request)
   const document = await getAccessibleDocument(session, documentId, 'write')
   if (document.contentHash) await passScreening(documentId, session.organizationId, document.contentHash)
   await insertPage({ documentId, organizationId: session.organizationId, parentDocumentId: parentId, editedBy: session.userId, icon })
+  if (displayName) await renameDocument(session, documentId, displayName, request, 'keep_both')
   return documentId
 }
 
@@ -301,7 +334,7 @@ export async function editPage(session: AuthorizedSession, documentId: string, a
     const text = await storedText(organizationId, working.fileId)
     const changed = writer.by === 'person' ? changedText(text, change) : await changedAsAgentSees(organizationId, text, change)
     if (!changed.ok) throw changeRefused(changed.refusal)
-    return changed.text
+    return textToWrite(session, writer, text, changed.text)
   })
   return { saved, leftOut }
 }
@@ -316,9 +349,11 @@ async function changedAsAgentSees(organizationId: string, text: string, change: 
   return after === expectedAfter ? changed : { ok: false, refusal: { reason: 'masked', field: change.edits ? 'edits' : 'insert' } }
 }
 
-function changeRefused(refusal: ChangeRefusal): UnprocessableError {
-  const { reason, field, count } = { field: undefined, count: undefined, ...refusal }
-  return new UnprocessableError(refusalWords(refusal), { reason, ...(field === undefined ? {} : { field }), ...(count === undefined ? {} : { count }) })
+async function textToWrite(session: AuthorizedSession, writer: DraftWriter, before: string, after: string): Promise<string> {
+  if (writer.by === 'person') return after
+  const checked = await withCheckedCitations(session, before, after)
+  if (!checked.ok) throw changeRefused(checked.refusal)
+  return checked.text
 }
 
 async function writePage(
@@ -326,20 +361,21 @@ async function writePage(
   documentId: string,
   request: Request | undefined,
   next: (working: WorkingCopy, writer: DraftWriter) => Promise<string>,
+  wordsOf?: DraftWriter,
 ): Promise<PageSaved> {
-  const writer = await draftWriter()
+  const writer = wordsOf ?? (await draftWriter())
   const document = await requirePageToWrite(session, documentId, writer)
+  const find = async (): Promise<WorkingCopy> => workingCopyOf(await withPublishedVersion(session, document))
   for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
-    const working = await workingCopyOf(await withPublishedVersion(session, document))
-    const refusal = standingRefusal(working, writer)
-    if (refusal) throw refusedAs(refusal)
-    const text = await next(working, writer)
-    const ready = await readyFor(session, working, writer)
-    if (!ready) continue
-    const written = await writeDraft(session, working, text, writer, request)
+    const written = await readNewestFile(find, async (working) => {
+      const refusal = standingRefusal(working, writer)
+      if (refusal) throw refusedAs(refusal)
+      const text = await next(working, writer)
+      return (await readyFor(session, working, writer)) ? writeDraft(session, working, text, writer, request) : null
+    })
     if (written) return written
   }
-  throw new ConflictError('The page kept changing while this was being written; try again', { reason: 'busy' })
+  throw keptChanging()
 }
 
 async function withPublishedVersion(session: AuthorizedSession, document: Document): Promise<Document> {
@@ -381,19 +417,18 @@ async function writeDraft(
   const { organizationId, userId } = session
   const { document, draft, standing } = working
   const byAgent = writer.by !== 'person'
-  const birth = draftBirthOf(writer)
-  const conversationId = birth.conversationId ?? null
+  const conversationId = draftBirthOf(writer).conversationId ?? null
   const follow = await followFrom(working)
 
   const stored = await storeFile(organizationId, document, { body: Buffer.from(text, 'utf8'), contentType: PAGE_CONTENT_TYPE }, { releasedBytes: draft?.fileSize ?? 0 })
   if (stored.contentHash === working.contentHash) {
     await forgetFile(organizationId, stored.fileId)
-    return { id: document.id, contentHash: working.contentHash, standing, held: working.page?.held ?? [], draftVersionId: draft?.id ?? null }
+    return { id: document.id, contentHash: working.contentHash, standing, held: working.page?.held ?? [], draftVersionId: draft?.id ?? null, ...(await lastEditShown(document, working.page)) }
   }
 
-  const held = byAgent ? [] : await holdsOn(organizationId, text)
-  const settles = !byAgent && standing !== 'draft'
-  await recordPageEdit({
+  const held = await holdsOn(organizationId, text)
+  const settles = standing !== 'draft'
+  const edit = await recordPageEdit({
     documentId: document.id,
     organizationId,
     editedBy: userId,
@@ -402,9 +437,12 @@ async function writeDraft(
   })
 
   const bytes = { fileId: stored.fileId, fileSize: stored.fileSize, contentHash: stored.contentHash, contentType: PAGE_CONTENT_TYPE, screenedHash: null }
-  let version: DocumentVersion | null
+  const replacesHeldEdit = draft !== null && !byAgent && standing === 'agent_edit'
+  let version: DocumentVersion | null = null
   try {
-    version = draft ? await rewritten(document, draft, bytes, byAgent, conversationId) : await started()
+    if (draft && !replacesHeldEdit) version = await rewrittenDraft(working, draft, bytes)
+    else if (!draft || (await discardedDraft(session, draft, request)))
+      version = await startedDraft(session, working, bytes, { createdBy: userId, createdByActor: byAgent ? 'agent' : 'human', createdInConversationId: conversationId }, request)
   } catch (error) {
     await forgetFile(organizationId, stored.fileId)
     throw error
@@ -422,60 +460,19 @@ async function writeDraft(
     standing: byAgent ? 'agent_edit' : standing === 'draft' ? 'draft' : 'typing',
     held,
     draftVersionId: version.id,
-  }
-
-  async function started(): Promise<DocumentVersion | null> {
-    try {
-      const version = await insertDocumentVersion({
-        organizationId,
-        documentId: document.id,
-        projectId: document.projectId,
-        state: 'draft',
-        origin: 'draft',
-        ...bytes,
-        createdBy: userId,
-        createdByActor: byAgent ? 'agent' : 'human',
-        createdInConversationId: conversationId,
-        originConversationId: conversationId,
-        baseVersionId: working.published?.id ?? null,
-      })
-      const transition = findDocumentVersionTransition(null, 'none', 'create')
-      if (byAgent && transition) {
-        await runEffects({ session, document, version, previous: working.published, transition, input: { request, actingHuman: false } })
-      }
-      return version
-    } catch (error) {
-      if (error instanceof OpenVersionExistsError) return null
-      throw error
-    }
+    ...(await lastEditShown(document, edit)),
   }
 }
 
-const followFrom = ({ document: { id, organizationId }, fileId }: WorkingCopy): Promise<FollowPassages> =>
+export const followFrom = ({ document: { id, organizationId }, fileId }: WorkingCopy): Promise<FollowPassages> =>
   followPassages({ organizationId, documentId: id, before: () => storedText(organizationId, fileId) })
 
-async function textChanged({ id, organizationId }: Document, text: string, follow: FollowPassages): Promise<void> {
-  await replacePageLinks(id, organizationId, documentsNamedIn(text))
+export async function textChanged({ id, organizationId }: Document, text: string, follow: FollowPassages): Promise<void> {
+  await replacePageLinks(id, organizationId, documentsLinkedIn(text))
   await follow(text)
 }
 
-type DraftBytes = Pick<DocumentVersion, 'fileId' | 'fileSize' | 'contentHash' | 'contentType' | 'screenedHash'>
-
-async function rewritten(document: Document, draft: DocumentVersion, bytes: DraftBytes, byAgent: boolean, conversationId: string | null): Promise<DocumentVersion | null> {
-  const outcome = await swapVersionContent({
-    versionId: draft.id,
-    documentId: document.id,
-    organizationId: document.organizationId,
-    expected: { state: 'draft', fileId: draft.fileId, contentHash: draft.contentHash },
-    patch: { ...bytes, createdByActor: byAgent ? 'agent' : 'human', ...(byAgent ? { createdInConversationId: conversationId } : {}) },
-    mirrorsItem: versionMirrorsItem(document, draft),
-  })
-  if (!outcome.ok) return null
-  if (outcome.previousFileUnnamed && draft.fileId) await forgetFile(document.organizationId, draft.fileId)
-  return outcome.version
-}
-
-function announceContent(session: AuthorizedSession, documentId: string, contentHash: string, byAgent: boolean): void {
+export function announceContent(session: AuthorizedSession, documentId: string, contentHash: string, byAgent: boolean): void {
   bestEffortInBackground(`telling the readers of page ${documentId}`, () =>
     publishToDocumentRoom(documentId, {
       kind: 'content.changed',
@@ -488,34 +485,4 @@ function announceContent(session: AuthorizedSession, documentId: string, content
       },
     }),
   )
-}
-
-export async function decidePageEdit(
-  session: AuthorizedSession,
-  documentId: string,
-  { keep, ifMatch }: { keep: boolean; ifMatch: string },
-  request: Request,
-): Promise<PageSaved> {
-  const writer = await draftWriter()
-  if (writer.by !== 'person') throw new ForbiddenError('Whether an edit of the page stays is a person’s decision', { reason: 'person-decides' })
-  const document = await requirePageToWrite(session, documentId, writer)
-  const working = await workingCopyOf(document)
-  if (!working.draft || (working.standing !== 'agent_edit' && working.standing !== 'draft')) {
-    throw new ConflictError('There is no edit left to decide on', { reason: 'nothing-open' })
-  }
-  if (working.contentHash !== ifMatch) throw new ConflictError('The page changed since you read it', { reason: 'edit-changed' })
-
-  const follow = keep ? null : await followFrom(working)
-  if (keep) {
-    const kept = await settleDraft(document, working.draft, session)
-    if (!kept.settled) {
-      return { id: documentId, contentHash: working.contentHash, standing: working.standing, held: kept.held, draftVersionId: working.draft.id }
-    }
-  } else {
-    await transitionDocumentVersion(session, documentId, working.draft.id, 'discard', { ifMatch, request })
-  }
-  const after = await workingCopyOf(await getAccessibleDocument(session, documentId, 'read'))
-  if (follow) await textChanged(document, await storedText(session.organizationId, after.fileId), follow)
-  announceContent(session, documentId, after.contentHash, false)
-  return { id: documentId, contentHash: after.contentHash, standing: after.standing, held: [], draftVersionId: after.draft?.id ?? null }
 }

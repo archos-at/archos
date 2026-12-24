@@ -5,7 +5,7 @@ import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
 import { ROVING_ITEM, rovingKey } from '../hooks/use-roving-focus'
 
-const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown> }))
+const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown>, onMount: (): void => undefined }))
 const nav = vi.hoisted(() => ({ pathname: '/app/projects/p1/files' }))
 const mobile = vi.hoisted(() => ({ is: false }))
 
@@ -26,6 +26,7 @@ vi.mock('./document-view/document-view', async () => {
       view.props = props
       React.useEffect(() => {
         view.mounts += 1
+        view.onMount()
       }, [])
       const press = (name: string, onClick: unknown, key: string) =>
         typeof onClick === 'function'
@@ -58,6 +59,8 @@ vi.mock('./document-view/document-view', async () => {
 
 import { FilePreviewBridge, FilePreviewHost, METADATA_GRACE_POLLS, useFilePeekBesideChat } from './file-preview-host'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { titleNoLongerShown, titleShown } from '../pages/lib/shown-titles'
 
 const FILE: FileItem = {
   id: 'doc-1',
@@ -81,6 +84,7 @@ const FILE: FileItem = {
 describe('FilePreviewHost', () => {
   beforeEach(() => {
     view.mounts = 0
+    view.onMount = () => undefined
     nav.pathname = '/app/projects/p1/files'
     mobile.is = false
     useFilePreviewStore.setState({
@@ -101,6 +105,53 @@ describe('FilePreviewHost', () => {
       peekWidth: 320,
       context: {},
     })
+  })
+
+  it('names the browser tab after the open file, page or not, but leaves a chat its own name', () => {
+    document.title = 'Files'
+    useFilePreviewStore.getState().open({ ...FILE, displayName: 'Rohbau.ifc' }, 'modal', { projectId: 'p1', projectName: 'Haus am Hang' })
+    const { rerender } = render(<FilePreviewHost />)
+    expect(document.title).toBe(`Haus am Hang · Rohbau.ifc — ${PRODUCT_NAME}`)
+    act(() => titleShown(FILE.id, 'Rohbau im Mai'))
+    expect(document.title).toBe(`Haus am Hang · Rohbau im Mai — ${PRODUCT_NAME}`)
+    act(() => titleNoLongerShown(FILE.id))
+    act(() => useFilePreviewStore.getState().close())
+    expect(document.title).toBe('Files')
+
+    nav.pathname = '/app/projects/p1/chat/c1'
+    act(() => useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' }))
+    rerender(<FilePreviewHost presentation="split" />)
+    expect(document.title).toBe('Files')
+  })
+
+  it('takes the focus when it opens, unless the page in it has its caret in the title already', () => {
+    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+    const { unmount } = render(<FilePreviewHost />)
+    expect(screen.getByTestId('file-preview-host')).toHaveFocus()
+    unmount()
+
+    view.onMount = () => screen.getByRole('textbox', { name: 'a field' }).focus()
+    render(<FilePreviewHost />)
+    expect(screen.getByRole('textbox', { name: 'a field' })).toHaveFocus()
+  })
+
+  it.each([
+    ['without a ring under a finger', true, { preventScroll: true, focusVisible: false }],
+    ['as the browser shows it otherwise', false, { preventScroll: true }],
+  ])('gives the focus back to what opened it, %s', (_how, isTouch, options) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: isTouch && query.includes('coarse'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    render(
+      <>
+        <button type="button">opener</button>
+        <FilePreviewHost />
+      </>
+    )
+    const opener = screen.getByRole('button', { name: 'opener' })
+    opener.focus()
+    act(() => useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' }))
+    const focus = vi.spyOn(opener, 'focus')
+    act(() => useFilePreviewStore.getState().close())
+    expect(focus).toHaveBeenCalledExactlyOnceWith(options)
   })
 
   it('keeps the view mounted (parked) when Ask flips to peek while still on Files', () => {
@@ -717,6 +768,27 @@ describe('FilePreviewHost', () => {
       expect(screen.getByRole('complementary')).toBeInTheDocument()
       expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
     })
+  })
+
+  it('ends a page on the phone where the keyboard begins, also after the browser has panned it, and gives the room back', () => {
+    mobile.is = true
+    const keyboard = Object.assign(new EventTarget(), { height: 330, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', keyboard)
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 0
+    })
+    const layout = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(664)
+    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+    render(<FilePreviewHost />)
+    const panel = screen.getByTestId('file-preview-host')
+    expect(panel).toHaveStyle({ top: '0px', height: '330px' })
+    act(() => void Object.assign(keyboard, { offsetTop: 120 }).dispatchEvent(new Event('scroll')))
+    expect(panel).toHaveStyle({ top: '120px', height: '330px' })
+    act(() => void Object.assign(keyboard, { height: 664, offsetTop: 0 }).dispatchEvent(new Event('resize')))
+    expect(panel.style.height).toBe('')
+    layout.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   describe('useFilePeekBesideChat — the one answer to "is the file on screen?"', () => {

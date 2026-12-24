@@ -29,6 +29,7 @@ _EXAMPLE_EXEMPT = {
     "memory_proposal",
     "document_grid",
     "document_draft",
+    "page",
     "file_operation_proposal",
     "operation_proposal",
     "task_created",

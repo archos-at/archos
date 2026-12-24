@@ -5,18 +5,19 @@ import type { Editor } from '@tiptap/core'
 import { useChannel } from '@/features/realtime/use-channel'
 import { documentRoomChannel } from '../../hooks/use-document-room'
 import { roomEventSchema, type RoomEvent } from '@/lib/annotations/room-types'
-import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { PageHold, PageStanding, PageView } from '@/lib/pages/page-wire'
-import { openingChanged } from '../../lib/page-openings'
-import { changesOfPage, showChanges, type ShownChange } from '../lib/changed-blocks'
-import { pageClient } from '../lib/page-client'
-import { changesBetween, editsToTake } from '../lib/page-merge'
-import { FROM_OTHERS } from '../lib/edit-origin'
-import { pageOpened } from '../lib/open-pages'
-import { PageSaver, type SavingState } from '../lib/page-saver'
-import { PageText, pageContent, readPageSource } from '../lib/page-source'
+import { changesBetween, changesOfPage, revealFirstChange, showChanges, type ShownChange } from '../lib/changed-blocks'
+import { textInEditor } from '../lib/editor-text'
+import { openPageRead, pageOpened } from '../lib/open-pages'
+import { PageRequestError, pageClient } from '../lib/page-client'
+import { readPage, withUnsent } from '../lib/page-merge'
+import { PageSaver, textAsLeft, type SavingState } from '../lib/page-saver'
+import { PageText } from '../lib/page-source'
+import { leftSending, sendsFor, takenOver, unsentTextOf, wasSent } from '../lib/unsent-pages'
+import { keepUnsent } from '../lib/unsent-store'
 
 const LOOK_AGAIN_MS = 20_000
+const isGone = (error: unknown): boolean => error instanceof PageRequestError && (error.status === 403 || error.status === 404)
 
 const parseRoomEvent = (value: unknown): RoomEvent | null => {
   const parsed = roomEventSchema.safeParse(value)
@@ -28,42 +29,21 @@ export interface PageWriting {
   readonly standing: PageStanding
   readonly held: readonly PageHold[]
   readonly mayEdit: boolean
+  /** The server no longer has the page for this person: it lies in the bin, or is not shared with them any more. */
+  readonly isAbsent: boolean
   readonly view: PageView
+  /** The text the page opens with: what the server has and, on top of it, what never got there from here. */
+  readonly opening: string
   readonly started: (editor: Editor) => void
   readonly changed: () => void
   readonly flush: () => Promise<void>
-  readonly decide: (keep: boolean) => Promise<void>
   readonly refresh: () => Promise<void>
+  readonly markChangesSince: (before: string | null) => void
+  readonly revealChange: () => void
 }
 
-const blocksIn = (markdown: string): string[] => readPageSource(markdown).blocks.map(({ raw }) => raw)
-
-function takeIntoEditor(editor: Editor, text: PageText, base: string, theirs: string): void {
-  const source = readPageSource(theirs)
-  const page = editor.schema.nodeFromJSON(pageContent(source))
-  const { state } = editor
-  const edits = editsToTake(
-    blocksIn(base),
-    text.blocksOf(state.doc),
-    source.blocks.map(({ raw }) => raw)
-  )
-  text.remember(page, source)
-  if (edits.length === 0) return
-  const starts: number[] = []
-  state.doc.forEach((_, offset) => starts.push(offset))
-  const positionOf = (index: number): number => starts[index] ?? state.doc.content.size
-  const { tr } = state
-  for (const { from, to, blocks } of [...edits].reverse()) tr.replaceWith(positionOf(from), positionOf(to), blocks.map((index) => page.child(index)))
-  if (tr.doc.childCount === 0) tr.insert(0, editor.schema.nodes.paragraph?.create() ?? [])
-  editor.view.dispatch(tr.setMeta('addToHistory', false).setMeta(FROM_OTHERS, true))
-}
-
-/** What stood on the page before the agent wrote on it; null when it wrote the whole page, or nothing. */
-export const textBeforeAgent = ({ standing, baseMarkdown }: Pick<PageView, 'standing' | 'baseMarkdown'>): string | null => (standing === 'agent_edit' && baseMarkdown?.trim() ? baseMarkdown : null)
-
-function changesShown(editor: Editor, text: PageText, before: string): ShownChange[] {
-  const source = readPageSource(before)
-  const page = editor.schema.nodeFromJSON(pageContent(source))
+function changesSince(editor: Editor, text: PageText, before: string): ShownChange[] {
+  const { page, source } = readPage(before, editor.schema)
   const compared = changesBetween(
     source.blocks.map(({ raw }) => raw),
     text.blocksOf(editor.state.doc)
@@ -71,66 +51,89 @@ function changesShown(editor: Editor, text: PageText, before: string): ShownChan
   return changesOfPage(page, editor.state.doc, compared)
 }
 
+interface Shown {
+  readonly state: (state: SavingState) => void
+  readonly view: (change: (view: PageView) => PageView) => void
+  readonly absent: (isAbsent: boolean) => void
+}
+
+function writingOf(loaded: PageView, show: Shown) {
+  const { id, markdown, contentHash } = loaded
+  const unsent = unsentTextOf(id)
+  const opening = unsent ? withUnsent(unsent, markdown) : markdown
+  const saver: PageSaver = new PageSaver(
+    { markdown, contentHash },
+    textAsLeft(opening),
+    {
+      save: (text, ifMatch, { leaving }) => pageClient.save(id, text, ifMatch, { leaving }),
+      load: async () => {
+        const askedAt = performance.now()
+        const page = await pageClient.read(id).catch((error: unknown) => {
+          if (isGone(error)) show.absent(true)
+          throw error
+        })
+        const onTaken = (): void => {
+          show.view(() => page)
+          show.absent(false)
+          openPageRead(id, page.title, askedAt)
+        }
+        return { markdown: page.markdown, contentHash: page.contentHash, isOnlyRead: !page.mayEdit, onTaken }
+      },
+      onState: (state) => {
+        show.state(state)
+        if (state === 'saved') wasSent(id, saver)
+        if (state === 'refused') void saver.refresh({ afterRefusal: true }).catch(() => undefined)
+      },
+      onSaved: (saved) => show.view((page) => ({ ...page, ...saved, agentEdit: saved.contentHash === page.contentHash ? page.agentEdit : null })),
+      keep: (text) => keepUnsent(id, 'text', text && { text }),
+    },
+    unsent?.sent
+  )
+  return { opening, saver, text: new PageText() }
+}
+
 export function usePageWriting(loaded: PageView): PageWriting {
   const [view, setView] = useState(loaded)
   const [saving, setSaving] = useState<SavingState>('saved')
+  const [isAbsent, setAbsent] = useState(false)
+  const [{ opening, saver, text }] = useState(() => writingOf(loaded, { state: setSaving, view: setView, absent: setAbsent }))
   const editorRef = useRef<Editor | null>(null)
-  const saverRef = useRef<PageSaver | null>(null)
-  const [text] = useState(() => new PageText())
+  const typedEarly = useRef(false)
   const id = loaded.id
 
-  const showStanding = useCallback(
-    (page: PageView) => {
+  const markChangesSince = useCallback(
+    (before: string | null) => {
       const editor = editorRef.current
       if (!editor || editor.isDestroyed) return
-      const before = textBeforeAgent(page)
-      const changes = before === null ? [] : changesShown(editor, text, before)
-      editor.view.dispatch(showChanges(editor.state, changes))
+      editor.view.dispatch(showChanges(editor.state, before === null ? [] : changesSince(editor, text, before)))
     },
     [text]
   )
-
-  const load = useCallback(async (): Promise<PageView> => {
-    const page = await pageClient.read(id)
-    setView(page)
-    return page
-  }, [id])
+  const revealChange = useCallback(() => {
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed) revealFirstChange(editor.view.dom)
+  }, [])
 
   const started = useCallback(
     (editor: Editor) => {
+      if (editorRef.current === editor) return
       editorRef.current = editor
-      text.remember(editor.state.doc, readPageSource(loaded.markdown))
-      saverRef.current = new PageSaver(
-        { markdown: loaded.markdown, contentHash: loaded.contentHash },
-        {
-          read: () => text.write(editor.state.doc),
-          mergeIn: (base, theirs) => takeIntoEditor(editor, text, base, theirs),
-          save: (markdown, ifMatch, { leaving }) => pageClient.save(id, markdown, ifMatch, { leaving }),
-          load,
-          onState: setSaving,
-          onSaved: (saved) => setView((page) => ({ ...page, ...saved })),
-        }
-      )
-      showStanding(loaded)
+      const { page, source } = readPage(opening, editor.schema)
+      text.remember(typedEarly.current ? page : editor.state.doc, source)
+      saver.writtenIn(textInEditor(editor, text), opening)
     },
-    [id, load, loaded, showStanding, text]
+    [opening, saver, text]
   )
 
-  const { standing, held, baseMarkdown, contentHash } = view
-  useEffect(() => {
-    showStanding(view)
-    // The marks follow the standing and what others wrote, not each key the reader presses.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [standing, baseMarkdown, contentHash, showStanding])
+  const refresh = useCallback(() => saver.refresh().catch(() => undefined), [saver])
 
-  const refresh = useCallback(async () => {
-    const page = await load().catch(() => null)
-    if (page) saverRef.current?.take(page)
-  }, [load])
-
-  const onEvent = useCallback((event: RoomEvent) => {
-    if (event.kind === 'content.changed') void saverRef.current?.othersWrote(event.contentHash).catch(() => undefined)
-  }, [])
+  const onEvent = useCallback(
+    (event: RoomEvent) => {
+      if (event.kind === 'content.changed') void saver.othersWrote(event.contentHash).catch(() => undefined)
+      if (event.kind === 'name.changed' || event.kind === 'standing.changed') void refresh()
+    },
+    [refresh, saver]
+  )
   const { status } = useChannel<RoomEvent, Record<string, never>>(documentRoomChannel(id), { enabled: true, parse: parseRoomEvent, onEvent })
   const live = status === 'live'
   useEffect(() => {
@@ -146,36 +149,25 @@ export function usePageWriting(loaded: PageView): PageWriting {
   }, [live, refresh])
 
   useEffect(() => {
-    const leave = (): void => void saverRef.current?.flush({ leaving: true })
-    window.addEventListener('pagehide', leave)
-    return () => {
-      window.removeEventListener('pagehide', leave)
-      void saverRef.current?.stop().then(() => {
-        openingChanged(id)
-        notifyDocumentsChanged()
-      })
-    }
-  }, [id])
+    sendsFor(id, saver)
+    takenOver(id, saver)
+    const editor = editorRef.current
+    if (editor && !editor.isDestroyed) saver.writtenIn(textInEditor(editor, text), saver.written)
+    else saver.compare()
+    return () => void leftSending(id, saver)
+  }, [id, saver, text])
 
-  const decide = useCallback(
-    async (keep: boolean) => {
-      const saver = saverRef.current
-      if (!saver) return
-      await saver.flush()
-      await pageClient.decide(id, keep, saver.contentHash)
-      await refresh()
-      openingChanged(id)
-      notifyDocumentsChanged()
-    },
-    [id, refresh]
-  )
-
-  const changed = useCallback(() => saverRef.current?.changed(), [])
-  const flush = useCallback(async () => void (await saverRef.current?.flush()), [])
-  useEffect(() => pageOpened(id, { flush, refresh }), [id, flush, refresh])
+  const changed = useCallback(() => {
+    if (!editorRef.current) typedEarly.current = true
+    saver.changed()
+  }, [saver])
+  const flush = useCallback(() => saver.flush(), [saver])
+  const typed = useCallback(() => ({ text: saver.written }), [saver])
+  useEffect(() => pageOpened(id, { flush, refresh, typed }), [id, flush, refresh, typed])
   const refused = saving === 'refused'
+  const { standing, held } = view
   return useMemo(
-    () => ({ saving, standing, held, mayEdit: view.mayEdit && !refused, view, started, changed, flush, decide, refresh }),
-    [changed, decide, flush, held, refresh, refused, saving, standing, started, view]
+    () => ({ saving, standing, held, mayEdit: view.mayEdit && !refused, isAbsent, view, opening, started, changed, flush, refresh, markChangesSince, revealChange }),
+    [changed, flush, held, isAbsent, markChangesSince, opening, refresh, refused, revealChange, saving, standing, started, view]
   )
 }

@@ -1,3 +1,4 @@
+import { citationOf, writtenCitation } from '@/lib/text/page-citations'
 import type { LeftOut } from './page-wire'
 import type { TaggedNode, TaggedPart } from './tagged-tree'
 
@@ -9,6 +10,8 @@ export interface InlineSurroundings {
 
 const MARKS: Readonly<Record<string, string>> = { b: '**', i: '*', s: '~~' }
 
+export const LINE_IN_CELL = '<br>'
+export const inOneCell = (text: string): string => text.trim().replace(/\\?\s*\n\s*/g, LINE_IN_CELL)
 export const oneLine = (text: string): string => text.replace(/\\?\s*\n\s*/g, ' ').trim()
 
 const WORD_AT_END = /[\p{L}\p{N}]$/u
@@ -92,9 +95,14 @@ function dateWords({ attributes: { start = '', end = '', 'start-time': from = ''
 const IN_A_TABLE_ROW = /(?:^|\n)[ \t]*\|[^\n]*$/
 
 function lineBreak({ before, next }: InlineSurroundings): string {
-  if (IN_A_TABLE_ROW.test(before)) return ' '
+  if (IN_A_TABLE_ROW.test(before)) return LINE_IN_CELL
   const endsTheBlock = next === undefined || (typeof next === 'string' && /^[ \t]*(?:\n|$)/.test(next))
   return endsTheBlock ? '' : '\\\n'
+}
+
+function cited({ attributes: { url = '' } }: TaggedNode, before: string): string {
+  const citation = citationOf(hostOf(url), { url })
+  return citation ? `${/[:\\]$/.test(before) ? ' ' : ''}${writtenCitation(citation)}` : link(hostOf(url), url)
 }
 
 export function writeInline(node: TaggedNode, inner: string, around: InlineSurroundings): string {
@@ -112,6 +120,8 @@ export function writeInline(node: TaggedNode, inner: string, around: InlineSurro
       return mention(node, oneLine(inner), leftOut)
     case 'link-preview':
       return link(oneLine(inner) || hostOf(node.attributes.url ?? ''), node.attributes.url ?? '')
+    case 'citation':
+      return cited(node, around.before)
     case 'u':
     case 'span':
       return inner

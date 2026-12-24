@@ -10,7 +10,7 @@ static LEAF: Lazy<Regex> = lazy_regex!(
     r#"^([ \t]*(?:>[ \t]*|(?:[-*+]|\d{1,9}[.)])[ \t]+)*)::(page|file|contents|open-points)(?:\[((?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])*)\])?(?:\{((?:"[^"]*"|'[^']*'|[^"'}])*)\})?[ \t]*$"#
 );
 static INLINE: Lazy<Regex> = lazy_regex!(
-    r#"\\.|`[^`]*`|:{2,}|!\[(?:\\.|[^\[\]\\])*\]\([^()]*\)|:person\[(?P<person>(?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])+)\]\{(?P<attributes>[^}]*)\}|\[(?P<words>(?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])+)\]\((?:</app/[^<>]*>|/app/(?:[^\s()<>]|\([^\s()<>]*\))*)(?:[ \t]+(?:"[^"]*"|'[^']*'))?\)"#
+    r#"\\.|`[^`]*`|(?P<line_break>[ \t]*<(?i:br)[ \t]*/?>[ \t]*)|:{2,}|!\[(?:\\.|[^\[\]\\])*\]\([^()]*\)|[ \t]*:cite\[(?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])+\]\{(?P<cited>(?:"[^"]*"|'[^']*'|[^"'}])*)\}|:person\[(?P<person>(?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])+)\]\{(?P<attributes>[^}]*)\}|\[(?P<words>(?:\\.|\[(?:\\.|[^\[\]\\])*\]|[^\[\]\\])+)\]\((?:</app/[^<>]*>|/app/(?:[^\s()<>]|\([^\s()<>]*\))*)(?:[ \t]+(?:"[^"]*"|'[^']*'))?\)"#
 );
 static ATTRIBUTE: Lazy<Regex> = lazy_regex!(r#"(?:^|\s)([A-Za-z][\w-]*)=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))"#);
 static ESCAPED: Lazy<Regex> = lazy_regex!(r"\\([[:punct:]])");
@@ -61,6 +61,12 @@ fn unescaped(words: &str) -> Cow<'_, str> {
 
 fn inline_words(line: &str) -> Cow<'_, str> {
     INLINE.replace_all(line, |found: &Captures<'_>| {
+        if found.name("cited").is_some_and(|cited| states(cited.as_str(), "document") || states(cited.as_str(), "url")) {
+            return String::new();
+        }
+        if found.name("line_break").is_some() {
+            return " ".to_owned();
+        }
         let person = found.name("person").filter(|_| states(found.name("attributes").map_or("", |attributes| attributes.as_str()), "user"));
         let words = person.or_else(|| found.name("words")).map(|words| unescaped(words.as_str())).filter(|words| !words.is_empty());
         words.unwrap_or_else(|| Cow::Borrowed(group(found, 0))).into_owned()
@@ -169,6 +175,28 @@ Rechts
                 "Kim Muster prüft das Protokoll und den Plan (alt).",
             ]
         );
+    }
+
+    #[test]
+    fn a_sentence_is_found_without_the_source_behind_it() {
+        let cite = r#":cite[Richtlinie [2019], Punkt 3.1, S. 5]{document="a.pdf" page="5" quote="mindestens {1,20} m"}"#;
+        assert_eq!(
+            page_words(&format!("Die Breite beträgt 1,20 m{cite}. Die Höhe 2 m {cite}{cite}, mehr nicht.")),
+            "Die Breite beträgt 1,20 m. Die Höhe 2 m, mehr nicht."
+        );
+        assert_eq!(page_words(&format!("| 1,20 m{cite} | ja |")), "| 1,20 m | ja |");
+        assert_eq!(page_words(r#"Bauwerke :cite[§ 88]{url="https://example.org/a"}."#), "Bauwerke.");
+        for kept in [r#"a :cite[ohne Quelle]{page="2"}"#, r#"\:cite[A]{document="a.pdf"}"#, r#"`:cite[A]{document="a.pdf"}`"#] {
+            assert_eq!(page_words(kept), kept);
+        }
+    }
+
+    #[test]
+    fn the_lines_of_a_cell_are_words_apart() {
+        assert_eq!(page_words("| Aula <br>Nord<BR/>West | ja |"), "| Aula Nord West | ja |");
+        for kept in ["`a<br>b`", r"a\<br>b"] {
+            assert_eq!(page_words(kept), kept);
+        }
     }
 
     #[test]

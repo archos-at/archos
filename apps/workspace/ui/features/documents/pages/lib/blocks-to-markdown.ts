@@ -3,6 +3,7 @@ import type { AlignType, BlockContent, Paragraph, PhrasingContent, RootContent, 
 import type { ContainerDirective, LeafDirective } from 'mdast-util-directive'
 import { CALLOUT, COLUMN, COLUMNS, CONTENTS, FILE_CARD, OPEN_POINTS, PAGE_CARD, PERSON, TOGGLE } from './page-elements'
 import { EMPTY_LINE } from './markdown-to-blocks'
+import { CITATION, apartFromCitation, citationOfElement, writtenCitation } from './page-citations'
 import { sharesOf } from './table-widths'
 
 const childrenOf = (node: JSONContent): JSONContent[] => node.content ?? []
@@ -30,12 +31,23 @@ function literal(node: JSONContent): PhrasingContent[] {
       return [{ type: 'link', url: attr(node, 'href'), children: [{ type: 'text', value: attr(node, 'label') }] }]
     case 'person':
       return [{ type: 'textDirective', name: PERSON, attributes: { user: attr(node, 'user') }, children: [{ type: 'text', value: attr(node, 'label') }] }]
+    case CITATION: {
+      const citation = citationOfElement({ attrs: node.attrs ?? {} })
+      return citation ? [{ type: 'html', value: writtenCitation(citation) }] : [{ type: 'text', value: attr(node, 'label') }]
+    }
     case 'rawInline':
       return [{ type: 'html', value: attr(node, 'value') }]
     default:
       return []
   }
 }
+
+const beforeCitation = (nodes: PhrasingContent[]): PhrasingContent[] =>
+  nodes.flatMap((node): PhrasingContent[] => {
+    if (node.type !== 'text') return [node]
+    const { text, written } = apartFromCitation(node.value)
+    return written ? [{ type: 'text', value: text }, { type: 'html', value: written }] : [node]
+  })
 
 function runLength(nodes: readonly JSONContent[], type: OuterMark): number {
   const key = nodes[0] ? markKey(nodes[0], type) : null
@@ -88,7 +100,7 @@ function phrasing(nodes: readonly JSONContent[]): PhrasingContent[] {
   const [first] = nodes
   if (!first) return []
   const lengths = MARK_ORDER.map((type) => ({ type, length: runLength(nodes, type) })).filter(({ length }) => length > 0)
-  if (lengths.length === 0) return [...literal(first), ...phrasing(nodes.slice(1))]
+  if (lengths.length === 0) return [...(nodes[1]?.type === CITATION ? beforeCitation(literal(first)) : literal(first)), ...phrasing(nodes.slice(1))]
   const { type, length } = lengths.reduce((best, next) => (next.length > best.length ? next : best))
   const { before, inside, after } = spacesOutside(nodes.slice(0, length), type)
   return [...phrasing(before), ...(inside.length > 0 ? [wrapped(type, inside)] : []), ...phrasing([...after, ...nodes.slice(length)])]
@@ -158,6 +170,14 @@ function itemChildren(item: JSONContent, isTask: boolean): BlockContent[] {
   return isTask || body.length > 0 ? [emptyLine(), ...body] : []
 }
 
+const TIGHT_IN_ITEM = ['bulletList', 'orderedList', 'taskList', 'codeBlock', 'source']
+const NEVER_RIGHT_BELOW_A_LINE = ['paragraph', 'horizontalRule']
+
+function needsBlankLines([, ...rest]: readonly JSONContent[]): boolean {
+  const types = rest.map(({ type = '' }) => type)
+  return types.length > 1 ? !types.every((type) => TIGHT_IN_ITEM.includes(type)) : types.some((type) => NEVER_RIGHT_BELOW_A_LINE.includes(type))
+}
+
 function list(node: JSONContent): RootContent {
   const isTask = node.type === 'taskList'
   return {
@@ -167,7 +187,7 @@ function list(node: JSONContent): RootContent {
     spread: false,
     children: childrenOf(node).map((item) => ({
       type: 'listItem',
-      spread: childrenOf(item).filter(({ type }) => type === 'paragraph').length > 1,
+      spread: needsBlankLines(childrenOf(item)),
       checked: isTask ? item.attrs?.checked === true : null,
       children: itemChildren(item, isTask),
     })),
@@ -199,7 +219,7 @@ function table(node: JSONContent): RootContent {
       type: 'tableRow',
       children: cells.map((cell) => ({
         type: 'tableCell',
-        children: joinedText(childrenOf(cell).flatMap(inline).map((part) => (part.type === 'break' ? { type: 'text', value: ' ' } : part))),
+        children: joinedText(childrenOf(cell).flatMap(inline).map((part) => (part.type === 'break' ? { type: 'html', value: '<br>' } : part))),
       })),
     })
   )

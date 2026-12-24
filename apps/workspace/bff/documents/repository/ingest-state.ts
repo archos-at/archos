@@ -26,6 +26,7 @@ export interface DeclarableDocument {
   inTheBin: boolean
   publishedFileId: string | null
   publishedContentHash: string | null
+  publishedByAgent: boolean
   digestFileId: string | null
 }
 
@@ -39,6 +40,7 @@ export async function listDeclarableDocuments(organizationId: string, documentId
         inTheBin: IN_THE_BIN,
         publishedFileId: sql<string | null>`(SELECT v.file_id::text FROM document_versions v WHERE v.id = documents.published_version_id)`,
         publishedContentHash: sql<string | null>`(SELECT v.content_hash FROM document_versions v WHERE v.id = documents.published_version_id)`,
+        publishedByAgent: sql<boolean>`EXISTS (SELECT 1 FROM document_versions v WHERE v.id = documents.published_version_id AND v.created_by_actor = 'agent')`,
         digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = ${documents.id})`,
       })
       .from(documents)
@@ -50,7 +52,7 @@ export async function listDeclarableDocuments(organizationId: string, documentId
         ),
       ),
   )
-  return rows.map((row) => ({ ...row, inTheBin: Boolean(row.inTheBin) }))
+  return rows.map((row) => ({ ...row, inTheBin: Boolean(row.inTheBin), publishedByAgent: Boolean(row.publishedByAgent) }))
 }
 
 export async function stampDeclarations(

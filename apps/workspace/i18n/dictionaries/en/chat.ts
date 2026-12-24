@@ -630,6 +630,19 @@ export const chat = {
           'Where a winter garden or a glazed loggia lies in front of the window, the requirement applies to the outer and the inner glazing area (Sec. 9.1.5); the card checks only one of them.',
       },
     },
+    page: {
+      eyebrow: { made: 'New page', changed: 'Page changed' },
+      open: 'Open page',
+      untitled: 'Page',
+      shelf: { project: 'Project', office_shelf: 'Office library', personal: 'My files' },
+      gone: 'This page no longer exists, or you do not have access to it.',
+      documentGone: 'This document no longer exists, or you do not have access to it.',
+      unread: 'The page cannot be loaded right now.',
+      retry: 'Try again',
+      several: '{count} pages',
+      showAll: 'Show all {count} pages',
+      showFewer: 'Show fewer',
+    },
     documentDraft: {
       release: {
         title: 'Based on confidential sources',
@@ -1301,6 +1314,7 @@ export const chat = {
       shelf: {
         project: 'in the project',
         office: 'in the office library',
+        personal: 'in My files',
         base: 'in the knowledge base',
         web: 'on the web',
         session: 'in this chat',
@@ -1308,17 +1322,20 @@ export const chat = {
       place: {
         project: 'the project',
         office: 'the office library',
+        personal: 'My files',
         chat: "this chat's files",
         law: 'the OIB guidelines',
         estate: 'every place',
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
           office: 'office library',
+          personal: 'My files',
           chat: 'chat',
           law: 'OIB guidelines',
         },
         article: {
           office: { object: 'the', in: 'in the' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'the', in: 'in the' },
           law: { object: 'the', in: 'in the' },
         },
@@ -1326,6 +1343,7 @@ export const chat = {
       placeIn: {
         project: 'in the project',
         office: 'in the office library',
+        personal: 'in My files',
         chat: "in this chat's files",
         law: 'in the OIB guidelines',
         estate: 'in every place',
@@ -1385,6 +1403,12 @@ export const chat = {
       ofConnector: {
         connectorCall: { doing: 'Uses {connector}', done: 'Used {connector}', name: 'Use {connector}' },
         connectorToolFind: { doing: 'Looks for a tool of {connector}', done: 'Looked for a tool of {connector}', name: 'Look for a tool of {connector}' },
+      },
+      ofPage: {
+        pageRead: { doing: 'Reads the page “{title}”', done: 'Page “{title}” read', name: 'Read the page “{title}”' },
+        pageCreate: { doing: 'Creates the page “{title}”', done: 'Page “{title}” created', name: 'Create the page “{title}”' },
+        pageEdit: { doing: 'Writes in the page “{title}”', done: 'Page “{title}” edited', name: 'Edit the page “{title}”' },
+        pageDuplicate: { doing: 'Duplicates the page “{title}”', done: 'Page “{title}” duplicated', name: 'Duplicate the page “{title}”' },
       },
       operation: {
         noteSave: { doing: 'Saves a note', done: 'Note saved', name: 'Save a note' },

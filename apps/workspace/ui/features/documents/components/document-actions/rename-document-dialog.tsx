@@ -68,7 +68,7 @@ export function RenameDocumentDialog({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending) return
-    const validated = validateDocumentName(nextName)
+    const validated = validateDocumentName(nextName, { isTitle: isPage })
     if (!validated.ok) {
       setError(validated.reason)
       return

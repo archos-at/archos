@@ -98,6 +98,14 @@ export const roomEventSchema = z.discriminatedUnion('kind', [
     change: z.enum(ANNOTATION_CHANGES),
     actor: roomActorSchema,
   }),
+  z.object({ kind: z.literal('standing.changed') }),
+  z.object({ kind: z.literal('name.changed') }),
+  z.object({
+    kind: z.literal('bin.changed'),
+    state: z.enum(['binned', 'restored']),
+    documentId: z.string().nullable(),
+    actor: roomActorSchema,
+  }),
   z.object({
     kind: z.literal('content.changed'),
     contentHash: z.string(),

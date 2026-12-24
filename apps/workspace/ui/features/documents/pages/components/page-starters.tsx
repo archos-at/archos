@@ -15,17 +15,15 @@ import { PAGE_GUTTER } from '../lib/page-surface'
 const ICONS: Record<PageStarter, LucideIcon> = { meeting: ClipboardList, visit: HardHat, decision: Scale, overview: LayoutDashboard }
 
 /** What an empty page can begin as; gone with the first letter. */
-export function PageStarters({ editor, projectId, onStart }: { editor: Editor; projectId: string | null; onStart: (title: string) => void }): JSX.Element | null {
+export function PageStarters({ editor, projectId }: { editor: Editor; projectId: string | null }): JSX.Element | null {
   const t = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const isEmpty = useEditorState({ editor, selector: ({ editor: { isEmpty: empty } }) => empty })
   if (!isEmpty) return null
-  const start = (starter: PageStarter): void => {
-    startWith(editor, t(`starters.${starter}.text`), projectId)
-    onStart(t(`starters.${starter}.title`, { date: formatDate(new Date().toISOString(), locale) }))
-  }
+  const start = (starter: PageStarter): void =>
+    startWith(editor, t(`starters.${starter}.text`), projectId, t(`starters.${starter}.title`, { date: formatDate(new Date().toISOString(), locale) }))
   return (
-    <div role="group" aria-label={t('starters.label')} className={cn(PAGE_GUTTER, 'pointer-events-none absolute inset-x-0 top-12')} data-testid="page-starters">
+    <div role="group" aria-label={t('starters.label')} className={cn(PAGE_GUTTER, 'pointer-events-none absolute inset-x-0 top-22 @xl/page:top-12')} data-testid="page-starters">
       <p className="text-muted-foreground mb-2 text-xs">{t('starters.label')}</p>
       <div className="pointer-events-auto flex flex-wrap gap-2">
         {startersFor({ projectId }).map((starter) => {

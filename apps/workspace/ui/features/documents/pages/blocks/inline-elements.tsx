@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { NodeViewWrapper, type ReactNodeViewProps } from '@tiptap/react'
 import { AtSign, FileText } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -12,11 +12,13 @@ import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { isPlainClick } from '@/shared/utils/plain-click'
 import { PageIcon } from '../components/page-icon'
+import { useFieldText } from '../hooks/use-field-text'
+import { stepsThroughHistory } from '../lib/leaving-fields'
 import { SELECTED_BLOCK } from './block-frame'
 import { Formula } from './formula'
 import { useDocumentIcon, useDocumentTitle, usePageSurroundings } from './page-context'
 
-const INLINE_LINK = 'decoration-border hover:bg-hover rounded-sm font-medium underline underline-offset-4'
+const INLINE_LINK = 'decoration-foreground/40 hover:bg-hover hover:decoration-foreground rounded-sm font-medium underline underline-offset-4'
 
 export function DocumentLinkElement({ node, selected }: ReactNodeViewProps): JSX.Element {
   const { openDocument } = usePageSurroundings()
@@ -56,17 +58,28 @@ export function PersonElement({ node, selected }: ReactNodeViewProps): JSX.Eleme
   )
 }
 
-export function InlineMathElement({ node, editor, selected, updateAttributes, deleteNode }: ReactNodeViewProps): JSX.Element {
+export function InlineMathElement({ node, editor, selected, getPos, updateAttributes, deleteNode }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)
   const value = String(node.attrs.value)
+  const { text, typed, left } = useFieldText(value)
   const [open, setOpen] = useState(value === '')
+  const isLeftByKey = useRef(false)
+  const close = (): void => {
+    setOpen(false)
+    if (value.trim() === '') deleteNode()
+  }
+  const backToText = (): void => {
+    const at = getPos()
+    if (at !== undefined) editor.commands.setTextSelection(at + node.nodeSize)
+    editor.view.focus()
+  }
   return (
     <NodeViewWrapper as="span" data-testid="page-inline-math">
       <Popover
         open={open && editor.isEditable}
         onOpenChange={(next) => {
-          setOpen(next)
-          if (!next && value.trim() === '') deleteNode()
+          if (next) setOpen(true)
+          else close()
         }}
       >
         <PopoverAnchor asChild>
@@ -81,19 +94,33 @@ export function InlineMathElement({ node, editor, selected, updateAttributes, de
             <Formula value={value} />
           </button>
         </PopoverAnchor>
-        <PopoverContent className="w-80 p-2" align="start">
+        <PopoverContent
+          className="w-80 p-2"
+          align="start"
+          onEscapeKeyDown={() => (isLeftByKey.current = true)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (isLeftByKey.current) backToText()
+            isLeftByKey.current = false
+          }}
+        >
           <Input
             autoFocus
-            value={value}
+            value={text}
             aria-label={t('source.field')}
             className="font-mono text-sm"
-            onChange={(event) => updateAttributes({ value: event.target.value })}
+            onChange={(event) => {
+              typed(event.target.value)
+              updateAttributes({ value: event.target.value })
+            }}
+            onBlur={left}
             onKeyDown={(event) => {
               event.stopPropagation()
+              if (stepsThroughHistory(editor, event)) return left()
               if (event.key !== 'Enter') return
               event.preventDefault()
-              setOpen(false)
-              editor.commands.focus()
+              isLeftByKey.current = true
+              close()
             }}
           />
         </PopoverContent>

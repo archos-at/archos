@@ -3,15 +3,18 @@ import { isApiError } from '@/lib/api/api-error'
 import { FileMissingError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { bestEffort } from '@/lib/best-effort'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentCopyRun } from '@/lib/db/schema/document-copy-runs'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { storedUnder } from '@/lib/documents/display-name'
+import { renameDocument } from '@/lib/documents/document-edits'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
 import { uploadToShelf, type StoredSource, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
-import { newestBytesOf } from '@/lib/pages/working-copy'
+import { withNewestBytes } from '@/lib/pages/working-copy'
 import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
@@ -104,10 +107,14 @@ async function copyDocument(
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
-    const file = { name: item.name, type: source.contentType ?? UNKNOWN_CONTENT_TYPE, ...(await newestBytesOf(source)) }
-    const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
+    const { filename, displayName } = storedUnder(item.name)
+    const file = { name: filename, type: source.contentType ?? UNKNOWN_CONTENT_TYPE }
+    const result = await withNewestBytes(source, (bytes) => storeCopy(session, run, folderId, { ...file, ...bytes }, item.choice ?? 'refuse'))
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces
+    if (displayName && !replaced) {
+      await bestEffort(`giving the copy of ${item.id} its title`, () => renameDocument(session, result.documentId, displayName, undefined, 'keep_both'))
+    }
     return { copied: { id: item.id, copyId: result.documentId, filename: result.filename, ...(replaced ? { replaced: true as const } : {}) } }
   } catch (error) {
     if (error instanceof NameConflictError) return { conflict: error.conflict }

@@ -490,7 +490,7 @@ _SearchPath = Annotated[
     str | None,
     Field(
         description=(
-            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): "
+            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): "
             "narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
         )
     ),

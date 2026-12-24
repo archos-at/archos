@@ -17,6 +17,7 @@ export interface PreviewHandlers {
   onDeleted: (fileId: string) => void
   onMoved: (fileId: string, folderId: string | null) => void
   onArranged: (fileId: string, facts: PageShelfFacts) => void
+  onCopy: NonNullable<FilePreviewContext['onCopy']>
   onReingested: (fileId: string, status: string) => void
   onTagsUpdated: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument: (fileId: string) => void

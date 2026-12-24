@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { postSearch } from '@/features/search'
-import type { DocumentHit, ProjectHit } from '@/lib/search/search-wire'
+import type { DocumentHit, ProjectHit, SearchScopeQuery } from '@/lib/search/search-wire'
 
 const PAUSE_MS = 150
 
@@ -14,14 +14,19 @@ export interface LinkSearch {
 
 const NOTHING: LinkSearch = { documents: [], projects: [], isLoading: false }
 
-export function useLinkSearch(query: string, nearProjectId: string | null, limit: number): LinkSearch {
+const OFFICE: readonly SearchScopeQuery[] = [{ scope: 'office' }]
+const OFFICE_AND_OWN: readonly SearchScopeQuery[] = [...OFFICE, { scope: 'personal' }]
+
+/** The office search leaves out what lies on one's own shelf; `withOwn` asks for that beside it. */
+export function useLinkSearch(query: string, nearProjectId: string | null, limit: number, withOwn = false): LinkSearch {
   const [search, setSearch] = useState({ query: '', found: NOTHING })
   useEffect(() => {
     if (query === '') return
     const leaving = new AbortController()
     const timer = window.setTimeout(() => {
-      void postSearch({ scope: 'office' }, { text: query, limit, facets: false, kinds: ['document', 'project'], ...(nearProjectId ? { nearProjectId } : {}) }, leaving.signal)
-        .then(({ sections }) => ({ documents: sections.document?.hits ?? [], projects: sections.project?.hits ?? [], isLoading: false }))
+      const asked = { text: query, limit, facets: false, kinds: ['document' as const, 'project' as const], ...(nearProjectId ? { nearProjectId } : {}) }
+      void Promise.all((withOwn ? OFFICE_AND_OWN : OFFICE).map((scope) => postSearch(scope, asked, leaving.signal)))
+        .then((answers) => ({ documents: answers.flatMap(({ sections }) => sections.document?.hits ?? []), projects: answers.flatMap(({ sections }) => sections.project?.hits ?? []), isLoading: false }))
         .catch(() => NOTHING)
         .then((found) => {
           if (!leaving.signal.aborted) setSearch({ query, found })
@@ -31,7 +36,7 @@ export function useLinkSearch(query: string, nearProjectId: string | null, limit
       window.clearTimeout(timer)
       leaving.abort()
     }
-  }, [query, nearProjectId, limit])
+  }, [query, nearProjectId, limit, withOwn])
   if (query === '') return NOTHING
   return search.query === query ? search.found : { ...search.found, isLoading: true }
 }

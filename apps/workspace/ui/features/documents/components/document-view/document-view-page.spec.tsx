@@ -35,7 +35,7 @@ const page: PageView = {
   contentHash: 'hash-1',
   standing: 'settled',
   draftVersionId: null,
-  baseMarkdown: null,
+  agentEdit: null,
   mayEdit: true,
   held: [],
   editedAt: null,

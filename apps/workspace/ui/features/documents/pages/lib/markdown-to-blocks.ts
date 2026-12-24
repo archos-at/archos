@@ -6,6 +6,7 @@ import { ENERGY_CLASS_DIRECTIVE, PLACE_DIRECTIVE, PROJECT_DIRECTIVE, isDirective
 import { widthsWritten } from '@/lib/text/markdown-table'
 import {
   CALLOUT,
+  CITE,
   COLUMN,
   COLUMNS,
   CONTENTS,
@@ -19,7 +20,8 @@ import {
   isCalloutTone,
   isRenderedFence,
 } from './page-elements'
-import { plainTextOf } from './page-syntax'
+import { CITATION, citationIn } from './page-citations'
+import { plainTextOf, writeMarkdown } from './page-syntax'
 
 type Mark = NonNullable<JSONContent['marks']>[number]
 type Blocks = readonly (RootContent | BlockContent | DefinitionContent)[]
@@ -53,7 +55,7 @@ const withContent = (type: string, content: JSONContent[], attrs?: JSONContent['
 })
 
 const marked = (nodes: JSONContent[], mark: Mark): JSONContent[] =>
-  nodes.map((node) => (node.type === 'text' ? { ...node, marks: [...(node.marks ?? []), mark] } : node))
+  nodes.map((node) => (node.type === 'text' || node.type === CITATION ? { ...node, marks: [...(node.marks ?? []), mark] } : node))
 
 const textNode = (value: string): JSONContent[] => (value === '' ? [] : [{ type: 'text', text: value.replace(/\n/g, ' ') }])
 
@@ -69,6 +71,8 @@ function textDirective(node: TextDirective, reading: Reading): JSONContent[] {
   const label = node.children.map(plainTextOf).join('')
   const attributes = node.attributes ?? {}
   if (node.name === PERSON && label && attributes.user) return [{ type: 'person', attrs: { user: attributes.user, label } }]
+  const citation = node.name === CITE ? citationIn(label, attributes) : null
+  if (citation) return [{ type: CITATION, attrs: { ...citation } }]
   const known = isDirectiveMarker(node.name) || ((node.name === PROJECT_DIRECTIVE || node.name === ENERGY_CLASS_DIRECTIVE || node.name === PLACE_DIRECTIVE) && label !== '')
   if (known) return rawInline(rawOf(node, reading))
   return textNode(rawOf(node, reading))
@@ -230,7 +234,9 @@ function leaf(node: LeafDirective): JSONContent {
   throw new NoBlockForIt()
 }
 
-const nested = (children: Blocks, reading: Reading): JSONContent[] => eachListApart(children).map((child) => block(child, reading))
+const isWrittenAlone = (node: Blocks[number]): boolean => node.type === 'html' || node.type === 'math' || (node.type === 'code' && isRenderedFence(node.lang))
+const nested = (children: Blocks, reading: Reading): JSONContent[] =>
+  eachListApart(children).map((child) => (isWrittenAlone(child) ? { type: 'source', attrs: { value: writeMarkdown(child as RootContent) } } : block(child, reading)))
 
 function block(node: Blocks[number], reading: Reading): JSONContent {
   switch (node.type) {

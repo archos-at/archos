@@ -11,6 +11,7 @@ import type { Transaction } from './transaction'
 export interface SwapExpectation {
   state: DocumentVersionState
   round: 'open' | 'none' | 'any'
+  contentHash?: string
 }
 
 export async function compareAndSwapVersionState(
@@ -31,6 +32,7 @@ export async function compareAndSwapVersionState(
           eq(documentVersions.organizationId, organizationId),
           eq(documentVersions.state, expected.state),
           roundCondition(expected.round),
+          expected.contentHash === undefined ? undefined : eq(documentVersions.contentHash, expected.contentHash),
         ),
       )
       .returning()
@@ -149,6 +151,7 @@ export async function promoteVersionToPublished(
             eq(documentVersions.organizationId, organizationId),
             eq(documentVersions.state, expected.state),
             roundCondition(expected.round),
+            expected.contentHash === undefined ? undefined : eq(documentVersions.contentHash, expected.contentHash),
           ),
         )
         .returning()

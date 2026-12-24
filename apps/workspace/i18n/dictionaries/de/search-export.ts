@@ -26,4 +26,5 @@ export const searchExport: typeof en.searchExport = {
   unconfirmed: 'neuere liegt vor, nicht bestätigt',
   unclear: 'unklar',
   officeShelf: 'Bürobibliothek',
+  personalShelf: 'Meine Ablage',
 }
