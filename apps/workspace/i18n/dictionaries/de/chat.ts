@@ -348,7 +348,6 @@ export const chat: typeof en.chat = {
   answerPage: {
     save: 'Als Seite speichern',
     openSaved: 'Gespeicherte Seite öffnen',
-    openPage: 'Seite öffnen',
     add: 'Zu Seite hinzufügen …',
     more: 'Mehr mit Seiten',
     open: 'Öffnen',

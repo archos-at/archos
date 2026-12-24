@@ -3,6 +3,7 @@
 import { useId, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { MessageSquareShare, RotateCcw, Square, StickyNote, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { FieldError } from '@/components/ui/field'
@@ -210,7 +211,9 @@ export function AgentAnswerCard({
             {view?.interaction && (
               <p className="text-muted-foreground text-xs leading-5">{t('review.piloti.needsInput')}</p>
             )}
-            {ask.status === 'failed' && <FieldError>{t(`review.piloti.${failureKey(ask)}`)}</FieldError>}
+            <Arrival>
+              {ask.status === 'failed' && <FieldError>{t(`review.piloti.${failureKey(ask)}`)}</FieldError>}
+            </Arrival>
             {view && view.sources.length > 0 && !working && (
               <ol className="text-muted-foreground space-y-0.5 text-[11px] leading-4" aria-label={t('review.piloti.sources')}>
                 {view.sources.slice(0, 4).map((source, index) => (
@@ -256,7 +259,9 @@ export function AgentAnswerCard({
                 </Button>
               )}
               </div>
-              {adoptFailed && <FieldError className="mt-1.5">{t('review.actionFailed')}</FieldError>}
+              <Arrival>
+                {adoptFailed && <FieldError className="mt-1.5">{t('review.actionFailed')}</FieldError>}
+              </Arrival>
             </div>
           )}
         </>

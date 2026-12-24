@@ -36,7 +36,7 @@ export function InboxShelfList({ shelf, entries, list, openId, onPick }: InboxSh
   if (list.error) return <EmptyState title={t('inbox.errors.loadFailed')} />
   if (entries.length === 0) return <InboxEmpty shelf={shelf} />
   return (
-    <div className="flex flex-col gap-5" data-testid="inbox-shelf">
+    <div className="arrives flex flex-col gap-5" data-testid="inbox-shelf">
       {sections.map(({ key, items }) => (
         <section key={key} aria-label={t(`inbox.sections.${key}`)} data-testid={`inbox-section-${key}`}>
           <h2 className="text-muted-foreground pb-1 text-sm">{t(`inbox.sections.${key}`)}</h2>

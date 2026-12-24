@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BookOpen, CheckCircle2, ChevronDown, FileText, XCircle } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import {
   AnimatePresence,
   motion,
@@ -349,16 +350,18 @@ export function RunBlock({
           {/* A refused or failed „Unterlage hinzufügen", where it was pressed:
               the picker has closed, and a document that silently never reached
               the run reads as one the run is about to read. */}
-          {addDocumentFailure && (
-            <p
-              className="text-error flex items-start gap-1.5 text-xs leading-[1.5]"
-              role="alert"
-              data-testid="run-add-document-failure"
-            >
-              <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden />
-              <span>{addDocumentFailure}</span>
-            </p>
-          )}
+          <Arrival>
+            {addDocumentFailure && (
+              <p
+                className="text-error flex items-start gap-1.5 text-xs leading-[1.5]"
+                role="alert"
+                data-testid="run-add-document-failure"
+              >
+                <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden />
+                <span>{addDocumentFailure}</span>
+              </p>
+            )}
+          </Arrival>
         </div>
 
         {/* The body grows out of the stand — height plus opacity, a

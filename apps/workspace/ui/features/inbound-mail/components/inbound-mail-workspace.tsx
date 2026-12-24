@@ -136,7 +136,7 @@ export function InboundMailWorkspace({
   const { enabled: shortcutsOn } = useShortcutsPreference()
   const [closedNoticeHidden, setClosedNoticeHidden] = useState(false)
   const [addressOpen, setAddressOpen] = useState(false)
-  const address = useInboundMailAddress(projectId, true, addressClient, initialAddress)
+  const address = useInboundMailAddress(projectId, true, addressClient, initialAddress ? { kind: 'ready', address: initialAddress } : undefined)
   const addressView = address.state.kind === 'ready' ? address.state.address : null
   const everReceived = addressView ? addressView.lastReceivedAt !== null : address.state.kind === 'error' ? true : null
   const startHint = useStartHint(projectId, addressView)
@@ -537,6 +537,7 @@ export function InboundMailWorkspace({
             checked={checked}
             selecting={selecting}
             onStartSelection={status === 'waiting' && items.some((mail) => bulkSelectable(mail)) ? startSelection : undefined}
+            onEndSelection={endSelection}
             onCheckedChange={(id, value) => {
               toggle(id, value)
               setFocusedId(null)

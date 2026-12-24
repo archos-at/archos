@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -29,6 +29,7 @@ const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
 }
 
 export interface MailThreadEntryItemProps {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   documentId: string
   threadId: string
@@ -40,10 +41,11 @@ export interface MailThreadEntryItemProps {
   client: MailThreadClient
 }
 
-export function MailThreadEntryItem({ projectId, documentId, threadId, entry, versions, focused, showTrust = true, onDetach, client }: MailThreadEntryItemProps): JSX.Element {
+export function MailThreadEntryItem({ ref: handed, projectId, documentId, threadId, entry, versions, focused, showTrust = true, onDetach, client }: MailThreadEntryItemProps): JSX.Element {
   const t = useTranslations(mailThreadCopy)
   const { locale } = useLocale()
   const ref = useRef<HTMLLIElement>(null)
+  useImperativeHandle(handed, () => ref.current as HTMLLIElement)
   const [comparison, setComparison] = useState<TextComparison | null>(null)
   const reduceMotion = usePrefersReducedMotion()
   const trust = filedSenderTrust(entry.senderTrust)

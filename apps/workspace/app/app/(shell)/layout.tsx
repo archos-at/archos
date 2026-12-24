@@ -8,6 +8,7 @@ import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
 import { CadOfferProvider } from '@/features/cad'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
+import { LoadingHandover } from '@/components/shell/loading-handover'
 import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { PAGE_SCROLL } from '@/components/shell/page-scroll'
@@ -77,6 +78,7 @@ export default async function AppShellLayout({
       >
         <RouteFocus />
         <PageArrivals />
+        <LoadingHandover />
         <MainScrollMemory />
         {children}
       </main>

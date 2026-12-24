@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { ChevronDown, Eye, Lock } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -97,11 +98,13 @@ export function VisibilityPicker({
             </li>
           ))}
         </ul>
-        {failed && (
-          <p role="alert" className="text-destructive px-2 pt-1 text-xs">
-            {t('review.actionFailed')}
-          </p>
-        )}
+        <Arrival>
+          {failed && (
+            <p role="alert" className="text-destructive px-2 pt-1 text-xs">
+              {t('review.actionFailed')}
+            </p>
+          )}
+        </Arrival>
       </PopoverContent>
     </Popover>
   )

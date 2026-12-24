@@ -58,7 +58,7 @@ export function ReviewResponseBlock({ review }: { review: DocumentReview }): JSX
           {t('review.response.submit')}
         </Button>
         {state === 'failed' && (
-          <span role="alert" className="text-destructive text-xs">
+          <span role="alert" className="arrives text-destructive text-xs">
             {t('review.response.failed')}
           </span>
         )}

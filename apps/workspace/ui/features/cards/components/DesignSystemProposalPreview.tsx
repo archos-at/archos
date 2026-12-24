@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import {
@@ -8,6 +8,7 @@ import {
   getDesignSystem,
   type DesignSystemDetail,
 } from '@/adapters/api/design-systems-client'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import {
   FontsShownElsewhere,
@@ -85,11 +86,13 @@ const sentencesOf = (markdown: string): string[] =>
 function Instructions({ text }: { text: string }): JSX.Element {
   const t = useTranslations(designSystemsCopy)
   const [all, setAll] = useState(false)
+  const linesRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(linesRef, all)
   const lines = sentencesOf(text)
   return (
     <div className="flex flex-col items-start gap-1 text-sm" data-testid="design-system-proposal-instructions">
       <p className="font-medium">{t('proposal.readme')}</p>
-      <ul className="text-muted-foreground flex max-w-prose flex-col gap-1">
+      <ul ref={linesRef} className="text-muted-foreground flex max-w-prose flex-col gap-1">
         {(all ? lines : lines.slice(0, 3)).map((line, index) => (
           <li key={index}>{line}</li>
         ))}

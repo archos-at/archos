@@ -50,7 +50,7 @@ function WaitingOnEntry({ entry, onRemind }: { entry: WaitingOnView; onRemind: (
           {t('inbox.waitingOn.remind')}
         </Button>
       )}
-      {!entry.canRemind && !promised && <span className="text-muted-foreground shrink-0 text-sm leading-5">{t(entry.external ? 'inbox.waitingOn.guest' : 'inbox.waitingOn.remindedToday')}</span>}
+      {!entry.canRemind && !promised && <span className="arrives text-muted-foreground shrink-0 text-sm leading-5">{t(entry.external ? 'inbox.waitingOn.guest' : 'inbox.waitingOn.remindedToday')}</span>}
     </li>
   )
 }

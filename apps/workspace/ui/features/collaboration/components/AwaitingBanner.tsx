@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { Clock, CornerUpLeft, Hand } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { AvatarStack, PersonAvatar } from '@/components/ui/avatar-stack'
 import { AnimatePresence, motion, motionEntrance } from '@/components/motion'
 import { Button } from '@/components/ui/button'
@@ -271,11 +272,13 @@ export function AwaitingBanner({
             </Button>
           </div>
 
-          {failed && (
-            <p role="alert" className="mt-2 text-xs text-error">
-              {t('mentions.errors.releaseFailed')}
-            </p>
-          )}
+          <Arrival>
+            {failed && (
+              <p role="alert" className="mt-2 text-xs text-error">
+                {t('mentions.errors.releaseFailed')}
+              </p>
+            )}
+          </Arrival>
         </div>
       </div>
     </section>

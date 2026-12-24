@@ -2,6 +2,7 @@
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
@@ -488,7 +489,9 @@ export function ThreadCard({
             }}
           />
         )}
-        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        <Arrival>
+          {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        </Arrival>
       </div>
       {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
       {share.dialog}

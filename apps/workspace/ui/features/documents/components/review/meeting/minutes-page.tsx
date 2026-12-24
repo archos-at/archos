@@ -4,6 +4,7 @@ import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Download, Printer } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -254,11 +255,13 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
                   ))}
                 </SideGroup>
 
-                {state === 'failed' && (
-                  <p role="alert" className="text-destructive text-sm">
-                    {t('minutes.side.failed')}
-                  </p>
-                )}
+                <Arrival>
+                  {state === 'failed' && (
+                    <p role="alert" className="text-destructive text-sm">
+                      {t('minutes.side.failed')}
+                    </p>
+                  )}
+                </Arrival>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"

@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { onceStill } from '@/components/motion/once-still'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { documentChangesCopy } from '@/i18n/namespaces/document-changes'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -226,11 +229,13 @@ function CompareAgain({ compareAgain }: { compareAgain: () => Promise<void> }): 
       <Button type="button" variant="secondary" size="sm" disabled={state === 'busy'} onClick={() => void ask()} data-attr="document-change-compare-again">
         {t('list.again')}
       </Button>
-      {state === 'failed' && (
-        <p role="alert" className="text-feedback-danger text-xs">
-          {t('list.againFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.againFailed')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }
@@ -252,50 +257,54 @@ function ChangeRow({
   const rowRef = useRef<HTMLLIElement | null>(null)
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
-    if (opened) rowRef.current?.scrollIntoView({ block: 'nearest' })
+    const row = rowRef.current
+    if (!opened || !row) return
+    return onceStill(row.parentElement ?? row, () => row.scrollIntoView({ block: 'nearest' }))
   }, [opened])
   return (
-    <li
-      ref={rowRef}
-      data-opened={opened || undefined}
-      className="border-base border-b last:border-b-0 [&:has(+li[data-opened])]:border-b-transparent"
-    >
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={opened}
-        onClick={() => onPress(opened)}
-        data-testid="change-list-row"
-        data-attr="document-change-row"
-        className={cn(
-          'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11',
-          opened && 'bg-desk'
-        )}
+    <Collapsible asChild open={opened}>
+      <li
+        ref={rowRef}
+        data-opened={opened || undefined}
+        className="border-base border-b last:border-b-0 [&:has(+li[data-opened])]:border-b-transparent"
       >
-        <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
-          {t('mark.short')}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="text-foreground block">{change.words}</span>
-          {unassessed(change) && (
-            <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
-              {t('list.fromDrawing')}
-            </span>
-          )}
-        </span>
-        {change.guard === 'fire_rating' && (
-          <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
-        )}
-        <ChevronRight
-          aria-hidden
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-expanded={opened}
+          onClick={() => onPress(opened)}
+          data-testid="change-list-row"
+          data-attr="document-change-row"
           className={cn(
-            'text-muted-foreground size-4 shrink-0 self-center transition-transform duration-quick ease-out motion-reduce:transition-none',
-            opened && 'rotate-90'
+            'hover:bg-desk focus-visible:ring-ring/60 rounded-control -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-2 px-2 py-2 text-left text-sm focus-visible:ring-2 pointer-coarse:min-h-11',
+            opened && 'bg-desk'
           )}
-        />
-      </button>
-      {opened && children(() => buttonRef.current?.focus({ preventScroll: true }))}
-    </li>
+        >
+          <span aria-hidden className="text-muted-foreground shrink-0" data-testid="change-list-triangle">
+            {t('mark.short')}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="text-foreground block">{change.words}</span>
+            {unassessed(change) && (
+              <span className="text-muted-foreground block text-xs" data-testid="change-list-by-rule">
+                {t('list.fromDrawing')}
+              </span>
+            )}
+          </span>
+          {change.guard === 'fire_rating' && (
+            <span className="text-feedback-danger shrink-0 text-xs font-medium">{t('list.fireRating')}</span>
+          )}
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'text-muted-foreground size-4 shrink-0 self-center transition-transform duration-quick ease-out motion-reduce:transition-none',
+              opened && 'rotate-90'
+            )}
+          />
+        </button>
+        <CollapsibleContent>{children(() => buttonRef.current?.focus({ preventScroll: true }))}</CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }
 
@@ -408,11 +417,13 @@ function CarriedFoot({
           ))}
         </ul>
       )}
-      {state === 'failed' && (
-        <p role="alert" className="text-feedback-danger text-xs">
-          {t('list.undoFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.undoFailed')}
+          </p>
+        )}
+      </Arrival>
     </footer>
   )
 }

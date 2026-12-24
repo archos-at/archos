@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations } from '@/i18n'
@@ -102,11 +103,13 @@ export function SetRow({
         </p>
         <ClampedText className="card-body text-foreground">{item.body}</ClampedText>
         <ThreadGlance mark={current} />
-        {error && (
-          <p className="card-caption text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        <Arrival>
+          {error && (
+            <p className="card-caption text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+        </Arrival>
         <UndoMessages notice={serverUndo.notice} error={serverUndo.error} />
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {mayAnswer && (

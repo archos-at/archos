@@ -47,6 +47,14 @@ describe('what the office offers everybody', () => {
     expect(screen.getByRole('link', { name: 'Go to your connectors' })).toHaveAttribute('href', '/app/profile/connectors')
   })
 
+  test('stands with what the server read, before and after a reading of its own that fails', async () => {
+    api.listConnectors.mockRejectedValue(new Error('offline'))
+    render(<OfficeConnectors initial={asAdmin()} />)
+    expect(shown()).toEqual([materials.id, surveying.id])
+    await waitFor(() => expect(api.listConnectors).toHaveBeenCalled())
+    expect(shown()).toEqual([materials.id, surveying.id])
+  })
+
   test('a member reads it and changes nothing', async () => {
     await open(connectorListFixture({ mayAddForOffice: false }))
 

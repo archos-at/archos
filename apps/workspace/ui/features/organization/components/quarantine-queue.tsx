@@ -1,10 +1,11 @@
 'use client'
 
-import { type FC, useCallback, useEffect, useMemo, useState } from 'react'
+import { type FC, useCallback, useEffect, useMemo, useState, type Ref } from 'react'
 import Link from 'next/link'
 import { Eye, FileWarning, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { PresentRows } from '@/components/motion/presence-list'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { listProjects } from '@/adapters/api/projects-client'
 import {
@@ -225,17 +226,19 @@ export const QuarantineQueue: FC = () => {
         onRecheck={() => void decideMany('recheck', selectedShown)}
       />
       <ItemList as="ul" aria-label={t('quarantine.listLabel')} data-testid="quarantine-queue">
-        {shown.map((item) => (
-          <QuarantineRow
-            key={item.id}
-            item={item}
-            projectName={item.projectId ? projectNames.get(item.projectId) : undefined}
-            selected={selected.has(item.id)}
-            onSelect={(on) => toggle(item.id, on)}
-            onRelease={() => ask({ kind: 'release', item })}
-            onDelete={() => ask({ kind: 'delete', item })}
-          />
-        ))}
+        <PresentRows>
+          {shown.map((item) => (
+            <QuarantineRow
+              key={item.id}
+              item={item}
+              projectName={item.projectId ? projectNames.get(item.projectId) : undefined}
+              selected={selected.has(item.id)}
+              onSelect={(on) => toggle(item.id, on)}
+              onRelease={() => ask({ kind: 'release', item })}
+              onDelete={() => ask({ kind: 'delete', item })}
+            />
+          ))}
+        </PresentRows>
       </ItemList>
 
       <ConfirmDialog
@@ -289,13 +292,14 @@ export const QuarantineQueue: FC = () => {
 }
 
 const QuarantineRow: FC<{
+  ref?: Ref<HTMLElement>
   item: QuarantineQueueItem
   projectName: string | undefined
   selected: boolean
   onSelect: (selected: boolean) => void
   onRelease: () => void
   onDelete: () => void
-}> = ({ item, projectName, selected, onSelect, onRelease, onDelete }) => {
+}> = ({ ref, item, projectName, selected, onSelect, onRelease, onDelete }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const hasReasons = (item.verdict?.reasons.length ?? 0) > 0
@@ -311,7 +315,7 @@ const QuarantineRow: FC<{
   const href = documentHref(item, item.id)
 
   return (
-    <Item as="li" className="flex-wrap items-start hover:bg-transparent" data-testid={`quarantine-row-${item.id}`}>
+    <Item ref={ref} as="li" className="flex-wrap items-start hover:bg-transparent" data-testid={`quarantine-row-${item.id}`}>
       <Checkbox
         className="mt-0.5"
         checked={selected}

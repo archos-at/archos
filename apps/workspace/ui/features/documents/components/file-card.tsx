@@ -282,7 +282,7 @@ export const FileCard = memo(function FileCard({
             {/* Two lines at most, whole and broken between words, else cut in the middle (`FileName`, findings 5 and 17).
                 The first line leaves its end to the ⋯, which stands there; the second has the whole width. */}
             <p className="text-name text-foreground min-w-0">
-              <FileName text={name} lines={2} firstLineInset={actions && !selection ? TILE_ACTIONS_INSET : 0} />
+              <FileName text={name} lines={2} firstLineInset={actions ? TILE_ACTIONS_INSET : 0} />
             </p>
             {/* A byline, directly under the name — who WROTE this. It is not in
                 the footer, because the footer is where the faces and the word

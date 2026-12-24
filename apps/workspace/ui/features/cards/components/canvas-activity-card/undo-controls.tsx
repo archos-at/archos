@@ -1,6 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useTranslations } from '@/i18n'
@@ -32,11 +33,13 @@ export function UndoMessages({ notice, error }: { notice: string | null; error: 
           {notice}
         </p>
       )}
-      {error && (
-        <p className="card-caption text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      <Arrival>
+        {error && (
+          <p className="card-caption text-destructive" role="alert">
+            {error}
+          </p>
+        )}
+      </Arrival>
     </>
   )
 }

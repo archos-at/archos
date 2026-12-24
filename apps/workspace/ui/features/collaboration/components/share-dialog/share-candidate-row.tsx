@@ -1,31 +1,39 @@
 'use client'
 
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { UserPlus } from 'lucide-react'
 
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import type { ShareCandidate } from '@/lib/sharing/types'
 import { cn } from '@/lib/utils'
 import type { UseSharingResult } from '../../hooks/use-sharing'
 import { isBlocked } from '../../lib/share-rules'
+import type { InviteRow } from './use-invite-list'
 
-interface ShareCandidateRowProps {
-  candidate: ShareCandidate
-  saving: boolean
+interface ShareCandidateRowProps extends InviteRow {
   grant: UseSharingResult['grant']
 }
 
-export function ShareCandidateRow({ candidate, saving, grant }: ShareCandidateRowProps): JSX.Element {
+export function ShareCandidateRow({ candidate, invited, grant }: ShareCandidateRowProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
+  const [sending, setSending] = useState(false)
+
+  const invite = async (): Promise<void> => {
+    if (sending || invited) return
+    setSending(true)
+    await grant(candidate.person.userId)
+    setSending(false)
+  }
 
   return (
     <li
       data-testid="share-candidate"
       data-blocked={isBlocked(candidate) || undefined}
+      data-invited={invited || undefined}
       className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-snap ease-out hover:bg-hover motion-reduce:transition-none"
     >
       <PersonAvatar person={candidate.person} size="md" />
@@ -74,26 +82,33 @@ export function ShareCandidateRow({ candidate, saving, grant }: ShareCandidateRo
           isn't one. A disabled "Einladen" was a control that
           could never work no matter how often it was pressed —
           the badge says what to fix instead. */}
-      {candidate.needsProjectAccess ? (
+      {candidate.needsProjectAccess && !invited ? (
         <Chip variant="muted" size="sm" className="shrink-0 font-normal">
           {t('sharing.invite.needsProjectAccess')}
         </Chip>
-      ) : candidate.lacksFolderAccess === true ? (
+      ) : candidate.lacksFolderAccess === true && !invited ? (
         <Chip variant="muted" size="sm" className="shrink-0 font-normal">
           {t('sharing.invite.lacksFolderAccessBadge')}
         </Chip>
       ) : (
         <Button
-          variant="secondary"
+          variant={invited ? 'ghost' : 'secondary'}
           size="sm"
-          className="shrink-0 gap-1.5"
-          disabled={saving}
-          aria-label={`${t('sharing.invite.submit')}: ${candidate.person.name}`}
-          onClick={() => void grant(candidate.person.userId)}
+          className={cn(
+            'shrink-0 gap-1.5 aria-busy:opacity-60',
+            invited && 'cursor-default text-muted-foreground hover:bg-transparent hover:text-muted-foreground active:scale-100',
+          )}
+          aria-busy={sending || undefined}
+          aria-disabled={sending || invited}
+          tabIndex={invited ? -1 : undefined}
+          aria-label={`${t(invited ? 'sharing.invite.done' : 'sharing.invite.submit')}: ${candidate.person.name}`}
+          onClick={() => void invite()}
           data-attr="share-invite-add"
         >
-          <UserPlus className="size-3.5" aria-hidden />
-          {t('sharing.invite.submit')}
+          <ReceiptGlyph done={invited} checkClassName="size-3.5">
+            <UserPlus className="size-3.5" aria-hidden />
+          </ReceiptGlyph>
+          <ReceiptWord done={invited} word={t('sharing.invite.submit')} doneWord={t('sharing.invite.done')} />
         </Button>
       )}
     </li>

@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -78,17 +79,20 @@ export function OfficeTemplateMenu({ projectId, template, onChanged, onDeleted }
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {editing && (
-        <EditTemplateDialog
-          projectId={projectId}
-          template={template}
-          onClose={() => setEditing(false)}
-          onSaved={(saved) => {
-            setEditing(false)
-            onChanged(saved)
-          }}
-        />
-      )}
+      <WhileOpen value={editing}>
+        {(_, open) => (
+          <EditTemplateDialog
+            open={open}
+            projectId={projectId}
+            template={template}
+            onClose={() => setEditing(false)}
+            onSaved={(saved) => {
+              setEditing(false)
+              onChanged(saved)
+            }}
+          />
+        )}
+      </WhileOpen>
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -105,6 +109,7 @@ export function OfficeTemplateMenu({ projectId, template, onChanged, onDeleted }
 }
 
 function EditTemplateDialog({
+  open,
   projectId,
   template,
   onClose,
@@ -113,6 +118,7 @@ function EditTemplateDialog({
   projectId: string
   template: TaskTemplateView
   onClose: () => void
+  open: boolean
   onSaved: (template: TaskTemplateView) => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
@@ -141,7 +147,7 @@ function EditTemplateDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="template-edit-dialog">
         <DialogHeader className="text-left">
           <DialogTitle>{t('recommended.manage.editTitle')}</DialogTitle>

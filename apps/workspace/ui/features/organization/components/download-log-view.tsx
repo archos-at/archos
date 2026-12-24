@@ -9,6 +9,7 @@ import {
   type DownloadLogEntry,
   type DownloadLogFilters,
 } from '@/adapters/api/download-log-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ProjectClosedChip } from '@/components/projects/project-status'
@@ -31,18 +32,19 @@ export interface DownloadLogPerson {
 
 interface DownloadLogViewProps {
   people: readonly DownloadLogPerson[]
+  keptForDays?: number | null
 }
 
 const ANY = '__any__'
 
-export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
+export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const [draft, setDraft] = useState<DownloadLogFilters>(NO_FILTERS)
   const [applied, setApplied] = useState<DownloadLogFilters>(NO_FILTERS)
   const [entries, setEntries] = useState<DownloadLogEntry[] | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [retentionDays, setRetentionDays] = useState<number | null>(null)
+  const [retentionDays, setRetentionDays] = useState(keptForDays)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const requestRef = useRef(0)
@@ -266,7 +268,9 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
               ))}
             </TableBody>
           </Table>
-          {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          <Arrival>
+            {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          </Arrival>
           {nextCursor && (
             <div>
               <Button variant="secondary" onClick={() => void load(applied, nextCursor)} disabled={loading}>

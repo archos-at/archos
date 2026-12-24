@@ -89,7 +89,7 @@ export function PageIconField({ icon, editable, onChange }: { icon: string | nul
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         {icon ? (
-          <button type="button" aria-label={t('icon.change')} title={t('icon.change')} className="hover:bg-hover rounded-surface -ml-1.5 mb-1 grid size-16 place-items-center text-5xl leading-none" data-attr="page-icon-change" data-testid="page-icon">
+          <button type="button" aria-label={t('icon.change')} title={t('icon.change')} className="arrives hover:bg-hover rounded-surface -ml-1.5 mb-1 grid size-16 place-items-center text-5xl leading-none" data-attr="page-icon-change" data-testid="page-icon">
             {icon}
           </button>
         ) : (

@@ -2,6 +2,7 @@
 
 import { Fragment, type ElementType, type JSX, type ReactNode } from 'react'
 import { AlertTriangle, ExternalLink, Info } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -49,11 +50,13 @@ export function ConnectorCallRequest({ call, area: Area = Fragment }: { call: Co
         <ConnectorCallArguments entries={call.entries} unfolded={call.unfolded} onToggle={call.toggle} />
       </Area>
       {call.deciding && call.read.status !== 'loading' && <WhereItGoes read={call.read} />}
-      {call.always === 'not-saved' && (
-        <p className="text-destructive text-sm" role="alert">
-          {t('call.notSaved')}
-        </p>
-      )}
+      <Arrival>
+        {call.always === 'not-saved' && (
+          <p className="text-destructive text-sm" role="alert">
+            {t('call.notSaved')}
+          </p>
+        )}
+      </Arrival>
     </>
   )
 }

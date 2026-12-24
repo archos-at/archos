@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { answerMessage, lookCard, lookItem } from '@/shared/cards/answer-places.fixtures'
@@ -153,12 +153,14 @@ describe('„As annotation" on an answer about a plan', () => {
     expect(peek.open).toHaveBeenCalledWith(expect.objectContaining({ documentId: DOC }))
   })
 
-  test('names the annotation the person just set from the draft, and opens it on the next press without asking', async () => {
+  test('names the annotation the person just set from the draft in the room of the word it replaces, and opens it on the next press without asking', async () => {
     const fetch = serve(200, { draft: draft() })
     const user = userEvent.setup()
     render(actions())
+    const button = screen.getByRole('button', { name: 'As annotation' })
 
     act(() => noteAnswerSet('msg-1', DOC, { id: 'a4', number: 4 }))
+    expect(within(button).getByText('As annotation')).toHaveAttribute('aria-hidden', 'true')
     await user.click(screen.getByRole('button', { name: 'Annotation 4' }))
 
     expect(useHeldAnswerDraft.getState().bringing).toMatchObject({ set: { id: 'a4', number: 4 } })

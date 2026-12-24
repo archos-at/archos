@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import { I18nProvider } from '@/i18n'
-import type { SearchBody } from '@/lib/search/search-wire'
+import type { SearchBody, SearchResponse } from '@/lib/search/search-wire'
 import { SEARCH_FIXTURE_RESPONSE, SEARCH_FIXTURE_SAVED } from '@/app/dev/_fixtures/search'
 import { searchFixtureAnswer } from '@/app/dev/_fixtures/search-answer'
 import { EMPTY_SEARCH_STATE, type SearchUrlState } from '../lib/search-url'
@@ -435,6 +435,31 @@ describe('SearchWorkspaceView', () => {
     expect(screen.getByTestId('search-status')).toHaveTextContent(/Treffer · eine Datei wird noch gelesen$/)
   })
 
+  it('shows the further filters together with the values above them, and without those when the search failed', () => {
+    const view = (props: { response: SearchResponse | null; loading: boolean; failed: boolean }): ReactElement => (
+      <SearchWorkspaceView
+        surface={{ kind: 'office' }}
+        state={{ ...EMPTY_SEARCH_STATE, text: 'Fluchtweg' }}
+        onStateChange={() => {}}
+        fieldValue="Fluchtweg"
+        onFieldChange={() => {}}
+        sections={{}}
+        onRetry={() => {}}
+        onLoadMore={() => {}}
+        {...props}
+      />
+    )
+    const further = () => screen.queryByRole('button', { name: 'Weitere Filter' })
+    const { unmount } = german(view({ response: null, loading: true, failed: false }))
+    expect(further()).toBeNull()
+    unmount()
+    const answered = german(view({ response: SEARCH_FIXTURE_RESPONSE, loading: false, failed: false }))
+    expect(further()).toBeInTheDocument()
+    answered.unmount()
+    german(view({ response: null, loading: false, failed: true }))
+    expect(further()).toBeInTheDocument()
+  })
+
   it('offers to clear the filters when they exclude everything, and keeps the words on a failed search', async () => {
     const onChange = vi.fn()
     const empty = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null } } }
@@ -487,6 +512,7 @@ describe('SearchWorkspaceView', () => {
     await userEvent.click(permit)
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true, documentTypes: ['submission_drawing'] } }))
     expect(screen.getByTestId('search-facet-documentType-submission_drawing')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('search-rail').compareDocumentPosition(screen.getByTestId('search-active-filters')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(within(screen.getByTestId('search-active-filters')).getByRole('button', { name: /Einreichplan/ }))
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ filters: { currentOnly: true } }))
   })

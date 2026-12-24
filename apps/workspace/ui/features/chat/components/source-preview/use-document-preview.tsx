@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useDocumentsGeneration } from '@/lib/documents/document-changes'
@@ -135,19 +136,21 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
     }
   }
   const dialog = isTextual ? (
-    isOpen &&
-    text && (
-      <CitationTextDialog
-        target={target}
-        citation={citation}
-        activeLocus={activeLocus}
-        text={text}
-        onClose={() => {
-          setIsOpen(false)
-          setText(null)
-        }}
-      />
-    )
+    <WhileOpen value={isOpen && text}>
+      {(shown, open) => (
+        <CitationTextDialog
+          open={open}
+          target={target}
+          citation={citation}
+          activeLocus={activeLocus}
+          text={shown}
+          onClose={() => {
+            setIsOpen(false)
+            setText(null)
+          }}
+        />
+      )}
+    </WhileOpen>
   ) : (
     <CitationDocumentDialog
       target={target}

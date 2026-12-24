@@ -21,7 +21,7 @@ export {
   RailSection,
 } from './search-atoms/filter-rail'
 export { ActiveFilters, RemovableChip } from './search-atoms/active-filter-chips'
-export { EmptyActions, KindCount, ResultsBody, ResultsSkeleton, ResultsStatus, SearchNote } from './search-atoms/results-status'
+export { EmptyActions, KindCount, ResultsBody, ResultsSkeleton, ResultsStatus, SearchNote, useSwitchedView } from './search-atoms/results-status'
 export { ResultRow, ResultSection } from './search-atoms/result-list'
 export { HitBadge, MetaLine, MetaPart, ShelfMark, RevisionMark, WherePart } from './search-atoms/result-meta'
 export { Excerpt, MatchedText, MatchHint, PassageQuote } from './search-atoms/result-excerpt'

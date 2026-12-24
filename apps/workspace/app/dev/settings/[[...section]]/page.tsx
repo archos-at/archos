@@ -34,11 +34,10 @@ import { SIMILAR_PAGE } from '../../_fixtures/similar-projects'
 import { SimilarProjects } from '@/features/references/components/similar-projects'
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
-import { ADDRESS_VARIANTS, fixtureAddressClient } from '../../inbound-mail/fixtures'
 import { answerDesignSystem } from '../../_fixtures/design-system'
 import { DesignSystemEditor } from '@/features/design-systems'
 
-const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
+const MAIL_ADDRESS = 'project+wohnbau-mariahilf.k3x7q2m5p4ab@inbox.example.org'
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
@@ -94,6 +93,8 @@ const usage = (blocked: string | null): ProjectUsageView => ({
   blockedScope:
     blocked === 'project' ? 'project' : blocked === 'organization' ? 'organization' : null,
 })
+
+const MEMORY = { count: 1, toReview: 0, shown: [{ id: 'mem1', content: 'Bauherr bevorzugt Sichtbeton an der Nordfassade.', pinned: true }] }
 
 const ACTIVITY = {
   questionsThisMonth: 84,
@@ -279,6 +280,7 @@ export default function SettingsDevPage({
               data={OVERVIEW_DATA}
               activity={ACTIVITY}
               usage={admin ? usage(search.get('blocked')) : null}
+              memory={MEMORY}
               access={{
                 manage: admin,
                 changeStatus: admin,
@@ -288,7 +290,7 @@ export default function SettingsDevPage({
               }}
               projectRecord={{ ...projectRecord, canEdit: admin, canErase: admin }}
               inboundMailAddress={
-                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" client={ADDRESS_CLIENT} /> : undefined
+                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" address={MAIL_ADDRESS} /> : undefined
               }
               similar={
                 <SimilarProjectsTile

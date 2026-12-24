@@ -151,6 +151,22 @@ describe('CreateProjectForm', () => {
     expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'closed', setup: 'agent' })
   })
 
+  test('how the project ended is explained in room the form already keeps', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.click(screen.getByRole('radio', { name: /Closed/ }))
+    const hints = await screen.findByTestId('create-project-outcome-hint')
+    const [completed, cancelled] = Array.from(hints.children)
+    expect(completed).toHaveAttribute('aria-hidden', 'true')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(screen.getByRole('radio', { name: /Completed/ }))
+    expect(Array.from(hints.children)).toEqual([completed, cancelled])
+    expect(completed).not.toHaveAttribute('aria-hidden')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
+  })
+
   test('sends a chosen start', async () => {
     const user = userEvent.setup()
     render(<CreateProjectForm />)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useId, useMemo, useState, type FC } from 'react'
+import { Fragment, useId, useMemo, useRef, useState, type FC } from 'react'
 import {
   ChevronDown,
   Circle,
@@ -8,7 +8,12 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useOpenDocument } from '@/features/documents/chat-card-parts'
 import {
   PagePlaceDialog,
@@ -285,19 +290,21 @@ export const WorkRowView: FC<{
           >
             {body}
           </button>
-          {opening.dialogOpen && (
-            <PagePlaceDialog
-              place={place}
-              open={opening.dialogOpen}
-              onOpenChange={opening.setDialogOpen}
-              zoomToRegion={Boolean(measured)}
-              overlay={
-                measured ? (
-                  <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
-                ) : undefined
-              }
-            />
-          )}
+          <WhileOpen value={opening.dialogOpen}>
+            {(_, open) => (
+              <PagePlaceDialog
+                place={place}
+                open={open}
+                onOpenChange={opening.setDialogOpen}
+                zoomToRegion={Boolean(measured)}
+                overlay={
+                  measured ? (
+                    <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
+                  ) : undefined
+                }
+              />
+            )}
+          </WhileOpen>
         </>
       ) : (
         <p className={lineClass}>{body}</p>
@@ -319,10 +326,10 @@ export const WorkRowView: FC<{
       {measured && !row.running && <MeasureStepRow measured={measured} eager={eager} />}
       {(action.verb === 'look' || action.verb === 'measure') && row.running && (
         <div className="mb-2 ml-[26px]">
-          <div
+          <Skeleton
             aria-hidden
             data-testid="work-row-look-skeleton"
-            className="border-border max-w-full animate-pulse rounded-control border motion-reduce:animate-none"
+            className="max-w-full"
             style={{ width: STRIP_WIDTH, height: STRIP_MAX_HEIGHT }}
           />
         </div>
@@ -362,9 +369,12 @@ export const RoundCalls: FC<{
   const opened = heldOpen ?? ownOpened
   const setOpened = onOpenedChange ?? setOwnOpened
   const listId = useId()
+  const rowsRef = useRef<HTMLUListElement>(null)
+  useHeightGlide(rowsRef, showMore)
   const strays = useMemo(() => lookStepGroups(round.strayLooks), [round.strayLooks])
   const gist = useMemo(() => roundGist(round), [round])
   const foldable = folds && gist.calls > 1
+  useSwapFade(rowsRef, foldable)
   const top = !leads ? 'mt-1' : compact && !foldable ? LEADS_COMPACT : LEADS_LINE
   const failedLead = leads ? allRows(round).find(plainlyFailed) : undefined
   const lead = failedLead ?? round.rows[0]
@@ -375,6 +385,7 @@ export const RoundCalls: FC<{
   const allFound = round.more.every((row) => !row.running && row.action.status === 'ok')
   const list = (
     <ul
+      ref={rowsRef}
       id={listId}
       data-testid="work-round"
       data-round={round.round}
@@ -428,7 +439,8 @@ export const RoundCalls: FC<{
   )
   if (!foldable) return list
   return (
-    <div
+    <Collapsible
+      open={open}
       className={cn(
         'relative z-20 flex flex-col',
         ruled ? 'border-base mt-2 border-t pt-1' : top
@@ -484,7 +496,7 @@ export const RoundCalls: FC<{
           )}
         />
       </button>
-      {open && list}
-    </div>
+      <CollapsibleContent>{list}</CollapsibleContent>
+    </Collapsible>
   )
 }

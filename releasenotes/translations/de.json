@@ -2116,6 +2116,10 @@
     "de": "Eine langsame KI kann Piloti nicht mehr davon abhalten, überhaupt Notizen zu machen. Der Schritt für Notizen gibt jetzt von selbst auf und funktioniert bei der nächsten Frage wieder, statt für alle still zu bleiben."
   },
   {
+    "en": "A sorted table fades into its new order. In the project intake, the questions that follow from an answer open below it.",
+    "de": "Eine sortierte Tabelle blendet in ihre neue Reihenfolge über. In der Projektaufnahme öffnen sich die Folgefragen unter der jeweiligen Antwort."
+  },
+  {
     "en": "A source card in the derivation names only what a reader would write down, a point, a paragraph or a table, and the pages to open („Tabelle 3 · S. 7–8“). Section headings and which page carries which citation show on hover.",
     "de": "Eine Quellenkarte in der Herleitung nennt nur, was Leser:innen notieren würden: einen Punkt, einen Absatz oder eine Tabelle sowie die aufzuschlagenden Seiten („Tabelle 3 · S. 7–8“). Abschnittsüberschriften und welche Seite welches Zitat enthält, werden bei Hover angezeigt."
   },
@@ -2334,6 +2338,10 @@
   {
     "en": "A wide view shows every page down its left edge, so a page in a long document is found by how it looks rather than by its number.",
     "de": "In der Breitansicht sehen Sie alle Seiten am linken Rand, sodass Sie eine Seite in einem langen Dokument anhand ihres Aussehens statt anhand ihrer Nummer finden."
+  },
+  {
+    "en": "A window keeps its text until it is closed. Many lost it in the first moment of closing, and an empty box faded out.",
+    "de": "Ein Fenster behält seinen Text bis zum Schließen. Bei vielen geht er gleich zu Beginn des Schließens verloren, und ein leeres Feld wird ausgeblendet."
   },
   {
     "en": "A word search that could not search all your documents no longer looks complete in the Herleitung. It is drawn with a dashed ring and says that a missing hit is no proof; an incomplete search without a hit appears under „Offen“.",
@@ -5372,6 +5380,10 @@
     "de": "In der Listenansicht werden Ordner als Zeilen in der Dateitabelle unter denselben Spaltenüberschriften angezeigt, und alle Zeilen sind gleich hoch. Datumsangaben stehen links."
   },
   {
+    "en": "In the project intake, Back, Next and Save now stand at one place on every step. If an answer is still missing, Next takes you to that question.",
+    "de": "Bei der Projektaufnahme befinden sich Zurück, Weiter und Speichern jetzt auf jedem Schritt an derselben Stelle. Fehlt noch eine Antwort, führt Sie Weiter zu dieser Frage."
+  },
+  {
     "en": "In the project menu, the Tab key now reaches the settings of the selected project, and small grey and red text is easier to read.",
     "de": "Im Projektmenü erreichen Sie mit der Tab-Taste nun die Einstellungen des ausgewählten Projekts, und kleine graue sowie rote Schrift ist besser lesbar."
   },
@@ -5404,6 +5416,10 @@
     "de": "In den Suchergebnissen erscheinen Passagen, die nur aus einer Überschrift oder einem Pfad wie „OIB-RICHTLINIEN › …“ bestehen, jetzt nach den Passagen mit Text. Sie werden weiterhin angezeigt, wenn nichts Besseres gefunden wird."
   },
   {
+    "en": "In the share window you can invite several people one after the other. Each keeps their row and shows \"Invited\", and the rows below no longer slide under your pointer.",
+    "de": "Im Freigabefenster können Sie nacheinander mehrere Personen einladen. Jede behält ihre Zeile, in der „Eingeladen“ angezeigt wird, und die Zeilen darunter rutschen nicht mehr unter Ihren Mauszeiger."
+  },
+  {
     "en": "In the side panel of an open document, labels and values line up again, document types read as types instead of raw codes such as „floor_plan“, and the stages of a Fassung are no longer cut off in German.",
     "de": "In der Seitenleiste eines geöffneten Dokuments sind Bezeichnungen und Werte wieder korrekt ausgerichtet, Dokumenttypen werden als solche statt als Rohcodes wie „floor_plan“ angezeigt, und die Phasen einer Fassung werden auf Deutsch nicht mehr abgeschnitten."
   },
@@ -5422,6 +5438,10 @@
   {
     "en": "In the „@“ list, the people whose name starts with what you typed now come first, and Enter mentions the first of them. Typing „@Le“ used to keep colleagues whose e-mail address contains „le“ at the top, and Enter then mentioned one of them instead of Lena.",
     "de": "In der „@“-Liste stehen jetzt zuerst die Personen, deren Name mit Ihrer Eingabe beginnt, und mit Enter erwähnen Sie die erste davon. Bei „@Le“ wurden bisher Kolleginnen und Kollegen, deren E-Mail-Adresse „le“ enthält, oben angezeigt, und mit Enter erwähnten Sie dann eine dieser Personen statt Lena."
+  },
+  {
+    "en": "In your files and in Project mail, \"Select\" turns into \"Done\" at the same place. File names stay where they are, and the last row is no longer hidden behind the selection bar.",
+    "de": "In Ihren Dateien und in der Projektmail wechselt „Select“ an derselben Stelle zu „Done“. Dateinamen bleiben an ihrem Platz, und die letzte Zeile wird nicht mehr von der Auswahlleiste verdeckt."
   },
   {
     "en": "In your files, each page shows how it starts as a small sheet, so you find the minutes, the checklist or the table by looking.",
@@ -5650,6 +5670,10 @@
   {
     "en": "Menus and selection lists now have the same corners as the cards around them, so they no longer look rounder than the rest of the page.",
     "de": "Menüs und Auswahllisten haben jetzt denselben Eckenradius wie die sie umgebenden Karten und wirken dadurch nicht mehr runder als der Rest der Seite."
+  },
+  {
+    "en": "Menus no longer change their size while they open, and the ring around the focused control is there at once. The switch between light and dark turns the whole page in one step.",
+    "de": "Menüs ändern beim Öffnen nicht mehr ihre Größe, und der Ring um das fokussierte Bedienelement ist sofort sichtbar. Die gesamte Seite wechselt in einem Schritt zwischen hellem und dunklem Modus."
   },
   {
     "en": "Menus, selections and dialogs open and close without a wait, also over a long list such as the office shelf with hundreds of plans.",
@@ -7144,6 +7168,10 @@
     "de": "Abschnittsüberschriften, Tabellenüberschriften und andere Bezeichnungen werden nicht mehr in Versalien gesetzt, und Zahlen zeigen keine Null mit Schrägstrich mehr."
   },
   {
+    "en": "Sections, lists and tables of contents now open and close smoothly in place, and what stands below moves along instead of jumping. Switching a tab, a filter or a view fades the new content in.",
+    "de": "Abschnitte, Listen und Inhaltsverzeichnisse lassen sich jetzt flüssig direkt an Ort und Stelle ein- und ausklappen. Der darunterliegende Inhalt bewegt sich dabei mit, statt zu springen. Beim Wechsel zwischen Tabs, Filtern und Ansichten wird der neue Inhalt eingeblendet."
+  },
+  {
     "en": "See what a new version of a document changed: filter for documents whose stated facts differ from the version they replaced, such as a new building class or one more storey, and each result names the change, before and after. The filter panel also says how many documents Piloti has not read yet, so a count never suggests they lack a value.",
     "de": "Sehen Sie, was eine neue Fassung geändert hat: Filtern Sie nach Dokumenten, deren Angaben von der ersetzten Fassung abweichen, etwa eine neue Gebäudeklasse oder ein Geschoss mehr, und jeder Treffer nennt die Änderung mit altem und neuem Wert. Die Filterleiste sagt außerdem, wie viele Dokumente Piloti noch nicht gelesen hat, damit eine Zahl nie den Eindruck erweckt, ihnen fehle ein Wert."
   },
@@ -7892,6 +7920,10 @@
     "de": "Das App-Icon in Ihrem Browser-Tab und auf Ihrem Startbildschirm zeigt jetzt das A des ARCHOS-Schriftzugs in Schwarz-Weiß. Auch die Bilder auf leeren Seiten sind in denselben Schwarz- und Grautönen gehalten. Links zur Website, die in Chats und sozialen Netzwerken geteilt werden, zeigen jetzt den Namen ARCHOS und den Claim."
   },
   {
+    "en": "The app keeps still wherever you have asked your device for reduced motion, also when it scrolls to a place for you.",
+    "de": "Die App bleibt überall ruhig, wenn Sie auf Ihrem Gerät „Bewegungen reduzieren“ aktiviert haben – auch beim Scrollen zu einer Stelle."
+  },
+  {
     "en": "The app's header, the answer card in the document review and the project setup now show the product's current name everywhere.",
     "de": "Der Header der App, die Antwortkarte in der Dokumentenprüfung und das Projekt-Setup zeigen jetzt überall den aktuellen Produktnamen."
   },
@@ -8504,6 +8536,10 @@
     "de": "Der Link in der Vorschau einer Quelle sagt jetzt, wo er öffnet: eine Rechtsdatenbank mit ihrem Namen, etwa „In RIS öffnen“, und eine Website mit ihrer Adresse, etwa „Auf topwien.at öffnen“. Bisher hieß es bei jedem Link, er öffne im RIS."
   },
   {
+    "en": "The link to the open findings in an upload report leads to them again, also when the overview above the files was folded.",
+    "de": "Der Link zu den offenen Findings in einem Upload-Bericht führt auch dann wieder zu diesen, wenn die Übersicht oberhalb der Dateien eingeklappt war."
+  },
+  {
     "en": "The list in the files shows each plan's revision, its approval and who is responsible, so the state of a set of plans can be read without opening one.",
     "de": "Die Liste in den Dateien zeigt den Revisionsstand jedes Plans, dessen Freigabe und die verantwortliche Person. So ist der Status eines Plansatzes erkennbar, ohne einen Plan zu öffnen."
   },
@@ -8810,6 +8846,10 @@
   {
     "en": "The project overview shows your six latest projects as cards and every other one as a row with its place, phase and when you last worked in it. The long wall of cards is gone, and the older projects are easier to scan.",
     "de": "Die Projektübersicht zeigt Ihre sechs neuesten Projekte als Karten und alle weiteren als Zeilen mit Standort, Phase und dem Zeitpunkt, zu dem Sie zuletzt daran gearbeitet haben. Die lange Kartenwand entfällt, und ältere Projekte lassen sich leichter überblicken."
+  },
+  {
+    "en": "The project overview, the settings and your organization's pages no longer slide down while they load. On your profile, the notifications are now the last card.",
+    "de": "Die Projektübersicht, die Einstellungen und die Seiten Ihrer Organisation verschieben sich beim Laden nicht mehr nach unten. In Ihrem Profil sind die Benachrichtigungen jetzt die letzte Karte."
   },
   {
     "en": "The project picker lists the five projects you worked in last, with \"Show all projects\" for the rest and a search over every project. This keeps the projects you are busy with one click away, however many the office has.",
@@ -9260,6 +9300,10 @@
     "de": "Vorschaubilder in den Dateien laden auch in einem Tab, der seit Tagen offen ist."
   },
   {
+    "en": "Ticking a filter in the search no longer takes the other values out of the list, so you can tick a second one. A ticked filter also stays in its place.",
+    "de": "Wenn Sie in der Suche einen Filter anhaken, werden die übrigen Werte nicht mehr aus der Liste entfernt, sodass Sie einen zweiten anhaken können. Ein angehak­ter Filter bleibt außerdem an seiner Stelle."
+  },
+  {
     "en": "Ticking a to-do no longer jumps to the top of the page, and the keyboard stays closed.",
     "de": "Beim Abhaken eines To-dos springt die Seite nicht mehr nach oben und die Tastatur bleibt geschlossen."
   },
@@ -9484,6 +9528,10 @@
     "de": "Was eine Aufgabe getan hat, bleibt bei ihrem Bericht, einschließlich ihrer Phasen, des Ziels jeder Recherche-Runde und der geöffneten Dokumente, statt nach 24 Stunden zu verschwinden."
   },
   {
+    "en": "What arrives while you use the inbox waits behind a button, so your rows stay where they are until you ask for it.",
+    "de": "Was während Ihrer Arbeit im Posteingang eintrifft, wartet hinter einer Schaltfläche, sodass Ihre Zeilen an ihrem Platz bleiben, bis Sie es abrufen."
+  },
+  {
     "en": "What changed each week is now listed under Neuerungen in your user menu, sorted by area, and once a week a short note shows the week's summary. Close it and it stays closed; \"Nicht mehr anzeigen\" turns these notes off, and a switch on your profile turns them back on.",
     "de": "Was sich jede Woche geändert hat, finden Sie jetzt nach Bereichen sortiert unter „Neuerungen“ in Ihrem Benutzermenü. Einmal pro Woche fasst eine kurze Notiz die Neuerungen der Woche zusammen. Wenn Sie sie schließen, bleibt sie geschlossen. Mit „Nicht mehr anzeigen“ deaktivieren Sie diese Hinweise; über einen Schalter in Ihrem Profil können Sie sie wieder aktivieren."
   },
@@ -9506,6 +9554,10 @@
   {
     "en": "What the conversation has already settled, such as your answers to Piloti's questions, goes into the research instead of being asked again.",
     "de": "Was im Gespräch schon geklärt wurde, etwa Ihre Antworten auf Pilotis Rückfragen, geht in die Recherche ein, statt noch einmal gefragt zu werden."
+  },
+  {
+    "en": "What you add to a list or take out of it now makes and leaves its room smoothly, as do error messages under a field. Windows close the way they opened, and what was still loading, pictures too, fades in once it is there.",
+    "de": "Elemente, die Sie zu einer Liste hinzufügen oder daraus entfernen, gleiten jetzt fließend hinein bzw. hinaus – ebenso Fehlermeldungen unter einem Feld. Fenster schließen sich so, wie sie sich geöffnet haben. Noch ladende Inhalte, auch Bilder, werden eingeblendet, sobald sie verfügbar sind."
   },
   {
     "en": "What you paste into a page from Word, Excel, Google Docs, Notion or a mail keeps its lists, tables, to-dos and callouts. What you copy out of a page reads as plain text in a mail.",
@@ -10308,6 +10360,10 @@
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbinden, schlagen die Einrichtungsschritte jetzt den Servernamen „workspace“ vor. Bereits verbundene Assistenten behalten den von Ihnen vergebenen Namen und müssen nicht geändert werden."
   },
   {
+    "en": "When you create a project that is already closed, the button to create it stays in view.",
+    "de": "Wenn Sie ein bereits abgeschlossenes Projekt erstellen, bleibt die Schaltfläche zum Erstellen sichtbar."
+  },
+  {
     "en": "When you create a project you can state its country and, in Austria, its Bundesland. Left empty, the postal code of an Austrian address suggests the Bundesland, and you confirm it during setup.",
     "de": "Bei der Projekterstellung können Sie das Land und in Österreich das Bundesland angeben. Wenn Sie das Bundesland nicht angeben, schlägt die Postleitzahl einer österreichischen Adresse ein Bundesland vor, das Sie bei der Einrichtung bestätigen."
   },
@@ -10414,6 +10470,10 @@
   {
     "en": "When you stop a document that is being read, it now stays stopped: it no longer briefly shows as being read again, and starting it again right away begins a fresh read.",
     "de": "Wenn Sie das Lesen eines Dokuments anhalten, bleibt es jetzt angehalten: Es wird nicht mehr kurzzeitig wieder als gelesen angezeigt, und wenn Sie es sofort erneut starten, beginnt ein neuer Lesevorgang."
+  },
+  {
+    "en": "When you take back a vote on an answer right after giving it, it no longer comes back. The buttons under an answer and beside a chat's title stay in place when you vote or rename.",
+    "de": "Wenn Sie Ihre Bewertung einer Antwort direkt nach der Abgabe zurücknehmen, wird sie nicht wieder angezeigt. Die Schaltflächen unter einer Antwort und neben dem Titel eines Chats bleiben beim Bewerten oder Umbenennen an ihrer Stelle."
   },
   {
     "en": "When you type / or @ in the chat, the list of skills or people now appears at once instead of fading in, and questions ARCHOS puts to you leave a little faster once answered.",

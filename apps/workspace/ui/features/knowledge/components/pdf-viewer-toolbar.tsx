@@ -377,7 +377,7 @@ export const PdfSearchBar: FC<PdfSearchBarProps> = ({
       role="search"
       aria-label={t('viewer.search')}
       data-testid="pdf-search-bar"
-      className="pointer-events-auto max-w-full"
+      className="arrives pointer-events-auto max-w-full"
     >
       <Search aria-hidden className="text-muted-foreground mx-1.5 size-3.5 shrink-0" />
       <ToolbarField

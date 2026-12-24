@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { invitationRefusalOf } from '@/adapters/api/invitation-refusal'
 import { listInvitations, sendInvitation } from '@/adapters/api/invitations-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
@@ -108,7 +109,9 @@ export function InviteColleagues({ defaultEmail = '' }: { defaultEmail?: string 
               )}
             </form.AppField>
           </div>
-          {error && <FieldError>{error}</FieldError>}
+          <Arrival>
+            {error && <FieldError>{error}</FieldError>}
+          </Arrival>
           <div className="flex justify-end">
             <form.AppForm>
               <form.SubmitButton data-attr="invitation-send">{t('invite.submit')}</form.SubmitButton>

@@ -15,7 +15,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { uploadBatchesCopy } from '@/i18n/namespaces/upload-batches'
 import { formatAbsoluteTime } from '@/lib/format'
-import { useProjectUploads } from '../hooks/use-project-uploads'
+import { useProjectUploads, type FirstUploads } from '../hooks/use-project-uploads'
 import { tallyHistoryEntry, visibleTally } from '../lib/upload-summary'
 import { TallyPill, useTallyLabel } from './upload-atoms'
 
@@ -101,13 +101,15 @@ export function UploadHistoryList({
 export function UploadHistory({
   projectId,
   currentUserId,
+  first,
 }: {
   projectId: string
   currentUserId: string | null
+  first?: FirstUploads
 }): JSX.Element {
   const t = useTranslations(uploadBatchesCopy)
   const tCommon = useTranslations(commonCopy)
-  const { state, retry, loadMore } = useProjectUploads(projectId)
+  const { state, retry, loadMore } = useProjectUploads(projectId, first)
 
   if (state.status === 'loading') {
     return (

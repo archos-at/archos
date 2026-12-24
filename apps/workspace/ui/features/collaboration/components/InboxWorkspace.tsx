@@ -17,6 +17,7 @@ import { useInboxList } from '../hooks/use-inbox'
 import { useInboxKeys } from '../hooks/use-inbox-keys'
 import { finishesAtSource, useInboxMoves } from '../hooks/use-inbox-moves'
 import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
+import { useSteadyInbox } from '../hooks/use-steady-inbox'
 import { useWaitingOn } from '../hooks/use-waiting-on'
 import { nextAfterLeaving } from '../lib/inbox-entry-order'
 import { askersOf } from '../lib/inbox-askers'
@@ -32,6 +33,8 @@ import { InboxSteps } from './InboxSteps'
 
 /** Where list and opened entry do not fit side by side, the page starts with the list. */
 const ONE_PANE_QUERY = '(width < 64rem)'
+
+const NO_UPLOADS: readonly ArrivingUpload[] = []
 
 /** The same entry comes back for the next occurrence, so what was answered is this one and not the entry. */
 const occurrenceOf = (item: InboxItemView): string => `${item.id} ${item.updatedAt}`
@@ -55,17 +58,20 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
   const requests = useInboxList(true, shelf ? SHELF_FILTER[shelf] : 'requests')
   const news = useInboxList(shelf === null, 'news')
   const waitingOn = useWaitingOn()
-  const arriving = useArrivingUploads(shelf === null)
+  const uploads = useArrivingUploads(shelf === null)
+  const deskLoading = requests.loading || (!shelf && (news.loading || uploads === null))
+  const steady = useSteadyInbox({ requests, news, arriving: uploads ?? NO_UPLOADS }, { ready: !deskLoading, onScreen: !(onePane && openId) })
+  const arriving = steady.arriving
   const requestMoves = useInboxMoves(requests, markClient)
   const newsMoves = useInboxMoves(news, markClient)
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
   const [laterOpen, setLaterOpen] = useState(false)
 
   const open = useMemo(
-    () => requests.items.filter((item) => !requestMoves.leaving.has(item.id) && !(shelf !== 'done' && answered.has(occurrenceOf(item)))),
-    [requests.items, requestMoves.leaving, answered, shelf]
+    () => steady.requests.filter((item) => !requestMoves.leaving.has(item.id) && !(shelf !== 'done' && answered.has(occurrenceOf(item)))),
+    [steady.requests, requestMoves.leaving, answered, shelf]
   )
-  const happened = useMemo(() => news.items.filter((item) => !newsMoves.leaving.has(item.id)), [news.items, newsMoves.leaving])
+  const happened = useMemo(() => steady.news.filter((item) => !newsMoves.leaving.has(item.id)), [steady.news, newsMoves.leaving])
   const askers = useMemo(() => (shelf ? [] : askersOf(open, happened)), [shelf, open, happened])
   const toDo = useMemo(() => askers.flatMap((asker) => asker.matters), [askers])
   const changed = useMemo(() => (shelf ? [] : newsByProject(happened, toDo)), [shelf, happened, toDo])
@@ -76,7 +82,10 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
 
   const named = [...open, ...happened].find((item) => item.id === openId) ?? null
   const upload = openId !== null && !named && arriving.some((one) => one.id === openId) ? openId : null
-  const picked = named ?? (onePane || upload ? null : (entries[0] ?? null))
+  const [openedByItself, setOpenedByItself] = useState<string | null>(null)
+  const first = named || onePane || upload || requests.loading ? null : (entries.find((item) => item.id === openedByItself) ?? entries[0] ?? null)
+  if ((first?.id ?? null) !== openedByItself) setOpenedByItself(first?.id ?? null)
+  const picked = named ?? first
 
   /** Whether the opened entry is a page of its own in the history, so the browser's back leads to the list too. */
   const pageAdded = useRef(false)
@@ -98,7 +107,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     [params, pathname, router, onePane, openId]
   )
 
-  const listOf = useCallback((item: InboxItemView) => (news.items.includes(item) ? { list: news, moves: newsMoves } : { list: requests, moves: requestMoves }), [news, newsMoves, requests, requestMoves])
+  const listOf = useCallback((item: InboxItemView) => (news.items.some((one) => one.id === item.id) ? { list: news, moves: newsMoves } : { list: requests, moves: requestMoves }), [news, newsMoves, requests, requestMoves])
 
   const pick = useCallback(
     (item: InboxItemView): void => {
@@ -115,6 +124,13 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
     pageAdded.current = false
     router.back()
   }, [go, router])
+
+  const heading = useRef<HTMLHeadingElement>(null)
+  const { show } = steady
+  const showWaiting = useCallback((): void => {
+    show()
+    heading.current?.focus()
+  }, [show])
 
   const root = useRef<HTMLDivElement>(null)
   const scrolledTo = useRef<string | null>(null)
@@ -209,21 +225,33 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
 
   return (
     <div ref={root} className="grid h-full min-h-0 w-full lg:grid-cols-[27rem_minmax(0,1fr)]" data-testid="inbox-workspace">
-      <div className={cn('min-h-0 min-w-0 overflow-y-auto px-5 pb-10 pt-6 md:px-8 md:pt-10', onePane && opened && 'hidden')} data-testid="inbox-list">
-        <header className="flex flex-col items-start gap-2 pb-8">
+      <div className={cn('min-h-0 min-w-0 overflow-y-auto px-5 pb-10 pt-6 md:px-8 md:pt-10', onePane && opened && 'hidden')} onPointerEnter={steady.onPointerEnter} onPointerLeave={steady.onPointerLeave} data-testid="inbox-list">
+        <header className={cn('flex flex-col items-start', shelf ? 'gap-2 pb-8' : 'gap-1 pb-5')}>
           {shelf && (
-            <Button variant="ghost" size="sm" className="text-muted-foreground -ms-2.5" onClick={() => go({ shelf: null })} data-testid="inbox-shelf-back" data-attr="inbox-shelf-back">
+            <Button variant="ghost" size="sm" className="arrives text-muted-foreground -ms-2.5" onClick={() => go({ shelf: null })} data-testid="inbox-shelf-back" data-attr="inbox-shelf-back">
               <ArrowLeft aria-hidden />
               {t('inbox.title')}
             </Button>
           )}
-          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
+          <h1 key={shelf ?? 'desk'} ref={heading} tabIndex={-1} className={cn('arrives text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
             {headline()}
           </h1>
-          {!shelf && askers.length > 0 && cameIn && (
-            <a href="#inbox-changed" className="text-muted-foreground hover:text-foreground underline-offset-4 hover:underline" data-testid="inbox-came-in">
-              {cameIn}
-            </a>
+          {/* Its line is always there, so what comes in never pushes the list. */}
+          {!shelf && (
+            <div className="flex h-6 w-full min-w-0 items-center gap-4 text-sm" data-testid="inbox-arrivals">
+              {!deskLoading && askers.length > 0 && cameIn && (
+                <a href="#inbox-changed" title={cameIn} className="arrives text-muted-foreground hover:text-foreground min-w-0 truncate underline-offset-4 hover:underline" data-testid="inbox-came-in">
+                  {cameIn}
+                </a>
+              )}
+              <span role="status" className="contents">
+                {steady.waiting > 0 && (
+                  <Button variant="link" className="arrives h-6 shrink-0 p-0" onClick={showWaiting} data-testid="inbox-show-waiting" data-attr="inbox-show-waiting">
+                    {t('inbox.showArrived', { count: steady.waiting })}
+                  </Button>
+                )}
+              </span>
+            </div>
           )}
         </header>
         {shelf ? (
@@ -231,7 +259,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
         ) : (
           <InboxDesk
             askers={askers}
-            arriving={arriving}
+            arriving={uploads && arriving}
             changed={changed}
             openId={picked?.id ?? upload}
             viewerId={viewerId}
@@ -243,9 +271,8 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             onSeenAll={() => newsMoves.finishAll(changed.flatMap((block) => happened.filter((item) => block.itemIds.includes(item.id))))}
           />
         )}
-        {shelf === null && (
-          <footer className="flex flex-col items-start gap-4 pt-10">
-            {offer}
+        {shelf === null && !deskLoading && !waitingOn.loading && (
+          <footer className="arrives flex flex-col items-start gap-4 pt-10">
             <nav className="-ms-2.5 flex flex-wrap items-center" aria-label={t('inbox.shelf.label')}>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ shelf: 'later' })} data-testid="inbox-shelf-later" data-attr="inbox-shelf-later">
                 {t('inbox.shelf.later')}
@@ -256,6 +283,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
               </Button>
               {rules}
             </nav>
+            {offer}
           </footer>
         )}
       </div>
@@ -289,7 +317,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             onPassedOn={passedOn}
           />
         ) : (
-          known && !news.loading && <p className="text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>
+          known && !news.loading && <p className="arrives text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>
         )}
       </div>
     </div>

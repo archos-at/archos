@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type JSX } from 'react'
 import { BookOpenCheck, FileText, Lock } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { CorpusJobDialogs } from '@/features/platform/components/base-knowledge/corpus-job-dialogs'
@@ -230,13 +231,16 @@ export function BaseKnowledge(): JSX.Element {
         }}
       />
 
-      {viewerFile ? (
-        <PdfViewerDialog
-          open onOpenChange={(open) => !open && setViewerFile(null)}
-          fileName={viewerFile}
-          src={`/api/platform/knowledge/documents/${encodeURIComponent(viewerFile)}`}
-        />
-      ) : null}
+      <WhileOpen value={viewerFile}>
+        {(fileName, stands) => (
+          <PdfViewerDialog
+            open={stands}
+            onOpenChange={(open) => !open && setViewerFile(null)}
+            fileName={fileName}
+            src={`/api/platform/knowledge/documents/${encodeURIComponent(fileName)}`}
+          />
+        )}
+      </WhileOpen>
 
       <CorpusJobDialogs
         pendingReingest={pendingReingest}

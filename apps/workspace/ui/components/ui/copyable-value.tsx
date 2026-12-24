@@ -1,7 +1,8 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
@@ -10,7 +11,6 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 
 const SAID_MS = 2500
-const GLYPH = 'pointer-coarse:mt-0 mt-0.5 size-3.5 shrink-0'
 
 export interface CopyableValueProps {
   value: string
@@ -54,11 +54,9 @@ export function CopyableValue({ value, className, onCopied, children }: Copyable
         )}
       >
         <span className="select-text">{children ?? value}</span>
-        {copied ? (
-          <Check className={cn('text-success', GLYPH)} aria-hidden="true" />
-        ) : (
-          <Copy className={cn('text-muted-foreground', GLYPH)} aria-hidden="true" />
-        )}
+        <ReceiptGlyph done={copied} checkClassName="text-success size-3.5" className="pointer-coarse:mt-0 mt-0.5 shrink-0">
+          <Copy className="text-muted-foreground size-3.5" aria-hidden="true" />
+        </ReceiptGlyph>
         {said && (
           <span className="shrink-0 font-sans font-medium break-normal" aria-hidden="true">
             {said}

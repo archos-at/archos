@@ -158,7 +158,7 @@ function RecheckActions({
         </Button>
       )}
       {outcome === 'failed' && (
-        <span className="text-error text-xs" role="alert" data-testid="recheck-action-failed">
+        <span className="arrives text-error text-xs" role="alert" data-testid="recheck-action-failed">
           {t('compare.recheck.actionFailed')}
         </span>
       )}

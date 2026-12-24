@@ -31,6 +31,7 @@ import type {
   TimelineDto,
 } from './agent-profiler-types'
 import { KindLegend, TurnWaterfall } from './agent-profiler-waterfall'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export { barGeometry } from './agent-profiler-waterfall'
 export { formatSpanDuration }
@@ -154,7 +155,7 @@ export function AgentProfiler({
     setSelectedId(conversationId)
     setDroppedByScope(false)
     if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1023px)').matches) {
-      timelineCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      timelineCardRef.current?.scrollIntoView({ behavior: scrollTravel(), block: 'start' })
     }
   }
 

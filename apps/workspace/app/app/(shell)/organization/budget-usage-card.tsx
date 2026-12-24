@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -212,7 +213,9 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgDailyInput.ok || undefined}
                   />
-                  {!orgDailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  <Arrival>
+                    {!orgDailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  </Arrival>
                 </Field>
                 <Field className="flex-1 sm:max-w-40">
                   <FieldLabel htmlFor="budget-monthly">
@@ -226,7 +229,9 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgMonthlyInput.ok || undefined}
                   />
-                  {!orgMonthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  <Arrival>
+                    {!orgMonthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  </Arrival>
                 </Field>
                 <Button
                   className="w-full sm:w-auto"

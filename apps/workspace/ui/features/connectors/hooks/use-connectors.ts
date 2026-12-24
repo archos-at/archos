@@ -23,8 +23,8 @@ interface Saving {
 
 const settingsOf = ({ tools }: ConnectorView) => new Map(tools.map((tool) => [tool.name, tool.setting]))
 
-export function useConnectors(): Connectors {
-  const [list, setList] = useState<ConnectorList | null>(null)
+export function useConnectors(initial?: ConnectorList): Connectors {
+  const [list, setList] = useState<ConnectorList | null>(initial ?? null)
   const [failed, setFailed] = useState(false)
   const edits = useRef(0)
   const savings = useRef(new Map<string, Saving>())

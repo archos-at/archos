@@ -64,7 +64,7 @@ export function SectionNav({
   const picked = items.length > STRIP_FITS_A_PHONE
 
   return (
-    <nav aria-label={label} data-testid={testId} className={cn(orientation === 'rail' && 'lg:sticky lg:top-9')}>
+    <nav aria-label={label} data-testid={testId} className={cn('arrives', orientation === 'rail' && 'lg:sticky lg:top-9')}>
       {picked && (
         <SectionPicker label={label} items={items} isActive={(href) => isSectionActive(pathname, href, rootHref)} />
       )}

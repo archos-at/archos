@@ -8,6 +8,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import type { NormRecognition, SettleProposalsBody } from '@/lib/base-knowledge/wire'
 import { applyProposal, dismissProposal, getProposal, ProposalRequestError } from '@/lib/proposals/client'
 import type { ApplyProposalBody, OfficeShelfNormPayload, ProposalResponse } from '@/lib/proposals/types'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useNormDialog } from '@/components/norms/norm-dialog-slot'
 import { countsOfRows, normDialogSettled, normDialogShown } from '@/components/norms/norm-dialog-telemetry'
@@ -181,11 +182,13 @@ export function InboxNormSuggestionDecision({
           {t('inbox.normSuggestion.decline')}
         </Button>
       </div>
-      {outcome?.kind === 'failed' && (
-        <p role="alert" className="text-xs text-error" data-testid="inbox-norm-failed">
-          {t('inbox.normSuggestion.failed', { reason: outcome.reason })}
-        </p>
-      )}
+      <Arrival>
+        {outcome?.kind === 'failed' && (
+          <p role="alert" className="text-xs text-error" data-testid="inbox-norm-failed">
+            {t('inbox.normSuggestion.failed', { reason: outcome.reason })}
+          </p>
+        )}
+      </Arrival>
       {dialog}
     </div>
   )

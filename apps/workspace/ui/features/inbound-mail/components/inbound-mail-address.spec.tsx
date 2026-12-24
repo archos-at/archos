@@ -13,6 +13,7 @@ import {
   INBOUND_MAIL_MAX_ATTACHMENT_BYTES,
   INBOUND_MAIL_MAX_MESSAGE_BYTES,
 } from '@/lib/inbound-mail/inbound-mail-vocabulary'
+import type { AddressState } from '../hooks/use-inbound-mail-address'
 import { InboundMailAddressCard, InboundMailAddressDialog, InboundMailAddressTile } from './inbound-mail-address'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -28,12 +29,31 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn()
 })
 
+function ready(variant: string): AddressState {
+  const address = ADDRESS_VARIANTS[variant]
+  if (typeof address === 'string') throw new Error(`${variant} is no address`)
+  return { kind: 'ready', address }
+}
+
 async function openSetup(): Promise<HTMLElement> {
   await userEvent.click(await screen.findByTestId('address-setup-toggle'))
   return screen.getByTestId('address-setup')
 }
 
 describe('InboundMailAddressCard', () => {
+  it.each<[string, AddressState, string]>([
+    ['the address', ready('manager'), 'address-value'],
+    ['that there is none', ready('off'), 'address-none'],
+    ['that receiving mail is not set up', ready('unavailable'), 'address-unavailable'],
+    ['that it could not be read', { kind: 'error' }, 'load-error-retry'],
+  ])('opens with %s when the server read it, and asks nothing', (_case, initial, testId) => {
+    const client = fixtureAddressClient(ADDRESS_VARIANTS.manager)
+    const get = vi.spyOn(client, 'get')
+    render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={client} initial={initial} />)
+    expect(screen.getByTestId(testId)).toBeInTheDocument()
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('hands the address on by a new email that carries it and says what it is for', async () => {
     render(<InboundMailAddressCard projectId={PROJECT_ID} projectName={PROJECT_NAME} client={fixtureAddressClient(ADDRESS_VARIANTS.manager)} />)
     const share = await screen.findByTestId('address-share')
@@ -208,11 +228,8 @@ describe('InboundMailAddressDialog', () => {
 })
 
 describe('InboundMailAddressTile', () => {
-  it('draws nothing while the project has no address', async () => {
-    const client = fixtureAddressClient(ADDRESS_VARIANTS.off)
-    const get = vi.spyOn(client, 'get')
-    render(<InboundMailAddressTile projectId={PROJECT_ID} projectName={PROJECT_NAME} client={client} />)
-    await waitFor(() => expect(get).toHaveBeenCalled())
-    expect(screen.queryByTestId('inbound-mail-address-tile')).not.toBeInTheDocument()
+  it('stands with the page and asks nothing', () => {
+    render(<InboundMailAddressTile projectId={PROJECT_ID} projectName={PROJECT_NAME} address={ADDRESS} />)
+    expect(screen.getByTestId('inbound-mail-address-tile')).toHaveTextContent(ADDRESS)
   })
 })

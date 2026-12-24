@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
 import { INBOX_PLACES } from '@/lib/inbox/inbox-state'
@@ -36,9 +37,13 @@ export function InboxRules(): JSX.Element {
         <SlidersHorizontal aria-hidden />
         {t('rules.open')}
       </Button>
-      <Dialog open={pointedAt !== null} onOpenChange={(open) => !open && show(null)}>
-        {pointedAt !== null && <LoadedRules pointedAt={pointedAt} />}
-      </Dialog>
+      <WhileOpen value={pointedAt}>
+        {(pointedAt, open) => (
+          <Dialog open={open} onOpenChange={(open) => !open && show(null)}>
+            <LoadedRules pointedAt={pointedAt} />
+          </Dialog>
+        )}
+      </WhileOpen>
     </>
   )
 }

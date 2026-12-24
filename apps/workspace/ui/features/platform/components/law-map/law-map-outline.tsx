@@ -6,7 +6,7 @@ import { useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
-import { AddLine, Branch, OutlineRow, SourceQuote, Unfold, useDate } from './law-map-atoms'
+import { AddLine, Branch, Opening, OutlineRow, SourceQuote, Unfold, useDate } from './law-map-atoms'
 import { ConfirmBar, type ConfirmContext } from './law-map-confirm'
 import { AddActForm, AddEditionForm } from './law-map-add-forms'
 import { namer, RecordBody } from './law-map-record'
@@ -128,10 +128,9 @@ const hostOf = (url: string): string => {
 function Openable({ o, id, row, children }: { o: Outline; id: string; row: (open: boolean, onClick: () => void) => ReactNode; children: ReactNode }): JSX.Element {
   const isOpen = o.open === id
   return (
-    <div id={`row-${id}`}>
-      {row(isOpen, () => o.flip(id))}
-      {isOpen ? children : null}
-    </div>
+    <Opening id={`row-${id}`} open={isOpen} row={row(isOpen, () => o.flip(id))}>
+      {children}
+    </Opening>
   )
 }
 
@@ -281,8 +280,10 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
           const inside = under(map, id)
           const waiting = map.statements.some((statement) => inside.has(statement.territoryId) && units.get(statement.key)?.review === 'open') || map.statutes.some((statute) => inside.has(statute.territoryId) && units.get(`statute:${statute.workId}`)?.review === 'open')
           return (
-            <div key={id}>
-              <OutlineRow
+            <Opening
+              key={id}
+              open={expanded.has(id)}
+              row={<OutlineRow
                 name={territory?.name ?? id}
                 value={now.main?.label}
                 exceptions={exceptionsText(map, now.exceptions)}
@@ -291,72 +292,62 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
                 expanded={expanded.has(id)}
                 onClick={() => toggle(id)}
                 testId={`region-${id}`}
-              />
-              {expanded.has(id) ? (
-                <Branch>
-                  {statements.length === 0 ? <p className="text-muted-foreground py-2.5 text-sm">{t('noActs')}</p> : null}
-                  <OwnLaw o={o} statutes={statutesOn(map, id)} statements={statements} />
-                  {add ? (
-                    <AddRow o={o} id={`add-act-${id}`} label={t('addActTo', { region: territory?.name ?? id })}>
-                      {(close) => <AddActForm map={map} territoryId={id} countryId={add.countryId} sources={add.sources} onAdded={add.onAdded} onCancel={close} />}
-                    </AddRow>
-                  ) : null}
-                  <BelowRegion o={o} territoryId={id} />
-                </Branch>
-              ) : null}
-            </div>
+              />}
+            >
+              <Branch>
+                {statements.length === 0 ? <p className="text-muted-foreground py-2.5 text-sm">{t('noActs')}</p> : null}
+                <OwnLaw o={o} statutes={statutesOn(map, id)} statements={statements} />
+                {add ? (
+                  <AddRow o={o} id={`add-act-${id}`} label={t('addActTo', { region: territory?.name ?? id })}>
+                    {(close) => <AddActForm map={map} territoryId={id} countryId={add.countryId} sources={add.sources} onAdded={add.onAdded} onCancel={close} />}
+                  </AddRow>
+                ) : null}
+                <BelowRegion o={o} territoryId={id} />
+              </Branch>
+            </Opening>
           )
         })}
         {unplaced.length + unplacedStatutes.length > 0 ? (
-          <div>
-            <OutlineRow name={t('unplaced')} value={t('ownActs', { count: unplaced.length + unplacedStatutes.length })} attention={unplaced.some((statement) => units.get(statement.key)?.review === 'open')} expanded={expanded.has('unplaced')} onClick={() => toggle('unplaced')} testId="unplaced" />
-            {expanded.has('unplaced') ? (
-              <Branch>
-                <OwnLaw o={o} statutes={unplacedStatutes} statements={unplaced} />
-              </Branch>
-            ) : null}
-          </div>
+          <Opening open={expanded.has('unplaced')} row={<OutlineRow name={t('unplaced')} value={t('ownActs', { count: unplaced.length + unplacedStatutes.length })} attention={unplaced.some((statement) => units.get(statement.key)?.review === 'open')} expanded={expanded.has('unplaced')} onClick={() => toggle('unplaced')} testId="unplaced" />}>
+            <Branch>
+              <OwnLaw o={o} statutes={unplacedStatutes} statements={unplaced} />
+            </Branch>
+          </Opening>
         ) : null}
         {batches.length > 0 ? (
-          <div className="mt-5">
-            <OutlineRow name={t('works')} meta={t('worksMeta')} value={t('batches', { count: batches.length })} attention={batches.some((unit) => unit.review === 'open')} expanded={expanded.has('works')} onClick={() => toggle('works')} testId="works" />
-            {expanded.has('works') ? (
-              <Branch>
-                {batches.map((unit) => (
-                  <BatchRow key={unit.key} o={o} unit={unit} name={name} />
-                ))}
-                {add
-                  ? map.topics.map((topic) => (
-                      <AddRow key={topic.workId} o={o} id={`add-edition-${topic.workId}`} label={t('addEditionOf', { designation: topic.designation })}>
-                        {(close) => <AddEditionForm workId={topic.workId} designation={topic.designation} countryId={add.countryId} onAdded={add.onAdded} onCancel={close} />}
-                      </AddRow>
-                    ))
-                  : null}
-              </Branch>
-            ) : null}
-          </div>
+          <Opening open={expanded.has('works')} className="mt-5" row={<OutlineRow name={t('works')} meta={t('worksMeta')} value={t('batches', { count: batches.length })} attention={batches.some((unit) => unit.review === 'open')} expanded={expanded.has('works')} onClick={() => toggle('works')} testId="works" />}>
+            <Branch>
+              {batches.map((unit) => (
+                <BatchRow key={unit.key} o={o} unit={unit} name={name} />
+              ))}
+              {add
+                ? map.topics.map((topic) => (
+                    <AddRow key={topic.workId} o={o} id={`add-edition-${topic.workId}`} label={t('addEditionOf', { designation: topic.designation })}>
+                      {(close) => <AddEditionForm workId={topic.workId} designation={topic.designation} countryId={add.countryId} onAdded={add.onAdded} onCancel={close} />}
+                    </AddRow>
+                  ))
+                : null}
+            </Branch>
+          </Opening>
         ) : null}
         {others.length > 0 ? (
-          <div className="mt-5">
-            <OutlineRow name={t('others')} value={t('records', { count: others.reduce((sum, unit) => sum + unit.revisions.length, 0) })} attention={others.some((unit) => unit.review === 'open')} expanded={expanded.has('others')} onClick={() => toggle('others')} testId="others" />
-            {expanded.has('others') ? (
-              <Branch>
-                {others.map((unit) => (
-                  <Openable key={unit.key} o={o} id={unit.key} row={(isOpen, onClick) => <OutlineRow size="sm" name={t(`kinds.${unit.label}`)} value={t('records', { count: unit.revisions.length })} {...marks(unit)} expanded={isOpen} onClick={onClick} testId={`row-${unit.key}`} />}>
-                    <Unfold>
-                      {unit.revisions.map((revision) => (
-                        <section key={revision.revisionId} className="flex flex-col gap-2 border-b pb-3 last:border-b-0">
-                          <h3 className="font-medium">{name(revision.recordId)}</h3>
-                          <RecordBody revision={revision} name={name} />
-                        </section>
-                      ))}
-                      <Decide o={o} unitKey={unit.key} yes={t('yesKind', { count: unit.revisions.length })} />
-                    </Unfold>
-                  </Openable>
-                ))}
-              </Branch>
-            ) : null}
-          </div>
+          <Opening open={expanded.has('others')} className="mt-5" row={<OutlineRow name={t('others')} value={t('records', { count: others.reduce((sum, unit) => sum + unit.revisions.length, 0) })} attention={others.some((unit) => unit.review === 'open')} expanded={expanded.has('others')} onClick={() => toggle('others')} testId="others" />}>
+            <Branch>
+              {others.map((unit) => (
+                <Openable key={unit.key} o={o} id={unit.key} row={(isOpen, onClick) => <OutlineRow size="sm" name={t(`kinds.${unit.label}`)} value={t('records', { count: unit.revisions.length })} {...marks(unit)} expanded={isOpen} onClick={onClick} testId={`row-${unit.key}`} />}>
+                  <Unfold>
+                    {unit.revisions.map((revision) => (
+                      <section key={revision.revisionId} className="flex flex-col gap-2 border-b pb-3 last:border-b-0">
+                        <h3 className="font-medium">{name(revision.recordId)}</h3>
+                        <RecordBody revision={revision} name={name} />
+                      </section>
+                    ))}
+                    <Decide o={o} unitKey={unit.key} yes={t('yesKind', { count: unit.revisions.length })} />
+                  </Unfold>
+                </Openable>
+              ))}
+            </Branch>
+          </Opening>
         ) : null}
       </Branch>
     </div>

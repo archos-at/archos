@@ -261,6 +261,23 @@ describe('SidebarRail - keyboard', () => {
   })
 })
 
+describe('SidebarRail - unfolding', () => {
+  const unfolding = () => document.querySelector('[data-slot="sidebar"]')!.hasAttribute('data-unfolding')
+
+  test('uncovers the rail on the press that opens it, and only then', () => {
+    render(<Fixture />)
+    expect(unfolding()).toBe(false)
+
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+    expect(unfolding()).toBe(false)
+
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
+    expect(unfolding()).toBe(true)
+  })
+})
+
 describe('useSidebar width', () => {
   test('a controlled `open` still restores the dragged width', () => {
     window.localStorage.setItem(WIDTH_KEY, '408')

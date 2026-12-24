@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from
 import Link from 'next/link'
 import { Bell, BellOff } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { notificationsCopy } from '@/i18n/namespaces/notifications'
@@ -119,11 +120,13 @@ export function NotificationPromptView({
             {t('prompt.dismiss')}
           </Button>
         </div>
-        {push.error === 'enable' && (
-          <p role="alert" className="text-sm text-error">
-            {t('device.failed')}
-          </p>
-        )}
+        <Arrival>
+          {push.error === 'enable' && (
+            <p role="alert" className="text-sm text-error">
+              {t('device.failed')}
+            </p>
+          )}
+        </Arrival>
       </div>
     </section>
   )

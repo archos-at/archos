@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -48,7 +49,9 @@ function FieldShell({ label, description, required, className, htmlFor, errors, 
       )}
       {children}
       {description && messages.length === 0 && <FieldDescription>{description}</FieldDescription>}
-      {messages.length > 0 && <FieldError>{messages[0]}</FieldError>}
+      <Arrival>
+        {messages.length > 0 && <FieldError>{messages[0]}</FieldError>}
+      </Arrival>
     </Field>
   )
 }

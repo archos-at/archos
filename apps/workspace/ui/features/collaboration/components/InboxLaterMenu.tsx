@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useLocale, useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { addCalendarDays, localCalendarDay } from '@/lib/format'
@@ -47,17 +48,19 @@ export function InboxLaterMenu({ onLater, children, open, onOpenChange, align = 
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={onADay} onOpenChange={setOnADay}>
-        {onADay && (
-          <LaterDay
-            onCancel={() => setOnADay(false)}
-            onLater={(at) => {
-              setOnADay(false)
-              onLater(at)
-            }}
-          />
+      <WhileOpen value={onADay}>
+        {(_, open) => (
+          <Dialog open={open} onOpenChange={setOnADay}>
+            <LaterDay
+              onCancel={() => setOnADay(false)}
+              onLater={(at) => {
+                setOnADay(false)
+                onLater(at)
+              }}
+            />
+          </Dialog>
         )}
-      </Dialog>
+      </WhileOpen>
     </>
   )
 }

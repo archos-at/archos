@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -62,7 +63,9 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
           >
             {t('review.piloti.adoptReply')}
           </Button>
-          {adoptFailed && <FieldError>{t('review.actionFailed')}</FieldError>}
+          <Arrival>
+            {adoptFailed && <FieldError>{t('review.actionFailed')}</FieldError>}
+          </Arrival>
         </div>
         {close}
       </div>
