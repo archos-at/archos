@@ -18,3 +18,6 @@ fixes:
   - >
     Menus no longer change their size while they open, and the ring around the focused control is there at once. The
     switch between light and dark turns the whole page in one step.
+  - >
+    A window keeps its text until it is closed. Many lost it in the first moment of closing, and an empty box faded
+    out.

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { baseKnowledgeCopy } from '@/i18n/namespaces/base-knowledge'
 import type { NormProposal, SettleProposalsBody } from '@/lib/base-knowledge/wire'
@@ -241,17 +242,19 @@ export interface NormDialogProps {
 
 export function NormDialog({ recognition, onClose, onSettled, destination }: NormDialogProps): JSX.Element {
   return (
-    <Dialog open={recognition !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      {recognition && (
-        <NormDialogBody
-          key={recognition.proposals.map((proposal) => proposal.entryId).join()}
-          recognition={recognition}
-          onClose={onClose}
-          onSettled={onSettled}
-          destination={destination}
-        />
+    <WhileOpen value={recognition}>
+      {(recognition, open) => (
+        <Dialog open={open} onOpenChange={(open) => (open ? undefined : onClose())}>
+          <NormDialogBody
+            key={recognition.proposals.map((proposal) => proposal.entryId).join()}
+            recognition={recognition}
+            onClose={onClose}
+            onSettled={onSettled}
+            destination={destination}
+          />
+        </Dialog>
       )}
-    </Dialog>
+    </WhileOpen>
   )
 }
 

@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -63,16 +64,18 @@ const readersKey = (access: CustomAccess): string =>
   access.everyoneReads ? '*' : access.people.map((person) => person.userId).sort().join(',')
 
 export const FolderAccessDialog: FC<FolderAccessDialogProps> = ({ open, onOpenChange, folder, ...rest }) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    {folder && (
-      <FolderAccessForm
-        key={`${folder.id}-${folder.ownAccess ? `custom-${folder.ownAccess.everyoneReads}` : 'inherit'}-${open}`}
-        folder={folder}
-        onClose={() => onOpenChange(false)}
-        {...rest}
-      />
+  <WhileOpen value={open && folder}>
+    {(folder, open) => (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <FolderAccessForm
+          key={`${folder.id}-${folder.ownAccess ? `custom-${folder.ownAccess.everyoneReads}` : 'inherit'}`}
+          folder={folder}
+          onClose={() => onOpenChange(false)}
+          {...rest}
+        />
+      </Dialog>
     )}
-  </Dialog>
+  </WhileOpen>
 )
 
 interface Loaded {

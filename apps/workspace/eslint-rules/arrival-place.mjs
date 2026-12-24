@@ -4,7 +4,9 @@ const ANNOUNCED = new Set(['Alert', 'FieldError'])
 
 const WINDOW = /(?:Dialog|Sheet|Drawer)$/
 
-const nameOf = (element) => (element.openingElement.name.type === 'JSXIdentifier' ? element.openingElement.name.name : null)
+const WINDOW_ROOTS = new Set(['Dialog', 'Sheet'])
+
+const nameOf = (element) => (element.openingElement?.name.type === 'JSXIdentifier' ? element.openingElement.name.name : null)
 
 const attribute = (element, name) =>
   element.openingElement.attributes.find((candidate) => candidate.type === 'JSXAttribute' && candidate.name.name === name)
@@ -51,6 +53,8 @@ export default {
         'This pushes what stands below it down in one frame, and pulls it up in one when it goes. Put the condition in an `<Arrival>` from `@/components/motion/height-arrival`; in a row or on a sheet, where nothing moves, give it the class `arrives`.',
       window:
         'This window is taken away in the frame it closes, so its exit never plays. Mount it with `<WhileOpen value={…}>{(value, open) => …}</WhileOpen>` from `@/components/ui/while-open`.',
+      panel:
+        'The panel is taken out of its window in the frame the window closes, so its exit never plays. Mount the window with `<WhileOpen value={…}>{(value, open) => …}</WhileOpen>` from `@/components/ui/while-open`, or put the condition inside its `DialogContent` or `SheetContent`, which keeps what it showed.',
     },
   },
 
@@ -62,6 +66,7 @@ export default {
         const { condition, shown } = shownWhen(node.expression) ?? {}
         if (shown?.type !== 'JSXElement') return
         if (isAnnounced(shown) && !standsIn(node, PLACES)) context.report({ node: shown.openingElement, messageId: 'announced' })
+        if (WINDOW_ROOTS.has(nameOf(node.parent)) && attribute(node.parent, 'open')) context.report({ node: shown.openingElement, messageId: 'panel' })
         const open = WINDOW.test(nameOf(shown) ?? '') ? attribute(shown, 'open') : null
         if (!open) return
         const value = open.value?.type === 'JSXExpressionContainer' ? source.getText(open.value.expression) : 'true'

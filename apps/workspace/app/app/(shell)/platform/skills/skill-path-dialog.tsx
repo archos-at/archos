@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { checkNewPath } from './skill-folder'
@@ -31,9 +32,13 @@ interface SkillPathDialogProps {
 
 export function SkillPathDialog({ state, taken, onClose, onSubmit }: SkillPathDialogProps): JSX.Element {
   return (
-    <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
-      {state ? <PathForm key={`${state.mode}:${state.initial}`} state={state} taken={taken} onSubmit={onSubmit} onClose={onClose} /> : null}
-    </Dialog>
+    <WhileOpen value={state}>
+      {(state, open) => (
+        <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+          <PathForm key={`${state.mode}:${state.initial}`} state={state} taken={taken} onSubmit={onSubmit} onClose={onClose} />
+        </Dialog>
+      )}
+    </WhileOpen>
   )
 }
 

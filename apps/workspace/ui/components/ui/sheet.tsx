@@ -8,11 +8,16 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+import { ClosingContent, WindowOpenProvider, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 
-const Sheet = SheetPrimitive.Root
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => (
+  <WindowOpenProvider open={props.open}>
+    <SheetPrimitive.Root {...props} />
+  </WindowOpenProvider>
+)
 const SheetTrigger = SheetPrimitive.Trigger
 const SheetClose = SheetPrimitive.Close
 const SheetPortal = SheetPrimitive.Portal
@@ -57,12 +62,14 @@ interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof SheetP
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   ({ className, children, side = 'right', closeLabel, style, onOpenAutoFocus, ...props }, ref) => {
     const t = useTranslations(commonCopy)
+    const open = useWindowOpen()
     return (
     <SheetPortal>
       <SheetOverlay className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
       <SheetPrimitive.Content
         ref={ref}
         style={style}
+        inert={!open}
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event)
           focusPanelUnderFinger(event)
@@ -76,7 +83,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         )}
         {...props}
       >
-        {children}
+        <ClosingContent open={open}>{children}</ClosingContent>
         <SheetPrimitive.Close
           className={cn(
             'absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none touch-target',

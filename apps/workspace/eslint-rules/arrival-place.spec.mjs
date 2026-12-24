@@ -21,6 +21,8 @@ ruleTester.run('arrival-place', rule, {
     inView(`<ShareDialog open={open} onOpenChange={setOpen} />`),
     inView(`{mayShare && <ShareDialog open={open} onOpenChange={setOpen} />}`),
     inView(`<WhileOpen value={file}>{(shown, open) => <FileDialog open={open} file={shown} />}</WhileOpen>`),
+    inView(`<Dialog open={file !== null}><DialogContent>{file && <FileForm file={file} />}</DialogContent></Dialog>`),
+    inView(`<Dialog>{mayAsk && <DialogTrigger />}<DialogContent /></Dialog>`),
   ],
   invalid: [
     { code: inView(`{error && <Alert>{error}</Alert>}`), errors: [{ messageId: 'announced' }] },
@@ -30,5 +32,7 @@ ruleTester.run('arrival-place', rule, {
     { code: inView(`{file && <FileDialog open={true} file={file} />}`), errors: [{ messageId: 'window' }] },
     { code: inView(`{mayShare && open && <ShareDialog open={open} onOpenChange={setOpen} />}`), errors: [{ messageId: 'window' }] },
     { code: inView(`{open ? <FilterSheet open={open} /> : null}`), errors: [{ messageId: 'window' }] },
+    { code: inView(`<Dialog open={file !== null}>{file && <FileForm file={file} />}</Dialog>`), errors: [{ messageId: 'panel' }] },
+    { code: inView(`<Sheet open={open}>{file ? <SheetContent>{file.name}</SheetContent> : null}</Sheet>`), errors: [{ messageId: 'panel' }] },
   ],
 })

@@ -9,11 +9,16 @@ import { cn, twMerge } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { useSheetPull } from '@/components/ui/sheet-pull'
+import { ClosingContent, WindowOpenProvider, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger, openerOfOverlay, returnLostFocus, type TouchFocus } from '@/components/ui/overlay-focus'
 
-const Dialog = DialogPrimitive.Root
+const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => (
+  <WindowOpenProvider open={props.open}>
+    <DialogPrimitive.Root {...props} />
+  </WindowOpenProvider>
+)
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -189,6 +194,7 @@ const DialogContent = React.forwardRef<
     ref
   ) => {
     const t = useTranslations(commonCopy)
+    const open = useWindowOpen()
     const opener = React.useRef<HTMLElement | null>(null)
     const closeName = closeLabel ?? t('actions.close')
     const closeRef = React.useRef<HTMLButtonElement>(null)
@@ -211,6 +217,7 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Content
           ref={ref}
           data-slot="dialog-content"
+          inert={!open}
           data-mobile-presentation={presentation}
           data-instant={instant || undefined}
           onOpenAutoFocus={(event) => {
@@ -230,7 +237,7 @@ const DialogContent = React.forwardRef<
           )}
           {...props}
         >
-          {children}
+          <ClosingContent open={open}>{children}</ClosingContent>
           {(grabber || showCloseButton) && (
             <div
               data-slot="dialog-chrome"
