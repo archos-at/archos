@@ -13,6 +13,10 @@ fixes:
   - >
     A document that is not found where the viewer looks for it is now said to
     be missing, no longer that it may be damaged.
+  - >
+    When ARCHOS cannot be reached, the page that says so is now in the language
+    you see ARCHOS in, also in the Archicad palette on a computer set to
+    another language.
 improvements:
   - >
     When ARCHOS recalls an earlier model change, it now says how many elements

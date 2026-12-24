@@ -54,11 +54,14 @@ export function I18nProvider({
 
   const applyLocale = useCallback((next: Locale): void => {
     setLocaleState(next)
-    writeLocaleCookie(next)
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next
     }
   }, [])
+
+  useEffect(() => {
+    if (!fixedLocale) writeLocaleCookie(locale)
+  }, [fixedLocale, locale])
 
   const chosenRef = useRef(false)
 

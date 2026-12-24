@@ -39,6 +39,20 @@ describe('I18nProvider locale reconciliation', () => {
     await waitFor(() => expect(screen.getByTestId('locale')).toHaveTextContent('en'))
   })
 
+  it('keeps the language shown in its cookie although nobody chose it, so a page without the server still knows it', async () => {
+    document.cookie = 'locale=; path=/; max-age=0'
+    stubPreferredLocale('de')
+
+    render(
+      <I18nProvider initialLocale="de">
+        <Probe />
+      </I18nProvider>
+    )
+
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
+    expect(document.cookie).toContain('locale=de')
+  })
+
   it('keeps the pinned locale, and asks for nothing, when fixedLocale is set', async () => {
     stubPreferredLocale('en')
 
