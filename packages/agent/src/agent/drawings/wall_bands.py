@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -33,6 +35,8 @@ HATCH_DEGREES = 10.0
 WIDE_BOUNDS = 0.3
 
 Side = tuple[int, int, tuple[float, float]]
+Row = tuple[float, float, float, int]  # a parallel face: how far off, from where to where along this one, which
+Stretch = tuple[float, float, float]
 
 
 @dataclass(frozen=True, eq=False)
@@ -68,15 +72,20 @@ def bands(work: Linework) -> list[Band]:
 
 def _bands_of(work: Linework, faces: _Faces, i: int) -> list[Band]:
     rows = _parallel(faces, i, MAX_FILLED_T / work.metres)
-    return [band for row in rows for band in _bands_with(work, faces, i, row, rows)]
+
+    @functools.cache
+    def as_heavy_as(pen: float) -> list[Stretch]:
+        return [(round(offset, 6), a, b) for offset, a, b, j in rows if at_least(faces.pens[j], pen)]
+
+    return [band for row in rows for band in _bands_with(work, faces, i, row, as_heavy_as)]
 
 
 def _bands_with(
     work: Linework,
     faces: _Faces,
     i: int,
-    row: tuple[float, float, float, int],
-    rows: list[tuple[float, float, float, int]],
+    row: Row,
+    as_heavy_as: Callable[[float], list[Stretch]],
 ) -> list[Band]:
     metres = work.metres
     s_j, a_j, b_j, j = row
@@ -86,31 +95,31 @@ def _bands_with(
     if (hi - lo) * metres < MIN_OVERLAP:
         return []
     own = float(min(faces.pens[i], faces.pens[j]))
-    as_heavy_as_the_faces = [other for other in rows if at_least(faces.pens[other[3]], own)]
-    pieces = _pieces(as_heavy_as_the_faces, s_j, lo, hi, metres)
+    pieces = _pieces(as_heavy_as(own), s_j, lo, hi, metres)
     found = [_band(work, faces, (i, j, s_j), piece, own) for piece in pieces]
     return [band for band in found if band is not None]
 
 
-def _parallel(faces: _Faces, i: int, reach: float) -> list[tuple[float, float, float, int]]:
-    ui, ni = faces.u[i], faces.normal(i)
-    rows = []
-    for j in faces.tree.query(faces.lines[i].buffer(reach, cap_style="flat")):
-        if degrees_apart(faces.angles[i], faces.angles[j]) > PARALLEL_DEGREES:
-            continue
-        offset = float(np.dot((faces.p0[j] + faces.p1[j]) / 2 - faces.p0[i], ni))
-        a, b = sorted((float(np.dot(faces.p0[j] - faces.p0[i], ui)), float(np.dot(faces.p1[j] - faces.p0[i], ui))))
-        rows.append((offset, a, b, int(j)))
-    return rows
+def _parallel(faces: _Faces, i: int, reach: float) -> list[Row]:
+    ui, ni, origin = faces.u[i], faces.normal(i), faces.p0[i]
+    near = faces.tree.query(faces.lines[i].buffer(reach, cap_style="flat"))
+    apart = np.abs(faces.angles[near] - faces.angles[i])
+    near = near[np.minimum(apart, 180 - apart) <= PARALLEL_DEGREES]
+    p0, p1 = faces.p0[near], faces.p1[near]
+    offsets = np.vecdot((p0 + p1) / 2 - origin, ni)
+    starts, stops = np.vecdot(p0 - origin, ui), np.vecdot(p1 - origin, ui)
+    a, b = np.minimum(starts, stops), np.maximum(starts, stops)
+    return list(zip(offsets.tolist(), a.tolist(), b.tolist(), near.tolist(), strict=True))
 
 
-def _pieces(
-    blocking: list[tuple[float, float, float, int]], s_j: float, lo: float, hi: float, metres: float
-) -> list[tuple[float, float]]:
-    breaks = sorted({lo, hi} | {x for _, a, b, _ in blocking for x in (a, b) if lo < x < hi})
+def _pieces(blocking: list[Stretch], s_j: float, lo: float, hi: float, metres: float) -> list[tuple[float, float]]:
+    breaks = sorted({lo, hi} | {x for _, a, b in blocking for x in (a, b) if lo < x < hi})
+    near, far = sorted((0.0, round(s_j, 6)))
+    between = [(a - 1e-6, b + 1e-6) for offset, a, b in blocking if near < offset < far]
     pieces: list[tuple[float, float]] = []
     for t0, t1 in zip(breaks, breaks[1:], strict=False):
-        if not _a_wall_at((t0 + t1) / 2, blocking, s_j, metres):
+        station = (t0 + t1) / 2
+        if any(a <= station <= b for a, b in between) or not _a_wall_at(station, blocking, s_j, metres):
             continue
         if pieces and abs(pieces[-1][1] - t0) < 1e-6:
             pieces[-1] = (pieces[-1][0], t1)
@@ -119,13 +128,11 @@ def _pieces(
     return [(t0, t1) for t0, t1 in pieces if (t1 - t0) * metres >= MIN_OVERLAP]
 
 
-def _a_wall_at(station: float, blocking: list[tuple[float, float, float, int]], s_j: float, metres: float) -> bool:
-    cut = sorted({round(s, 6) for s, a, b, _ in blocking if a - 1e-6 <= station <= b + 1e-6} | {0.0})
+def _a_wall_at(station: float, blocking: list[Stretch], s_j: float, metres: float) -> bool:
+    cut = sorted({offset for offset, a, b in blocking if a - 1e-6 <= station <= b + 1e-6} | {0.0})
     if round(s_j, 6) not in cut:
         return False
-    k0, k1 = sorted((cut.index(0.0), cut.index(round(s_j, 6))))
-    if k1 - k0 != 1:
-        return False  # another face of this pen lies between the two
+    k0 = cut.index(min(0.0, round(s_j, 6)))
     gaps = np.diff(cut) * metres
     left = right = k0
     while left > 0 and gaps[left - 1] < ROOM_GAP:
