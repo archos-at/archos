@@ -247,7 +247,7 @@ jobs:
           New-Item -ItemType Directory -Force $checks | Out-Null
           python tools/machine_contract.py "$checks/Contract.g.cs" --release-key "ci-test-1=$release/release.pub"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests/release_for_test.py offer --key "$release/release.key" --key-id ci-test-1 --version 0.1.0.2 --system windows --installer tools/build_installer.py --address https://downloads.example.com/installer.exe --out "$checks/made.json"
+          python tests/release_for_test.py offer --key "$release/release.key" --key-id ci-test-1 --version 0.1.0.2 --system windows --installer NOTICE --address https://downloads.example.com/installer.exe --out "$checks/made.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet build tests/windows_updater/UpdaterChecks.csproj -c Release -nologo -v quiet -o "$checks/out" "-p:Contract=$checks/Contract.g.cs"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
