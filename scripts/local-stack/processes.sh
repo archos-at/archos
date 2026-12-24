@@ -81,17 +81,19 @@ start() {
 }
 
 stop() {
-  local name=$1 pid="" _
+  local name=$1 pid="" limit=10 _
+  # Its volumes close at once; its filer may then wait for them until it is killed.
+  [ "$name" != objects ] || limit=2
   if running "$name"; then pid="$(pid_of "$name")"; fi
   rm -f "${RUN_DIR:?}/${name:?}.pid" "${RUN_DIR:?}/${name:?}.is"
   [ -n "$pid" ] || return 0
   kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
-  for _ in $(seq 1 100); do
+  for _ in $(seq 1 $((limit * 10))); do
     alive "$pid" || { say "$name stopped"; return 0; }
     sleep 0.1
   done
   kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
-  say "$name killed after 10 s"
+  say "$name killed after $limit s"
 }
 
 # wait_http NAME URL SECONDS: until the URL answers 2xx, or the process died.

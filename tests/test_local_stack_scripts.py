@@ -179,6 +179,27 @@ def test_a_checkout_without_a_stack_leaves_the_one_it_was_offered_alone(tmp_path
     assert (tmp_path / "local-stack" / "postgres").is_dir()
 
 
+def test_reset_drops_nothing_of_a_checkout_that_took_the_place_meanwhile(tmp_path):
+    place = tmp_path / "local-stack"
+    alive = tmp_path / "alive"
+    alive.mkdir()
+    script = f"""
+      set -- status; . "{STACK / "local-stack.sh"}" >/dev/null
+      mkdir -p "{place}/postgres"; echo "{alive}" >"{place}/checkout"
+      cmd_reset
+    """
+    result = subprocess.run(
+        ["bash", "-c", script],
+        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LOCAL_STACK_PLACES": str(place)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "nothing dropped" in result.stderr
+    assert (place / "postgres").is_dir()
+
+
 def _files_kind(stack: Path, built: Path, **env: str) -> str:
     settings = {"UI_URL": "", "WORKOS_URL": "", "LOCAL_STACK_DIR": str(stack), **env}
     return _defaults(f'. "{STACK / "services.sh"}"; REPO_ROOT=/nowhere; files_kind "{built}"', **settings)

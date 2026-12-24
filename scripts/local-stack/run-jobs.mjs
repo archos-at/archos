@@ -3,6 +3,7 @@ import { plugin } from 'bun'
 
 const LOOK_EVERY_MS = 500
 const AT_ONCE = 2
+const CLAIMS_LAND_WITHIN_MS = 250
 
 plugin({
   name: 'server-only-outside-next',
@@ -35,10 +36,17 @@ async function run({ jobId, kind, lane, priority, claimedAt }) {
   console.log(`${new Date().toISOString()} ${kind} ${jobId} ${outcome}`)
 }
 
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => releaseInFlightJobs().finally(() => process.exit(0)))
+let stopping = false
+async function stop() {
+  stopping = true
+  await Bun.sleep(CLAIMS_LAND_WITHIN_MS)
+  await releaseInFlightJobs()
+  process.exit(0)
+}
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, stop)
 console.log('run-jobs: works the jobs the app queues, in place of the production worker (local stack only)')
-while (true) {
+while (!stopping) {
   const due = await waiting().catch((error) => (console.error('run-jobs: the queue does not answer:', error?.cause ?? error), []))
-  await Promise.all(due.map(run))
+  if (!stopping) await Promise.all(due.map(run))
   if (due.length === 0) await Bun.sleep(LOOK_EVERY_MS)
 }

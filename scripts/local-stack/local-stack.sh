@@ -150,6 +150,7 @@ cmd_down() {
 # Only what `up` makes again. Evidence, explorations and measurements stay.
 cmd_reset() {
   local name
+  [ -z "$LOCAL_STACK_PLACE" ] || claim_place "$LOCAL_STACK_DIR" || die "$LOCAL_STACK_DIR is the stack of $(place_owner "$LOCAL_STACK_DIR") by now; nothing dropped"
   cmd_down
   for name in postgres redis files files-service qdrant-fake qdrant-provider objects logs run workos-signing-key.json flags.json files-kind checkout; do
     rm -rf "${LOCAL_STACK_DIR:?}/${name:?}"
