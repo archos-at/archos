@@ -1,5 +1,4 @@
 import type { Translator } from '@/i18n'
-import { modelName } from './model-makers'
 import type { ZdrCoverage } from './zdr-coverage'
 
 export interface ZdrStanding {
@@ -19,7 +18,7 @@ export type ProviderKeeping =
 
 export type ProviderKeepingKind = ProviderKeeping['kind']
 
-export function providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage }: ZdrStanding): ProviderKeeping {
+export function providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage }: ZdrStanding, modelName: (modelId: string) => string): ProviderKeeping {
   if (!zdrOnly) return { kind: 'allowed' }
   if (zdrApplicable === false) return { kind: 'unenforceable' }
   if (zdrApplicable === null) return { kind: 'key-unchecked' }

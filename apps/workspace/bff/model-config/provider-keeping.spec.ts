@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { modelName } from './model-makers'
 import { keepingStatus, providerKeeping, withoutModelNames, type ProviderKeeping, type ZdrStanding } from './provider-keeping'
 import { UNKNOWN_COVERAGE, type ZdrCoverage } from './zdr-coverage'
 
@@ -28,15 +29,15 @@ describe('what may be said the AI providers keep', () => {
     ['the model of a task could not be told', { zdrOnly: true, zdrApplicable: true, zdrCoverage: { ...CHECKED, unresolvedGroups: ['small'] } }, { kind: 'models-unchecked' }],
     ['whether the rule reaches the office’s key is unknown', { zdrOnly: true, zdrApplicable: null, zdrCoverage: CHECKED }, { kind: 'key-unchecked' }],
   ])('when %s', (_case, standing, said) => {
-    expect(providerKeeping(standing)).toEqual(said)
+    expect(providerKeeping(standing, modelName)).toEqual(said)
   })
 
   it('names each model once that has no provider keeping nothing, in words rather than its catalogue id', () => {
-    expect(providerKeeping({ zdrOnly: true, zdrApplicable: true, zdrCoverage: BLOCKED })).toEqual({ kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] })
+    expect(providerKeeping({ zdrOnly: true, zdrApplicable: true, zdrCoverage: BLOCKED }, modelName)).toEqual({ kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] })
   })
 
   it('tells a reader who may not see the models how many there are, and nothing else', () => {
-    expect(withoutModelNames(providerKeeping({ zdrOnly: true, zdrApplicable: true, zdrCoverage: BLOCKED }))).toEqual({ kind: 'refused', count: 2, models: null })
+    expect(withoutModelNames(providerKeeping({ zdrOnly: true, zdrApplicable: true, zdrCoverage: BLOCKED }, modelName))).toEqual({ kind: 'refused', count: 2, models: null })
     expect(withoutModelNames({ kind: 'met' })).toEqual({ kind: 'met' })
   })
 })

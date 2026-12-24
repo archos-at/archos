@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { modelName } from '@/lib/model-config/model-makers'
 import { keepingStatus, keepingTone, providerKeeping } from '@/lib/model-config/provider-keeping'
 import type { ZdrBlockedGroup, ZdrCoverage } from '@/lib/model-config/zdr-coverage'
 import { isKnownProvider } from './llm-credentials-card'
@@ -67,7 +68,7 @@ export const ZdrPolicySection: FC<{
 
   const reaches = zdrApplicable !== false
   const enforced = zdrOnly && reaches
-  const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage })
+  const keeping = providerKeeping({ zdrOnly, zdrApplicable, zdrCoverage: coverage }, modelName)
 
   return (
     <div className="flex flex-col gap-3">

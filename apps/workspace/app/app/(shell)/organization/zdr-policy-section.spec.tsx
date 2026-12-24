@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OfficeCopyingProvider, OfficeRolloutCard } from '@/features/cad'
 import { I18nProvider } from '@/i18n'
 import type { CadInstaller } from '@/lib/cad/setup-wire'
+import { modelName } from '@/lib/model-config/model-makers'
 import { providerKeeping, type ZdrStanding } from '@/lib/model-config/provider-keeping'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
@@ -109,7 +110,7 @@ describe('the AI settings and the page about Archicad', () => {
         <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
           <ZdrPolicySection zdrOnly={standing.zdrOnly} zdrApplicable={standing.zdrApplicable} provider={null} coverage={standing.zdrCoverage} onChanged={vi.fn()} />
           <OfficeCopyingProvider initial canEdit save={(on) => Promise.resolve(on)}>
-            <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing), models: null }} />
+            <OfficeRolloutCard installers={[INSTALLER]} facts={{ storedIn: 'Wien', keeping: providerKeeping(standing, modelName), models: null }} />
           </OfficeCopyingProvider>
         </AppConfigProvider>
       </I18nProvider>
