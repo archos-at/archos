@@ -1,0 +1,20 @@
+---
+# area: bim
+# date: 2026-12-24
+features:
+  - >
+    Your office's IT can now set for each computer what ARCHOS in Archicad reports about its own work: how
+    it is used and what failed, only what failed, or nothing. It never reports the contents of a model, the
+    names or texts in a project, or what you ask and are answered.
+  - >
+    When installing ARCHOS in Archicad again fails on a computer that is already connected, the computer now
+    tells ARCHOS why, as far as its IT allows, so we can help without asking you for the installer's log.
+improvements:
+  - >
+    The Archicad palette is never recorded on screen, and in the browser a recording shows a model change and
+    a picture of a story as empty boxes, with no names from your model.
+operators:
+  - >
+    The IT setting is Telemetry in the machine policy (on, errors, off; on by default), read by the connector
+    and passed on by the add-on. Computer failures reach PostHog only through the connector's reports route,
+    limited per computer; the dashboard Archicad and the alert on computer failures watch them.

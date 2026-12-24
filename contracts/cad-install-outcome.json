@@ -1,0 +1,38 @@
+{
+  "about": "The record an installer of the Archicad connection leaves on the computer after each run: written by the Windows installer's engine (apps/archicad-addon/installer/windows/engine) and the macOS package's scripts (installer/macos), read by the connector (apps/cad-connector), which reports a run once, and only as the machine policy's Telemetry allows (contracts/cad-machine-policy.json). One file, replaced whole by each run that got to work (a run that found another under way leaves the record as it was), and taken away by a removal that succeeded; readable by every person on the computer, written only by the installer. It holds codes and versions only: never a path, a name or a message.",
+  "windows": "%ProgramData%\\WorkspacePanel\\install-outcome.json",
+  "macos": "/Library/Application Support/WorkspacePanel/install-outcome.json",
+  "fields": {
+    "schema": "1",
+    "version": "the version of the installer that ran, dotted numbers",
+    "action": "install or remove",
+    "outcome": "one of outcomes",
+    "installed": "the version on the computer once the run ended, null when none is",
+    "quiet": "true when it ran without a window, as IT deploys it",
+    "at": "when the run ended, UTC, ISO 8601 to the second"
+  },
+  "actions": ["install", "remove"],
+  "outcomes": {
+    "done": "installed or removed as asked",
+    "unsuitable_tapir": "installed, but the Tapir already there is not the major version needed",
+    "archicad_open": "Archicad stayed open, nothing was changed",
+    "no_archicad": "no Archicad this build supports was found",
+    "newer_installed": "a newer version was already installed, nothing was changed",
+    "bad_address": "the workspace address given is not one",
+    "no_rights": "the run had not the rights it needs",
+    "file_locked": "a file stayed held open by another program",
+    "disk_full": "a drive had too little room",
+    "damaged": "the installer's own payload is damaged",
+    "failed": "anything else; the installer's log says what",
+    "cancelled": "the person stopped it"
+  },
+  "example": {
+    "schema": 1,
+    "version": "0.1.0.148",
+    "action": "install",
+    "outcome": "done",
+    "installed": "0.1.0.148",
+    "quiet": false,
+    "at": "2026-12-24T22:00:00Z"
+  }
+}

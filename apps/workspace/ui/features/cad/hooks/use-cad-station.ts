@@ -13,6 +13,7 @@ import { useCadEvents } from './use-cad-events'
 import { useOfferStore } from './cad-offer'
 import { useCadHost, type CadHostState } from './use-cad-host'
 import { useLiveResource, type LiveResource } from './use-live-resource'
+import { usePaletteJourney } from './use-palette-journey'
 
 const PRESENCE_POLL_MS = 30_000
 const RECOVERY_POLL_MS = 4_000
@@ -105,7 +106,7 @@ function usePatience(waiting: boolean, about: string | null): Patience {
 /** The bridge starts empty while the program opens; what it last said counts once it has spoken. */
 const spoken = (host: CadHostState): HostStatus | null =>
   host.status ??
-  (host.inside ? { state: 'starting', organizationName: null, openProject: null, reason: null } : null)
+  (host.inside ? { state: 'starting', organizationName: null, openProject: null, reason: null, telemetry: null } : null)
 
 export function useCadStation(office: string | null = null): CadStation {
   const host = useCadHost()
@@ -136,5 +137,6 @@ export function useCadStation(office: string | null = null): CadStation {
     useShownStore.setState({ focus: projectId && projectKey ? { projectId, projectKey } : null })
   }, [projectId, projectKey])
 
+  usePaletteJourney(host, station)
   return { host, connection, station, pick }
 }

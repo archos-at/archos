@@ -48,7 +48,14 @@ function OwnTapir([int] $Version) { Join-Path $Tapir "TapirAddOn_AC${Version}_Wi
 
 function Settings { [IO.File]::ReadAllText($config) | ConvertFrom-Json }
 
+$record = Join-Path $env:ProgramData 'WorkspacePanel\install-outcome.json'
+function Recorded([string] $Outcome, [string] $Action = 'install') {
+    $was = [IO.File]::ReadAllText($record) | ConvertFrom-Json
+    $was.action -eq $Action -and $was.outcome -eq $Outcome -and $was.quiet -eq $true -and $was.version -eq (VersionOf $Setup)
+}
+
 Assert ((Install) -eq 7) 'without Archicad the setup ends with 7'
+Assert (Recorded 'no_archicad') 'and records that no Archicad was found'
 
 NewArchicad 24 'Add-Ons' | Out-Null
 Assert ((Install) -eq 7) 'beside an Archicad that is too old the setup ends with 7'
@@ -62,15 +69,18 @@ $panel = Join-Path $first 'WorkspacePanel'
 $tapir27 = Join-Path $first 'Tapir\TapirAddOn_AC27_Win.apx'
 
 Assert ((Install '/WORKSPACE=https://office.example.com/path') -eq 7) 'an address with a path ends with 7'
+Assert (Recorded 'bad_address') 'and records that the address is not one'
 
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Assert ((Install) -eq 7) 'while Archicad runs the setup ends with 7'
+Assert (Recorded 'archicad_open') 'and records that Archicad was open'
 Assert (-not (Test-Path $panel)) 'and installs nothing'
 Stop-Process $running -Force
 $running.WaitForExit()
 
 $other = New-Object Threading.Mutex $true, 'Global\WorkspacePanelSetup'
 Assert ((Install) -eq 7) 'while another setup runs it ends with 7'
+Assert (Recorded 'archicad_open') 'and leaves the record of the run before it'
 $other.ReleaseMutex()
 $other.Dispose()
 Assert (-not (Test-Path $panel)) 'and installs nothing'
@@ -87,6 +97,7 @@ Assert ($sameRelease -and [Version] $before -lt [Version] $built) "the older bui
 Assert ((Install '/WORKSPACE=https://office.example.com' -Program $Older) -eq 0) 'the older build installs silently'
 Assert ((InstalledVersion) -eq $before) 'and is in the list of installed apps by its version'
 Assert ((Install '/WORKSPACE=https://office.example.com') -eq 0) 'a silent installation ends with 0'
+Assert ((Recorded 'done') -and ([IO.File]::ReadAllText($record) | ConvertFrom-Json).installed -eq $built) 'and records it'
 Assert ((InstalledVersion) -eq $built) 'the newer build takes the place of the older one in the list of installed apps'
 Assert ((Get-Item (Join-Path $program 'remove.exe')).VersionInfo.FileVersion -eq $built) 'and puts its own remover in place'
 Assert ((Get-Content $log -TotalCount 1) -match "in Archicad $([regex]::Escape($built))[ ,]") 'and names itself in its log'
@@ -113,6 +124,7 @@ Assert (Test-Path (Join-Path $panel 'installation.json')) 'and keeps the workspa
 $apx = Join-Path $panel "$product.apx"
 $held = [IO.File]::Open($apx, 'Open', 'Read', 'Read')
 Assert ((Install '/WORKSPACE=https://other.example.com') -eq 6) 'while a file is held the setup ends with 6'
+Assert (Recorded 'file_locked') 'and records it'
 $held.Dispose()
 Assert ((Test-Path $apx) -and (Get-Content (Join-Path $panel 'installation.json') -Raw) -match 'office.example.com') 'and leaves the old state whole'
 Assert ((Get-Content (Join-Path $third 'WorkspacePanel\installation.json') -Raw) -match 'office.example.com') 'in every Archicad'
@@ -138,6 +150,7 @@ if ($WithConnector) { cmdkey.exe /generic:cad-connector /user:https://office.exa
 
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Assert ((Uninstall) -eq 1) 'while Archicad runs the removal ends with 1'
+Assert (Recorded 'archicad_open' 'remove') 'and records why'
 Assert (Test-Path $apx) 'and removes nothing'
 if ($WithConnector) { Assert (SignedIn) 'and keeps the sign-in of the person' }
 Stop-Process $running -Force
@@ -151,6 +164,7 @@ Assert (Test-Path (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) 'a Tapir 
 Assert (-not (Test-Path (Join-Path $second 'WorkspacePanel'))) 'and the add-on beside it is gone'
 Assert (-not (Test-Path $program)) 'the program folder is gone'
 Assert (-not (Test-Path $uninstallKey) -and -not (Test-Path 'HKLM:\SOFTWARE\WorkspacePanel')) 'and so is what it remembered'
+Assert (-not (Test-Path (Split-Path $record))) 'and the record of its runs'
 Assert ((Settings).onlineChecks -eq 'daily') 'Tapir updates itself again as before'
 
 $foreign = Join-Path $first 'Tools\TapirAddOn_AC27_Win.apx'
@@ -158,6 +172,7 @@ New-Item -ItemType Directory (Split-Path $foreign) | Out-Null
 Set-Content $foreign 'an old Tapir'
 $before = Sha $foreign
 Assert ((Install) -eq 20) 'an unsuitable Tapir is reported with 20'
+Assert (Recorded 'unsuitable_tapir') 'and recorded'
 Assert (-not (Test-Path $tapir27)) 'and gets no second Tapir beside it'
 Assert ((Uninstall) -eq 0) 'the removal ends with 0'
 Assert ((Sha $foreign) -eq $before) 'and leaves that Tapir as it was'

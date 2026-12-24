@@ -34,6 +34,24 @@ Kind = Literal[
     "undo",
     "publish",
 ]
+Telemetry = Literal["on", "errors", "off"]
+InstallOutcome = Literal[
+    "done",
+    "unsuitable_tapir",
+    "archicad_open",
+    "no_archicad",
+    "newer_installed",
+    "bad_address",
+    "no_rights",
+    "file_locked",
+    "disk_full",
+    "damaged",
+    "failed",
+    "cancelled",
+]
+FailedAt = Literal["sharing", "connection"]
+REPORT_FAILURES = 20
+Moment = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")]
 Extent = Literal["whole", "partly", "not"]
 ValueStatus = Literal["own", "default", "calculated"]
 Reach = Literal["reads", "writes", "stores", "removes", "unloads", "changes", "publishes"]
@@ -67,6 +85,7 @@ class EnrollRequest(Wire):
     platform: Literal["windows", "macos", "linux"]
     device_model: str | None
     connector_version: str
+    telemetry: Telemetry = "on"
 
 
 class EnrollResponse(Answer):
@@ -111,6 +130,37 @@ class SyncRequest(Wire):
     instances: list[InstanceReport]
     problems: list[Problem]
     accepts: list[str] = list(ACCEPTED_INPUT_FIELDS)
+    telemetry: Telemetry = "on"
+
+
+class InstallRecord(Wire):
+    schema_version: Literal[1] = Field(1, alias="schema")
+    version: str
+    action: Literal["install", "remove"]
+    outcome: InstallOutcome
+    installed: str | None
+    quiet: bool
+    at: Moment
+
+
+class Failure(Wire):
+    kind: str
+    place: str
+    during: Kind | FailedAt
+    archicad_version: str | None = None
+    count: int
+    first_at: Moment
+    last_at: Moment
+
+
+class ReportRequest(Wire):
+    protocol: int = PROTOCOL
+    connector_version: str
+    telemetry: Telemetry
+    addon_version: str | None = None
+    archicad_language: str | None = None
+    installs: list[InstallRecord] = []
+    failures: list[Failure] = []
 
 
 class Call(Answer):

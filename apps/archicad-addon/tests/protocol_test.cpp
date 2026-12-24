@@ -91,6 +91,17 @@ void passesOnlyKnownMembersToThePage ()
         "\"organizationName\":null,\"projectName\":null,\"message\":null,\"reason\":null}");
 }
 
+void passesOnTheTelemetryItsITSetAndNothingElse ()
+{
+    const std::string line = "{\"type\":\"status\",\"state\":\"connected\",\"telemetry\":\"errors\"}";
+    CHECK_EQUAL (statusLine (readConnectorLine (line).status), "{\"type\":\"status\",\"state\":\"connected\",\"personName\":null,"
+        "\"organizationName\":null,\"projectName\":null,\"message\":null,\"reason\":null,\"telemetry\":\"errors\"}");
+    for (const char* const said : { "\"everything\"", "1", "null", "\"\"" }) {
+        const std::string other = std::string ("{\"type\":\"status\",\"state\":\"connected\",\"telemetry\":") + said + "}";
+        CHECK (statusLine (readConnectorLine (other).status).find ("telemetry") == std::string::npos);
+    }
+}
+
 void acceptsOnlyPlainCodes ()
 {
     CHECK (isUsableCode ("Ab3-_.~+/="));
@@ -126,6 +137,7 @@ int main ()
     knowsEveryStateOfTheContract ();
     refusesOtherLines ();
     passesOnlyKnownMembersToThePage ();
+    passesOnTheTelemetryItsITSetAndNothingElse ();
     acceptsOnlyPlainCodes ();
     splitsLinesAcrossReads ();
     return checks::report ("protocol");

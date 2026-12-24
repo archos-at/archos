@@ -50,7 +50,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
   const execute = async <T>(session: AuthorizedSession, query: ReturnType<typeof sql>): Promise<T[]> =>
     (await withTenant({ organizationId: session.organizationId, userId: session.userId }, () => db.execute(query))) as unknown as T[]
   const enroll = (code: string, deviceModel: string | null = 'Lenovo ThinkPad X1') =>
-    connector.enroll({ code, deviceName: 'WIN-7RV6V9CBM0T', platform: 'windows', deviceModel, connectorVersion: '0.1.0' })
+    connector.enroll({ code, deviceName: 'WIN-7RV6V9CBM0T', platform: 'windows', deviceModel, connectorVersion: '0.1.0', telemetry: 'on' })
 
   async function machineOf(session: AuthorizedSession) {
     const { code } = await connection.createCode(session)
@@ -63,7 +63,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
       connector.sync(
         await connector.requireDevice(request),
-        { protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [], instances: [instance], ...over },
+        { protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [], telemetry: 'on', instances: [instance], ...over },
         new AbortController().signal
       )
     await sync()

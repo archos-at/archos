@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { cadCautionSchema, type CadCaution } from './caution-wire'
+import { CAD_TELEMETRY } from './machine-telemetry'
 import { cadMeasuredFromSchema } from './read-wire'
 import { compositeLayersSchema, type CadPicture, type CadPlan } from './picture'
 import type { CadInstaller } from './setup-wire'
@@ -79,6 +80,7 @@ export const cadEnrollSchema = z.object({
   platform: z.enum(['windows', 'macos', 'linux']),
   deviceModel: text(120).nullable().default(null),
   connectorVersion: text(40),
+  telemetry: z.enum(CAD_TELEMETRY).default('on'),
 })
 
 export const cadInstanceSchema = z.object({
@@ -112,6 +114,7 @@ export const cadSyncSchema = z.object({
     .refine((all) => new Set(all.map((one) => one.instanceId.toLowerCase())).size === all.length, 'An instance is reported twice.'),
   problems: z.array(cadDeviceProblemSchema).max(10),
   accepts: z.array(text(80)).max(50).default([]),
+  telemetry: z.enum(CAD_TELEMETRY).default('on'),
 })
 export type CadSyncRequest = z.infer<typeof cadSyncSchema>
 

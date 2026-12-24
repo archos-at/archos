@@ -64,6 +64,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     waitSeconds: 0,
     problems: [],
     accepts: ['show.bringsIntoView'],
+    telemetry: 'on',
     instances: [
       {
         instanceId,
@@ -85,7 +86,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   async function machineOf(session: AuthorizedSession) {
     const { code } = await connection.createCode(session)
-    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0' })
+    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0', telemetry: 'on' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instanceId = randomUUID()
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
@@ -143,21 +144,21 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('trades a code for a token once, and the code is dead after', async () => {
     const { code, request } = await machineOf(ANNA)
-    await expect(connector.enroll({ code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    await expect(connector.enroll({ code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1', telemetry: 'on' })).rejects.toMatchObject({ status: 401 })
     expect((await connector.requireDevice(request)).name).toBe('PC-07')
   })
 
   it('lets only one of two machines use the same code', async () => {
     const { code } = await connection.createCode(ANNA)
     const tries = await Promise.allSettled(
-      ['A', 'B'].map((deviceName) => connector.enroll({ code, deviceName, platform: 'windows', deviceModel: null, connectorVersion: '1' }))
+      ['A', 'B'].map((deviceName) => connector.enroll({ code, deviceName, platform: 'windows', deviceModel: null, connectorVersion: '1', telemetry: 'on' }))
     )
     expect(tries.map((one) => one.status).sort()).toEqual(['fulfilled', 'rejected'])
   })
 
   it('refuses a code that is too old, and a code sent as a token', async () => {
     const old = await connection.createCode(ANNA, new Date(Date.now() - 11 * 60_000))
-    await expect(connector.enroll({ code: old.code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1' })).rejects.toMatchObject({ status: 401 })
+    await expect(connector.enroll({ code: old.code, deviceName: 'X', platform: 'windows', deviceModel: null, connectorVersion: '1', telemetry: 'on' })).rejects.toMatchObject({ status: 401 })
     const { code } = await connection.createCode(ANNA)
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${code}` } })
     await expect(connector.requireDevice(request)).rejects.toMatchObject({ status: 401 })

@@ -99,14 +99,14 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
 
   async function open(openKey = KEY, projectName = 'Haus') {
     const { code } = await connection.createCode(ANNA)
-    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0' })
+    const { token } = await connector.enroll({ code, deviceName: 'PC-07', platform: 'windows', deviceModel: null, connectorVersion: '0.1.0', telemetry: 'on' })
     const request = new Request('https://office.test', { headers: { authorization: `Bearer ${token}` } })
     const instanceId = randomUUID()
     const sync = async (over: Partial<CadSyncRequest> = {}) =>
       connector.sync(
         await connector.requireDevice(request),
         {
-          protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [],
+          protocol: 1, connectorVersion: '0.1.0', busy: false, workingOn: [], waitSeconds: 0, problems: [], accepts: [], telemetry: 'on',
           instances: [{ instanceId, projectName, projectKey: openKey, projectKind: 'solo', archicadVersion: '29', tapirVersion: '3.0.0', warning: null, modelRevision: '1', selection: { count: 0, guids: [] }, waiting: null, highlighted: false, stateHash: null }],
           ...over,
         },

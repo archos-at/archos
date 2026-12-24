@@ -50,7 +50,7 @@ export const de: LegalContent = {
 
   privacy: {
     title: 'Datenschutzerklärung',
-    updated: '2026-12-23',
+    updated: '2026-12-24',
     intro:
       'Diese Erklärung informiert gemäß Verordnung (EU) 2016/679 (DSGVO) darüber, wie personenbezogene Daten bei der Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti) verarbeitet werden.',
     sections: [
@@ -88,7 +88,7 @@ export const de: LegalContent = {
         paragraphs: [
           'Zur Erzeugung von Antworten werden Ihre Chat-Nachrichten, die Inhalte Ihrer hochgeladenen Dokumente, die eine Frage braucht (gefundene Passagen, bei Bedarf ganze Seiten oder Abschnitte), und abgerufene Vorschriften über das API-Gateway OpenRouter, Inc. (USA) an externe KI-Modellanbieter übermittelt. Beim Einlesen eines Dokuments läuft jede Seite einmal durch ein KI-Modell (Texterkennung und Suchindex), stets bei Anbietern ohne Datenspeicherung. Aus Ihren Fragen abgeleitete Web-Recherche-Anfragen gehen an den Suchdienst Tavily. Identität und Anmeldung werden von WorkOS, Inc. (USA) abgewickelt. Wenn Sie im Chat diktieren, geht die Audioaufnahme über OpenRouter an ein Transkriptionsmodell (ElevenLabs, USA). Ist die Adresssuche in Ihrer Installation eingeschaltet, geht die eingetippte Adresse an den öffentlichen Photon-Dienst der komoot GmbH (Deutschland).',
           'Modelle aus Archicad: Haben Sie das Modell eines Projekts in Archicad geöffnet und Ihren Rechner mit ' + PRODUCT_NAME + ' verbunden, erhält das KI-Modell auf demselben Weg mit jeder Chat-Nachricht in diesem Projekt den Namen und eine Übersicht des Modells (Geschoße, Aufbauten, Ebenen, Raumkategorien, Anzahl der ausgewählten Elemente) und dazu die Angaben, die eine Frage braucht: Bauteile, Räume und andere Inhalte des Modells mit ihren Eigenschaften und Maßen, bei Bedarf Bilder der aktuellen Ansicht. Die Archicad-Datei selbst wird nicht übermittelt. Gehört ein Modell zu einem Projekt und ist das Kopieren eingeschaltet, liegt eine 3D-Kopie davon (IFC) mit ihren Fassungen bei den Dateien des Projekts in unserer eigenen Infrastruktur.',
-          'Für Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Umfragen und Support setzen wir PostHog ein (PostHog, Inc.; Datenspeicherung in der EU-Cloud, Frankfurt am Main). PostHog verarbeitet diese Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Zusätzlich übernimmt PostHog von unserem Tracing-System Langfuse Metadaten zu KI-Anfragen (Zeitpunkt, Modell, Dauer, Token-Zahlen, Kosten, Bezeichnung der Verarbeitungsschritte) und die Bewertungen, die Sie zu Antworten abgeben, einschließlich Ihres Kommentars. Chat-Nachrichten, Antworten und Dokumentinhalte gehören nicht dazu.',
+          'Für Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Umfragen und Support setzen wir PostHog ein (PostHog, Inc.; Datenspeicherung in der EU-Cloud, Frankfurt am Main). PostHog verarbeitet diese Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Zusätzlich übernimmt PostHog von unserem Tracing-System Langfuse Metadaten zu KI-Anfragen (Zeitpunkt, Modell, Dauer, Token-Zahlen, Kosten, Bezeichnung der Verarbeitungsschritte) und die Bewertungen, die Sie zu Antworten abgeben, einschließlich Ihres Kommentars. Chat-Nachrichten, Antworten und Dokumentinhalte gehören nicht dazu. Von Rechnern mit ' + PRODUCT_NAME + ' in Archicad erhält PostHog über ' + PRODUCT_NAME + ' das Betriebssystem, die Versionen von Connector, Add-on und Archicad, die Sprache von Archicad, wie eine Installation ausging, ob Aufrufe gelangen und wie lange sie dauerten, und technische Fehler mit der Stelle im Programm, an der sie auftraten, nie Inhalte, Namen oder Texte eines Modells. Was ein Rechner meldet, legt die IT Ihres Büros fest: alles davon, nur Fehler oder nichts. Die Palette in Archicad wird nie aufgezeichnet.',
           'E-Mails an Projektadressen: Solange eine E-Mail im E-Mail-Eingang wartet, liest kein KI-Modell ihren Text oder ihre Anhänge. Für einen Ablagevorschlag erhält das KI-Modell nur Dateinamen der Anhänge, die die Namensprüfung bestanden haben, den Betreff (maskiert durch die Inhaltsprüfung Ihrer Organisation) und die Absender-Domain, dazu die Ordner, die alle Projektmitglieder sehen, und die Ablagegewohnheiten Ihrer Organisation; für E-Mails von nicht bestätigten Domains und automatische E-Mails gibt es keinen Vorschlag. Erst abgelegte E-Mails werden wie andere Projektdokumente verarbeitet. Das Original (.eml) einer E-Mail erhält kein KI-Modell. E-Mails erreichen ' + PRODUCT_NAME + ' über Cloudflare, Inc. (USA, Weiterleitung); Anhänge und Originale werden in unserer eigenen Infrastruktur auf Schadsoftware geprüft (ClamAV).',
         ],
         notice:
@@ -262,7 +262,7 @@ export const de: LegalContent = {
 
   subprocessors: {
     title: 'Externe Dienste & Subunternehmer',
-    updated: '2026-12-23',
+    updated: '2026-12-24',
     intro:
       'Alle externen Dienste, die bei der Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti) Daten verarbeiten können, sowie die vom Betreiber selbst betriebene Infrastruktur. Diese Seite setzt die in der Datenschutzerklärung genannte Transparenzzusage um.',
     sections: [

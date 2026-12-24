@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { change, drawn, UNREHEARSED_ROWS, UNREHEARSED_STEPS } from '@/app/dev/_fixtures/cad'
 import { DOOR_SCENE, LEFT_ZONES, MOVED_SCENE, NARROWER, SURFACE_SCENE, WALL_SCENE } from '@/app/dev/_fixtures/cad-plan'
 import { I18nProvider } from '@/i18n'
+import { buildSessionRecordingOptions } from '@/lib/analytics/posthog'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
 import { elementsIn } from '@/lib/cad/change-selection'
@@ -37,6 +38,14 @@ const readAs = (testId: string) => screen.getByTestId(testId).textContent?.repla
 beforeEach(() => useShownStore.setState({ key: null, state: 'shown', problem: null, focus: null }))
 
 describe('the card of a change', () => {
+  it('is a blank box in a session replay, for it names and draws the model', () => {
+    const doors = drawn(DOOR_SCENE, 'previewed', { id: 'doors-unrecorded' })
+    draw(<><ChangeBody change={doors} /><ChangeDetails change={doors} /></>)
+    const blocked = buildSessionRecordingOptions(1).blockSelector ?? ''
+    expect(screen.getByTestId('cad-change').matches(blocked)).toBe(true)
+    expect(screen.getByTestId('cad-change-details').matches(blocked)).toBe(true)
+  })
+
   it('writes the new number at every door, and old to new for each in order', () => {
     const doors = drawn(DOOR_SCENE, 'previewed', { id: 'doors' })
     draw(<><ChangeBody change={doors} /><ChangeDetails change={doors} /></>)

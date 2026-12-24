@@ -3,6 +3,7 @@
 import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { useGlide } from '../hooks/use-glide'
 import type { StoryPlan as Plan } from '../lib/plan-shapes'
@@ -42,13 +43,13 @@ export function StoryPicture({
   const yaw = useGlide(useMemo(() => (rises ? bestYaw(plan, stageOf(plan)) : 0), [plan, rises]))
   if (!rises)
     return (
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
         {action?.('plan')}
         <StoryPlan {...picture} />
       </div>
     )
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5" data-testid="cad-story-picture" {...MODEL_CONTENT}>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <div className="min-w-0 grow basis-40">{action?.(chosenViews.get(belongsTo) ?? 'plan')}</div>
       <ToggleGroup

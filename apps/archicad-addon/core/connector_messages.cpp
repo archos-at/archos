@@ -60,6 +60,13 @@ std::string member (const char* key, const OptionalText& value)
     return "," + quoteJson (key) + ":" + (value.present ? quoteJson (value.text) : "null");
 }
 
+OptionalText readTelemetry (const JsonObject& object)
+{
+    const OptionalText said = readText (object, "telemetry");
+    const bool known = said.text == "on" || said.text == "errors" || said.text == "off";
+    return known ? said : OptionalText ();
+}
+
 ConnectorMessage readStatus (const JsonObject& object)
 {
     ConnectorMessage message;
@@ -72,6 +79,7 @@ ConnectorMessage readStatus (const JsonObject& object)
     message.status.projectName = readText (object, "projectName");
     message.status.message = readText (object, "message");
     message.status.reason = readText (object, "reason");
+    message.status.telemetry = readTelemetry (object);
     return message;
 }
 
@@ -109,6 +117,7 @@ std::string statusLine (const ConnectorStatus& status)
     return "{\"type\":\"status\",\"state\":" + quoteJson (stateName (status.state)) +
         member ("personName", status.personName) + member ("organizationName", status.organizationName) +
         member ("projectName", status.projectName) + member ("message", status.message) + member ("reason", status.reason) +
+        (status.telemetry.present ? member ("telemetry", status.telemetry) : std::string ()) +
         (status.openProject.present ? member ("openProject", status.openProject) : std::string ()) + "}";
 }
 

@@ -11,7 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 from cad_connector.connector import Connector
 from cad_connector.enrolment import NotEnrolled
 from cad_connector.session import Status
-from cad_connector.wire import Answer, Wire
+from cad_connector.wire import Answer, Telemetry, Wire
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ class StatusLine(Wire):
     project_name: str | None
     message: str | None
     reason: str | None
+    telemetry: Telemetry = "on"
 
 
 class ConfirmLine(Wire):
@@ -121,6 +122,7 @@ class AddonPipe:
                 project_name=status.project_name,
                 message=status.message,
                 reason=status.reason,
+                telemetry=status.telemetry,
             )
         )
 

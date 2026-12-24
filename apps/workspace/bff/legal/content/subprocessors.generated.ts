@@ -67,10 +67,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Betriebsprotokolle (ab Warnstufe), Umfragen, Support",
-          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
+          "Nutzer-ID (WorkOS), Organisations-ID und -Name, Rolle, Sprache, Seitenaufrufe, Bedienereignisse, Geräte- und Browserangaben, Angaben der Rechner mit Archicad (Betriebssystem, Versionen, Sprache von Archicad, Ausgang einer Installation, Dauer der Aufrufe), Fehlerberichte und Betriebsprotokolle (ohne deren Text), maskierte Sitzungsaufzeichnungen, Umfrageantworten und Support-Nachrichten (Text maskiert durch die Inhaltsprüfung Ihrer Organisation); KI-Metadaten und Antwort-Bewertungen aus Langfuse. Keine E-Mail-Adresse, kein Name",
           "EU (Frankfurt); Konzern mit Sitz in den USA",
           "Speicherung in der EU; Zugriff aus den USA auf Grundlage des EU-US Data Privacy Framework und von Standardvertragsklauseln",
-          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen"
+          "Ja (Produktanalyse, Fehlererfassung); Sitzungsaufzeichnung nur falls vom Betreiber aktiviert, dann für jede Sitzung oder einen eingestellten Anteil; abschaltbar in den Profil-Einstellungen; was Rechner mit Archicad melden, legt die IT des Büros fest"
         ],
         [
           "Slack Technologies, LLC",
@@ -278,10 +278,10 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "PostHog, Inc.",
           "Product analytics, session replay, error tracking, operational logs (warning level and above), surveys, support",
-          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
+          "User ID (WorkOS), organization ID and name, role, language, page views, interaction events, device and browser details, details of computers with Archicad (operating system, versions, language of Archicad, how an installation ended, call durations), error reports and operational logs (without their text), masked session recordings, survey answers and support messages (text masked by your organization's content screening); AI metadata and answer ratings from Langfuse. No email address, no name",
           "EU (Frankfurt); group headquartered in the USA",
           "Stored in the EU; access from the USA under the EU-US Data Privacy Framework and standard contractual clauses",
-          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings"
+          "Yes (product analytics, error tracking); session replay only if the operator enabled it, then for every session or a configured share; can be switched off in profile settings; what computers with Archicad report is set by the office's IT"
         ],
         [
           "Slack Technologies, LLC",

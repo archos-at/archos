@@ -555,6 +555,14 @@ const CAD_CONNECTOR_LIMIT = {
 }
 
 /** @type {LimitRule} */
+const CAD_REPORT_LIMIT = {
+  name: 'cad-report',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 2, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
 const CAD_CALL_LIMIT = {
   name: 'cad-call',
   limit: 600,
@@ -566,6 +574,7 @@ module.exports = {
   CAD_ENROLL_CLIENT_LIMIT,
   CAD_ENROLL_LIMIT,
   CAD_CONNECTOR_LIMIT,
+  CAD_REPORT_LIMIT,
   CAD_CALL_LIMIT,
   GUEST_LINK_CLIENT_LIMIT,
   GUEST_LINK_LIMIT,

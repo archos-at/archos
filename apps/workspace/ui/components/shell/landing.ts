@@ -1,9 +1,10 @@
 import { NEW_PERSONAL_CHAT_HREF } from './rail-mode'
 import { projectIdFromPathname } from './org-sections'
+import { CAD_PAGE_PATH } from '@/lib/cad/program-page'
 
 export const PROJECT_OVERVIEW_PATH = '/app/projects'
 export const NEW_PROJECT_PATH = `${PROJECT_OVERVIEW_PATH}?new=1`
-export const CAD_PAGE_PATH = '/app/cad'
+export { CAD_PAGE_PATH }
 export const OWN_COMPUTERS_PATH = '/app/profile#cad-connection'
 
 export function isOverviewPath(pathname: string | null | undefined): boolean {

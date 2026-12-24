@@ -165,6 +165,7 @@ describe('where the person stands', () => {
     organizationName: 'Berger',
     openProject: null,
     reason: null,
+    telemetry: 'on',
     ...over,
   })
   const two = [
@@ -295,7 +296,10 @@ describe('small readings', () => {
       organizationName: null,
       openProject: '',
       reason: null,
+      telemetry: null,
     })
+    expect(readHostStatus('{"state":"connected","telemetry":"errors"}')?.telemetry).toBe('errors')
+    expect(readHostStatus('{"state":"connected","telemetry":"loud"}')).toMatchObject({ state: 'connected', telemetry: null })
     expect(readHostStatus('{"state":"asking"}')?.state).toBe('asking')
     expect(readHostStatus('{"state":"dancing"}')).toBeNull()
     expect(readHostStatus('nonsense')).toBeNull()

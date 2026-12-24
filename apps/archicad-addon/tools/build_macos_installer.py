@@ -50,6 +50,7 @@ def stage(target: Path, settings: dict[str, str], panels: Path, tapir: Path, con
     text = "".join(f"{name}={shlex.quote(value)}\n" for name, value in settings.items())
     for folder in (scripts, payload):
         shutil.copy(SOURCES / "archicad.sh", folder)
+        shutil.copy(SOURCES / "install_record.sh", folder)
         (folder / "settings.sh").write_text(text, encoding="utf-8")
     for archicad in range(int(settings["first_archicad"]), int(settings["last_archicad"]) + 1):
         bundle, archive = f"WorkspacePanel_AC{archicad}.bundle", f"TapirAddOn_AC{archicad}_Mac.zip"

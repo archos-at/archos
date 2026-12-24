@@ -16,6 +16,7 @@ import type {
   CadWaiting,
   CadWorkDone,
 } from '@/lib/cad/wire'
+import type { CadTelemetry } from '@/lib/cad/machine-telemetry'
 import type { CadShowInput } from '@/lib/cad/show-wire'
 import type { CadTrail } from '@/lib/cad/take-back-wire'
 import type { CadPicture, CadPlan } from '@/lib/cad/picture'
@@ -48,9 +49,13 @@ export const cadDevices = pgTable(
     connectedAt: at('connected_at'),
     lastSeenAt: at('last_seen_at'),
     problem: text('problem'),
+    telemetry: text('telemetry').$type<CadTelemetry>().notNull().default('on'),
+    addonVersion: text('addon_version'),
+    cadLanguage: text('cad_language'),
   },
   (table) => ({
     credentialKnown: check('cad_devices_credential_known', sql`${table.credential} IN ('code', 'token')`),
+    telemetryKnown: check('cad_devices_telemetry_known', sql`${table.telemetry} IN ('on', 'errors', 'off')`),
     selectorUniq: uniqueIndex('uniq_cad_devices_selector').on(table.credentialSelector),
     personIdx: index('idx_cad_devices_person').on(table.organizationId, table.userId, table.createdAt),
   })

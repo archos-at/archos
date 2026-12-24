@@ -11,6 +11,7 @@ import httpx
 import truststore
 
 from cad_connector.machine_model import device_model
+from cad_connector.machine_policy import machine_policy
 from cad_connector.product import CONNECTOR_VERSION
 from cad_connector.state_wire import ModelState, Pieces, PiecesMissing, PiecesWanted, StateAnswer
 from cad_connector.wire import (
@@ -20,12 +21,14 @@ from cad_connector.wire import (
     EnrollRequest,
     EnrollResponse,
     Failed,
+    ReportRequest,
     SyncRequest,
     SyncResponse,
 )
 
 ENROLL_PATH = "/api/cad/connector/enroll"
 SYNC_PATH = "/api/cad/connector/sync"
+REPORT_PATH = "/api/cad/connector/reports"
 CALL_PATH = "/api/cad/connector/calls/{}/{}"
 STATE_PATH = "/api/cad/connector/states"
 MISSING_PATH, PIECES_PATH = f"{STATE_PATH}/missing", f"{STATE_PATH}/pieces"
@@ -96,6 +99,7 @@ class Workspace:
             platform=platform_name(),
             device_model=device_model(),
             connector_version=CONNECTOR_VERSION,
+            telemetry=machine_policy().telemetry,
         )
         response = await self._send("POST", ENROLL_PATH, None, json=request.model_dump(by_alias=True))
         return EnrollResponse.model_validate_json(response.content)
@@ -109,6 +113,10 @@ class Workspace:
         response = await self._send("POST", SYNC_PATH, token, json=document, timeout=timeout)
         synced = SyncResponse.model_validate_json(response.content)
         return Synced(synced, _seconds_left(synced.call, response.headers.get("date")) if synced.call else 0.0)
+
+    async def send_report(self, token: str, report: ReportRequest) -> None:
+        content = report.model_dump_json(by_alias=True).encode()
+        await self._send("POST", REPORT_PATH, token, content=content, headers={"Content-Type": "application/json"})
 
     async def send_result(self, token: str, call_id: str, outcome: Completed | Failed) -> None:
         content = outcome.model_dump_json(by_alias=True).encode()

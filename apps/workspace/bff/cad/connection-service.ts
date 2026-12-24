@@ -3,7 +3,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { FEATURE_FLAGS, isCadConnectorEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
-import { bestEffort } from '@/lib/best-effort'
+import { bestEffort, bestEffortInBackground } from '@/lib/best-effort'
 import { modelSharingOn } from '@/lib/organizations/model-sharing'
 import { projectsHolding } from '@/lib/projects/service'
 import { mergeUserPreferences } from '@/lib/user-preferences/service'
@@ -16,6 +16,7 @@ import { CODE_LIFETIME_MS, cadTokens } from './credential'
 import type { CadCode } from './link-wire'
 import { insertCode, listDevices, listLiveModels, unlinkProject, type LiveModel } from './device-repository'
 import { installerAddress, listInstallers } from './installers'
+import { captureCadStep, noteCadStep } from './journey'
 import { tellPerson, type CadOwner } from './live'
 import { linkToModel, type LinkChoice } from './states/model-link'
 import { checkView, deviceView, listedChangeView, modelView, stateOf, staysOf } from './views'
@@ -43,7 +44,10 @@ export async function getConnection(session: AuthorizedSession, now = new Date()
 
 export function getInstaller(session: AuthorizedSession, system: string | undefined): Response {
   requireCadConnector(session)
-  return Response.redirect(installerAddress(system), 302)
+  const address = installerAddress(system)
+  const offered = listInstallers().find((one) => one.address === address)
+  if (offered) captureCadStep({ owner: personOf(session), computer: null }, 'cad_installer_downloaded', { system: offered.system, version: offered.version, signed: offered.signed })
+  return Response.redirect(address, 302)
 }
 
 /** A model whose project this person may no longer open is one they can link again, not a door that is shut. */
@@ -146,6 +150,11 @@ export async function linkModel(session: AuthorizedSession, projectId: string, p
   if (!open) throw new NotFoundError('This model is not open any more.')
   await linkToModel(owner, open.instance, projectId, choice)
   await tellPerson(owner, { kind: 'cad.connection' })
+  const at = { deviceId: open.instance.deviceId, instanceId: open.instance.id }
+  bestEffortInBackground('recording a linked model', async () => {
+    await noteCadStep(owner, at, 'cad_project_linked', { project_kind: open.instance.projectKind, same_model: choice.sameModelAs !== undefined })
+    if (choice.shares !== undefined) await noteCadStep(owner, at, 'cad_copy_answered', { shares: choice.shares })
+  })
   return projectView(session, projectId)
 }
 

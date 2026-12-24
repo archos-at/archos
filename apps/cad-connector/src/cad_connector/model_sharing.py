@@ -10,6 +10,7 @@ from cad_connector.archicad_port import ConnectionLost, canonical, standing_back
 from cad_connector.element_facts import read_pieces
 from cad_connector.element_pieces import BUILT, FURNISHED
 from cad_connector.element_reads import elements_of, read_rows
+from cad_connector.failures import note_failure
 from cad_connector.instances import Instance, ProjectSwitched
 from cad_connector.machine_files import place_of
 from cad_connector.model_copy import Moment
@@ -120,6 +121,7 @@ class ModelSharing:
         except Exception as error:
             one.next_at = time.monotonic() + REFUSED_SECONDS
             log.error("Sharing a model failed: %s at %s", type(error).__name__, place_of(error))
+            note_failure(error, "sharing", str(one.instance.version))
 
     async def _step(self, one: Following) -> None:
         instance, copy = one.instance, one.instance.copy

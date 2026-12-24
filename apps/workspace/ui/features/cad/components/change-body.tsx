@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
+import { MODEL_CONTENT } from '@/lib/analytics/posthog-config'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { countedRows, elementsIn } from '@/lib/cad/change-selection'
 import { valuesByProperty, type CadIdentities } from '@/lib/cad/picture'
@@ -89,7 +90,7 @@ export function ChangeBody({ change, selection, onAsk, onChanged }: ChangeBodyPr
   const told = useMemo(() => toldBy(change), [change])
   return (
     <ToldFieldsProvider value={told}>
-      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status}>
+      <div className="flex min-w-0 flex-col gap-3" data-testid="cad-change" data-status={status} {...MODEL_CONTENT}>
         <ChangeHeadline change={change} selection={selection} />
         {titleTellsMore(change) && <p className="text-sm [overflow-wrap:anywhere] text-pretty">{change.title}</p>}
         {(status === 'previewed' || status === 'applying') && <ChangeKinds rows={selection?.kept ?? changes} />}
@@ -225,7 +226,7 @@ export function ChangeDetails({
   if (changes.length === 0) return null
   return (
     <ToldFieldsProvider value={told}>
-      <Collapsible className="group/details flex min-w-0 flex-col">
+      <Collapsible className="group/details flex min-w-0 flex-col" data-testid="cad-change-details" {...MODEL_CONTENT}>
         <CollapsibleTrigger asChild>
           <Button
             type="button"

@@ -35,6 +35,15 @@ class Scenario:
         self.support = machine.root / SUPPORT
         self.address = self.support / "workspace-address"
 
+    def record(self) -> dict:
+        return json.loads((self.support / "install-outcome.json").read_text(encoding="utf-8"))
+
+    def recorded(self, outcome: str, action: str = "install") -> bool:
+        record = self.record()
+        fields = ("schema", "version", "action", "outcome", "installed", "quiet", "at")
+        at_second = re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", record["at"]) is not None
+        return list(record) == list(fields) and (record["action"], record["outcome"]) == (action, outcome) and at_second
+
     def check(self, holds: bool, what: str) -> None:
         if not holds:
             print(self.machine.log[-8000:])
@@ -63,6 +72,8 @@ class Scenario:
 
     def refusals(self) -> None:
         self.check(self.machine.install() != 0, "without Archicad nothing is installed")
+        self.check(self.recorded("no_archicad"), "and the record says that no Archicad was found")
+        self.check(self.record()["quiet"] is False, "and that a person ran it")
         too_old = self.new_archicad(24, "Add-Ons")
         self.check(self.machine.install() != 0, "beside an Archicad that is too old nothing is installed")
         self.check([one.name for one in too_old.iterdir()] == ["Files"], "and it is left alone")
@@ -80,14 +91,19 @@ class Scenario:
         ):
             self.machine.write(self.address, wrong)
             self.check(self.machine.install() != 0, f"the address {wrong!r} is refused")
+            self.check(self.recorded("bad_address"), "and the record says so")
         self.machine.write(self.address, "https://Office.example.com/\n")
         self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
         self.check(self.machine.install_unattended() != 0, "while Archicad runs nothing is installed")
+        self.check(self.recorded("archicad_open"), "and the record says Archicad was open")
+        self.check(self.record()["quiet"] is True, "and that nobody was asked")
         self.machine.stop()
         self.check(not self.panel.exists(), "and nothing was put in place")
 
     def installation(self) -> None:
         self.check(self.machine.install() == 0, "the installation succeeds")
+        record, installed = self.record(), self.setting("package_version")
+        self.check(self.recorded("done") and record["installed"] == record["version"] == installed, "and is recorded")
         for add_ons, version in ((self.first, 27), (self.second, 29), (self.third, 30), (self.fourth, 28)):
             program = f"WorkspacePanel/WorkspacePanel_AC{version}.bundle/Contents/MacOS/WorkspacePanel_AC{version}"
             self.check((add_ons / program).is_file(), f"the add-on for {version} is in {add_ons.name}")
@@ -115,6 +131,7 @@ class Scenario:
     def removal(self) -> None:
         self.machine.start(self.first.parent / "Archicad 27.app" / "Contents" / "MacOS" / "Archicad")
         self.check(self.machine.uninstall() != 0, "while Archicad runs nothing is removed")
+        self.check(self.recorded("archicad_open", "remove"), "and the record says why")
         self.machine.stop()
         self.machine.write(self.address, "https://Office.example.com/\n")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
@@ -130,6 +147,7 @@ class Scenario:
         self.check(self.machine.install_unattended() == 0, "beside an older Tapir the installation succeeds")
         self.check(not self.tapir(self.first, 27).exists(), "and adds no second Tapir")
         self.check("is not version 3" in self.reported(), "and says that the old one does not fit")
+        self.check(self.recorded("unsuitable_tapir"), "and records it")
         self.check(self.machine.uninstall() == 0, "the removal succeeds")
         self.check(files_in(self.first / "Tools") == old, "and leaves that Tapir as it was")
         self.renewed_tapir(old)
@@ -214,6 +232,7 @@ class ScriptedScenario(Scenario):
         self.check(self.machine.install() != 0, "this earlier build over it changes nothing for a person at the screen")
         self.check(self.setting("package_version") == later, "so the later one stays")
         self.check("schon eine neuere Version" in asked.read_text(), "and says in German that a newer one is installed")
+        self.check(self.recorded("newer_installed"), "and records that a newer one is there")
         self.check(self.machine.install(COMMAND_LINE_INSTALL="1") == 0, "from the command line it installs as asked")
         self.check(self.setting("package_version") == this, "and is the version installed then")
         self.check(self.machine.install() == 0, "the same build again installs at the screen")
