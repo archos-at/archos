@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
-from cad_connector.command_reads import STAND_INS
+from cad_connector.command_reads import ANSWERED_HERE
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.step_schema import resolved, withholding
 from cad_connector.wire import CallFailed
@@ -275,6 +275,7 @@ def test_the_view_image_is_offered_on_every_archicad_and_stood_in_for_where_tapi
 def test_a_stand_in_is_named_only_for_a_read_that_the_connector_answers_and_tapir_has_later():
     policy = command_policy()
     stood_in = {name: one for name, one in policy.commands.items() if one.stand_in}
-    assert stood_in.keys() == STAND_INS.keys()
+    assert stood_in
+    assert stood_in.keys() <= ANSWERED_HERE.keys()
     assert [one.name for one in stood_in.values() if one.access != "read"] == []
     assert [one.name for one in stood_in.values() if policy.commands[one.stand_in].since >= one.since] == []

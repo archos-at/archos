@@ -10,9 +10,9 @@ from cad_connector.command_policy import Command, Policy, command_policy, schema
 from cad_connector.instances import Instance
 from cad_connector.measured_units import ANSWERED_UNITS, with_units
 from cad_connector.official_server import ToolAnswer, ToolRefused
-from cad_connector.saved_window import DESCRIPTION, picture_of_the_window_in_front
 from cad_connector.sent_pictures import fitted
 from cad_connector.step_schema import params_problem, withholding
+from cad_connector.view_image import STOOD_IN_DESCRIPTION, VIEW_IMAGE, picture_of_the_view
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
 
 SEARCH_PAGES = 4
@@ -23,16 +23,15 @@ schemas: dict[str, dict] = {}
 
 
 @dataclass(frozen=True)
-class StandIn:
-    """How the connector answers a read where Tapir lacks it, and what the read is said to do there."""
+class OwnAnswer:
+    """A read the connector answers itself on every version, given whether Tapir has it there; where Tapir lacks it,
+    through its stand-in, and the listing says what it does then."""
 
-    answer: Callable[[Instance, Mapping[str, Any]], Awaitable[ToolAnswer]]
-    description: str
+    answer: Callable[[Instance, Mapping[str, Any], bool], Awaitable[ToolAnswer]]
+    stood_in_description: str
 
 
-STAND_INS: Mapping[str, StandIn] = {
-    "project_get_current_view_image": StandIn(picture_of_the_window_in_front, DESCRIPTION),
-}
+ANSWERED_HERE: Mapping[str, OwnAnswer] = {VIEW_IMAGE: OwnAnswer(picture_of_the_view, STOOD_IN_DESCRIPTION)}
 
 
 async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
@@ -58,7 +57,7 @@ def _listed(policy: Policy, match: dict, version: int) -> dict:
         return {"name": name, "access": "refused", "description": reason}
     command = policy.commands[name]
     stood_in = policy.stands_in(command, version)
-    description = STAND_INS[name].description if stood_in else in_short(match["description"])
+    description = ANSWERED_HERE[name].stood_in_description if stood_in else in_short(match["description"])
     return {"name": name, "access": command.access, "description": description, **_unrehearsed(command)}
 
 
@@ -114,8 +113,8 @@ async def call_command(instance: Instance, wanted: CallInput) -> dict:
     stood_in = policy.stands_in(command, instance.version)
     if (command.withheld or stood_in) and (problem := params_problem(schema, wanted.params)):
         raise CallFailed("invalid", f"{wanted.name}: {problem}.")
-    if stood_in:
-        found, more = await STAND_INS[command.name].answer(instance, wanted.params), None
+    if (own := ANSWERED_HERE.get(command.name)) is not None:
+        found, more = await own.answer(instance, wanted.params, not stood_in), None
     else:
         found, more = await _joined(instance, command, params, wanted.page_token)
     answer = await with_units(instance, params, found.content)

@@ -10,7 +10,8 @@ const READ_MS = 45_000
 
 const guidsOf = (rows: unknown): string[] =>
   Array.isArray(rows) ? rows.flatMap((row) => (isRecord(row) && typeof row.guid === 'string' ? [row.guid] : [])) : []
-const LOOK = 'The person sees another view now. Look at it with `project_get_current_view_image` before you describe it.'
+const LOOK =
+  'The person sees another view now. Look with `project_get_current_view_image` before you describe it, and take its picture for that view only where its answer says `showsWindowInFront: true`.'
 
 export async function readModel(
   session: AuthorizedSession,

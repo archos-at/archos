@@ -3,5 +3,8 @@
 # date: 2026-12-24
 fixes:
   - >
-    In Archicad 25 to 29, ARCHOS could not see the view you work in when it wanted to describe it.
-    It now looks at the window in front, a plan, a section, a layout or the 3D window, and leaves no picture file on your computer.
+    In Archicad 25 to 29, ARCHOS can now look at the window you have in front, wherever Archicad lets that window be
+    saved as a picture. It leaves no picture file on your computer.
+  - >
+    In every Archicad, ARCHOS is now told when its picture shows another window than the one you have in front, such
+    as the 3D window while you work in a plan.

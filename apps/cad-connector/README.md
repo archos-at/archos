@@ -92,8 +92,8 @@ stored data names that parameter in `touches`, so that the card shows it whateve
 the agent says of it. `presets` are always sent, such as that a file is never
 written over, and a field or a choice in `withheld` is never taken. Where Tapir
 lacks a read in an older Archicad, `stand_in` names the command the connector
-answers it with there (`STAND_INS` in `command_reads.py`); called by itself, the
-stand-in keeps its own access.
+answers it with there (`ANSWERED_HERE` in `command_reads.py`); called by itself,
+the stand-in keeps its own access.
 
 ## Package it
 
