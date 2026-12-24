@@ -27,12 +27,14 @@ import {
   allRows,
   isLinked,
   lookGroupRow,
+  plainlyFailed,
   roundGist,
   type LinkSelection,
   type WorkRound,
   type WorkRow,
 } from '../../lib/work-list'
 import { draftLinkPath } from '../../lib/draft-links'
+import { failedSentence, failedWords } from '../../lib/failed-steps'
 import { pageOfStep } from '../../lib/workspace-operations'
 import { useChatStore } from '../../store'
 import {
@@ -329,9 +331,13 @@ export const WorkRowView: FC<{
   )
 }
 
-const rowHead = (t: Translator, row: WorkRow, linking?: RowLinking): string => {
+const namedAction = (row: WorkRow, linking?: RowLinking): StoredAction => {
   const title = row.action.target ? linking?.nameOf?.(row.action.target) : undefined
-  const parts = workParts(t, title ? { ...row.action, title } : row.action, row.fold ? { fold: row.fold } : {})
+  return title ? { ...row.action, title } : row.action
+}
+
+const rowHead = (t: Translator, row: WorkRow, linking?: RowLinking): string => {
+  const parts = workParts(t, namedAction(row, linking), row.fold ? { fold: row.fold } : {})
   return [parts.verb, parts.object].filter(Boolean).join(' ')
 }
 
@@ -360,7 +366,9 @@ export const RoundCalls: FC<{
   const gist = useMemo(() => roundGist(round), [round])
   const foldable = folds && gist.calls > 1
   const top = !leads ? 'mt-1' : compact && !foldable ? LEADS_COMPACT : LEADS_LINE
-  const others = gist.calls - (round.rows[0]?.fold?.count ?? 1)
+  const failedLead = leads ? allRows(round).find(plainlyFailed) : undefined
+  const lead = failedLead ?? round.rows[0]
+  const others = gist.calls - (lead?.fold?.count ?? 1)
   const linked = allRows(round).some((row) => isLinked(linking?.selection ?? null, row.callIds))
   const open = !foldable || opened || linked
   const rows = showMore ? [...round.rows, ...round.more] : round.rows
@@ -447,9 +455,9 @@ export const RoundCalls: FC<{
           ))}
         </span>
         <span className="min-w-0">
-          {leads && round.rows[0] ? (
+          {leads && lead ? (
             <>
-              <span className="text-foreground">{rowHead(t, round.rows[0], linking)}</span>
+              <span className="text-foreground">{failedLead ? failedSentence(t, namedAction(failedLead, linking)) : rowHead(t, lead, linking)}</span>
               {others > 0 && `\u00A0· ${t('thinking.work.gistMore', { count: others })}`}
             </>
           ) : (
@@ -457,7 +465,7 @@ export const RoundCalls: FC<{
           )}
           {[
             gist.misses > 0 && t('thinking.work.gistMisses', { count: gist.misses }),
-            gist.failed > 0 && t('thinking.work.gistFailed', { count: gist.failed }),
+            gist.failed > (failedLead ? 1 : 0) && failedWords(t, gist.failedBy).full,
           ]
             .filter((clause) => clause !== false)
             .map((clause) => (

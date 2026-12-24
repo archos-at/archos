@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    Lengths, areas, volumes and angles read from the open Archicad model now
+    always come with their unit, so an answer no longer gives a stair height
+    as a bare number. The connect dialog in Archicad now says where copying
+    into the project can be switched off: in the palette, from the menu.

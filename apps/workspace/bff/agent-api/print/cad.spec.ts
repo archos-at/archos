@@ -233,6 +233,17 @@ describe('the change print', () => {
     expect(partly).toContain("Archicad's own values were read for 80 of 200 elements; what Archicad works out for the rest is not on the card")
   })
 
+  it('says what each value before and after is in, for asked values and for what Archicad works out', () => {
+    const sill = { guid: GUID, type: 'Window', elementId: 'F-1', story: 1, action: 'set', field: 'WindowDoor_SillHeightFromAnchor', before: 0.6, after: 0.9, unit: 'm' }
+    const turned = { ...sill, field: 'Türen/Öffnungswinkel', before: 90, after: 110, unit: 'deg' }
+    const head = { ...sill, action: 'modify', field: 'WindowDoor_HeadHeightFromAnchor', before: '210,0', after: '240,0', unit: 'cm', follows: true }
+    const text = said(cadChange({ id: GUID, title: '1 Fenster', cadProjectName: 'Haus', status: 'previewed', changes: [sill, turned, head], outcome: null }))
+    expect(text).toContain('| before | after | unit')
+    expect(text).toContain('| 0.6 | 0.9 | m')
+    expect(text).toContain('| 90 | 110 | deg')
+    expect(text).toContain('| 210,0 | 240,0 | cm')
+  })
+
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {
     const zones = (count: number) => Array.from({ length: count }, (_, at) => ({ guid: `${GUID}${at}` }))
     const change = { id: GUID, title: 'AW dicker', cadProjectName: 'Haus', changes: [], outdatedZones: zones(3), outcome: null }

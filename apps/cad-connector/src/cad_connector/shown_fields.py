@@ -12,6 +12,7 @@ from cad_connector.element_details import (
 )
 from cad_connector.element_drafts import ROTATION, RUNS, TEXT, FieldChange
 from cad_connector.instances import Instance
+from cad_connector.property_catalogue import UNITS
 from cad_connector.wire import CallFailed, ChangeRow, ElementRow
 
 FIELD_KEYS = {path: key for key, (_, path) in SETTABLE.items()} | {"id": "General_ElementID", "floorIndex": "story"}
@@ -41,6 +42,7 @@ class ShownFields:
             field=self.name(change.path, element.type),
             before=self.value(change.path, change.before),
             after=self.value(change.path, change.after),
+            unit=UNITS["angle"] if _in_degrees(change.path, change.before, change.after) else None,
         )
 
     def name(self, path: str, element_type: str | None = None) -> str:
@@ -66,7 +68,7 @@ class ShownFields:
         if path == "floorIndex" and is_number(value):
             return self.stories.get(int(value)) or str(int(value))
         if is_number(value) and not isinstance(value, int):
-            return _rounded(math.degrees(value)) if is_angle(path) or path == ROTATION else _rounded(value)
+            return _rounded(math.degrees(value)) if _in_degrees(path, value) else _rounded(value)
         return value
 
     def _inner(self, path: str, value: Any) -> Any:
@@ -79,6 +81,11 @@ class ShownFields:
             rest = [f"… {len(corners)}"] if len(corners) > SHOWN_POINTS else []
             return "  ".join([*corners[:SHOWN_POINTS], *rest])
         return [self.value(path, one) for one in value]
+
+
+def _in_degrees(path: str, *values: Any) -> bool:
+    turned = is_angle(path) or path == ROTATION
+    return turned and any(is_number(one) and not isinstance(one, int) for one in values)
 
 
 def _rounded(value: float, digits: int = 6) -> float:
