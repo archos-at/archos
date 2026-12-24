@@ -31,6 +31,7 @@ export interface Look {
   readonly italic?: boolean
   readonly struck?: boolean
   readonly underlined?: boolean
+  readonly raised?: boolean
 }
 
 export interface Picture {
@@ -39,7 +40,7 @@ export interface Picture {
   readonly height: number
 }
 
-function runLook({ face = 'text', size = TEXT, ink, fill, italic, struck, underlined }: Look): string {
+function runLook({ face = 'text', size = TEXT, ink, fill, italic, struck, underlined, raised }: Look): string {
   const font = FACES[face]
   const points = Math.round(size * HALF_POINTS)
   return [
@@ -50,6 +51,7 @@ function runLook({ face = 'text', size = TEXT, ink, fill, italic, struck, underl
     `<w:sz w:val="${points}"/><w:szCs w:val="${points}"/>`,
     underlined ? `<w:u w:val="single" w:color="${INK.edge}"/>` : '',
     fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : '',
+    raised ? '<w:vertAlign w:val="superscript"/>' : '',
   ].join('')
 }
 
@@ -139,6 +141,7 @@ const SECTION = `<w:sectPr><w:pgSz w:w="${twips(SHEET.width)}" w:h="${twips(SHEE
 export class PictureParts {
   private readonly media: { path: string; content: string | Uint8Array }[] = []
   private readonly known = new Map<string | Uint8Array, string>()
+  private readonly links: string[] = []
   private shown = 0
 
   private relationOf(content: string | Uint8Array): string {
@@ -149,6 +152,12 @@ export class PictureParts {
     const id = `picture${this.media.length}`
     this.known.set(content, id)
     return id
+  }
+
+  linked(content: string, url: string | null): string {
+    if (url === null) return content
+    if (!this.links.includes(url)) this.links.push(url)
+    return `<w:hyperlink r:id="link${this.links.indexOf(url) + 1}">${content}</w:hyperlink>`
   }
 
   sign(svg: string, size: number): string {
@@ -170,7 +179,10 @@ export class PictureParts {
   }
 
   wordFile(body: string): Uint8Array {
-    const relations = this.media.map(({ path }, at) => `<Relationship Id="picture${at + 1}" Type="${R}/image" Target="${path}"/>`).join('')
+    const relations = [
+      ...this.media.map(({ path }, at) => `<Relationship Id="picture${at + 1}" Type="${R}/image" Target="${path}"/>`),
+      ...this.links.map((url, at) => `<Relationship Id="link${at + 1}" Type="${R}/hyperlink" Target="${escapeXml(url)}" TargetMode="External"/>`),
+    ].join('')
     const drawing = 'http://schemas.openxmlformats.org/drawingml/2006'
     return createZip([
       { path: '[Content_Types].xml', content: CONTENT_TYPES },

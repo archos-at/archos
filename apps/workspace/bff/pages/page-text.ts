@@ -1,3 +1,5 @@
+import { isUuid } from '@/lib/ids'
+import { citationsIn } from '@/lib/text/page-citations'
 import type { TextEdit } from './page-wire'
 
 export const EMPTY_PAGE_TEXT = '\n'
@@ -11,6 +13,14 @@ const DOCUMENT_LINK = /\/app\/[^\s()<>"'\]]*[?&]doc=([0-9a-f]{8}(?:-[0-9a-f]{4})
 export function documentsNamedIn(markdown: string): string[] {
   return [...new Set([...markdown.matchAll(DOCUMENT_LINK)].map((match) => match[1].toLowerCase()))]
 }
+
+/** The documents a page rests on or leads to: those it links and those it cites. */
+export function documentsLinkedIn(markdown: string): string[] {
+  const cited = citationsIn(markdown).flatMap(({ document }) => (document && isUuid(document) ? [document.toLowerCase()] : []))
+  return [...new Set([...documentsNamedIn(markdown), ...cited])]
+}
+
+export const wholePageText = (markdown: string): string => `${withoutBlankEdges(markdown)}\n`
 
 export function withoutBlankEdges(markdown: string): string {
   return markdown.replace(/^(?:[ \t\r]*\n)+/, '').replace(/[ \t\r\n]+$/, '')

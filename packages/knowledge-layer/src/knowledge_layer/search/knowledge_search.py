@@ -326,7 +326,8 @@ def path_scope(
         return shelf, folder, file_name
     if parsed.mount is None or parsed.mount == "drafts":
         raise ValueError(
-            f'"{path}" is no place knowledge_search reads: /project/, /office/, /chat/, /law/oib/ or a folder in one.'
+            f'"{path}" is no place knowledge_search reads: /project/, /office/, /personal/, /chat/, /law/oib/ '
+            "or a folder in one."
         )
     shelf_value = {"office_shelf": "office"}.get(MOUNT_SHELVES[parsed.mount], MOUNT_SHELVES[parsed.mount])
     leaf_file = file_name_candidates(parsed.leaf)[0] if parsed.leaf else None

@@ -2,6 +2,7 @@ import type { RevisionRef } from '@/lib/documents/revision-links'
 import type { Shelf } from '@/lib/source-kinds'
 import { citedLoci, type CitationLocus, type CitedDocument } from './model'
 import { isHttpUrl } from './text'
+import { isLawTextUrl } from '@/lib/law-text/hosts'
 import { parseKbLocator, type KbCitationLocator } from './locator'
 import {
   isIndexedFromRendition,
@@ -89,22 +90,6 @@ const documentLocator = (doc: CitedDocument): KbCitationLocator | null => {
 
 export const citedFileName = (doc: CitedDocument): string | null => documentLocator(doc)?.filename ?? null
 
-export const RIS_DOCUMENT_HOSTS: ReadonlySet<string> = new Set([
-  'www.ris.bka.gv.at',
-  'ris.bka.gv.at',
-  'data.bka.gv.at',
-])
-
-export const isRisUrl = (url: string | undefined | null): boolean => {
-  if (!url) return false
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' && RIS_DOCUMENT_HOSTS.has(parsed.hostname.toLowerCase())
-  } catch {
-    return false
-  }
-}
-
 const isActionable = (locus: CitationLocus | undefined): locus is CitationLocus =>
   locus != null &&
   ((typeof locus.page === 'number' && Number.isFinite(locus.page)) || !!locus.snippet?.trim())
@@ -133,7 +118,7 @@ const storedByName = (
 }
 
 const addressTarget = (doc: CitedDocument, url: string, snippet: string | undefined): CitationTarget =>
-  isRisUrl(url) ? { kind: 'ris', title: doc.title, url, snippet } : { kind: 'url', url }
+  isLawTextUrl(url) ? { kind: 'ris', title: doc.title, url, snippet } : { kind: 'url', url }
 
 export const resolveCitationTarget = (
   doc: CitedDocument,

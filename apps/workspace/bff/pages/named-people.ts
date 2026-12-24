@@ -2,6 +2,7 @@ import type { Heading, Nodes, Paragraph, TableRow } from 'mdast'
 import type { TextDirective } from 'mdast-util-directive'
 import { wordsIn } from '@/lib/annotations/document-words'
 import { excerptAround } from '@/lib/text/excerpt'
+import { withoutCitations } from '@/lib/text/page-citations'
 import { PERSON_DIRECTIVE } from '@/lib/text/page-directives'
 import { pageTree } from '@/lib/text/page-tree'
 
@@ -33,7 +34,7 @@ function lineInWords(line: Line, source: string): string {
 
 export function peopleNamedIn(markdown: string): NamedPerson[] {
   if (!markdown.includes(`:${PERSON_DIRECTIVE}[`)) return []
-  const { source, tree } = pageTree(markdown)
+  const { source, tree } = pageTree(withoutCitations(markdown))
   const named = new Map<string, NamedPerson>()
   for (const line of found(tree, isLine)) {
     for (const person of found(line, isPerson)) {

@@ -84,7 +84,7 @@ function takeMarkup(reading: Reading, written: string, groups: Readonly<Record<s
   const { name, closes, empty, attributes = '', upload, label = '', cited, listing } = groups
   if (listing !== undefined) return reading.add(listing === '' ? '' : node('code', {}, [listing.replaceAll('<\\/code>', '</code>')]))
   if (upload !== undefined) return reading.add(node('file', { source: upload }, label === '' ? [] : [label]))
-  if (cited !== undefined) return reading.add(node('link-preview', { url: cited }))
+  if (cited !== undefined) return reading.add(node('citation', { url: cited }))
   if (name === undefined || !TAGS.has(name)) return reading.add(written)
   if (closes) return reading.end(name)
   const started = node(name, attributesIn(attributes))

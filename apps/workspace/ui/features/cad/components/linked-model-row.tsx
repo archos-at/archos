@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState, type JSX } from 'react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
+import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
@@ -14,6 +16,7 @@ import { useCadClient } from '../hooks/client-context'
 import { useCopyStanding } from '../hooks/use-copy-standing'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { problemOf, type CadProblem } from '../lib/client'
+import { modelAnchorOf, modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
 import { CopyingSentence } from './copying-sentence'
 import { ShareOpenModel } from './model-sharing'
@@ -39,6 +42,8 @@ export function LinkedModelRow({
   useEffect(() => void reload(), [model, reload])
   const shared = (model.shares && data?.find((one) => one.id === model.linkedModelId)) || null
   const name = model.projectName || t('connect.untitled')
+  const anchor = modelAnchorOf(model.projectKey)
+  const arrived = useArrival<HTMLLIElement>(anchor)
 
   const copy = async (on: boolean): Promise<void> => {
     if (!projectId || !shared) return
@@ -52,7 +57,9 @@ export function LinkedModelRow({
 
   return (
     <li
-      className={cn(ROW_HAIRLINE, 'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
+      ref={arrived}
+      id={anchor}
+      className={cn(ROW_HAIRLINE, 'target:bg-hover flex min-h-14 scroll-mt-6 flex-wrap items-center gap-x-3 gap-y-1 py-2')}
       data-testid="cad-linked-model"
       data-copying={shared?.standing.copying.kind}
     >
@@ -71,7 +78,7 @@ export function LinkedModelRow({
             {t('connect.wrongProject')}
           </Button>
         </div>
-        {shared && <CopyState shared={shared} />}
+        {shared && <CopyState shared={shared} projectId={projectId} />}
         {!model.shares && <p className="text-meta text-muted-foreground">{t(sharesModels ? 'sharing.notShared' : 'sharing.off')}</p>}
         {problem && (
           <p role="alert" className="text-destructive text-sm">
@@ -97,14 +104,24 @@ export function LinkedModelRow({
   )
 }
 
-function CopyState({ shared }: { shared: CadSharedModelView }): JSX.Element {
+/** Which versions came and when: the newest here, every one of them a press away in the project's files. */
+function CopyState({ shared, projectId }: { shared: CadSharedModelView; projectId: string | null }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { version, stopped } = useCopyStanding()(shared.standing)
   const { kind } = shared.standing.copying
   const beside = kind === 'office-off' ? stopped : kind === 'on' && shared.current ? t('sharing.current') : null
+  const versions = projectId && shared.documentId && shared.standing.newest ? modelFileHref(projectId, shared.documentId) : null
   return (
     <p className="text-meta text-muted-foreground" data-testid="cad-copy-state">
       {[version, beside].filter(Boolean).join(CLAUSE_JOIN)}
+      {versions && (
+        <>
+          {CLAUSE_JOIN}
+          <Link href={versions} className="underline underline-offset-4" data-attr="cad-model-versions">
+            {t('sharing.versions')}
+          </Link>
+        </>
+      )}
     </p>
   )
 }

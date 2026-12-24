@@ -43,8 +43,7 @@ function Header() {
             />
           )}
           search={{ value: query, onChange: setQuery, onSubmit: () => {}, onClear: () => setQuery('') }}
-          newPage={NEW_PAGE}
-          upload={phone ? undefined : <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders newPage={NEW_PAGE} onSendByMail={() => {}} />}
+          add={phone ? undefined : <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders newPage={NEW_PAGE} onNewFolder={() => {}} onImportPages={() => {}} onSendByMail={() => {}} />}
         />
       </ProjectSectionActions>
     </ProjectSectionFrame>

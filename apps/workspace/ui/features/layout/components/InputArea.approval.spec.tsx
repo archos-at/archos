@@ -103,6 +103,7 @@ const decisions = () => requests.filter((line) => line.startsWith('POST') || lin
 /** The panel ignores a yes in the first moment; this lets that moment pass. */
 const looked = async (): Promise<void> => {
   await button(/^Allow once/)
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Allow once/ })).not.toHaveAttribute('aria-disabled'))
   const clock = performance.now()
   vi.spyOn(performance, 'now').mockReturnValue(clock + 5000)
 }

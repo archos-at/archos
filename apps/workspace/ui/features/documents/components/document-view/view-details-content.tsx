@@ -13,7 +13,7 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
 import { QuarantineFindings } from '../quarantine-findings'
-import { failedWithPreviousVersion, isCitable } from '../document-status'
+import { failedWithPreviousVersion, isReadyToAskAbout } from '../document-status'
 import { AgentReading } from '../agent-reading'
 import { PageReadings } from '../page-readings'
 import { IngestFailureNotice } from '../ingest-failure-notice'
@@ -107,7 +107,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     </Item>
                   </InspectorGroup>
                 )}
-                {projectId && canCollaborate && isCitable(file) && (
+                {projectId && canCollaborate && isReadyToAskAbout(file) && (
                   <AskColleagueButton projectId={projectId} file={file} documentId={file.id} />
                 )}
               </div>

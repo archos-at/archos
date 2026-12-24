@@ -5,6 +5,7 @@ export const SYSTEM_CARD_TYPES = [
   'memory_proposal',
   'document_grid',
   'document_draft',
+  'page',
   'task_created',
   'file_operation_proposal',
   'operation_proposal',

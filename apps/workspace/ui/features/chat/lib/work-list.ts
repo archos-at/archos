@@ -4,7 +4,7 @@ import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-st
 import { asItTurnedOut } from './open-model-words'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
-import { isConnectorStep, mayWrite, operationWording, outcomeUnclear } from './workspace-operations'
+import { isConnectorStep, mayWrite, operationWording, outcomeUnclear, pageOfStep } from './workspace-operations'
 
 export const MAX_ROWS = 5
 export const KEPT_ROWS = 3
@@ -87,7 +87,7 @@ const foldKey = (row: WorkRow): string | null =>
   opensFolder(row.action) ||
   looksAtDraft(row.action)
     ? null
-    : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}:${row.action.connectorId ?? ''}:${row.action.connectorTool ?? ''}`
+    : `${row.action.verb}:${row.action.proposed ? 'proposed' : ''}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}:${row.action.connectorId ?? ''}:${row.action.connectorTool ?? ''}:${pageOfStep(row.action) ?? ''}`
 
 export function foldRows(rows: readonly WorkRow[]): WorkRow[] {
   const groups = new Map<string, WorkRow[]>()

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript-api'
-import { srcEntries, srcPath } from './source-tree'
+import { SOURCE_DIRS, srcEntries, srcPath } from './source-tree'
 
 export { ts }
 
@@ -20,8 +20,8 @@ export function parseSource(file: string, root: string = process.cwd()): ts.Sour
   return parseSourceText(readFileSync(path, 'utf8'), relative(root, path).replace(/\\/g, '/'))
 }
 
-export function productionSources(root: string = process.cwd()): string[] {
-  return srcEntries(root)
+export function productionSources(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
+  return srcEntries(root, under)
     .filter((key) => SCRIPT.test(key) && !key.endsWith('.d.ts') && !TEST.test(key))
     .map((key) => relative(root, srcPath(key, root)).replace(/\\/g, '/'))
     .sort()

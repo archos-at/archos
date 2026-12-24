@@ -267,6 +267,12 @@ void leavesNoPlaceholderInATextOrPage ()
     }
 }
 
+void saysWhereInThePaletteCopyingIsSwitchedOff ()
+{
+    CHECK (textsIn (Language::German).connectExplanation.find ("hier in der Palette, unter \xE2\x80\x9EWas ins Projekt kommt\xE2\x80\x9C") != std::string::npos);
+    CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette, under \xE2\x80\x9CWhat goes into the project\xE2\x80\x9D") != std::string::npos);
+}
+
 void showsNamesOnOneLine ()
 {
     CHECK_EQUAL (singleLineName ("Anna\r\nBerger"), "Anna  Berger");
@@ -293,6 +299,7 @@ int main ()
     forgivesOldCrashesAfterAStableRun ();
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();
+    saysWhereInThePaletteCopyingIsSwitchedOff ();
     leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();
     return checks::report ("session");

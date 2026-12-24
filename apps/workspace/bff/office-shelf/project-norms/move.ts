@@ -123,7 +123,7 @@ export async function moveNormToOfficeShelf(
   }
 
   if (placement.kind === 'duplicate') {
-    await moveDocumentToBin(session, document.id, request)
+    await moveDocumentToBin(session, document.id, request, { leaveSubpages: { replacedBy: null } })
     const row = await insertReference({ ...reference, officeDocumentId: placement.of.entry.documentId, placedAs: 'duplicate' })
     afterMove(session, projectId)
     return placed(document.id, {
@@ -136,7 +136,7 @@ export async function moveNormToOfficeShelf(
 
   const filed = await fileInOfficeShelf(session, document, name, placement, input, request)
   try {
-    await moveDocumentToBin(session, document.id, request)
+    await moveDocumentToBin(session, document.id, request, { leaveSubpages: { replacedBy: null } })
   } catch (error) {
     await removeBaseKnowledge(session, filed.id, request).catch((cause: unknown) =>
       console.error(`[office-shelf] the copy of ${document.id} stayed in the office shelf after its move failed`, cause)

@@ -15,6 +15,7 @@ SYSTEM_CARD_TYPES = frozenset(
         "operation_proposal",
         "document_grid",
         "document_draft",
+        "page",
         "task_created",
         "file_operation_proposal",
         "canvas_activity",

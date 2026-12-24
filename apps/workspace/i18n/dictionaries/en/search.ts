@@ -100,6 +100,7 @@ export const search = {
   },
   where: {
     officeShelf: 'Office library',
+    personalShelf: 'My files',
     folder: 'Folder',
     separator: ' · ',
   },

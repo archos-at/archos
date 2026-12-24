@@ -5779,7 +5779,7 @@
       "post": {
         "operationId": "document-bin",
         "summary": "Move a document to its shelf’s bin",
-        "description": "Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).",
+        "description": "Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. The pages inside a page, at every depth, go with it (`subpages` counts them); one the caller may not delete stays, one level up, named in `stayed`: tell the person both. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).",
         "tags": [
           "documents"
         ],
@@ -5833,7 +5833,7 @@
       "get": {
         "operationId": "document-bin-run-get",
         "summary": "Read one multi-document delete run",
-        "description": "The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those `refused` with a reason, and `restorableUntil`. Only its starter reads it.",
+        "description": "The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those `refused` with a reason, `subpages` (pages gone with the page they lie in), and `restorableUntil`. Only its starter reads it.",
         "tags": [
           "documents"
         ],
@@ -5943,7 +5943,7 @@
       "post": {
         "operationId": "document-bin-run-start",
         "summary": "Delete several documents and folders of one shelf at once",
-        "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in `binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. Undo with file-run-change `act: undo-bin`.",
+        "description": "Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in `binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, never skipped silently. The pages inside a page go with it. Undo with file-run-change `act: undo-bin`.",
         "tags": [
           "documents"
         ],
@@ -7815,7 +7815,7 @@
       "post": {
         "operationId": "document-restore",
         "summary": "Restore a deleted document from the bin",
-        "description": "Undoes `act: bin`: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.",
+        "description": "Undoes `act: bin`: brings it back to the folder it came from, and reads it again. A page brings the pages that went with it (`subpages`). Refused (409): one that went with its folder, or lay in one with its own access list that is deleted too (`details.folderId`: folder-change `act: restore`) or with the page it lies in (`details.documentId`: restore that).",
         "tags": [
           "documents"
         ],
@@ -8492,7 +8492,7 @@
     "/api/documents/upload": {
       "post": {
         "operationId": "document-upload",
-        "summary": "Upload a file to a project or the office shelf",
+        "summary": "Upload a file to a project, the office shelf or the caller’s own shelf",
         "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
         "tags": [
           "documents"
@@ -8606,7 +8606,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Upload a file to a project or the office shelf",
+          "title": "Upload a file to a project, the office shelf or the caller’s own shelf",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -9300,13 +9300,14 @@
                     "type": "object",
                     "properties": {
                       "scope": {
-                        "description": "Default `office`: every shared shelf. `personal`: the caller’s own.",
+                        "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.",
                         "type": "string",
                         "enum": [
                           "office",
                           "project",
                           "office_shelf",
-                          "personal"
+                          "personal",
+                          "office_and_own"
                         ]
                       },
                       "projectId": {
@@ -9985,7 +9986,7 @@
       "post": {
         "operationId": "wiki-add",
         "summary": "Add a new wiki page, or take one over from Notion",
-        "description": "Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text (`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. It answers the `href` other pages link it by, and what stayed behind, which you tell the person.",
+        "description": "Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text (`markdown`, without the title). The page opens at once with its text, and search finds it after about two minutes. A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. It answers the `href` other pages link it by, and what stayed behind, which you tell the person.",
         "tags": [
           "documents"
         ],
@@ -10033,7 +10034,7 @@
                     "format": "uuid"
                   },
                   "markdown": {
-                    "description": "Its first text, without the title. From Notion: the whole text its fetch answered, <page …> and its tags included, unchanged. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`.",
+                    "description": "Its first text, without the title. From Notion: the whole text its fetch answered, <page …> and its tags included, unchanged. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`.\nEvery figure, requirement and quote taken from a document, guideline or law carries its source right behind its sentence: `:cite[Title, clause, page]{document=\"<id or base-knowledge file name>\" page=\"5\" clause=\"3.1\" quote=\"words exactly as printed\"}`, or `url=\"https://…\"` instead of `document`. Take id, page, clause and address from the passage as it was read; do not search the web for an address, and write no list of sources: the page makes its own.",
                     "type": "string",
                     "maxLength": 400000
                   },
@@ -10235,7 +10236,7 @@
       "get": {
         "operationId": "wiki-read",
         "summary": "Read a wiki page with its links and backlinks",
-        "description": "A page is a Markdown document people write in the workspace. `markdown` is its exact text now, with what someone is still typing; `parent` and `children` name the page it was made in and those made in it, `links` and `linkedFrom` what it names and what names it. `editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that waits for a person to keep or undo it.",
+        "description": "A page is a Markdown document people write in the workspace. `markdown` is its exact text now, with what someone is still typing; `parent` and `children` name the page it was made in and those made in it, `links` and `linkedFrom` what it names and what names it. `editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that search uses once it was quiet for two minutes.",
         "tags": [
           "documents"
         ],
@@ -10287,7 +10288,7 @@
       "patch": {
         "operationId": "wiki-edit",
         "summary": "Add a paragraph to a wiki page, or change its text",
-        "description": "Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, `wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and the refusal says what to send. Notion-flavored Markdown fits here too. It shows to everyone at once as your edit; a person keeps or undoes it.",
+        "description": "Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, `wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and the refusal says what to send. Notion-flavored Markdown fits here too. It is on the page at once, marked as yours; search uses it after about two minutes, and the person can undo it on the page.",
         "tags": [
           "review"
         ],
@@ -10353,7 +10354,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 400000,
-                          "description": "Whole blocks. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`."
+                          "description": "Whole blocks. Markdown: headings, lists, `- [ ]` tasks, tables, quotes, code, `---`, $a^2$ and ```mermaid. Where the delimiter cells of a table are 100 characters long together, their lengths are its column widths. Also, each on lines of its own:\n:::callout{tone=\"note|tip|warning|important\" icon=\"📌\"}\ntext\n:::\n:::details[Label]{level=\"2\"}\ntext that folds away; `level` 1 to 3 makes the label a heading, without it it is a line\n:::\n::::columns\n:::column\n2 to 4 of these\n:::\n:::column\nside by side\n:::\n::::\n::page[Title]{href=\"/app/…?doc=…\"}\n::file[Title]{href=\"/app/…?doc=…\"}\n::file[Name of a file still missing: a person drops it there]\n::contents\n::open-points{project=\"<project id>\"}\nWithin a line, [Title](/app/…?doc=…) links a page and :person[Name]{user=\"user_…\"} names a colleague. Links start at /app/: the `href` of a page, or the link in a listing without its host. A picture stored here is `![Caption](/api/documents/<document id>/file)`.\nEvery figure, requirement and quote taken from a document, guideline or law carries its source right behind its sentence: `:cite[Title, clause, page]{document=\"<id or base-knowledge file name>\" page=\"5\" clause=\"3.1\" quote=\"words exactly as printed\"}`, or `url=\"https://…\"` instead of `document`. Take id, page, clause and address from the passage as it was read; do not search the web for an address, and write no list of sources: the page makes its own."
                         },
                         "position": {
                           "description": "Exactly one of `position`, `before` and `after` says where.",
@@ -10502,6 +10503,60 @@
         }
       }
     },
+    "/api/documents/{id}/page/sources": {
+      "get": {
+        "operationId": "wiki-sources-get",
+        "summary": "Check the sources a wiki page cites: which quotes still stand",
+        "description": "Every document, guideline and address the page’s text cites, each place once, with `page`, `clause` and `quote`. `standing` says whether the quote still holds: `verbatim` it stands there, `absent` it no longer does, `unread` its text cannot be compared, `unquoted` the page names the place without its words, `no-document` the person has no such document. Mend a source with document-version-change `act: edit-page`.",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+            },
+            "description": "The page’s document id, from a document listing, workspace-search or another page’s `links`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Check the sources a wiki page cites: which quotes still stand",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/search": {
       "post": {
         "operationId": "workspace-search",
@@ -10516,16 +10571,17 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Default `office`: every shared shelf. `personal`: the caller’s own.",
+              "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.",
               "type": "string",
               "enum": [
                 "office",
                 "project",
                 "office_shelf",
-                "personal"
+                "personal",
+                "office_and_own"
               ]
             },
-            "description": "Default `office`: every shared shelf. `personal`: the caller’s own."
+            "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both."
           },
           {
             "name": "projectId",
@@ -11031,16 +11087,17 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Default `office`: every shared shelf. `personal`: the caller’s own.",
+              "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.",
               "type": "string",
               "enum": [
                 "office",
                 "project",
                 "office_shelf",
-                "personal"
+                "personal",
+                "office_and_own"
               ]
             },
-            "description": "Default `office`: every shared shelf. `personal`: the caller’s own."
+            "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both."
           },
           {
             "name": "projectId",
@@ -11152,16 +11209,17 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Default `office`: every shared shelf. `personal`: the caller’s own.",
+              "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both.",
               "type": "string",
               "enum": [
                 "office",
                 "project",
                 "office_shelf",
-                "personal"
+                "personal",
+                "office_and_own"
               ]
             },
-            "description": "Default `office`: every shared shelf. `personal`: the caller’s own."
+            "description": "Default `office`: every shared shelf. `personal`: the caller’s own. `office_and_own`: both."
           },
           {
             "name": "projectId",
@@ -20878,7 +20936,7 @@
       "post": {
         "operationId": "document-version-restore",
         "summary": "Start a draft from an older signed-off version",
-        "description": "Opens a new draft carrying the bytes of an older published or superseded version, based on the current one. It becomes current only when a person files or approves it. Refused while the document already has an open draft. Empty body.",
+        "description": "A page shows the older text at once, keeps what was typed last in its history and makes the older text current by itself about two minutes later, while any other file gets a new draft with the older bytes that becomes current only when a person files or approves it. Refused while a page is in review, or while another file has an open draft. Empty body.",
         "tags": [
           "review"
         ],

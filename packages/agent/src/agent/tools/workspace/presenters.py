@@ -44,6 +44,7 @@ from ..measuring_rows import ifc_row
 from ..measuring_rows import look_row
 from ..measuring_rows import search_row
 from . import open_model_rows
+from .app_links import app_links_in
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import OperationProposal
 from .cards import emit_operation_proposal_card
@@ -58,6 +59,8 @@ from .connector_calls import answering_connector
 from .connector_calls import asked_connector
 from .connector_calls import only_manages_connectors
 from .connector_calls import service_failed
+from .pages import PAGE_OPERATIONS
+from .pages import show_page
 
 WORKSPACE_SHELF = "workspace"
 
@@ -144,9 +147,11 @@ def _count_read(result: ToolResult, arguments: dict[str, Any], outcome: dict[str
     structured = result.structured
     if "proposed" in outcome or result.is_error or not isinstance(structured, dict) or structured.get("nextCursor"):
         return
-    items = open_model_rows.counted(route_of(str(arguments.get("name") or ""), arguments.get("input")), structured)
+    route = route_of(str(arguments.get("name") or "").strip(), arguments.get("input"))
+    items = open_model_rows.counted(route, structured)
     if items is not None:
         outcome[door_records.COUNTS_KEY] = {"items": items}
+    if items is not None or route in PAGE_OPERATIONS:
         return
     lists = [value for value in structured.values() if isinstance(value, list)]
     if len(lists) == 1 and all(may_name(collection) for collection in noted_facts().collections):
@@ -174,10 +179,6 @@ async def _hand_over_read(
     )
 
 
-def _no_card(_result: ToolResult, _arguments: dict[str, Any], text: str, _outcome: dict[str, Any]) -> str:
-    return text
-
-
 def _comparison_card(result: ToolResult, arguments: dict[str, Any], text: str, outcome: dict[str, Any]) -> str:
     number = emit_revision_compare_card(result.structured, arguments.get("input"))
     outcome["compare_card"] = number
@@ -192,6 +193,7 @@ def _presenting(show_card: ShowCard) -> Present:
         text = show_card(result, arguments, text, outcome)
         _record_read(result, arguments, outcome)
         if not result.is_error:
+            note_links(app_links_in(result.structured))
             door_records.replay_evidence(result.records)
         _count_read(result, arguments, outcome)
         handed = await _hand_over_read(result, arguments, outcome)
@@ -294,7 +296,7 @@ async def _look_present(result: ToolResult, arguments: dict[str, Any], observed:
     return await door_records.present(result, arguments, observed)
 
 
-DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
+DEFAULT = Presenter(prepare=_as_asked, present=_presenting(show_page))
 
 PRESENTERS: dict[str, Presenter] = {
     memory_notes.MEMORY_NOTE: Presenter(prepare=scoped_notes.prepare_note, present=scoped_notes.present_note),

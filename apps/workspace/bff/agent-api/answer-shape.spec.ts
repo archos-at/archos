@@ -161,7 +161,7 @@ describe('the receipt of every write', () => {
       const text = printed(route, row(1))
       expect(text, route.name).toMatch(/^(?:Done|Started): .+\.\n/)
       expect(nestedCalls(text), route.name).toEqual([])
-      expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |This cannot be undone\.$|The old value is not known here)/m)
+      expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |The person can undo it |This cannot be undone\.$|The old value is not known here)/m)
       expect(text, route.name).not.toMatch(/\bnull\b|\bundefined\b/)
     }
   })

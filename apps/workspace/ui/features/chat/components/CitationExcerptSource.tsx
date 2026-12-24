@@ -6,7 +6,7 @@ import type { ExcerptSourceProps } from '@/shared/components/MarkdownRenderer/an
 import type { CitationRef } from '../lib/citations'
 import { citedFileName, resolveCitationTarget } from '../lib/citations/target'
 import { useChatStore } from '../store'
-import { CitationOpenButton, LocusLine } from './CitationPeek'
+import { CitationOpenButton, LocusLine } from './citation-card'
 import { useCitationScope } from './CitationScope'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useSourcePreviewIndex } from './source-preview/use-source-preview-index'

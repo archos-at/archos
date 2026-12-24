@@ -11,6 +11,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentShelf } from './shelf'
 import { publishShelfChanged } from './shelf-live'
+import { publishNameChanged } from './standing-live'
 import {
   deleteShelfDocumentRow,
   findFreeDocumentName,
@@ -21,6 +22,7 @@ import {
 import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
+import { isPage } from '@/lib/pages/page-document'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { eraseDocument } from './forget'
 import { declareOrLeaveToReconcile } from './declare-changed'
@@ -81,14 +83,14 @@ export async function renameDocument(
   session: AuthorizedSession,
   documentId: string,
   requestedName: string | null,
-  request: Request,
+  request: Request | undefined,
   onConflict?: 'keep_both'
 ): Promise<{ id: string; filename: string; displayName: string | null }> {
   const doc = await getAccessibleDocument(session, documentId, 'write')
 
   let wanted = doc.filename
   if (requestedName !== null) {
-    const validated = validateDocumentName(requestedName)
+    const validated = validateDocumentName(requestedName, { isTitle: isPage(doc) })
     if (!validated.ok) {
       throw new BadRequestError('The document name is not usable', { reason: validated.reason })
     }
@@ -98,6 +100,7 @@ export async function renameDocument(
     doc.folderId === null ? { folderId: null, collectionName: doc.collectionName } : { folderId: doc.folderId }
   const displayName = await showUnder(session, doc, place, wanted, onConflict)
   publishShelfChanged(session.organizationId, documentShelf(doc))
+  publishNameChanged(documentId)
 
   await declareOrLeaveToReconcile(session.organizationId, [documentId], 'rename')
 

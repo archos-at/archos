@@ -1,17 +1,10 @@
 'use client'
 
-import { type FC, type MutableRefObject, type ReactNode, useEffect, useRef, useState } from 'react'
-import { PRESSABLE } from '@/components/ui/press'
+import { type FC, type MutableRefObject, type ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { useBackCloses } from '@/hooks/use-back-closes'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { commonCopy } from '@/i18n/namespaces/common'
-import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
-import { dragAway } from '@/components/ui/drag-away'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { citationSnippet, type CitationRef } from '../lib/citations'
-import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useCitationScope } from './CitationScope'
 import { thumbnailDocumentId } from './CitationPageThumbnail'
 import { CitationPeek } from './CitationPeek'
@@ -23,11 +16,9 @@ import { citedFileName, resolveCitationTarget } from '../lib/citations/target'
 import { useChatStore } from '../store'
 import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-markers'
 import { useAnswerLive } from './CardSlotArrival'
-import { useCoarsePointer } from '../hooks/use-coarse-pointer'
-import { MARKER_PILL, markerTint } from './marker-pill'
-
-/** Out of running text a marker catches a whole touch target around its pill; in a sentence it keeps to its line. */
-const OUT_OF_TEXT = 'touch-target pointer-coarse:h-6 pointer-coarse:min-w-6'
+import { CitedMarker, OUT_OF_TEXT, PENDING_LOOK } from './cited-marker'
+import type { PeekPresentation } from './citation-card'
+import { MARKER_PILL } from './marker-pill'
 
 export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
   href,
@@ -35,13 +26,8 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
   inText = true,
 }) => {
   const scope = useCitationScope()
-  const t = useTranslations(chatCopy)
   const [openDocument, setOpenDocument] = useState<CitationRef | null>(null)
-  const peek = useHoverPopover()
   const live = useAnswerLive()
-  const touch = useCoarsePointer()
-  const returningFocus = useRef(false)
-  const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
   if (pending != null) return live ? <PendingCitationMarker number={pending} inText={inText} /> : <>{`[${pending}]`}</>
@@ -53,76 +39,28 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: bo
 
   return (
     <>
-      <button
-        type="button"
-        data-citation-marker={number}
-        {...peek.triggerProps}
-        onFocus={() => {
-          if (touch || returningFocus.current) peek.triggerProps.onPointerDown()
-          else peek.triggerProps.onFocus()
-        }}
-        onClick={() => {
-          scope.focus(number)
-          const open = touch ? null : openFromMarker.current
-          if (open) open()
-          else peek.triggerProps.onClick()
-        }}
-        aria-label={t('citationPeek.markerAria', {
-          number,
-          label: ref.document.title,
-        })}
-        className={cn(
-          MARKER_PILL,
-          !inText && OUT_OF_TEXT,
-          PRESSABLE,
-          'focus-visible:ring-2 focus-visible:ring-ring/50',
-          'hover:brightness-95 dark:hover:brightness-125'
-        )}
-        style={markerTint(ref.document.tint)}
+      <CitedMarker
+        number={number}
+        name={ref.document.title}
+        tint={ref.document.tint}
+        sheetTitle={<CitationTitle pressedNumber={number} document={ref.document} />}
+        inText={inText}
+        onPress={() => scope.focus(number)}
       >
-        {number}
-      </button>
-      {/* Beside the marker, not around it, and mounted on first engagement:
-          see `HoverPeekPanel`. A read answer holds dozens of these. On a touch
-          device the same content is the body of a bottom sheet instead. */}
-      {touch ? (
-        peek.engaged && (
-          <CitationSheet
-            open={peek.open}
-            onOpenChange={peek.onOpenChange}
-            onInteractOutside={peek.contentProps.onInteractOutside}
-            title={<CitationTitle pressedNumber={number} document={ref.document} />}
-            onReturnFocus={() => {
-              returningFocus.current = true
-              peek.anchorRef.current?.focus({ preventScroll: true })
-              returningFocus.current = false
-            }}
-          >
-            <ResolvedCitationPeek
-              citation={ref}
-              snippet={snippet}
-              presentation="sheet"
-              onOpen={() => {
-                peek.dismiss()
-                setOpenDocument(ref)
-              }}
-            />
-          </CitationSheet>
-        )
-      ) : (
-        <HoverPeekPanel peek={peek} className="w-80 p-3">
+        {({ presentation, dismiss, openFromMarker }) => (
           <ResolvedCitationPeek
             citation={ref}
-            pressedNumber={number}
+            pressedNumber={presentation === 'popover' ? number : undefined}
             snippet={snippet}
+            presentation={presentation}
             openFromMarker={openFromMarker}
             onOpen={() => {
-              peek.dismiss()
+              dismiss()
               setOpenDocument(ref)
             }}
           />
-        </HoverPeekPanel>
-      )}
+        )}
+      </CitedMarker>
       {/* Mounted only once opened, so a page of markers costs no fetches. */}
       {/* The reference carries the page, so the dialog needs nothing else. */}
       {openDocument && (
@@ -156,43 +94,6 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
   )
 }
 
-export const CitationSheet: FC<{
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onInteractOutside?: (event: Event) => void
-  title: ReactNode
-  description?: string
-  onReturnFocus: () => void
-  children: ReactNode
-}> = ({ open, onOpenChange, onInteractOutside, title, description, onReturnFocus, children }) => {
-  const t = useTranslations(chatCopy)
-  const tCommon = useTranslations(commonCopy)
-  useBackCloses(open, () => onOpenChange(false))
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        closeLabel={tCommon('actions.close')}
-        onInteractOutside={onInteractOutside}
-        onTouchStart={(event) => dragAway(event, 'down', () => onOpenChange(false))}
-        data-citation-sheet=""
-        className="mx-auto max-h-[82dvh] max-w-xl gap-3 overflow-hidden rounded-t-[1.25rem] border-t-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          onReturnFocus()
-        }}
-      >
-        <span aria-hidden className="bg-muted-foreground/35 mx-auto h-1 w-9 shrink-0 rounded-full" />
-        <SheetHeader className="pr-11">
-          <SheetTitle className="break-words text-base leading-snug">{title}</SheetTitle>
-          <SheetDescription className="sr-only">{description ?? t('citationPeek.sheetDescription')}</SheetDescription>
-        </SheetHeader>
-        {children}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
 const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number, inText }) => {
   const t = useTranslations(chatCopy)
   return (
@@ -200,7 +101,7 @@ const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number
       data-citation-pending={number}
       role="img"
       aria-label={t('citationPeek.pendingAria', { number })}
-      className={cn(MARKER_PILL, !inText && OUT_OF_TEXT, 'bg-muted text-muted-foreground')}
+      className={cn(MARKER_PILL, !inText && OUT_OF_TEXT, PENDING_LOOK)}
     >
       {number}
     </span>
@@ -212,7 +113,7 @@ const ResolvedCitationPeek: FC<{
   pressedNumber?: number
   snippet?: string
   onOpen: () => void
-  presentation?: 'popover' | 'sheet'
+  presentation?: PeekPresentation
   openFromMarker?: MutableRefObject<(() => void) | null>
 }> = ({ citation, pressedNumber, snippet, onOpen, presentation, openFromMarker }) => {
   const projectId = useChatStore((s) => s.projectId)

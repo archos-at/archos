@@ -8,38 +8,46 @@ import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { cn } from '@/lib/utils'
+import { useFieldText } from '../hooks/use-field-text'
+import { deleteRun } from '../lib/block-moves'
+import { returnBelow, stepsThroughHistory } from '../lib/leaving-fields'
+import { sourceTextOf, type SourceText } from '../lib/source-text'
 import { SELECTED_BLOCK } from './block-frame'
-
-const FENCE = /^(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n?\1\s*$/
-const FORMULA = /^\$\$\n([\s\S]*?)\n?\$\$\s*$/
-
-function innerOf(value: string): { text: string; around: (text: string) => string } {
-  const fence = FENCE.exec(value)
-  if (fence) return { text: fence[3] ?? '', around: (text) => `${fence[1]}${fence[2]}\n${text}\n${fence[1]}` }
-  const formula = FORMULA.exec(value)
-  if (formula) return { text: formula[1] ?? '', around: (text) => `$$\n${text}\n$$` }
-  return { text: value, around: (text) => text }
-}
 
 const NOT_DRAWN = /^\s*(?:<|\[[^\]]+\]:)/
 
-export function SourceBlock({ node, editor, selected, updateAttributes, deleteNode }: ReactNodeViewProps): JSX.Element {
+const textOf = (value: string): string => sourceTextOf(value).text
+
+export function SourceBlock({ node, editor, selected, getPos, updateAttributes }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)
   const value = String(node.attrs.value)
-  const [draft, setDraft] = useState<string | null>(null)
+  const [source, setSource] = useState<SourceText | null>(null)
+  const { text, typed, left } = useFieldText(value, textOf)
   const field = useRef<HTMLTextAreaElement>(null)
-  const writing = draft !== null
+  const writing = source !== null
   useEffect(() => {
-    if (writing) field.current?.focus()
+    if (!writing) return
+    field.current?.focus({ preventScroll: true })
+    field.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [writing])
-  const inner = innerOf(value)
-  const change = (text: string): void => {
-    setDraft(text)
-    updateAttributes({ value: inner.around(text) })
+  const change = (next: string): void => {
+    if (!source) return
+    const written = source.around(next)
+    typed(next, written)
+    updateAttributes({ value: written })
   }
-  const finish = (): void => {
-    if (draft !== null && draft.trim() === '') deleteNode()
-    setDraft(null)
+  const close = (): number | undefined => {
+    setSource(null)
+    left()
+    const at = getPos()
+    if (at === undefined || text.trim() !== '') return at
+    deleteRun(editor, { from: at, to: at + node.nodeSize })
+    return undefined
+  }
+  const backToText = (): void => {
+    const at = close()
+    if (at === undefined) editor.view.focus()
+    else returnBelow(editor, at)
   }
   return (
     <NodeViewWrapper
@@ -56,26 +64,33 @@ export function SourceBlock({ node, editor, selected, updateAttributes, deleteNo
       {writing && (
         <Textarea
           ref={field}
-          value={draft}
+          value={text}
           aria-label={t('source.field')}
-          className="mt-2 font-mono text-sm"
-          rows={Math.min(16, Math.max(3, draft.split('\n').length + 1))}
+          className="mt-2 scroll-mb-16 font-mono text-sm"
+          rows={Math.min(16, Math.max(3, text.split('\n').length + 1))}
           onChange={(event) => change(event.target.value)}
+          onBlur={(event) => {
+            if (event.currentTarget !== document.activeElement) close()
+          }}
           onKeyDown={(event) => {
             event.stopPropagation()
-            if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) finish()
+            if (stepsThroughHistory(editor, event)) return left()
+            if (event.key !== 'Escape' && !(event.key === 'Enter' && (event.metaKey || event.ctrlKey))) return
+            event.preventDefault()
+            backToText()
           }}
         />
       )}
       {editor.isEditable && (
-        <div className={cn('p-1', writing ? 'pt-2' : 'absolute top-1 right-1')}>
+        <div className={cn('p-1', writing ? 'pt-2' : 'absolute top-1 right-1 pointer-coarse:static pointer-coarse:flex pointer-coarse:justify-end')}>
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className={cn(!writing && 'opacity-0 group-hover/source:opacity-100 group-data-[selected=true]/source:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
+            className={cn(!writing && 'dark:bg-sheet dark:hover:bg-sheet-hover opacity-0 group-hover/source:opacity-100 group-data-[selected=true]/source:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
             data-attr="page-source-edit"
-            onClick={() => (writing ? finish() : setDraft(inner.text))}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (writing ? backToText() : setSource(sourceTextOf(value)))}
           >
             {t(writing ? 'source.done' : 'source.edit')}
           </Button>

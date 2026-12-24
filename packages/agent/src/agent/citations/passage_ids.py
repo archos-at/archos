@@ -79,7 +79,7 @@ def _label(entry: SourceEntry) -> str:
     return entry.citation_key or entry.url or entry.title or entry.tool_name or "result"
 
 
-def _cited_ids(cited: str) -> list[str]:
+def cited_ids(cited: str) -> list[str]:
     def spelled_out(match: re.Match[str]) -> str:
         first, last = (int(match.group(part)[1:]) for part in (1, 2))
         if not first < last <= first + MAX_CITATION_RANGE:
@@ -90,7 +90,7 @@ def _cited_ids(cited: str) -> list[str]:
 
 
 def _replace_ids(match: re.Match[str], number_for: Callable[[str], int | None]) -> str:
-    numbers = [n for token in _cited_ids(match.group(1)) if (n := number_for(token)) is not None]
+    numbers = [n for token in cited_ids(match.group(1)) if (n := number_for(token)) is not None]
     whole = match.group(0)
     lead = whole[: len(whole) - len(whole.lstrip())]
     return lead + "".join(f"[{n}]" for n in dict.fromkeys(numbers)) if numbers else ""
@@ -159,7 +159,7 @@ def bind_passage_ids(text: str, registry: SourceRegistry, *, german: bool | None
     code = code_spans(body)
     body = PASSAGE_CITATION_RE.sub(number, body)
     bound = {n: passage_id for passage_id, n in numbers.items()}
-    section = render_sources(bound, registry, german=_german(body) if german is None else german)
+    section = render_sources(bound, registry, german=reads_german(body) if german is None else german)
     return IdBinding(
         text=f"{body}\n\n{section}" if section else body,
         bound=bound,
@@ -184,7 +184,7 @@ def bound_passages(bound: dict[int, str], registry: SourceRegistry) -> dict[int,
     return {number: passage for number, passage_id in bound.items() if (passage := registry.passage(passage_id))}
 
 
-def _german(text: str) -> bool:
+def reads_german(text: str) -> bool:
     from agent.common.question_language import detect
 
     language = detect(PASSAGE_CITATION_RE.sub(" ", text))

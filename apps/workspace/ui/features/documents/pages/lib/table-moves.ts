@@ -1,8 +1,8 @@
 import type { Editor } from '@tiptap/core'
 import { closeHistory } from '@tiptap/pm/history'
-import type { Node as PageNode } from '@tiptap/pm/model'
+import { Fragment, type Node as PageNode } from '@tiptap/pm/model'
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
-import { TableMap, addColumn, addRow, goToNextCell, isInTable, type TableRect } from '@tiptap/pm/tables'
+import { CellSelection, TableMap, addColumn, addRow, goToNextCell, isInTable, type TableRect } from '@tiptap/pm/tables'
 import { sharesOf, type ColumnWidths } from './table-widths'
 
 export const ALIGNMENTS = ['left', 'center', 'right'] as const
@@ -13,6 +13,7 @@ export interface CellPlace {
   readonly column: number
   readonly row: number
   readonly columns: number
+  readonly rows: number
   readonly align: string
   readonly hasWidths: boolean
 }
@@ -27,7 +28,7 @@ export function cellAt({ selection }: EditorState): CellPlace | null {
     const [table, cell] = [$from.before(depth - 2), $from.before(depth)]
     const map = TableMap.get($from.node(depth - 2))
     const { left, top } = map.findCell(cell - table - 1)
-    return { table, cell, column: left, row: top, columns: map.width, align: String(node.attrs.align ?? 'left'), hasWidths: hasWidths($from.node(depth - 2)) }
+    return { table, cell, column: left, row: top, columns: map.width, rows: map.height, align: String(node.attrs.align ?? 'left'), hasWidths: hasWidths($from.node(depth - 2)) }
   }
   return null
 }
@@ -101,6 +102,24 @@ export function insertColumn(tr: Transaction, at: number, column: number): Trans
   return caretInCell(tr, at + 1 + (TableMap.get(tr.doc.nodeAt(at) as PageNode).map[column] ?? 0))
 }
 
+const swapped = (nodes: readonly PageNode[], at: number, other: number): PageNode[] =>
+  nodes.map((node, index) => (index === at ? nodes[other] : index === other ? nodes[at] : undefined) ?? node)
+
+const cellIn = (doc: PageNode, table: number, row: number, column: number): number => {
+  const { map, width } = TableMap.get(doc.nodeAt(table) as PageNode)
+  return table + 1 + (map[row * width + column] ?? 0)
+}
+
+export function moveInTable(tr: Transaction, { table: at, cell, row, column }: CellPlace, by: { readonly rows?: 1 | -1; readonly columns?: 1 | -1 }): Transaction {
+  const table = tableIn(tr.doc, at)
+  const [toRow, toColumn] = [row + (by.rows ?? 0), column + (by.columns ?? 0)]
+  if (!table?.maybeChild(toRow)?.maybeChild(toColumn)) return tr
+  const caret = tr.selection.head - cell
+  const rows = swapped(table.children, row, toRow).map((cells) => cells.copy(Fragment.from(swapped(cells.children, column, toColumn))))
+  tr.replaceWith(at + 1, at + table.nodeSize - 1, rows)
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(cellIn(tr.doc, at, toRow, toColumn) + caret))).scrollIntoView()
+}
+
 export function changeTable({ view }: Editor, act: (tr: Transaction) => Transaction): void {
   const tr = act(view.state.tr)
   if (tr.docChanged) view.dispatch(closeHistory(tr))
@@ -122,4 +141,13 @@ export function stepCell(editor: Editor, by: 1 | -1): boolean {
   const place = cellAt(state)
   if (place) appendToTable(editor, place.table, 'row')
   return place !== null
+}
+
+export function breakLineInCell(editor: Editor): boolean {
+  if (!isInTable(editor.state)) return false
+  if (editor.state.selection instanceof CellSelection) {
+    editor.view.dispatch(caretInCell(editor.state.tr, editor.state.selection.$headCell.pos))
+    return true
+  }
+  return editor.commands.setHardBreak()
 }

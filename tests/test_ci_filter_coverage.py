@@ -49,6 +49,7 @@ UNFILTERED = {
     ".gitignore": "git configuration",
     ".devcontainer/**": "editor container",
     ".claude/**": "the cloud-session hook and settings for Claude Code",
+    ".tool-versions": "the toolchains mise and asdf pick in a checkout; held to the CI pins by be:test:harness",
 }
 
 

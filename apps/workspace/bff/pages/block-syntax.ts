@@ -18,4 +18,5 @@ side by side
 ::file[Name of a file still missing: a person drops it there]
 ::contents
 ::open-points{project="<project id>"}
-Within a line, [Title](/app/…?doc=…) links a page and :person[Name]{user="user_…"} names a colleague. Links start at /app/: the \`href\` of a page, or the link in a listing without its host. A picture stored here is \`![Caption](/api/documents/<document id>/file)\`.`
+Within a line, [Title](/app/…?doc=…) links a page and :person[Name]{user="user_…"} names a colleague. Links start at /app/: the \`href\` of a page, or the link in a listing without its host. A picture stored here is \`![Caption](/api/documents/<document id>/file)\`.
+Every figure, requirement and quote taken from a document, guideline or law carries its source right behind its sentence: \`:cite[Title, clause, page]{document="<id or base-knowledge file name>" page="5" clause="3.1" quote="words exactly as printed"}\`, or \`url="https://…"\` instead of \`document\`. Take id, page, clause and address from the passage as it was read; do not search the web for an address, and write no list of sources: the page makes its own.`

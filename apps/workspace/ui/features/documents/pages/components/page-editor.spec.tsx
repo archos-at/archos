@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Editor } from '@tiptap/core'
+import { toast } from 'sonner'
 import { I18nProvider } from '@/i18n'
 import type { PageView } from '@/lib/pages/page-wire'
 import type { PageWriting } from '../hooks/use-page-writing'
@@ -19,7 +20,7 @@ async function open(markdown: string): Promise<Editor> {
   const writing = { mayEdit: true, view: page, started: (made: Editor) => (editor = made), changed: vi.fn() } as unknown as PageWriting
   render(
     <I18nProvider initialLocale="de">
-      <PageEditor page={page} writing={writing} discussion={NO_DISCUSSION} openDocument={vi.fn()} onReady={vi.fn()} onStart={vi.fn()} onLeaveTop={vi.fn()} titleRest={{ onReturned: vi.fn(), onTakenAgain: vi.fn() }} />
+      <PageEditor page={page} writing={writing} discussion={NO_DISCUSSION} openDocument={vi.fn()} onReady={vi.fn()} onLeaveTop={vi.fn()} titleRest={{ onReturned: vi.fn(), onTakenAgain: vi.fn() }} starter={{ onStarted: vi.fn(), onTakenBack: vi.fn() }} />
     </I18nProvider>
   )
   await waitFor(() => expect(editor).toBeDefined())
@@ -56,6 +57,47 @@ describe('the menu of a block', () => {
   })
 })
 
+describe('the bar over the keyboard', () => {
+  const press = async (name: string): Promise<void> => {
+    const button = within(await screen.findByTestId('page-phone-bar')).getByRole('button', { name })
+    await act(async () => void fireEvent.pointerDown(button))
+    await act(async () => void fireEvent.click(button))
+  }
+  const words = (editor: Editor): string[] => (editor.getJSON().content ?? []).map((_block, at) => editor.state.doc.child(at).textContent)
+
+  it('opens a menu, changes to the other one, and closes it with the button that opened it', async () => {
+    const editor = await open('Dach')
+    act(() => void editor.commands.focus('end'))
+    await press('Baustein darunter einfügen')
+    expect(words(editor)).toEqual(['Dach', '/'])
+    await press('Seite verlinken')
+    expect(words(editor)).toEqual(['Dach', '@'])
+    await press('Seite verlinken')
+    expect(words(editor)).toEqual(['Dach', ''])
+  })
+
+  it('takes a change back and makes it again', async () => {
+    const editor = await open('Dach')
+    act(() => void editor.chain().focus('end').insertContent('haut').run())
+    await press('Rückgängig')
+    expect(words(editor)).toEqual(['Dach'])
+    await press('Wiederholen')
+    expect(words(editor)).toEqual(['Dachhaut'])
+  })
+
+  it('moves an entry of a list in and out, and offers neither outside one', async () => {
+    const editor = await open('Dach\n\n- Eins\n- Zwei')
+    const nested = (): number => editor.view.dom.querySelectorAll('li li').length
+    act(() => void editor.commands.focus('end'))
+    await press('Einrücken')
+    expect(nested()).toBe(1)
+    await press('Ausrücken')
+    expect(nested()).toBe(0)
+    act(() => void editor.commands.focus('start'))
+    expect(screen.queryByRole('button', { name: 'Einrücken' })).toBeNull()
+  })
+})
+
 describe('the sign of a callout', () => {
   const toneOf = (editor: Editor) => editor.state.doc.firstChild?.attrs
   const openSigns = async () => {
@@ -74,6 +116,55 @@ describe('the sign of a callout', () => {
 
     await userEvent.click((await openSigns()).getByRole('radio', { name: 'Tipp' }))
     expect(toneOf(editor)).toEqual({ tone: 'tip', icon: null })
+  })
+})
+
+describe('ticking a to-do', () => {
+  const LIST = 'Oben\n\n- [ ] Statik\n- [ ] Gerüst\n  - [ ] Angebot'
+  const ticked = (editor: Editor): string[] => {
+    const names: string[] = []
+    editor.state.doc.descendants((node) => void (node.type.name === 'taskItem' && node.attrs.checked && names.push(node.firstChild?.textContent ?? '')))
+    return names
+  }
+  const settled = () => act(async () => void (await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))))
+
+  it('neither takes the focus nor moves the caret, so nothing scrolls and no keyboard opens', async () => {
+    const editor = await open(LIST)
+    const focused = vi.spyOn(editor.view.dom, 'focus')
+    const { selection } = editor.state
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Gerüst' }))
+    await settled()
+    expect(ticked(editor)).toEqual(['Gerüst'])
+    expect(focused).not.toHaveBeenCalled()
+    expect(editor.state.selection.eq(selection)).toBe(true)
+  })
+
+  it('ticks a to-do inside another alone, and is undone alone', async () => {
+    const editor = await open(LIST)
+    act(() => void editor.commands.insertContentAt(1, 'Ganz '))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Angebot' }))
+    expect(ticked(editor)).toEqual(['Angebot'])
+    act(() => void editor.commands.undo())
+    expect(ticked(editor)).toEqual([])
+    expect(editor.state.doc.firstChild?.textContent).toBe('Ganz Oben')
+  })
+
+  it('leaves the box as it was where the page may only be read', async () => {
+    const editor = await open(LIST)
+    act(() => editor.setEditable(false))
+    const box = screen.getByRole('checkbox', { name: 'Statik' })
+    await userEvent.click(box)
+    expect(box).not.toBeChecked()
+    expect(ticked(editor)).toEqual([])
+  })
+})
+
+describe('focus', () => {
+  it('never scrolls the page by itself', async () => {
+    const editor = await open('Dach')
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    editor.view.dom.focus()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
   })
 })
 
@@ -117,6 +208,53 @@ describe('the place of a file still missing', () => {
   })
 })
 
+describe('pictures', () => {
+  const paste = (editor: Editor, html: string, files: File[] = []) =>
+    act(async () => void fireEvent.paste(editor.view.dom, { clipboardData: { files, types: [], getData: (type: string) => (type === 'text/html' ? html : '') } }))
+
+  it('are announced where they will stand while they are on their way', async () => {
+    let arrive = (_file: { id: string; name: string }): void => undefined
+    vi.mocked(uploadBesidePage).mockImplementation(() => new Promise((done) => (arrive = done)))
+    const editor = await open('Oben\n\nUnten')
+    act(() => void editor.commands.focus(3))
+    await paste(editor, '', [new File(['x'], 'Dach.png', { type: 'image/png' })])
+    expect(screen.getByTestId('page-upload')).toHaveTextContent('Dach.png wird hochgeladen')
+    expect(screen.getByTestId('page-upload')).toHaveAttribute('role', 'status')
+    await act(async () => arrive({ id: 'd1', name: 'Dach.png' }))
+    expect(screen.queryByTestId('page-upload')).toBeNull()
+    expect(editor.getJSON().content?.map(({ type }) => type)).toEqual(['paragraph', 'image', 'paragraph'])
+  })
+
+  it('take the place of what announced them once they can be seen, so that the text below never jumps', async () => {
+    let load = (): void => undefined
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(() => new Promise((done) => (load = done)))
+    vi.mocked(uploadBesidePage).mockResolvedValue({ id: 'd1', name: 'Dach.png' })
+    const editor = await open('Oben')
+    await paste(editor, '', [new File(['x'], 'Dach.png', { type: 'image/png' })])
+    expect(screen.getByTestId('page-upload')).toBeInTheDocument()
+    expect(screen.queryByTestId('page-image')).toBeNull()
+    await act(async () => load())
+    expect(screen.queryByTestId('page-upload')).toBeNull()
+    expect(screen.getByTestId('page-image')).toBeInTheDocument()
+  })
+
+  it('are named when they did not arrive', async () => {
+    const told = vi.spyOn(toast, 'error')
+    vi.mocked(uploadBesidePage).mockRejectedValue(new Error('offline'))
+    const editor = await open('Oben')
+    await paste(editor, '', [new File(['x'], 'Dach.png', { type: 'image/png' })])
+    await waitFor(() => expect(told).toHaveBeenCalledWith('Dach.png konnte nicht hochgeladen werden.'))
+    expect(screen.queryByTestId('page-upload')).toBeNull()
+    expect(editor.getText()).toBe('Oben')
+  })
+
+  it('of other sites are counted out loud', async () => {
+    const warned = vi.spyOn(toast, 'warning')
+    await paste(await open('Oben'), '<p>Text<img src="https://a.example/1.png"><img src="https://a.example/2.png"></p>')
+    expect(warned).toHaveBeenCalledWith('2 Bilder wurden nicht übernommen. Speichern Sie sie und ziehen Sie sie auf die Seite.')
+  })
+})
+
 describe('the menu of a table', () => {
   it('keeps off the words of a table nobody has entered yet', async () => {
     const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
@@ -143,5 +281,46 @@ describe('the menu of a table', () => {
     cellBox.mockImplementation(boxAt(50, 20, 180, 30))
     act(() => void editor.view.dispatch(editor.state.tr.insertText('e')))
     expect(place()).toBe('226px')
+  })
+
+  it('moves a row and a column, and offers no way past the edge', async () => {
+    const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
+    vi.spyOn(editor.view.dom.querySelector('.tableWrapper') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 500, 60))
+    for (const cell of editor.view.dom.querySelectorAll('th, td')) vi.spyOn(cell, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 100, 30))
+    act(() => void editor.chain().focus().setTextSelection(4).run())
+    const choose = async (name: string): Promise<void> => {
+      await userEvent.click(await screen.findByTestId('page-table-menu'))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Verschieben' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name }))
+    }
+    await choose('Nach unten')
+    expect(editor.state.doc.textContent).toBe('Dach0,15BauteilU-Wert')
+    await userEvent.click(await screen.findByTestId('page-table-menu'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Verschieben' }))
+    expect(await screen.findByRole('menuitem', { name: 'Nach unten' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Nach rechts' }))
+    expect(editor.state.doc.textContent).toBe('0,15DachU-WertBauteil')
+  })
+
+  it('aligns a column from a menu of its own and is gone after', async () => {
+    const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
+    vi.spyOn(editor.view.dom.querySelector('.tableWrapper') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 500, 60))
+    vi.spyOn(editor.view.dom.querySelector('th') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 100, 30))
+    act(() => void editor.chain().focus().setTextSelection(4).run())
+    await userEvent.click(await screen.findByTestId('page-table-menu'))
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Spalte ausrichten' }))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Rechts' }))
+    expect(editor.view.dom.querySelector('th')).toHaveStyle({ textAlign: 'right' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  })
+
+  it('stands on the edge of its cell and covers no words', async () => {
+    const editor = await open('| Bauteil | U-Wert |\n| - | - |\n| Dach | 0,15 |')
+    vi.spyOn(editor.view.dom.parentElement as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(0, 0, 600, 400))
+    vi.spyOn(editor.view.dom.querySelector('.tableWrapper') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 500, 60))
+    vi.spyOn(editor.view.dom.querySelector('th') as HTMLElement, 'getBoundingClientRect').mockImplementation(boxAt(50, 20, 60, 30))
+    act(() => void editor.chain().focus().setTextSelection(4).run())
+    expect((await screen.findByTestId('page-table-menu')).parentElement?.style.top).toBe('13px')
   })
 })

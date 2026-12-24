@@ -53,7 +53,7 @@ function workspace(refusal?: { status: number; body: object }) {
     http.patch('/api/documents/:id/page', async ({ request, params }) => {
       edits.push({ id: String(params.id), edit: (await request.json()) as EditPageRequest })
       if (refusal) return HttpResponse.json(refusal.body, { status: refusal.status })
-      return HttpResponse.json({ saved: { id: params.id, contentHash: 'h2', standing: 'settled', held: [], draftVersionId: null } })
+      return HttpResponse.json({ saved: { id: params.id, contentHash: 'h2', standing: 'settled', held: [], draftVersionId: null, editedAt: null, editedBy: null } })
     })
   )
   return { created, edits, user: userEvent.setup() }
@@ -79,7 +79,7 @@ describe('saving an answer as a page', () => {
     render(<Workspace lead="Mindestens 1,20 m." content="Laut Konzept [1], laut Gesetz [2]." documents={citedDocuments(plan, law)} />)
     await user.click(screen.getByRole('button', { name: 'Als Seite speichern' }))
     await waitFor(() => expect(told(toast.success)?.[0]).toBe('Als Seite gespeichert'))
-    expect(created).toEqual([{ projectId: 'proj-1', title: 'Wie breit muss die Fluchttreppe sein?', folderId: null, markdown: expect.stringMatching(/^Mindestens 1,20 m\.\n\nLaut Konzept \[1\], laut Gesetz \[2\]\.\n\n## Quellen\n/) }])
+    expect(created).toEqual([{ projectId: 'proj-1', title: 'Wie breit muss die Fluchttreppe sein?', folderId: null, markdown: expect.stringMatching(/^Mindestens 1,20 m\.\n\nLaut Konzept :cite\[.*\]\{document=.*\}, laut Gesetz :cite\[.*\]\{url=.*\}\.$/) }])
     expect(told(toast.success)?.[1]?.action?.label).toBe('Öffnen')
     told(toast.success)?.[1]?.action?.onClick()
     await waitFor(() => expect(openLinkedDocument).toHaveBeenCalledWith(`/app/projects/proj-1/files?doc=${OWN_PAGE}`))

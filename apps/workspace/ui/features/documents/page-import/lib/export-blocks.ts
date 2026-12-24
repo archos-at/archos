@@ -6,7 +6,7 @@ import { cleanSource } from './export-source'
 import { SUMMARY_MARK, withDirectives } from './nested-blocks'
 import { listBlocks, toggle } from './page-lists'
 import type { PageTarget, TargetOf } from './page-target'
-import { isBlank, linkOf, lines, oneLine, withoutEdges, word, words, writtenAs, type PageReading } from './page-words'
+import { inOneCell, isBlank, linkOf, lines, oneLine, withoutEdges, word, words, writtenAs, type PageReading } from './page-words'
 
 type Block = RootContent | BlockContent | DefinitionContent
 
@@ -67,7 +67,7 @@ const withoutMark = (nodes: readonly PhrasingContent[]): PhrasingContent[] =>
 const SHOWN_AS_CODE: Readonly<Record<string, string>> = { html: 'markup' }
 
 function tableOf(node: Table, reading: PageReading): Table {
-  return { ...node, children: node.children.map((row) => ({ ...row, children: row.children.map((cell) => ({ ...cell, children: oneLine(words(cell.children, reading)) })) })) }
+  return { ...node, children: node.children.map((row) => ({ ...row, children: row.children.map((cell) => ({ ...cell, children: inOneCell(words(cell.children, reading)) })) })) }
 }
 
 function directiveBlocks(node: ContainerDirective, reading: PageReading): RootContent[] {

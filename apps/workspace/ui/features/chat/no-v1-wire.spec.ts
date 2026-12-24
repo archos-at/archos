@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest'
 import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
-const WIRE_PREFIXES = ['ui/features/chat/', 'ui/adapters/api/']
+const WIRE_DIRS = ['ui/features/chat', 'ui/adapters/api']
 
 const V1_WIRE = new RegExp(['Function (Start|Complete)', '## Trace-Lanes', 'parseFunction' + 'Name'].join('|'))
 
@@ -26,8 +26,7 @@ const namesOrLiterals = (source: ts.SourceFile): NameOrLiteral[] =>
 
 describe('no v1 wire reader in the chat or the socket adapter', () => {
   test('no file names a Function frame, a Trace-Lanes block or the function-name parser', () => {
-    const offenders = productionSources()
-      .filter((file) => WIRE_PREFIXES.some((prefix) => file.startsWith(prefix)))
+    const offenders = productionSources(process.cwd(), WIRE_DIRS)
       .filter((file) => namesOrLiterals(parseSource(file)).some((node) => V1_WIRE.test(node.text)))
     expect(offenders).toEqual([])
   })

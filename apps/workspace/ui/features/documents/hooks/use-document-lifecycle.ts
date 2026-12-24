@@ -21,6 +21,7 @@ import {
   type DocumentLifecycleGesture,
 } from '../lib/document-lifecycle'
 import type { ReviewerOption } from '../components/document-review-controls'
+import { openPageRefreshed, typedTextSaved } from '../pages/lib/open-pages'
 
 function refusalReason(error: DocumentLifecycleError): string | null {
   const details = error.details
@@ -197,6 +198,7 @@ export function useDocumentLifecycle({
         if (action === 'archive') {
           await client.archive(documentId)
         } else {
+          if (action === 'submit') await typedTextSaved(documentId)
           await runVersionOp(client, action, documentId, version.id, {
             comment,
             delegateRevision,
@@ -207,6 +209,7 @@ export function useDocumentLifecycle({
             ifMatch: version.contentHash ?? undefined,
           })
         }
+        void openPageRefreshed(documentId)
         const next = await client.listVersions(documentId)
         if (currentId.current !== documentId) return
         setListing(next)
@@ -256,7 +259,9 @@ export function useDocumentLifecycle({
   const restore = useCallback(
     async (versionId: string) => {
       try {
+        await typedTextSaved(documentId)
         await client.restore(documentId, versionId)
+        void openPageRefreshed(documentId)
         const next = await client.listVersions(documentId)
         if (currentId.current !== documentId) return
         setListing(next)
@@ -265,6 +270,8 @@ export function useDocumentLifecycle({
         const open = error instanceof DocumentLifecycleError ? (error.details as { versionNumber?: unknown } | null) : null
         if (error instanceof DocumentLifecycleError && refusalReason(error) === 'open-draft' && typeof open?.versionNumber === 'number') {
           toast.error(t('lifecycle.errors.openDraft', { number: open.versionNumber }))
+        } else if (error instanceof DocumentLifecycleError && refusalReason(error) === 'in-review') {
+          toast.error(t('lifecycle.errors.inReview'))
         } else {
           toast.error(t('lifecycle.errors.actionFailed'))
         }

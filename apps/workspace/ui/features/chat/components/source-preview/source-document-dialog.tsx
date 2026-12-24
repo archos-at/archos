@@ -5,7 +5,7 @@ import { Link2 } from 'lucide-react'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
+import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
 import { citedAndOpenedPage, citedFileName, resolveCitationTarget, type CitationRef } from '../../lib/citations'
@@ -86,7 +86,7 @@ export const SourceDocumentDialog: FC<{
 
   if (isRis && target.kind === 'ris') {
     return (
-      <RisDocumentDialog
+      <LawTextDialog
         open
         onOpenChange={(open) => {
           if (!open) onClose()

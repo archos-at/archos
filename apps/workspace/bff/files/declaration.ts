@@ -19,9 +19,10 @@ import { findOpenJobId } from '../jobs-queue/repository'
 import type { BimExtractPayload } from '../jobs-queue/types'
 import { filesScreeningFor } from '../upload-screening/service'
 import { fileOf } from '../documents/file-of'
-import { contentDigest } from '../documents/content-digest'
-import { EMPTY_PAGE_TEXT } from '../pages/page-text'
+import { EMPTY_PAGE_HASH } from '../pages/empty-page'
+import { isPage } from '../pages/page-document'
 import type {
+  FilesAgentAuthorship,
   FilesDeclaredAs,
   FilesDocument,
   FilesFacts,
@@ -46,7 +47,7 @@ const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'c
 const DECLARED_AT_ONCE = 200
 const FAILED_AS: Partial<Record<FilesRefused['error'], ReadingFailure>> = { no_such_file: 'bytes_missing', bad_request: 'refused' }
 const CONTROL_CHARACTER = /\p{Cc}/gu
-const EMPTY_PAGE_HASH = contentDigest(Buffer.from(EMPTY_PAGE_TEXT, 'utf8'))
+const NOBODY_APPROVED: FilesAgentAuthorship = { approved_by: null, approved_at: null, producer: null }
 
 interface Planned {
   row: DeclarableDocument
@@ -130,13 +131,17 @@ async function factsOf(organizationId: string, planned: Planned, projects: Map<s
     if (!projects.has(projectId)) projects.set(projectId, projectFactsForIngest(projectId, organizationId))
     facts.project = (await projects.get(projectId)) ?? null
   }
-  if (document.authoredBy !== 'user' && planned.row.publishedFileId) {
-    const version = await findPublishedVersion(document.id, organizationId)
-    if (version) {
-      facts.written_by_agent = await agentProvenance(organizationId, document, version)
-    }
-  }
+  const authorship = await agentAuthorshipOf(organizationId, planned.row)
+  if (authorship) facts.written_by_agent = authorship
   return facts
+}
+
+async function agentAuthorshipOf(organizationId: string, { document, publishedFileId, publishedByAgent }: DeclarableDocument): Promise<FilesAgentAuthorship | null> {
+  const page = isPage(document)
+  const byAgent = page ? publishedByAgent : document.authoredBy !== 'user' && publishedFileId !== null
+  const version = byAgent ? await findPublishedVersion(document.id, organizationId) : null
+  if (!version) return null
+  return page && !version.approvedBy ? NOBODY_APPROVED : agentProvenance(organizationId, document, version)
 }
 
 async function startExtraction(organizationId: string, row: DeclarableDocument, fileId: string, priority: FilesPriority): Promise<void> {

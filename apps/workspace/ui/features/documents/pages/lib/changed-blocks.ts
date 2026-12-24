@@ -1,10 +1,34 @@
 import { Extension } from '@tiptap/core'
+import { diffArrays } from 'diff'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { changesBetween, type BlockChange } from './page-merge'
 
 export type ShownChange = { readonly kind: 'new'; readonly from: number; readonly to: number } | { readonly kind: 'gone'; readonly at: number; readonly text: string }
+
+export type BlockChange = { readonly kind: 'new'; readonly at: number } | { readonly kind: 'gone'; readonly at: number; readonly block: number }
+
+export function changesBetween(before: readonly string[], now: readonly string[]): BlockChange[] {
+  const changes: { gone: BlockChange[]; added: BlockChange[] }[] = []
+  let [inBefore, inNow, start] = [0, 0, 0]
+  for (const { added, removed, count } of diffArrays([...before], [...now])) {
+    if (!added && !removed) {
+      inBefore += count
+      inNow += count
+      start = inNow
+      changes.push({ gone: [], added: [] })
+      continue
+    }
+    const open = changes[changes.length - 1] ?? changes[changes.push({ gone: [], added: [] }) - 1]
+    for (let step = 0; step < count; step += 1) {
+      if (removed) open?.gone.push({ kind: 'gone', at: start, block: inBefore + step })
+      else open?.added.push({ kind: 'new', at: inNow + step })
+    }
+    if (removed) inBefore += count
+    else inNow += count
+  }
+  return changes.flatMap(({ gone, added }) => [...gone, ...added])
+}
 
 const KEY = new PluginKey<DecorationSet>('pageChangedBlocks')
 
@@ -58,6 +82,14 @@ function changesInside(before: PageNode, now: PageNode, start: number, compared:
 export const changesOfPage = (before: PageNode, now: PageNode, compared: readonly BlockChange[]): ShownChange[] => changesInside(before, now, 0, compared)
 
 export const showChanges = (state: EditorState, changes: readonly ShownChange[]): Transaction => state.tr.setMeta(KEY, changes).setMeta('addToHistory', false)
+
+/** Brings the first marked passage into view, unless it is already. */
+export function revealFirstChange(page: HTMLElement): void {
+  const first = page.querySelector('.page-block-new, .page-block-gone')
+  if (!first) return
+  const { top, bottom } = first.getBoundingClientRect()
+  if (bottom < 0 || top > window.innerHeight) first.scrollIntoView({ block: 'center' })
+}
 
 export const ChangedBlocks = Extension.create({
   name: 'pageChangedBlocks',

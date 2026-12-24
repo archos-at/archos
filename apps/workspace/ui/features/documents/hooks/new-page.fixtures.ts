@@ -14,7 +14,7 @@ export function createdPage(over: Partial<PageView> = {}): PageView {
     contentHash: 'h1',
     standing: 'settled',
     draftVersionId: null,
-    baseMarkdown: null,
+    agentEdit: null,
     held: [],
     mayEdit: true,
     editedAt: '2026-12-23T09:00:00.000Z',
@@ -29,7 +29,7 @@ export function createdPage(over: Partial<PageView> = {}): PageView {
 }
 
 /** The page route, which answers once `release` is called, or at once without `held`. */
-export function pageRoute({ held = false }: { held?: boolean } = {}) {
+export function pageRoute({ held = false, id = 'page-1' }: { held?: boolean; id?: string } = {}) {
   const asked: CreatePageRequest[] = []
   let release = (): void => undefined
   const gate = held ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve()
@@ -38,7 +38,7 @@ export function pageRoute({ held = false }: { held?: boolean } = {}) {
     asked.push(wanted)
     await gate
     return HttpResponse.json(
-      { page: createdPage({ folderId: wanted.folderId ?? null, scope: wanted.scope ?? 'project', projectId: wanted.projectId ?? null }) },
+      { page: createdPage({ id, folderId: wanted.folderId ?? null, scope: wanted.scope ?? 'project', projectId: wanted.projectId ?? null }) },
       { status: 201 }
     )
   })

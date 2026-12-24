@@ -87,6 +87,12 @@ describe('FolderBrief — the numbers add up', () => {
     expect(brief.textContent?.match(/\b2\b/g)).toHaveLength(1)
   })
 
+  it('says a document is being read while it is, never that it is not read beside a row that says it is being read', () => {
+    renderBrief([file({ filename: 'Haus.ifc', status: 'processing' })], { missing: null })
+    expect(screen.getByTestId('folder-brief-toggle')).toHaveTextContent('The document is being read')
+    expect(screen.queryByText(/not read yet/)).not.toBeInTheDocument()
+  })
+
   it('counts one document with three Fassungen once, and never asks to re-read a replaced one', () => {
     const ref = (id: string) => ({ id, filename: `${id}.pdf` })
     renderBrief([

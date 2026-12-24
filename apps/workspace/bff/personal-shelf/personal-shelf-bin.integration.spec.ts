@@ -228,7 +228,18 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
       documentId: doc.contest,
       folderId: folder.contests,
       restoredTo: 'original',
+      subpages: 0,
     })
+  })
+
+  it('bins a page with the page inside it and brings both back', async () => {
+    const [manual, chapter] = [await insertDocument('Notizen.md', null), await insertDocument('Farben.md', folder.contests)]
+    await rows(OWNER, sql`INSERT INTO pages (document_id, organization_id, parent_document_id, edited_by) VALUES (${manual}::uuid, ${ORG}, NULL, ${OWNER}), (${chapter}::uuid, ${ORG}, ${manual}::uuid, ${OWNER})`)
+    const lies = () => rows<{ folder_id: string | null }>(OWNER, sql`SELECT folder_id FROM documents WHERE id = ${chapter}::uuid`)
+    await expect(documentBin.moveDocumentToBin(owner, manual)).resolves.toMatchObject({ subpages: 1, stayed: [] })
+    expect((await lies())[0].folder_id).not.toBe(folder.contests)
+    await expect(documentBin.restoreDocumentFromBin(owner, manual)).resolves.toMatchObject({ folderId: null, subpages: 1 })
+    expect(await lies()).toEqual([{ folder_id: folder.contests }])
   })
 
   it('lets the scheduled purge reach the entry only as the system reader bin-purge, and refuses it under a legal hold', async () => {

@@ -99,3 +99,13 @@ test('inside the program the tiles have their place while the model is looked fo
   await waitFor(() => expect(screen.getByTestId('model-start-place').className).not.toContain('invisible'))
   expect(screen.queryByText('Looking for your model')).toBeNull()
 })
+
+test('inside the program a linked model offers the one way to its own switch, which the connect dialog names', async () => {
+  render(
+    <Inside scene="linked">
+      <ModelStart projectId={PROJECT_ID}>the project itself</ModelStart>
+    </Inside>
+  )
+  const way = await screen.findByRole('link', { name: 'What goes into the project' })
+  expect(way.getAttribute('href')).toMatch(/^\/app\/profile#cad-model-[0-9a-f]{64}$/)
+})

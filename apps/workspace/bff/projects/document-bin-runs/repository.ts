@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { executeRows } from '@/lib/db/execute-rows'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documentBinRuns, type DocumentBinRun } from '@/lib/db/schema/document-bin-runs'
 import { documents } from '@/lib/db/schema/documents'
@@ -103,6 +104,25 @@ export async function findDocumentBinRun(organizationId: string, runId: string):
       .limit(1)
   )
   return row ?? null
+}
+
+export async function countPagesBinnedAlong(organizationId: string, documentIds: readonly string[]): Promise<number> {
+  if (documentIds.length === 0) return 0
+  const [row] = executeRows<{ pages: string | number }>(
+    await withTenant({ organizationId }, () =>
+      getDb().execute(sql`
+        SELECT count(*) AS pages
+        FROM deletion_queue q
+        CROSS JOIN LATERAL jsonb_array_elements(coalesce(q.payload->'subpages'->'holders', '[]'::jsonb)) AS holder
+        CROSS JOIN LATERAL jsonb_array_elements_text(holder->'documentIds') AS along(id)
+        WHERE q.organization_id = ${organizationId}
+          AND q.entity_type = 'folder'
+          AND q.status = 'pending'
+          AND q.payload->>'documentId' IN ${[...documentIds]}
+          AND along.id NOT IN ${[...documentIds]}`)
+    )
+  )
+  return Number(row?.pages ?? 0)
 }
 
 export async function updateDocumentBinRun(

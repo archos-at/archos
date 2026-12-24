@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
-import { DOORWAY_PATH, useCopyStanding, useElementWords, useOpenModel } from '@/features/cad'
+import { DOORWAY_PATH, copyingOfModelPath, useCopyStanding, useElementWords, useOpenModel } from '@/features/cad'
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
@@ -180,6 +180,11 @@ function Elsewhere(): JSX.Element {
             <MessageSquare aria-hidden />
             <span className="truncate">{t('starters.lastChat', { title: last.chat.title })}</span>
           </Link>
+        </Button>
+      )}
+      {open?.inside && open.model?.linkedProjectId && (
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground" data-attr="cad-model-copying-place">
+          <Link href={copyingOfModelPath(open.model.projectKey)}>{t('starters.copying')}</Link>
         </Button>
       )}
       {open?.inside && (

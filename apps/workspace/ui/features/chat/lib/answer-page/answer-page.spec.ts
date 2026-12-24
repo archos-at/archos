@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CARD_PREVIEW_FIXTURES } from '@/features/cards/preview-fixtures'
 import { readPageSource } from '@/features/documents/pages/lib/page-source'
+import { citationsIn, withoutCitations } from '@/lib/text/page-citations'
 import { withInsert } from '@/lib/pages/page-insert'
 import type { AnswerCard } from '@/shared/cards/schemas'
 import { server } from '@/mocks/server'
@@ -73,27 +74,58 @@ describe('an answer as a page of its own', () => {
     expect(markdown).toContain('- **Location**: Roof terrace')
   })
 
-  it('links each source to the document at the cited passage, or to its address on the web', async () => {
+  it('puts each source behind the words it proves, with the document or address, and no list at the end', async () => {
     const { markdown } = await answerAsPage(keptAnswer({ body: 'Die Treppe braucht 1,20 m [1], so das Gesetz [2].', documents: citedDocuments(plan, law) }))
-    expect(headings(markdown)).toEqual(['## Quellen'])
-    expect(markdown).toContain('Die Treppe braucht 1,20 m [1], so das Gesetz [2].')
-    const links = drawn(markdown)
-    expect(links).toContainEqual({
+    expect(headings(markdown)).toEqual([])
+    expect(citationsIn(markdown)).toEqual([
+      { label: 'Brandschutzkonzept, p. 4', document: PLAN_ID, url: null, page: 4, clause: null, quote: 'Die nutzbare Breite beträgt 1,20 m.' },
+      { label: 'Bauordnung § 87', document: null, url: 'https://example.org/bauordnung', page: null, clause: null, quote: null },
+    ])
+    expect(withoutCitations(markdown)).toBe('Die Treppe braucht 1,20 m, so das Gesetz.')
+    expect(drawn(markdown).filter(({ type }) => type === 'citation')).toHaveLength(2)
+  })
+
+  it.each([
+    ['side by side', 'Text [1][2].'],
+    ['in one bracket', 'Text [1, 2].'],
+    ['as a range', 'Text [1–2].'],
+    ['right behind a colon', 'Text:[1][2]'],
+    ['in a table', '| a | b |\n| --- | --- |\n| Text [1] | [2] |'],
+  ])('reads the numbers %s', async (_, body) => {
+    const { markdown } = await answerAsPage(keptAnswer({ body, documents: citedDocuments(plan, law) }))
+    expect(citationsIn(markdown).map(({ document, url }) => document ?? url)).toEqual([PLAN_ID, 'https://example.org/bauordnung'])
+    expect(markdown).not.toMatch(/\[\d/)
+  })
+
+  it('leaves a number alone that names no source, stands in code or is a link', async () => {
+    const body = 'Feld [7], `werte[1]`, [1](https://example.org/x).\n\n```\na[1]\n```'
+    expect((await answerAsPage(keptAnswer({ body, documents: citedDocuments(plan) }))).markdown).toMatch(/^Feld \[7\], `werte\[1\]`, \[1\]\(https:\/\/example\.org\/x\)\.\n\n```\na\[1\]\n```\n\n## Quellen\n\n/)
+  })
+
+  it('cites a file of the base knowledge by its name, and copies no words of a private file', async () => {
+    const guide = citedSource({ id: 'guide', title: 'Richtlinie 4', fileName: 'richtlinie_4.pdf', shelf: 'base', kind: 'building_law', origin: 'kb', page: 5, clause: '3 Treppen › 3.1 Laufbreite', snippet: 'Mindestens 1,20 m.', number: 1 })
+    const own = citedSource({ id: 'own', title: 'Notiz', fileName: 'Notiz.pdf', storedDocumentId: PLAN_ID, shelf: 'personal', kind: 'project', origin: 'kb', page: 1, snippet: 'Privat 1,20 m.', number: 2 })
+    const { markdown } = await answerAsPage(keptAnswer({ body: 'Breite 1,20 m [1] [2].', documents: citedDocuments(guide, own) }))
+    expect(citationsIn(markdown)).toMatchObject([
+      { document: 'richtlinie_4.pdf', page: 5, clause: '3.1', label: 'Richtlinie 4, clause 3.1, p. 5', quote: 'Mindestens 1,20 m.' },
+      { document: PLAN_ID, page: 1, quote: null },
+    ])
+  })
+
+  it('drops the list of sources the answer wrote itself, and lists only a source its text names nowhere', async () => {
+    const { markdown } = await answerAsPage(keptAnswer({ body: 'Text [2].\n\n## Quellenverzeichnis\n\n[2] Bauordnung, irgendwo', documents: citedDocuments(law, plan) }))
+    expect(markdown).not.toContain('irgendwo')
+    expect(headings(markdown)).toEqual(['## Quellenverzeichnis'])
+    expect(drawn(markdown)).toContainEqual({
       type: 'documentLink',
       attrs: { href: `/app/projects/proj-1/files?doc=${PLAN_ID}&page=4&highlight=Die+nutzbare+Breite+betr%C3%A4gt+1%2C20+m.`, label: 'Brandschutzkonzept' },
     })
-    expect(links.flatMap(({ marks }) => marks ?? [])).toContainEqual({ type: 'link', attrs: { href: 'https://example.org/bauordnung', title: null } })
-  })
-
-  it('takes the place of the list of sources the answer wrote itself', async () => {
-    const { markdown } = await answerAsPage(keptAnswer({ body: 'Text [2].\n\n## Quellenverzeichnis\n\n[2] Bauordnung, irgendwo', documents: citedDocuments(law) }))
-    expect(headings(markdown)).toEqual(['## Quellenverzeichnis'])
-    expect(markdown).not.toContain('irgendwo')
   })
 
   it('leads to the citation in the chat for a source that lies nowhere else, and stays plain words without a chat to lead to', async () => {
     const documents = citedDocuments(citedSource({ id: 'upload', title: 'Notiz', fileName: 'Notiz.pdf', shelf: 'session', kind: 'project', origin: 'kb', number: 1 }))
     const linked = await answerAsPage(keptAnswer({ documents }))
+    expect(headings(linked.markdown)).toEqual([])
     const [link] = drawn(linked.markdown).flatMap(({ marks }) => marks ?? [])
     expect(link?.attrs?.href).toMatch(/^\/app\/projects\/proj-1\/chat\?session=chat-1&cite=[\w-]+$/)
     const unsent = await answerAsPage(keptAnswer({ documents, place: { conversationId: null, projectId: 'proj-1' } }))
@@ -108,12 +140,13 @@ describe('an answer added to a page', () => {
     server.use(...sourceRoutes())
   })
 
-  it('stands under a heading made like the title, with its own headings and its sources below that', async () => {
+  it('stands under a heading made like the title, with its own headings below that', async () => {
     const section = await answerAsSection(
       keptAnswer({ body: '# Fluchttreppe\n\nText [2].\n\n# Podeste\n\n## Maße\n\n###### Fußnote', documents: citedDocuments(law) })
     )
     expect(section.title).toBe('Fluchttreppe')
-    expect(headings(section.markdown)).toEqual(['## Fluchttreppe', '### Podeste', '#### Maße', '###### Fußnote', '### Quellen'])
+    expect(headings(section.markdown)).toEqual(['## Fluchttreppe', '### Podeste', '#### Maße', '###### Fußnote'])
+    expect(section.markdown).toContain('Text :cite[Bauordnung § 87')
   })
 
   it('leaves headings alone that already lie below, and lines of a listing that look like one', async () => {

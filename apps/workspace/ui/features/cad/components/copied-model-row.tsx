@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import Link from 'next/link'
+import { Box, FolderOpen } from 'lucide-react'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -14,21 +15,51 @@ import { formatCalendarDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCopyStanding } from '../hooks/use-copy-standing'
 import { problemOf } from '../lib/client'
+import { modelFileHref } from '../lib/office'
 import { CopySwitch } from './copy-switch'
 
 const isHeld = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'reason' in error && error.reason === LEGAL_HOLD_REASON
 
-/** One model of the office: when its first copy came, where the copies lie, and how they go. */
-export function CopiedModelRow({
-  model,
-  client,
-  onChanged,
-}: {
-  model: OfficeModelView
+export interface CopiedModel {
+  name: string
+  places: OfficeModelView[]
+}
+
+/** One model of the office once, with every project its copies lie in beneath it. */
+export function modelsByName(models: readonly OfficeModelView[]): CopiedModel[] {
+  const byName = new Map<string, OfficeModelView[]>()
+  for (const model of models) byName.set(model.name, [...(byName.get(model.name) ?? []), model])
+  return [...byName].map(([name, places]) => ({ name, places }))
+}
+
+interface Changing {
   client: OfficeCadClient
   onChanged: () => Promise<void>
-}): JSX.Element {
+}
+
+/** A model: its name with the cube it is, then each project it lies in, and where new versions go when there are several. */
+export function CopiedModelRow({ model: { name, places }, client, onChanged }: Changing & { model: CopiedModel }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  return (
+    <li className={cn(ROW_HAIRLINE, 'flex flex-col gap-1 py-3')} data-testid="office-copied-group">
+      <p className="text-name flex flex-wrap items-center gap-x-2">
+        <Box className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        <span className="[overflow-wrap:anywhere]">{name}</span>
+        {places.length > 1 && <span className="text-meta text-muted-foreground font-normal">{t('office.copies.inProjects', { count: places.length })}</span>}
+      </p>
+      {places.length > 1 && <p className="text-meta text-muted-foreground pl-6 text-pretty">{t('office.copies.whereNew')}</p>}
+      <ul className="flex flex-col gap-3 pl-6">
+        {places.map((place) => (
+          <CopiedModelPlace key={place.id} model={place} client={client} onChanged={onChanged} />
+        ))}
+      </ul>
+    </li>
+  )
+}
+
+/** Where one model's copies lie: the project, when its first copy came, and how they go. */
+function CopiedModelPlace({ model, client, onChanged }: Changing & { model: OfficeModelView }): JSX.Element {
   const t = useTranslations(cadCopy)
   const { locale } = useLocale()
   const words = useCopyStanding()(model.standing)
@@ -53,10 +84,12 @@ export function CopiedModelRow({
   }
 
   return (
-    <li className={cn(ROW_HAIRLINE, 'flex flex-wrap items-center gap-x-4 gap-y-3 py-3')} data-testid="office-copied-model">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="office-copied-model">
       <div className="min-w-56 flex-1">
-        <p className="text-name [overflow-wrap:anywhere]">{model.name}</p>
-        <p className="text-sm [overflow-wrap:anywhere]">{t('office.copies.inProject', { project: project.name })}</p>
+        <p className="flex items-center gap-2 text-sm">
+          <FolderOpen className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          <span className="[overflow-wrap:anywhere]">{t('office.copies.inProject', { project: project.name })}</span>
+        </p>
         {words.stopped && <p className="text-meta text-muted-foreground">{words.stopped}</p>}
         {model.firstCopyAt && (
           <p className="text-meta text-muted-foreground">{t('office.copies.since', { date: formatCalendarDate(model.firstCopyAt, locale) })}</p>
@@ -65,10 +98,7 @@ export function CopiedModelRow({
           {model.standing.newest && document ? (
             <>
               {words.version} ·{' '}
-              <Link
-                href={`/app/projects/${encodeURIComponent(project.id)}/files?doc=${encodeURIComponent(document.id)}`}
-                className="underline underline-offset-4"
-              >
+              <Link href={modelFileHref(project.id, document.id)} className="underline underline-offset-4">
                 {t('office.copies.count', { count: model.copies })}
               </Link>
             </>
@@ -87,6 +117,7 @@ export function CopiedModelRow({
           {model.standing.copying.kind !== 'office-off' && (
             <CopySwitch
               model={model.name}
+              project={project.name}
               on={model.standing.copying.kind === 'on'}
               onChange={async (on) => void (await attempt(() => client.pause(project.id, model.id, !on)))}
             />

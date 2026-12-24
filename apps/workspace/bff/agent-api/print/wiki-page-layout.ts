@@ -1,7 +1,7 @@
 import { fencedBlock } from '@/lib/text/code-fence'
 import { isRecord } from '../json-record'
 import { isEmpty, oneLine, type Row } from './cell'
-import { at, type Chosen, column, dayColumn, titled } from './layout'
+import { at, type Chosen, column, dayColumn, list, titled } from './layout'
 import { recordsIn } from './table'
 
 const PAGE_COLUMNS = [
@@ -15,6 +15,18 @@ const PAGE_COLUMNS = [
   column('folder', 'folderId'),
 ]
 const RELATED_PAGE_COLUMNS = [column('relation'), column('title'), column('id'), column('href')]
+
+const SOURCE_COLUMNS = [
+  column('title'),
+  column('standing'),
+  column('page'),
+  column('clause'),
+  column('quote'),
+  column('document', ['documentId', 'fileName']),
+  column('published at', 'publicUrl'),
+]
+
+export const citedSources = list('sources', 'sources the page cites', SOURCE_COLUMNS)
 
 const NAMELESS = 'What has no name stood in the text without one: look its `source` up there and write the name in.'
 
@@ -34,9 +46,12 @@ export function whatStayedBehind(body: Row): string[] {
   return left.some(({ name }) => name === '') ? [...hints, NAMELESS] : hints
 }
 
-export function waitsForThePerson(body: Row): string[] {
+const HELD = 'What you wrote is on the page, but the office’s upload screening holds it back from search and answers: tell the person; the page says what to take out.'
+
+export function whenSearchUsesIt(body: Row): string[] {
   const page = isRecord(body.page) ? body.page : body.saved
-  return at(page, 'standing') === 'agent_edit' ? ['What you wrote shows on the page at once. Search and answers use it once a person presses Keep there.'] : []
+  if (at(page, 'standing') !== 'agent_edit') return []
+  return isEmpty(at(page, 'held')) ? ['What you wrote is on the page now. Search and answers use it after about two minutes.'] : [HELD]
 }
 
 export const wikiPage: Chosen = (body) => {
@@ -54,7 +69,10 @@ export const wikiPage: Chosen = (body) => {
     noun: 'page',
     rows: [Object.fromEntries(PAGE_COLUMNS.flatMap(({ keys }) => keys.map((key) => [key, view[key]])))],
     columns: PAGE_COLUMNS,
-    facts: [isEmpty(refusal) ? 'It may be edited.' : `It cannot be edited now: ${oneLine(String(refusal))}.`],
+    facts: [
+      isEmpty(refusal) ? 'It may be edited.' : `It cannot be edited now: ${oneLine(String(refusal))}.`,
+      ...(isRecord(view.agentEdit) ? ['Its newest text was written by the agent, no person has edited it since: never a source for a normative value.'] : []),
+    ],
     notes: text.trim() === '' ? ['The page is still empty.'] : [],
     sections: [
       ...(text.trim() === '' ? [] : [{ lead: 'Its text, exactly, between the fences:', blocks: [fencedBlock(text, 'markdown')] }]),

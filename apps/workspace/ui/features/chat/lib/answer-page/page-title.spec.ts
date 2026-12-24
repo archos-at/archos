@@ -31,12 +31,12 @@ describe('what a page made of an answer is called', () => {
     expect(title('Ja.', '  \n ')).toBe('Antwort')
   })
 
-  it('always makes a name a file can have', () => {
+  it('always makes a title a page can have, a slash in it included', () => {
     for (const text of ['## Ja/Nein \\ Vielleicht', `## ${'Fluchtweg '.repeat(40)}`, `## ${'x'.repeat(400)}`]) {
       const named = title(text)
       expect(named.length).toBeLessThanOrEqual(MAX_PAGE_TITLE)
-      expect(validateDocumentName(`${named}.md`).ok).toBe(true)
+      expect(validateDocumentName(`${named}.md`, { isTitle: true }).ok).toBe(true)
     }
-    expect(title('## Ja/Nein')).toBe('Ja-Nein')
+    expect(title('## Ja/Nein')).toBe('Ja/Nein')
   })
 })

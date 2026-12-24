@@ -14,11 +14,24 @@ export const pageOperations = [
     description:
       'A page is a Markdown document people write in the workspace. `markdown` is its exact text now, with what someone is still typing; ' +
       '`parent` and `children` name the page it was made in and those made in it, `links` and `linkedFrom` what it names and what names it. ' +
-      '`editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that waits for a person to keep or undo it.',
+      '`editRefusal` says why it cannot be edited, if it cannot. As `agent_edit` it holds an edit of yours that search uses once it was quiet for two minutes.',
     method: 'GET',
     path: '/api/documents/[id]/page',
     params: pageParams,
     load: () => import('@/app/api/documents/[id]/page/route'),
+  },
+  {
+    name: 'wiki-sources-get',
+    domain: 'documents',
+    summary: 'Check the sources a wiki page cites: which quotes still stand',
+    description:
+      'Every document, guideline and address the page’s text cites, each place once, with `page`, `clause` and `quote`. `standing` says whether the quote still holds: ' +
+      '`verbatim` it stands there, `absent` it no longer does, `unread` its text cannot be compared, `unquoted` the page names the place without its words, ' +
+      '`no-document` the person has no such document. Mend a source with document-version-change `act: edit-page`.',
+    method: 'GET',
+    path: '/api/documents/[id]/page/sources',
+    params: pageParams,
+    load: () => import('@/app/api/documents/[id]/page/sources/route'),
   },
   {
     name: 'wiki-rendition-get',
@@ -41,7 +54,7 @@ export const pageOperations = [
     summary: 'Add a new wiki page, or take one over from Notion',
     description:
       'Makes a page on one `shelf`, in `folderId` or inside another page (`parentId`), with `title` and, if you have it, its first text ' +
-      '(`markdown`, without the title). The page opens at once; its text is your edit until a person keeps it. ' +
+      '(`markdown`, without the title). The page opens at once with its text, and search finds it after about two minutes. ' +
       'A Notion page moves over in two calls: fetch it there, then send its `title` and, as `markdown`, the whole `text` that answered, its tags included. ' +
       'Convert, shorten or rebuild nothing: Notion-flavored Markdown is read here, and the icon and the fields come along. ' +
       'It answers the `href` other pages link it by, and what stayed behind, which you tell the person.',
@@ -84,7 +97,7 @@ export const pageOperations = [
     description:
       'Make the smallest change that does it: `edits` replace exact text, `insert` adds new blocks at the start, the end or beside a line, ' +
       '`wholeText` writes everything anew. Take the text from document-read `how: page` first. If one part does not fit, nothing is changed and ' +
-      'the refusal says what to send. Notion-flavored Markdown fits here too. It shows to everyone at once as your edit; a person keeps or undoes it.',
+      'the refusal says what to send. Notion-flavored Markdown fits here too. It is on the page at once, marked as yours; search uses it after about two minutes, and the person can undo it on the page.',
     method: 'PATCH',
     path: '/api/documents/[id]/page',
     params: pageParams,

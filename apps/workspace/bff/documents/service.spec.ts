@@ -170,6 +170,8 @@ import { mayReadDocument } from './document-reader'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { filesDocument } from '@/lib/files/files-document.fixtures'
 import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
+import { subscribe } from '@/lib/realtime/hub'
 
 const session: AuthorizedSession = {
   userId: 'user-1',
@@ -698,6 +700,15 @@ describe('renameDocument', () => {
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', 'Einreichplan.pdf', expect.any(String))
     expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], {})
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('tells whoever has the document open', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc-1'), heard)
+    await renameDocument(session, 'doc-1', 'Einreichplan.pdf', request())
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'name.changed' }]])
   })
 
   it('treats a rename back to the file name as a clear, not a stored duplicate', async () => {

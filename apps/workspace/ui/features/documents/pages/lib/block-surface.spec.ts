@@ -22,6 +22,7 @@ function surface(overrides: Partial<SurfaceBlocks> = {}) {
     drop: vi.fn(() => 'Verschoben'),
     sweep: vi.fn(() => covering),
     putCaret: vi.fn(),
+    extendTo: vi.fn(() => false),
     onChange: vi.fn(() => () => undefined),
     ...overrides,
   } satisfies SurfaceBlocks
@@ -85,6 +86,19 @@ describe('the handle beside a block', () => {
     expect(onGrip).toHaveBeenCalledWith(RUN, part('grip'), expect.any(MouseEvent))
   })
 
+  it('extends what is chosen up to its block with Shift, and opens its menu only when nothing was', async () => {
+    const extending = surface({ extendTo: vi.fn(() => true) })
+    await extending.lookAt()
+    extending.part('grip').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    expect(extending.blocks.extendTo).toHaveBeenCalledWith(RUN)
+    expect(extending.onGrip).not.toHaveBeenCalled()
+
+    const plain = surface()
+    await plain.lookAt()
+    plain.part('grip').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    expect(plain.onGrip).toHaveBeenCalledOnce()
+  })
+
   it('is out of the tab order, since the same is on the keyboard', () => {
     const { part } = surface()
     expect([part('add').tabIndex, part('grip').tabIndex]).toEqual([-1, -1])
@@ -128,6 +142,17 @@ describe('a mouse pressed in the margin', () => {
     expect(swept.part('sweep').hasAttribute('hidden')).toBe(true)
   })
 
+  it('may be pressed anywhere in what scrolls the sheet, beside it too', async () => {
+    document.body.dataset.pageCanvas = ''
+    const swept = surface({ isMargin: () => true })
+    delete document.body.dataset.pageCanvas
+    document.documentElement.dispatchEvent(pointer('pointerdown', 10, 10, { buttons: 1 }))
+    document.dispatchEvent(pointer('pointermove', 90, 90, { buttons: 1 }))
+    await swept.view.settle()
+    document.dispatchEvent(pointer('pointerup', 90, 90))
+    expect(swept.covering.cover).toHaveBeenCalledWith({ left: 10, top: 10, width: 80, height: 80 })
+  })
+
   it('gives the selection back on Escape', async () => {
     const swept = surface({ isMargin: () => true })
     swept.view.root.dispatchEvent(pointer('pointerdown', 10, 10, { buttons: 1 }))
@@ -143,7 +168,7 @@ describe('a mouse pressed in the margin', () => {
     const clicked = surface({ isMargin: () => true })
     await press(clicked, 10)
     expect(clicked.covering.cover).not.toHaveBeenCalled()
-    expect(clicked.blocks.putCaret).toHaveBeenCalledWith(10, 10)
+    expect(clicked.blocks.putCaret).toHaveBeenCalledWith(10, 10, false)
   })
 })
 

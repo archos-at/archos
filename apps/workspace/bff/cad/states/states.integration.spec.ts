@@ -95,12 +95,15 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
   }
 
   /** What uploadDocument leaves behind, without its storage. */
-  async function filed(_session: AuthorizedSession, input: { projectId: string; file: File; automatic?: { changeNote: string | null }; onConflict: unknown }) {
+  async function filed(_session: AuthorizedSession, input: { projectId: string; file: File; automatic?: { changeNote: string | null }; onConflict: unknown; uploadBatchId?: string | null }) {
     const replaces = typeof input.onConflict === 'object' && input.onConflict !== null ? (input.onConflict as { replaces: string }).replaces : null
     const documentId = replaces ?? randomUUID()
+    const batch = input.uploadBatchId ?? null
     if (!replaces) {
-      await execute(sql`INSERT INTO documents (id, organization_id, project_id, scope, filename, collection_name, created_by, status, file_id)
-        VALUES (${documentId}, ${ORG}, ${input.projectId}, 'project', ${`${documentId}.ifc`}, 'c', ${ANNA.userId}, 'uploaded', ${randomUUID()})`)
+      await execute(sql`INSERT INTO documents (id, organization_id, project_id, scope, filename, collection_name, created_by, status, file_id, upload_batch_id)
+        VALUES (${documentId}, ${ORG}, ${input.projectId}, 'project', ${`${documentId}.ifc`}, 'c', ${ANNA.userId}, 'uploaded', ${randomUUID()}, ${batch})`)
+    } else {
+      await execute(sql`UPDATE documents SET upload_batch_id = ${batch} WHERE id = ${documentId}`)
     }
     await execute(sql`UPDATE document_versions SET state = 'superseded' WHERE document_id = ${documentId}`)
     const [version] = await execute<{ id: string }>(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, origin, file_id, created_by, change_note)
@@ -152,6 +155,20 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(await versions()).toEqual([{ change_note: null, state: 'superseded' }, { change_note: 'Fenster in der Südwand', state: 'published' }])
   })
 
+  it('is the upload of the person whose Archicad sent it: each version comes in a sealed batch of theirs that tells nobody', async () => {
+    await send(ANNA, key, [wall, room], 'opened')
+    await send(ANNA, key, [wall, room, window], 'change')
+    const batches = await execute<{ created_by: string; sealed: boolean; expected_count: number; announces_completion: boolean; starts_intake: boolean; holds: string | null }>(
+      sql`SELECT b.created_by, b.sealed_at IS NOT NULL AS sealed, b.expected_count, b.announces_completion, b.starts_intake,
+            (SELECT d.id::text FROM documents d WHERE d.upload_batch_id = b.id) AS holds
+          FROM upload_batches b WHERE b.project_id = ${projectId} ORDER BY b.created_at`
+    )
+    expect(batches).toEqual([
+      { created_by: ANNA.userId, sealed: true, expected_count: 1, announces_completion: false, starts_intake: false, holds: null },
+      { created_by: ANNA.userId, sealed: true, expected_count: 1, announces_completion: false, starts_intake: false, holds: lastFiled },
+    ])
+  })
+
   it('makes no version when nothing changed, and one when a change is taken back', async () => {
     await send(ANNA, key, [wall, room])
     expect((await send(ANNA, key, [wall, room], 'closing')).answer.status).toBe('unchanged')
@@ -174,6 +191,7 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     uploadDocument.mockRejectedValueOnce(new Error('storage away'))
     await expect(send(ANNA, key, [wall])).rejects.toThrow('storage away')
     expect(await count('cad_states')).toBe(0)
+    expect(await execute(sql`SELECT 1 FROM upload_batches WHERE project_id = ${projectId}`)).toHaveLength(0)
     expect((await send(ANNA, key, [wall])).answer.status).toBe('kept')
   })
 

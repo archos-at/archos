@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState, type JSX } from 'react'
+import { useCallback, useEffect, type JSX } from 'react'
 import { NodeViewContent, NodeViewWrapper, useEditorState, type ReactNodeViewProps } from '@tiptap/react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
 import { cn } from '@/lib/utils'
+import { isToggleOpen, setToggleOpen } from '../lib/open-toggles'
 import { toggleLevel, type ToggleLevel } from '../lib/page-elements'
 import { isPassageShownIn } from '../lib/page-passages'
 
@@ -18,46 +19,43 @@ const AS_HEADING: Readonly<Record<ToggleLevel, string>> = {
 
 export function ToggleBlock({ node, editor, getPos }: ReactNodeViewProps): JSX.Element {
   const t = useTranslations(pagesCopy)
-  const summary = node.firstChild
-  const [open, setOpen] = useState(() => editor.isEditable && summary?.content.size === 0)
-  const { writingInside, holdsShown } = useEditorState({
+  const { isOpen, holdsShown } = useEditorState({
     editor,
-    selector: ({ editor: current }) => {
+    selector: ({ editor: { state } }) => {
       const at = getPos()
-      if (at === undefined) return { writingInside: false, holdsShown: false }
-      const inside = { from: at + 1 + (summary?.nodeSize ?? 0), to: at + node.nodeSize }
-      const { from } = current.state.selection
-      return { writingInside: current.isFocused && from > inside.from && from < inside.to, holdsShown: isPassageShownIn(current.state, inside) }
+      if (at === undefined) return { isOpen: false, holdsShown: false }
+      const inside = { from: at + 1 + (node.firstChild?.nodeSize ?? 0), to: at + node.nodeSize }
+      return { isOpen: isToggleOpen(state, at), holdsShown: isPassageShownIn(state, inside) }
     },
   })
+  const setOpen = useCallback(
+    (open: boolean): void => {
+      const at = getPos()
+      if (at !== undefined) setToggleOpen(editor, at, open)
+    },
+    [editor, getPos]
+  )
   useEffect(() => {
     if (holdsShown) setOpen(true)
-  }, [holdsShown])
-  const shown = open || writingInside
+  }, [holdsShown, setOpen])
   const level = toggleLevel(node.attrs.level)
   return (
-    <NodeViewWrapper className={cn('my-1 flex scroll-mt-16 gap-1', level && AS_HEADING[level])} data-testid="page-toggle" data-open={shown} data-level={level ?? undefined}>
+    <NodeViewWrapper className={cn('my-1 flex scroll-mt-16 gap-1', level && AS_HEADING[level])} data-testid="page-toggle" data-open={isOpen} data-level={level ?? undefined}>
       <Button
         type="button"
         variant="ghost"
         size="icon"
         contentEditable={false}
         className="text-muted-foreground hover:text-foreground mt-0.5 -ml-1 size-6 select-none pointer-coarse:-mt-2 pointer-coarse:size-11"
-        aria-expanded={shown}
-        aria-label={t(shown ? 'toggle.close' : 'toggle.open')}
+        aria-expanded={isOpen}
+        aria-label={t(isOpen ? 'toggle.close' : 'toggle.open')}
         data-attr="page-toggle"
         onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          if (writingInside) {
-            const at = getPos()
-            if (at !== undefined) editor.commands.setTextSelection(at + 1 + (summary?.nodeSize ?? 2) - 1)
-          }
-          setOpen(!shown)
-        }}
+        onClick={() => setOpen(!isOpen)}
       >
-        <ChevronRight className={cn('transition-[rotate] duration-(--motion-quick) motion-reduce:transition-none', shown && 'rotate-90')} />
+        <ChevronRight className={cn('transition-[rotate] duration-(--motion-quick) motion-reduce:transition-none', isOpen && 'rotate-90')} />
       </Button>
-      <NodeViewContent className={cn('min-w-0 flex-1', !shown && '[&>div>*:not(:first-child)]:hidden')} />
+      <NodeViewContent className={cn('min-w-0 flex-1', !isOpen && '[&>div>*:not(:first-child)]:hidden')} />
     </NodeViewWrapper>
   )
 }

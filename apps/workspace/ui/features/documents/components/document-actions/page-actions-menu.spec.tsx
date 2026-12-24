@@ -27,7 +27,7 @@ const view = (over: Record<string, unknown> = {}) => ({
   contentHash: 'hash',
   standing: 'settled',
   draftVersionId: null,
-  baseMarkdown: null,
+  agentEdit: null,
   mayEdit: true,
   held: [],
   editedAt: '2026-12-20T08:00:00.000Z',
@@ -104,12 +104,50 @@ describe('deleting a page', () => {
     closed()
   })
 
+  it.each([
+    [3, [], '“Bemusterung” is in the bin with 3 subpages.', undefined],
+    [1, [{ id: pageId(8), title: 'Honorar' }], '“Bemusterung” is in the bin with one subpage.', 'You may not delete “Honorar”. The page stays and now lies one level up.'],
+    [0, [{ id: pageId(8), title: 'Honorar' }, { id: pageId(9), title: 'Vertrag' }], '“Bemusterung” is in the bin.', 'You may not delete 2 subpages. They stay and now lie one level up.'],
+  ])('says that %i pages inside went along and which stayed', async (subpages, stayed, words, below) => {
+    server.use(http.post('/api/documents/:id/bin', () => HttpResponse.json({ documentId: PAGE, binEntryId: 'holder-1', purgeAfter: '2027-01-06T10:00:00.000Z', subpages, stayed })))
+    show()
+    await choose(/^delete/i)
+    await waitFor(() => expect(success).toHaveBeenCalled())
+    const [said, options] = success.mock.lastCall as [string, { description?: string }]
+    expect(said).toContain(words)
+    expect(options.description).toBe(below)
+  })
+
   it('leaves the page where it is when it fails, and says so without a file’s words', async () => {
     server.use(http.post('/api/documents/:id/bin', () => new HttpResponse(null, { status: 500 })))
     const { onDeleted } = show()
     await choose(/^delete/i)
     await waitFor(() => expect(failure).toHaveBeenCalledWith('“Bemusterung” could not be deleted. Try again.'))
     expect(onDeleted).not.toHaveBeenCalled()
+  })
+})
+
+describe('downloading a page', () => {
+  it('gives the PDF its reader sees, under its title, with the last words in it', async () => {
+    const order: string[] = []
+    const closed = pageOpened(PAGE, { flush: async () => void order.push('saved') })
+    server.use(
+      http.get('/api/documents/:id/page/rendition', () => {
+        order.push('printed')
+        return new HttpResponse('%PDF-1.7', { headers: { 'Content-Type': 'application/pdf' } })
+      })
+    )
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:page')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const names: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    show()
+    await choose('Download')
+    await waitFor(() => expect(names).toEqual(['Bemusterung.pdf']))
+    expect(order).toEqual(['saved', 'printed'])
+    closed()
   })
 })
 

@@ -149,9 +149,9 @@ describe('the operations', () => {
     expect(look?.countsLooks).toBe(true)
   })
 
-  it('are all reads, and only what measures in a project asks for one', () => {
+  it('are all reads, and only the building model, which a project holds, asks for a project', () => {
     const measures = BACKEND_OPERATIONS.filter((op) => op.reads === 'project').map((op) => op.name)
-    expect(measures).toEqual(['ifc-measure', 'drawing-measure', 'dxf-measure'])
+    expect(measures).toEqual(['ifc-measure'])
     for (const op of BACKEND_OPERATIONS) {
       expect(op.annotations).toMatchObject({
         readOnlyHint: true,
@@ -523,11 +523,12 @@ describe('callBackendOperation', () => {
     }
   )
 
-  it('signs the shelf of the person’s own document it is to look at', async () => {
-    backendAnswers(200, { tool: 'look', result: 'page' })
-    const document = { collectionName: 'personal_org_1__user_1' }
-    await callBackendOperation('document-look', { document: PROJECT }, session, { kind: 'external', document })
-    expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: undefined, kind: 'external', document })
+  it('signs the person’s own shelf for a call that reads it, and for no other', async () => {
+    backendAnswers(200, { tool: 'knowledge_search', result: 'hits' })
+    await callBackendOperation('knowledge-search', { query: 'Attika' }, session, { kind: 'external', ownShelf: true })
+    expect(resolveTurnContext).toHaveBeenLastCalledWith(session, { projectId: undefined, kind: 'external', ownShelf: true })
+    await callBackendOperation('knowledge-search', { query: 'Attika' }, session, { kind: 'external' })
+    expect(resolveTurnContext).toHaveBeenLastCalledWith(session, { projectId: undefined, kind: 'external' })
   })
 
   it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {

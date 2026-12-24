@@ -75,6 +75,7 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
     inTheBin: false,
     publishedFileId: null,
     publishedContentHash: null,
+    publishedByAgent: false,
     digestFileId: null,
     ...extra,
   }
@@ -334,6 +335,30 @@ describe('declareDocuments', () => {
       reading: { facts: { written_by_agent: { approved_by: 'Maria Huber', producer: 'agent_document' } } },
     })
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [expect.objectContaining({ metadata: expect.objectContaining({ ingestContentHash: 'sha256:pub' }) })])
+  })
+
+  describe('a page', () => {
+    const authorshipOfPage = async (document: Partial<Document>, publishedByAgent: boolean, approvedBy: string | null = null) => {
+      vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ filename: 'Bauablauf.md', contentType: 'text/markdown', ...document }, { publishedFileId: PUBLISHED, publishedByAgent })])
+      vi.mocked(findPublishedVersion).mockResolvedValue({ id: 'ver-2', approvedBy } as Awaited<ReturnType<typeof findPublishedVersion>>)
+      vi.mocked(agentProvenance).mockResolvedValue({ approved_by: 'Maria Huber', approved_at: '2026-12-01T00:00:00.000Z', producer: null })
+      await declareDocuments(ORG, ['doc-1'])
+      return declared()[0].reading.facts?.written_by_agent
+    }
+
+    it('whose current text the agent wrote is told as written by it and approved by nobody', async () => {
+      expect(await authorshipOfPage({}, true)).toEqual({ approved_by: null, approved_at: null, producer: null })
+    })
+
+    it('that a person approved in a review names them', async () => {
+      expect(await authorshipOfPage({}, true, 'user_maria')).toMatchObject({ approved_by: 'Maria Huber' })
+    })
+
+    it('that a person edited since is theirs, and so is an uploaded file an agent revised', async () => {
+      expect(await authorshipOfPage({}, false)).toBeUndefined()
+      vi.mocked(files.declareMany).mockClear()
+      expect(await authorshipOfPage({ filename: 'plan.pdf', contentType: 'application/pdf' }, true)).toBeUndefined()
+    })
   })
 
   it('tells the service a document was filed from a mail, and the facts of its project', async () => {

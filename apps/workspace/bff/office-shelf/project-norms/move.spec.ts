@@ -111,7 +111,7 @@ describe('a project norm moves into the office shelf', () => {
     expect(getAccessibleDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', 'write')
     expect(uploadBaseKnowledge).toHaveBeenCalledWith(MANAGER, expect.any(File), REQUEST, {})
     expect(vi.mocked(uploadBaseKnowledge).mock.calls[0][1].name).toBe('OENORM_B_1600_2023-02-01.pdf')
-    expect(moveDocumentToBin).toHaveBeenCalledWith(MANAGER, 'doc-1', REQUEST)
+    expect(moveDocumentToBin).toHaveBeenCalledWith(MANAGER, 'doc-1', REQUEST, { leaveSubpages: { replacedBy: null } })
     expect(insertReference).toHaveBeenCalledWith({
       organizationId: 'org-1',
       projectId: 'project-1',
@@ -153,7 +153,7 @@ describe('a project norm moves into the office shelf', () => {
     const placed = await moveNormToOfficeShelf(MANAGER, 'project-1', { documentId: 'doc-1' }, REQUEST)
     expect(uploadBaseKnowledge).not.toHaveBeenCalled()
     expect(addBaseKnowledgeEdition).not.toHaveBeenCalled()
-    expect(moveDocumentToBin).toHaveBeenCalledWith(MANAGER, 'doc-1', REQUEST)
+    expect(moveDocumentToBin).toHaveBeenCalledWith(MANAGER, 'doc-1', REQUEST, { leaveSubpages: { replacedBy: null } })
     expect(vi.mocked(insertReference).mock.calls[0][0]).toMatchObject({ placedAs: 'duplicate', officeDocumentId: 'office-doc-held' })
     expect(placed).toMatchObject({ outcome: 'duplicate', officeDocumentId: 'office-doc-held' })
   })

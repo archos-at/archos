@@ -34,7 +34,7 @@ function placeOn(root: HTMLElement, layer: HTMLElement, text: string, passage: P
 }
 
 function usePlaced(marks: readonly PassageMark[], draft: Passage | null, sourceRef: RefObject<HTMLElement | null>, layerRef: RefObject<HTMLElement | null>) {
-  const [placed, setPlaced] = useState<{ marks: Map<string, Placed>; draft: Placed | null; width: number }>({ marks: new Map(), draft: null, width: 0 })
+  const [placed, setPlaced] = useState<{ marks: Map<string, Placed>; draft: Placed | null; width: number; of: readonly unknown[] }>({ marks: new Map(), draft: null, width: 0, of: [] })
   useLayoutEffect(() => {
     const root = sourceRef.current
     const layer = layerRef.current
@@ -46,7 +46,7 @@ function usePlaced(marks: readonly PassageMark[], draft: Passage | null, sourceR
         const at = placeOn(root, layer, text, mark.passage)
         if (at) found.set(mark.id, at)
       }
-      setPlaced({ marks: found, draft: draft && placeOn(root, layer, text, draft), width: layer.getBoundingClientRect().width })
+      setPlaced({ marks: found, draft: draft && placeOn(root, layer, text, draft), width: layer.getBoundingClientRect().width, of: [marks, draft] })
     }
     place()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
@@ -57,7 +57,7 @@ function usePlaced(marks: readonly PassageMark[], draft: Passage | null, sourceR
       root.removeEventListener('scroll', place)
     }
   }, [marks, draft, sourceRef, layerRef])
-  return placed
+  return { ...placed, isPlaced: placed.of[0] === marks && placed.of[1] === draft }
 }
 
 function useHighlights(marks: readonly PassageMark[], placed: ReadonlyMap<string, Placed>, shown: Range | null) {
@@ -112,7 +112,7 @@ export function PassageMarksLayer({
   }, [placed.marks, select, sourceRef])
 
   return (
-    <PassageThreads layerRef={layerRef} marks={marks} spots={placed.marks} draftSpot={placed.draft} width={placed.width} linkBase={linkBase}>
+    <PassageThreads layerRef={layerRef} marks={marks} spots={placed.marks} draftSpot={placed.draft} isPlaced={placed.isPlaced} width={placed.width} linkBase={linkBase}>
       <MissingMarks marks={marks} spots={placed.marks} className="pointer-events-auto absolute inset-x-0 top-full mt-2 px-1" />
     </PassageThreads>
   )
