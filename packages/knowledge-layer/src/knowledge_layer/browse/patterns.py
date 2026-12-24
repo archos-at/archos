@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable
 from collections.abc import Sequence
 from typing import Any
 
 import regex
+
+from knowledge_layer.searched_text import TORN_GAP
+from knowledge_layer.searched_text import TORN_MIN_LETTERS
 
 from .matches import MAX_MATCH_CHUNKS
 
@@ -30,14 +34,35 @@ _TOKEN = re.compile(f"[\\s{_SEPARATOR_CHARS}]+|ae|oe|ue|ss|.", re.DOTALL)
 
 WHOLE_WORD_MAX_CHARS = 3
 
-MAX_PATTERN_CHARS = 4000
+MAX_PATTERN_CHARS = 16000
+
+
+def _letters(tokens: Iterable[str]) -> int:
+    count = 0
+    for token in tokens:
+        if not token.isalpha():
+            break
+        count += len(token)
+    return count
+
+
+def _may_tear(tokens: Sequence[str], index: int) -> bool:
+    if index == 0:
+        return False
+    return _letters(reversed(tokens[:index])) >= TORN_MIN_LETTERS and _letters(tokens[index:]) >= TORN_MIN_LETTERS
 
 
 def _phrase_pattern(phrase: str) -> str:
     text = unicodedata.normalize("NFC", phrase).lower()
+    tokens = _TOKEN.findall(text)
     body = "".join(
-        _SEPARATOR if token[0].isspace() or token[0] in _SEPARATOR_CHARS else _EQUIVALENT.get(token, re.escape(token))
-        for token in _TOKEN.findall(text)
+        (TORN_GAP if _may_tear(tokens, index) else "")
+        + (
+            _SEPARATOR
+            if token[0].isspace() or token[0] in _SEPARATOR_CHARS
+            else _EQUIVALENT.get(token, re.escape(token))
+        )
+        for index, token in enumerate(tokens)
     )
     if len(text) > WHOLE_WORD_MAX_CHARS:
         return body
