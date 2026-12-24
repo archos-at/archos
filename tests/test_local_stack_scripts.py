@@ -101,6 +101,51 @@ def test_up_refuses_a_running_ui_in_the_other_mode(tmp_path):
     assert "the running UI is in dev mode, not production" in result.stderr
 
 
+def _stack(*args: str, tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(STACK / "local-stack.sh"), *args],
+        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LOCAL_STACK_DIR": str(tmp_path), **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_stack_refuses_a_jobs_setting_it_does_not_know(tmp_path):
+    result = _stack("status", tmp_path=tmp_path, LOCAL_STACK_JOBS="yes")
+    assert result.returncode != 0
+    assert "LOCAL_STACK_JOBS is 'yes'; it takes true or false" in result.stderr
+
+
+def test_up_refuses_jobs_beside_a_running_ui_that_holds_no_engine(tmp_path):
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "ui-mode").write_text("dev\n")
+    (tmp_path / "run" / "gateway.pid").write_text(f"{os.getpid()}\n")
+    result = _stack("up", tmp_path=tmp_path, LOCAL_STACK_JOBS="true")
+    assert result.returncode != 0
+    assert "the running UI was started with another engine than this up has, or with none" in result.stderr
+    assert "LOCAL_STACK_JOBS=true task local:up" in result.stderr
+
+
+def _ui_env(tmp_path: Path, **env: str) -> dict[str, str]:
+    result = _stack("ui-env", "env", tmp_path=tmp_path, LOCAL_STACK_UI_DIR=str(tmp_path), **env)
+    assert result.returncode == 0, result.stderr
+    return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+
+
+def test_the_ui_dials_the_stacks_own_engine_with_its_token_when_jobs_run(tmp_path):
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "engine.token").write_text("eyJ.local.token\n")
+    env = _ui_env(
+        tmp_path, LOCAL_STACK_JOBS="true", LOCAL_STACK_ENGINE_PORT="57177", LOCAL_STACK_ENGINE_API_PORT="58988"
+    )
+    assert env["HATCHET_CLIENT_TOKEN"] == "eyJ.local.token"
+    assert env["HATCHET_CLIENT_HOST_PORT"] == "127.0.0.1:57177"
+    assert env["HATCHET_CLIENT_API_URL"] == env["HATCHET_CLIENT_SERVER_URL"] == "http://127.0.0.1:58988"
+    assert env["HATCHET_CLIENT_TLS_STRATEGY"] == "none"
+    assert "HATCHET_CLIENT_TOKEN" not in _ui_env(tmp_path, LOCAL_STACK_JOBS="false")
+
+
 def _backend_llm_key(**env: str) -> str:
     result = subprocess.run(
         ["bash", "-c", f'. "{STACK / "defaults.sh"}" && printf %s "$LOCAL_STACK_BACKEND_LLM_KEY"'],
