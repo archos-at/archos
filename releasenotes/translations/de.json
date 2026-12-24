@@ -6940,6 +6940,10 @@
     "de": "Das erneute Verarbeiten eines Projekts und das erneute Lesen fehlgeschlagener Dokumente laufen nach einer Unterbrechung weiter, statt auf halbem Weg stehen zu bleiben, und ein zwischendurch hochgeladener Upload wird zuerst gelesen. Beide starten sofort und laufen im Hintergrund, sodass die Seite nicht mehr auf sie wartet."
   },
   {
+    "en": "Requests from a deleted project no longer stay in your inbox without their text and project name. If the project is restored, they come back complete.",
+    "de": "Anfragen aus einem gelöschten Projekt bleiben nicht mehr ohne Text und Projektnamen in Ihrem Posteingang. Wird das Projekt wiederhergestellt, sind sie wieder vollständig."
+  },
+  {
     "en": "Research reports are now filed in your project under Berichte, marked as written by Piloti. Project folders can be renamed, moved and deleted without losing documents, and Piloti knows which folder each one is in. This changelog started this week.",
     "de": "Rechercheberichte werden jetzt in Ihrem Projekt unter „Berichte“ abgelegt und als von Piloti verfasst gekennzeichnet. Projektordner lassen sich umbenennen, verschieben und löschen, ohne dass Dokumente verloren gehen, und Piloti weiß, in welchem Ordner jedes Dokument liegt. In dieser Woche ist dieses Changelog gestartet."
   },
