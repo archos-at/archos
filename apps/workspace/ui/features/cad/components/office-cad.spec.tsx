@@ -5,6 +5,7 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { officeComputers, officeModels, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
+import { OfficeCopyingProvider } from '../hooks/office-copying'
 import { OfficeComputersCard } from './office-computers'
 import { OfficeCopiesCard } from './office-copies'
 
@@ -87,14 +88,16 @@ describe('the computers of the office', () => {
   it('asks for nothing on behalf of somebody who does not manage the people', () => {
     const computers = vi.fn(() => Promise.resolve({ computers: [], notConnected: [] }))
     draw(<OfficeComputersCard seesAll={false} client={client({ computers })} />)
-    expect(screen.getByRole('link', { name: 'Ihre Rechner' })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(screen.getByRole('link', { name: 'Archicad auf Ihren Rechnern' })).toHaveAttribute('href', '/app/profile#cad-connection')
     expect(computers).not.toHaveBeenCalled()
   })
 })
 
 describe('what is copied from the models', () => {
   const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<boolean> } = {}) => (
-    <OfficeCopiesCard canEdit={over.canEdit ?? true} initial storedIn="Wien" client={office} save={over.save} />
+    <OfficeCopyingProvider initial canEdit={over.canEdit ?? true} save={over.save ?? ((on) => Promise.resolve(on))}>
+      <OfficeCopiesCard storedIn="Wien" client={office} />
+    </OfficeCopyingProvider>
   )
 
   it('says what, where, who and since when, and counts what the reader may not see', async () => {

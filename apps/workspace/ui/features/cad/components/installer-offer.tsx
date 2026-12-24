@@ -11,6 +11,7 @@ import { isDesk, useThisComputer } from '../hooks/use-this-computer'
 import { DOORWAY_PATH } from '../lib/office'
 import { fileAddress } from '../lib/office-rollout'
 import { InstallerWarning } from './installer-warning'
+import { usePlaceName } from './place-link'
 import { Step } from './step'
 
 /** The file for the computer the person sits at, or a choice where the browser does not say which that is. */
@@ -83,6 +84,7 @@ export function InstallerOffer({ installers }: { installers: readonly CadInstall
 /** The phone's own way to send something, or an e-mail where the browser has none. */
 function SendLink({ address }: { address: string }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   const label = (
     <>
       <Send aria-hidden />
@@ -91,13 +93,13 @@ function SendLink({ address }: { address: string }): JSX.Element {
   )
   if (typeof navigator.share === 'function')
     return (
-      <Button type="button" size="lg" onClick={() => void navigator.share({ title: t('setup.title'), url: address }).catch(() => undefined)} data-attr="cad-installer-send">
+      <Button type="button" size="lg" onClick={() => void navigator.share({ title: nameOf('doorway'), url: address }).catch(() => undefined)} data-attr="cad-installer-send">
         {label}
       </Button>
     )
   return (
     <Button asChild size="lg" data-attr="cad-installer-send">
-      <a href={`mailto:?subject=${encodeURIComponent(t('setup.title'))}&body=${encodeURIComponent(address)}`} data-attr="cad-installer-send">
+      <a href={`mailto:?subject=${encodeURIComponent(nameOf('doorway'))}&body=${encodeURIComponent(address)}`} data-attr="cad-installer-send">
         {label}
       </a>
     </Button>

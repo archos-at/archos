@@ -34,20 +34,26 @@ const protocolOf = (origin: string): string => (isPlain(origin) ? 'HTTP' : 'HTTP
 export const removalCommand = (system: CadSystem): string =>
   system === 'windows' ? `"%ProgramFiles%\\${PRODUCT_NAME} in Archicad\\remove.exe" /VERYSILENT` : `sudo "${MACOS_SUPPORT}/uninstall.sh"`
 
+export const setApart = (lead: string, ...values: string[]): string => `${[lead, ...values.map((value) => `  ${value}`)].join('\n\n')}\n`
+
+export interface OfficeDecisions {
+  copiesModels: boolean
+}
+
 /** The whole e-mail to the office's IT: what a technician would otherwise write back to ask. */
-export function rolloutText(installers: readonly CadInstaller[], origin: string, t: Translator): string {
+export function rolloutText(installers: readonly CadInstaller[], origin: string, t: Translator, { copiesModels }: OfficeDecisions): string {
   const say = (key: string, values?: Record<string, string>): string => t(`install.office.text.${key}`, values)
   const named = (system: CadSystem): string => t(`install.system.${system}`)
-  const listed = (lines: string[]): string => lines.map((line) => `- ${line}`).join('\n')
-  const checksums = installers.flatMap((one) => (one.sha256 ? [`${say('checksum', { system: named(one.system) })}\n  ${one.sha256}\n  ${checksumCommand(one)}`] : []))
+  const listed = (lines: string[]): string => lines.map((line) => `- ${line}`).join('\n').trimEnd()
+  const checksums = installers.flatMap((one) => (one.sha256 ? [setApart(say('checksum', { system: named(one.system) }), one.sha256, checksumCommand(one))] : []))
   const signIn = [say('signIn', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), ...installers.map(({ system }) => `  ${say(`stored.${system}`)}`)].join('\n')
   return [
     say('title'),
-    ...installers.map((one) => `${say('file', { system: named(one.system), address: one.address })}\n${silentCommand(one, origin)}`),
+    ...installers.map((one) => setApart(say('file', { system: named(one.system), address: one.address }), silentCommand(one, origin)).trimEnd()),
     ...systemsWithoutFile(installers).map((system) => t(`install.notYet.${system}`)),
     `${say('before')}\n${listed([say('versions'), say('rights'), say('network', { address: origin, port: portOf(origin), protocol: protocolOf(origin) }), t('install.office.its.tapir'), ...installers.filter(({ signed }) => !signed).map(({ system }) => say(`unsigned.${system}`)), ...checksums])}`,
-    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say('copies', { address: `${origin}${OFFICE_COPIES_PATH}` })])}`,
-    `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), ...installers.map(({ system }) => `${say('remove', { system: named(system) })}\n  ${removalCommand(system)}`), signIn])}`,
+    `${say('after')}\n${listed([...installers.map(({ system }) => say(`result.${system}`)), say('opens', { address: `${origin}${DOORWAY_PATH}` }), say(copiesModels ? 'copies' : 'copiesOff', { address: `${origin}${OFFICE_COPIES_PATH}` })])}`,
+    `${say('later')}\n${listed([say('update', { address: `${origin}${OFFICE_COMPUTERS_PATH}` }), ...installers.map(({ system }) => setApart(say('remove', { system: named(system) }), removalCommand(system))), signIn])}`,
     say('questions', { email: CONTACT_EMAIL }),
   ].join('\n\n')
 }

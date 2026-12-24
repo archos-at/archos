@@ -50,7 +50,8 @@ import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
-import { cadPagePath, useCadWayIn } from './cad-way-in'
+import { CAD_PLACES, menuCadPlace } from './cad-places'
+import { useCadWayIn } from './cad-way-in'
 import { OrganizationSwitcherMenu } from './organization-switcher'
 
 export interface SidebarUser {
@@ -215,9 +216,9 @@ export function SidebarUserMenu({
         </DropdownMenuItem>
         {cadWayIn && (
           <DropdownMenuItem asChild className="gap-2">
-            <Link href={cadPagePath()} data-attr="user-menu-cad">
+            <Link href={CAD_PLACES[menuCadPlace()].path} data-attr="user-menu-cad">
               <Laptop className="size-4 text-muted-foreground" aria-hidden />
-              {tCad('setup.title')}
+              {tCad(CAD_PLACES[menuCadPlace()].title)}
             </Link>
           </DropdownMenuItem>
         )}

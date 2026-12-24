@@ -470,10 +470,9 @@ export const cad: typeof en.cad = {
     switch: 'Ins Projekt kopieren',
     whileOn: 'Solange das Modell offen ist, kommt ein geänderter Stand als neue Fassung zu den Dateien des Projekts in {productName}: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung, auch mit ausgeblendeten Ebenen. Was sich nicht geändert hat, kommt nicht noch einmal. Sehen kann sie nur, wer Zugang zum Projekt hat. Schalten Sie es aus, kommt von diesem Modell nichts mehr ins Projekt, auch wenn es jemand anderes öffnet. Fassungen, die schon da sind, bleiben.',
     whileOff: 'Es kommt keine neue Fassung ins Projekt. Alle Fassungen bis zur letzten ({time}) sehen dort weiterhin alle mit Zugang zum Projekt. Löschen kann sie, wer die Personen im Büro verwaltet, unter',
-    whileOffWhere: '„Archicad & Rechner“',
-    onSince: 'Eingeschaltet {time}.',
-    offSince: 'Ausgeschaltet {time}.',
-    offSinceBy: 'Ausgeschaltet {time}, {name}.',
+    onSince: 'Im Projekt eingeschaltet seit {time}.',
+    offSince: 'Im Projekt ausgeschaltet seit {time}.',
+    offSinceBy: 'Im Projekt ausgeschaltet seit {time}, von {name}.',
     whileOffNone: 'Es kommt keine Fassung ins Projekt. Das Büro sieht von diesem Modell nichts.',
     switchNamed: '„{model}“ ins Projekt kopieren',
     switchNamedTo: '„{model}“ ins Projekt „{project}“ kopieren',
@@ -492,7 +491,6 @@ export const cad: typeof en.cad = {
     wrongAction: 'Zuordnung aufheben',
     untitled: 'Ohne Titel',
     onlyYours: 'Hier stehen nur Ihre eigenen Rechner. Wer die Personen im Büro verwaltet, sieht sie auch, samt der letzten Verbindung.',
-    allOfOffice: 'Alle Rechner des Büros',
     about: {
       title: 'Gut zu wissen',
       model: { label: 'Ihr Modell', text: 'Die Archicad-Datei bleibt, wo sie ist. Geändert wird nur, was Sie bestätigen.' },
@@ -555,10 +553,8 @@ export const cad: typeof en.cad = {
   },
   office: {
     computers: {
-      title: 'Verbundene Rechner des Büros',
       description: 'Ein Rechner steht hier, sobald sich jemand darauf in Archicad angemeldet hat. Ist er weg oder wird er ersetzt, beenden Sie hier die Verbindung.',
-      managersOnly: 'Alle Rechner sieht, wer die Personen im Büro verwaltet. Ihre eigenen finden Sie in Ihrem Profil.',
-      own: 'Ihre Rechner',
+      managersOnly: 'Alle Rechner sieht, wer die Personen im Büro verwaltet. Ihre eigenen finden Sie in Ihrem Profil:',
       failed: 'Die Rechner ließen sich nicht laden',
       none: 'Noch kein Rechner ist verbunden.',
       notYet: 'Noch nicht verbunden: {people}',
@@ -574,7 +570,6 @@ export const cad: typeof en.cad = {
       endNamed: 'Verbindung beenden: {computer}, {person}',
     },
     copies: {
-      title: 'Was aus Archicad ins Projekt kopiert wird',
       description: 'Gehört ein Modell zu einem Projekt, legt {productName} dort jede neue Fassung davon ab. So sehen es auch alle, die kein Archicad haben.',
       facts: {
         what: {
@@ -613,13 +608,18 @@ export const cad: typeof en.cad = {
       held: 'Diese Datei ist für einen Rechtsfall gesperrt und darf nicht gelöscht werden. Gelöscht wurde nichts.',
     },
   },
+  places: {
+    doorway: '{productName} in Archicad',
+    ownComputers: 'Archicad auf Ihren Rechnern',
+    officeRollout: 'Für das ganze Büro einrichten',
+    officeComputers: 'Verbundene Rechner des Büros',
+    officeCopies: 'Was aus Archicad ins Projekt kopiert wird',
+  },
   setup: {
-    title: '{productName} in Archicad',
     lead: 'Fragen, prüfen und ändern, direkt an Ihrem offenen Modell. Geändert wird nur, was Sie bestätigen.',
     versions: 'Für Archicad 25 bis 30. Verlangt der Rechner beim Installieren ein Kennwort, das Sie nicht haben, hilft Ihre IT.',
     copies: 'Ihre Archicad-Datei bleibt, wo sie ist. Beim ersten Mal wählen Sie in Archicad das Projekt dazu, vorher wird keine Fassung kopiert. Dorthin kommt dann von selbst eine neue Fassung in 3D, wenn sich etwas geändert hat: beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung. Alle mit Zugang zum Projekt können sie öffnen.',
     copiesOff: 'Abschalten lässt sich das jederzeit für jedes Modell, in Ihrem Profil unter',
-    copiesOffWhere: '„{productName} in Archicad“',
     providers: 'Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU.',
     providersList: 'Alle Dienstleister',
     watching: 'Lassen Sie diese Seite offen. Sobald Archicad verbunden ist, geht es hier weiter.',
@@ -628,7 +628,6 @@ export const cad: typeof en.cad = {
     belongs: '„{model}“ ist mit dem Projekt „{project}“ verknüpft.',
     toProject: 'Weiter zum Projekt',
     again: 'Weiterer Rechner oder neu installieren',
-    devices: 'Verbundene Rechner',
     forOffice: 'Sie verwalten das Büro? Hier bekommt Ihre IT alles, um es auf den Rechnern im Büro zu installieren:',
     setUp: 'Archicad einrichten',
     back: 'Zurück zu {productName}',
@@ -644,7 +643,7 @@ export const cad: typeof en.cad = {
     action: 'Einrichten',
     short: '{productName} in Archicad nutzen',
     dismiss: 'Nicht mehr anzeigen',
-    later: 'Sie finden das jederzeit im Menü bei Ihrem Namen: „{productName} in Archicad“.',
+    later: 'Sie finden das jederzeit im Menü bei Ihrem Namen: „{place}“.',
   },
   work: {
     filed: 'IFC im Projekt abgelegt',

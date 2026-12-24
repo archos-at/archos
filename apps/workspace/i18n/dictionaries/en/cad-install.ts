@@ -42,7 +42,6 @@ export const cadInstall = {
   send: 'Send me the link',
   others: 'For another computer:',
   office: {
-    open: 'Set up for the whole office',
     card: 'A window inside Archicad. Your team asks there about the open model, and has it checked or changed.',
     where: {
       title: 'What happens where',
@@ -55,7 +54,6 @@ export const cadInstall = {
         name: 'At {productName}, in {place}',
         copy: 'When a model belongs to a project, each new version is copied here by itself in 3D.',
         without: 'Without a project nothing is copied. Questions and answers are kept here too, as in every chat.',
-        more: 'What is copied',
         security: 'More about data security',
       },
       models: {
@@ -79,9 +77,13 @@ export const cadInstall = {
         body: 'Hello,\n\nwe would like to use {productName} in Archicad in our office. Please send us the data processing agreement for it (Art. 28 GDPR).\n\nOffice:\nContact person:\n\nKind regards\n',
       },
       providers: 'All service providers involved',
+      copying: 'Decide whether models from Archicad are copied into their projects. This holds for the whole office.',
+      copyingNow: { on: 'Now switched on', off: 'Now switched off' },
       people: 'Invite whoever has no account yet.',
       invite: 'Invite people',
       send: 'Send your IT this finished text. The link to the file is in it.',
+      updates:
+        'Later, new versions: the list shows each computer’s version, with “{newest}” or “{newer}”. You get no message about it, so look there now and then. When a computer needs the new one, send your IT the same text again: it always has the link to the newest file.',
     },
     its: {
       title: 'What your IT does',
@@ -120,7 +122,8 @@ export const cadInstall = {
         macos: 'Mac: the command ends with 0. Otherwise the reason is in /var/log/install.log.',
       },
       opens: '{productName} opens the next time Archicad starts. Each person signs in there once with their own account. If Archicad asks for a code instead, the person gets it at {address}, under “Archicad asks for a code”.',
-      copies: 'Afterwards: a model that belongs to a project is copied there by {productName} by itself. It can be switched off for the whole office at {address}, and for a single model also by anyone who may edit files in its project.',
+      copies: 'Afterwards: a model that belongs to a project is copied there by {productName} by itself; the office has switched that on. It can be switched off for the whole office at {address}, and for a single model also by anyone who may edit files in its project.',
+      copiesOff: 'Afterwards: nothing is copied to a project; the office has switched that off. It can be switched on for the whole office at {address}.',
       later: 'Later:',
       update: 'Updating: which computer needs a new version is shown in the list of the office’s computers: {address}. The office then sends this text again, with the link to the new file. Run the same command with it.',
       remove: 'Removing ({system}), with Archicad closed:',

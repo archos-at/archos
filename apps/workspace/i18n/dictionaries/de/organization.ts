@@ -142,7 +142,6 @@ export const organization: typeof en.organization = {
     },
   },
   access: {
-    computers: 'Verbundene Rechner des Büros',
     tabsScrollable: 'Bereiche, seitlich scrollbar',
     people: {
       title: 'Personen',

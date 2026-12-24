@@ -456,10 +456,9 @@ export const cad = {
     switch: 'Copy to the project',
     whileOn: 'While the model is open, a changed state goes to the project’s files in {productName} as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. What has not changed does not come again. Only people with access to the project can see it. Switch it off, and nothing more of this model goes to the project, also when someone else opens it. Versions already there stay.',
     whileOff: 'No new version goes to the project. Everyone with access to the project still sees every version up to the last one ({time}). Whoever manages the people of the office can delete them, under',
-    whileOffWhere: '“Archicad & computers”',
-    onSince: 'Switched on {time}.',
-    offSince: 'Switched off {time}.',
-    offSinceBy: 'Switched off {time}, {name}.',
+    onSince: 'On in the project since {time}.',
+    offSince: 'Off in the project since {time}.',
+    offSinceBy: 'Off in the project since {time}, by {name}.',
     whileOffNone: 'No version goes to the project. The office sees nothing of this model.',
     switchNamed: 'Copy “{model}” to the project',
     switchNamedTo: 'Copy “{model}” to the project “{project}”',
@@ -478,7 +477,6 @@ export const cad = {
     wrongAction: 'Remove from project',
     untitled: 'Untitled',
     onlyYours: 'Only your own computers are listed here. Whoever manages the people of the office sees them too, with the last connection.',
-    allOfOffice: 'All computers of the office',
     about: {
       title: 'Good to know',
       model: { label: 'Your model', text: 'The Archicad file stays where it is. Only what you confirm is changed.' },
@@ -538,10 +536,8 @@ export const cad = {
   },
   office: {
     computers: {
-      title: 'Connected computers of the office',
       description: 'A computer is listed here once somebody has signed in on it in Archicad. If it is gone or is replaced, end the connection here.',
-      managersOnly: 'Whoever manages the people of the office sees all computers. Your own are in your profile.',
-      own: 'Your computers',
+      managersOnly: 'Whoever manages the people of the office sees all computers. Your own are in your profile:',
       failed: 'The computers could not be loaded',
       none: 'No computer is connected yet.',
       notYet: 'Not connected yet: {people}',
@@ -557,7 +553,6 @@ export const cad = {
       endNamed: 'End connection: {computer}, {person}',
     },
     copies: {
-      title: 'What is copied from Archicad to the project',
       description: 'When a model belongs to a project, {productName} puts each new version of it there. So people without Archicad see it too.',
       facts: {
         what: {
@@ -596,13 +591,18 @@ export const cad = {
       held: 'This file is under a legal hold and may not be deleted. Nothing was deleted.',
     },
   },
+  places: {
+    doorway: '{productName} in Archicad',
+    ownComputers: 'Archicad on your computers',
+    officeRollout: 'Set up for the whole office',
+    officeComputers: 'Connected computers of the office',
+    officeCopies: 'What is copied from Archicad to the project',
+  },
   setup: {
-    title: '{productName} in Archicad',
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
     copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and no version is copied before that. From then on a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
     copiesOff: 'You can switch that off at any time for each model, in your profile under',
-    copiesOffWhere: '“{productName} in Archicad”',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',
     providersList: 'All service providers',
     watching: 'Leave this page open. As soon as Archicad is connected, you continue here.',
@@ -611,7 +611,6 @@ export const cad = {
     belongs: '“{model}” is linked to the project “{project}”.',
     toProject: 'Continue to the project',
     again: 'Another computer, or install again',
-    devices: 'Connected computers',
     forOffice: 'Do you manage the office? Here your IT gets everything to install it on the office’s computers:',
     setUp: 'Set up Archicad',
     back: 'Back to {productName}',
@@ -627,7 +626,7 @@ export const cad = {
     action: 'Set up',
     short: 'Use {productName} in Archicad',
     dismiss: 'Do not show again',
-    later: 'You will always find this in the menu at your name: “{productName} in Archicad”.',
+    later: 'You will always find this in the menu at your name: “{place}”.',
   },
   work: {
     filed: 'IFC filed in the project',

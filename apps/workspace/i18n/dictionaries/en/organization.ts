@@ -139,7 +139,6 @@ export const organization = {
     },
   },
   access: {
-    computers: 'Connected computers of the office',
     tabsScrollable: 'Sections, scrolls sideways',
     people: {
       title: 'People',

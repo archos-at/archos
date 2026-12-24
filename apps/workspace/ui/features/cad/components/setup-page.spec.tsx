@@ -116,10 +116,11 @@ describe('the page that leads into the CAD program', () => {
     page(name)
     await download()
     const copies = screen.getByTestId('cad-setup-copies')
-    const card = `„${PRODUCT_NAME} in Archicad“`
+    const card = 'Archicad auf Ihren Rechnern'
     expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\. .*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
     expect(within(copies).getByRole('link', { name: card }).getAttribute('href')).toBe('/app/profile#cad-connection')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${PRODUCT_NAME} in Archicad`)
     const providers = screen.getByTestId('cad-setup-providers')
     expect(providers.textContent).toContain('auch außerhalb der EU')
     expect(within(providers).getByRole('link', { name: 'Alle Dienstleister' }).getAttribute('href')).toBe('/legal/subprocessors')
@@ -223,7 +224,8 @@ describe('the page that leads into the CAD program', () => {
     await state(kind)
     expect(screen.getByRole('status').textContent).toMatch(words)
     noDownload()
-    expect(screen.getByRole('link', { name: 'Verbundene Rechner' }).getAttribute('href')).toBe('/app/profile#cad-connection')
+    const named = screen.getAllByRole('link', { name: 'Archicad auf Ihren Rechnern' }).map((link) => link.getAttribute('href'))
+    expect(new Set(named)).toEqual(new Set(['/app/profile#cad-connection']))
   })
 
   it('sends a person at a tablet to the right computer, with the address to take along', async () => {

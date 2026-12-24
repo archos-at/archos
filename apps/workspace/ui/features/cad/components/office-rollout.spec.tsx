@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
 import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { OfficeCopyingProvider } from '../hooks/office-copying'
+import { OfficeCopiesCard } from './office-copies'
 import { OfficeRolloutCard } from './office-rollout'
 
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
@@ -17,11 +20,14 @@ const TWO_COMPANIES: OfficeFacts['models'] = {
   throughPlatformProvider: true,
 }
 let models: OfficeFacts['models'] = TWO_COMPANIES
+let copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
 const card = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-        <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, models }} />
+        <OfficeCopyingProvider {...copying}>
+          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, models }} />
+        </OfficeCopyingProvider>
       </AppConfigProvider>
     </I18nProvider>
   )
@@ -37,6 +43,7 @@ const clipboard = (writeText: (value: string) => Promise<void>) =>
 afterEach(() => {
   keepsNothing = true
   models = TWO_COMPANIES
+  copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
   cleanup()
 })
 
@@ -50,7 +57,7 @@ describe('what the office sends its IT', () => {
       'Archicad 25 bis 30 ist installiert und geschlossen',
       'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
       'noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster',
-      `${'0a'.repeat(32)}\n  certutil -hashfile setup.exe SHA256`,
+      `${'0a'.repeat(32)}\n\n  certutil -hashfile setup.exe SHA256`,
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
@@ -164,5 +171,65 @@ describe('what the office sends its IT', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Text kopieren' }))
     await screen.findByText(/Der Text ist markiert/)
     await waitFor(() => expect(window.getSelection()?.toString()).toContain('/VERYSILENT'))
+  })
+})
+
+describe('the decision whether models are copied', () => {
+  const steps = () => within(screen.getByRole('heading', { name: 'Das machen Sie' }).parentElement as HTMLElement).getAllByRole('listitem')
+
+  it('is a step of the person who decides, before the IT gets its text, with how it stands and the switch right there', async () => {
+    card(WINDOWS)
+    const decision = screen.getByTestId('cad-rollout-copying')
+    const at = (found: (step: HTMLElement) => boolean) => steps().findIndex(found)
+    expect(at((step) => step.contains(decision))).toBeLessThan(at((step) => (step.textContent ?? '').includes('Diesen fertigen Text')))
+    expect(decision).toHaveTextContent('Derzeit eingeschaltet')
+    expect(within(decision).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
+    fireEvent.click(within(decision).getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
+    await waitFor(() => expect(decision).toHaveTextContent('Derzeit ausgeschaltet'))
+    expect(text()).toContain('In ein Projekt kopiert wird nichts, das Büro hat es ausgeschaltet.')
+  })
+
+  it('is the one decision the switch further down the page shows too', async () => {
+    const office: OfficeCadClient = {
+      computers: () => Promise.resolve({ computers: [], notConnected: [] }),
+      endComputer: () => Promise.resolve(),
+      models: () => Promise.resolve({ models: [], hidden: 0 }),
+      pause: () => Promise.resolve(),
+      deleteCopies: () => Promise.resolve(),
+    }
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+          <OfficeCopyingProvider {...copying}>
+            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', providersKeepNothing: true, models }} />
+            <OfficeCopiesCard storedIn="Wien" client={office} />
+          </OfficeCopyingProvider>
+        </AppConfigProvider>
+      </I18nProvider>
+    )
+    const switches = () => screen.getAllByRole('switch', { name: 'Modelle ins Projekt kopieren' })
+    expect(switches()).toHaveLength(2)
+    fireEvent.click(within(screen.getByTestId('cad-rollout-copying')).getByRole('switch'))
+    await waitFor(() => expect(switches().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'false']))
+  })
+
+  it('shows the decision but no press to whoever may not make it', () => {
+    copying = { ...copying, initial: false, canEdit: false }
+    card(WINDOWS)
+    const decision = screen.getByTestId('cad-rollout-copying')
+    expect(decision).toHaveTextContent('Derzeit ausgeschaltet')
+    expect(within(decision).getByRole('switch')).toBeDisabled()
+    expect(text()).toContain('das Büro hat es ausgeschaltet')
+  })
+})
+
+describe('new versions, later', () => {
+  it('says where a computer that is out of date shows, in the words of that list, and promises no message', () => {
+    card(WINDOWS)
+    const updates = screen.getByTestId('cad-rollout-updates')
+    expect(updates).toHaveTextContent('„aktuell“')
+    expect(updates).toHaveTextContent('„neue Version … verfügbar“')
+    expect(updates).toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
+    expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
 })

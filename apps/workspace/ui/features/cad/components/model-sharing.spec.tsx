@@ -157,7 +157,7 @@ describe('a linked model', () => {
     await waitFor(() =>
       expect(screen.getByTestId('cad-copying-sentence')).toHaveTextContent(/keine neue Fassung ins Projekt\. Alle Fassungen bis zur letzten \(heute, .+\) sehen dort weiterhin alle/)
     )
-    expect(screen.getByRole('link', { name: '„Archicad & Rechner“' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
+    expect(screen.getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
   })
 
   it('is the one place the palette leads to: it carries its own address, and every version is a press away', async () => {
@@ -166,9 +166,14 @@ describe('a linked model', () => {
     expect(screen.getByTestId('cad-linked-model')).toHaveAttribute('id', 'cad-model-k')
   })
 
+  it('dates copying by the project it copies to, not by this computer, whose connection may be younger', async () => {
+    draw(row, { models: () => Promise.resolve([shared()]) })
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Im Projekt eingeschaltet seit .+\. Solange das Modell offen ist/)
+  })
+
   it('says who switched it off, so that nobody wonders about a colleague', async () => {
     draw(row, { models: () => Promise.resolve([shared({ standing: { copying: paused('Bert Zweiter') } })]) })
-    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Ausgeschaltet .+, Bert Zweiter\. Es kommt keine neue Fassung/)
+    expect(await screen.findByTestId('cad-copying-sentence')).toHaveTextContent(/^Im Projekt ausgeschaltet seit .+, von Bert Zweiter\. Es kommt keine neue Fassung/)
   })
 
   it('says that the office sees nothing where no copy was made before it was switched off', async () => {

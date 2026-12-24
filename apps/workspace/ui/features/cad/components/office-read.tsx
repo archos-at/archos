@@ -11,6 +11,7 @@ import type { OfficeModels } from '@/lib/model-config/model-makers'
 import { usePublicSiteUrl } from '@/shared/context'
 import { publicSiteLink } from '@/shared/public-site'
 import { MODELS_PATH, OFFICE_COMPUTERS_PATH, OFFICE_COPIES_PATH, PEOPLE_PATH } from '../lib/office'
+import { PlaceLink } from './place-link'
 
 /** One question of the person who has to decide, with its answer below. */
 export const OfficeQuestion = ({ title, children }: { title: string; children: ReactNode }): JSX.Element => (
@@ -40,9 +41,7 @@ export function WhatHappensWhere({ facts }: { facts: OfficeFacts }): JSX.Element
       <ol className="grid gap-2 @xl:grid-cols-3" data-testid="cad-rollout-where">
         <Place icon={Laptop} name={t('computer.name')} lines={[t('computer.stays'), t('computer.changes')]} />
         <Place icon={Building2} name={t('workspace.name', { place: facts.storedIn })} lines={[t('workspace.copy'), t('workspace.without')]}>
-          <More href={OFFICE_COPIES_PATH} data-attr="cad-rollout-copies">
-            {t('workspace.more')}
-          </More>
+          <PlaceLink place="officeCopies" data-attr="cad-rollout-copies" />
           {security && (
             <More href={security} data-attr="cad-rollout-security">
               {t('workspace.security')}

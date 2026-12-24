@@ -1,0 +1,20 @@
+---
+# area: bim
+# date: 2026-12-24
+improvements:
+  - >
+    Setting up Archicad for the whole office now asks you to decide whether models are copied into their projects,
+    shows what is set now and has the switch right there. The text for your IT says what you decided.
+  - >
+    Each page about Archicad has a name of its own, and every link to it uses that name: "ARCHOS in Archicad", "Archicad
+    on your computers", "Set up for the whole office", "Connected computers of the office" and "What is copied from
+    Archicad to the project".
+  - >
+    The setup says where you see that a computer needs a new version, in the list of connected computers, and that no
+    message comes for it.
+fixes:
+  - >
+    The date beside a copied model now says it is the day copying into the project began, so it no longer reads like
+    the day the computer was connected.
+  - >
+    In the text for your IT, every checksum and every command stands on a line of its own.
