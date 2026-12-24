@@ -21,6 +21,7 @@ from cad_connector import (
     zone_updates,
 )
 from cad_connector.archicad_port import waiting_for_the_person
+from cad_connector.failures import note_failure
 from cad_connector.instances import BeforeWriting, Instance, OpenInstances
 from cad_connector.machine_files import place_of
 from cad_connector.wire import RESULT_BYTES, CallFailed
@@ -107,6 +108,7 @@ async def run_call(
         outcome, ended = _failed(error), error.code
     except Exception as error:
         log.error("A %s call failed in the connector: %s at %s", call.kind, type(error).__name__, place_of(error))
+        note_failure(error, call.kind)
         changed = "unknown" if call.kind in WRITES else "none"
         fault = CallFailed("internal", f"The connector failed ({type(error).__name__}).", changed)
         outcome, ended = _failed(fault), "internal"

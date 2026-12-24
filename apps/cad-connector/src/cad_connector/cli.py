@@ -9,6 +9,7 @@ from cad_connector.addon_pipe import AddonPipe, take_over_stdout
 from cad_connector.connector import Connector, is_running, shown_status
 from cad_connector.credentials import CredentialStore, NoCredentialStore
 from cad_connector.enrolment import Enrolment, NotEnrolled
+from cad_connector.failures import note_failure
 from cad_connector.machine_files import for_workspace, log_to_file, remember_workspace, remembered_workspace
 from cad_connector.official_server_process import ARGUMENT, run_official_server
 from cad_connector.process_guard import end_children_with_this_process
@@ -86,6 +87,7 @@ def _run(origin: str, given: argparse.Namespace) -> None:
                 asyncio.run(_run_in_terminal(origin))
     except Exception as error:
         log.error("The connector stopped: %s", type(error).__name__)
+        note_failure(error, "connection")
         raise
     log.info("The connector stopped.")
     del job

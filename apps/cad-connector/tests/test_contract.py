@@ -19,6 +19,7 @@ EXAMPLES = {
     "statePieces": state_wire.Pieces,
     "state": state_wire.ModelState,
     "stateAnswer": state_wire.StateAnswer,
+    "reportRequest": wire.ReportRequest,
 }
 STAND_INS = {"basis": "0" * 64}
 
@@ -95,6 +96,7 @@ def test_limits_codes_and_paths_are_the_contract_s():
     assert CONNECTOR["kinds"]["elements"]["operators"] == list(get_args(wire.Operator))
     assert endpoints["enroll"]["path"] == endpoints["leave"]["path"] == workspace.ENROLL_PATH
     assert endpoints["sync"]["path"] == workspace.SYNC_PATH
+    assert endpoints["report"]["path"] == workspace.REPORT_PATH
     for part in ("result", "file"):
         assert endpoints[part]["path"].replace("{callId}", "7") == workspace.CALL_PATH.format("7", part)
 

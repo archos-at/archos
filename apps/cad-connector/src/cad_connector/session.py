@@ -3,15 +3,17 @@ import contextlib
 import logging
 import random
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from cad_connector.calls import run_call
 from cad_connector.credentials import Credential, CredentialStore, NoCredentialStore
+from cad_connector.machine_policy import machine_policy
+from cad_connector.machine_reports import Reporting
 from cad_connector.model_sharing import ModelSharing
 from cad_connector.model_watch import ModelWatch
 from cad_connector.product import CONNECTOR_VERSION
-from cad_connector.wire import WAIT_SECONDS, Binding, CallError, CallFailed, Completed, Failed, SyncRequest
+from cad_connector.wire import WAIT_SECONDS, Binding, CallError, CallFailed, Completed, Failed, SyncRequest, Telemetry
 from cad_connector.workspace import Rejected, Synced, Unauthorized, Unreachable, Workspace, backoff_seconds
 
 log = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ class Status:
     project_name: str | None = None
     message: str | None = None
     reason: str | None = None
+    telemetry: Telemetry = "on"
 
 
 @dataclass
@@ -49,9 +52,11 @@ class Session:
     refused_token: str | None = None
     token: str | None = None
     sharing: ModelSharing = field(init=False)
+    reporting: Reporting = field(init=False)
 
     def __post_init__(self) -> None:
         self.sharing = ModelSharing(self)
+        self.reporting = Reporting(self)
 
     @property
     def busy(self) -> bool:
@@ -62,6 +67,7 @@ class Session:
             tasks.create_task(self._work())
             tasks.create_task(self._stay_connected())
             tasks.create_task(self.sharing.run())
+            tasks.create_task(self.reporting.run())
 
     async def _stay_connected(self) -> None:
         while True:
@@ -135,6 +141,7 @@ class Session:
             wait_seconds=wait_seconds,
             instances=self.watch.open_instances.reports(),
             problems=self.watch.open_instances.problems(),
+            telemetry=machine_policy().telemetry,
         )
         self.watch.reported = reported
         return request
@@ -276,6 +283,7 @@ class Session:
         return Status(state, credential.person_name, credential.organization_name, project, message, reason)
 
     def _show(self, status: Status) -> None:
+        status = replace(status, telemetry=machine_policy().telemetry)
         if status != self.status:
             self.status = status
             self.tell(status)

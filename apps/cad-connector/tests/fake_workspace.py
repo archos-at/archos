@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from cad_connector.state_wire import ModelState, Pieces, PiecesWanted, hash_of, state_hash
-from cad_connector.wire import EnrollRequest, SyncRequest
+from cad_connector.wire import EnrollRequest, ReportRequest, SyncRequest
 
 CODE, TOKEN = "one-time-code", "token-" + "x" * 58
 PERSON, OFFICE = "Anna Berger", "Berger Architekten"
@@ -42,6 +42,8 @@ class FakeWorkspace:
         self.minted = 0
         self.calls: list[PlacedCall] = []
         self.syncs: list[SeenSync] = []
+        self.reports: list[ReportRequest] = []
+        self.enrolled: list[EnrollRequest] = []
         self.polls = 0
         self.requests: list[tuple[str, str]] = []
         self.faults: list[str] = []
@@ -188,6 +190,11 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, workspace.take_state(self.path, body))
         elif self.path.endswith("/sync"):
             self._sync(SyncRequest.model_validate_json(body), token)
+        elif self.path.endswith("/reports"):
+            with workspace.changed:
+                workspace.reports.append(ReportRequest.model_validate_json(body))
+                workspace.changed.notify_all()
+            self._send(200, {})
         else:
             self._settle(body)
 
@@ -196,6 +203,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(410, {"error": "the code is spent"})
             return
         self.workspace.codes.discard(request.code)
+        self.workspace.enrolled.append(request)
         token = f"{TOKEN}{self.workspace.minted}"
         self.workspace.minted += 1
         self.workspace.tokens.add(token)

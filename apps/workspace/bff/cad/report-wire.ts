@@ -21,7 +21,7 @@ export const CAD_INSTALL_OUTCOMES = [
 export type CadInstallOutcome = (typeof CAD_INSTALL_OUTCOMES)[number]
 
 /** Where on the computer a failure happened, besides a call of the workspace. */
-export const CAD_FAILURE_PLACES = ['sharing', 'connection', 'start'] as const
+export const CAD_FAILURE_PLACES = ['sharing', 'connection'] as const
 export const CAD_FAILURE_DURING = [...CAD_CALL_KINDS, ...CAD_FAILURE_PLACES] as const
 
 export const CAD_REPORT_LIMITS = { installs: 10, failures: 20, count: 1_000_000 } as const
