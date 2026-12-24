@@ -7,6 +7,7 @@ import pytest
 import pytest_asyncio
 
 from cad_connector.command_policy import Command, Policy, command_policy, schema_hash
+from cad_connector.command_reads import STAND_INS
 from cad_connector.official_server import OfficialServer, start_official_server
 from cad_connector.step_schema import resolved, withholding
 from cad_connector.wire import CallFailed
@@ -233,7 +234,8 @@ def test_a_refusal_names_only_commands_that_are_offered():
         ("nothing_like_it", ("read",), 30, "not a reviewed"),
         ("app_execute_commands", ("read", "change"), 30, "runs batches"),
         ("elements_move_elements", ("read",), 30, "access change"),
-        ("project_get_current_view_image", ("read",), 25, "needs Archicad 30 or later; this is Archicad 25"),
+        ("ifc_get_ifc_spatial_structure", ("read",), 25, "needs Archicad 28 or later; this is Archicad 25"),
+        ("project_save_current_window_as_image", ("read", "screen"), 25, "access change"),
         ("mep_get_mep_preference_table_containers", ("read",), 28, "exists only up to Archicad 27"),
     ],
 )
@@ -246,3 +248,33 @@ def test_a_command_off_the_list_is_refused(name, access, version, said):
 def test_a_command_is_offered_only_where_it_runs():
     policy = Policy("server", {}, {"new": Command("new", "read", "New", "0" * 16, since=28)})
     assert [version for version in range(25, 31) if policy.why_not_offered("new", version) is None] == [28, 29, 30]
+
+
+def test_a_read_tapir_lacks_is_offered_where_its_stand_in_runs():
+    policy = Policy(
+        "server",
+        {},
+        {
+            "new": Command("new", "read", "New", "0" * 16, since=28, stand_in="old"),
+            "old": Command("old", "change", "Old", "0" * 16, since=26),
+        },
+    )
+    offered = [version for version in range(25, 31) if policy.why_not_offered("new", version) is None]
+    assert offered == [26, 27, 28, 29, 30]
+    assert [version for version in range(25, 31) if policy.stands_in(policy.commands["new"], version)] == [26, 27]
+
+
+def test_the_view_image_is_offered_on_every_archicad_and_stood_in_for_where_tapir_lacks_it():
+    policy = command_policy()
+    look = policy.commands["project_get_current_view_image"]
+    offered = [version for version in range(25, 31) if policy.why_not_offered(look.name, version) is None]
+    assert offered == [25, 26, 27, 28, 29, 30]
+    assert [version for version in range(25, 31) if policy.stands_in(look, version)] == [25, 26, 27, 28, 29]
+
+
+def test_a_stand_in_is_named_only_for_a_read_that_the_connector_answers_and_tapir_has_later():
+    policy = command_policy()
+    stood_in = {name: one for name, one in policy.commands.items() if one.stand_in}
+    assert stood_in.keys() == STAND_INS.keys()
+    assert [one.name for one in stood_in.values() if one.access != "read"] == []
+    assert [one.name for one in stood_in.values() if policy.commands[one.stand_in].since >= one.since] == []

@@ -17,6 +17,11 @@ SUCCESS = {"success": True}
 
 WINDOWS = {"FloorPlan": FLOOR_PLAN, "3DModel": MODEL_3D, "Section": "5E3C1A70-51D2-4C8B-9C55-0A7B9F0D2E11"}
 REFUSED_COMMAND = -2130312312
+BAD_DATABASE = -2130313110
+MASTER_LAYOUT = (
+    "The current window is a master layout, which cannot be saved as an image: Archicad would write another window "
+    "instead. Activate a layout that uses this master layout and save that one (see ChangeWindow)."
+)
 NOT_IN_3D = ("Label", "Dimension", "Hatch", "Text", "Zone")
 WHOLE_PLAN = {"xMin": -20.0, "yMin": -20.0, "xMax": 60.0, "yMax": 40.0}
 CLOSE_UP = {"xMin": 2.0, "yMin": 1.0, "xMax": 6.0, "yMax": 4.0}
@@ -150,6 +155,9 @@ def change_window(archicad: Archicad, given: dict) -> dict:
 
 
 def save_window(archicad: Archicad, given: dict) -> dict:
+    archicad.image_files.append(given["imageFilePath"])
+    if archicad.window == "MasterLayout":
+        raise CommandError(MASTER_LAYOUT, BAD_DATABASE)
     if refusal := never_replaced(given["imageFilePath"], given):
         raise CommandError(refusal)
     Path(given["imageFilePath"]).write_bytes(facade_png(*WINDOW_SIZE))

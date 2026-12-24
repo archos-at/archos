@@ -1,7 +1,8 @@
 import asyncio
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from cad_connector.command_answers import answer_paths
@@ -9,6 +10,7 @@ from cad_connector.command_policy import Command, Policy, command_policy, schema
 from cad_connector.instances import Instance
 from cad_connector.measured_units import ANSWERED_UNITS, with_units
 from cad_connector.official_server import ToolAnswer, ToolRefused
+from cad_connector.saved_window import DESCRIPTION, picture_of_the_window_in_front
 from cad_connector.sent_pictures import fitted
 from cad_connector.step_schema import params_problem, withholding
 from cad_connector.wire import RESULT_BYTES, CallFailed, CallInput, CommandInput, CommandsInput
@@ -18,6 +20,19 @@ ENOUGH_COMMANDS = 12
 DESCRIPTION_CHARACTERS = 240
 JOINED_BYTES = RESULT_BYTES * 3 // 4
 schemas: dict[str, dict] = {}
+
+
+@dataclass(frozen=True)
+class StandIn:
+    """How the connector answers a read where Tapir lacks it, and what the read is said to do there."""
+
+    answer: Callable[[Instance, Mapping[str, Any]], Awaitable[ToolAnswer]]
+    description: str
+
+
+STAND_INS: Mapping[str, StandIn] = {
+    "project_get_current_view_image": StandIn(picture_of_the_window_in_front, DESCRIPTION),
+}
 
 
 async def list_commands(instance: Instance, wanted: CommandsInput) -> dict:
@@ -41,7 +56,9 @@ def _listed(policy: Policy, match: dict, version: int) -> dict:
     reason = policy.why_not_offered(name, version)
     if reason is not None:
         return {"name": name, "access": "refused", "description": reason}
-    command, description = policy.commands[name], in_short(match["description"])
+    command = policy.commands[name]
+    stood_in = policy.stands_in(command, version)
+    description = STAND_INS[name].description if stood_in else in_short(match["description"])
     return {"name": name, "access": command.access, "description": description, **_unrehearsed(command)}
 
 
@@ -88,14 +105,19 @@ def _resolved(params: dict, whole: dict) -> dict:
 
 
 async def call_command(instance: Instance, wanted: CallInput) -> dict:
-    command = command_policy().allowed(wanted.name, ("read", "screen"), instance.version)
+    policy = command_policy()
+    command = policy.allowed(wanted.name, ("read", "screen"), instance.version)
     schema = await reviewed_schema(instance, wanted.name)
     params = wanted.params if "params" in schema["properties"] else None
     if params is None and wanted.params:
         raise CallFailed("invalid", f"{wanted.name} takes no parameters.")
-    if command.withheld and (problem := params_problem(schema, wanted.params)):
+    stood_in = policy.stands_in(command, instance.version)
+    if (command.withheld or stood_in) and (problem := params_problem(schema, wanted.params)):
         raise CallFailed("invalid", f"{wanted.name}: {problem}.")
-    found, more = await _joined(instance, command, params, wanted.page_token)
+    if stood_in:
+        found, more = await STAND_INS[command.name].answer(instance, wanted.params), None
+    else:
+        found, more = await _joined(instance, command, params, wanted.page_token)
     answer = await with_units(instance, params, found.content)
     if found.images:
         answer["images"] = await asyncio.to_thread(fitted, found.images)

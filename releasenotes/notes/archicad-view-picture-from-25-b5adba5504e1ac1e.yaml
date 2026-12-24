@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    In Archicad 25 to 29, ARCHOS could not see the view you work in when it wanted to describe it.
+    It now looks at the window in front, a plan, a section, a layout or the 3D window, and leaves no picture file on your computer.
