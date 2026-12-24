@@ -55,6 +55,7 @@ interface OpaqueWrite {
 
 const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/file-answers.ts: from.status': "the HTTP status of the file service's answer, passed on to the browser; not documents.status",
+  'bff/documents/zip-archive/drawn-pages.ts: from.status': 'the HTTP status of the archive, passed on to the browser; not documents.status',
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
   'bff/documents/repository/list.ts: documents.status': 'a SELECT projection, not a write',
@@ -251,6 +252,7 @@ describe('every status a writer emits is declared', () => {
 const PASS_THROUGH_TABLE_WRITERS = [
   'bff/storage/repository.ts',
   'bff/projects/folder-bin-repository.ts',
+  'bff/projects/subpage-bin-repository.ts',
   'bff/projects/folder-derived-repository.ts',
 ]
 

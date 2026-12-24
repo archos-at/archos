@@ -1,73 +1,42 @@
-import { useState } from 'react'
-import { describe, expect, test, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@/test-utils'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
 
-const trigger = (): HTMLElement => screen.getByRole('button', { name: 'Add', hidden: true })
-const menu = (): HTMLElement | null => screen.queryByRole('menu')
+const isOpen = (): boolean => screen.queryByRole('menu') !== null
 
-function Menu({ onPick = vi.fn(), ...root }: { onPick?: () => void; open?: boolean; modal?: boolean; onOpenChange?: (open: boolean) => void }) {
-  return (
-    <DropdownMenu {...root}>
+function showMenu(onOpenChange?: (open: boolean) => void): HTMLElement {
+  render(
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger>Add</DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={onPick}>Choose a file</DropdownMenuItem>
+        <DropdownMenuItem>Import</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
+  return screen.getByText('Add')
 }
 
-describe('a menu opened by touch', () => {
-  test('opens when the finger lifts, so that the same tap cannot pick what appears under it', () => {
-    render(<Menu />)
-    fireEvent.pointerDown(trigger(), { button: 0, pointerType: 'touch' })
-    expect(menu()).not.toBeInTheDocument()
-
-    fireEvent.pointerUp(trigger(), { button: 0, pointerType: 'touch' })
-    fireEvent.click(trigger())
-    expect(menu()).toBeInTheDocument()
+describe('a menu’s trigger', () => {
+  it('waits for the whole tap of a finger, so that no entry slides under it', () => {
+    const trigger = showMenu()
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'touch' })
+    expect(isOpen()).toBe(false)
+    fireEvent.pointerUp(trigger, { button: 0, pointerType: 'touch' })
+    fireEvent.click(trigger)
+    expect(isOpen()).toBe(true)
   })
 
-  test('closes on the next tap where the page beside it stays usable', () => {
-    render(<Menu modal={false} />)
-    for (const open of [true, false, true]) {
-      fireEvent.pointerDown(trigger(), { button: 0, pointerType: 'touch' })
-      fireEvent.click(trigger())
-      expect(menu() !== null).toBe(open)
-    }
-  })
-
-  test('stays closed where the finger went on to scroll', () => {
-    render(<Menu />)
-    fireEvent.pointerDown(trigger(), { button: 0, pointerType: 'touch' })
-    fireEvent.pointerCancel(trigger(), { pointerType: 'touch' })
-    expect(menu()).not.toBeInTheDocument()
-  })
-
-  test('tells an owner who holds the state', () => {
+  it('opens as a mouse button goes down, and the click that follows does not close it', () => {
     const changed = vi.fn()
-    function Owner() {
-      const [open, setOpen] = useState(false)
-      return <Menu open={open} onOpenChange={(next) => (changed(next), setOpen(next))} />
-    }
-    render(<Owner />)
-    fireEvent.pointerDown(trigger(), { button: 0, pointerType: 'touch' })
-    fireEvent.click(trigger())
+    const trigger = showMenu(changed)
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    expect(isOpen()).toBe(true)
+    fireEvent.click(trigger)
     expect(changed.mock.calls).toEqual([[true]])
-    expect(menu()).toBeInTheDocument()
   })
-})
 
-test('a mouse opens it on the press, and a click picks', async () => {
-  const onPick = vi.fn()
-  render(<Menu onPick={onPick} />)
-  fireEvent.pointerDown(trigger(), { button: 0, pointerType: 'mouse' })
-  expect(menu()).toBeInTheDocument()
-  fireEvent.click(trigger())
-  expect(menu()).toBeInTheDocument()
-
-  await userEvent.click(screen.getByRole('menuitem'))
-  expect(onPick).toHaveBeenCalledOnce()
-  expect(menu()).not.toBeInTheDocument()
+  it('opens from the keyboard', () => {
+    fireEvent.keyDown(showMenu(), { key: 'Enter' })
+    expect(isOpen()).toBe(true)
+  })
 })

@@ -1,13 +1,13 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { Archive, Folder, FolderKanban, History } from 'lucide-react'
+import { Archive, Folder, FolderKanban, History, Lock } from 'lucide-react'
 
 import { Chip } from '@/components/ui/chip'
 import { useTranslations } from '@/i18n'
-import type { DocumentHit } from '@/lib/search/search-wire'
+import type { DocumentHit, SearchShelf } from '@/lib/search/search-wire'
 import { searchCopy } from '@/i18n/namespaces/search'
-import { sourceBase, sourceTint } from '@/lib/ui/source-tint'
+import { sourceBase, sourceTint, type SourceSignal } from '@/lib/ui/source-tint'
 import { cn } from '@/lib/utils'
 import { useCompactRow } from '../row-frame'
 
@@ -43,22 +43,28 @@ export function MetaLine({
   )
 }
 
+const SHELF_MARKS: Record<SearchShelf, { icon: typeof Archive; signal: SourceSignal }> = {
+  project: { icon: FolderKanban, signal: 'project' },
+  office_shelf: { icon: Archive, signal: 'office' },
+  personal: { icon: Lock, signal: 'project' },
+}
+
 export function ShelfMark({
   shelf,
   label,
   wrap = false,
   quiet = false,
 }: {
-  shelf: 'project' | 'office_shelf'
+  shelf: SearchShelf
   label: string
   wrap?: boolean
   quiet?: boolean
 }): JSX.Element {
-  const Icon = shelf === 'office_shelf' ? Archive : FolderKanban
+  const { icon: Icon, signal } = SHELF_MARKS[shelf]
   if (quiet) {
     return (
       <span className="inline-flex min-w-0 max-w-48 items-center gap-1 md:max-w-64" title={label}>
-        <Icon className="size-3 shrink-0" style={{ color: sourceBase(shelf === 'office_shelf' ? 'office' : 'project') }} aria-hidden />
+        <Icon className="size-3 shrink-0" style={{ color: sourceBase(signal) }} aria-hidden />
         <span className="truncate">{label}</span>
       </span>
     )
@@ -69,7 +75,7 @@ export function ShelfMark({
         'inline-flex min-h-5 items-center gap-1 rounded-md px-1.5 text-xs font-medium',
         wrap ? 'max-w-full py-0.5 leading-tight' : 'max-w-40 md:max-w-56'
       )}
-      style={sourceTint(shelf === 'office_shelf' ? 'office' : 'project')}
+      style={sourceTint(signal)}
       title={wrap ? undefined : label}
     >
       <Icon className="size-3 shrink-0" aria-hidden />

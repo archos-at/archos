@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
 import { sideOfThisPage } from '@/components/shell/org-sections'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
+import type { CopyItems } from '../hooks/use-copy-run'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
@@ -96,6 +97,7 @@ export interface FilePreviewContext {
   onDeleted?: (fileId: string) => void
   onMoved?: (fileId: string, folderId: string | null) => void
   onArranged?: (fileId: string, facts: PageShelfFacts) => void
+  onCopy?: CopyItems
   onReingested?: (fileId: string, status: string) => void
   onTagsUpdated?: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument?: (fileId: string) => void

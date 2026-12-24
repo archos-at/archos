@@ -46,11 +46,16 @@ describe('PdfDocumentView', () => {
       state.pages = [{ items: [] }, { items: [] }, { items: [] }]
     }
     const pageField = (): HTMLInputElement => screen.getByTestId('pdf-page-input')
+    const laidOut = (): Promise<void> =>
+      waitFor(() => {
+        expect(pageField().value).toBe('1')
+        expect(document.querySelectorAll('[data-page][data-page-width-pt]')).toHaveLength(state.pages.length)
+      })
 
     it('goes to a page typed into the page field', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
 
       fireEvent.change(pageField(), { target: { value: '3' } })
       fireEvent.keyDown(pageField(), { key: 'Enter' })
@@ -62,7 +67,7 @@ describe('PdfDocumentView', () => {
     it('holds a page past the end to the last page', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       fireEvent.change(pageField(), { target: { value: '99' } })
       fireEvent.keyDown(pageField(), { key: 'Enter' })
       await waitFor(() => expect(pageField().value).toBe('3'))
@@ -71,7 +76,7 @@ describe('PdfDocumentView', () => {
     it('turns pages with the arrows either side of the field', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
       await waitFor(() => expect(pageField().value).toBe('2'))
@@ -80,7 +85,7 @@ describe('PdfDocumentView', () => {
     it('answers PageDown, End and Home while the reader is in the document', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       const frame = screen.getByTestId('pdf-scroll')
 
       fireEvent.keyDown(frame, { key: 'PageDown' })
@@ -94,7 +99,7 @@ describe('PdfDocumentView', () => {
     it('leaves the keys alone outside the viewer', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       fireEvent.keyDown(document.body, { key: 'End' })
       expect(pageField().value).toBe('1')
     })
@@ -102,7 +107,7 @@ describe('PdfDocumentView', () => {
     it('zooms with + and -, and fits again with Cmd+0', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       const frame = screen.getByTestId('pdf-scroll')
 
       fireEvent.keyDown(frame, { key: '+' })
@@ -118,7 +123,7 @@ describe('PdfDocumentView', () => {
     it('walks the zoom past 4x, where the old ceiling stopped a reader of plans', async () => {
       threePages()
       render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-      await waitFor(() => expect(pageField().value).toBe('1'))
+      await laidOut()
       const frame = screen.getByTestId('pdf-scroll')
       for (let press = 0; press < 9; press += 1) fireEvent.keyDown(frame, { key: '+' })
       expect(await screen.findByText('800%')).toBeTruthy()
@@ -139,6 +144,7 @@ describe('PdfDocumentView', () => {
     state.pages = [{ items: [] }, { items: [] }, { items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
     const rail = await screen.findByRole('navigation', { name: 'Pages' })
+    await waitFor(() => expect(document.querySelectorAll('[data-page][data-page-width-pt]')).toHaveLength(state.pages.length))
     const thumbs = within(rail).getAllByRole('button')
     expect(thumbs).toHaveLength(3)
     expect(thumbs[0]).toHaveAttribute('aria-current', 'page')

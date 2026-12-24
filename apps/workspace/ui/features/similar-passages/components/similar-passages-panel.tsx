@@ -1,7 +1,7 @@
 'use client'
 
 import type { FC, KeyboardEvent } from 'react'
-import { AlertTriangle, Archive, ArrowLeft, SearchX, X } from 'lucide-react'
+import { AlertTriangle, Archive, ArrowLeft, Folder, SearchX, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -54,7 +54,7 @@ const walkPassages = (event: KeyboardEvent<HTMLElement>): void => {
   buttons[Math.min(buttons.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus()
 }
 
-const PLACE_ORDER: Record<SimilarGroup['kind'], number> = { current: 0, project: 1, office_shelf: 2 }
+const PLACE_ORDER: Record<SimilarGroup['kind'], number> = { personal: 0, current: 0, project: 1, office_shelf: 2 }
 const inPlaceOrder = (groups: SimilarGroup[]): SimilarGroup[] =>
   [...groups].sort((a, b) => PLACE_ORDER[a.kind] - PLACE_ORDER[b.kind])
 
@@ -62,15 +62,16 @@ const TILE = 'size-8 text-[11px]'
 
 const GroupHead: FC<{ group: SimilarGroup }> = ({ group }) => {
   const t = useTranslations(knowledgeCopy)
-  if (group.kind === 'office_shelf' || !group.project) {
+  if (!group.project) {
+    const Shelf = group.kind === 'personal' ? Folder : Archive
     return (
       <SimilarGroupHeading
         tile={
           <span aria-hidden className={`grid shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground ${TILE}`}>
-            <Archive className="size-4" />
+            <Shelf className="size-4" />
           </span>
         }
-        name={t('similar.groupOfficeShelf')}
+        name={t(group.kind === 'personal' ? 'similar.groupOwnShelf' : 'similar.groupOfficeShelf')}
       />
     )
   }
@@ -90,6 +91,8 @@ const GroupHead: FC<{ group: SimilarGroup }> = ({ group }) => {
 }
 
 const headlineOf = (groups: SimilarGroup[], t: ReturnType<typeof useTranslations>): string => {
+  if (groups.some((group) => group.kind === 'personal'))
+    return groups.length === 1 ? t('similar.foundOnlyOwnShelf') : t('similar.foundWithOwnShelf', { count: groups.length - 1 })
   const projects = groups.filter((group) => group.kind !== 'office_shelf').length
   const officeShelf = groups.some((group) => group.kind === 'office_shelf')
   if (projects === 0) return t('similar.foundOnlyOfficeShelf')
@@ -105,6 +108,7 @@ const Results: FC<{
   const documents = similarDocumentsOf(response)
   const groupLabelOf = (group: SimilarGroup): string => {
     if (group.kind === 'office_shelf') return t('similar.groupOfficeShelf')
+    if (group.kind === 'personal') return t('similar.groupOwnShelf')
     if (group.kind === 'current') return t('similar.groupCurrent')
     return group.project?.name ?? ''
   }
@@ -124,7 +128,7 @@ const Results: FC<{
   return (
     <SimilarList>
       {groups.map((group) => (
-        <section key={group.project?.id ?? 'office_shelf'} className="flex flex-col gap-2" data-similar-group={group.kind}>
+        <section key={group.project?.id ?? group.kind} className="flex flex-col gap-2" data-similar-group={group.kind}>
           <GroupHead group={group} />
           <div className="flex flex-col gap-1.5">
             {group.documents.flatMap((document) => {

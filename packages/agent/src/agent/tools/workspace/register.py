@@ -57,6 +57,8 @@ from .door_facts import note_door_answer
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
 from .door_facts import refused_look_failure
+from .page_sources import sent_with_sources
+from .pages import asked_page
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -248,14 +250,14 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
             outcome.failure = refused.failure
             _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"refused": "prepare"})
             return refused.message
+    answer_message_id = _answer_message_id()
+
+    def send(asked: dict[str, Any]) -> ToolResult:
+        sent = as_merged_call(sent_arguments(asked)) if routed else sent_arguments(asked)
+        return call_tool_result(SERVER_TOOLS[step], sent, envelope, answer_message_id=answer_message_id)
+
     try:
-        result = await asyncio.to_thread(
-            call_tool_result,
-            SERVER_TOOLS[step],
-            as_merged_call(sent_arguments(arguments)) if routed else sent_arguments(arguments),
-            envelope,
-            answer_message_id=_answer_message_id(),
-        )
+        result = await asyncio.to_thread(sent_with_sources, send, arguments)
     except WorkspaceError as exc:
         outcome.failed = True
         outcome.failure = failure_of(exc, step)
@@ -371,7 +373,12 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     row = (
         own_row(input or {})
         if own_row
-        else ActionRow("workspace", target=route_of(name, input), **asked_connector(name, input).on_the_row())
+        else ActionRow(
+            "workspace",
+            target=route_of(name, input),
+            **asked_connector(name, input).on_the_row(),
+            **asked_page(name, input).on_the_row(),
+        )
     )
     operation = operation_named(name)
     refused = withheld_notice(name) or refused_door_call(name, input)

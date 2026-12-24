@@ -9,6 +9,7 @@ import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, requesterOf, type DocumentBinRunPayload } from '@/lib/jobs-queue/types'
 import { binPolicyOf } from '@/lib/projects/bin-shelf'
 import {
+  countPagesBinnedAlong,
   failStalledDocumentBinRun,
   findBinCandidates,
   findFolderCandidates,
@@ -30,7 +31,7 @@ import {
   type StartDocumentBinRun,
 } from './types'
 
-export function documentBinRunView(run: DocumentBinRun): DocumentBinRunView {
+export function documentBinRunView(run: DocumentBinRun, subpages = 0): DocumentBinRunView {
   const listed = new Set(run.documentIds)
   const listedFolders = new Set(run.folderIds)
   const unlisted =
@@ -46,6 +47,7 @@ export function documentBinRunView(run: DocumentBinRun): DocumentBinRunView {
     restored: run.restoredIds,
     restoreFailed: run.restoreFailures,
     restorableUntil: run.purgeAfter ? new Date(run.purgeAfter).toISOString() : null,
+    subpages,
     folders: {
       binned: run.binnedFolderIds,
       refused: run.folderRefusals,
@@ -123,6 +125,7 @@ async function ownRun(session: AuthorizedSession, runId: string): Promise<Docume
 
 export async function getDocumentBinRun(session: AuthorizedSession, runId: string): Promise<DocumentBinRunView> {
   const run = await ownRun(session, runId)
+  if (run.status === 'binned') return documentBinRunView(run, await countPagesBinnedAlong(session.organizationId, run.binnedIds))
   if (!isBinRunWorking(run)) return documentBinRunView(run)
   const stalled = await failStalledDocumentBinRun(session.organizationId, run.id)
   return documentBinRunView(stalled ?? run)

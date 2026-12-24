@@ -16,6 +16,7 @@ vi.mock('@/lib/documents/lifecycle', () => ({
   toDocumentVersionView: async (_organizationId: string, value: unknown) => value,
 }))
 vi.mock('@/lib/documents/version-content', () => ({ readVersionContent: vi.fn() }))
+vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn().mockResolvedValue({ filename: 'notiz.txt', contentType: 'text/plain' }) }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForAgent: vi.fn() }))
 
 import { actingDoor, actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'

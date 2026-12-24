@@ -3408,6 +3408,66 @@
       "title": "OperationProposalCard",
       "type": "object"
     },
+    "PageCard": {
+      "description": "A page of the workspace the agent made or changed in this answer.\n\nSystem-emitted by the operations that write a page, one card per page and answer:\na page that was made and then changed is ``made``. The page is already in its\nplace, so there is nothing to file and nothing to accept; the card opens it.\n\n``title`` and ``icon`` are what the page was called when the answer was written.\nIts name, place and preview are read when the card is seen, with the reader's\nown rights, so a page that was renamed, moved or deleted since shows as it is.",
+      "properties": {
+        "change": {
+          "description": "Whether the answer made the page or changed it",
+          "enum": [
+            "made",
+            "changed"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "document_id": {
+          "description": "The page's document id",
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Its emoji then",
+          "title": "Icon"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page's title when the answer was written",
+          "title": "Title"
+        },
+        "type": {
+          "const": "page",
+          "default": "page",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "change"
+      ],
+      "title": "PageCard",
+      "type": "object"
+    },
     "ProjectProfilePatchCard": {
       "description": "Propose an update to the project brief (hard project facts) \u2014 applied only if the user accepts.",
       "properties": {
@@ -4484,6 +4544,7 @@
       "look": "#/$defs/LookCard",
       "memory_proposal": "#/$defs/MemoryProposalCard",
       "operation_proposal": "#/$defs/OperationProposalCard",
+      "page": "#/$defs/PageCard",
       "project_profile_patch": "#/$defs/ProjectProfilePatchCard",
       "revision_compare": "#/$defs/RevisionCompareCard",
       "setback_plan": "#/$defs/SetbackPlanCard",
@@ -4538,6 +4599,9 @@
     },
     {
       "$ref": "#/$defs/DocumentDraftCard"
+    },
+    {
+      "$ref": "#/$defs/PageCard"
     },
     {
       "$ref": "#/$defs/TaskCreatedCard"

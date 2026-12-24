@@ -21,6 +21,7 @@ run          bff/documents/document-versions.integration.spec.ts
 run          bff/documents/list-page.integration.spec.ts
 run          bff/documents/quarantine-listing.integration.spec.ts
 run          bff/documents/visibility.integration.spec.ts
+run          bff/documents/zip-archive/plan.integration.spec.ts
 run          bff/upload-batches/upload-batches.integration.spec.ts
 run          bff/documents/repository/reconcile.integration.spec.ts
 run          bff/files/declaration.integration.spec.ts
@@ -103,6 +104,7 @@ run          bff/folder-cards/repository.integration.spec.ts
 run          bff/mail-import/repository.integration.spec.ts
 run          bff/search/providers.integration.spec.ts
 run          bff/search/document-repository.integration.spec.ts
+run          bff/search/own-shelf-reach.integration.spec.ts
 run          bff/inbound-mail/repository.integration.spec.ts
 run          bff/inbound-mail/sweep.integration.spec.ts
 run          bff/inbound-mail/sender-memory.integration.spec.ts

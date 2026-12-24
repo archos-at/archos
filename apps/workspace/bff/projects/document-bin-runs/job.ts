@@ -5,7 +5,8 @@ import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import type { DocumentBinRun } from '@/lib/db/schema/document-bin-runs'
 import { findDocumentForSession } from '@/lib/documents/access'
 import type { DocumentBinRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
-import { moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
+import { binnedWithDocument, moveDocumentToBin, restoreDocumentFromBin } from '@/lib/projects/document-bin'
+import { DOCUMENT_NOT_IN_BIN_REASON } from '@/lib/projects/folder-bin-wire'
 import { findDocumentBinRun, updateDocumentBinRun } from './repository'
 import { OFFICE_SHELF, personalShelf, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { asBinRequester } from '@/lib/projects/bin-requester'
@@ -16,6 +17,15 @@ export const BIN_SLICE_BUDGET_MS = 120_000
 
 type Outcome = { purgeAfter: Date | null } | { reason: DocumentBinRefusalReason }
 
+const isNotInBin = (error: unknown): boolean =>
+  isApiError(error) && error.status === 409 && (error.details as { reason?: unknown } | undefined)?.reason === DOCUMENT_NOT_IN_BIN_REASON
+
+async function wentAlong(session: AuthorizedSession, documentId: string, binnedIds: readonly string[]): Promise<boolean> {
+  if (binnedIds.length === 0) return false
+  const withId = await binnedWithDocument(session, documentId)
+  return withId !== null && binnedIds.includes(withId)
+}
+
 export function refusalOf(error: unknown): DocumentBinRefusalReason {
   if (!isApiError(error)) return 'failed'
   if (error.status === 403) return 'forbidden'
@@ -25,8 +35,9 @@ export function refusalOf(error: unknown): DocumentBinRefusalReason {
   return 'failed'
 }
 
-async function binOne(session: AuthorizedSession, documentId: string): Promise<Outcome> {
+async function binOne(session: AuthorizedSession, documentId: string, binnedIds: readonly string[]): Promise<Outcome> {
   try {
+    if (await wentAlong(session, documentId, binnedIds)) return { purgeAfter: null }
     const doc = await findDocumentForSession(session, documentId)
     if (!doc) return { reason: 'gone' }
     if (doc.status === 'quarantined') return { reason: 'held' }
@@ -44,6 +55,7 @@ async function restoreOne(session: AuthorizedSession, documentId: string): Promi
     await restoreDocumentFromBin(session, documentId)
     return null
   } catch (error) {
+    if (isNotInBin(error)) return null
     const reason = refusalOf(error)
     if (reason === 'failed') console.warn(`[bin-run] restoring ${documentId} failed:`, error)
     return reason
@@ -164,7 +176,7 @@ async function binSlice(
   const items = itemsOf(run.folderIds, run.documentIds)
   const slice = sliceOf(items, run.cursor)
   for (let item = slice.take(); item !== undefined; item = slice.take()) {
-    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, item.id)
+    const outcome = item.kind === 'folder' ? await binFolder(session, run, item.id) : await binOne(session, item.id, binnedIds)
     if ('reason' in outcome) {
       if (item.kind === 'folder') folderRefusals.push({ folderId: item.id, reason: outcome.reason })
       else refusals.push({ documentId: item.id, reason: outcome.reason })

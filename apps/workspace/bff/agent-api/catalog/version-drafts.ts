@@ -57,8 +57,9 @@ export const versionDraftOperations = [
     domain: 'review',
     summary: 'Start a draft from an older signed-off version',
     description:
-      'Opens a new draft carrying the bytes of an older published or superseded version, based on the current one. It becomes current only when a person files or approves it. ' +
-      'Refused while the document already has an open draft. Empty body.',
+      'A page shows the older text at once, keeps what was typed last in its history and makes the older text current by itself about two minutes later, ' +
+      'while any other file gets a new draft with the older bytes that becomes current only when a person files or approves it. ' +
+      'Refused while a page is in review, or while another file has an open draft. Empty body.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/restore',
     params: versionParams,

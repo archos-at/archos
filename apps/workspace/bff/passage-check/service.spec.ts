@@ -35,6 +35,16 @@ describe('checkPassages', () => {
     expect(source?.url).toContain(DOC)
   })
 
+  it.each([
+    [{ projectId: 'p-1' }, '/app/projects/p-1/files?doc='],
+    [{ projectId: null, scope: 'personal', collectionName: 'personal_org_1__user_1' }, '/app/personal-shelf?doc='],
+    [{ projectId: null, scope: 'office_shelf', collectionName: 'archiv_org_1' }, '/app/office-shelf?doc='],
+  ])('opens the document where it lies (%j)', async (place, path) => {
+    const document = await getAccessibleDocument({} as never, DOC, 'read')
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...document, ...place } as never)
+    expect((await check())?.url).toContain(path)
+  })
+
   it('corrects a page that was named wrongly', async () => {
     vi.mocked(files.pageWords).mockResolvedValue(null)
     expect(await check({ page: 1 })).toMatchObject({ verdict: 'verbatim', page: 3 })

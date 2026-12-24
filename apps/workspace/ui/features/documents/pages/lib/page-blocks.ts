@@ -1,7 +1,11 @@
 import type { Editor, JSONContent, Range } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
 import { TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Fragment, type Node as PageNode } from '@tiptap/pm/model'
-import { turnBlockInto, type TurnInto } from './turn-into'
+import { turnIn } from './block-moves'
+import { putInPlaceOfItem } from './line-joins'
+import { blockOfLine, isLineOfItem } from './line-places'
+import type { TurnInto } from './turn-into'
 
 const EMPTY: JSONContent = { type: 'paragraph' }
 
@@ -11,7 +15,7 @@ export type BlockGroup = (typeof BLOCK_GROUPS)[number]
 export const BLOCK_IDS = {
   text: ['paragraph', 'heading1', 'heading2', 'heading3', 'bulletList', 'orderedList', 'taskList', 'toggle', 'quote'],
   layout: ['callout', 'divider', 'table', 'columns', 'columns3', 'contents', 'image', 'code'],
-  links: ['subpage', 'link', 'date', 'file', 'openPoints'],
+  links: ['subpage', 'link', 'citation', 'date', 'file', 'openPoints'],
   office: ['check', 'procedure', 'metrics', 'diagram', 'formula'],
 } as const satisfies Record<BlockGroup, readonly string[]>
 export type BlockId = (typeof BLOCK_IDS)[BlockGroup][number]
@@ -24,6 +28,7 @@ export interface BlockHost {
   readonly addSubpage: (range: Range) => void
   readonly pickImage: (range: Range) => void
   readonly pickFromList: (range: Range, as: InsertAs) => void
+  readonly cite: (range: Range) => void
   readonly blocksFrom: (markdown: string) => JSONContent[]
 }
 
@@ -52,22 +57,15 @@ export function placeBlocks(editor: Editor, range: Range, blocks: JSONContent[],
     .focus()
     .deleteRange(range)
     .command(({ tr }) => {
-      replaceLineWith(tr, blocks.map((block) => editor.schema.nodeFromJSON(block)), cursor)
+      replaceLineWith(closeHistory(tr), blocks.map((block) => editor.schema.nodeFromJSON(block)), cursor)
       return true
     })
     .run()
 }
 
-function replaceLineWith(tr: Transaction, nodes: PageNode[], cursor: 'inside' | 'after'): void {
-  const { $from } = tr.selection
-  const line = $from.parent
-  const container = $from.node(-1)
-  const at = $from.index(-1)
-  const content = Fragment.from(nodes)
-  const replaces = line.content.size === 0 && container.canReplace(at, at + 1, content)
-  const start = replaces ? $from.before() : $from.after()
-  tr.replaceWith(start, $from.after(), content)
-  const end = start + content.size
+export function replaceLineWith(tr: Transaction, nodes: PageNode[], cursor: 'inside' | 'after'): void {
+  const start = putInPlaceOfLine(tr, nodes)
+  const end = start + Fragment.from(nodes).size
   if (cursor === 'inside') {
     const inside = TextSelection.findFrom(tr.doc.resolve(start), 1, true)
     if (inside && inside.from < end) {
@@ -80,26 +78,27 @@ function replaceLineWith(tr: Transaction, nodes: PageNode[], cursor: 'inside' | 
   tr.setSelection(TextSelection.create(tr.doc, end + 1)).scrollIntoView()
 }
 
+export function putInPlaceOfLine(tr: Transaction, nodes: PageNode[]): number {
+  const { $from } = tr.selection
+  const isEmpty = $from.parent.content.size === 0
+  if (isEmpty && isLineOfItem($from)) return putInPlaceOfItem(tr, $from.before(-1), nodes)
+  const at = $from.index(-1)
+  const content = Fragment.from(nodes)
+  const start = isEmpty && $from.node(-1).canReplace(at, at + 1, content) ? $from.before() : $from.after()
+  tr.replaceWith(start, $from.after(), content)
+  return start
+}
+
 function turnLine(editor: Editor, range: Range, target: TurnInto): void {
   editor
     .chain()
     .focus()
     .deleteRange(range)
     .command(({ tr }) => {
-      const { $from } = tr.selection
-      const nodes = turnBlockInto($from.parent.toJSON() as JSONContent, target).map((block) => editor.schema.nodeFromJSON(block))
-      const container = $from.node(-1)
-      const at = $from.index(-1)
-      const content = Fragment.from(nodes)
-      const offset = $from.parentOffset
-      if (container.canReplace(at, at + 1, content)) {
-        const start = $from.before()
-        tr.replaceWith(start, $from.after(), content)
-        const first = TextSelection.findFrom(tr.doc.resolve(start), 1, true)
-        if (first) tr.setSelection(TextSelection.create(tr.doc, Math.min(first.from + offset, first.$from.end())))
-      } else replaceLineWith(tr, nodes, 'inside')
+      turnIn(closeHistory(tr), blockOfLine(tr.selection.$from), target)
       return true
     })
+    .scrollIntoView()
     .run()
 }
 
@@ -131,6 +130,8 @@ export function runBlock(id: BlockId, editor: Editor, range: Range, host: BlockH
       return host.addSubpage(range)
     case 'image':
       return host.pickImage(range)
+    case 'citation':
+      return host.cite(range)
     case 'file':
       return host.pickFromList(range, 'card')
     case 'link':
@@ -139,10 +140,19 @@ export function runBlock(id: BlockId, editor: Editor, range: Range, host: BlockH
   }
 }
 
-export const blocksOffered = (inProject: boolean, insideColumns: boolean): { group: BlockGroup; ids: BlockId[] }[] =>
+export interface OfferedAt {
+  readonly inProject: boolean
+  readonly insideColumns: boolean
+  /** A cell of a table or the line of a toggle, which holds text and no other element. */
+  readonly inLineOnly: boolean
+}
+
+const IN_A_LINE: ReadonlySet<BlockId> = new Set(['citation', 'link', 'date'])
+
+export const blocksOffered = ({ inProject, insideColumns, inLineOnly }: OfferedAt): { group: BlockGroup; ids: BlockId[] }[] =>
   BLOCK_GROUPS.map((group) => ({
     group,
-    ids: BLOCK_IDS[group].filter((id) => (id !== 'openPoints' || inProject) && (!insideColumns || (id !== 'columns' && id !== 'columns3'))),
+    ids: BLOCK_IDS[group].filter((id) => (!inLineOnly || IN_A_LINE.has(id)) && (id !== 'openPoints' || inProject) && (!insideColumns || (id !== 'columns' && id !== 'columns3'))),
   }))
 
 const fold = (text: string): string => text.toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')

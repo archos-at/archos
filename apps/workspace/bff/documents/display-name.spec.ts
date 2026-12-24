@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { MAX_DOCUMENT_NAME_LENGTH, composeDocumentName, documentDisplayName, documentTitle, readsAsFileName, splitDocumentName, validateDocumentName } from './display-name'
+import { MAX_DOCUMENT_NAME_LENGTH, composeDocumentName, documentDisplayName, documentTitle, readsAsFileName, splitDocumentName, storedUnder, validateDocumentName } from './display-name'
 
 describe('documentDisplayName', () => {
   it('shows the rename when there is one', () => {
@@ -32,7 +32,22 @@ describe('splitDocumentName', () => {
   })
 })
 
+describe('storedUnder', () => {
+  it('keeps a title as typed and stores its file without what a path would read', () => {
+    expect(storedUnder('Details 1/50.md')).toEqual({ filename: 'Details 1-50.md', displayName: 'Details 1/50.md' })
+    expect(storedUnder('EG\\OG.md')).toEqual({ filename: 'EG-OG.md', displayName: 'EG\\OG.md' })
+    expect(storedUnder('Einreichplan.pdf')).toEqual({ filename: 'Einreichplan.pdf', displayName: null })
+  })
+})
+
 describe('validateDocumentName', () => {
+  it('lets a title hold a slash and a file none, and neither a line break', () => {
+    expect(validateDocumentName('Details 1/50.md', { isTitle: true })).toEqual({ ok: true, value: 'Details 1/50.md' })
+    expect(validateDocumentName('Details 1/50.md')).toEqual({ ok: false, reason: 'invalidCharacters' })
+    expect(validateDocumentName('Details\n1/50.md', { isTitle: true })).toEqual({ ok: false, reason: 'invalidCharacters' })
+  })
+
+
   it('accepts an ordinary name and trims it', () => {
     expect(validateDocumentName('  Einreichplan EG.pdf  ')).toEqual({
       ok: true,

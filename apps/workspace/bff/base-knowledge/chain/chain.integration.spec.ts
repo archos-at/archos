@@ -134,6 +134,15 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     expect(await load.loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
   })
 
+  it('knows where the file of an edition is published, both ways, and tells it only an office that may read it', async () => {
+    const { editionAddresses } = await import('../context/edition-addresses')
+    const file = 'oib-rl_2_ausgabe_mai_2023.pdf'
+    const [byFile] = await editionAddresses(AUSTRIAN, { files: [file, 'nowhere.pdf'], urls: [] })
+    expect(byFile).toEqual({ corpusFile: file, url: expect.stringMatching(/^https:/) })
+    expect(await editionAddresses(AUSTRIAN, { files: [], urls: [byFile!.url] })).toContainEqual(byFile)
+    expect(await editionAddresses(GERMAN, { files: [file], urls: [byFile!.url] })).toEqual([])
+  })
+
   it('reads the paragraphs that deviate from an edition, and which edition each commentary edition explains', async () => {
     const cite = [{ url: 'https://www.oib.or.at/', note: 'fixture' }]
     await published('AT', `Erläuterungen ${RUN}`, [

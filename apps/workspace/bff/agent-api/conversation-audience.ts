@@ -10,6 +10,7 @@ import { audienceReachAmong } from '@/lib/cross-project/audience-reach'
 import { withTenant } from '@/lib/db/tenant-context'
 import { decisionAllowsPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { personalUseOf } from '@/lib/conversations/personal-use'
+import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import { type AgentOperation, servesOwnShelf } from './operation'
 import {
   type OperationTarget,
@@ -197,15 +198,16 @@ export async function judgeTurnWithoutConversation(
   if (!own && shelves.length === 0) return shut
   const targets = namedTargets(principal, op, input)
   if (typeof targets === 'string') return { refusal: targets }
-  if (namesPersonalScope(input) || servesOwnShelf(op) || (!own && targets.length === 0)) return shut
   const { organizationId, userId } = principal.session
+  const asksOwnShelf = namesPersonalScope(input) || servesOwnShelf(op)
+  if (asksOwnShelf ? !shelves.includes(personalShelfCollectionName(organizationId, userId)) : !own && targets.length === 0) return shut
   const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
   for (const place of places) {
     if (!place) return { refusal: READ_REFUSALS.unknown }
     const onSignedShelf = place.document?.collectionName !== undefined && shelves.includes(place.document.collectionName)
     if (place.conversationId !== null || !(onSignedShelf || (own !== null && place.projectId === own))) return shut
   }
-  return { ownShelf: places.some((place) => place?.document?.personal === true) }
+  return { ownShelf: asksOwnShelf || places.some((place) => place?.document?.personal === true) }
 }
 
 const recordOf = (value: unknown): Record<string, unknown> =>

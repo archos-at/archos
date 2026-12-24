@@ -147,6 +147,14 @@ describe('::contents and ::open-points', () => {
   })
 })
 
+describe(':cite', () => {
+  it('names the source behind the words, and links an address', () => {
+    expect(textOf('Die Breite:cite[Plan Süd]{document="a.pdf" page="3" quote="mind. 1,20 m"}.')).toBe('Die Breite (Plan Süd).')
+    render(<MarkdownRenderer content={'## Breite :cite[§ 88]{url="https://example.org/a"}'} />)
+    expect(screen.getByRole('link', { name: /§ 88/ })).toHaveAttribute('href', 'https://example.org/a')
+  })
+})
+
 describe(':person', () => {
   it('names the person in the text, without the id', () => {
     expect(textOf('Mit :person[Anna Huber]{user="user_01"}, :person[Jo \\[extern\\]]{user="user_02"}:person[Li]{user="user_03"}.')).toBe(

@@ -44,6 +44,7 @@ export const FOLDER_CONTENTS_PROTECTED_REASON = 'folder-contents-protected'
 export interface ShelfBinAccess {
   levelOf(folderId: string): FolderLevel
   mayRestore(entry: { isPage: boolean }): Promise<boolean>
+  seesEveryFolder: boolean
   restoreBlocked: Exclude<RestoreBlocked, 'folder_read_only'>
   mayPurge(): Promise<boolean>
 }
@@ -126,6 +127,7 @@ function projectBin(projectId: string): ShelfBinPolicy {
           closed
             ? passes(() => requireProjectAccess(session, projectId, 'project:manage', { evenWhenClosed: true }))
             : projectMayWriteDocuments(session, projectId),
+        seesEveryFolder: clearance.seesEverything,
         restoreBlocked: closed ? 'project_closed' : 'no_write',
         mayPurge: () => passes(() => requireProjectAccess(session, projectId, 'project:manage')),
       }
@@ -168,6 +170,7 @@ const officeShelfBin: ShelfBinPolicy = {
     return {
       levelOf: () => 'write',
       mayRestore: async ({ isPage }) => manages || isPage,
+      seesEveryFolder: true,
       restoreBlocked: 'no_write',
       mayPurge: async () => manages,
     }
@@ -200,6 +203,7 @@ function personalBin(shelf: PersonalShelf): ShelfBinPolicy {
       return {
         levelOf: () => 'write',
         mayRestore: async () => true,
+        seesEveryFolder: true,
         restoreBlocked: 'no_write',
         mayPurge: async () => true,
       }

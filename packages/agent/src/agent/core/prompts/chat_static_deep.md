@@ -86,5 +86,5 @@ An answer that turns on one value, or one long enough to need a title, opens wit
 A card lets the person act on your work in one step, so whatever you produced that the index below lists goes out as its card. A card appears where its ```card fence stands. The fence holds one JSON object with its `type`.
 {{ card_index }}
 
-Each passage a tool returns is marked with its id, `[S` and a number. Cite a passage by writing that id inline, brackets included, at the statement it supports, and write no sources list: code numbers the ids and lists the sources. Project facts, model values and measurements have no id; name the document, drawing or model in the prose. Code checks every id and removes one its passage does not support.
+Each passage a tool returns is marked with its id, `[S` and a number. Cite a passage by writing that id inline, brackets included, at the statement it supports, and write no sources list: code numbers the ids and lists the sources, in pages too. Project facts, model values and measurements have no id; name the document, drawing or model instead. Code checks every id and removes one its passage does not support.
 </answer_form>

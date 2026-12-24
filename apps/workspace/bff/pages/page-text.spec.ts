@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { documentsNamedIn, nearestLine, storedPageText, withEdit, withoutBlankEdges } from './page-text'
+import { documentsLinkedIn, documentsNamedIn, nearestLine, storedPageText, withEdit, withoutBlankEdges } from './page-text'
 
 const WALL = '6d0c1c7e-4a55-4f3e-9d3f-0a1b2c3d4e5f'
 const ROOF = '0b8f7a52-1111-4222-8333-944455566677'
@@ -15,6 +15,14 @@ describe('the documents a page names', () => {
 
   it('are not guessed from other links', () => {
     expect(documentsNamedIn(`[Extern](https://example.com/?doc=${WALL}) ${WALL} [Projekt](/app/projects/p1)`)).toEqual([])
+  })
+})
+
+describe('the documents a page leads to', () => {
+  it('are those it links and those it cites, each once, and no file of the base knowledge', () => {
+    const [linked, cited] = ['11111111-0000-4000-8000-000000000001', '22222222-0000-4000-8000-00000000000A']
+    const cite = (document: string): string => `:cite[A]{document="${document}"}`
+    expect(documentsLinkedIn(`[a](/app/x?doc=${linked})${cite(cited)}${cite(cited.toLowerCase())}${cite(linked)}${cite('a.pdf')}`)).toEqual([linked, cited.toLowerCase()])
   })
 })
 

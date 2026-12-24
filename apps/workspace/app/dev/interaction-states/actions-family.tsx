@@ -45,7 +45,7 @@ function stripWord(state: 'hover' | 'active' | 'focus' | 'open' | 'disabled' | u
 const ROWS: readonly StateRowSpec[] = [
   {
     label: 'Primär',
-    note: 'Die eine Hauptaktion eines Bereichs („Hochladen“)',
+    note: 'Die eine Hauptaktion eines Bereichs („Neu“)',
     cells: states({ size: 'sm' }, <><Plus aria-hidden />Hochladen</>),
   },
   {

@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-23
+fixes:
+  - >
+    When two people write on one page, or you write offline, both texts are kept.
+    What could not be sent yet waits on your device and goes out once you are
+    back online.
+  - >
+    Restoring an older version of a page brings its text back at once, and what
+    was there before stays in the history.
+  - >
+    When the agent writes a page about a law, it links the text it read and no
+    longer searches the web for a link.

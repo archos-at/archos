@@ -21,6 +21,7 @@ const pageMarkdown = z.string().max(MAX_PAGE_CHARACTERS)
 
 export const PAGE_STANDINGS = ['settled', 'typing', 'agent_edit', 'draft', 'in_review'] as const
 export type PageStanding = (typeof PAGE_STANDINGS)[number]
+export const settlesByItself = (standing: PageStanding): boolean => standing === 'typing' || standing === 'agent_edit'
 
 export const pageHoldSchema = z.object({ kind: z.string(), term: z.string().optional() })
 export type PageHold = z.infer<typeof pageHoldSchema>
@@ -88,7 +89,19 @@ export const editPageRequestSchema = z
   .refine(({ edits, insert, wholeText }) => wholeText === undefined || (edits === undefined && insert === undefined), '`wholeText` replaces everything, so it goes without `edits` and `insert`.')
 export type EditPageRequest = z.infer<typeof editPageRequestSchema>
 
-export const decidePageEditRequestSchema = z.object({ keep: z.boolean(), ifMatch: z.string().min(1) }).strict()
+const ifMatch = z.string().min(1)
+
+export const decidePageEditRequestSchema = z.discriminatedUnion('act', [
+  z.object({ act: z.literal('undo'), ifMatch }).strict(),
+  z.object({ act: z.literal('bring_back'), versionId: z.guid(), ifMatch }).strict(),
+])
+export type DecidePageEdit = z.infer<typeof decidePageEditRequestSchema>
+
+export const agentEditSchema = z.object({
+  versionId: z.string(),
+  beforeVersionId: z.string().nullable().describe('What the page said before the agent wrote; null where it said nothing.'),
+})
+export type AgentEdit = z.infer<typeof agentEditSchema>
 
 export const pageRefSchema = z.object({ id: z.string(), title: z.string(), href: z.string(), icon: z.string().nullable() })
 export type PageRef = z.infer<typeof pageRefSchema>
@@ -105,7 +118,7 @@ export const pageViewSchema = z.object({
   contentHash: z.string(),
   standing: z.enum(PAGE_STANDINGS),
   draftVersionId: z.string().nullable(),
-  baseMarkdown: z.string().nullable(),
+  agentEdit: agentEditSchema.nullable().describe('Set as long as the agent wrote the newest text.'),
   held: z.array(pageHoldSchema),
   mayEdit: z.boolean(),
   editedAt: z.string().nullable(),
@@ -127,7 +140,7 @@ export const readPageSchema = pageViewSchema.extend({
 })
 export type ReadPage = z.infer<typeof readPageSchema>
 
-export const pageSavedSchema = pageViewSchema.pick({ id: true, contentHash: true, standing: true, held: true, draftVersionId: true })
+export const pageSavedSchema = pageViewSchema.pick({ id: true, contentHash: true, standing: true, held: true, draftVersionId: true, editedAt: true, editedBy: true })
 export type PageSaved = z.infer<typeof pageSavedSchema>
 
 export const PAGE_CHANGED = 'page_changed'

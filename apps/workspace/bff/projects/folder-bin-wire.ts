@@ -37,6 +37,7 @@ export const binEntrySchema = z.object({
   canRestore: z.boolean(),
   restoreBlocked: z.enum(RESTORE_BLOCKED).nullable().optional(),
   document: z.object({ id: z.string(), name: z.string(), isPage: z.boolean() }).nullable(),
+  subpages: z.number().int().nonnegative().default(0),
 })
 export type BinEntryWire = z.infer<typeof binEntrySchema>
 
@@ -54,10 +55,13 @@ export const documentRestoreResultSchema = z.object({
   documentId: z.string(),
   folderId: z.string().nullable(),
   restoredTo: z.enum(['original', 'root']),
+  subpages: z.number().int().nonnegative().default(0),
 })
 export type DocumentRestoreResult = z.infer<typeof documentRestoreResultSchema>
 
 export const BINNED_WITH_FOLDER_REASON = 'binned-with-folder'
+export const BINNED_WITH_PAGE_REASON = 'binned-with-page'
+export const DOCUMENT_NOT_IN_BIN_REASON = 'document-not-in-bin'
 export const DOCUMENT_HAS_NO_BIN_REASON = 'document-has-no-bin'
 export const NORM_HAS_NO_BIN_REASON = 'norm-has-no-bin'
 

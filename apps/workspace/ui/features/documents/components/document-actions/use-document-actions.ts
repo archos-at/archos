@@ -10,13 +10,15 @@ import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
+import { downloadFetched } from '@/lib/browser-download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
-import { documentBinResultSchema } from '@/lib/projects/document-bin-wire'
+import { documentBinResultSchema, type DocumentBinResult } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
 import { documentsRestored } from '../../lib/restored-documents'
 import { isPageFile } from '../../document-kind'
+import { openPageNamed, typedTextSaved } from '../../pages/lib/open-pages'
 import { requestReingest } from '../../lib/reingest-request'
 import { requestCancelIngest } from '../../lib/cancel-request'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
@@ -90,9 +92,15 @@ function removal(erases: boolean, documentId: string): [string, RequestInit] {
   return erases ? [document, { method: 'DELETE' }] : [`${document}/bin`, { method: 'POST' }]
 }
 
-async function binnedUntil(res: Response): Promise<string | null> {
+/** A page leaves the workspace as its reader sees it; how it is stored is nobody's file format. */
+async function downloadPage(documentId: string, name: string): Promise<boolean> {
+  await typedTextSaved(documentId).catch(() => undefined)
+  return (await downloadFetched(`/api/documents/${encodeURIComponent(documentId)}/page/rendition`, `${name}.pdf`)).saved
+}
+
+async function binnedAs(res: Response): Promise<DocumentBinResult | null> {
   const parsed = documentBinResultSchema.safeParse(await res.json().catch(() => null))
-  return parsed.success ? parsed.data.purgeAfter : null
+  return parsed.success ? parsed.data : null
 }
 
 export function useDocumentActions({
@@ -146,6 +154,7 @@ export function useDocumentActions({
             ? ((body as { displayName: string | null }).displayName ?? null)
             : displayName
         onRenamed?.(document.id, stored)
+        openPageNamed(document.id, nameWithoutMarkdownEnding(stored ?? document.filename))
         const before = document.displayName ?? null
         const undo = async (): Promise<void> => {
           const back = await changeDocuments(`/api/documents/${document.id}`, {
@@ -158,6 +167,7 @@ export function useDocumentActions({
             return
           }
           onRenamed?.(document.id, before)
+          openPageNamed(document.id, nameWithoutMarkdownEnding(before ?? document.filename))
           toast.success(tFiles('workspace.renameUndone', { name: nameWithoutMarkdownEnding(before ?? document.filename) }))
         }
         const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: nameWithoutMarkdownEnding(stored) })
@@ -183,7 +193,7 @@ export function useDocumentActions({
         return false
       }
       if (!res.ok && res.status !== 204) throw new Error(`Delete failed (${res.status})`)
-      const restorableUntil = erases ? null : await binnedUntil(res)
+      const binned = erases ? null : await binnedAs(res)
       const restore = async (): Promise<void> => {
         try {
           const restored = await changeDocuments(`/api/documents/${encodeURIComponent(document.id)}/restore`, { method: 'POST' })
@@ -194,8 +204,12 @@ export function useDocumentActions({
           toast.error(tFiles('workspace.restoreUndoFailed', { name }))
         }
       }
-      if (restorableUntil) {
-        toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
+      if (binned) {
+        const date = formatCalendarDate(binned.purgeAfter, locale)
+        const said = binned.subpages > 0 ? tPages('own.binnedWithSubpages', { title: name, count: binned.subpages, date }) : tFiles('workspace.binFolderDone', { name, date })
+        const [stayed] = binned.stayed
+        toast.success(said, {
+          ...(stayed ? { description: tPages('own.subpagesStayed', { count: binned.stayed.length, title: stayed.title }) } : {}),
           ...undoToast(tFiles('folders.moveUndo'), restore),
         })
       } else toast.success(t('delete.success', { name }))
@@ -207,17 +221,17 @@ export function useDocumentActions({
     } finally {
       setIsDeleting(false)
     }
-  }, [document.id, name, onDeleted, erases, deleteFailed, deleteHeld, t, tFiles, locale])
+  }, [document.id, name, onDeleted, erases, deleteFailed, deleteHeld, t, tFiles, tPages, locale])
 
   const download = useCallback(async (): Promise<void> => {
     setDownloadFailed(false)
     setIsDownloading(true)
     try {
-      if (!(await startDocumentDownload(document.id, name))) setDownloadFailed(true)
+      if (!(await (isPage ? downloadPage(document.id, name) : startDocumentDownload(document.id, name)))) setDownloadFailed(true)
     } finally {
       setIsDownloading(false)
     }
-  }, [document.id, name])
+  }, [document.id, name, isPage])
 
   const downloadPdf = useCallback(async (): Promise<void> => {
     setDownloadFailed(false)

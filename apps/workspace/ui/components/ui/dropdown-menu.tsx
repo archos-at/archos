@@ -8,14 +8,9 @@ import { cn } from '@/lib/utils'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { phoneSheet } from '@/components/ui/phone-sheet'
 
-const ToggleMenu = React.createContext<() => void>(() => {})
+const ToggleContext = React.createContext<() => void>(() => undefined)
 
-function DropdownMenu({
-  open,
-  defaultOpen = false,
-  onOpenChange,
-  ...props
-}: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
+function DropdownMenu({ open, defaultOpen = false, onOpenChange, ...props }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
   const [ownOpen, setOwnOpen] = React.useState(defaultOpen)
   const isOpen = open ?? ownOpen
   const change = (next: boolean): void => {
@@ -23,35 +18,35 @@ function DropdownMenu({
     onOpenChange?.(next)
   }
   return (
-    <ToggleMenu value={() => change(!isOpen)}>
-      <DropdownMenuPrimitive.Root {...props} open={isOpen} onOpenChange={change} />
-    </ToggleMenu>
+    <ToggleContext.Provider value={() => change(!isOpen)}>
+      <DropdownMenuPrimitive.Root open={isOpen} onOpenChange={change} {...props} />
+    </ToggleContext.Provider>
   )
 }
 
 const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 
-/** A mouse opens it on the press. A finger opens it on the tap, or the same tap would pick what appears under it. */
+/** A mouse opens the menu when its button goes down. A finger opens it with the whole tap: a sheet that slides in under a finger still down would take the rest of the tap for a choice. */
 const DropdownMenuTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
 >(({ onPointerDown, onClick, ...props }, ref) => {
-  const toggleMenu = React.useContext(ToggleMenu)
-  const waitsForTap = React.useRef(false)
+  const toggle = React.useContext(ToggleContext)
+  const isPressEnough = React.useRef(false)
   return (
     <DropdownMenuPrimitive.Trigger
       ref={ref}
-      {...props}
       onPointerDown={(event) => {
         onPointerDown?.(event)
-        waitsForTap.current = !event.defaultPrevented && ['touch', 'pen'].includes(event.pointerType)
-        if (waitsForTap.current) event.preventDefault()
+        isPressEnough.current = event.pointerType !== 'touch'
+        if (!isPressEnough.current) event.preventDefault()
       }}
       onClick={(event) => {
         onClick?.(event)
-        if (waitsForTap.current && !event.defaultPrevented) toggleMenu()
-        waitsForTap.current = false
+        if (!isPressEnough.current) toggle()
+        isPressEnough.current = false
       }}
+      {...props}
     />
   )
 })
@@ -188,7 +183,7 @@ function DropdownMenuShortcut({ className, ...props }: React.HTMLAttributes<HTML
   return (
     <span
       data-slot="dropdown-menu-shortcut"
-      className={cn('text-muted-foreground ml-auto text-xs tracking-widest', className)}
+      className={cn('text-muted-foreground ml-auto text-xs tracking-widest pointer-coarse:hidden', className)}
       {...props}
     />
   )
