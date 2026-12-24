@@ -7,6 +7,7 @@
 #   local-stack.sh reset            stop everything and drop this stack's data
 #   local-stack.sh status           what runs, on which port
 #   local-stack.sh flags [change]   show the office's feature flags, or change them: all, default, none, +flag, -flag
+#   local-stack.sh sample           fill the office: a project with plans, a model, a page, a chat, an open point and a task
 #   local-stack.sh session <user>   print a `wos-session` cookie value for anna, bert (admins) or clara (a plain member)
 #   local-stack.sh zdr on|off       switch the office's zero data retention (through the API)
 #   local-stack.sh model <id>       pick one model for every agent group of the office (through the API)
@@ -87,6 +88,8 @@ place_is_not_anothers() {
     die "this checkout has no stack; $LOCAL_STACK_DIR is the one of $owner. Fix: task local:up"
 }
 
+app_db() { "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app -qAtX -v ON_ERROR_STOP=1 "$@"; }
+
 # ── commands ─────────────────────────────────────────────────────────────────
 
 # Every reason not to start, before anything has started.
@@ -133,6 +136,7 @@ cmd_up() {
   wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
   page_renders
   say "up in $((SECONDS - started)) s. Open $UI_URL and pick a person; for a script: $0 session anna"
+  [ "$(app_db -c "SELECT count(*) FROM projects")" != 0 ] || say "office: empty. A project somebody has worked in: task local:sample"
   [ "$FILES_KIND" != fake ] || say "files: fake-files.mjs, which reads no PDF. The real service: task local:files (nine minutes, once)"
   [ "$LOCAL_STACK_LLM" != fake ] || say "model: fake-llm.mjs, which answers every turn with one fixed text. A real one: LOCAL_STACK_LLM=provider with OPENROUTER_API_KEY"
 }
@@ -212,11 +216,18 @@ cmd_sweep() {
   cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" bun run "$STACK_SCRIPTS/run-sweep.mjs" "$@"
 }
 
+# Prints the id of the project somebody has worked in.
+cmd_sample() {
+  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE="$(cmd_session anna)" \
+    "$REPO_ROOT/.venv/bin/python" "$STACK_SCRIPTS/sample-office.py"
+}
+
 cmd_check() {
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] || die "check needs the production UI: next dev compiles each page on its first visit. Fix: task local:up"
-  local model=provider
+  local model=provider sample
+  sample="$(bash "$STACK_SCRIPTS/local-stack.sh" sample)"
   ! running llm || model=fake
-  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_UI_DIR="$LOCAL_STACK_UI_DIR" LOCAL_STACK_LLM="$model" LOCAL_STACK_CHECK_DIR="$LOCAL_STACK_DIR/check" \
+  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_UI_DIR="$LOCAL_STACK_UI_DIR" LOCAL_STACK_LLM="$model" LOCAL_STACK_CHECK_DIR="$LOCAL_STACK_DIR/check" LOCAL_STACK_SAMPLE_PROJECT="$sample" \
     LOCAL_STACK_FILES_KIND="$(cat "$RUN_DIR/files-kind")" node "$STACK_SCRIPTS/check.cjs"
   cmd_smoke_ask
 }
@@ -250,11 +261,10 @@ with_flags() {
 cmd_measure() {
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] ||
     die "measure needs the production UI: next dev compiles while it is measured. Fix: LOCAL_STACK_UI_MODE=production task local:up"
-  local db=("$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app -qAtX -v ON_ERROR_STOP=1)
-  "${db[@]}" -f "$STACK_SCRIPTS/seed-office.sql"
+  app_db -f "$STACK_SCRIPTS/seed-office.sql"
   env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE="$(cmd_session anna)" \
-    LOCAL_STACK_MEASURE_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Messprojekt Lindengasse'")" \
-    LOCAL_STACK_MEASURE_EMPTY_PROJECT="$("${db[@]}" -c "SELECT id FROM projects WHERE name = 'Sanierung Amtshaus'")" \
+    LOCAL_STACK_MEASURE_PROJECT="$(app_db -c "SELECT id FROM projects WHERE name = 'Messprojekt Lindengasse'")" \
+    LOCAL_STACK_MEASURE_EMPTY_PROJECT="$(app_db -c "SELECT id FROM projects WHERE name = 'Sanierung Amtshaus'")" \
     LOCAL_STACK_MEASURE_DIR="$LOCAL_STACK_DIR/measure" node "$STACK_SCRIPTS/measure.cjs" "$@"
 }
 
@@ -267,6 +277,7 @@ case "$command" in
   reset) cmd_reset ;;
   status) cmd_status ;;
   flags) cmd_flags "$@" ;;
+  sample) with_flags "+agent-requests,+skills,+task-automation" cmd_sample ;;
   session) cmd_session "$@" ;;
   zdr) cmd_zdr "$@" ;;
   model) cmd_model "$@" ;;
@@ -281,5 +292,5 @@ case "$command" in
   explore) cmd_explore "$@" ;;
   measure) with_flags "+${LOCAL_STACK_MEASURE_FLAGS//,/,+}" cmd_measure "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

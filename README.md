@@ -11,8 +11,9 @@ last report. Every claim it makes points to a passage you can open.
 ```bash
 task setup                              # 1. every dependency, the agent skills and the git hooks
 task local:up                           # 2. the whole app; open the address it prints and pick a person
-task local:check                        # 3. prove it: sign-in, files, every page with flags off and on, an answer
-task verify                             # 4. the merge gate, the same tasks CI runs
+task local:sample                       # 3. a project with plans, a model, a chat and open work to look at
+task local:check                        # 4. prove it: sign-in, files, every page with flags off and on, an answer
+task verify                             # 5. the merge gate, the same tasks CI runs
 ```
 
 `task local:up` needs PostgreSQL 16 server binaries and Redis, no Docker and no

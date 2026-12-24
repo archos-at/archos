@@ -12,6 +12,7 @@ const origin = need('LOCAL_STACK_UI_ORIGIN')
 const uiDir = need('LOCAL_STACK_UI_DIR')
 const out = need('LOCAL_STACK_CHECK_DIR')
 const readsPdfs = need('LOCAL_STACK_FILES_KIND') !== 'fake'
+const sampleProject = need('LOCAL_STACK_SAMPLE_PROJECT')
 const standInModel = need('LOCAL_STACK_LLM') === 'fake'
 
 function loadPlaywright() {
@@ -205,13 +206,15 @@ async function main() {
   try {
     const usual = await signIn(browser)
     step('a person signs in by picking a name')
-    const { id } = await call(usual, 'POST', '/api/projects', { data: { name: `Check ${new Date().toISOString()}`, setup: 'self' } })
+    const name = `Check ${new Date().toISOString()}`
+    const { id } = await call(usual, 'POST', '/api/projects', { data: { name, setup: 'self' } })
     await documentIsReadAndFound(browser, usual, id)
+    await call(usual, 'DELETE', `/api/projects/${id}`, { data: { confirmName: name } })
     if (standInModel) await chatIsAnswered(usual)
     else step('not checked: the text of an answer, since a real model writes it')
-    step(`pages with the flags every office has: ${await walk(usual, id)}`)
+    step(`pages with the flags every office has: ${await walk(usual, sampleProject)}`)
     const everything = await signIn(browser, 'all')
-    step(`pages with every flag on: ${await walk(everything, id, true)}`)
+    step(`pages with every flag on: ${await walk(everything, sampleProject, true)}`)
   } catch (error) {
     await captureWhatIsOnTheScreen(browser)
     throw error

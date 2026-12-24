@@ -45,10 +45,14 @@ async function run({ jobId, kind, lane, priority, claimedAt }) {
 }
 
 console.log('run-jobs: works the jobs the app queues, in place of the production worker (local stack only)')
-const back = await takeBackWhatTheLastRunnerHeld().catch((error) => (console.error('run-jobs: could not look for left-over jobs:', error?.cause ?? error), 0))
-if (back > 0) console.log(`run-jobs: ${back} job(s) of the last runner are queued again`)
+const told = (what) => (error) => (console.error(`run-jobs: ${what}:`, error?.cause ?? error), null)
+for (let back = null; back === null; ) {
+  back = await takeBackWhatTheLastRunnerHeld().catch(told('could not look for left-over jobs, trying again'))
+  if (back === null) await Bun.sleep(LOOK_EVERY_MS)
+  else if (back > 0) console.log(`run-jobs: ${back} job(s) of the last runner are queued again`)
+}
 while (true) {
-  const due = await waiting().catch((error) => (console.error('run-jobs: the queue does not answer:', error?.cause ?? error), []))
+  const due = (await waiting().catch(told('the queue does not answer'))) ?? []
   await Promise.all(due.map(run))
   if (due.length === 0) await Bun.sleep(LOOK_EVERY_MS)
 }

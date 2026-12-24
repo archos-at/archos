@@ -144,8 +144,13 @@ tasks:
     cmds:
       - bash scripts/local-stack/local-stack.sh reset
 
+  local:sample:
+    desc: 'Fill the local office through the app itself, in 5 s: a project with plans in two indexes, a model, a photo, a page, notes, an answered chat, an open point for Clara and a weekly task, and two more projects. Run again it changes nothing'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh sample
+
   local:check:
-    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page opens with the usual flags and again with all of them on'
+    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page of the sample project opens with the usual flags and again with all of them on'
     cmds:
       - bash scripts/local-stack/local-stack.sh check
 

@@ -136,7 +136,7 @@ object_store_up() {
   local weed s3="$LOCAL_STACK_S3_PORT"
   weed="$(seaweed_binary)"
   mkdir -p "$LOCAL_STACK_DIR/objects"
-  start objects "$LOCAL_STACK_DIR/objects" - env AWS_ACCESS_KEY_ID="$LOCAL_STACK_S3_KEY" AWS_SECRET_ACCESS_KEY="$LOCAL_STACK_S3_SECRET" \
+  start objects "$LOCAL_STACK_DIR/objects" - env GOGC=25 AWS_ACCESS_KEY_ID="$LOCAL_STACK_S3_KEY" AWS_SECRET_ACCESS_KEY="$LOCAL_STACK_S3_SECRET" \
     "$weed" -logtostderr=true server -ip=127.0.0.1 -ip.bind=127.0.0.1 -dir="$LOCAL_STACK_DIR/objects" -volume.max=64 \
     -master.volumeSizeLimitMB=1024 -master.telemetry=false -master.electionTimeout=1s -master.heartbeatInterval=100ms \
     -master.port=$((s3 + 1)) -volume.port=$((s3 + 2)) -volume.preStopSeconds=0 -filer.port=$((s3 + 3)) \
