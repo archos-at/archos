@@ -17,12 +17,13 @@ import { useBesideChatEntries, useCitationCopyEntries } from './use-citation-dia
 import { useCitationDownload } from './use-citation-download'
 
 export const CitationTextDialog: FC<{
+  open: boolean
   target: DocumentTarget
   citation?: CitationRef
   activeLocus?: CitationLocus
   text: DocumentText
   onClose: () => void
-}> = ({ target, citation, activeLocus, text, onClose }) => {
+}> = ({ open, target, citation, activeLocus, text, onClose }) => {
   const t = useTranslations(chatCopy)
   const { document } = target
   const fileName = document.type === 'stored' ? document.filename : document.fileName
@@ -54,6 +55,7 @@ export const CitationTextDialog: FC<{
 
   return (
     <DocumentTextDialog
+      open={open}
       title={target.title || fileName}
       text={text}
       contentType={contentType}

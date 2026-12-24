@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
-import { Check, Copy, ExternalLink, Globe, Pencil, Unlink } from 'lucide-react'
+import { Copy, ExternalLink, Globe, Pencil, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Toolbar, ToolbarButton, ToolbarPopover, ToolbarSeparator } from '@/components/ui/toolbar'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
@@ -99,7 +100,9 @@ export function LinkBar({ editor, page, isWriting, openDocument }: { editor: Edi
             </ToolbarButton>
           )}
           <ToolbarButton aria-label={t(isCopied ? 'toolbar.linkCopied' : 'toolbar.linkCopy')} title={t(isCopied ? 'toolbar.linkCopied' : 'toolbar.linkCopy')} data-attr="page-link-copy" onClick={copy}>
-            {isCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
+            <ReceiptGlyph done={isCopied}>
+              <Copy aria-hidden />
+            </ReceiptGlyph>
           </ToolbarButton>
           {isWriting && (
             <>

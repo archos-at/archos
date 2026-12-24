@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { BellRing } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -30,11 +31,13 @@ export function InboxRuleRows({ push, pointedAt = null }: { push: InboxRulesSour
       {PUSH_CATEGORIES.map((category) => (
         <RuleRow key={category} category={category} push={push} pointedAt={pointedAt === category} />
       ))}
-      {push.error === 'preferences' && (
-        <p role="alert" className="text-error pt-2 text-sm">
-          {t('preferencesFailed')}
-        </p>
-      )}
+      <Arrival>
+        {push.error === 'preferences' && (
+          <p role="alert" className="text-error pt-2 text-sm">
+            {t('preferencesFailed')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

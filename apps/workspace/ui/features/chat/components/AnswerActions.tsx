@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
 import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useAnswerFooter } from './agent-response/footer-context'
@@ -99,7 +99,6 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
   const t = useTranslations(chatCopy)
   const phone = useMediaQuery(PHONE_QUERY)
   const footer = useAnswerFooter()
-  const swap = useIconSwapTransition()
   const [copiedOn, raiseCopied] = useTransientFlag()
   const [copiedWhich, setCopiedWhich] = useState<Copied>(null)
   const copied = copiedOn ? copiedWhich : null
@@ -231,22 +230,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               aria-label={copyLabel}
               className={actionButton}
             >
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={copied === 'plain' ? 'check' : 'copy'}
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                  exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                  className="inline-flex"
-                  aria-hidden="true"
-                >
-                  {copied === 'plain' ? (
-                    <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
+              <ReceiptGlyph done={copied === 'plain'} checkClassName="size-3.5 pointer-coarse:size-4">
+                <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+              </ReceiptGlyph>
             </button>
           </TooltipTrigger>
           <TooltipContent>{copyLabel}</TooltipContent>
@@ -263,22 +249,9 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
                   aria-label={copyMenuLabel}
                   className={actionButton}
                 >
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span
-                      key={menuCopied ? 'check' : 'copy'}
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                      exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                      className="inline-flex"
-                      aria-hidden="true"
-                    >
-                      {menuCopied ? (
-                        <Check className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
-                      )}
-                    </motion.span>
-                  </AnimatePresence>
+                  <ReceiptGlyph done={menuCopied} checkClassName="size-3.5 pointer-coarse:size-4">
+                    <Copy className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
+                  </ReceiptGlyph>
                 </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>

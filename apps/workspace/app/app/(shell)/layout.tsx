@@ -7,6 +7,7 @@ import { ChatResumeRecorder } from '@/features/chat/components/chat-resume-recor
 import { WaitingTextField } from '@/features/chat/components/WaitingTextField'
 import { WhatsNewNoticeInShell } from '@/features/whats-new/components'
 import { RouteFocus } from '@/shared/components/route-focus'
+import { LoadingHandover } from '@/components/shell/loading-handover'
 import { PageArrivals } from '@/components/shell/page-arrivals'
 import { MainScrollMemory } from '@/components/shell/main-scroll-memory'
 import { LAST_PLACE_COOKIE } from '@/components/shell/landing'
@@ -72,6 +73,7 @@ export default async function AppShellLayout({
       >
         <RouteFocus />
         <PageArrivals />
+        <LoadingHandover />
         <MainScrollMemory />
         {children}
       </main>

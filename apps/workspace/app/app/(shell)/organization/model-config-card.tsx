@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { ChevronDown, History, RotateCcw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -446,29 +447,31 @@ export const ModelConfigCard: FC = () => {
         })}
       </ul>
 
-      {dirty && (
-        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-          <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
-          <Field>
-            <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
-            <Input
-              id="model-config-comment"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={t('models.commentPlaceholder')}
-              maxLength={500}
-            />
-          </Field>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
-              {saving ? t('models.saving') : t('models.save')}
-            </Button>
-            <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
-              {t('models.discard')}
-            </Button>
+      <Arrival>
+        {dirty && (
+          <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+            <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
+            <Field>
+              <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
+              <Input
+                id="model-config-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder={t('models.commentPlaceholder')}
+                maxLength={500}
+              />
+            </Field>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
+                {saving ? t('models.saving') : t('models.save')}
+              </Button>
+              <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
+                {t('models.discard')}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Arrival>
 
       <Separator />
 

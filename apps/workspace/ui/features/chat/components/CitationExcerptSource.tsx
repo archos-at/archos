@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FC } from 'react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { ExcerptMargin, OpenPassageButton } from '@/shared/components/MarkdownRenderer/answer-atoms'
 import type { ExcerptSourceProps } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { CitationRef } from '../lib/citations'
@@ -68,7 +69,9 @@ const ResolvedExcerptSource: FC<{ citation: CitationRef; verified: boolean }> = 
           )
         }
       />
-      {open && <SourceDocumentDialog citation={citation} onClose={() => setOpen(false)} />}
+      <WhileOpen value={open}>
+        {(_, stands) => <SourceDocumentDialog open={stands} citation={citation} onClose={() => setOpen(false)} />}
+      </WhileOpen>
     </>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -256,11 +257,13 @@ function DecisionNote({ app, point, decision, onDone }: DecisionNoteProps) {
           {t('openPoints.cancel')}
         </Button>
       </div>
-      {refused && (
-        <p role="alert" className="text-destructive text-sm">
-          {t(`openPoints.refused.${refused}`)}
-        </p>
-      )}
+      <Arrival>
+        {refused && (
+          <p role="alert" className="text-destructive text-sm">
+            {t(`openPoints.refused.${refused}`)}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

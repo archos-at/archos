@@ -1,10 +1,13 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { AlertTriangle, MoreHorizontal, ShieldCheck, UserMinus, X } from 'lucide-react'
 
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { WhileOpen } from '@/components/ui/while-open'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
@@ -81,6 +84,8 @@ export function ShareDialog({
   const tCommon = useTranslations(commonCopy)
 
   const { state, loading, loadError, failure, saving, refresh } = sharing
+  const panel = useRef<HTMLDivElement>(null)
+  useHeightGlide(panel, state?.entries.map((entry) => `${entry.person.userId} ${entry.role}`).join())
   const canManage = state?.canManage ?? false
 
   const {
@@ -341,6 +346,7 @@ export function ShareDialog({
           Pinning the column to a zero-minimum 1fr makes the children shrink (they
           already carry `min-w-0` + `truncate`) instead of overflowing. */}
       <DialogContent
+        ref={panel}
         className="grid-cols-[minmax(0,1fr)] sm:max-w-xl"
         data-testid="share-dialog"
       >
@@ -375,28 +381,29 @@ export function ShareDialog({
         ) : state ? (
           <div data-testid="share-well" className="scroll-fade-bottom -mr-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto pr-3 pb-2 max-sm:mr-0 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
             {/* A refused mutation must never look like it worked. */}
-            {failure && (
-              <Alert
-                variant="destructive"
-                data-testid="share-failure"
-                className="animate-in fade-in-0 duration-snap ease-out motion-reduce:animate-none"
-              >
-                <AlertTriangle className="size-4" aria-hidden />
-                <AlertDescription>
-                  {failureMessage(failure)}
-                  {confirmPersonalShelf(failure)}
-                </AlertDescription>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-2 top-2 size-6"
-                  aria-label={t('sharing.errors.dismiss')}
-                  onClick={sharing.dismissFailure}
+            <Arrival>
+              {failure && (
+                <Alert
+                  variant="destructive"
+                  data-testid="share-failure"
                 >
-                  <X className="size-3.5" aria-hidden />
-                </Button>
-              </Alert>
-            )}
+                  <AlertTriangle className="size-4" aria-hidden />
+                  <AlertDescription>
+                    {failureMessage(failure)}
+                    {confirmPersonalShelf(failure)}
+                  </AlertDescription>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-2 top-2 size-6"
+                    aria-label={t('sharing.errors.dismiss')}
+                    onClick={sharing.dismissFailure}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
+                </Alert>
+              )}
+            </Arrival>
 
             {/* The blanket rule. Owners get the control; everyone else gets the
                 statement (rendered by the overview below). */}
@@ -515,41 +522,45 @@ export function ShareDialog({
           </Button>
         </DialogFooter>
 
-        {confirm && (
-          <ConfirmDialog
-            open
-            onOpenChange={(next) => {
-              if (!next) setPending(null)
-            }}
-            title={confirm.title}
-            description={confirm.description}
-            confirmLabel={confirm.confirmLabel}
-            cancelLabel={tCommon('actions.cancel')}
-            tone="warning"
-            onConfirm={async () => {
-              const ok = await confirm.onConfirm()
-              if (!ok) throw new Error('sharing mutation refused')
-              setPending(null)
-            }}
-          >
-            {confirm.children}
-            {/*
-              The refusal has to be stated INSIDE the confirm. Keeping the
-              confirmation open on a refusal is only an improvement if the reader
-              can see why: Radix `aria-hidden`s the outer dialog while a nested
-              one is open, and the overlay covers it — so the failure Alert in the
-              body above is neither visible nor announced, and the user is left
-              looking at an unchanged dialog with a live button they will simply
-              press again. That is worse than the false success it replaced.
-            */}
-            {failure && (
-              <div role="alert" data-testid="confirm-failure" className="text-sm text-destructive">
-                <p>{failureMessage(failure)}</p>
-                {confirmPersonalShelf(failure)}
-              </div>
-            )}
-          </ConfirmDialog>
-        )}
+        <WhileOpen value={confirm}>
+          {(confirm, open) => (
+            <ConfirmDialog
+              open={open}
+              onOpenChange={(next) => {
+                if (!next) setPending(null)
+              }}
+              title={confirm.title}
+              description={confirm.description}
+              confirmLabel={confirm.confirmLabel}
+              cancelLabel={tCommon('actions.cancel')}
+              tone="warning"
+              onConfirm={async () => {
+                const ok = await confirm.onConfirm()
+                if (!ok) throw new Error('sharing mutation refused')
+                setPending(null)
+              }}
+            >
+              {confirm.children}
+              {/*
+                The refusal has to be stated INSIDE the confirm. Keeping the
+                confirmation open on a refusal is only an improvement if the reader
+                can see why: Radix `aria-hidden`s the outer dialog while a nested
+                one is open, and the overlay covers it — so the failure Alert in the
+                body above is neither visible nor announced, and the user is left
+                looking at an unchanged dialog with a live button they will simply
+                press again. That is worse than the false success it replaced.
+              */}
+              <Arrival>
+                {failure && (
+                  <div role="alert" data-testid="confirm-failure" className="text-sm text-destructive">
+                    <p>{failureMessage(failure)}</p>
+                    {confirmPersonalShelf(failure)}
+                  </div>
+                )}
+              </Arrival>
+            </ConfirmDialog>
+          )}
+        </WhileOpen>
       </DialogContent>
     </Dialog>
   )

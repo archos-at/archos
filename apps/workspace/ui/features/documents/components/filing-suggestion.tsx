@@ -11,6 +11,7 @@ import {
   type JSX,
   type ReactNode,
 } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { FilingChip, NewMark } from '@/components/ui/filing-chip'
 import { PathChange } from '@/components/ui/path-change'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
@@ -283,7 +284,9 @@ function FilingDecisionBody({
         <SuggestionNote tone="default" data-testid="filing-outcome" data-status={decision.status}>
           {decision.outcome}
         </SuggestionNote>
-        {decision.failure && <SuggestionNote tone="error">{decision.failure}</SuggestionNote>}
+        <Arrival>
+          {decision.failure && <SuggestionNote tone="error">{decision.failure}</SuggestionNote>}
+        </Arrival>
       </>
     )
   }
@@ -299,7 +302,9 @@ function FilingDecisionBody({
       {path}
       {others > 0 && <SuggestionNote data-testid="filing-others">{t('filing.others', { count: others })}</SuggestionNote>}
       {suggestion.reason && <SuggestionReason title={suggestion.reason}>{suggestion.reason}</SuggestionReason>}
-      {decision.error && <SuggestionNote tone="error">{decision.error}</SuggestionNote>}
+      <Arrival>
+        {decision.error && <SuggestionNote tone="error">{decision.error}</SuggestionNote>}
+      </Arrival>
       {decision.mayDecide ? (
         <SuggestionActions>
           <SuggestionButton

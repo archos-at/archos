@@ -3,6 +3,7 @@
 import { useRef, useState, type JSX } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { AlertTriangle, Check, CheckCheck, ChevronRight, FileText, MessageSquareText, RefreshCw, SearchX } from 'lucide-react'
@@ -325,7 +326,9 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           )}
         </div>
       </div>
-      {openIssue && <IssueDialog key={openIssue} projectId={projectId} issueId={openIssue} onChanged={list.refresh} onClose={() => showIssue(null)} />}
+      <WhileOpen value={openIssue}>
+        {(issueId, open) => <IssueDialog key={issueId} open={open} projectId={projectId} issueId={issueId} onChanged={list.refresh} onClose={() => showIssue(null)} />}
+      </WhileOpen>
     </div>
   )
 }

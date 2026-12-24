@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -77,7 +78,9 @@ function PathForm({
             onBlur={() => setTouched(true)}
             aria-invalid={(touched && problem !== null) || undefined}
           />
-          {touched && problem ? <FieldError>{t(`skills.page.pathErrors.${problem}`)}</FieldError> : null}
+          <Arrival>
+            {touched && problem ? <FieldError>{t(`skills.page.pathErrors.${problem}`)}</FieldError> : null}
+          </Arrival>
         </Field>
         {state.mode === 'add' ? (
           <Field>

@@ -9,6 +9,7 @@ import {
   type DownloadLogEntry,
   type DownloadLogFilters,
 } from '@/adapters/api/download-log-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ProjectClosedChip } from '@/components/projects/project-status'
@@ -266,7 +267,9 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
               ))}
             </TableBody>
           </Table>
-          {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          <Arrival>
+            {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          </Arrival>
           {nextCursor && (
             <div>
               <Button variant="secondary" onClick={() => void load(applied, nextCursor)} disabled={loading}>

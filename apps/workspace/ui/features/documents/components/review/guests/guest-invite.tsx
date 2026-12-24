@@ -2,6 +2,9 @@
 
 import { useState, type FormEvent, type JSX } from 'react'
 import { Copy, Link2, X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'
@@ -74,11 +77,13 @@ export function GuestInvite({ links, onInvited }: { links: Pick<GuestLinks, 'inv
           {t('review.guestInvite.submit')}
         </Button>
       </div>
-      {state === 'failed' && (
-        <p role="alert" className="text-destructive text-sm">
-          {t('review.guestInvite.failed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-destructive text-sm">
+            {t('review.guestInvite.failed')}
+          </p>
+        )}
+      </Arrival>
     </form>
   )
 }
@@ -103,8 +108,10 @@ export function GuestLinkReveal({ made, onDone }: { made: InviteGuestResponse; o
       <div className="flex items-center gap-2">
         <Input readOnly value={made.url} onFocus={(event) => event.currentTarget.select()} className="font-mono text-xs" aria-label={t('review.guestInvite.linkFor', { name: made.person.name })} />
         <Button type="button" size="sm" variant="secondary" onClick={() => void copy()} className="pointer-coarse:min-h-11" data-attr="review-guest-link-copy">
-          <Copy className="size-3.5" aria-hidden />
-          {copied ? t('review.guestInvite.copied') : t('review.guestInvite.copy')}
+          <ReceiptGlyph done={copied} checkClassName="size-3.5">
+            <Copy className="size-3.5" aria-hidden />
+          </ReceiptGlyph>
+          <ReceiptWord done={copied} word={t('review.guestInvite.copy')} doneWord={t('review.guestInvite.copied')} />
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">{t('review.guestInvite.linkHint', { name: made.person.name, day })}</p>
@@ -139,33 +146,37 @@ export function GuestLinkList({ links }: { links: Pick<GuestLinks, 'links' | 're
     <section className="flex flex-col" data-testid="guest-links">
       <span className="text-muted-foreground text-xs font-medium">{t('review.guestLinks.title', { count: links.links.length })}</span>
       <ul className="flex flex-col">
-        {links.links.map((link) => (
-          <li key={link.id} className="flex min-h-10 items-center gap-2 border-b text-sm last:border-b-0" data-testid="guest-link">
-            <span className="min-w-0 flex-1 truncate">
-              {link.name}
-              <span className="text-muted-foreground">{` · ${stateOf(link)} · ${link.lastUsedAt ? t('review.guestLinks.lastOpened', { day: day(link.lastUsedAt) }) : t('review.guestLinks.notOpened')}`}</span>
-            </span>
-            {link.state === 'active' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8 pointer-coarse:size-11"
-                aria-label={t('review.guestLinks.revoke', { name: link.name })}
-                onClick={() => void revoke(link.id)}
-                data-attr="review-guest-link-revoke"
-              >
-                <X className="size-3.5" aria-hidden />
-              </Button>
-            )}
-          </li>
-        ))}
+        <PresentRows>
+          {links.links.map((link) => (
+            <li key={link.id} className="flex min-h-10 items-center gap-2 border-b text-sm last:border-b-0" data-testid="guest-link">
+              <span className="min-w-0 flex-1 truncate">
+                {link.name}
+                <span className="text-muted-foreground">{` · ${stateOf(link)} · ${link.lastUsedAt ? t('review.guestLinks.lastOpened', { day: day(link.lastUsedAt) }) : t('review.guestLinks.notOpened')}`}</span>
+              </span>
+              {link.state === 'active' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 pointer-coarse:size-11"
+                  aria-label={t('review.guestLinks.revoke', { name: link.name })}
+                  onClick={() => void revoke(link.id)}
+                  data-attr="review-guest-link-revoke"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </Button>
+              )}
+            </li>
+          ))}
+        </PresentRows>
       </ul>
-      {failed && (
-        <p role="alert" className="text-destructive text-sm">
-          {t('review.guestLinks.revokeFailed')}
-        </p>
-      )}
+      <Arrival>
+        {failed && (
+          <p role="alert" className="text-destructive text-sm">
+            {t('review.guestLinks.revokeFailed')}
+          </p>
+        )}
+      </Arrival>
     </section>
   )
 }

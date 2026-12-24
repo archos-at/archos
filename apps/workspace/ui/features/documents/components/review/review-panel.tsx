@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { ArrowDown, CheckCheck, ChevronRight, Clock, CornerUpLeft, MousePointerClick, TriangleAlert } from 'lucide-react'
@@ -246,7 +247,9 @@ export function ReviewPanel({
           </div>
         ) : (
           <>
-            {!review.tape.available && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
+            <Arrival>
+              {!review.tape.available && <EarlierBar review={review} agent={review.piloti} onCheckFixed={onCheckFixed} />}
+            </Arrival>
             {empty && (review.findingFilter === 'all' ? <EmptyList review={review} /> : <NoSuchFindings />)}
             {empty && review.findingFilter === 'all' && review.round.loaded && !review.round.review && review.canAnnotate && (
               <p className="text-muted-foreground px-2 pt-4 text-center text-xs" data-testid="review-none-start">

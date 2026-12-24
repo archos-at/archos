@@ -151,7 +151,7 @@ export function DesignSystemEditor({ projectId, canManage, designsInChat }: Desi
         </p>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8 xl:grid-cols-[minmax(0,28.5rem)_minmax(0,1fr)]">
+      <div className="arrives grid items-start gap-6 lg:grid-cols-2 lg:gap-8 xl:grid-cols-[minmax(0,28.5rem)_minmax(0,1fr)]">
         <aside className="contents lg:sticky lg:top-4 lg:order-last lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           <div className="bg-background sticky top-0 z-10 -mx-2 -my-2 min-w-0 px-2 py-2 lg:static lg:m-0 lg:p-0">
             <LivingSheet design={draft.design} logo={logo} />

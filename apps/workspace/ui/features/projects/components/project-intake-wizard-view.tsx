@@ -2,6 +2,8 @@
 
 import { AlertTriangle, Loader2 } from 'lucide-react'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { AnimatePresence, motion, motionInstant } from '@/components/motion'
 import { LoadError } from '@/components/ui/load-error'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -54,14 +56,16 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
   if (!definition || !stage) return null
   return (
     <div className="listing-container px-4 py-6 md:px-8">
-      {salvageNotice && (
-        <Alert variant="warning" className="mb-6">
-          <AlertTriangle aria-hidden />
-          <AlertDescription>
-            {salvageNotice === 'full' ? t('intake.salvage.full') : t('intake.salvage.partial')}
-          </AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {salvageNotice && (
+          <Alert variant="warning" className="mb-6">
+            <AlertTriangle aria-hidden />
+            <AlertDescription>
+              {salvageNotice === 'full' ? t('intake.salvage.full') : t('intake.salvage.partial')}
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {/* Two columns from `lg`: a persistent module rail beside the questions.
           The horizontal A–H stepper this replaced truncated every label past
@@ -233,61 +237,68 @@ export function ProjectIntakeWizardView({ controller }: { controller: ProjectInt
                   />
                 ) : (
                   <div className="space-y-6">
-                    {flatVisibleQuestions.map((q) => (
-                      <QuestionField
-                        key={q.id}
-                        question={q}
-                        answerKey={q.id}
-                        answers={answers}
-                        projectId={projectId}
-                        error={
-                          touched.has(q.id) && !isQuestionSatisfied(q, answers, q.id)
-                            ? validationMessage(q, t)
-                            : null
-                        }
-                        onSetAnswer={setAnswer}
-                        onSetMode={setMode}
-                      />
-                    ))}
+                    <PresentRows>
+                      {flatVisibleQuestions.map((q) => (
+                        <div key={q.id}>
+                          <QuestionField
+                            question={q}
+                            answerKey={q.id}
+                            answers={answers}
+                            projectId={projectId}
+                            error={
+                              touched.has(q.id) && !isQuestionSatisfied(q, answers, q.id)
+                                ? validationMessage(q, t)
+                                : null
+                            }
+                            onSetAnswer={setAnswer}
+                            onSetMode={setMode}
+                          />
+                        </div>
+                      ))}
+                    </PresentRows>
                     {/* Says what Schnellstart is hiding, and offers it here. A
                       count the user cannot act on would just be a nag. */}
-                    {hiddenByQuickStart > 0 && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-surface border border-dashed px-4 py-3">
-                        <span className="text-muted-foreground text-sm">
-                          {t('intake.hiddenByQuickstart', { count: hiddenByQuickStart })}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="link"
-                          size="sm"
-                          className="h-auto p-0"
-                          onClick={() =>
-                            setExpandedStages((previous) => new Set(previous).add(stage.id))
-                          }
-                        >
-                          {t('intake.showAllHere')}
-                        </Button>
-                      </div>
-                    )}
+                    <Arrival>
+                      {hiddenByQuickStart > 0 && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-surface border border-dashed px-4 py-3">
+                          <span className="text-muted-foreground text-sm">
+                            {t('intake.hiddenByQuickstart', { count: hiddenByQuickStart })}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0"
+                            onClick={() =>
+                              setExpandedStages((previous) => new Set(previous).add(stage.id))
+                            }
+                          >
+                            {t('intake.showAllHere')}
+                          </Button>
+                        </div>
+                      )}
+                    </Arrival>
                   </div>
                 )}
               </motion.div>
             </AnimatePresence>
 
-            {error && definition && (
-              <Alert variant="destructive" className="mt-8">
-                <AlertDescription
-                  className={conflict ? 'flex flex-col items-start gap-3' : undefined}
-                >
-                  <span>{error}</span>
-                  {conflict && (
-                    <Button type="button" variant="secondary" size="sm" onClick={reloadAfterConflict}>
-                      {t('intake.conflictReload')}
-                    </Button>
-                  )}
-                </AlertDescription>
-              </Alert>
-            )}
+            <Arrival>
+              {error && definition && (
+                <Alert variant="destructive" className="mt-8">
+                  <AlertDescription
+                    className={conflict ? 'flex flex-col items-start gap-3' : undefined}
+                  >
+                    <span>{error}</span>
+                    {conflict && (
+                      <Button type="button" variant="secondary" size="sm" onClick={reloadAfterConflict}>
+                        {t('intake.conflictReload')}
+                      </Button>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </Arrival>
 
             {/* Sticky to the bottom of the shell's scroll container, which the shell
                 already sizes to what the on-screen keyboard leaves

@@ -550,11 +550,11 @@ body {
    two texts in one place read as one garbled text.
    `@starting-style` and not a keyframe, because it applies only to what is newly
    there; opacity and nothing else, because a transform would hold every `fixed`
-   descendant. `data-navigated` (`PageArrivals`) keeps the first page a visit opens
-   with out of it: its paint is what the person waits for. `arrives` is the same for
-   one element. Reduced motion: the global rule above. */
+   descendant. `data-painted` (`PageArrivals`) keeps the first paint of a visit out of
+   it: that is what the person waits for. `arrives` is the same for one element, and keeps
+   what a control moves under the pointer: its colours and its press. Reduced motion: the global rule above. */
 @utility page-slot {
-  html[data-navigated] & > * {
+  html[data-painted] & > * {
     transition: opacity var(--motion-quick) var(--ease-out);
 
     @starting-style {
@@ -562,14 +562,19 @@ body {
     }
   }
 
-  html[data-navigated] & > [aria-busy='true'] {
+  html[data-painted] & > [aria-busy='true'] {
     transition-timing-function: var(--ease-move);
   }
 }
 
 @utility arrives {
-  html[data-navigated] & {
-    transition: opacity var(--motion-quick) var(--ease-out);
+  html[data-painted] & {
+    transition:
+      opacity var(--motion-quick) var(--ease-out),
+      color var(--motion-quick) var(--ease-out),
+      background-color var(--motion-quick) var(--ease-out),
+      border-color var(--motion-quick) var(--ease-out),
+      scale var(--motion-snap) var(--ease-out);
 
     @starting-style {
       opacity: 0;

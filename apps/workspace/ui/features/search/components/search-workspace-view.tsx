@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
@@ -445,50 +446,58 @@ export function SearchWorkspaceView({
           {note}
         </SearchNote>
       ))}
-      {contentFailed && anyHits && !failed ? (
-        <SearchNote
-          icon={SearchX}
-          testId="search-note-content-failed"
-          action={
-            <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
-              {t('retry')}
-            </Button>
-          }
-        >
-          {t('contentFailed.hits')}
-        </SearchNote>
-      ) : null}
-      {response?.contentPartial && !contentFailed ? (
-        <SearchNote icon={BookOpenCheck} testId="search-note-partial">
-          {t('notes.contentPartial')}
-        </SearchNote>
-      ) : null}
-      {near && anyHits && !failed ? (
-        <SearchNote
-          icon={ArrowUpNarrowWide}
-          testId="search-note-near"
-          action={
-            <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
-              {t('near.off')}
-            </Button>
-          }
-        >
-          {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
-        </SearchNote>
-      ) : null}
-      {olderHidden && anyHits && !failed ? (
-        <SearchNote
-          icon={History}
-          testId="search-note-older"
-          action={
-            <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
-              {t('older.show')}
-            </Button>
-          }
-        >
-          {t('older.hidden')}
-        </SearchNote>
-      ) : null}
+      <Arrival>
+        {contentFailed && anyHits && !failed ? (
+          <SearchNote
+            icon={SearchX}
+            testId="search-note-content-failed"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
+                {t('retry')}
+              </Button>
+            }
+          >
+            {t('contentFailed.hits')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {response?.contentPartial && !contentFailed ? (
+          <SearchNote icon={BookOpenCheck} testId="search-note-partial">
+            {t('notes.contentPartial')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {near && anyHits && !failed ? (
+          <SearchNote
+            icon={ArrowUpNarrowWide}
+            testId="search-note-near"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
+                {t('near.off')}
+              </Button>
+            }
+          >
+            {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {olderHidden && anyHits && !failed ? (
+          <SearchNote
+            icon={History}
+            testId="search-note-older"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
+                {t('older.show')}
+              </Button>
+            }
+          >
+            {t('older.hidden')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
       {failed ? (
         <LoadError title={t('error')} description={t('errorHint')} onRetry={onRetry} />
       ) : response === null ? (

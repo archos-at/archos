@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { toast } from 'sonner'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
@@ -150,6 +152,9 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
     [discussion, flush, onAsk]
   )
 
+  const iconRoom = useRef<HTMLDivElement>(null)
+  useHeightGlide(iconRoom, icon === null)
+
   const mark = (next: string | null): void => {
     const before = icon
     setIcon(next)
@@ -171,21 +176,25 @@ function OpenPage({ page, discussion, openDocument }: { page: PageView; discussi
         </div>
       </div>
       <div className="group/head">
-        <div className={PAGE_GUTTER}>
+        <div ref={iconRoom} className={PAGE_GUTTER}>
           <PageIconField icon={icon} editable={mayEdit} onChange={mark} />
         </div>
         <PageTitle field={titleField} handle={titleHandle} title={title} editable={mayEdit} autoFocus={fresh} onType={typeName} onRename={rename} onDone={intoText} />
       </div>
-      {inBin && (
-        <div className={cn(PAGE_GUTTER, 'mt-4')}>
-          <BinnedNotice inBin={inBin} mayRestore={view.mayEdit} />
-        </div>
-      )}
-      {held.length > 0 && (
-        <div className={cn(PAGE_GUTTER, 'mt-4')}>
-          <HeldNotice held={held} />
-        </div>
-      )}
+      <Arrival>
+        {inBin && (
+          <div className={cn(PAGE_GUTTER, 'mt-4')}>
+            <BinnedNotice inBin={inBin} mayRestore={view.mayEdit} />
+          </div>
+        )}
+      </Arrival>
+      <Arrival>
+        {held.length > 0 && (
+          <div className={cn(PAGE_GUTTER, 'mt-4')}>
+            <HeldNotice held={held} />
+          </div>
+        )}
+      </Arrival>
       <div className="mt-4">
         <PageEditor page={opened} writing={writing} discussion={asked} openDocument={openDocument} onReady={ready} onLeaveTop={backToTitle} titleRest={titleRest} starter={starter} />
       </div>

@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import { Building2, Lock, MoreHorizontal, PencilLine, Share2, SquarePen, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { AnimatePresence, motion, motionQuick } from '@/components/motion'
 import { Button } from '@/components/ui/button'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
@@ -218,7 +219,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       autoCapitalize="off"
                       autoCorrect="off"
                       spellCheck={false}
-                      className={cn('h-11 w-56 max-w-full rounded-control border bg-card px-2 text-sm font-medium text-foreground pointer-coarse:text-base sm:h-8 sm:w-96', FIELD_FOCUS_RING)}
+                      className={cn('arrives h-11 w-56 max-w-full rounded-control border bg-card px-2 text-sm font-medium text-foreground pointer-coarse:text-base sm:h-8 sm:w-96', FIELD_FOCUS_RING)}
                     />
                   ) : sessionTitle ? (
                     <button data-attr="chat-start-editing-title"
@@ -227,7 +228,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       disabled={!canRename}
                       aria-label={canRename ? tChat('breadcrumb.renameTitled', { title: sessionTitle }) : undefined}
                       title={canRename ? tChat('breadcrumb.renameAria') : sessionTitle}
-                      className="flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
+                      className="arrives flex min-h-9 min-w-0 max-w-[420px] flex-1 items-center rounded-control px-1 py-0.5 text-left text-sm font-medium leading-snug text-foreground max-sm:text-section transition-colors duration-quick ease-out motion-reduce:transition-none enabled:cursor-text enabled:hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11 sm:flex-initial"
                     >
                       <ChatTitleText title={sessionTitle} conversationId={currentSessionId} />
                     </button>
@@ -364,15 +365,17 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
       </div>
       </div>
 
-      {isSharingReachable && isShareOpen && conversationId && (
-        <ShareDialog
-          open={isShareOpen}
-          onOpenChange={setIsShareOpen}
-          resourceId={conversationId}
-          sharing={sharing}
-          currentUserId={currentUserId}
-        />
-      )}
+      <WhileOpen value={isSharingReachable && isShareOpen && conversationId}>
+        {(resourceId, open) => (
+          <ShareDialog
+            open={open}
+            onOpenChange={setIsShareOpen}
+            resourceId={resourceId}
+            sharing={sharing}
+            currentUserId={currentUserId}
+          />
+        )}
+      </WhileOpen>
       <DeleteSessionConfirmationModal
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}

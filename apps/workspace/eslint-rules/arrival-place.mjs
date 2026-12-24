@@ -1,0 +1,74 @@
+const PLACES = new Set(['Arrival', 'HeightArrival', 'AnimatePresence', 'WhileOpen', 'PresentRows', 'PresentChips'])
+
+const ANNOUNCED = new Set(['Alert', 'FieldError'])
+
+const WINDOW = /(?:Dialog|Sheet|Drawer)$/
+
+const nameOf = (element) => (element.openingElement.name.type === 'JSXIdentifier' ? element.openingElement.name.name : null)
+
+const attribute = (element, name) =>
+  element.openingElement.attributes.find((candidate) => candidate.type === 'JSXAttribute' && candidate.name.name === name)
+
+const literal = (attr) => (attr?.value?.type === 'Literal' ? attr.value.value : null)
+
+const isNothing = (node) =>
+  (node.type === 'Literal' && (node.value === null || node.value === false)) || (node.type === 'Identifier' && node.name === 'undefined')
+
+/** What a `{…}` child shows only under a condition, and the condition. */
+function shownWhen(expression) {
+  if (expression.type === 'LogicalExpression' && expression.operator === '&&') return { condition: expression.left, shown: expression.right }
+  if (expression.type !== 'ConditionalExpression') return null
+  if (isNothing(expression.alternate)) return { condition: expression.test, shown: expression.consequent }
+  if (isNothing(expression.consequent)) return { condition: expression.test, shown: expression.alternate }
+  return null
+}
+
+const standsIn = (node, places) => {
+  for (let at = node.parent; at; at = at.parent) {
+    if (at.type === 'JSXElement' && places.has(nameOf(at))) return true
+  }
+  return false
+}
+
+const parts = (condition) =>
+  condition.type === 'LogicalExpression' ? [...parts(condition.left), ...parts(condition.right)] : [condition]
+
+const isAnnounced = (element) => {
+  const name = nameOf(element) ?? ''
+  if (ANNOUNCED.has(name)) return true
+  const native = /^[a-z]/.test(name) && name !== 'span'
+  return native && literal(attribute(element, 'role')) === 'alert' && !/(?:^|\s)arrives(?:\s|$)/.test(literal(attribute(element, 'className')) ?? '')
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+export default {
+  meta: {
+    type: 'problem',
+    docs: { description: 'What comes and goes under a condition has a place that plays it in and out' },
+    schema: [],
+    messages: {
+      announced:
+        'This pushes what stands below it down in one frame, and pulls it up in one when it goes. Put the condition in an `<Arrival>` from `@/components/motion/height-arrival`; in a row or on a sheet, where nothing moves, give it the class `arrives`.',
+      window:
+        'This window is taken away in the frame it closes, so its exit never plays. Mount it with `<WhileOpen value={…}>{(value, open) => …}</WhileOpen>` from `@/components/ui/while-open`.',
+    },
+  },
+
+  create(context) {
+    const source = context.sourceCode ?? context.getSourceCode()
+    return {
+      JSXExpressionContainer(node) {
+        if (node.parent?.type !== 'JSXElement' && node.parent?.type !== 'JSXFragment') return
+        const { condition, shown } = shownWhen(node.expression) ?? {}
+        if (shown?.type !== 'JSXElement') return
+        if (isAnnounced(shown) && !standsIn(node, PLACES)) context.report({ node: shown.openingElement, messageId: 'announced' })
+        const open = WINDOW.test(nameOf(shown) ?? '') ? attribute(shown, 'open') : null
+        if (!open) return
+        const value = open.value?.type === 'JSXExpressionContainer' ? source.getText(open.value.expression) : 'true'
+        if (value === 'true' || parts(condition).some((part) => source.getText(part) === value)) {
+          context.report({ node: shown.openingElement, messageId: 'window' })
+        }
+      },
+    }
+  },
+}

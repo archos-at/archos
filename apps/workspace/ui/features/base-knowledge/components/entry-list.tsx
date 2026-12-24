@@ -156,7 +156,7 @@ export function EntryList(props: EntryListProps): JSX.Element {
           </Button>
         </SelectionBar>
       ) : (
-        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="arrives flex min-h-8 min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <AttentionFilters counts={list.counts} value={filters.attention} onChange={(attention) => onFilters({ attention })} />
           <TopicAndKind topics={props.topics} topic={filters.folderId} onTopic={props.onTopic} kind={filters.kind} onKind={(kind) => onFilters({ kind })} />
         </div>
@@ -199,7 +199,7 @@ export function EntryList(props: EntryListProps): JSX.Element {
 function SelectionBar({ count, onClear, children }: { count: number; onClear: () => void; children: ReactNode }): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
   return (
-    <div className="bg-desk flex min-h-11 flex-wrap items-center gap-2 rounded-surface px-3 py-1.5" data-testid="data-toolbar-selection">
+    <div className="arrives bg-desk flex min-h-11 flex-wrap items-center gap-2 rounded-surface px-3 py-1.5" data-testid="data-toolbar-selection">
       <p className="text-sm font-medium tabular-nums">{t('bulk.selected', { count })}</p>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
         {children}

@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileText, Plus, X } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Button } from '@/components/ui/button'
@@ -117,34 +118,36 @@ export function GroundingBlock({
               </p>
             ) : (
               <ul>
-                {value.documents.map((doc) => (
-                  <li
-                    key={doc.documentId}
-                    className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
-                    data-testid="grounding-document"
-                  >
-                    <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">{doc.name}</span>
-                      {detailLine(details[doc.documentId]) && (
-                        <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
-                          {detailLine(details[doc.documentId])}
-                        </span>
-                      )}
-                    </span>
-                    <Button
-                      data-testid="grounding-document-remove"
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-8"
-                      aria-label={t('grounding.removeDocument', { name: doc.name })}
-                      onClick={() => removeDocument(doc.documentId)}
+                <PresentRows>
+                  {value.documents.map((doc) => (
+                    <li
+                      key={doc.documentId}
+                      className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
+                      data-testid="grounding-document"
                     >
-                      <X className="size-3.5" aria-hidden />
-                    </Button>
-                  </li>
-                ))}
+                      <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">{doc.name}</span>
+                        {detailLine(details[doc.documentId]) && (
+                          <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
+                            {detailLine(details[doc.documentId])}
+                          </span>
+                        )}
+                      </span>
+                      <Button
+                        data-testid="grounding-document-remove"
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-8"
+                        aria-label={t('grounding.removeDocument', { name: doc.name })}
+                        onClick={() => removeDocument(doc.documentId)}
+                      >
+                        <X className="size-3.5" aria-hidden />
+                      </Button>
+                    </li>
+                  ))}
+                </PresentRows>
               </ul>
             )}
           </div>

@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent, type JSX } from 'react'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -194,14 +195,14 @@ export function ProjectRecordPeople({
   useHeightGlide(peopleRef, open)
 
   return (
-    <div className="space-y-3">
+    <div ref={peopleRef} className="space-y-3">
       {hint && projectRecord.canEdit && <p className="text-muted-foreground text-xs leading-relaxed">{t('projectRecord.peopleHint')}</p>}
       {!projectRecord.rosterKnown && <p className="text-muted-foreground text-xs">{t('projectRecord.rosterUnknown')}</p>}
 
       {projectRecord.people.length === 0 && editing?.kind !== 'new' ? (
         <p className="text-muted-foreground text-sm">{t('projectRecord.noPeople')}</p>
       ) : (
-        <div ref={peopleRef}>
+        <div className="arrives">
           <ItemList as="ul" aria-label={t('projectRecord.people')}>
             {projectRecord.people.map((person) => {
               const key = person.id ?? person.userId ?? person.name
@@ -351,7 +352,9 @@ function PersonForm({
       <Field data-invalid={backwards || undefined}>
         <FieldLabel htmlFor="person-to">{t('projectRecord.to')}</FieldLabel>
         <MonthInput id="person-to" value={draft.endedOn} onChange={set('endedOn')} {...monthProps} />
-        {backwards && <FieldError>{t('projectRecord.periodBackwards')}</FieldError>}
+        <Arrival>
+          {backwards && <FieldError>{t('projectRecord.periodBackwards')}</FieldError>}
+        </Arrival>
       </Field>
       <div className="flex gap-2 sm:col-span-2">
         <Button type="submit" size="sm" disabled={pending || backwards || draft.name.trim().length === 0}>

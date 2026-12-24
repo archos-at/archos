@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Eye, FileSearch, FileText, FolderOpen, Layers, RotateCcw } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -217,19 +219,21 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
     <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-8">
       {isLoading && <LoadingSkeleton />}
 
-      {!isLoading && hasError && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" aria-hidden />
-          <AlertTitle>{t('error.title')}</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {t('error.description')}
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              <RotateCcw className="size-3.5" aria-hidden />
-              {t('error.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {!isLoading && hasError && (
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" aria-hidden />
+            <AlertTitle>{t('error.title')}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              {t('error.description')}
+              <Button variant="secondary" size="sm" onClick={() => void load()}>
+                <RotateCcw className="size-3.5" aria-hidden />
+                {t('error.retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       {!isLoading && !hasError && status && (
         <>
@@ -306,9 +310,11 @@ export function KnowledgeBasePanel({ projectId }: KnowledgeBasePanelProps) {
         </>
       )}
 
-      {viewerFile && (
-        <PdfViewerDialog open onOpenChange={(open) => !open && setViewerFile(null)} fileName={viewerFile} />
-      )}
+      <WhileOpen value={viewerFile}>
+        {(fileName, stands) => (
+          <PdfViewerDialog open={stands} onOpenChange={(open) => !open && setViewerFile(null)} fileName={fileName} />
+        )}
+      </WhileOpen>
     </div>
   )
 }

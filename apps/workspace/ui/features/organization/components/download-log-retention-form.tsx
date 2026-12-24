@@ -4,6 +4,7 @@ import { type FC, useState } from 'react'
 import { toast } from 'sonner'
 
 import { saveDownloadLogRetention } from '@/adapters/api/download-log-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -64,7 +65,9 @@ export const DownloadLogRetentionForm: FC<DownloadLogRetentionFormProps> = ({ in
           onChange={(event) => setText(event.target.value)}
         />
         <FieldDescription>{t('downloadLog.retentionCard.hint')}</FieldDescription>
-        {!valid && <FieldError>{t('downloadLog.retentionCard.invalid')}</FieldError>}
+        <Arrival>
+          {!valid && <FieldError>{t('downloadLog.retentionCard.invalid')}</FieldError>}
+        </Arrival>
       </Field>
       <div>
         <Button type="submit" disabled={saving || !dirty} data-attr="office-download-log-retention-save">

@@ -1,10 +1,11 @@
 'use client'
 
-import { useRef, useState, type JSX, type ReactNode } from 'react'
+import { useRef, useState, type JSX, type ReactNode, type Ref } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Cable, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConnectorIcon } from '@/components/ui/connector-icon'
@@ -62,14 +63,16 @@ export function OfficeConnectors(): JSX.Element {
     return (
       <>
         <ul className="divide-border -my-3 flex flex-col divide-y">
-          {offered.map((connector) => (
-            <OfficeConnector
-              key={connector.id}
-              connector={connector}
-              onRemoved={() => connectors.drop(connector.id)}
-              focusAfterwards={() => root.current?.focus()}
-            />
-          ))}
+          <PresentRows>
+            {offered.map((connector) => (
+              <OfficeConnector
+                key={connector.id}
+                connector={connector}
+                onRemoved={() => connectors.drop(connector.id)}
+                focusAfterwards={() => root.current?.focus()}
+              />
+            ))}
+          </PresentRows>
         </ul>
         <p className="text-muted-foreground mt-6 text-sm">
           {t('office.ownSignIn')}{' '}
@@ -122,18 +125,19 @@ export function OfficeConnectors(): JSX.Element {
 }
 
 interface OfficeConnectorProps {
+  ref?: Ref<HTMLLIElement>
   connector: ConnectorView
   onRemoved: () => void
   focusAfterwards: () => void
 }
 
-function OfficeConnector({ connector, onRemoved, focusAfterwards }: OfficeConnectorProps): JSX.Element {
+function OfficeConnector({ ref, connector, onRemoved, focusAfterwards }: OfficeConnectorProps): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const [removing, setRemoving] = useState(false)
   const { id, name, icon, url, mayRemove } = connector
 
   return (
-    <li tabIndex={-1} data-connector-id={id} className="flex min-w-0 items-center gap-3 py-3" data-testid="office-connector">
+    <li ref={ref} tabIndex={-1} data-connector-id={id} className="flex min-w-0 items-center gap-3 py-3" data-testid="office-connector">
       <ConnectorIcon name={name} src={icon} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={name}>

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 
+import { Dropping } from '@/components/motion/dropping'
 import { Input } from '@/components/ui/input'
 import { Listbox, ListboxOption } from '@/components/ui/listbox'
 
@@ -118,37 +119,39 @@ export function SuggestInput({
         onKeyDown={onKeyDown}
         data-testid={testId}
       />
-      {shown ? (
-        <Listbox
-          id={listId}
-          aria-label={listLabel}
-          className="animate-in fade-in-0 slide-in-from-top-1 absolute inset-x-0 top-full z-20 mt-1 shadow-lg motion-reduce:animate-none"
-          data-testid={testId ? `${testId}-options` : undefined}
-        >
-          {options.map((option, index) => (
-            <ListboxOption
-              key={option.value}
-              id={`${listId}-${index}`}
-              active={index === active}
-              onChoose={() => pick(index)}
-              className="flex-row items-start gap-2"
-              data-testid={testId ? `${testId}-option` : undefined}
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="break-words">{option.label}</span>
-                {option.hint ? (
-                  <span className="text-muted-foreground text-xs">{option.hint}</span>
-                ) : null}
-              </span>
-              {option.count !== undefined ? (
-                <span className="text-muted-foreground shrink-0 text-xs leading-5 tabular-nums">
-                  {option.count}
+      <Dropping className="absolute inset-x-0 top-full z-20 mt-1">
+        {shown ? (
+          <Listbox
+            id={listId}
+            aria-label={listLabel}
+            className="shadow-lg"
+            data-testid={testId ? `${testId}-options` : undefined}
+          >
+            {options.map((option, index) => (
+              <ListboxOption
+                key={option.value}
+                id={`${listId}-${index}`}
+                active={index === active}
+                onChoose={() => pick(index)}
+                className="flex-row items-start gap-2"
+                data-testid={testId ? `${testId}-option` : undefined}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="break-words">{option.label}</span>
+                  {option.hint ? (
+                    <span className="text-muted-foreground text-xs">{option.hint}</span>
+                  ) : null}
                 </span>
-              ) : null}
-            </ListboxOption>
-          ))}
-        </Listbox>
-      ) : null}
+                {option.count !== undefined ? (
+                  <span className="text-muted-foreground shrink-0 text-xs leading-5 tabular-nums">
+                    {option.count}
+                  </span>
+                ) : null}
+              </ListboxOption>
+            ))}
+          </Listbox>
+        ) : null}
+      </Dropping>
     </div>
   )
 }

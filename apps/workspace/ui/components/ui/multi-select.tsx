@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import { cn } from '@/lib/utils'
 import { Chip } from '@/components/ui/chip'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -109,26 +110,28 @@ function MultiSelect({
             className
           )}
         >
-          {shown.map((entry) => {
-            const name = nameOf(entry)
-            return (
-              <Chip key={entry} variant="secondary" className="max-w-full gap-0.5 pr-0.5" data-slot="multi-select-chip">
-                <span className="truncate">{name}</span>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => remove(entry)}
-                  aria-label={removeLabel(name)}
-                  className={cn(
-                    'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control',
-                    FOCUS_RING
-                  )}
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              </Chip>
-            )
-          })}
+          <PresentChips>
+            {shown.map((entry) => {
+              const name = nameOf(entry)
+              return (
+                <Chip key={entry} variant="secondary" className="max-w-full gap-0.5 pr-0.5" data-slot="multi-select-chip">
+                  <span className="truncate">{name}</span>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => remove(entry)}
+                    aria-label={removeLabel(name)}
+                    className={cn(
+                      'text-muted-foreground hover:bg-hover hover:text-foreground touch-target inline-flex size-4 shrink-0 items-center justify-center rounded-control',
+                      FOCUS_RING
+                    )}
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </Chip>
+              )
+            })}
+          </PresentChips>
           {hidden > 0 ? (
             <Chip asChild variant="muted" interactive>
               <button type="button" disabled={disabled} onClick={() => setOpen(true)}>

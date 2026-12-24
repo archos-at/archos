@@ -4,6 +4,7 @@ import { type FC, useEffect, useState } from 'react'
 import { FolderTree, Lock, X } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { PresentRows } from '@/components/motion/presence-list'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import {
   getFolderAccess,
@@ -14,6 +15,7 @@ import {
   type FolderPersonItem,
   type ProjectPerson,
 } from '@/adapters/api/folder-access-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ChoiceCard, ChoiceCardGroup } from '@/components/ui/choice-card'
@@ -239,42 +241,44 @@ const FolderAccessForm: FC<
                   <FieldDescription data-testid="folder-access-pick-one">{t('folders.access.pickOne')}</FieldDescription>
                 )}
                 <ul className="flex flex-col gap-2" data-testid="folder-access-people">
-                  {people.map((entry) => {
-                    const name = nameOf(entry.userId)
-                    return (
-                      <li
-                        key={entry.userId}
-                        className="flex flex-wrap items-center gap-2"
-                        data-testid={`folder-access-person-${entry.userId}`}
-                      >
-                        <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
-                        <ToggleGroup
-                          type="single"
-                          size="sm"
-                          value={entry.level}
-                          onValueChange={(value) => {
-                            if (value === 'read' || value === 'write') setLevel(entry.userId, value)
-                          }}
-                          aria-label={t('folders.access.levelFor', { name })}
-                          disabled={saving}
+                  <PresentRows>
+                    {people.map((entry) => {
+                      const name = nameOf(entry.userId)
+                      return (
+                        <li
+                          key={entry.userId}
+                          className="flex flex-wrap items-center gap-2"
+                          data-testid={`folder-access-person-${entry.userId}`}
                         >
-                          <ToggleGroupItem value="read">{t('folders.access.levelRead')}</ToggleGroupItem>
-                          <ToggleGroupItem value="write">{t('folders.access.levelWrite')}</ToggleGroupItem>
-                        </ToggleGroup>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          aria-label={t('folders.access.remove', { name })}
-                          onClick={() => remove(entry.userId)}
-                          disabled={saving}
-                        >
-                          <X className="size-4" aria-hidden />
-                        </Button>
-                      </li>
-                    )
-                  })}
+                          <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+                          <ToggleGroup
+                            type="single"
+                            size="sm"
+                            value={entry.level}
+                            onValueChange={(value) => {
+                              if (value === 'read' || value === 'write') setLevel(entry.userId, value)
+                            }}
+                            aria-label={t('folders.access.levelFor', { name })}
+                            disabled={saving}
+                          >
+                            <ToggleGroupItem value="read">{t('folders.access.levelRead')}</ToggleGroupItem>
+                            <ToggleGroupItem value="write">{t('folders.access.levelWrite')}</ToggleGroupItem>
+                          </ToggleGroup>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={t('folders.access.remove', { name })}
+                            onClick={() => remove(entry.userId)}
+                            disabled={saving}
+                          >
+                            <X className="size-4" aria-hidden />
+                          </Button>
+                        </li>
+                      )
+                    })}
+                  </PresentRows>
                 </ul>
                 {addable.length > 0 && people.length < MAX_PEOPLE && (
                   <Select value="" onValueChange={add} disabled={saving}>
@@ -302,11 +306,13 @@ const FolderAccessForm: FC<
         </div>
       )}
 
-      {readersChange && (
-        <Alert variant="info" data-testid="folder-access-move-notice">
-          <AlertDescription>{t('folders.access.moveNotice')}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {readersChange && (
+          <Alert variant="info" data-testid="folder-access-move-notice">
+            <AlertDescription>{t('folders.access.moveNotice')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
       {restrictsReading && (
         <FieldDescription data-testid="folder-access-ifc-notice">{t('folders.access.ifcNotice')}</FieldDescription>
       )}

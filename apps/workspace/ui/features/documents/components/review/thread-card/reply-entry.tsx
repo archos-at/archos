@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -130,7 +131,9 @@ export function ReplyEntry({
           ) : null
         }
       />
-      {failed && <FieldError className="mt-1 ml-8.5">{failed}</FieldError>}
+      <Arrival>
+        {failed && <FieldError className="mt-1 ml-8.5">{failed}</FieldError>}
+      </Arrival>
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

@@ -19,9 +19,10 @@ import { useDocumentPreview } from './use-document-preview'
 import { EMPTY_DOCUMENT_TARGET } from './document-target'
 
 export const SourceDocumentDialog: FC<{
+  open?: boolean
   citation: CitationRef
   onClose: () => void
-}> = ({ citation, onClose }) => {
+}> = ({ open = true, citation, onClose }) => {
   const projectId = useChatStore((s) => s.projectId)
   const conversationId = useConversationId()
   const previewIndex = useSourcePreviewIndex(
@@ -87,9 +88,9 @@ export const SourceDocumentDialog: FC<{
   if (isRis && target.kind === 'ris') {
     return (
       <LawTextDialog
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose()
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose()
         }}
         url={target.url}
         title={target.title}

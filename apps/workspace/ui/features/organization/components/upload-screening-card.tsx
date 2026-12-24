@@ -11,6 +11,7 @@ import {
   type UploadScreeningState,
 } from '@/adapters/api/upload-screening-client'
 import { forgetPendingUploadScreeningPolicyRead } from '@/adapters/api/upload-screening-policy'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -182,13 +183,15 @@ export const UploadScreeningForm: FC<{ initial: UploadScreeningState; canEdit: b
         />
       </Field>
 
-      {suggested && (
-        <Alert variant="info" data-testid="upload-screening-suggested">
-          <Info />
-          <AlertTitle>{t('screening.suggestedTitle')}</AlertTitle>
-          <AlertDescription>{t('screening.suggestedBody')}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {suggested && (
+          <Alert variant="info" data-testid="upload-screening-suggested">
+            <Info />
+            <AlertTitle>{t('screening.suggestedTitle')}</AlertTitle>
+            <AlertDescription>{t('screening.suggestedBody')}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       <FieldGroup>
         <div>

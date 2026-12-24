@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { UploadAnywayButton } from '@/features/documents'
 import { Textarea } from '@/components/ui/textarea'
@@ -91,18 +92,22 @@ export function ComposerField({ controller, resting = false }: { controller: Inp
                 still holds the text as typed. */}
       {/* A chat that drew on another project (ADR-0094): which, and what that
                 closes, where the reader is about to share or ask for more. */}
-      {controller.otherProjects.length > 0 && !controller.screeningHold && (
-        <OtherProjectsNotice projects={controller.otherProjects} />
-      )}
+      <Arrival>
+        {controller.otherProjects.length > 0 && !controller.screeningHold && (
+          <OtherProjectsNotice projects={controller.otherProjects} />
+        )}
+      </Arrival>
 
-      {controller.screeningHold && (
-        <ChatScreeningNotice
-          findings={controller.screeningHold.masked.findings}
-          maskedText={controller.screeningHold.masked.text}
-          onSendMasked={controller.sendScreenedMasked}
-          onEdit={controller.editScreened}
-        />
-      )}
+      <Arrival>
+        {controller.screeningHold && (
+          <ChatScreeningNotice
+            findings={controller.screeningHold.masked.findings}
+            maskedText={controller.screeningHold.masked.text}
+            onSendMasked={controller.sendScreenedMasked}
+            onEdit={controller.editScreened}
+          />
+        )}
+      </Arrival>
 
       {/* The skill this message invokes, if any. Under the textarea and above
                 the control row, where the file chips sit: both answer "what is

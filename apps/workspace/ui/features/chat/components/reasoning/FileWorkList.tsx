@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -91,7 +92,9 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
       >
         {input.name}
       </button>
-      {dialogOpen && <PagePlaceDialog place={place} open={dialogOpen} onOpenChange={setDialogOpen} />}
+      <WhileOpen value={dialogOpen}>
+        {(_, open) => <PagePlaceDialog place={place} open={open} onOpenChange={setDialogOpen} />}
+      </WhileOpen>
     </>
   )
 }

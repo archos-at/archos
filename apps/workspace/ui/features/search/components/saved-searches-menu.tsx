@@ -1,5 +1,7 @@
 'use client'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { undoable } from '@/components/ui/undo-toast'
 import type { FormEvent, JSX } from 'react'
 import { useId, useState } from 'react'
@@ -130,30 +132,32 @@ function SavedSearchesBody({
         <QuietLine>{t('empty')}</QuietLine>
       ) : (
         <SavedSearchList>
-          {(items ?? []).map((item) => (
-            <SavedSearchRow
-              key={item.id}
-              name={item.name}
-              summary={summary(item)}
-              detail={detail(item)}
-              onApply={() => {
-                onApplied()
-                onApply(item)
-              }}
-              controls={
-                item.ownedByMe ? (
-                  <SavedSearchItemMenu
-                    item={item}
-                    onToggleShare={() => onToggleShare(item)}
-                    onRename={() => onRenameRequested(item)}
-                    onDelete={() => remove(item)}
-                  />
-                ) : (
-                  <ColleagueMark />
-                )
-              }
-            />
-          ))}
+          <PresentRows>
+            {(items ?? []).map((item) => (
+              <SavedSearchRow
+                key={item.id}
+                name={item.name}
+                summary={summary(item)}
+                detail={detail(item)}
+                onApply={() => {
+                  onApplied()
+                  onApply(item)
+                }}
+                controls={
+                  item.ownedByMe ? (
+                    <SavedSearchItemMenu
+                      item={item}
+                      onToggleShare={() => onToggleShare(item)}
+                      onRename={() => onRenameRequested(item)}
+                      onDelete={() => remove(item)}
+                    />
+                  ) : (
+                    <ColleagueMark />
+                  )
+                }
+              />
+            ))}
+          </PresentRows>
         </SavedSearchList>
       )}
       <RailAction>
@@ -275,7 +279,9 @@ function RenameSearchForm({
           autoFocus
           data-testid="saved-search-rename-name"
         />
-        {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
+        <Arrival>
+          {problem ? <FieldError id={`${id}-name-error`}>{problem === 'missing' ? t('nameRequired') : t('nameTaken')}</FieldError> : null}
+        </Arrival>
       </Field>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -362,7 +368,9 @@ function SaveSearchForm({
             autoFocus
             data-testid="saved-search-name"
           />
-          {missing ? <FieldError id={`${id}-name-error`}>{t('nameRequired')}</FieldError> : null}
+          <Arrival>
+            {missing ? <FieldError id={`${id}-name-error`}>{t('nameRequired')}</FieldError> : null}
+          </Arrival>
         </Field>
         <Field orientation="horizontal">
           <div>

@@ -411,7 +411,7 @@ export function FileBrowserPane({
               type="button"
               variant="secondary"
               size="sm"
-              className="gap-1.5"
+              className="arrives gap-1.5"
               onClick={selection.onStart}
               disabled={nothingToPick}
               title={nothingToPick ? t('selection.nothingToPick') : t('selection.start')}

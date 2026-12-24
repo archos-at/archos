@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { diagramsCopy } from '@/i18n/namespaces/diagrams'
 import {
@@ -144,15 +145,11 @@ export function SketchFigure({ source, isStreaming = false, refused = false }: S
           </DrawingCaption>
         ) : null}
       </AnimatePresence>
-      {editing && fence?.ok ? (
-        <SketchDialog
-          open={editing}
-          onOpenChange={setEditing}
-          source={source}
-          elements={fence.elements}
-          title={fence.title}
-        />
-      ) : null}
+      <WhileOpen value={editing && fence?.ok && fence}>
+        {({ elements, title }, open) => (
+          <SketchDialog open={open} onOpenChange={setEditing} source={source} elements={elements} title={title} />
+        )}
+      </WhileOpen>
     </figure>
   )
 }

@@ -8,6 +8,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { WhileOpen } from '@/components/ui/while-open'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -287,19 +288,21 @@ export const WorkRowView: FC<{
           >
             {body}
           </button>
-          {opening.dialogOpen && (
-            <PagePlaceDialog
-              place={place}
-              open={opening.dialogOpen}
-              onOpenChange={opening.setDialogOpen}
-              zoomToRegion={Boolean(measured)}
-              overlay={
-                measured ? (
-                  <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
-                ) : undefined
-              }
-            />
-          )}
+          <WhileOpen value={opening.dialogOpen}>
+            {(_, open) => (
+              <PagePlaceDialog
+                place={place}
+                open={open}
+                onOpenChange={opening.setDialogOpen}
+                zoomToRegion={Boolean(measured)}
+                overlay={
+                  measured ? (
+                    <MeasuredOnPage measured={measured} label={measuredValue(measured.shape, locale)} />
+                  ) : undefined
+                }
+              />
+            )}
+          </WhileOpen>
         </>
       ) : (
         <p className={lineClass}>{body}</p>

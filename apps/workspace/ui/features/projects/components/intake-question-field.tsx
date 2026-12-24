@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import { HelpCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { motion, springGlide } from '@/components/motion'
 import { Input } from '@/components/ui/input'
@@ -42,11 +43,15 @@ export function QuestionControl({
   const value = answers[answerKey]
   const domId = `q-${answerKey}`
   const header = <QuestionHeader question={question} domId={domId} />
-  const errorText = error ? (
-    <p id={`${domId}-error`} className="text-destructive text-sm">
-      {error}
-    </p>
-  ) : null
+  const errorText = (
+    <Arrival>
+      {error ? (
+        <p id={`${domId}-error`} className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+    </Arrival>
+  )
 
   switch (question.type) {
     case 'text':

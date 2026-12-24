@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Pencil } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -83,12 +84,14 @@ export function UsageSettings({ projectId, usage, canEditLimit }: UsageSettingsP
     <div className="flex flex-col gap-6">
       <SettingsPanel title={t('project.usage.title')} description={t('project.usage.description')}>
         <div className="flex flex-col gap-5">
-          {blocked && (
-            <Alert variant="destructive">
-              <AlertTriangle />
-              <AlertDescription>{blocked}</AlertDescription>
-            </Alert>
-          )}
+          <Arrival>
+            {blocked && (
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertDescription>{blocked}</AlertDescription>
+              </Alert>
+            )}
+          </Arrival>
 
           {/* `spend-viz` scopes the validated meter tokens (globals.css). */}
           <div className="spend-viz grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -1,9 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Library, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -174,18 +175,20 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
             <div className="flex flex-col gap-6">
               {own.length > 0 ? (
                 <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
-                  {own.map((skill) => (
-                    <SkillRow
-                      key={rowKey(skill)}
-                      skill={skill}
-                      editable={skill.canEdit}
-                      busy={busy.includes(rowKey(skill))}
-                      onOpen={() => setSelected(rowKey(skill))}
-                      onToggle={(next) => void toggle(skill, next)}
-                      onEdit={() => openEditor(skill)}
-                      onDelete={() => setConfirm(skill)}
-                    />
-                  ))}
+                  <PresentRows>
+                    {own.map((skill) => (
+                      <SkillRow
+                        key={rowKey(skill)}
+                        skill={skill}
+                        editable={skill.canEdit}
+                        busy={busy.includes(rowKey(skill))}
+                        onOpen={() => setSelected(rowKey(skill))}
+                        onToggle={(next) => void toggle(skill, next)}
+                        onEdit={() => openEditor(skill)}
+                        onDelete={() => setConfirm(skill)}
+                      />
+                    ))}
+                  </PresentRows>
                 </ul>
               ) : (
                 <p className="text-muted-foreground text-sm" data-testid="skills-empty">
@@ -295,6 +298,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
 }
 
 function SkillRow({
+  ref,
   skill,
   editable,
   showHolder = false,
@@ -304,6 +308,7 @@ function SkillRow({
   onEdit,
   onDelete,
 }: {
+  ref?: Ref<HTMLLIElement>
   skill: SkillListItem
   editable: boolean
   showHolder?: boolean
@@ -315,6 +320,7 @@ function SkillRow({
 }): JSX.Element {
   const t = useTranslations(skillsCopy)
   const rowRef = useRef<HTMLLIElement>(null)
+  useImperativeHandle(ref, () => rowRef.current as HTMLLIElement)
   const note = !skill.enabled
     ? t('toolbox.origin.disabled')
     : skill.shadowedBy

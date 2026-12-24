@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -215,12 +216,14 @@ export function DetachDialog({ open, onOpenChange, projectId, thread, entry, fol
               </RadioGroup>
             </fieldset>
 
-            {refusal && (
-              <Alert data-testid="mail-thread-detach-refusal" data-reason={refusal}>
-                <AlertTriangle aria-hidden className="text-warning" />
-                <AlertTitle className="line-clamp-none font-normal">{t(`refusals.${refusal}`)}</AlertTitle>
-              </Alert>
-            )}
+            <Arrival>
+              {refusal && (
+                <Alert data-testid="mail-thread-detach-refusal" data-reason={refusal}>
+                  <AlertTriangle aria-hidden className="text-warning" />
+                  <AlertTitle className="line-clamp-none font-normal">{t(`refusals.${refusal}`)}</AlertTitle>
+                </Alert>
+              )}
+            </Arrival>
 
             <DialogFooter>
               <Button type="button" variant="secondary" disabled={pending} onClick={() => guard.onOpenChange(false)} data-testid="mail-thread-detach-cancel">

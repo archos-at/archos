@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 
+import { PresentChips } from '@/components/motion/presence-list'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
@@ -30,10 +31,12 @@ export function SearchActiveFilters({
     <Collapsible asChild open={filtered}>
       <CollapsibleContent>
         <ActiveFilters>
-          {filters.map((filter) => {
-            const label = labels.activeFilter(filter, projectName)
-            return <RemovableChip key={filter.id} label={label} removeLabel={t('remove', { label })} onRemove={() => onChange(filter.next)} />
-          })}
+          <PresentChips>
+            {filters.map((filter) => {
+              const label = labels.activeFilter(filter, projectName)
+              return <RemovableChip key={filter.id} label={label} removeLabel={t('remove', { label })} onRemove={() => onChange(filter.next)} />
+            })}
+          </PresentChips>
           {filters.length > 1 ? (
             <Button type="button" variant="link" size="sm" onClick={() => onChange(clearFilters(state))} data-testid="search-clear-filters">
               {/* On a phone the short words keep it on the chips' line rather than a line of its own. */}

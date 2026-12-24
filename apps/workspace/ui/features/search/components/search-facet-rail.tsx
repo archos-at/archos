@@ -1,8 +1,12 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
-import { useState } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
+import { useRef, useState } from 'react'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { MovingRows } from '@/components/motion/moving-rows'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
@@ -27,13 +31,19 @@ export interface SearchFacetRailProps {
 export function SearchFacetRail({ state, facets, withoutDetails = null, onToggle, showProjects, extras }: SearchFacetRailProps): JSX.Element | null {
   const t = useTranslations(searchCopy, 'facets')
   if (!facets) return null
-  const dimensions = SEARCH_FACET_DIMENSIONS.filter((dimension) => (dimension === 'project' ? showProjects : true))
+  const dimensions = SEARCH_FACET_DIMENSIONS.filter(
+    (dimension) => (dimension !== 'project' || showProjects) && (facets[dimension]?.length || extras?.[dimension])
+  )
   return (
     <>
-      {dimensions.map((dimension) => (
-        <FacetGroup key={dimension} dimension={dimension} values={facets[dimension] ?? []} state={state} onToggle={onToggle} extra={extras?.[dimension]} />
-      ))}
-      {withoutDetails ? <QuietLine testId="search-facets-without-details">{t('withoutDetails', { count: withoutDetails })}</QuietLine> : null}
+      <PresentRows>
+        {dimensions.map((dimension) => (
+          <FacetGroup key={dimension} dimension={dimension} values={facets[dimension] ?? []} state={state} onToggle={onToggle} extra={extras?.[dimension]} />
+        ))}
+      </PresentRows>
+      <Arrival>
+        {withoutDetails ? <QuietLine testId="search-facets-without-details">{t('withoutDetails', { count: withoutDetails })}</QuietLine> : null}
+      </Arrival>
     </>
   )
 }
@@ -44,18 +54,19 @@ function FacetGroup({
   state,
   onToggle,
   extra,
+  ref,
 }: {
   dimension: SearchFacetDimension
   values: FacetCount[]
   state: SearchUrlState
   onToggle: (dimension: SearchFacetDimension, value: string) => void
   extra?: ReactNode
-}): JSX.Element | null {
+  ref?: Ref<HTMLElement>
+}): JSX.Element {
   const t = useTranslations(searchCopy, 'facets')
   const labels = useSearchLabels()
   const [expanded, setExpanded] = useState(false)
   const [find, setFind] = useState('')
-  if (values.length === 0 && !extra) return null
   const sorted = [...values].sort((a, b) => Number(isFacetActive(state, dimension, b.value)) - Number(isFacetActive(state, dimension, a.value)) || b.count - a.count)
   const needle = find.trim().toLocaleLowerCase()
   const shown = expanded
@@ -64,8 +75,11 @@ function FacetGroup({
       : sorted.filter((facet) => isFacetActive(state, dimension, facet.value) || labels.facetValue(dimension, facet).toLocaleLowerCase().includes(needle))
     : sorted.slice(0, FACET_PREVIEW)
   const title = t(dimension)
+  const options = useRef<HTMLDivElement>(null)
+  const order = needle === '' ? shown.map((facet) => facet.value).join('\n') : needle
+  useHeightGlide(options, order)
   return (
-    <RailSection title={title} testId={`search-facet-${dimension}`}>
+    <RailSection ref={ref} title={title} testId={`search-facet-${dimension}`}>
       {expanded ? (
         <FacetFind>
           <Input
@@ -78,16 +92,20 @@ function FacetGroup({
           />
         </FacetFind>
       ) : null}
-      {shown.map((facet) => (
-        <FacetOption
-          key={facet.value}
-          label={labels.facetValue(dimension, facet)}
-          count={facet.count}
-          active={isFacetActive(state, dimension, facet.value)}
-          onToggle={() => onToggle(dimension, facet.value)}
-          testId={`search-facet-${dimension}-${facet.value}`}
-        />
-      ))}
+      <div ref={options} className="flex min-w-0 flex-col">
+        <MovingRows listRef={options} order={order}>
+          {shown.map((facet) => (
+            <FacetOption
+              key={facet.value}
+              label={labels.facetValue(dimension, facet)}
+              count={facet.count}
+              active={isFacetActive(state, dimension, facet.value)}
+              onToggle={() => onToggle(dimension, facet.value)}
+              testId={`search-facet-${dimension}-${facet.value}`}
+            />
+          ))}
+        </MovingRows>
+      </div>
       {sorted.length > FACET_PREVIEW && (
         <RailAction>
           <Button

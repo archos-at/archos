@@ -212,12 +212,12 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
       <div className={cn('min-h-0 min-w-0 overflow-y-auto px-5 pb-10 pt-6 md:px-8 md:pt-10', onePane && opened && 'hidden')} data-testid="inbox-list">
         <header className="flex flex-col items-start gap-2 pb-8">
           {shelf && (
-            <Button variant="ghost" size="sm" className="text-muted-foreground -ms-2.5" onClick={() => go({ shelf: null })} data-testid="inbox-shelf-back" data-attr="inbox-shelf-back">
+            <Button variant="ghost" size="sm" className="arrives text-muted-foreground -ms-2.5" onClick={() => go({ shelf: null })} data-testid="inbox-shelf-back" data-attr="inbox-shelf-back">
               <ArrowLeft aria-hidden />
               {t('inbox.title')}
             </Button>
           )}
-          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
+          <h1 key={shelf ?? 'desk'} className={cn('arrives text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
             {headline()}
           </h1>
           {!shelf && askers.length > 0 && cameIn && (
@@ -244,7 +244,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
           />
         )}
         {shelf === null && (
-          <footer className="flex flex-col items-start gap-4 pt-10">
+          <footer className="arrives flex flex-col items-start gap-4 pt-10">
             {offer}
             <nav className="-ms-2.5 flex flex-wrap items-center" aria-label={t('inbox.shelf.label')}>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ shelf: 'later' })} data-testid="inbox-shelf-later" data-attr="inbox-shelf-later">
@@ -289,7 +289,7 @@ export function InboxWorkspace({ viewerId = null, offer = null, rules = null, ma
             onPassedOn={passedOn}
           />
         ) : (
-          known && !news.loading && <p className="text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>
+          known && !news.loading && <p className="arrives text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>
         )}
       </div>
     </div>

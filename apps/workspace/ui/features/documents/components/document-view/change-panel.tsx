@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { onceStill } from '@/components/motion/once-still'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -228,11 +229,13 @@ function CompareAgain({ compareAgain }: { compareAgain: () => Promise<void> }): 
       <Button type="button" variant="secondary" size="sm" disabled={state === 'busy'} onClick={() => void ask()} data-attr="document-change-compare-again">
         {t('list.again')}
       </Button>
-      {state === 'failed' && (
-        <p role="alert" className="text-feedback-danger text-xs">
-          {t('list.againFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.againFailed')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }
@@ -414,11 +417,13 @@ function CarriedFoot({
           ))}
         </ul>
       )}
-      {state === 'failed' && (
-        <p role="alert" className="text-feedback-danger text-xs">
-          {t('list.undoFailed')}
-        </p>
-      )}
+      <Arrival>
+        {state === 'failed' && (
+          <p role="alert" className="text-feedback-danger text-xs">
+            {t('list.undoFailed')}
+          </p>
+        )}
+      </Arrival>
     </footer>
   )
 }

@@ -1,8 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import { Bell, BellOff, Info, Monitor, Smartphone, Tablet, X } from 'lucide-react'
 
+import { PresentRows } from '@/components/motion/presence-list'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -54,13 +56,15 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           </div>
         )}
 
-        {blocked && (
-          <Alert variant="info">
-            <BlockedIcon />
-            <AlertTitle className="line-clamp-none">{t(`states.${stateKey(phase)}.title`)}</AlertTitle>
-            <AlertDescription>{t(`states.${stateKey(phase)}.body`)}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {blocked && (
+            <Alert variant="info">
+              <BlockedIcon />
+              <AlertTitle className="line-clamp-none">{t(`states.${stateKey(phase)}.title`)}</AlertTitle>
+              <AlertDescription>{t(`states.${stateKey(phase)}.body`)}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         {phase === 'ready' && (
           <Field orientation="horizontal">
@@ -79,8 +83,12 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
           </Field>
         )}
 
-        {push.error === 'enable' && <p role="alert" className="text-sm text-error">{t('device.failed')}</p>}
-        {push.error === 'remove' && <p role="alert" className="text-sm text-error">{t('device.removeFailed')}</p>}
+        <Arrival>
+          {push.error === 'enable' && <p role="alert" className="text-sm text-error">{t('device.failed')}</p>}
+        </Arrival>
+        <Arrival>
+          {push.error === 'remove' && <p role="alert" className="text-sm text-error">{t('device.removeFailed')}</p>}
+        </Arrival>
 
         {phase !== 'loading' && phase !== 'off' && (
           <section aria-labelledby="push-devices-title" className="flex flex-col gap-2">
@@ -89,16 +97,18 @@ export function NotificationSettingsView({ push }: { push: UsePushNotificationsR
             </h3>
             {hasDevices ? (
               <ItemList as="ul" className="bg-card">
-                {push.devices.map((device) => (
-                  <DeviceRow
-                    key={device.id}
-                    device={device}
-                    isThis={device.id === push.thisDeviceId}
-                    locale={locale}
-                    busy={push.busy}
-                    onRemove={() => void push.removeDevice(device.id)}
-                  />
-                ))}
+                <PresentRows>
+                  {push.devices.map((device) => (
+                    <DeviceRow
+                      key={device.id}
+                      device={device}
+                      isThis={device.id === push.thisDeviceId}
+                      locale={locale}
+                      busy={push.busy}
+                      onRemove={() => void push.removeDevice(device.id)}
+                    />
+                  ))}
+                </PresentRows>
               </ItemList>
             ) : (
               <p className="text-sm text-muted-foreground">{t('devices.empty')}</p>
@@ -140,12 +150,14 @@ function stateKey(phase: 'unsupported' | 'needs-install' | 'denied'): string {
 }
 
 function DeviceRow({
+  ref,
   device,
   isThis,
   locale,
   busy,
   onRemove,
 }: {
+  ref?: Ref<HTMLElement>
   device: PushDeviceView
   isThis: boolean
   locale: string
@@ -154,7 +166,7 @@ function DeviceRow({
 }): JSX.Element {
   const t = useTranslations(notificationsCopy)
   return (
-    <Item as="li" className="hover:bg-transparent">
+    <Item ref={ref} as="li" className="hover:bg-transparent">
       <ItemMedia>
         <DeviceIcon label={device.label} />
       </ItemMedia>

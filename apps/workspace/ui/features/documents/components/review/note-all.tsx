@@ -2,6 +2,7 @@
 
 import { ChevronRight } from 'lucide-react'
 import { useState, type JSX, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -109,11 +110,13 @@ export function NoteAll({
           <p className="text-muted-foreground mt-1 text-xs">
             {t('review.balls.noteAllBody', { count: notes })} <span className="text-warning font-medium">{guarded}</span> {recorded || null}
           </p>
-          {state === 'failed' && (
-            <p role="alert" className="text-destructive mt-2 text-xs">
-              {t('review.balls.noteFailed')}
-            </p>
-          )}
+          <Arrival>
+            {state === 'failed' && (
+              <p role="alert" className="text-destructive mt-2 text-xs">
+                {t('review.balls.noteFailed')}
+              </p>
+            )}
+          </Arrival>
           <div className="mt-3 flex gap-2">
             <Button type="button" size="sm" disabled={state === 'sending'} onClick={() => void note()} data-attr="review-note-all-confirm">
               {t('review.balls.noteSome', { count: notes })}

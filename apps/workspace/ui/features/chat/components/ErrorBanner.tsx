@@ -1,7 +1,8 @@
 'use client'
 
 import { type FC, useId, useState } from 'react'
-import { ChevronDown, ChevronUp, AlertTriangle, XCircle, X, RotateCw, Check, Copy } from 'lucide-react'
+import { ChevronDown, ChevronUp, AlertTriangle, XCircle, X, RotateCw, Copy } from 'lucide-react'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AnimatePresence } from '@/components/motion'
@@ -148,11 +149,9 @@ const RequestReference: FC<{ requestId: string }> = ({ requestId }) => {
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-inline font-mono text-xs focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         {shortRequestId(requestId)}
-        {copied ? (
-          <Check className="size-3" aria-hidden="true" />
-        ) : (
+        <ReceiptGlyph done={copied} checkClassName="size-3">
           <Copy className="size-3" aria-hidden="true" />
-        )}
+        </ReceiptGlyph>
       </button>
       <span aria-live="polite" className="sr-only">
         {copied ? t('error.referenceCopied') : ''}

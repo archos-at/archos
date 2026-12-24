@@ -3,6 +3,8 @@
 import type { JSX } from 'react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { BadgeCheck, MapPin, Signpost } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
+import { Dropping } from '@/components/motion/dropping'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
@@ -266,57 +268,63 @@ export function AddressField({
             ) : null}
           </InputGroupAddon>
         )}
-        {listed && (
-          <div
-            className="bg-popover text-popover-foreground animate-in fade-in-0 slide-in-from-top-1 absolute inset-x-0 top-full z-20 mt-1.5 rounded-surface p-1 shadow-lg motion-reduce:animate-none"
-            data-testid="create-project-address-suggestions"
-          >
-            <Listbox
-              id={listId}
-              aria-label={t('form.address.suggestions')}
-              className="rounded-none border-0 p-0 shadow-none"
+        <Dropping className="absolute inset-x-0 top-full z-20 mt-1.5">
+          {listed && (
+            <div
+              className="bg-popover text-popover-foreground rounded-surface p-1 shadow-lg"
+              data-testid="create-project-address-suggestions"
             >
-              {results.map((option, index) => {
-                const { label, line } = optionLines(option)
-                const Icon = OPTION_ICON[option.kind]
-                return (
-                  <ListboxOption
-                    key={optionKey(option)}
-                    id={`${id}-option-${index}`}
-                    active={index === active}
-                    onChoose={() => choose(option)}
-                    className="flex-row items-center justify-start gap-2.5 py-2"
-                    data-source={option.kind === 'map' ? 'map' : 'register'}
-                    data-kind={option.kind}
-                  >
-                    <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{label}</span>
-                      {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
-                    </span>
-                  </ListboxOption>
-                )
-              })}
-            </Listbox>
-            {fromMap && (
-              <p className="text-warning border-border mt-1 border-t px-2.5 pt-2 text-xs" data-testid="create-project-address-not-official">
-                {t('form.address.notOfficial')}
+              <Listbox
+                id={listId}
+                aria-label={t('form.address.suggestions')}
+                className="rounded-none border-0 p-0 shadow-none"
+              >
+                {results.map((option, index) => {
+                  const { label, line } = optionLines(option)
+                  const Icon = OPTION_ICON[option.kind]
+                  return (
+                    <ListboxOption
+                      key={optionKey(option)}
+                      id={`${id}-option-${index}`}
+                      active={index === active}
+                      onChoose={() => choose(option)}
+                      className="flex-row items-center justify-start gap-2.5 py-2"
+                      data-source={option.kind === 'map' ? 'map' : 'register'}
+                      data-kind={option.kind}
+                    >
+                      <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{label}</span>
+                        {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
+                      </span>
+                    </ListboxOption>
+                  )
+                })}
+              </Listbox>
+              {fromMap && (
+                <p className="text-warning border-border mt-1 border-t px-2.5 pt-2 text-xs" data-testid="create-project-address-not-official">
+                  {t('form.address.notOfficial')}
+                </p>
+              )}
+              <p className="text-muted-foreground border-border mt-1 border-t px-2.5 pt-2 pb-1.5 text-xs">
+                {t('form.address.keepTyped')}
               </p>
-            )}
-            <p className="text-muted-foreground border-border mt-1 border-t px-2.5 pt-2 pb-1.5 text-xs">
-              {t('form.address.keepTyped')}
-            </p>
-            {/* Register hits quote the register's licence line; map hits are OpenStreetMap data, whose licence (ODbL) asks for its own. */}
-            <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
-              {fromRegister && attribution ? attribution : t('form.address.attribution')}
-            </p>
-          </div>
-        )}
+              {/* Register hits quote the register's licence line; map hits are OpenStreetMap data, whose licence (ODbL) asks for its own. */}
+              <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
+                {fromRegister && attribution ? attribution : t('form.address.attribution')}
+              </p>
+            </div>
+          )}
+        </Dropping>
       </InputGroup>
-      {streetPicked && !checked && (
-        <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
-      )}
-      {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
+      <Arrival>
+        {streetPicked && !checked && (
+          <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
+        )}
+      </Arrival>
+      <Arrival>
+        {chosen && <SameAddressNotice place={chosen} client={sameAddress.current} />}
+      </Arrival>
     </Field>
   )
 }

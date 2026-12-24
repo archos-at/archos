@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, type FormEvent, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -83,7 +84,9 @@ export function SignInKeyDialog({ name, open, onOpenChange, onSubmit, focusAfter
               aria-invalid={problem !== null || undefined}
               aria-describedby={problem ? 'connector-key-error' : undefined}
             />
-            {problem && <FieldError id="connector-key-error">{t(`problem.${problem}`, { name })}</FieldError>}
+            <Arrival>
+              {problem && <FieldError id="connector-key-error">{t(`problem.${problem}`, { name })}</FieldError>}
+            </Arrival>
           </Field>
           <DialogFooter>
             <DialogClose asChild>

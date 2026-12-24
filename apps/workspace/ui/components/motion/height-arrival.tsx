@@ -1,41 +1,80 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { Children, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { cn } from '@/lib/utils'
 import { motionDeliberateEntrance, motionInstant, motionQuickExit, useMotionToken } from './index'
+import { usePresenceAnimation, type PresenceFrames } from './presence-animation'
+
+const inFlow = (element: Element | null, step: 'previousElementSibling' | 'nextElementSibling'): Element | null => {
+  for (let at = element; at; at = at[step]) {
+    const { position, display } = getComputedStyle(at)
+    if (display !== 'none' && position !== 'absolute' && position !== 'fixed') return at
+  }
+  return null
+}
+
+/** The bottom margin at which a block of no height takes no room: neither its own nor the gap its neighbours keep to it. */
+export function marginWithoutRoom(frame: HTMLElement): number {
+  const box = frame.getBoundingClientRect()
+  const own = getComputedStyle(frame)
+  const marginBottom = Number.parseFloat(own.marginBottom) || 0
+  const before = inFlow(frame.previousElementSibling, 'previousElementSibling')
+  if (before) return marginBottom - Math.max(0, box.top - before.getBoundingClientRect().bottom)
+  const marginTop = Number.parseFloat(own.marginTop) || 0
+  const after = inFlow(frame.nextElementSibling, 'nextElementSibling')
+  const gap = after ? Math.max(0, after.getBoundingClientRect().top - box.bottom) : marginBottom
+  return marginBottom - gap - marginTop
+}
+
+const readRoom = (frame: HTMLElement): Keyframe => {
+  const { marginBottom, opacity } = getComputedStyle(frame)
+  return { height: `${frame.getBoundingClientRect().height}px`, marginBottom: marginBottom || '0px', opacity: Number(opacity || 1) }
+}
+
+const ROOM: PresenceFrames = {
+  read: readRoom,
+  open: (frame) => ({ ...readRoom(frame), opacity: 1 }),
+  closed: (frame) => ({ height: '0px', marginBottom: `${marginWithoutRoom(frame)}px`, opacity: 0 }),
+  throughout: { overflow: 'hidden' },
+}
 
 export const HeightArrival = ({
   children,
   className,
   testId,
-  as = 'div',
+  as: Frame = 'div',
 }: {
   children: ReactNode
   className?: string
   testId?: string
   as?: 'div' | 'li'
 }) => {
-  const Frame = as === 'li' ? motion.li : motion.div
-  const enter = useMotionToken(motionDeliberateEntrance)
-  const exit = useMotionToken(motionQuickExit)
-  const [animating, setAnimating] = useState(false)
+  const frame = useRef<HTMLDivElement & HTMLLIElement>(null)
+  const present = usePresenceAnimation(frame, ROOM, motionDeliberateEntrance, motionQuickExit)
   return (
-    // eslint-disable-next-line grid/motion-vocabulary -- the shared arrival primitive: a block arriving below the reading point
-    <Frame
-      data-testid={testId}
-      className={cn('flex flex-col', animating && 'overflow-hidden', className)}
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: 'auto', opacity: 1 }}
-      exit={{ height: 0, opacity: 0, transition: exit }}
-      transition={enter}
-      onAnimationStart={() => setAnimating(true)}
-      onAnimationComplete={() => setAnimating(false)}
-    >
+    <Frame ref={frame} data-testid={testId} inert={!present} className={cn('flex flex-col', className)}>
       {children}
     </Frame>
   )
 }
+
+/** The place of something that comes and goes: what is put in it opens in its own height, and closes the same way. */
+export const Arrival = ({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) => (
+  <AnimatePresence initial={false}>
+    {Children.toArray(children).length > 0 ? (
+      <HeightArrival key="shown" className={className}>
+        {children}
+      </HeightArrival>
+    ) : null}
+  </AnimatePresence>
+)
 
 export const HeightExpand = ({
   open,

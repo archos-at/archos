@@ -7,6 +7,7 @@ import { findRovingItem, rovingKey } from '../hooks/use-roving-focus'
 import type { JSX } from 'react'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
+import { asWebAnimation, motionQuick, prefersReducedMotion } from '@/components/motion'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { navCopy } from '@/i18n/namespaces/nav'
@@ -142,7 +143,11 @@ export function FilePreviewHost({
     const panel = panelRef.current
     const main = document.getElementById('main-content')
     if (!onPage || !panel || !main) return
-    return coverPageBehind(panel, main)
+    const uncover = coverPageBehind(panel, main)
+    return () => {
+      uncover()
+      if (!prefersReducedMotion()) main.animate?.([{ opacity: 0 }, {}], asWebAnimation(motionQuick))
+    }
   }, [onPage])
 
   const fillsScreen = onPage && isMobile

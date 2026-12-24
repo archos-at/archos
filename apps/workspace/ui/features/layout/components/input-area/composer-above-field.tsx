@@ -1,3 +1,4 @@
+import { Arrival } from '@/components/motion/height-arrival'
 import { Chip } from '@/components/ui/chip'
 import { AnimatePresence, motion } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
@@ -32,14 +33,16 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
   const { officeName } = useOfficeLook()
   return (
     <>
-      {controller.questionPanel && !controller.cannotContribute && (
-        <QuestionPanel
-          {...controller.questionPanel}
-          acceptedFiles={controller.fileUploadConfig.acceptedTypes}
-          office={{ name: officeName, familyOf: faceFamily }}
-          onFiles={(files) => void controller.handleFilesSelected(files)}
-        />
-      )}
+      <Arrival>
+        {controller.questionPanel && !controller.cannotContribute && (
+          <QuestionPanel
+            {...controller.questionPanel}
+            acceptedFiles={controller.fileUploadConfig.acceptedTypes}
+            office={{ name: officeName, familyOf: faceFamily }}
+            onFiles={(files) => void controller.handleFilesSelected(files)}
+          />
+        )}
+      </Arrival>
       <ComposerSubjectBar
         subject={controller.composerSubject}
         projectId={controller.projectId}

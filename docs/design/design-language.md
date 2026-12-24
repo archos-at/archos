@@ -59,8 +59,10 @@ Movement says where something came from, that a press landed, or that a change t
 and droppable under `prefers-reduced-motion` without losing information.
 
 What opens in place grows out of its trigger and folds back into it (`Collapsible`). A list that shows more glides to
-its new height (`useHeightGlide`). What takes a view's place fades in where it stands (`animate-arrive`, `useSwapFade`).
-Nothing a press brings lands in one frame.
+its new height (`useHeightGlide`). What takes a view's place fades in where it stands (`animate-arrive`, `useSwapFade`,
+`arrives`). Nothing a press brings lands in one frame, and nothing it takes away leaves in one: a message comes and goes
+in an `Arrival`, a row or a chip in `PresentRows` or `PresentChips`, a window in `WhileOpen`.
+Rows that change places stand in `MovingRows`; a table that is sorted anew names its `order` on `TableBody`.
 
 A spring is earned only when its path says what its end does not: it continues a gesture of the last 400 ms, it shows
 where something came from, or it snaps back because the move failed. At most 1–2 pixels of visible overshoot; no

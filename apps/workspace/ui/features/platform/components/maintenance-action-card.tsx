@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, Lock, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -206,13 +207,15 @@ export function MaintenanceActionCard<R>({
               <span className="text-muted-foreground text-xs">{copy.lastRunHint}</span>
             </div>
 
-            {hasFailed ? (
-              <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
-                <AlertTriangle aria-hidden />
-                <AlertTitle>{copy.failed}</AlertTitle>
-                <AlertDescription>{copy.failedHint}</AlertDescription>
-              </Alert>
-            ) : null}
+            <Arrival>
+              {hasFailed ? (
+                <Alert variant="destructive" data-testid={`${idPrefix}-error`}>
+                  <AlertTriangle aria-hidden />
+                  <AlertTitle>{copy.failed}</AlertTitle>
+                  <AlertDescription>{copy.failedHint}</AlertDescription>
+                </Alert>
+              ) : null}
+            </Arrival>
 
             {lastResult && resultOutcome ? (
               <div className="flex flex-col gap-3" data-testid={`${idPrefix}-result`}>

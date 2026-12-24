@@ -20,7 +20,7 @@ export function CompletedNote({ view, onAnswer }: { view: IntakeView; onAnswer?:
   return (
     <section
       role="status"
-      className="bg-card flex flex-col gap-4 rounded-lg p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+      className="arrives bg-card flex flex-col gap-4 rounded-lg p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
       data-testid="intake-completed"
     >
       <div className="flex min-w-0 items-start gap-3">

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { FolderUp, Plus, X } from 'lucide-react'
 import { z } from 'zod'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -339,11 +340,13 @@ export function CreateProjectForm({
           </CollapsibleContent>
         </Collapsible>
 
-        {serverError && (
-          <Alert variant="destructive">
-            <AlertDescription>{serverError}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {serverError && (
+            <Alert variant="destructive">
+              <AlertDescription>{serverError}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         {/* On a phone `DialogContent` pins the footer to the bottom edge while
             the fields scroll. Cancel and the action share one row (the action
@@ -597,7 +600,9 @@ function PeriodFields({
           invalid={problem !== null}
           disabled={disabled}
         />
-        {problemCopy && <FieldError id="create-project-ended-on-error">{problemCopy}</FieldError>}
+        <Arrival>
+          {problemCopy && <FieldError id="create-project-ended-on-error">{problemCopy}</FieldError>}
+        </Arrival>
       </Field>
     </div>
   )

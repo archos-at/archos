@@ -7,8 +7,7 @@ import { toast } from 'sonner'
 import {
   AtSign,
   BookOpen,
-  Check,
-  CircleSlash,
+    CircleSlash,
   ContactRound,
   Copy,
   ExternalLink,
@@ -18,6 +17,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -79,8 +79,10 @@ function CopyAddressButton({ value, surface }: { value: string; surface: Address
         }
         data-testid="address-copy"
       >
-        {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-        {copied ? t('address.copied') : t('address.copy')}
+        <ReceiptGlyph done={copied} checkClassName="size-4">
+          <Copy className="size-4" aria-hidden />
+        </ReceiptGlyph>
+        <ReceiptWord done={copied} word={t('address.copy')} doneWord={t('address.copied')} />
       </Button>
       <span className="sr-only" role="status" aria-live="polite">
         {copied ? t('address.copied') : ''}
@@ -211,7 +213,7 @@ export function InboundMailStartHint({ address, onDismiss }: { address: string; 
           }
           data-testid="inbound-mail-start-copy"
         >
-          {t(copied ? 'header.addressCopied' : 'header.addressCopy')}
+          <ReceiptWord done={copied} word={t('header.addressCopy')} doneWord={t('header.addressCopied')} />
         </Button>
         <span className="sr-only" role="status" aria-live="polite">
           {copied ? t('header.addressCopied') : ''}

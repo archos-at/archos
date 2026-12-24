@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 
@@ -63,17 +63,19 @@ export function RailSection({
   testId,
   defaultOpen = true,
   fixed = false,
+  ref,
 }: {
   title: string
   children: ReactNode
   testId?: string
   defaultOpen?: boolean
   fixed?: boolean
+  ref?: Ref<HTMLElement>
 }): JSX.Element {
   const [open, setOpen] = useState(defaultOpen)
   if (fixed) {
     return (
-      <section className="flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
+      <section ref={ref} className="arrives flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
         <div className="flex h-7 items-center px-1">
           <SectionLabel as="h3">{title}</SectionLabel>
         </div>
@@ -83,7 +85,7 @@ export function RailSection({
   }
   return (
     <Collapsible open={open} onOpenChange={setOpen} asChild>
-      <section className="flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
+      <section ref={ref} className="arrives flex min-w-0 flex-col border-b border-border/60 py-2 last:border-b-0" data-testid={testId}>
         <CollapsibleTrigger
           className={cn('group flex h-7 w-full items-center gap-1 rounded-sm px-1 text-left', FOCUS_RING_INSET)}
           data-testid={testId ? `${testId}-toggle` : undefined}
@@ -123,7 +125,7 @@ export function FacetOption({
       data-testid={testId}
       data-attr="search-facet-toggle"
       className={cn(
-        'flex min-h-7 w-full min-w-0 items-start gap-2 rounded-sm px-1 py-1 text-left text-sm leading-5 transition-colors duration-snap ease-out motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:items-center',
+        'arrives flex min-h-7 w-full min-w-0 items-start gap-2 rounded-sm px-1 py-1 text-left text-sm leading-5 transition-colors duration-snap ease-out motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:items-center',
         FOCUS_RING_INSET,
         active ? 'bg-secondary font-medium text-foreground' : 'text-foreground/80 hover:bg-hover hover:text-foreground'
       )}

@@ -2,7 +2,7 @@
 
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Mail, NotebookText } from 'lucide-react'
+import { ArrowUp, Mail, NotebookText } from 'lucide-react'
 import type { FileItem } from './project-file-workspace'
 import { DocumentStatusBadge, showsStatusBadge } from './document-status'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -227,7 +227,7 @@ export function FileListView({
             {renderActions && <TableHead scope="col" className="h-auto w-10 p-0" />}
           </TableRow>
         </TableHeader>
-        <TableBody aria-busy={isSorting || undefined} className={cn(isSorting && WAITS_FOR_THE_ORDER)} ref={area.ref} onKeyDown={area.onKeyDown}>
+        <TableBody order={`${shownSort.key} ${shownSort.direction}`} aria-busy={isSorting || undefined} className={cn(isSorting && WAITS_FOR_THE_ORDER)} ref={area.ref} onKeyDown={area.onKeyDown}>
           {folderRows}
           {rows.map((file) => (
             <FileListRowItem
@@ -570,7 +570,6 @@ function SortHeader({
   className?: string
 }) {
   const isActive = sort.key === column
-  const Arrow = sort.direction === 'asc' ? ArrowUp : ArrowDown
 
   return (
     <TableHead
@@ -590,10 +589,11 @@ function SortHeader({
         {label}
         {/* The arrow is reserved space on every header, so activating a sort
             does not shift the row it lives in. */}
-        <Arrow
+        <ArrowUp
           className={cn(
-            'size-3 shrink-0 transition-opacity duration-snap ease-out motion-reduce:transition-none',
-            isActive ? 'opacity-100' : 'opacity-0'
+            'size-3 shrink-0 transition-[opacity,rotate] duration-quick ease-out motion-reduce:transition-none',
+            isActive ? 'opacity-100' : 'opacity-0',
+            sort.direction === 'desc' && 'rotate-180'
           )}
           aria-hidden
         />

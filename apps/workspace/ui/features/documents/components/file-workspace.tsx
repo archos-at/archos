@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -559,20 +560,22 @@ function ShelfListing({
       </div>
       </div>
 
-      {selection.active && (
-        <SelectionBar
-          count={selection.selectedKeys.size}
-          total={pickable.length}
-          more={group.selectingAll || (pagedView && level.hasMore)}
-          canMove={mayChange && folderDestinations.length > 0}
-          onSelectAll={group.selectAll}
-          onMove={group.openMoveSheet}
-          onCopy={group.openCopySheet}
-          onDownloadZip={group.downloadSelection}
-          onDelete={mayChange ? group.openDeleteDialog : undefined}
-          onDone={exitSelection}
-        />
-      )}
+      <Arrival>
+        {selection.active && (
+          <SelectionBar
+            count={selection.selectedKeys.size}
+            total={pickable.length}
+            more={group.selectingAll || (pagedView && level.hasMore)}
+            canMove={mayChange && folderDestinations.length > 0}
+            onSelectAll={group.selectAll}
+            onMove={group.openMoveSheet}
+            onCopy={group.openCopySheet}
+            onDownloadZip={group.downloadSelection}
+            onDelete={mayChange ? group.openDeleteDialog : undefined}
+            onDone={exitSelection}
+          />
+        )}
+      </Arrival>
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
       <NewFolderDialog open={namingFolder} onOpenChange={setNamingFolder} onCreate={(name) => tree.create(name, selectedFolderId ?? undefined)} />
       <p role="status" className="sr-only">

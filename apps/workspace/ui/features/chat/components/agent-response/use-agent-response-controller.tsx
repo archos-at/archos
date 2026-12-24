@@ -11,6 +11,7 @@ import {
   motionQuickExit,
   useMotionToken,
 } from '@/components/motion'
+import { WhileOpen } from '@/components/ui/while-open'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { cn } from '@/lib/utils'
 import type { PluggableList } from 'unified'
@@ -114,7 +115,7 @@ export function useAgentResponseController({
   const projectFacts = useProjectFacts(storeProjectId, projectProfile)
   const setComposerPrefill = useChatStore((s) => s.setComposerPrefill)
   const answeredAt = useMemo(() => (timestamp === undefined ? undefined : new Date(timestamp)), [timestamp])
-  const { links: places, revisionPlace, revisionOpener, closeRevisionPlace } = useAnswerPlaceLinks({
+  const { links: places, revision, closeRevisionPlace } = useAnswerPlaceLinks({
     messageId: cardMessageId,
     answeredAt,
     cards,
@@ -550,13 +551,17 @@ export function useAgentResponseController({
     ) : null
 
   const viewerActionRow = !readOnly && messageId ? <ViewerActionRow messageId={messageId} /> : null
-  const placeDialog = revisionPlace && (
-    <PagePlaceDialog
-      place={revisionPlace}
-      open
-      onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
-      returnFocusTo={revisionOpener}
-    />
+  const placeDialog = (
+    <WhileOpen value={revision}>
+      {({ place, opener }, stands) => (
+        <PagePlaceDialog
+          place={place}
+          open={stands}
+          onOpenChange={(open) => (open ? undefined : closeRevisionPlace())}
+          returnFocusTo={opener}
+        />
+      )}
+    </WhileOpen>
   )
 
   const retractionLine =

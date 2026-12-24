@@ -3,6 +3,7 @@
 import { useId, useState, type JSX } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { IssueFields, useIssuePeople } from '@/components/project-issue/issue-fields'
 import { useBackCloses } from '@/hooks/use-back-closes'
 import { useUnsavedEditGuard } from '@/components/ui/unsaved-edit-confirm'
@@ -144,7 +145,9 @@ export function HandOverDialog({ from, onClose }: { from: HandedOver; onClose: (
             />
           </Field>
           <IssueFields people={barred ? { people: [], failure: null } : people} assignee={assignee} dueOn={dueOn} onAssignee={setAssignee} onDueOn={setDueOn} disabled={barred} />
-          {said && <FieldError data-testid="hand-over-error">{t(said)}</FieldError>}
+          <Arrival>
+            {said && <FieldError data-testid="hand-over-error">{t(said)}</FieldError>}
+          </Arrival>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={leave} disabled={busy} data-attr="hand-over-cancel">
               {t('handOver.cancel')}

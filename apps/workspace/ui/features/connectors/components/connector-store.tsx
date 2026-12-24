@@ -159,12 +159,12 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
 
   return (
     <>
-      <DialogHeader className="shrink-0 pr-10">
+      <DialogHeader className="arrives shrink-0 pr-10">
         <DialogTitle>{t('store.title')}</DialogTitle>
         <DialogDescription>{t(forOffice ? 'store.descriptionOffice' : 'store.description')}</DialogDescription>
       </DialogHeader>
       <SearchField
-        className="shrink-0"
+        className="arrives shrink-0"
         value={search.text}
         onChange={search.type}
         placeholder={t('store.searchHint')}
@@ -182,13 +182,13 @@ export function ConnectorStore({ search, forOffice, connectors, onPick, onOpenCo
         onScroll={(event) => {
           scrolledTo.current = event.currentTarget.scrollTop
         }}
-        className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] px-6 py-1 phone:-mx-4 phone:px-4"
+        className="arrives -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] px-6 py-1 phone:-mx-4 phone:px-4"
       >
         <div className={cn('min-h-full transition-opacity duration-base ease-out motion-reduce:transition-none', searching && found && 'opacity-60 delay-150')}>
           {shown()}
         </div>
       </div>
-      <div className="flex shrink-0 flex-col gap-2">
+      <div className="arrives flex shrink-0 flex-col gap-2">
         {!failed && found && found.entries.length > 0 && <Source />}
         <p className="text-muted-foreground text-sm">
           {t('store.notListed')}{' '}

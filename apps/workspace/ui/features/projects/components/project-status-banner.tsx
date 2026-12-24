@@ -2,17 +2,21 @@
 
 import type { JSX } from 'react'
 import { Lock, LockOpen, PauseCircle, PlayCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import type { ProjectLifecycleView } from '@/lib/projects/project-status'
-import { useCurrentProject } from '../lib/current-project'
+import { useCurrentProject, type CurrentProject } from '../lib/current-project'
 import { useProjectLifecycle } from '../lib/use-project-lifecycle'
 
-export function ProjectStatusBanner(): JSX.Element | null {
+export function ProjectStatusBanner(): JSX.Element {
   const project = useCurrentProject()
-  if (!project || project.status === 'active') return null
+  return <Arrival>{project && project.status !== 'active' && <InactiveProjectBanner project={project} />}</Arrival>
+}
+
+function InactiveProjectBanner({ project }: { project: CurrentProject }): JSX.Element {
   const lifecycle: ProjectLifecycleView = project.lifecycle ?? {
     status: project.status,
     pausedAt: null,

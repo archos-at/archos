@@ -4,6 +4,7 @@ import * as React from 'react'
 import { z } from 'zod'
 import { Check, Compass, Lock, LogOut, UserPlus, type LucideIcon } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { FadeIn } from '@/components/motion'
 import { Logo } from '@/components/brand/logo'
@@ -121,12 +122,14 @@ function SetupForm({
         {t('form.description')}
       </SetupHeading>
 
-      {error && (
-        <Alert variant="destructive" className="mt-6">
-          <AlertTitle>{t('errors.title')}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <Arrival>
+        {error && (
+          <Alert variant="destructive" className="mt-6">
+            <AlertTitle>{t('errors.title')}</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
       <Card className="mt-6 px-5">
         <form

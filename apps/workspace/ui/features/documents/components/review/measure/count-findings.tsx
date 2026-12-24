@@ -184,7 +184,7 @@ export function CountFindings({
         </span>
       )}
       {phase.at === 'failed' && (
-        <span role="alert" className="text-destructive" data-testid="measure-count-findings-failed">
+        <span role="alert" className="arrives text-destructive" data-testid="measure-count-findings-failed">
           {t('review.measure.count.findings.failed')}
         </span>
       )}

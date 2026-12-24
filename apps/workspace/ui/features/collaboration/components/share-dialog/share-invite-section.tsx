@@ -75,7 +75,7 @@ export function ShareInviteSection({
           </AlertDescription>
         </Alert>
       ) : filteredCandidates.length === 0 ? (
-        <p className="px-1 py-2 text-sm text-muted-foreground">
+        <p className="arrives px-1 py-2 text-sm text-muted-foreground">
           {/* A typed query that matches nothing is a search result,
               not an empty org — the two need different sentences. */}
           {query.trim().length > 0

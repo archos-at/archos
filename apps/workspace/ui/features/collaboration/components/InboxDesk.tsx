@@ -33,7 +33,7 @@ export interface InboxDeskProps {
 
 function Part({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }): JSX.Element {
   return (
-    <section aria-labelledby={id} className="border-base flex flex-col gap-3 border-t pt-5" data-testid={id}>
+    <section aria-labelledby={id} className="arrives border-base flex flex-col gap-3 border-t pt-5" data-testid={id}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 id={id} className="text-lg font-medium">
           {title}
@@ -50,7 +50,7 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
   const t = useTranslations(collaborationCopy)
   const quiet = !news.loading && !news.error && changed.length === 0 && arriving.length === 0
   return (
-    <div className="flex flex-col gap-9">
+    <div className="arrives flex flex-col gap-9">
       {requests.loading ? (
         <InboxQueueSkeleton />
       ) : requests.error ? (
@@ -77,7 +77,7 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
         }
       >
         {news.loading ? <InboxQueueSkeleton /> : news.error ? <EmptyState title={t('inbox.errors.loadFailed')} /> : <InboxNews arriving={arriving} blocks={changed} openId={openId} onPick={onPick} onPickUpload={onPickUpload} />}
-        {quiet && <p className="text-muted-foreground">{t('inbox.news.empty')}</p>}
+        {quiet && <p className="arrives text-muted-foreground">{t('inbox.news.empty')}</p>}
         <InboxMore list={news} />
       </Part>
       {(waitingOn.waiting.length > 0 || waitingOn.failed) && (

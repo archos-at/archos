@@ -107,7 +107,7 @@ export function KnowledgeFileTable({
               {sortableHead('chunks', t('knowledgeAdmin.colChunks'), 'text-right max-sm:hidden')}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody order={`${sortKey} ${sortDir}`}>
             {page.map((file, index) => {
               const isSelected = selected.includes(file.fileName)
               const group = placement.groupOf(file.fileName)
