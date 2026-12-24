@@ -1,0 +1,46 @@
+{
+  "about": "How a person's connector hands the computer's updater a release the office offers, and how the updater tells what became of it. The updater runs as SYSTEM (Windows) or root (macOS) and trusts only the release's signature, never these folders: an offer can at most name a genuinely signed release later than the installed one. The installer creates the folders: anyone may add an offer, nobody but the updater acts on one, and only the updater writes its own folder. {productName} is the name in the product's identity, {packageId} the macOS package's identifier, {person} the first 16 hex digits of the sha256 of the person's account (DOMAIN\\name in lower case on Windows, the uid on macOS). releaseKeys are the pinned public keys of the signed release, SubjectPublicKeyInfo DER in base64, by keyId; a key is rotated by adding one.",
+  "releaseKeys": {
+    "cad-release-1": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEvwTlfWWC9sjtE0zihUsY3iY3sO61fyNB1Nu0PYhhDu3JJTpOe0Oxkub8FwBNripTRnJg6H1I+uq4tuVYc/R5Zw=="
+  },
+  "windows": {
+    "offers": "%ProgramData%\\WorkspacePanel\\Offers",
+    "updater": "%ProgramData%\\WorkspacePanel\\Updater",
+    "task": "{productName} in Archicad updater"
+  },
+  "macos": {
+    "offers": "/Library/Application Support/WorkspacePanel/offers",
+    "updater": "/Library/Application Support/WorkspacePanel/updater",
+    "daemon": "{packageId}.updater"
+  },
+  "offer": {
+    "file": "{person}.json",
+    "maxBytes": 65536,
+    "freshDays": 7,
+    "example": {
+      "release": { "keyId": "cad-release-1", "payload": "eyJzY2hlbWEiOjF9", "signature": "AAAA" },
+      "installer": "https://downloads.example.com/0.1.0.148/installer.exe",
+      "withdrawn": ["0.1.0.145"]
+    }
+  },
+  "outcomes": {
+    "file": "outcomes.jsonl",
+    "kept": 20,
+    "outcomes": ["staged", "started", "installed", "failed", "rolled_back"],
+    "reasons": [
+      "download",
+      "size",
+      "checksum",
+      "publisher",
+      "installer",
+      "file_in_use",
+      "disk_full",
+      "no_archicad",
+      "not_installed",
+      "interrupted",
+      "timeout",
+      "tapir_unsuitable"
+    ],
+    "example": { "version": "0.1.0.148", "part": "installer", "outcome": "installed", "reason": null, "at": "2026-12-24T22:00:00Z" }
+  }
+}

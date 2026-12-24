@@ -16,10 +16,15 @@ namespace PanelSetup
         Damaged,
         Failed,
         Cancelled,
+        NothingToUpdate,
+        UpToDate,
     }
 
     internal sealed class Result
     {
+        /// <summary>What Intune and Configuration Manager retry by themselves: Archicad is open, or another setup runs. Nothing was changed.</summary>
+        public const int TryLater = 1618;
+
         public Result(Outcome outcome, string detail = "")
         {
             Outcome = outcome;
@@ -31,16 +36,17 @@ namespace PanelSetup
         /// <summary>For a full disk: the drive and the megabytes to free, as "C: 240".</summary>
         public string Detail { get; }
 
-        public int ExitCode(bool removing)
+        public int ExitCode()
         {
             switch (Outcome)
             {
-                case Outcome.Done: return 0;
-                case Outcome.ArchicadOpen when removing: return 1;
+                case Outcome.Done:
+                case Outcome.UpToDate: return 0;
                 case Outcome.ArchicadOpen:
+                case Outcome.AlreadyRunning: return TryLater;
                 case Outcome.NoArchicad:
                 case Outcome.BadAddress:
-                case Outcome.AlreadyRunning: return 7;
+                case Outcome.NothingToUpdate: return 7;
                 case Outcome.NoRights: return 5;
                 case Outcome.FileLocked: return 6;
                 case Outcome.DiskFull: return 9;

@@ -32,7 +32,7 @@ namespace PanelSetup
             };
         }
 
-        public int ExitCode { get; private set; } = new Result(Outcome.Cancelled).ExitCode(false);
+        public int ExitCode { get; private set; } = new Result(Outcome.Cancelled).ExitCode();
 
         public async Task Begin()
         {
@@ -129,7 +129,7 @@ namespace PanelSetup
         {
             window.Show(Worker.IsAdministrator ? Screen.Working(texts, options.Remove, 0) : Screen.Asking(texts));
             Result result = await Worker.Run(options.WithTapirRenewed(), line => window.Dispatcher.Invoke(() => Heard(line)), () => OwnConnection.End(archicads));
-            ExitCode = result.ExitCode(options.Remove);
+            ExitCode = result.ExitCode();
             if (closed) return;
             next = () => Task.CompletedTask;
             window.ComeForward();

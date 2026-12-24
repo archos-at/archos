@@ -89,7 +89,8 @@ namespace PanelSetup
         }
 
         private static string WhatGoesWhere(Texts texts, IReadOnlyList<Archicad> archicads, bool withTapir) =>
-            string.Format(withTapir ? texts.BringsWithTapir : texts.Brings, Name(texts, archicads)) + " " + (withTapir ? texts.WhereToRemoveWithTapir : texts.WhereToRemove);
+            string.Format(withTapir ? texts.BringsWithTapir : texts.Brings, Name(texts, archicads)) + " " + (withTapir ? texts.WhereToRemoveWithTapir : texts.WhereToRemove) +
+            (ItPolicy.Read().Updates == Updates.Automatic ? " " + texts.UpdatesByThemselves : "");
 
         /// <summary>A sentence about the entry that opens this Archicad in its demo mode, with the name the start menu shows for it.</summary>
         private static string NamingStartMenuEntry(string sentence, int archicad) => string.Format(sentence, DemoShortcut.Name(archicad));

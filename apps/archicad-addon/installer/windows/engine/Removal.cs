@@ -28,7 +28,10 @@ namespace PanelSetup
             progress.Report(0.6);
             foreach (Archicad archicad in archicads) Disk.DeleteFolder(archicad.Workshop);
             DemoShortcut.DeleteAll();
+            StopUpdates();
             RemoveProgram();
+            Disk.DeleteFolder(MachinePlaces.Root);
+            Publisher.Forget();
             UninstallEntry.Delete();
             progress.Report(1);
             return new Result(Outcome.Done);
@@ -50,6 +53,18 @@ namespace PanelSetup
             {
                 foreach (Archicad archicad in moved) archicad.Recover();
                 throw;
+            }
+        }
+
+        private static void StopUpdates()
+        {
+            try
+            {
+                UpdaterTask.Remove();
+            }
+            catch (Exception error) when (error is System.Runtime.InteropServices.COMException || error is TargetInvocationException)
+            {
+                Log.Write("The updater's task could not be taken away: " + error);
             }
         }
 

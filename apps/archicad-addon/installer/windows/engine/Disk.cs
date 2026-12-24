@@ -93,6 +93,36 @@ namespace PanelSetup
             }
         }
 
+        /// <summary>A program that runs, such as the updater that started this setup, cannot be written over, but it can be moved out of the way.</summary>
+        public static void SetAsideWhenRunning(string file)
+        {
+            try
+            {
+                new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+            }
+            catch (IOException error) when (HeldByOthers.Contains(Code(error)))
+            {
+                string aside = file + "." + Guid.NewGuid().ToString("N") + ".old";
+                File.Move(file, aside);
+                DeleteLater(aside);
+            }
+        }
+
+        public static void DeleteSetAside(string folder)
+        {
+            foreach (string old in Directory.GetFiles(folder, "*.old"))
+            {
+                try
+                {
+                    File.Delete(old);
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                {
+                    Log.Write("Still running, so it goes at the next start of Windows: " + old);
+                }
+            }
+        }
+
         public static void DeleteIfEmpty(string folder)
         {
             if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);

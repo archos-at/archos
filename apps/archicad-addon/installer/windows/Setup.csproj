@@ -24,8 +24,9 @@
     <StartupObject Condition="'$(Pictures)' != ''">PanelSetup.Pictures</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;engine/*.cs;window/*.cs" />
+    <Compile Include="*.cs;engine/*.cs;window/*.cs;machine/*.cs" />
     <Compile Include="$(Facts)" Link="Facts.g.cs" />
+    <Compile Include="$(Contract)" Link="Contract.g.cs" />
     <Compile Include="../../tests/windows_installer/Pictures.cs" Condition="'$(Pictures)' != ''" />
     <Page Include="window/*.xaml" />
     <Reference Include="System.IO.Compression" />
