@@ -1,5 +1,5 @@
 // @vitest-environment node
-// @disk-inputs: app/**, bff/**, ui/**, i18n/**, shared/**, types/**, utils/**
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { callsTo, importsOf, parseSource, sourcesNaming } from '@/test-utils/source-ast'

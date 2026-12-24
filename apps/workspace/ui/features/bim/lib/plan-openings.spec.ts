@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../packages/ifc-spatial-py/tests/fixtures/Ifc4_SampleHouse.ifc
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

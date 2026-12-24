@@ -1,3 +1,4 @@
+// @disk-inputs: ../../ci/german_stems.json
 /**
  * @vitest-environment node
  */

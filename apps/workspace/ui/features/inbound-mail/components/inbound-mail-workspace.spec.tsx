@@ -58,11 +58,20 @@ function renderWorkspace(variant: string, overrides: Partial<Parameters<typeof I
       )}
       now={FIXTURE_NOW}
       holdMs={0}
+      pollMs={1}
       initialChecked={fixture.checked}
       {...overrides}
     />
   )
   return { client, unmount: rendered.unmount }
+}
+
+async function landingReported(toastId = 'toast-1'): Promise<void> {
+  const reported = () =>
+    [toast.success, toast.info, toast.error].some((report) =>
+      vi.mocked(report).mock.calls.some(([, options]) => (options as { id?: unknown } | undefined)?.id === toastId)
+    )
+  await waitFor(() => expect(reported()).toBe(true))
 }
 
 beforeEach(() => {
@@ -104,6 +113,7 @@ describe('InboundMailWorkspace', () => {
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
     expect(file.mock.calls[0][1].mails).toHaveLength(20)
+    await landingReported()
   })
 
   it('heads the list with „Ablagebereit“ and „Braucht Sie“, and says on each waiting row what it needs', () => {
@@ -150,6 +160,7 @@ describe('InboundMailWorkspace', () => {
     await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
     expect(file.mock.calls[0][1].mails).toHaveLength(3)
     expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_filed_as_suggested', expect.objectContaining({ surface: 'ready_section', mails: 3 }))
+    await landingReported()
   })
 
   it('lists an outsider’s unconfirmed mail as a row with its trust glyph, and folds only automatic mail', async () => {
@@ -281,6 +292,7 @@ describe('InboundMailWorkspace', () => {
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(fileSpy).toHaveBeenCalledTimes(1))
     expect(fileSpy.mock.calls[0][1].mails.map((mail) => mail.mailId)).toEqual([DETAIL_VARIANTS['member-verified'].view.id])
+    await landingReported()
   })
 
   it('blocks the bar only when nothing picked is ready, and says why under the count', async () => {
@@ -324,6 +336,7 @@ describe('InboundMailWorkspace', () => {
       expect(decision).not.toHaveProperty('acknowledgeSender')
       expect(decision).not.toHaveProperty('acknowledgeRisk')
     }
+    await landingReported()
   })
 
   it('asks before dismissing a selection with ⌫', async () => {
@@ -352,7 +365,7 @@ describe('InboundMailWorkspace', () => {
   it('opens the next mail as soon as the open one is filed, and reports its landing in a toast meanwhile', async () => {
     const id = DETAIL_VARIANTS['member-verified'].view.id
     vi.mocked(toast.loading).mockReturnValueOnce('landing-of-the-open-mail')
-    const { client } = renderOpen('many', id, { pollMs: 1 })
+    const { client } = renderOpen('many', id)
     const file = vi.spyOn(client, 'file')
     vi.spyOn(client, 'get').mockReturnValue(new Promise(() => {}))
     await userEvent.click(screen.getByTestId('decision-open'))
@@ -480,12 +493,12 @@ describe('InboundMailWorkspace', () => {
   })
 
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {
-    renderWorkspace('many', { pollMs: 1 })
+    renderWorkspace('many')
     await userEvent.click(screen.getByTestId('readiness-file-all'))
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(toast.loading).toHaveBeenCalledWith('3 mails are being filed as suggested', expect.anything()))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('3 mails filed', expect.objectContaining({ id: 'toast-1' })))
-    const options = vi.mocked(toast.success).mock.calls.at(-1)?.[1] as { description: React.ReactElement; action: { label: string; onClick: () => void } }
+    const options = vi.mocked(toast.success).mock.calls.find(([title]) => title === '3 mails filed')?.[1] as { description: React.ReactElement; action: { label: string; onClick: () => void } }
     render(options.description)
     expect(screen.getByTestId('bulk-landed').textContent).toBe(
       '2 mail texts →\u00A0“Stellplatznachweis”Mail text →\u00A0“Verfahren MA 37”1 file →\u00A0Behörde1 file →\u00A0Behörde/Bescheide1 file →\u00A0Tragwerk'

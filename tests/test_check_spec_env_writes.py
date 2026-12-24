@@ -48,7 +48,7 @@ def test_every_kind_of_direct_write_fails_and_names_vi_stub_env(checker, repo, c
         "process.env.E ??= 'e'\n",
     )
 
-    assert checker.main() == 1
+    assert checker.main([]) == 1
     err = capsys.readouterr().err
     assert "app/env.spec.ts:1,2,3,4,5,6: writes process.env directly" in err
     assert "vi.stubEnv(name, value)" in err
@@ -72,4 +72,12 @@ def test_reads_comparisons_strings_comments_and_non_specs_pass(checker, repo):
 def test_the_real_tree_passes(checker, monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
 
-    assert checker.main() == 0, capsys.readouterr().err
+    assert checker.main([]) == 0, capsys.readouterr().err
+
+
+def test_a_named_spec_is_judged_alone(checker, repo):
+    add(repo, "app/env.spec.ts", "process.env.A = 'a'\n")
+    add(repo, "app/clean.spec.ts", "vi.stubEnv('A', 'a')\n")
+
+    assert checker.main(["app/clean.spec.ts"]) == 0
+    assert checker.main(["app/env.spec.ts"]) == 1

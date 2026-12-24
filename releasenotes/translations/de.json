@@ -448,6 +448,10 @@
     "de": "Eine Verbindung, deren Aufbau hängen bleibt, wird nach einigen Sekunden erneut hergestellt. Der Chat meldet auch „Verbindung wird wiederhergestellt“, wenn Sie während einer Antwort zu einem Tab zurückkehren."
   },
   {
+    "en": "A connector for an app without a sign-in page now asks for the key you get there. It used to ask for a client ID.",
+    "de": "Ein Connector für eine App ohne Login-Seite fragt jetzt nach dem Schlüssel, den Sie dort erhalten. Bisher wurde nach einer Client-ID gefragt."
+  },
+  {
     "en": "A copied annotation link now opens only that annotation, and new annotations a colleague sets while you have the document open in the review no longer stay unread in your inbox.",
     "de": "Ein kopierter Link zu einer Anmerkung öffnet jetzt nur noch diese Anmerkung. Neue Anmerkungen, die Kolleg:innen hinzufügen, während Sie das Dokument in der Prüfung geöffnet haben, bleiben nicht mehr ungelesen in Ihrem Posteingang."
   },
@@ -2028,6 +2032,10 @@
     "de": "Eine Suche, die nur eine OIB-Richtlinie nennt, liefert jetzt die gesamte Richtlinie auch bei unterschiedlichen Formulierungen wie „OIB RL 2“, „Richtlinie Nr. 2“ oder bei einem Tippfehler – allerdings nur, wenn die Richtlinie in der Bibliothek vorhanden ist. Eine Frage zu einem Thema, etwa „Fluchtweglänge in der OIB 2“, wird weiterhin themenbezogen gesucht."
   },
   {
+    "en": "A second click on the sign-in button no longer spoils a sign-in to a connected program that is already on its way.",
+    "de": "Ein zweiter Klick auf den Login-Button stört eine bereits laufende Anmeldung bei einem verbundenen Programm nicht mehr."
+  },
+  {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
     "de": "Ein zweiter Drop wird jetzt eingereiht, wenn ein Upload noch läuft, statt zu verschwinden; nach einem abgebrochenen Drag bleibt der Drop-Bereich nicht mehr sichtbar."
   },
@@ -2528,8 +2536,16 @@
     "de": "Nach dem Verschieben mehrerer Dateien auf einmal bietet die Meldung die Option „Rückgängig“, mit der jede Datei an ihren ursprünglichen Speicherort zurückgesetzt wird."
   },
   {
+    "en": "After signing in to a connected program, \"Back to your profile\" leads to your profile again and not to the program's sign-in page.",
+    "de": "Nach dem Login bei einem verbundenen Programm führt „Zurück zu Ihrem Profil“ wieder zu Ihrem Profil und nicht zur Login-Seite des Programms."
+  },
+  {
     "en": "After the correspondents change the subject, later replies are still offered their E-Mail-Verlauf first, and a reply is no longer missed because many other Verläufe share its subject.",
     "de": "Wenn die Beteiligten den Betreff ändern, wird späteren Antworten weiterhin zuerst der passende E-Mail-Verlauf angeboten, und Antworten werden nicht mehr übersehen, nur weil viele andere Verläufe denselben Betreff haben."
+  },
+  {
+    "en": "After you allow or decline a call, you can go on typing right away.",
+    "de": "Nachdem Sie einen Anruf angenommen oder abgelehnt haben, können Sie sofort weitertippen."
   },
   {
     "en": "After you answer a clarifying question, a note at the bottom of the chat now shows that Piloti is still working. The chat used to look finished while the answer was still coming.",
@@ -4936,6 +4952,10 @@
     "de": "Lässt sich eine neue Fassung eines Dokuments nicht verarbeiten, sagt die Vorschau jetzt, dass Suche und Piloti weiterhin die vorige Fassung verwenden, während der Download bereits die neue Datei liefert."
   },
   {
+    "en": "If a program you connected turns out to need a registered app, you add the app to the connector you have. What you set for its tools stays.",
+    "de": "Wenn sich herausstellt, dass ein verbundenes Programm eine registrierte App benötigt, fügen Sie diese zu Ihrem bestehenden Connector hinzu. Ihre Tool-Einstellungen bleiben erhalten."
+  },
+  {
     "en": "If a quoted passage is not on the stated page, the document view now also checks the pages just before and after it, because a title page and contents often shift the numbering by two.",
     "de": "Steht eine zitierte Textstelle nicht auf der angegebenen Seite, prüft die Dokumentansicht jetzt auch die Seiten davor und danach, denn Titelblatt und Inhaltsverzeichnis verschieben die Seitenzählung oft um zwei Seiten."
   },
@@ -5010,6 +5030,10 @@
   {
     "en": "If you may review a held upload, you can view the finding and allow it right in the upload message instead of going to the quarantine first.",
     "de": "Wenn Sie einen zurückgehaltenen Upload prüfen dürfen, können Sie den Befund direkt in der Upload-Nachricht ansehen und den Upload freigeben, ohne zuerst zur Quarantäne zu wechseln."
+  },
+  {
+    "en": "If you paste a web address into the search for connectors, you now also see the programs in the list that belong to it. You can still add the address itself.",
+    "de": "Wenn Sie eine Webadresse in die Connector-Suche einfügen, sehen Sie jetzt auch die dazugehörigen Programme in der Liste. Die Adresse selbst können Sie weiterhin hinzufügen."
   },
   {
     "en": "If you stop a question before Piloti starts on it, it is no longer sent again when the connection comes back.",
@@ -5404,6 +5428,10 @@
     "de": "In Ihren Dateien wird jede Seite als kleines Blatt angezeigt, sodass Sie Protokoll, Checkliste oder Tabelle auf einen Blick finden."
   },
   {
+    "en": "In your profile, \"Open automatically\" under \"Places in the viewer\" no longer reads as off after loading the page while it is on.",
+    "de": "In Ihrem Profil wird „Automatisch öffnen“ unter „Orte im Viewer“ nach dem Laden der Seite nicht mehr als deaktiviert angezeigt, wenn die Option aktiviert ist."
+  },
+  {
     "en": "Inbox notices about Piloti now say what it did, on which annotation in which document, and what you can do next. When Piloti could not work on an annotation, the notice says why, such as a used-up usage budget, instead of only that it did not finish.",
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
   },
@@ -5510,6 +5538,10 @@
   {
     "en": "Lines and tables pasted into a page keep their shape.",
     "de": "Linien und Tabellen behalten beim Einfügen in eine Seite ihre Form."
+  },
+  {
+    "en": "Links from a connected app now stay in the answer when they stand in quotation marks, and they open exactly what the app gave.",
+    "de": "Links aus einer verbundenen App bleiben jetzt auch dann in der Antwort erhalten, wenn sie in Anführungszeichen stehen, und führen genau zum von der App angegebenen Ziel."
   },
   {
     "en": "Links to the old website's pages lead to the page that answers the same question today, in one step, including old German and English addresses and renamed blog posts. The few pages that have no successor now say that they were removed on purpose.",
@@ -5864,6 +5896,10 @@
     "de": "Am Smartphone wechseln Sie Projekte über „Mehr“: Der erste Eintrag zeigt das Projekt, in dem Sie sich befinden, und „Projekt wechseln“ öffnet die Projektliste."
   },
   {
+    "en": "On a phone, \"All connectors\" now always leads to the list, and a tool setting or a switch in a chat no longer jumps back to what it was before.",
+    "de": "Auf dem Smartphone führt „Alle Konnektoren“ jetzt immer zur Liste, und eine Tool-Einstellung oder ein Schalter in einem Chat springt nicht mehr zum vorherigen Zustand zurück."
+  },
+  {
     "en": "On a phone, \"Dismiss\" and \"File\" stand side by side, notices fold into one line, confirmations can be ticked anywhere on their row, and messages appear at the bottom instead of over the subject.",
     "de": "Am Smartphone stehen „Schließen“ und „Ablegen“ nebeneinander, Hinweise werden auf eine Zeile eingeklappt, Bestätigungen lassen sich überall in ihrer Zeile abhaken und Nachrichten erscheinen unten statt über dem Betreff."
   },
@@ -6178,6 +6214,10 @@
   {
     "en": "One tap on „Alle Schritte aufklappen“ opens every step of the Herleitung at once, so you can read the whole derivation in one view.",
     "de": "Ein Tipp auf „Alle Schritte aufklappen“ öffnet alle Schritte der Herleitung auf einmal, sodass Sie die gesamte Herleitung in einer Ansicht lesen können."
+  },
+  {
+    "en": "One tool that a connected app describes wrongly no longer hides all its other tools.",
+    "de": "Ein Tool, das von einer verbundenen App falsch beschrieben wird, blendet nicht mehr alle anderen Tools dieser App aus."
   },
   {
     "en": "Only name, function, company and period are kept for each person, and any person can be removed for good. Piloti does not use them in its answers.",
@@ -7800,12 +7840,24 @@
     "de": "Der Agent kann jetzt das Erscheinungsbild Ihres Büros anhand von Briefpapier, einer Vorlage oder eines bereits in ARCHOS abgelegten PDFs vorschlagen, sodass Sie nichts erneut hochladen müssen; er liest nur Dateien, die Sie selbst öffnen dürfen."
   },
   {
+    "en": "The agent can open a law text again that it looked up earlier in the same chat. Before, the text was listed among the chat's files, but opening it was refused.",
+    "de": "Der Agent kann einen zuvor im selben Chat nachgeschlagenen Gesetzestext erneut öffnen. Bisher wurde der Text zwar unter den Chat-Dateien angezeigt, das Öffnen jedoch verweigert."
+  },
+  {
     "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
   {
+    "en": "The agent finds the right tool of a connected app faster. It now sees the names of all of them, also where an app brings dozens.",
+    "de": "Der Agent findet schneller das passende Tool einer verbundenen App. Jetzt sieht er die Namen aller Tools, auch wenn eine App Dutzende davon mitbringt."
+  },
+  {
     "en": "The agent now reads every file you can open, including tables and documents it created and filed itself. Before, it could not open its own files and fell back to text of the previous Fassung, so an export could be built on the old state.",
     "de": "Der Agent liest jetzt jede Datei, die Sie öffnen können, einschließlich Tabellen und Dokumenten, die er selbst erstellt und abgelegt hat. Bislang kann er seine eigenen Dateien nicht öffnen und greift stattdessen auf den Text der vorherigen Fassung zurück, wodurch ein Export auf dem alten Stand basieren kann."
+  },
+  {
+    "en": "The agent now reads long pages from connected apps to the end, about sixty pages of text instead of ten. When an app says why something did not work, the agent and you see the whole reason.",
+    "de": "Der Agent liest lange Seiten aus verbundenen Apps jetzt bis zum Ende – etwa sechzig Textseiten statt zehn. Wenn eine App erklärt, warum etwas nicht funktioniert hat, sehen der Agent und Sie den vollständigen Grund."
   },
   {
     "en": "The agent now reads what a connected app says about using its tools. If you ask for a new Notion page without saying where, for example, Notion itself asks for a private draft that you can move later.",
@@ -8032,6 +8084,10 @@
     "de": "Die Command-Palette öffnet sich sofort mit Cmd+K. Sobald ein Tooltip angezeigt wird, erscheint der nächste, sobald Sie mit dem Mauszeiger darüberfahren."
   },
   {
+    "en": "The company behind a website now stands before others that only offer something for it.",
+    "de": "Das Unternehmen hinter einer Website steht nun vor anderen, die dafür lediglich etwas anbieten."
+  },
+  {
     "en": "The company brain page on the website now shows what it says: drawings of lines follow a morning at the office and turn into one another as you scroll.",
     "de": "Die Company-Brain-Seite auf der Website hält jetzt, was sie verspricht: Linienzeichnungen begleiten einen Morgen im Büro und gehen beim Scrollen ineinander über."
   },
@@ -8256,6 +8312,10 @@
     "de": "Die erste Nachricht eines neuen Chats wird auch dann gespeichert, wenn Piloti kurz ausgelastet ist. Bisher konnte ein solcher Chat nach dem Neuladen der Seite im Verlauf fehlen."
   },
   {
+    "en": "The first message of a new chat no longer gets lost when you switched a connector on or off before sending it.",
+    "de": "Die erste Nachricht eines neuen Chats geht nicht mehr verloren, wenn Sie vor dem Senden einen Connector ein- oder ausgeschaltet haben."
+  },
+  {
     "en": "The first question in a new chat is no longer lost when you send it straight from a suggestion, without typing.",
     "de": "Die erste Frage in einem neuen Chat geht nicht mehr verloren, wenn Sie sie direkt aus einem Vorschlag senden, ohne etwas einzutippen."
   },
@@ -8442,6 +8502,10 @@
   {
     "en": "The list in the files shows each plan's revision, its approval and who is responsible, so the state of a set of plans can be read without opening one.",
     "de": "Die Liste in den Dateien zeigt den Revisionsstand jedes Plans, dessen Freigabe und die verantwortliche Person. So ist der Status eines Plansatzes erkennbar, ohne einen Plan zu öffnen."
+  },
+  {
+    "en": "The list no longer offers programs you could not have signed in to. Logos that were missing appear once they can be loaded.",
+    "de": "Die Liste zeigt keine Programme mehr an, bei denen Sie sich nicht anmelden konnten. Fehlende Logos erscheinen, sobald sie geladen werden können."
   },
   {
     "en": "The list of Outlook imports shows how many mail threads an import started or added to, and how many mails the project already had.",
@@ -8866,6 +8930,10 @@
   {
     "en": "The search filters now complete as you type: party names, place, cited norms and drawings, drawing number, revision, scale and stated facts offer the values your documents actually hold, each with how many documents hold it, so you pick the exact spelling instead of guessing it.",
     "de": "Die Suchfilter ergänzen jetzt beim Tippen: Beteiligte, Ort, zitierte Normen und Pläne, Plannummer, Index, Maßstab und Angaben schlagen die Werte vor, die in Ihren Dokumenten tatsächlich stehen, jeweils mit der Zahl der Dokumente, die ihn enthalten. So wählen Sie die genaue Schreibweise, statt sie zu erraten."
+  },
+  {
+    "en": "The search for connectors now finds a program whether you write its name as one word, as two or as a web address. Names with umlauts are found too.",
+    "de": "Die Suche nach Connectors findet ein Programm jetzt unabhängig davon, ob Sie seinen Namen zusammen, getrennt oder als Webadresse eingeben. Auch Namen mit Umlauten werden gefunden."
   },
   {
     "en": "The search has a magnifier at the top of the sidebar, and the window behind it and behind Ctrl+K is now the search first: it finds files, chats and projects across the whole office, narrowed to one kind if you like, and shows what you opened from it last. The general entries stay under it; the list of projects and of the current project's sections is gone.",
@@ -9612,6 +9680,14 @@
     "de": "Wenn jemand aus Ihrem Team viele Ihrer Anmerkungen auf einmal beantwortet oder schließt, erhalten Ihre Geräte eine zusammenfassende Benachrichtigung, etwa „15 Neuigkeiten zu Anmerkungen“, statt einer Benachrichtigung pro Anmerkung. Im Postfach werden weiterhin alle einzeln angezeigt."
   },
   {
+    "en": "When a connected app has ended your sign-in, the connector now asks you to sign in again. It used to go on saying \"Signed in\" while nothing worked.",
+    "de": "Wenn Sie von einer verbundenen App abgemeldet wurden, fordert Sie der Connector jetzt auf, sich erneut anzumelden. Bisher zeigte er weiterhin „Angemeldet“ an, obwohl nichts funktionierte."
+  },
+  {
+    "en": "When a connected program refuses a call, the chat now says why in your language and quotes the program. A tool you always allow says why it asks after all: the chat has read confidential sources.",
+    "de": "Wenn ein verbundenes Programm einen Aufruf ablehnt, erklärt der Chat jetzt in Ihrer Sprache den Grund und zitiert das Programm. Ein Tool, das Sie immer erlauben, erklärt nun, warum es trotzdem um Erlaubnis fragt: Der Chat hat vertrauliche Quellen gelesen."
+  },
+  {
     "en": "When a deciding value is missing, the setup questions ask for the document it is usually in and say what the value decides. A file of that kind that could not be read, or only in part, is named, so a readable copy can be uploaded right there or the value typed in.",
     "de": "Wenn ein entscheidungsrelevanter Wert fehlt, fragen die Einrichtungsfragen nach dem Dokument, in dem er üblicherweise zu finden ist, und geben an, wofür der Wert ausschlaggebend ist. Eine Datei dieser Art, die nicht oder nur teilweise gelesen werden konnte, wird benannt, damit Sie direkt dort eine lesbare Kopie hochladen oder den Wert eingeben können."
   },
@@ -9934,6 +10010,10 @@
   {
     "en": "When several revisions of a sheet lie in a folder, ARCHOS asks once which is the latest and links them on Yes. Until someone answers, the older ones say in the folder, on the plan and in the search that a newer one exists.",
     "de": "Wenn mehrere Revisionen eines Plans in einem Ordner liegen, fragt ARCHOS einmal, welche die neueste ist, und verknüpft sie bei „Ja“. Bis jemand antwortet, zeigen die älteren im Ordner, auf dem Plan und in der Suche an, dass eine neuere Version existiert."
+  },
+  {
+    "en": "When signing in to a connector does not work, the page now says why, for example that the client ID or the secret is wrong. If you said no there by mistake, you can go back and say yes.",
+    "de": "Wenn die Anmeldung bei einem Connector nicht funktioniert, wird auf der Seite jetzt der Grund angezeigt, zum Beispiel, dass die Client-ID oder das Secret falsch ist. Wenn Sie dort versehentlich Nein ausgewählt haben, können Sie zurückgehen und Ja auswählen."
   },
   {
     "en": "When someone starts a meeting, ends it or marks who is present, every other screen on the meeting's sheets now follows at once, and so does a screen that comes back from sleep. A guest marked present hides the office-only Anmerkungen there too.",
@@ -10278,6 +10358,10 @@
   {
     "en": "When you open the search page from another page, for example with Ctrl+K, a link above its title now takes you back to where you were, even after you have changed filters.",
     "de": "Wenn Sie die Suchseite von einer anderen Seite aus öffnen, zum Beispiel mit Ctrl+K, führt Sie ein Link über dem Titel jetzt dorthin zurück, wo Sie waren – auch nachdem Sie Filter geändert haben."
+  },
+  {
+    "en": "When you remove a connector of the office, the dialog now says that each person's access in the connected app stays until they end it there.",
+    "de": "Wenn Sie einen Connector des Büros entfernen, weist der Dialog nun darauf hin, dass der Zugriff jeder Person in der verbundenen App bestehen bleibt, bis die jeweilige Person ihn dort beendet."
   },
   {
     "en": "When you review a document, clicking the active markup tool again puts it down. The Open and Done filters show a count only when there is something to count.",
@@ -10680,6 +10764,10 @@
     "de": "Sie können eine laufende Aufgabe in ihrem Block abbrechen. Die bisherige Recherche bleibt erhalten; nur der Bericht wird nicht geschrieben."
   },
   {
+    "en": "You can cancel adding a connector while its address does not answer. Nothing stays behind, and you no longer wait half a minute.",
+    "de": "Sie können das Hinzufügen eines Connectors abbrechen, solange seine Adresse nicht antwortet. Dabei bleibt nichts zurück, und Sie müssen nicht mehr eine halbe Minute warten."
+  },
+  {
     "en": "You can dictate for up to ten minutes instead of 45 seconds, and a long dictation is written up while you speak, so the text is there moments after you stop.",
     "de": "Sie können bis zu zehn Minuten statt 45 Sekunden diktieren. Bei längeren Diktaten wird der Text bereits während des Sprechens transkribiert und ist kurz nach dem Ende verfügbar."
   },
@@ -10746,6 +10834,10 @@
   {
     "en": "You can now set the scale of a PDF drawing once for all its pages by choosing \"All pages\"; a scale set for one page or frame still takes precedence there. The measure strip also names the estimated scale instead of \"No scale\".",
     "de": "Sie können den Maßstab einer PDF-Zeichnung jetzt für alle Seiten festlegen, indem Sie „Alle Seiten“ auswählen. Ein für eine einzelne Seite oder einen Rahmen festgelegter Maßstab hat dort weiterhin Vorrang. In der Messleiste wird außerdem der geschätzte Maßstab statt „Kein Maßstab“ angezeigt."
+  },
+  {
+    "en": "You can now sign in to more connectors without entering a client ID first.",
+    "de": "Sie können sich jetzt bei weiteren Konnektoren anmelden, ohne vorher eine Client-ID einzugeben."
   },
   {
     "en": "You can now tell a project which file is its Bebauungsplan, by uploading it right where the project wizard asks for it or by picking a document already in the project. Piloti then cites the Bebauungsplan by name.",

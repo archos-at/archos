@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, test } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { buildGraph } from './build-graph'

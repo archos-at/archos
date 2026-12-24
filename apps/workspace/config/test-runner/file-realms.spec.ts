@@ -34,6 +34,8 @@ it('renders a button and reports what this process still holds', () => {
   document.body.append(document.createElement('aside'))
   render(createElement('button', null, 'save'))
   expect(screen.getByRole('button')).toBeInTheDocument()
+  setTimeout(() => document.title, 30)
+  setInterval(() => document.title, 5)
   Bun.gc(true)
   const globals = (heapStats().objectTypeCounts as Record<string, number>).GlobalObject ?? 0
   console.log('${REPORT}' + JSON.stringify({ globals, heap: process.memoryUsage().heapUsed, inherited }))
@@ -79,6 +81,10 @@ describe(`${FILES} rendering spec files in one bun test --isolate process, under
   it('runs every file', () => {
     expect(run.status, run.output.slice(-4000)).toBe(0)
     expect(run.reports).toHaveLength(FILES)
+  })
+
+  it('runs no timer a file left pending once its page has closed', () => {
+    expect(run.output).not.toContain('Unhandled error')
   })
 
   it('starts each file on a fresh page, whatever the file before it changed', () => {

@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv, tests/fixtures/address-register/bev/ADRESSE.csv, tests/fixtures/address-register/bev/GEMEINDE.csv, tests/fixtures/address-register/bev/ORTSCHAFT.csv, tests/fixtures/address-register/bev/STRASSE.csv
 /**
  * @vitest-environment node
  *

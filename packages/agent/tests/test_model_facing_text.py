@@ -22,7 +22,7 @@ class Live(NamedTuple):
     without_docstrings: dict
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def both() -> Live:
     with ThreadPoolExecutor() as pool:
         as_shipped = pool.submit(live)
@@ -30,7 +30,7 @@ def both() -> Live:
         return Live(as_shipped.result(), without_docstrings.result())
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def entries(both: Live) -> dict:
     return both.as_shipped
 

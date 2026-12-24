@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { describe, expect, it } from 'vitest'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectProfile } from '@/lib/project-profile/types'

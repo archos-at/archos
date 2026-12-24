@@ -489,17 +489,17 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-${{ matrix.suite }}
-          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+          key: testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
           restore-keys: |
-            testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-
+            testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-
       - name: Restore develop's test database
         if: steps.own-db.outputs.cache-matched-key == ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-*
-          key: testmon-develop-${{ github.event.pull_request.base.sha }}
+          key: testmon-measured-children-develop-${{ github.event.pull_request.base.sha }}
           restore-keys: |
-            testmon-develop-
+            testmon-measured-children-develop-
       - name: The ${{ matrix.suite }} tests this change reaches
         id: affected
         env:
@@ -520,7 +520,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .testmondata-${{ matrix.suite }}
-          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+          key: testmon-measured-children-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
       - name: Claim queues on real Postgres
         if: matrix.suite == 'api'
         run: task be:test:postgres

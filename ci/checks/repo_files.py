@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import fnmatch
 import os
 import subprocess
+from collections.abc import Iterable
+from collections.abc import Sequence
 from pathlib import Path
+
+LISTING = "ci/checks/repo_files.py"
 
 
 def repo_files(root: Path, *patterns: str) -> list[str]:
@@ -16,3 +21,24 @@ def repo_files(root: Path, *patterns: str) -> list[str]:
         check=True,
     ).stdout
     return sorted({path for path in listed.split("\0") if path and (root / path).is_file()})
+
+
+def keys_of(paths: Iterable[str]) -> set[str]:
+    return {key for path in paths for key in (path, *(f"{parent}/" for parent in Path(path).parents[:-1]))}
+
+
+def _under(path: str, pattern: str) -> bool:
+    directory = pattern.rstrip("/")
+    return fnmatch.fnmatchcase(path, pattern) or path == directory or path.startswith(directory + "/")
+
+
+def named_files(root: Path, named: Sequence[str], shared: Iterable[str], *patterns: str) -> list[str] | None:
+    if not named or not {LISTING, *shared}.isdisjoint(named):
+        return None
+    return sorted(
+        {
+            path
+            for path in named
+            if (root / path).is_file() and (not patterns or any(_under(path, pattern) for pattern in patterns))
+        }
+    )

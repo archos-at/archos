@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
+
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
 from scripts.generate.backend_tools_schema import SCHEMA_PATH
@@ -11,9 +12,10 @@ from scripts.generate.backend_tools_schema import SCHEMA_PATH
 ROOT = Path(__file__).resolve().parents[4]
 
 
+@measured_once
 def _render_in_a_clean_interpreter() -> str:
-    return subprocess.run(
-        [sys.executable, "-c", "from scripts.generate.backend_tools_schema import render; print(render(), end='')"],
+    return run_python(
+        ["-c", "from scripts.generate.backend_tools_schema import render; print(render(), end='')"],
         cwd=ROOT,
         capture_output=True,
         text=True,

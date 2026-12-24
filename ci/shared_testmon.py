@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("core", "api", "sources")
 KEPT_DAYS = 14
+RECORDING = "measured-children"
 
 TIED = """
     SELECT DISTINCT test_execution.test_name FROM test_execution
@@ -24,7 +25,7 @@ TIED = """
 
 
 def directory_for(common_dir: Path, packages: str, python: str) -> Path:
-    key = hashlib.sha256(f"{packages}\0{python}".encode()).hexdigest()[:16]
+    key = hashlib.sha256(f"{RECORDING}\0{packages}\0{python}".encode()).hexdigest()[:16]
     return common_dir / "testmon" / key
 
 

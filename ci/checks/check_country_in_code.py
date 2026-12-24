@@ -14,11 +14,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from repo_files import keys_of
+from repo_files import named_files
 from repo_files import repo_files
 
 BASELINE = Path("ci/country_in_code_baseline.json")
 TOKENS = Path("ci/country_tokens.json")
 ROOTS = ("apps/", "packages/")
+SHARED = (BASELINE.as_posix(), TOKENS.as_posix(), "ci/checks/check_country_in_code.py")
 SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 PROMPT = re.compile(
     "|".join(
@@ -275,13 +278,17 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--rebaseline", action="store_true", help="Record the tree as it is, new hits included.")
     mode.add_argument("--explain", nargs="*", metavar="PATH", help="Print every hit (path, kind, text, count).")
     mode.add_argument("--summary", action="store_true", help="Print the hits by area and kind as a table.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
     if sys.version_info < (3, 14):
         print("check_country_in_code.py needs Python 3.14: run it with .venv/bin/python", file=sys.stderr)
         return 2
 
     root = Path.cwd()
-    found = measure(root, tracked_sources(root), load_tokens(root / TOKENS))
+    whole = args.update or args.rebaseline or args.summary or args.explain is not None
+    named = None if whole else named_files(root, args.paths, SHARED, *ROOTS)
+    paths = tracked_sources(root) if named is None else [path for path in named if is_checked(path)]
+    found = measure(root, paths, load_tokens(root / TOKENS))
     if args.explain is not None:
         explain(found, args.explain)
         return 0
@@ -298,7 +305,8 @@ def main(argv: list[str] | None = None) -> int:
         baseline = tightened(current, baseline)
         write_baseline(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
+    keys = None if named is None else keys_of(named)
+    findings = check(current, baseline if keys is None else {k: v for k, v in baseline.items() if k in keys})
     slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
     findings = [f for f in findings if f not in slack]
     if findings:

@@ -11,9 +11,12 @@ from collections import Counter
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from repo_files import keys_of
+from repo_files import named_files
 from repo_files import repo_files
 
 BASELINE = Path("ci/brand_names_baseline.json")
+SHARED = (BASELINE.as_posix(), "ci/checks/check_brand_names.py")
 BRANDS = ("aiq", "archos", "piloti", "grid")
 PROSE = {"Piloti", "Grid", "ARCHOS", "Archos"}
 CONTENT_SUFFIXES = (
@@ -192,10 +195,12 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", action="store_true", help="Lower and remove baseline entries; never raise one.")
     mode.add_argument("--rebaseline", action="store_true", help="Record the tree as it is, new hits included.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
     args = parser.parse_args(argv)
 
     root = Path.cwd()
-    current = measure(root, tracked_files(root))
+    named = None if args.update or args.rebaseline else named_files(root, args.paths, SHARED)
+    current = measure(root, tracked_files(root) if named is None else [p for p in named if not EXCLUDED.search(p)])
     baseline = load_baseline(root / BASELINE)
     if args.rebaseline:
         write_baseline(root / BASELINE, current)
@@ -205,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         baseline = tightened(current, baseline)
         write_baseline(root / BASELINE, baseline)
 
-    findings = check(current, baseline)
+    keys = None if named is None else keys_of(named)
+    findings = check(current, baseline if keys is None else {k: v for k, v in baseline.items() if k in keys})
     slack = [f for f in findings if "so lower its" in f or "remove its baseline entry" in f]
     findings = [f for f in findings if f not in slack]
     if findings:

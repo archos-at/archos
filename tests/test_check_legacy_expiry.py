@@ -126,3 +126,11 @@ def test_within_still_fails_a_marker_that_has_already_expired(checker, repo, cap
     assert checker.main(["--today", "2026-11-17", "--within", "7"]) == 1
 
     assert "a.py:1: release 2026-W40 has shipped" in capsys.readouterr().err
+
+
+def test_a_named_file_is_judged_alone(checker, repo):
+    add(repo, "apps/legacy.ts", f"export const A = 1\n// {MARKER} 2026-W40\n")
+    add(repo, "apps/current.ts", "export const B = 2\n")
+
+    assert checker.main(["--today", "2026-11-17", "apps/current.ts"]) == 0
+    assert checker.main(["--today", "2026-11-17", "apps/legacy.ts"]) == 1

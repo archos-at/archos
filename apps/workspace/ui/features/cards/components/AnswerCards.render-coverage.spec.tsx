@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/cards/schemas.json, ../contracts/cards/schemas.json, contracts/cards/schemas.json
 import { discriminatedOptions } from '@/lib/api/zod-union'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerCardSchema } from '@/shared/cards/schemas'

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act, render } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { ReasoningFlow } from './ReasoningFlow'
