@@ -73,7 +73,17 @@ describe.each([
     expect(privacy).toMatch(/eine 3D-Kopie davon \(IFC\)|a 3D copy of it \(IFC\)/)
     const processors = content.subprocessors.sections[0]?.table?.rows ?? []
     const told = processors.filter((row) => row.some((value) => value.includes('Archicad'))).map(([name]) => name)
-    expect(told).toEqual(['OpenRouter, Inc.', expect.stringMatching(/^(Vorgelagerte KI-Modellanbieter|Upstream AI model providers)/)])
+    expect(told).toEqual(['OpenRouter, Inc.', expect.stringMatching(/^(Vorgelagerte KI-Modellanbieter|Upstream AI model providers)/), 'PostHog, Inc.'])
+  })
+
+  it('names what a computer with Archicad reports to product analytics, that the office’s IT decides it, and that the palette is never recorded', () => {
+    const privacy = flatten(content.privacy)
+    expect(privacy).toMatch(/nie Inhalte, Namen oder Texte eines Modells|never the contents, names or texts of a model/)
+    expect(privacy).toMatch(/legt die IT Ihres Büros fest|decided by your office’s IT/)
+    expect(privacy).toMatch(/Die Palette in Archicad wird nie aufgezeichnet|The palette in Archicad is never recorded/)
+    const processors = content.subprocessors.sections[0]?.table?.rows ?? []
+    const analytics = processors.find(([name]) => name === 'PostHog, Inc.') ?? []
+    expect(analytics.join(' ')).toMatch(/Angaben der Rechner mit Archicad|details of computers with Archicad/)
   })
 
   it('lists Cloudflare as the transit of project mail and ClamAV as self-hosted (ADR-0138, ADR-0157)', () => {
