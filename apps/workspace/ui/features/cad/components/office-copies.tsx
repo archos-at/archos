@@ -1,68 +1,46 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useEffect, type JSX } from 'react'
 import { Box } from 'lucide-react'
-import { toast } from 'sonner'
-import { saveModelSharing } from '@/adapters/api/model-states-client'
 import { HTTP_OFFICE_CAD_CLIENT, type OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { LoadError } from '@/components/ui/load-error'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { OfficeCopyingSwitch, useOfficeCopying } from '../hooks/office-copying'
 import { useLiveResource } from '../hooks/use-live-resource'
 import { COPIES_ANCHOR } from '../lib/office'
 import { CopiedModelRow, modelsByName } from './copied-model-row'
 import { Fact } from './fact'
+import { usePlaceName } from './place-link'
 
 export interface OfficeCopiesCardProps {
-  canEdit: boolean
-  initial: boolean
   storedIn: string
   client?: OfficeCadClient
-  save?: (on: boolean) => Promise<boolean>
 }
 
 const FACTS = ['what', 'not', 'when', 'where', 'who', 'long'] as const
 
 /** What leaves the office's models: said in full, switched off here, and deleted model by model. */
-export function OfficeCopiesCard({
-  canEdit,
-  initial,
-  storedIn,
-  client = HTTP_OFFICE_CAD_CLIENT,
-  save = saveModelSharing,
-}: OfficeCopiesCardProps): JSX.Element {
+export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: OfficeCopiesCardProps): JSX.Element {
   const t = useTranslations(cadCopy)
-  const [on, setOn] = useState(initial)
-  const [saving, setSaving] = useState(false)
+  const nameOf = usePlaceName()
+  const { canEdit, saved } = useOfficeCopying()
   const { data, problem, reload } = useLiveResource('office', (signal) => client.models(signal))
-
-  const toggle = async (next: boolean): Promise<void> => {
-    setOn(next)
-    setSaving(true)
-    try {
-      setOn(await save(next))
-      toast.success(t('office.copies.saved'))
-      await reload()
-    } catch {
-      setOn(!next)
-      toast.error(t('office.copies.saveFailed'))
-    } finally {
-      setSaving(false)
-    }
-  }
+  useEffect(() => {
+    if (saved > 0) void reload()
+  }, [saved, reload])
 
   return (
     <Card ref={useArrival(COPIES_ANCHOR)} id={COPIES_ANCHOR} data-testid="office-copies" className="scroll-mt-6">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Box className="text-muted-foreground size-4" aria-hidden />
-          {t('office.copies.title')}
+          {nameOf('officeCopies')}
         </CardTitle>
         <CardDescription>{t('office.copies.description')}</CardDescription>
       </CardHeader>
@@ -80,13 +58,7 @@ export function OfficeCopiesCard({
               <FieldLabel htmlFor="org-model-sharing">{t('office.copies.switch')}</FieldLabel>
               <FieldDescription>{t('office.copies.switchHint')}</FieldDescription>
             </div>
-            <Switch
-              id="org-model-sharing"
-              checked={on}
-              onCheckedChange={(next) => void toggle(next)}
-              disabled={!canEdit || saving}
-              aria-label={t('office.copies.switch')}
-            />
+            <OfficeCopyingSwitch id="org-model-sharing" />
           </Field>
           {!canEdit && <p className="text-muted-foreground text-xs">{t('office.copies.readOnly')}</p>}
         </div>

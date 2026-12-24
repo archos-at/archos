@@ -353,6 +353,31 @@ describe.skipIf(!url)('the state of an open model in its project, against Postgr
     expect(nothing.hidden).toBeGreaterThan(0)
   })
 
+  it('says nothing new comes to a project once the file is linked to another, and lets the new one take the versions', async () => {
+    await send(ANNA, key, [wall])
+    const first = projectId
+    const [second] = await execute<{ id: string }>(
+      sql`INSERT INTO projects (organization_id, name, created_by, collection_name) VALUES (${ORG}, 'Hofgasse', ${ANNA.userId}, ${`c_${randomUUID()}`}) RETURNING id`
+    )
+    projectId = second.id
+    await link(ANNA, key)
+    await send(ANNA, key, [wall, room])
+    const copying = async () =>
+      Object.fromEntries(
+        (await withTenant(ANNA, () => copies.listOfficeModels(ANNA))).models
+          .filter(({ project }) => project.id === first || project.id === second.id)
+          .map(({ project, standing, copies: count }) => [project.id, { kind: standing.copying.kind, count }])
+      )
+    expect(await copying()).toEqual({ [first]: { kind: 'not-sent', count: 1 }, [second.id]: { kind: 'on', count: 1 } })
+    const [left] = await execute<{ id: string }>(sql`SELECT id FROM cad_models WHERE project_id = ${first}`)
+    expect(await execute(sql`SELECT * FROM cad_models_sent(array[${left.id}]::uuid[])`, `${ORG}_elsewhere`)).toEqual([])
+    projectId = first
+    await link(BEN, hashOf('bens-copy'), { sameAs: left.id })
+    expect((await copying())[first]).toEqual({ kind: 'on', count: 1 })
+    modelSharingOn.mockResolvedValue(false)
+    expect((await copying())[first]).toEqual({ kind: 'office-off', count: 1 })
+  })
+
   it('says since when a model is copied: from the last time that was switched on, for it or for the office', async () => {
     await send(ANNA, key, [wall])
     const [{ id }] = await views.listSharedModels(ANNA, projectId)

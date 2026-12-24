@@ -13,6 +13,7 @@ const AGGREGATE_MODULES = new Set(['i18n/dictionaries', 'i18n/dictionaries/en', 
 
 const ALLOWED: Record<string, string> = {
   'bff/navigation/describe-path': 'checks that every label the path describer can return resolves, across the namespaces it names',
+  'ui/components/shell/cad-places': 'checks that no string in any namespace borrows the name of a place of the CAD program',
 }
 
 function scriptFiles(): string[] {

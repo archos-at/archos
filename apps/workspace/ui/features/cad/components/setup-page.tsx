@@ -6,6 +6,7 @@ import { ArrowRight, Check } from 'lucide-react'
 import type { ProjectListItem } from '@/adapters/api/projects-client'
 import { Logo } from '@/components/brand/logo'
 import { BackLink } from '@/components/shell/back-link'
+import { CAD_PLACES, type CadPlace } from '@/components/shell/cad-places'
 import { FIRST_PLACE } from '@/components/shell/landing'
 import { Button } from '@/components/ui/button'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -16,13 +17,14 @@ import { cn } from '@/lib/utils'
 import type { CadStation } from '../hooks/use-cad-station'
 import { useThisComputer } from '../hooks/use-this-computer'
 import { openOutside } from '../lib/host'
-import { DEVICES_PATH, OFFICE_COMPUTERS_PATH, ROLLOUT_PATH, type CadOffice } from '../lib/office'
+import type { CadOffice } from '../lib/office'
 import { isWaiting, type Station } from '../lib/station'
 import { InstallerOffer } from './installer-offer'
 import { LinkStep } from './link-step'
 import { ModelPicker } from './model-picker'
 import { MoreInPlace } from './more-in-place'
 import { OneTimeCode } from './pairing'
+import { PlaceLink, usePlaceName } from './place-link'
 import { SetupPicture } from './setup-picture'
 import { StationAction } from './station-action'
 import { useStationSentence } from './station-states'
@@ -41,6 +43,7 @@ const needsFile = ({ kind }: Station): boolean => kind === 'not-connected' || ki
 /** In a browser: what it is, the file for this computer, and the way on as soon as the program answers. */
 export function SetupPage({ cad, office, relink, install, onProject, loadProjects }: SetupPageProps): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   const { station, connection, pick } = cad
   const computer = useThisComputer()
   const [chosen, setChosen] = useState(false)
@@ -57,14 +60,12 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
     <SetupFrame>
       {!asks && (
         <div className="flex flex-col gap-2">
-          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{t('setup.title')}</h1>
+          <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{nameOf('doorway')}</h1>
           <p className="text-muted-foreground text-pretty">{t('setup.lead')}</p>
           {known?.sharesModels && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-copies">
               {t('setup.copies')} {t('setup.copiesOff')}{' '}
-              <Inline href={DEVICES_PATH} data-attr="cad-setup-copies-where">
-                {t('setup.copiesOffWhere')}
-              </Inline>
+              <PlaceLink place="ownComputers" data-attr="cad-setup-copies-where" />
               .
             </p>
           )}
@@ -77,14 +78,12 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           {office.managesOffice && installers.length > 0 && (
             <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-setup-office">
               {t('setup.forOffice')}{' '}
-              <Inline href={ROLLOUT_PATH} data-attr="cad-rollout-open">
-                {t('install.office.open')}
-              </Inline>
+              <PlaceLink place="officeRollout" data-attr="cad-rollout-open" />
             </p>
           )}
         </div>
       )}
-      {asks && <h1 className="sr-only">{t('setup.title')}</h1>}
+      {asks && <h1 className="sr-only">{nameOf('doorway')}</h1>}
       <div data-testid="cad-setup" data-state={getsFile ? 'file' : station.kind} className="flex min-w-0 flex-col gap-5">
         {getsFile && <InstallerOffer installers={installers} />}
         {asks && station.kind === 'several' ? (
@@ -122,11 +121,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
               <OneTimeCode />
             </MoreInPlace>
           )}
-          {known.devices.length > 0 && (
-            <Onward href={office.managesOffice ? OFFICE_COMPUTERS_PATH : DEVICES_PATH} data-attr="cad-devices-open">
-              {t('setup.devices')}
-            </Onward>
-          )}
+          {known.devices.length > 0 && <Onward place={office.managesOffice ? 'officeComputers' : 'ownComputers'} data-attr="cad-devices-open" />}
         </div>
       )}
     </SetupFrame>
@@ -139,14 +134,17 @@ const Inline = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data
   </Link>
 )
 
-const Onward = ({ href, 'data-attr': dataAttr, children }: { href: string; 'data-attr': string; children: ReactNode }): JSX.Element => (
-  <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
-    <Link href={href} data-attr={dataAttr}>
-      <ArrowRight aria-hidden />
-      {children}
-    </Link>
-  </Button>
-)
+function Onward({ place, 'data-attr': dataAttr }: { place: CadPlace; 'data-attr': string }): JSX.Element {
+  const nameOf = usePlaceName()
+  return (
+    <Button asChild variant="ghost" size="sm" className="text-muted-foreground -ml-2 self-start px-2" data-attr={dataAttr}>
+      <Link href={CAD_PLACES[place].path} data-attr={dataAttr}>
+        <ArrowRight aria-hidden />
+        {nameOf(place)}
+      </Link>
+    </Button>
+  )
+}
 
 function Live({
   station,
@@ -219,10 +217,11 @@ function Live({
 
 export function SetupSwitchedOff(): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   return (
     <SetupFrame>
       <div className="flex flex-col gap-2">
-        <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{t('setup.title')}</h1>
+        <h1 className={cn('text-balance', PAGE_TITLE_CLASS)}>{nameOf('doorway')}</h1>
         <p className="text-muted-foreground text-pretty" data-testid="cad-setup" data-state="switched-off">
           {t('station.states.switched-off')}
         </p>

@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
+import { PRODUCT_NAME } from '@/lib/brand'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('@workos-inc/authkit-nextjs/components', () => ({ useAuth: () => ({ switchToOrganization: vi.fn() }) }))
@@ -25,14 +26,15 @@ describe('SidebarUserMenu', () => {
     render(<CadWayIn open={available}><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadWayIn>)
     await userEvent.click(screen.getByRole('button'))
     await screen.findByRole('menu')
-    expect(screen.queryByRole('menuitem', { name: /in Archicad$/ })?.getAttribute('href') ?? null).toBe(available ? '/app/cad' : null)
+    expect(screen.queryByRole('menuitem', { name: `${PRODUCT_NAME} in Archicad` })?.getAttribute('href') ?? null).toBe(available ? '/app/cad' : null)
   })
 
-  test('leads to what a person can look up there when the CAD program itself shows the page', async () => {
+  test('leads to what a person can look up there when the CAD program itself shows the page, called by the name that place goes by', async () => {
     vi.stubGlobal('CadHost', {})
     render(<CadWayIn open><SidebarUserMenu authRequired user={{ name: 'Anna Berger' }} /></CadWayIn>)
     await userEvent.click(screen.getByRole('button'))
-    expect(await screen.findByRole('menuitem', { name: /in Archicad$/ })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(await screen.findByRole('menuitem', { name: 'Archicad on your computers' })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(screen.queryByRole('menuitem', { name: `${PRODUCT_NAME} in Archicad` })).toBeNull()
     vi.unstubAllGlobals()
   })
 

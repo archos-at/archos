@@ -21,14 +21,16 @@ import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH, OFFICE_COMPUTERS_PATH } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
+import { PlaceLink, usePlaceName } from './place-link'
 
 /** The machines whose CAD program may answer for this person: connect one, cut one off. */
 export function CadConnectionCard({ managesOffice = false }: { managesOffice?: boolean }): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   const client = useCadClient()
   const host = useCadHost()
   const { data, problem, reload } = useCadConnection()
@@ -60,16 +62,14 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Laptop className="text-muted-foreground size-4" aria-hidden />
-          {t('setup.title')}
+          {nameOf('ownComputers')}
         </CardTitle>
         <CardDescription>
           {devices.length === 0 ? t('connect.description') : t('connect.onlyYours')}
           {managesOffice && (
             <>
               {' '}
-              <Link href={OFFICE_COMPUTERS_PATH} className="text-foreground underline underline-offset-4">
-                {t('connect.allOfOffice')}
-              </Link>
+              <PlaceLink place="officeComputers" data-attr="cad-office-computers-open" />
             </>
           )}
         </CardDescription>

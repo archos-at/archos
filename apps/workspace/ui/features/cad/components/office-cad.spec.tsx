@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { officeComputers, officeModels, officeNotConnected } from '@/app/dev/_fixtures/office-cad'
 import { I18nProvider } from '@/i18n'
+import { OfficeCopyingProvider } from '../hooks/office-copying'
 import { OfficeComputersCard } from './office-computers'
 import { OfficeCopiesCard } from './office-copies'
 
@@ -87,14 +88,16 @@ describe('the computers of the office', () => {
   it('asks for nothing on behalf of somebody who does not manage the people', () => {
     const computers = vi.fn(() => Promise.resolve({ computers: [], notConnected: [] }))
     draw(<OfficeComputersCard seesAll={false} client={client({ computers })} />)
-    expect(screen.getByRole('link', { name: 'Ihre Rechner' })).toHaveAttribute('href', '/app/profile#cad-connection')
+    expect(screen.getByRole('link', { name: 'Archicad auf Ihren Rechnern' })).toHaveAttribute('href', '/app/profile#cad-connection')
     expect(computers).not.toHaveBeenCalled()
   })
 })
 
 describe('what is copied from the models', () => {
   const card = (office: OfficeCadClient, over: { canEdit?: boolean; save?: (on: boolean) => Promise<boolean> } = {}) => (
-    <OfficeCopiesCard canEdit={over.canEdit ?? true} initial storedIn="Wien" client={office} save={over.save} />
+    <OfficeCopyingProvider initial canEdit={over.canEdit ?? true} save={over.save ?? ((on) => Promise.resolve(on))}>
+      <OfficeCopiesCard storedIn="Wien" client={office} />
+    </OfficeCopyingProvider>
   )
 
   it('says what, where, who and since when, and counts what the reader may not see', async () => {
@@ -109,18 +112,31 @@ describe('what is copied from the models', () => {
   })
 
   it('shows a model in two projects once, the projects beneath it, and says where new versions go', async () => {
-    const inBoth = [officeModels[0], { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }]
+    const inBoth = [officeModels[0], { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' }, standing: { ...officeModels[0].standing, copying: { kind: 'not-sent' as const } } }]
     draw(card(client({ models: () => Promise.resolve({ models: inBoth, hidden: 0 }) })))
     const [model] = await screen.findAllByTestId('office-copied-group')
     expect(screen.getAllByTestId('office-copied-group')).toHaveLength(1)
     expect(within(model).getAllByText(officeModels[0].name)).toHaveLength(1)
-    expect(within(model).getAllByTestId('office-copied-model').map((place) => place.textContent)).toEqual([
-      expect.stringContaining('Projekt Wohnbau Lindengasse'),
-      expect.stringContaining('Projekt BIM-Referenzmodell'),
-    ])
+    const [sent, left] = within(model).getAllByTestId('office-copied-model')
+    expect(sent).toHaveTextContent('Projekt Wohnbau Lindengasse')
+    expect(left).toHaveTextContent('Projekt BIM-Referenzmodell')
     expect(model).toHaveTextContent('in 2 Projekten')
-    expect(model).toHaveTextContent('Neue Fassungen kommen in das Projekt, mit dem die Datei in Archicad verknüpft ist.')
-    expect(within(model).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „BIM-Referenzmodell“ kopieren' })).toBeInTheDocument()
+    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent(/^Neue Fassungen kommen nur ins Projekt Wohnbau Lindengasse: Dorthin schickt Archicad die Datei\./)
+    expect(within(sent).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „Wohnbau Lindengasse“ kopieren' })).toBeInTheDocument()
+    expect(within(left).queryByRole('switch')).toBeNull()
+    expect(left).toHaveTextContent('Kein Rechner schickt die Datei aus Archicad in dieses Projekt.')
+  })
+
+  it('names every project new versions go to, and says so where they go to none', async () => {
+    const elsewhere = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }
+    draw(card(client({ models: () => Promise.resolve({ models: [officeModels[0], elsewhere], hidden: 0 }) })))
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent(/^Neue Fassungen kommen in die Projekte Wohnbau Lindengasse und BIM-Referenzmodell: Jeder Rechner/)
+    expect(screen.getAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toHaveLength(2)
+    cleanup()
+    const nowhere = [officeModels[0], elsewhere].map((place) => ({ ...place, standing: { ...place.standing, copying: { kind: 'not-sent' as const } } }))
+    draw(card(client({ models: () => Promise.resolve({ models: nowhere, hidden: 0 }) })))
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent(/^In keines dieser Projekte kommen neue Fassungen/)
+    expect(screen.queryAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toEqual([])
   })
 
   it('switches the office and one model', async () => {

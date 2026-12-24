@@ -8,7 +8,7 @@ import { ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { useArrival } from '@/hooks/use-arrival'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
-import type { CadSharedModelView } from '@/lib/cad/states/state-wire'
+import { isSentHere, type CadSharedModelView } from '@/lib/cad/states/state-wire'
 import { CLAUSE_JOIN } from '@/lib/format'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
@@ -87,7 +87,7 @@ export function LinkedModelRow({
         )}
       </div>
       {!model.shares && sharesModels && <ShareOpenModel model={model} onAnswered={onChanged} declines={false} />}
-      {shared && shared.standing.copying.kind !== 'office-off' && <CopySwitch model={name} on={shared.standing.copying.kind === 'on'} onChange={copy} />}
+      {shared && isSentHere(shared.standing.copying) && <CopySwitch model={name} on={shared.standing.copying.kind === 'on'} onChange={copy} />}
       {shared && <CopyingSentence standing={shared.standing} />}
       <ConfirmDialog
         open={wrong}
@@ -109,7 +109,7 @@ function CopyState({ shared, projectId }: { shared: CadSharedModelView; projectI
   const t = useTranslations(cadCopy)
   const { version, stopped } = useCopyStanding()(shared.standing)
   const { kind } = shared.standing.copying
-  const beside = kind === 'office-off' ? stopped : kind === 'on' && shared.current ? t('sharing.current') : null
+  const beside = kind === 'office-off' || kind === 'not-sent' ? stopped : kind === 'on' && shared.current ? t('sharing.current') : null
   const versions = projectId && shared.documentId && shared.standing.newest ? modelFileHref(projectId, shared.documentId) : null
   return (
     <p className="text-meta text-muted-foreground" data-testid="cad-copy-state">

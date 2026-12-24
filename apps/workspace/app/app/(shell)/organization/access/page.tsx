@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import Link from 'next/link'
 import { Laptop, ShieldAlert } from 'lucide-react'
 
+import { CAD_PLACES } from '@/components/shell/cad-places'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { PageHeader } from '@/components/ui/page-header'
@@ -19,11 +20,13 @@ import {
   type OrganizationMemberWithRole,
 } from '@/lib/organizations/service'
 import { getTranslations } from '@/i18n/server'
+import { cadCopy } from '@/i18n/namespaces/cad'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 
 export default async function OrganizationAccessPage(): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const t = await getTranslations(organizationCopy)
+    const tCad = await getTranslations(cadCopy)
 
     const header = (
       <PageHeader title={t('sections.access.title')} subtitle={t('sections.access.subtitle')} />
@@ -59,12 +62,12 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
         {header}
         {isCadConnectorEnabled(session) && (
           <Link
-            href="/app/organization/cad#office-computers"
+            href={CAD_PLACES.officeComputers.path}
             className="text-muted-foreground hover:text-foreground flex items-center gap-2 self-start text-sm underline underline-offset-4"
             data-attr="access-to-computers"
           >
             <Laptop className="size-4" aria-hidden />
-            {t('access.computers')}
+            {tCad(CAD_PLACES.officeComputers.title)}
           </Link>
         )}
 

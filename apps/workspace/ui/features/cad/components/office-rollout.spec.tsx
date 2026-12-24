@@ -1,27 +1,36 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { OfficeCadClient } from '@/adapters/api/office-cad-client'
 import { I18nProvider } from '@/i18n'
+import { organizationCopy } from '@/i18n/namespaces/organization'
 import type { CadInstaller, OfficeFacts } from '@/lib/cad/setup-wire'
+import type { ProviderKeeping } from '@/lib/model-config/provider-keeping'
 import { CONTACT_EMAIL } from '@/lib/brand'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider } from '@/shared/context'
+import { OfficeCopyingProvider } from '../hooks/office-copying'
+import { OfficeCopiesCard } from './office-copies'
 import { OfficeRolloutCard } from './office-rollout'
 
 const WINDOWS: CadInstaller = { system: 'windows', signed: false, fileName: 'setup.exe', address: 'https://files.example.test/setup.exe', version: null, sha256: '0a'.repeat(32) }
 const MACOS: CadInstaller = { system: 'macos', signed: true, fileName: 'setup.pkg', address: 'https://files.example.test/setup.pkg', version: null, sha256: null }
 
-let keepsNothing = true
+const KEEPS_NOTHING: ProviderKeeping = { kind: 'keeps-nothing', refusedFunctions: 0 }
+let keeping: ProviderKeeping = KEEPS_NOTHING
 const TWO_COMPANIES: OfficeFacts['models'] = {
   makers: [{ company: 'Anthropic', seatCountryId: 'US' }, { company: 'Mistral AI', seatCountryId: 'FR' }],
   modelsWithoutMaker: [],
   throughPlatformProvider: true,
 }
 let models: OfficeFacts['models'] = TWO_COMPANIES
+let copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
 const card = (...installers: CadInstaller[]) =>
   render(
     <I18nProvider initialLocale="de" fixedLocale>
       <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
-        <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', providersKeepNothing: keepsNothing, models }} />
+        <OfficeCopyingProvider {...copying}>
+          <OfficeRolloutCard installers={installers} facts={{ storedIn: 'Wien', keeping, models }} />
+        </OfficeCopyingProvider>
       </AppConfigProvider>
     </I18nProvider>
   )
@@ -35,8 +44,9 @@ const clipboard = (writeText: (value: string) => Promise<void>) =>
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
 
 afterEach(() => {
-  keepsNothing = true
+  keeping = KEEPS_NOTHING
   models = TWO_COMPANIES
+  copying = { initial: true, canEdit: true, save: (on: boolean) => Promise.resolve(on) }
   cleanup()
 })
 
@@ -50,14 +60,14 @@ describe('what the office sends its IT', () => {
       'Archicad 25 bis 30 ist installiert und geschlossen',
       'Administratorrechte sind nötig, auch wenn eine Person die Datei selbst öffnet. Einmal je Rechner',
       'noch nicht signiert. Wer sie selbst öffnet, sieht ein blaues Fenster',
-      `${'0a'.repeat(32)}\n  certutil -hashfile setup.exe SHA256`,
+      `${'0a'.repeat(32)}\n\n  certutil -hashfile setup.exe SHA256`,
       'Der Befehl endet mit 0',
       'Jede Person meldet sich dort einmal',
       `holt sich die Person den unter ${window.location.origin}/app/cad, bei „Archicad fragt nach einem Code“`,
       `Aktualisieren: Welcher Rechner eine neue Version braucht, steht in der Liste der Rechner des Büros: ${window.location.origin}/app/organization/cad#office-computers. Das Büro schickt dann diesen Text noch einmal`,
       'in Archicad\\remove.exe" /VERYSILENT',
-      `die Verbindung dieses Rechners: ${window.location.origin}/app/organization/cad#office-computers`,
-      'die sich dort angemeldet hat:\n  Windows: Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“',
+      `die Verbindung dieses Rechners beendet: ${window.location.origin}/app/organization/cad#office-computers`,
+      'Welche zurückbleibt:\n  Windows: Wer selbst unter „Installierte Apps“ entfernt oder den Befehl im eigenen Benutzerkonto ausführt, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt unter Anmeldeinformationsverwaltung › Windows-Anmeldeinformationen › Generische Anmeldeinformationen: „cad-connector“.',
       `nur ausgehende ${window.location.protocol === 'http:' ? 'HTTP' : 'HTTPS'}-Verbindungen zu ${window.location.origin} auf (Port ${new URL(window.location.origin).port || (window.location.protocol === 'http:' ? '80' : '443')}). Mit Archicad spricht es nur auf demselben Rechner (127.0.0.1). Eingehend muss nichts freigegeben werden.`,
       `Fragen an uns: ${CONTACT_EMAIL}`,
     ])
@@ -71,7 +81,7 @@ describe('what the office sends its IT', () => {
     expect(text()).toContain('Die Windows-Datei ist noch nicht signiert')
     expect(text()).not.toContain('Die Mac-Datei ist noch nicht signiert')
     expect(text()).toContain('uninstall.sh')
-    expect(text()).toContain('Generische Anmeldeinformationen: „cad-connector“\n  Mac: Schlüsselbundverwaltung, Eintrag „cad-connector“')
+    expect(text()).toContain('Generische Anmeldeinformationen: „cad-connector“.\n  Mac: Wer beim Entfernen am Bildschirm angemeldet ist, wird abgemeldet. Die Anmeldung jedes anderen Kontos bleibt in der Schlüsselbundverwaltung, Eintrag „cad-connector“.')
   })
 
   it('shows what Windows asks and what to press, only while the file is not signed', () => {
@@ -99,10 +109,25 @@ describe('what the office sends its IT', () => {
     expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
     expect(provider).toMatch(/auch außerhalb der EU.*Dort wird nichts davon gespeichert oder zum Trainieren verwendet/)
     cleanup()
-    keepsNothing = false
+    keeping = { kind: 'may-keep' }
     card(WINDOWS)
     expect(all()).toContain('darf der Anbieter sie speichern')
     expect(all()).not.toContain('Trainieren')
+  })
+
+  it('says what the AI settings say when it cannot be checked that no provider keeps anything', () => {
+    keeping = { kind: 'unchecked' }
+    card(WINDOWS)
+    const provider = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
+    expect(provider).toContain('So ist Ihr Büro eingestellt: Die Anbieter dürfen nichts davon speichern oder zum Trainieren verwenden.')
+    expect(provider).toContain(organizationCopy.messages.de.models.zdrCoverageUnknown)
+    expect(provider).not.toContain('Dort wird nichts davon gespeichert')
+  })
+
+  it('says how many tasks are refused because their model runs at no provider that keeps nothing', () => {
+    keeping = { kind: 'keeps-nothing', refusedFunctions: 2 }
+    card(WINDOWS)
+    expect(all()).toMatch(/Dort wird nichts davon gespeichert oder zum Trainieren verwendet\.2 Funktionen laufen mit dem gewählten Modell bei keinem Anbieter, der nichts speichert\./)
   })
 
   it('names in plain words the companies whose models this office uses, and the country each is from', () => {
@@ -110,9 +135,9 @@ describe('what the office sends its IT', () => {
     card(WINDOWS)
     expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.So ist Ihr Büro eingestellt/)
     cleanup()
-    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['typesafe/jev-1.13'], throughPlatformProvider: false }
+    models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'], throughPlatformProvider: false }
     card(WINDOWS)
-    expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für typesafe/jev-1.13 ist kein Unternehmen hinterlegt.')
+    expect(provider()).toContain('Ihr Büro nutzt derzeit KI-Modelle von Lab.Für Jev 1.13 ist kein Unternehmen hinterlegt.')
     cleanup()
     models = null
     card(WINDOWS)
@@ -164,5 +189,65 @@ describe('what the office sends its IT', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Text kopieren' }))
     await screen.findByText(/Der Text ist markiert/)
     await waitFor(() => expect(window.getSelection()?.toString()).toContain('/VERYSILENT'))
+  })
+})
+
+describe('the decision whether models are copied', () => {
+  const steps = () => within(screen.getByRole('heading', { name: 'Das machen Sie' }).parentElement as HTMLElement).getAllByRole('listitem')
+
+  it('is a step of the person who decides, before the IT gets its text, with how it stands and the switch right there', async () => {
+    card(WINDOWS)
+    const decision = screen.getByTestId('cad-rollout-copying')
+    const at = (found: (step: HTMLElement) => boolean) => steps().findIndex(found)
+    expect(at((step) => step.contains(decision))).toBeLessThan(at((step) => (step.textContent ?? '').includes('Diesen fertigen Text')))
+    expect(decision).toHaveTextContent('Derzeit eingeschaltet')
+    expect(within(decision).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
+    fireEvent.click(within(decision).getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
+    await waitFor(() => expect(decision).toHaveTextContent('Derzeit ausgeschaltet'))
+    expect(text()).toContain('In ein Projekt kopiert wird nichts, das Büro hat es ausgeschaltet.')
+  })
+
+  it('is the one decision the switch further down the page shows too', async () => {
+    const office: OfficeCadClient = {
+      computers: () => Promise.resolve({ computers: [], notConnected: [] }),
+      endComputer: () => Promise.resolve(),
+      models: () => Promise.resolve({ models: [], hidden: 0 }),
+      pause: () => Promise.resolve(),
+      deleteCopies: () => Promise.resolve(),
+    }
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <AppConfigProvider config={{ authRequired: false, fileUpload: getFileUploadConfigFromEnv() }}>
+          <OfficeCopyingProvider {...copying}>
+            <OfficeRolloutCard installers={[WINDOWS]} facts={{ storedIn: 'Wien', keeping: KEEPS_NOTHING, models }} />
+            <OfficeCopiesCard storedIn="Wien" client={office} />
+          </OfficeCopyingProvider>
+        </AppConfigProvider>
+      </I18nProvider>
+    )
+    const switches = () => screen.getAllByRole('switch', { name: 'Modelle ins Projekt kopieren' })
+    expect(switches()).toHaveLength(2)
+    fireEvent.click(within(screen.getByTestId('cad-rollout-copying')).getByRole('switch'))
+    await waitFor(() => expect(switches().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'false']))
+  })
+
+  it('shows the decision but no press to whoever may not make it', () => {
+    copying = { ...copying, initial: false, canEdit: false }
+    card(WINDOWS)
+    const decision = screen.getByTestId('cad-rollout-copying')
+    expect(decision).toHaveTextContent('Derzeit ausgeschaltet')
+    expect(within(decision).getByRole('switch')).toBeDisabled()
+    expect(text()).toContain('das Büro hat es ausgeschaltet')
+  })
+})
+
+describe('new versions, later', () => {
+  it('says where a computer that is out of date shows, in the words of that list, and promises no message', () => {
+    card(WINDOWS)
+    const updates = screen.getByTestId('cad-rollout-updates')
+    expect(updates).toHaveTextContent('„aktuell“')
+    expect(updates).toHaveTextContent('„neue Version … verfügbar“')
+    expect(updates).toHaveTextContent('Eine Nachricht bekommen Sie dafür nicht')
+    expect(leadsTo('Verbundene Rechner des Büros')).toBe('/app/organization/cad#office-computers')
   })
 })

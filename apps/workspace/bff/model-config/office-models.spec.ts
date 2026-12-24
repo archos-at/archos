@@ -20,6 +20,12 @@ vi.mock('./backend-defaults', async (importOriginal) => ({
   getWorkflowLlmBaseUrls: (): unknown => getWorkflowLlmBaseUrls(),
 }))
 
+const fetchModelCatalog = vi.fn()
+vi.mock('./openrouter', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./openrouter')>()),
+  fetchModelCatalog: (): unknown => fetchModelCatalog(),
+}))
+
 import { AGENT_GROUPS } from './agent-groups'
 import { officeModels } from './office-models'
 
@@ -36,6 +42,7 @@ beforeEach(() => {
   getActiveModelOverrides.mockResolvedValue(null)
   getGroupDefaultSources.mockResolvedValue(inherited({ agent: 'anthropic/claude-opus-5.5', small: 'openai/gpt-6-luna', vision: 'openai/gpt-6-luna' }))
   getWorkflowLlmBaseUrls.mockResolvedValue(everyRefOn('https://openrouter.ai/api/v1'))
+  fetchModelCatalog.mockRejectedValue(new Error('offline'))
 })
 
 describe('the companies behind the office’s models', () => {
@@ -50,9 +57,11 @@ describe('the companies behind the office’s models', () => {
     expect((await officeModels('org_1'))?.makers).toEqual([{ company: 'Mistral AI', seatCountryId: 'FR' }])
   })
 
-  it('lists a model whose company no record holds by its id, beside the companies it knows', async () => {
+  it('lists a model whose company no record holds by the name a person reads, beside the companies it knows', async () => {
     getActiveModelOverrides.mockResolvedValue({ vision: 'typesafe/jev-1.13' })
-    expect(await officeModels('org_1')).toMatchObject({ makers: [ANTHROPIC, OPENAI], modelsWithoutMaker: ['typesafe/jev-1.13'] })
+    expect(await officeModels('org_1')).toMatchObject({ makers: [ANTHROPIC, OPENAI], modelsWithoutMaker: ['Jev 1.13'] })
+    fetchModelCatalog.mockResolvedValue([{ id: 'typesafe/jev-1.13', name: 'Typesafe: Jev One' }])
+    expect(await officeModels('org_1')).toMatchObject({ modelsWithoutMaker: ['Jev One'] })
   })
 
   it('says the work goes through the platform’s provider only where every model call does, or the office’s own key there', async () => {

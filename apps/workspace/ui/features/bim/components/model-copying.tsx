@@ -5,6 +5,7 @@ import { InspectorGroup } from '@/components/ui/inspector-group'
 import { CopySwitch, CopyingSentence, problemOf, useCadClient, useSharedModel } from '@/features/cad'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
+import { isSentHere } from '@/lib/cad/states/state-wire'
 import { cn } from '@/lib/utils'
 
 /** At the model itself: whether it still follows what somebody has open, and the switch for that. */
@@ -37,7 +38,7 @@ export function ModelCopying({
 
   return (
     <InspectorGroup className={cn('flex flex-col gap-1 px-3 py-2', className)} data-testid="model-copying">
-      {mayChange && shared.standing.copying.kind !== 'office-off' && (
+      {mayChange && isSentHere(shared.standing.copying) && (
         <CopySwitch model={shared.name} on={shared.standing.copying.kind === 'on'} onChange={copy} />
       )}
       <CopyingSentence standing={shared.standing} />
