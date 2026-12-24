@@ -96,6 +96,7 @@ export const knowledge = {
     searchClose: 'Close search',
     failedTitle: 'This document could not be opened here',
     failedBody: 'The file may be damaged, or the connection dropped while it loaded. Try again, or open it in the browser’s own viewer.',
+    missingBody: 'The file is not found at this address. If it was only just made, try again in a moment; otherwise it was removed.',
     retry: 'Try again',
     openInBrowser: 'Open in browser',
     passwordTitle: 'This document is password-protected',

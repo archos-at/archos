@@ -18,7 +18,7 @@ export function HostGround({ className, children }: { className?: string; childr
   return <div className={cn('relative min-h-0 min-w-0', className)}>{children}</div>
 }
 
-export const PdfFailure: FC<{ href: string; onRetry: () => void }> = ({ href, onRetry }) => {
+export const PdfFailure: FC<{ href: string; missing: boolean; onRetry: () => void }> = ({ href, missing, onRetry }) => {
   const t = useTranslations(knowledgeCopy)
   return (
     <EmptyState
@@ -26,7 +26,7 @@ export const PdfFailure: FC<{ href: string; onRetry: () => void }> = ({ href, on
       icon={AlertTriangle}
       tone="warning"
       title={t('viewer.failedTitle')}
-      description={t('viewer.failedBody')}
+      description={t(missing ? 'viewer.missingBody' : 'viewer.failedBody')}
       data-testid="pdf-load-failed"
       action={
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -34,17 +34,19 @@ export const PdfFailure: FC<{ href: string; onRetry: () => void }> = ({ href, on
             <RotateCcw aria-hidden />
             {t('viewer.retry')}
           </Button>
-          <Button asChild variant="ghost" size="sm">
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => capturePosthog('document_opened', { kind: 'pdf', library: 'browser' })}
-            >
-              <ExternalLink aria-hidden />
-              {t('viewer.openInBrowser')}
-            </a>
-          </Button>
+          {missing ? null : (
+            <Button asChild variant="ghost" size="sm">
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => capturePosthog('document_opened', { kind: 'pdf', library: 'browser' })}
+              >
+                <ExternalLink aria-hidden />
+                {t('viewer.openInBrowser')}
+              </a>
+            </Button>
+          )}
         </div>
       }
     />

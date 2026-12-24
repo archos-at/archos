@@ -10,6 +10,9 @@ fixes:
     Ending a highlight or taking back a change now leaves you on the story you
     went to yourself, and elements that cannot be lit up where you look are
     named with the floor plan they are on.
+  - >
+    A document that is not found where the viewer looks for it is now said to
+    be missing, no longer that it may be damaged.
 improvements:
   - >
     When ARCHOS recalls an earlier model change, it now says how many elements
