@@ -48,10 +48,10 @@ export function normalizeScreeningPolicy(policy: UploadScreeningPolicy): UploadS
 const samePolicy = (a: UploadScreeningPolicy, b: UploadScreeningPolicy): boolean =>
   JSON.stringify(normalizeScreeningPolicy(a)) === JSON.stringify(normalizeScreeningPolicy(b))
 
-export const UploadScreeningCard: FC<{ canEdit: boolean }> = ({ canEdit }) => {
+export const UploadScreeningCard: FC<{ canEdit: boolean; initial?: UploadScreeningState }> = ({ canEdit, initial }) => {
   const t = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
-  const [state, setState] = useState<UploadScreeningState | null>(null)
+  const [state, setState] = useState<UploadScreeningState | null>(initial ?? null)
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -63,11 +63,13 @@ export const UploadScreeningCard: FC<{ canEdit: boolean }> = ({ canEdit }) => {
     }
   }, [])
 
+  const known = initial !== undefined
   useEffect(() => {
+    if (known) return
     const controller = new AbortController()
     void load(controller.signal)
     return () => controller.abort()
-  }, [load])
+  }, [known, load])
 
   if (failed) {
     return (

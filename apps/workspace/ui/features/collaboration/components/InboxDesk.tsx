@@ -19,7 +19,7 @@ import { InboxWaitingOn } from './InboxWaitingOn'
 
 export interface InboxDeskProps {
   askers: readonly InboxAsker[]
-  arriving: readonly ArrivingUpload[]
+  arriving: readonly ArrivingUpload[] | null
   changed: readonly InboxProjectNews[]
   openId: string | null
   viewerId: string | null
@@ -45,10 +45,11 @@ function Part({ id, title, action, children }: { id: string; title: string; acti
   )
 }
 
-/** Those who wait for the reader, what came in, and those the reader waits for. */
+/** Those who wait for the reader, what came in, and those the reader waits for. A part shows once the one above it is there, so none moves. */
 export function InboxDesk({ askers, arriving, changed, openId, viewerId, requests, news, waitingOn, onPick, onPickUpload, onSeenAll }: InboxDeskProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
-  const quiet = !news.loading && !news.error && changed.length === 0 && arriving.length === 0
+  const newsLoading = news.loading || arriving === null
+  const quiet = !newsLoading && !news.error && changed.length === 0 && arriving.length === 0
   return (
     <div className="arrives flex flex-col gap-9">
       {requests.loading ? (
@@ -65,22 +66,24 @@ export function InboxDesk({ askers, arriving, changed, openId, viewerId, request
           <InboxMore list={requests} />
         </div>
       )}
-      <Part
-        id="inbox-changed"
-        title={t('inbox.news.title')}
-        action={
-          changed.length > 0 && (
-            <Button variant="ghost" size="sm" className="text-muted-foreground -me-2.5" onClick={onSeenAll} data-testid="inbox-news-finish" data-attr="inbox-news-finish">
-              {t('inbox.news.seenAll')}
-            </Button>
-          )
-        }
-      >
-        {news.loading ? <InboxQueueSkeleton /> : news.error ? <EmptyState title={t('inbox.errors.loadFailed')} /> : <InboxNews arriving={arriving} blocks={changed} openId={openId} onPick={onPick} onPickUpload={onPickUpload} />}
-        {quiet && <p className="arrives text-muted-foreground">{t('inbox.news.empty')}</p>}
-        <InboxMore list={news} />
-      </Part>
-      {(waitingOn.waiting.length > 0 || waitingOn.failed) && (
+      {!requests.loading && (
+        <Part
+          id="inbox-changed"
+          title={t('inbox.news.title')}
+          action={
+            changed.length > 0 && (
+              <Button variant="ghost" size="sm" className="text-muted-foreground -me-2.5" onClick={onSeenAll} data-testid="inbox-news-finish" data-attr="inbox-news-finish">
+                {t('inbox.news.seenAll')}
+              </Button>
+            )
+          }
+        >
+          {newsLoading ? <InboxQueueSkeleton /> : news.error ? <EmptyState title={t('inbox.errors.loadFailed')} /> : <InboxNews arriving={arriving} blocks={changed} openId={openId} onPick={onPick} onPickUpload={onPickUpload} />}
+          {quiet && <p className="arrives text-muted-foreground">{t('inbox.news.empty')}</p>}
+          <InboxMore list={news} />
+        </Part>
+      )}
+      {!requests.loading && !newsLoading && (waitingOn.waiting.length > 0 || waitingOn.failed) && (
         <Part id="inbox-waiting" title={t('inbox.waitingOn.title')}>
           {waitingOn.failed && waitingOn.waiting.length === 0 ? <p className="text-muted-foreground">{t('inbox.waitingOn.failed')}</p> : <InboxWaitingOn {...waitingOn} />}
         </Part>

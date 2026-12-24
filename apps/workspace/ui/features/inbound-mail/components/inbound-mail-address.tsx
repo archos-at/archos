@@ -50,7 +50,7 @@ import { inboundMailPaths } from '@/lib/inbound-mail/paths'
 import { contactCard, contactCardFileName } from '../lib/vcard'
 import { useInboundMailAddress, type AddressState } from '../hooks/use-inbound-mail-address'
 import { FactLine } from './inbound-mail-atoms'
-import { AddressValue, useActiveInboundMailAddress, type AddressSurface } from '../address-value'
+import { AddressValue, type AddressSurface } from '../address-value'
 import { OwnDomainDkimLine } from './own-domain-dkim-line'
 import { AddressSetup, ForwardingAddresses } from './address-setup'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -293,13 +293,11 @@ export function InboundMailAddressBlock({
 export interface InboundMailAddressTileProps {
   projectId: string
   projectName: string
-  client?: InboundMailAddressClient
+  address: string
 }
 
-export function InboundMailAddressTile({ projectId, projectName, client }: InboundMailAddressTileProps): JSX.Element | null {
+export function InboundMailAddressTile({ projectId, projectName, address }: InboundMailAddressTileProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
-  const address = useActiveInboundMailAddress(projectId, client)
-  if (!address) return null
   return (
     <BentoTile
       label={t('address.label')}
@@ -463,12 +461,13 @@ export interface InboundMailAddressCardProps {
   projectId: string
   projectName: string
   client?: InboundMailAddressClient
+  initial?: AddressState
 }
 
-export function InboundMailAddressCard({ projectId, projectName, client }: InboundMailAddressCardProps): JSX.Element {
+export function InboundMailAddressCard({ projectId, projectName, client, initial }: InboundMailAddressCardProps): JSX.Element {
   const t = useTranslations(inboundMailCopy)
   const tSettings = useTranslations(settingsCopy)
-  const address = useInboundMailAddress(projectId, true, client)
+  const address = useInboundMailAddress(projectId, true, client, initial)
   const actions = useAddressActions(address)
   const [confirm, setConfirm] = useState<'rotate' | 'switchOff' | null>(null)
   const ready = address.state.kind === 'ready' ? address.state.address : null

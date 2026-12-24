@@ -126,9 +126,6 @@ export const ProfileControls: FC<ProfileControlsProps> = ({
         </CardContent>
       </Card>
 
-      {/* System notifications for the inbox (ADR-0112); draws nothing where the
-          deployment has no keys. */}
-      <NotificationSettings />
       {releaseNoticeEnabled !== undefined && <WhatsNewNoticeSettings initialEnabled={releaseNoticeEnabled} />}
 
       {/* Reasoning trace (Herleitung) — technical steps are a per-user opt-in */}
@@ -213,6 +210,10 @@ export const ProfileControls: FC<ProfileControlsProps> = ({
 
       {/* Live WorkOS session + security widgets */}
       {authRequired && <AccountWidgets />}
+
+      {/* System notifications for the inbox (ADR-0112); draws nothing where the
+          deployment has no keys. Last, for only the browser knows how tall it is. */}
+      <NotificationSettings />
     </>
   )
 }

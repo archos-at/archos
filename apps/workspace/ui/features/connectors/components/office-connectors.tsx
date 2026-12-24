@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { connectorsCopy } from '@/i18n/namespaces/connectors'
 import { OWN_CONNECTORS_PAGE, ownConnectorHref } from '@/lib/connectors/pages'
-import type { ConnectorView } from '@/lib/connectors/wire'
+import type { ConnectorList, ConnectorView } from '@/lib/connectors/wire'
 import { useAdding } from '../hooks/use-adding'
 import { useConnectors } from '../hooks/use-connectors'
 import { AddConnectorDialog } from './add-connector-dialog'
@@ -25,10 +25,10 @@ import { RemoveConnectorDialog } from './remove-connector-dialog'
 const rowOf = (id: string): string => `[data-connector-id="${CSS.escape(id)}"]`
 
 /** What the office offers everybody. Signing in and the settings of the tools are each person's own. */
-export function OfficeConnectors(): JSX.Element {
+export function OfficeConnectors({ initial }: { initial?: ConnectorList }): JSX.Element {
   const t = useTranslations(connectorsCopy)
   const router = useRouter()
-  const connectors = useConnectors()
+  const connectors = useConnectors(initial)
   const { list, failed, load } = connectors
   const adding = useAdding()
   const root = useRef<HTMLDivElement>(null)

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { BookOpenCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { UploadHistory } from '@/features/uploads/components/upload-history'
+import type { FirstUploads } from '@/features/uploads'
 import { useTranslations } from '@/i18n'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { uploadBatchesCopy } from '@/i18n/namespaces/upload-batches'
@@ -16,6 +17,7 @@ export interface DocumentsSettingsProps {
   currentUserId: string | null
   canReindex: boolean
   showKnowledgeLink: boolean
+  firstUploads?: FirstUploads
   inboundMailAddress?: ReactNode
 }
 
@@ -24,6 +26,7 @@ export function DocumentsSettings({
   currentUserId,
   canReindex,
   showKnowledgeLink,
+  firstUploads,
   inboundMailAddress,
 }: DocumentsSettingsProps): JSX.Element {
   const t = useTranslations(settingsCopy)
@@ -35,7 +38,7 @@ export function DocumentsSettings({
         title={t('project.documents.uploadsTitle')}
         description={tUploads('history.description')}
       >
-        <UploadHistory projectId={projectId} currentUserId={currentUserId} />
+        <UploadHistory projectId={projectId} currentUserId={currentUserId} first={firstUploads} />
       </SettingsPanel>
 
       {inboundMailAddress}

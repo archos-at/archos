@@ -17,10 +17,12 @@ import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
 import { SkillsSection } from '@/features/skills/components/skills-section'
+import { skillsInReachOf } from '@/features/skills/lib/skills-in-reach'
 import { isConnectorsEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
+import { listSkills } from '@/lib/skills/service'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
 
 const KNOWN_ROLE_SLUGS = new Set(['org-platform-owner', 'admin', 'member'])
@@ -67,6 +69,16 @@ export default async function ProfilePage(): Promise<JSX.Element> {
           () => true,
         )
       : undefined
+
+    const skills =
+      session.organizationId && isSkillsEnabled(session)
+        ? await listSkills(session)
+            .then(skillsInReachOf)
+            .catch((error: unknown) => {
+              console.error('[skills] the list could not be read for the profile:', error)
+              return undefined
+            })
+        : undefined
 
     const organizationName = session.organizationId
       ? await resolveOrganizationName(session.organizationId)
@@ -179,7 +191,9 @@ export default async function ProfilePage(): Promise<JSX.Element> {
             </Card>
           )}
 
-          {session.organizationId && isSkillsEnabled(session) && <SkillsSection holder="user" canWrite />}
+          {session.organizationId && isSkillsEnabled(session) && (
+            <SkillsSection holder="user" canWrite initial={skills} />
+          )}
 
           {/* Only a person with an organization can connect an agent to it. */}
           {session.organizationId && (

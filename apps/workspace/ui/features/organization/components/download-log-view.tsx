@@ -32,18 +32,19 @@ export interface DownloadLogPerson {
 
 interface DownloadLogViewProps {
   people: readonly DownloadLogPerson[]
+  keptForDays?: number | null
 }
 
 const ANY = '__any__'
 
-export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
+export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const [draft, setDraft] = useState<DownloadLogFilters>(NO_FILTERS)
   const [applied, setApplied] = useState<DownloadLogFilters>(NO_FILTERS)
   const [entries, setEntries] = useState<DownloadLogEntry[] | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [retentionDays, setRetentionDays] = useState<number | null>(null)
+  const [retentionDays, setRetentionDays] = useState(keptForDays)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const requestRef = useRef(0)

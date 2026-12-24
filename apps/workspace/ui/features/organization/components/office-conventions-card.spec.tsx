@@ -48,6 +48,18 @@ describe('OfficeConventionsCard', () => {
     expect(screen.getByRole('button', { name: 'Zurücknehmen' })).toBeTruthy()
   })
 
+  it('stands with what the server read, and asks nothing', () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <OfficeConventionsCard initial={view(null)} />
+      </I18nProvider>
+    )
+    expect(screen.getByText('In 4 von 5 Projekten zu sehen')).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('says so when nothing is learned', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...view(null), lines: [] })))
     renderCard()

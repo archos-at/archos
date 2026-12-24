@@ -31,6 +31,7 @@ import {
   type SkillScope,
 } from '@/adapters/api/skills-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SkillsInReach } from '../lib/skills-in-reach'
 import { SkillCategoryManager } from './skill-category-manager'
 import { SkillDetail } from './skill-detail'
 import { SkillEditorDialog } from './skill-editor-dialog'
@@ -39,16 +40,17 @@ export interface SkillsSectionProps {
   holder: SkillScope
   projectId?: string
   canWrite: boolean
+  initial?: SkillsInReach
 }
 
 function rowKey(skill: SkillListItem): string {
   return skill.id ?? `platform:${skill.name}`
 }
 
-export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProps): JSX.Element {
+export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSectionProps): JSX.Element {
   const t = useTranslations(skillsCopy)
-  const [skills, setSkills] = useState<SkillListItem[] | null>(null)
-  const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
+  const [skills, setSkills] = useState<SkillListItem[] | null>(initial?.skills ?? null)
+  const [categories, setCategories] = useState<SkillCategoryListItem[]>(initial?.categories ?? [])
   const [error, setError] = useState(false)
   const [editor, setEditor] = useState<{ open: boolean; skill: SkillListItem | null; key: number }>({
     open: false,
@@ -70,9 +72,10 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
       .catch(() => setError(true))
   }, [projectId])
 
+  const known = initial !== undefined
   useEffect(() => {
-    load()
-  }, [load])
+    if (!known) load()
+  }, [known, load])
 
   const own = useMemo(() => (skills ?? []).filter((skill) => skill.scope === holder), [skills, holder])
   const offers = useMemo(

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { act, render, screen, waitFor, within } from '@/test-utils'
+import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { AnnotationRequestError, getAnnotation } from '@/lib/annotations/client'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -234,6 +234,100 @@ describe('InboxWorkspace', () => {
     serve('requests', [])
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-pane')).toHaveTextContent('All seen. What comes in next opens here.')
+  })
+
+  test('shows each part only once the one above it is there, so none moves when one arrives late', () => {
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: true, failed: false, remind: vi.fn() })
+    vi.mocked(useArrivingUploads).mockReturnValue(null)
+    serve('requests', [], { loading: true })
+    serve('news', [news])
+    const view = render(<InboxWorkspace />)
+    const parts = (): string[] => ['inbox-askers', 'inbox-changed', 'inbox-news-block', 'inbox-shelf-later'].filter((id) => screen.queryByTestId(id))
+    expect(parts()).toEqual([])
+    expect(screen.queryByTestId('inbox-opened-entry')).toBeNull()
+
+    serve('requests', [newer])
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed'])
+
+    vi.mocked(useArrivingUploads).mockReturnValue([])
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block'])
+
+    vi.mocked(useWaitingOn).mockReturnValue({ waiting: [], loading: false, failed: true, remind: vi.fn() })
+    view.rerender(<InboxWorkspace />)
+    expect(parts()).toEqual(['inbox-askers', 'inbox-changed', 'inbox-news-block', 'inbox-shelf-later'])
+  })
+
+  test('the offer to be notified, which comes late, has nothing below it', () => {
+    render(<InboxWorkspace offer={<p>Offer</p>} />)
+    const footer = screen.getByText('Offer').parentElement!
+    expect(footer.lastElementChild).toBe(screen.getByText('Offer'))
+    expect(footer).toContainElement(screen.getByTestId('inbox-shelf-later'))
+  })
+
+  describe('while somebody points at the list', () => {
+    const urgent = row('urgent', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-01T08:00:00Z', updatedAt: '2026-10-30T08:00:00Z' })
+    const fresh = row('fresh', { ...news, id: 'fresh', matterKey: 'matter-fresh', updatedAt: '2026-10-30T09:00:00Z' })
+
+    test('what comes in waits in a line that is always there, and comes in once the pointer leaves', async () => {
+      const user = userEvent.setup()
+      serve('requests', [newer, older])
+      serve('news', [news])
+      const view = render(<InboxWorkspace />)
+      const line = screen.getByTestId('inbox-arrivals')
+      await user.hover(screen.getAllByTestId('inbox-entry')[0]!)
+
+      serve('requests', [urgent, newer, older])
+      serve('news', [fresh, news])
+      view.rerender(<InboxWorkspace />)
+      expect(ids()).toEqual(['newer', 'older'])
+      expect(newsIds()).toEqual(['news'])
+      expect(screen.getByTestId('inbox-standing')).toHaveTextContent('Anna Weber is waiting for you')
+      expect(within(line).getByTestId('inbox-show-waiting')).toHaveTextContent('Show 2 new entries')
+
+      await user.hover(screen.getByTestId('inbox-pane'))
+      expect(ids()).toEqual(['urgent', 'newer', 'older'])
+      expect(newsIds()).toEqual(['fresh', 'news'])
+      expect(screen.getByTestId('inbox-arrivals')).toBe(line)
+      expect(screen.queryByTestId('inbox-show-waiting')).toBeNull()
+    })
+
+    test('a press on that line shows it at once, and the cursor stands at the new standing', async () => {
+      const user = userEvent.setup()
+      serve('requests', [newer])
+      const view = render(<InboxWorkspace />)
+      await user.hover(screen.getByTestId('inbox-entry'))
+      serve('requests', [urgent, newer])
+      view.rerender(<InboxWorkspace />)
+      fireEvent.click(screen.getByTestId('inbox-show-waiting'))
+      expect(ids()).toEqual(['urgent', 'newer'])
+      expect(screen.getByTestId('inbox-standing')).toHaveFocus()
+      expect(screen.queryByTestId('inbox-show-waiting')).toBeNull()
+    })
+
+    test('an entry that changes keeps its place, one that is dealt with goes, and older ones load in', async () => {
+      const user = userEvent.setup()
+      serve('news', [news, { ...seen, updatedAt: '2026-10-28T08:00:00Z' }], { hasMore: true })
+      const view = render(<InboxWorkspace />)
+      await user.hover(screen.getAllByTestId('inbox-news-entry')[0]!)
+      serve('news', [{ ...seen, updatedAt: '2026-10-30T08:00:00Z' }, news, row('older-news', { ...news, id: 'older-news', matterKey: 'matter-older-news', updatedAt: '2026-10-20T08:00:00Z' })])
+      view.rerender(<InboxWorkspace />)
+      expect(newsIds()).toEqual(['news', 'seen', 'older-news'])
+      serve('news', [{ ...seen, updatedAt: '2026-10-30T08:00:00Z' }])
+      view.rerender(<InboxWorkspace />)
+      expect(newsIds()).toEqual(['seen'])
+    })
+  })
+
+  test('a request that comes in does not replace the entry that opened by itself', async () => {
+    serve('requests', [newer])
+    const view = render(<InboxWorkspace />)
+    expect(await screen.findByText('Body of mark-newer')).toBeInTheDocument()
+    serve('requests', [row('first', { askedBy: 'u-lukas', askedByName: 'Lukas Berger', createdAt: '2026-10-01T08:00:00Z' }), newer])
+    view.rerender(<InboxWorkspace />)
+    expect(ids()).toEqual(['first', 'newer'])
+    expect(current()).toBe('newer')
   })
 
   test('puts away the news it showed with one press and can take it back', async () => {

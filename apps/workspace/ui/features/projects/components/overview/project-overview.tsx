@@ -30,6 +30,7 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatBytes, formatDate } from '@/lib/format'
 import type { ProjectOverviewData } from '../../types'
+import type { MemoryGlance } from '../../lib/memory-glance'
 import { settingsSectionHref } from '../../lib/settings-sections'
 import { ProjectDeleteDialog } from '../project-delete-dialog'
 import { ProjectLifecycleCard } from '../project-lifecycle-card'
@@ -62,6 +63,7 @@ export interface ProjectOverviewProps {
   data: ProjectOverviewData
   activity: ProjectActivityView
   usage: ProjectUsageView | null
+  memory: MemoryGlance | null
   projectRecord?: ProjectRecordView
   similar?: ReactNode
   setupOpen?: boolean
@@ -74,6 +76,7 @@ export function ProjectOverview({
   data,
   activity,
   usage,
+  memory,
   projectRecord,
   similar,
   setupOpen = false,
@@ -101,7 +104,7 @@ export function ProjectOverview({
           recent={data.recentDocuments}
           href={settingsSectionHref(id, 'documents')}
         />
-        <MemoryTile projectId={id} href={settingsSectionHref(id, 'memory')} />
+        <MemoryTile memory={memory} href={settingsSectionHref(id, 'memory')} />
         {/* Where people look at the project, so the address is handed out where the work starts (WOW §3.5). A row of its own. */}
         {inboundMailAddress}
         {usage && (
