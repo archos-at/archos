@@ -145,14 +145,6 @@ def test_code_inside_the_package_imports_its_siblings(checker, repo):
     assert checker.main([]) == 0
 
 
-def test_the_real_tree_names_no_submodule_from_outside():
-    done = subprocess.run(
-        [sys.executable, "ci/checks/check_package_surfaces.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-
-    assert done.returncode == 0, done.stderr
-
-
 @pytest.mark.parametrize("package", ["browse", "catalog", "estate", "read_passage", "search", "vector_store"])
 def test_every_export_resolves_and_is_listed(checker, package):
     assert f"knowledge_layer.{package}" in checker.PACKAGES

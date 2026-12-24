@@ -168,13 +168,6 @@ def test_update_never_adds_a_new_file(checker, repo: Path) -> None:
     assert json.loads((repo / "ci/brand_prose_baseline.json").read_text()) == {}
 
 
-def test_the_real_tree_holds_its_baseline() -> None:
-    result = subprocess.run(
-        [sys.executable, "ci/checks/check_brand_prose.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, result.stderr
-
-
 def test_rebaseline_re_keys_a_move_but_never_raises_the_total(checker, repo: Path) -> None:
     _add(repo, "docs/old.md", "Piloti\n")
     assert checker.main(["--rebaseline"]) == 0

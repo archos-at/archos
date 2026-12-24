@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
 from agent.common.tool_declaration import INDEX_PATH
 from agent.common.tool_declaration import RETIRED_TOOL_NAMES
@@ -52,12 +52,15 @@ def _complete() -> dict:
     }
 
 
-@pytest.fixture(scope="module")
-def rendered() -> dict[str, str]:
-    done = subprocess.run(
-        [sys.executable, "-c", _RENDER], cwd=ROOT, capture_output=True, text=True, check=True, timeout=600
-    )
+@measured_once
+def _rendered_in_a_clean_interpreter() -> dict[str, str]:
+    done = run_python(["-c", _RENDER], cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)
     return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+@pytest.fixture
+def rendered() -> dict[str, str]:
+    return _rendered_in_a_clean_interpreter()
 
 
 def test_the_committed_index_is_what_the_tools_declare(rendered: dict[str, str]) -> None:

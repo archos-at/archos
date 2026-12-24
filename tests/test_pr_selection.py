@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = {
@@ -188,13 +189,45 @@ def test_a_change_to_a_test_adds_no_subprocess_test(mod):
     assert mod.decide_python(["packages/agent/tests/test_other.py"], SPAWNING, recorded=True)[:2] == ("select", [])
 
 
-def test_the_prompt_size_test_runs_when_a_tool_text_changes(mod):
+MEASURED = "from agent_testing.measured_child import run_python"
+MEASURING = {
+    "packages/agent/tests/testing/agent_testing/measured_child.py": "subprocess.run([sys.executable, *args])",
+    "packages/agent/tests/testing/agent_testing/tool_payloads.py": MEASURED,
+    "packages/agent/tests/core/test_static_prefix_size.py": "from agent_testing.tool_payloads import built_tools",
+    "packages/agent/tests/common/test_schema.py": MEASURED,
+    "tests/test_import_weight.py": "subprocess.run([sys.executable, '-c', CODE])",
+}
+
+
+def test_a_python_change_leaves_a_measured_subprocess_to_testmon(mod):
     changed = ["packages/knowledge-layer/src/knowledge_layer/browse/tool_text.py"]
 
-    extra = mod.decide_python(changed, mod._python_test_files(), recorded=True)[1]
+    assert mod.decide_python(changed, MEASURING, recorded=True)[1] == ["tests/test_import_weight.py"]
 
-    assert "packages/agent/tests/core/test_static_prefix_size.py" in extra
-    assert "packages/agent/tests/common/test_backend_tools_schema.py" in extra
+
+def test_package_data_runs_every_test_whose_measured_subprocess_may_read_it(mod):
+    changed = ["packages/agent/src/agent/core/prompts/chat_static.md", "packages/agent/src/agent/core/turn.py"]
+
+    mode, extra, reason = mod.decide_python(changed, {**MEASURING, "tests/test_x.py": "chat_static.md"}, recorded=True)
+
+    assert (mode, extra) == (
+        "select",
+        [
+            "packages/agent/tests/common/test_schema.py",
+            "packages/agent/tests/core/test_static_prefix_size.py",
+            "tests/test_import_weight.py",
+            "tests/test_x.py",
+        ],
+    )
+    assert "2 whose measured subprocess may read" in reason
+
+
+def test_the_prompt_size_test_is_measured_in_the_real_tree(mod):
+    _, measured, unconnected = mod._spawners(mod._python_test_files())
+
+    assert unconnected is None
+    assert "packages/agent/tests/core/test_static_prefix_size.py" in measured
+    assert "packages/agent/tests/common/test_backend_tools_schema.py" in measured
 
 
 def test_package_data_runs_the_prompt_size_test_too(mod):
@@ -236,7 +269,19 @@ def test_a_lookup_failure_answers_no_database(mod):
 
     assert mod.recorded_database(broken) is False
     assert mod.recorded_database(lambda _path: {"actions_caches": []}) is False
-    assert mod.recorded_database(lambda _path: {"actions_caches": [{"key": "testmon-x"}]}) is True
+    assert mod.recorded_database(lambda _path: {"actions_caches": [{"key": mod.CACHE_PREFIX + "x"}]}) is True
+
+
+def test_every_cached_test_database_is_keyed_by_how_it_was_recorded(mod):
+    keys: list[str] = []
+    for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for job in yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"].values():
+            for step in job.get("steps", []):
+                given = step.get("with", {})
+                if step.get("uses", "").startswith("actions/cache/") and ".testmondata" in given.get("path", ""):
+                    keys += [given["key"], *filter(None, given.get("restore-keys", "").split("\n"))]
+    assert keys
+    assert [key for key in keys if not key.startswith(mod.CACHE_PREFIX)] == []
 
 
 def test_a_ui_change_leaves_its_importers_to_bun_and_selects_every_disk_reader(mod):

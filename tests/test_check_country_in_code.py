@@ -236,10 +236,3 @@ def test_the_token_list_names_every_territory_of_every_shipped_country_pack(toke
             assert country in listed, f"{pack_path.name}: add {country} to ci/country_tokens.json"
             assert tokens.hits(territory["name"]), f"{territory['name']} ({territory['id']}) is in no token"
             assert tokens.hits(f"'{territory['id']}'"), f"{territory['id']} is in no token"
-
-
-def test_the_real_tree_is_at_its_baseline():
-    result = subprocess.run(
-        [sys.executable, "ci/checks/check_country_in_code.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, result.stderr
