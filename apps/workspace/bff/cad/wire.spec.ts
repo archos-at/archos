@@ -87,6 +87,13 @@ describe('what an agent may ask', () => {
     for (const refused of [['a', 'b', 'c', 'd'], [`${longest}x`], [' '], 'a']) expect(cautioned(refused).success).toBe(false)
   })
 
+  it('takes a caution about some of the elements only with at least one of them named by its identity', () => {
+    const cautioned = (cautions?: unknown) => cadChangeProposalSchema.safeParse({ title: 'x', steps: [{ command: 'any', params: {} }], cautions })
+    const guid = '3F2504E0-4F89-11D3-9A0C-0305E82C3301'
+    expect(cautioned([{ text: ' Zwei sind Sonnenschutz. ', elements: [guid] }]).data?.cautions).toEqual([{ text: 'Zwei sind Sonnenschutz.', elements: [guid] }])
+    for (const refused of [[{ text: 'a', elements: [] }], [{ text: 'a', elements: ['F-1'] }], [{ text: ' ', elements: [guid] }]]) expect(cautioned(refused).success).toBe(false)
+  })
+
   it('refuses a field it does not know, so a misspelt filter never reads as no filter', () => {
     expect(cadReadInputSchema.safeParse({ view: 'elements', type: ['Wall'] }).success).toBe(false)
   })

@@ -143,6 +143,8 @@ export const cad: typeof en.cad = {
     zonesPlanned:
       '{count, plural, one {# Raum wird mit aktualisiert} other {# Räume werden mit aktualisiert}}',
     zonesUpdated: '{count, plural, one {# Raum aktualisiert} other {# Räume aktualisiert}}',
+    zoneArea: '{name} {before} → {after}',
+    zoneAreaBefore: '{name} (bisher {before})',
     zonesLeft:
       '{count, plural, one {{names} hat noch die alte Raumfläche.} other {{names} haben noch die alte Raumfläche.}}',
     zonesLeftDo:
@@ -322,8 +324,7 @@ export const cad: typeof en.cad = {
     empty: 'leer',
   },
   shown: {
-    show: 'Im Modell zeigen',
-    inProgram: 'In Archicad zeigen',
+    show: 'In Archicad zeigen',
     end: 'Farben entfernen',
     showing: 'Wird in Archicad gezeigt',
     shown: 'In Archicad hervorgehoben',

@@ -28,7 +28,7 @@ export function useElementsInProgram(): (key: string, ifcGlobalIds: readonly str
     const note = !mine || active ? null : shown.state === 'failed' ? t(`problems.${shown.problem ?? 'internal'}`) : t(`shown.${shown.state}`)
     return {
       active,
-      label: active ? t('shown.end') : t('shown.inProgram'),
+      label: active ? t('shown.end') : t('shown.show'),
       note,
       press: () => (active ? clear() : show({ key, ifcGlobalIds }, { zoom: true, window: '3d' })),
     }

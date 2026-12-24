@@ -24,6 +24,7 @@ export function useThreadScrollState() {
   const [showScrollButton, setShowScrollButton] = useState(false)
   const anchorSpacerRef = useRef<HTMLDivElement>(null)
   const anchoredRef = useRef(false)
+  const anchorSettledRef = useRef(false)
   const deepLinkedConversationRef = useRef<string | undefined>(undefined)
   const shownConversationIdRef = useRef<string | undefined>(undefined)
   const positionRafRef = useRef(0)
@@ -43,6 +44,7 @@ export function useThreadScrollState() {
     setShowScrollButton,
     anchorSpacerRef,
     anchoredRef,
+    anchorSettledRef,
     deepLinkedConversationRef,
     shownConversationIdRef,
     positionRafRef,
@@ -76,6 +78,7 @@ export function useThreadFollow(
     contentRef,
     anchorSpacerRef,
     anchoredRef,
+    anchorSettledRef,
     followRef,
     jumpedRef,
     glideRef,
@@ -160,6 +163,22 @@ export function useThreadFollow(
     return null
   }, [unseenBelow])
 
+  const fitAnchorSpacer = useCallback(() => {
+    const container = scrollContainerRef.current
+    const spacer = anchorSpacerRef.current
+    if (!anchoredRef.current || !container || !spacer) return
+    const target = container.querySelector<HTMLElement>('[data-chat-anchor="true"]')
+    if (!target) return
+    const padding =
+      Number.parseFloat(getComputedStyle(spacer.parentElement ?? spacer).paddingBottom) || 0
+    const top = spacer.getBoundingClientRect().top
+    const unfilled = container.clientHeight - (top - layoutTop(target)) - padding
+    const inView = container.getBoundingClientRect().bottom - padding - top
+    const settled = anchorSettledRef.current && !turnLiveRef.current
+    const room = `${Math.max(0, Math.round(settled ? Math.min(unfilled, inView) : unfilled))}px`
+    if (spacer.style.minHeight !== room) spacer.style.minHeight = room
+  }, [])
+
   const handleScroll = useCallback(() => {
     const el = scrollContainerRef.current
     if (!el) return
@@ -172,6 +191,10 @@ export function useThreadFollow(
       const atEnd = unseenBelow() <= 80
       followRef.current = atEnd && (!anchoredRef.current || jumpedRef.current)
     }
+    if (anchorSettledRef.current && !turnLiveRef.current) {
+      fitAnchorSpacer()
+      lastScrollHeightRef.current = el.scrollHeight
+    }
     updateScrollButton()
     const conversationId = shownConversationIdRef.current
     if (!conversationId || positionRafRef.current) return
@@ -181,20 +204,8 @@ export function useThreadFollow(
       const position = capturePosition()
       if (position) rememberThreadPosition(conversationId, position)
     })
-  }, [unseenBelow, updateScrollButton, capturePosition])
+  }, [unseenBelow, updateScrollButton, capturePosition, fitAnchorSpacer])
 
-  const fitAnchorSpacer = useCallback(() => {
-    const container = scrollContainerRef.current
-    const spacer = anchorSpacerRef.current
-    if (!anchoredRef.current || !container || !spacer) return
-    const target = container.querySelector<HTMLElement>('[data-chat-anchor="true"]')
-    if (!target) return
-    const padding =
-      Number.parseFloat(getComputedStyle(spacer.parentElement ?? spacer).paddingBottom) || 0
-    const filled = spacer.getBoundingClientRect().top - layoutTop(target)
-    const room = `${Math.max(0, Math.round(container.clientHeight - filled - padding))}px`
-    if (spacer.style.minHeight !== room) spacer.style.minHeight = room
-  }, [])
 
   useEffect(() => {
     const content = contentRef.current
@@ -248,6 +259,11 @@ export function useThreadFollow(
 
   useEffect(() => () => glideRef.current?.stop(), [])
 
+  const settleAnchorSpacer = useCallback(() => {
+    anchorSettledRef.current = true
+    fitAnchorSpacer()
+  }, [fitAnchorSpacer])
+
   const handleScrollToLatest = useCallback(() => {
     glideRef.current?.stop()
     followRef.current = true
@@ -257,5 +273,5 @@ export function useThreadFollow(
     scrollToContentEnd(reducedMotionRef.current ? 'auto' : 'smooth')
   }, [scrollToContentEnd])
 
-  return { handleScroll, handleScrollToLatest, fitAnchorSpacer }
+  return { handleScroll, handleScrollToLatest, fitAnchorSpacer, settleAnchorSpacer }
 }

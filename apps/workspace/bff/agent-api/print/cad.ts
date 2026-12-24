@@ -220,17 +220,29 @@ const WAITING: Record<string, string> = {
   drawing: 'the person is drawing in Archicad: it goes on once they finish',
 }
 
+const squareMetres = (value: unknown): string | null => (typeof value === 'number' ? `${value} m²` : null)
+
+function zoneArea(zone: Row): string {
+  const area = isRecord(zone.area) ? zone.area : {}
+  const [before, after] = [squareMetres(area.before), squareMetres(area.after)]
+  const name = [zone.number, zone.name].filter((part) => typeof part === 'string' && part !== '').join(' ') || String(zone.guid)
+  return `${quotedWord(name)}${before ? ` ${after ? `${before} → ${after}` : `${before} before`}` : ''}`
+}
+
+const zonesCounted = (zones: readonly Row[]): string => `${zones.length} (${zones.map(zoneArea).join(', ')})`
+
 function zoneFacts(body: Row, outcome: Row): string[] {
-  const updated = recordsIn(outcome.updatedZones).length
-  const outdated = recordsIn(outcome.outdatedZones ?? body.outdatedZones).length
-  const beside = recordsIn(body.outdatedZones).length
-  if (body.status === 'applied' && outcome.zonesFollow === true) return [`zones being updated right now: ${outdated}. The person has nothing to do for them`]
+  const updated = recordsIn(outcome.updatedZones)
+  const outdated = recordsIn(outcome.outdatedZones ?? body.outdatedZones)
+  const beside = recordsIn(body.outdatedZones)
+  if (body.status === 'applied' && outcome.zonesFollow === true) return [`zones being updated right now: ${zonesCounted(outdated)}. The person has nothing to do for them`]
   if (body.status === 'applied')
     return [
-      ...(updated > 0 ? [`zones updated along with it: ${updated}`] : []),
-      ...(outdated > 0 ? [`zones that could NOT be updated, tell the person: ${outdated}`] : []),
+      ...(updated.length > 0 ? [`zones updated along with it, with their area: ${zonesCounted(updated)}`] : []),
+      ...(outdated.length > 0 ? [`zones that could NOT be updated, tell the person: ${zonesCounted(outdated)}`] : []),
     ]
-  return beside > 0 ? [`zones that applying it updates along with it: ${beside}. The person has nothing to do for them`] : []
+  if (beside.length === 0) return []
+  return [`zones that applying it updates along with it, with their area as the card shows it: ${zonesCounted(beside)}. The person has nothing to do for them`]
 }
 
 function newFacts(rows: readonly Row[]): string[] {
@@ -245,10 +257,16 @@ function wayBackFacts({ takeBack, stays }: Row): string[] {
   return [`stays when the change is taken back, and the card says so: ${stays.map((one) => oneLine(String(one))).join(', ')}`]
 }
 
+function cautionOfRow(one: unknown): string {
+  if (!isRecord(one)) return oneLine(String(one))
+  const elements = Array.isArray(one.elements) ? one.elements.length : 0
+  return `${oneLine(String(one.text))}${elements > 0 ? ` [beside it a button leaves out its ${elements} element(s)]` : ''}`
+}
+
 function cautionFacts({ cautions, status }: Row): string[] {
   if (!Array.isArray(cautions) || cautions.length === 0) return []
   const lead = status === 'previewed' ? 'the card warns above its button' : 'the card warned before the person decided'
-  return [`${lead}: ${cautions.map((one) => oneLine(String(one))).join(' ')}`]
+  return [`${lead}: ${cautions.map(cautionOfRow).join(' ')}`]
 }
 
 const previewFacts = (rows: readonly Row[], body: Row): string[] => [

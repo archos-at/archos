@@ -180,17 +180,18 @@ describe('the card of a change', () => {
   })
 
   it('warns last before the button of what the change runs into, and keeps it under Details once it is decided', () => {
-    const cautions = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
+    const said = [NARROWER, 'Zwei Beschriftungen nennen noch 45 cm.']
+    const cautions = said.map((text) => ({ text, elements: [] }))
     const warned = () => within(screen.getByTestId('cad-cautions')).getAllByRole('listitem').map(({ textContent }) => textContent?.replaceAll('\u00A0', ' '))
     const { unmount } = draw(<ChangeBody change={drawn(WALL_SCENE, 'previewed', { id: 'warned', takeBack: 'not', stays: ['x'], cautions })} />)
-    expect(warned()).toEqual(cautions)
-    expect(screen.getByTestId('cad-change').textContent?.replaceAll('\u00A0', ' ').endsWith(cautions.join(''))).toBe(true)
+    expect(warned()).toEqual(said)
+    expect(screen.getByTestId('cad-change').textContent?.replaceAll('\u00A0', ' ').endsWith(said.join(''))).toBe(true)
     unmount()
     const applied = drawn(WALL_SCENE, 'applied', { id: 'warned-applied', cautions })
     draw(<><ChangeBody change={applied} /><ChangeDetails change={applied} /></>)
     expect(screen.queryByTestId('cad-cautions')).toBeNull()
     fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
-    expect(warned()).toEqual(cautions)
+    expect(warned()).toEqual(said)
   })
 
   it.each(['previewed', 'applied'] as const)('claims nothing about what breaks when nobody wrote anything, %s', (status) => {
@@ -282,7 +283,7 @@ describe('what Archicad works out along with a change', () => {
   beforeEach(() => useTakenOutStore.setState({ byChange: {} }))
 
   it('is said above the rooms and the cautions, and counted nowhere', () => {
-    const cautions = ['Der Sturz von F-2 stößt an den Unterzug.']
+    const cautions = [{ text: 'Der Sturz von F-2 stößt an den Unterzug.', elements: [] }]
     const raised = change('previewed', { ...RAISED, cautions, outdatedZones: LEFT_ZONES })
     draw(<ChangeBody change={raised} />)
     expect(readAs('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (2,10 → 2,40)')
@@ -331,6 +332,27 @@ describe('what Archicad works out along with a change', () => {
     expect(screen.getByTestId('cad-computed-along').textContent).toContain('2 × Fenster 25')
     expect(readAs('cad-computed')).toBe('Archicad rechnet dazu: Sturzhöhe (2,10 → 2,40)')
     expect(document.querySelector('[data-card-state]')?.textContent).toMatch(/^2Fenster/)
+  })
+
+  it('puts a button beside a caution about some of the elements that leaves them out, with what Archicad works out for them, and takes them in again', () => {
+    const named = SILLS.slice(1).map(({ guid }) => guid?.toUpperCase() ?? '')
+    const cautions = [{ text: 'Zwei davon heißen „Sonnensch_…".', elements: named }, { text: 'Der Sturz von F-1 stößt an den Unterzug.', elements: [] }]
+    draw(<Choosing change={change('previewed', { ...RAISED, cautions })} />)
+    expect(document.querySelectorAll('[data-attr="cad-change-leave-out-named"]')).toHaveLength(1)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-leave-out-named"]') as HTMLElement)
+    expect(document.querySelector('[data-card-state]')?.textContent).toMatch(/^1Fenster/)
+    expect(readAs('cad-written-fields')).toBe('Ändert: Parapethöhe (60 cm → 90 cm)')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(screen.getByTestId('cad-computed-along').textContent).toContain('1 × Fenster 25')
+    fireEvent.click(document.querySelector('[data-attr="cad-change-take-in-named"]') as HTMLElement)
+    expect(document.querySelector('[data-card-state]')?.textContent).toMatch(/^3Fenster/)
+  })
+
+  it('says each room that goes along with its area before and after, and only the area before where the preview cannot work it out', () => {
+    const zones = LEFT_ZONES.map((zone, at) => ({ ...zone, area: { before: 18.4, after: at === 0 ? 17.15 : null } }))
+    draw(<ChangeBody change={change('previewed', { ...RAISED, outdatedZones: zones })} />)
+    const [first, second] = zones
+    expect(readAs('cad-zones-planned')).toBe(`2 Räume werden mit aktualisiert: ${first.number} ${first.name} 18,4 m² → 17,15 m², ${second.number} ${second.name} (bisher 18,4 m²)`)
   })
 
   it('names the elements by their library part once they are done', () => {

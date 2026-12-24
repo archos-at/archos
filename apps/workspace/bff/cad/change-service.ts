@@ -7,6 +7,7 @@ import type { CadChange } from '@/lib/db/schema/cad'
 import { withdrawOperationProposals } from '@/lib/proposals/service'
 import { ask, awaitCall, modelOf, personOf, place } from './ask'
 import { withdrawQueuedCall } from './call-repository'
+import { cautionOf, type CadCaution } from './caution-wire'
 import {
   closePreview,
   dropUnsent,
@@ -27,6 +28,7 @@ import { listLiveModels, type LiveModel } from './device-repository'
 import {
   callFailure,
   alreadyDecided,
+  cautionNamesOthers,
   changeDismissed,
   changeSuperseded,
   changeWithdrawn,
@@ -117,6 +119,13 @@ async function requireReplaceable(owner: CadOwner, projectId: string, replaces: 
   if (missing.length > 0) throw nothingToReplace(missing)
 }
 
+function cautionsOnElementsToLeaveOut(cautions: readonly CadCaution[], changes: readonly CadChangeRow[]): CadCaution[] {
+  const offered = guidSet(changes.flatMap((row) => (row.guid && row.action !== 'create' && !row.follows ? [row.guid] : [])))
+  const others = cautions.flatMap(({ elements }) => elements.filter((guid) => !offered.has(guidKey(guid))))
+  if (others.length > 0) throw cautionNamesOthers([...new Set(others)])
+  return cautions.map(({ text, elements }) => ({ text, elements: [...new Set(elements.map(guidKey))] }))
+}
+
 export async function previewChange(
   session: AuthorizedSession,
   projectId: string,
@@ -132,9 +141,11 @@ export async function previewChange(
   const planned = { title, properties, steps }
   const { basis, changes, picture, rehearsed, unrehearsed, takeBack, stays, outdatedZones } = await rehearse(owner, model, planned, REHEARSE_MS, signal)
   const input = { ...planned, title: withWholeNames(title, changes) }
+  const told = cautionsOnElementsToLeaveOut(cautions.map(cautionOf), changes)
   const conversationId = actingTurn()?.conversationId ?? null
   const same = conversationId && replaces.length === 0 ? await findOpenChange(owner, projectId, conversationId, basis) : null
-  if (same && cautions.every((caution) => same.cautions.includes(caution))) return changeView(same)
+  const said = new Set(same?.cautions.map((one) => JSON.stringify(cautionOf(one))))
+  if (same && told.every((one) => said.has(JSON.stringify(one)))) return changeView(same)
   const { change, superseded } = await insertChange(owner, {
     projectId,
     projectKey: model.instance.projectKey,
@@ -150,7 +161,7 @@ export async function previewChange(
     outdatedZones,
     undoSteps: (rehearsed || unrehearsed.length > 0) && changes.length > 0 ? await rememberFormer(owner, model, input, signal) : null,
     reason: reason ?? null,
-    cautions,
+    cautions: told,
     leftOut: given.leftOut,
     conversationId,
   }, same ? [same.id] : replaces)

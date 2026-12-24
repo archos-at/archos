@@ -1,4 +1,4 @@
-import { act, render, screen } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatArea } from './ChatArea'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -236,17 +236,19 @@ describe('ChatArea', () => {
     expect(mockGlideScrollTo).not.toHaveBeenCalled()
   })
 
-  test('the anchor spacer holds only the unfilled room, and is not dropped when the answer lands', async () => {
+  test('the anchor spacer holds only the unfilled room, and once the answer lands keeps what is in view and no room below it', async () => {
     const originalScrollIntoView = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = vi.fn()
     const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(900)
+    let listEnd = 400
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element
     ) {
-      const top = this.getAttribute('data-chat-anchor') === 'true' ? 100 : 400
+      const viewport = this.classList.contains('overflow-y-auto')
+      const top = viewport ? 0 : this.getAttribute('data-chat-anchor') === 'true' ? 100 : listEnd
       return {
         top,
-        bottom: top,
+        bottom: viewport ? 900 : top,
         left: 0,
         right: 0,
         width: 0,
@@ -293,7 +295,11 @@ describe('ChatArea', () => {
       use(makeState('user-1', false))
       rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
       await new Promise((resolve) => requestAnimationFrame(resolve))
-      expect(spacer?.style.minHeight).toBe('600px')
+      expect(spacer?.style.minHeight).toBe('500px')
+
+      listEnd = 700
+      fireEvent.scroll(container.querySelector('.overflow-y-auto') as Element)
+      expect(spacer?.style.minHeight).toBe('200px')
     } finally {
       clientHeight.mockRestore()
       rect.mockRestore()

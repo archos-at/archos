@@ -7,6 +7,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { countedTitle } from './change-title'
 import type { CadOwner } from './live'
 import type { CadPicture } from './picture'
+import type { CadCaution } from './caution-wire'
 import type { CadChangeInput, CadChangeOutcome, CadChangeRow, CadCheckReport, CadLeftOut, CadOutdatedZone, CadTakeBack, CadUnrehearsed } from './wire'
 
 const RECENT_CHANGES = 20
@@ -30,7 +31,7 @@ export interface NewChange {
   outdatedZones?: CadOutdatedZone[]
   undoSteps?: CadChangeInput['steps'] | null
   reason?: string | null
-  cautions?: string[]
+  cautions?: CadCaution[]
   leftOut?: CadLeftOut[]
   conversationId?: string | null
   revertOf?: string

@@ -213,7 +213,7 @@ export const cadChanges = pgTable(
     trail: jsonb('trail').$type<CadTrail>(),
     outdatedZones: jsonb('outdated_zones').$type<CadOutdatedZone[]>().notNull().default([]),
     reason: text('reason'),
-    cautions: jsonb('cautions').$type<string[]>().notNull().default([]),
+    cautions: jsonb('cautions').$type<(string | { text: string; elements: string[] })[]>().notNull().default([]),
     leftOut: jsonb('left_out').$type<CadLeftOut[]>().notNull().default([]),
     leftOutRows: jsonb('left_out_rows').$type<CadChangeRow[]>().notNull().default([]),
     undoSteps: jsonb('undo_steps').$type<CadChangeInput['steps']>(),

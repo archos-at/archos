@@ -6,6 +6,7 @@ import { inverseOf, isOnUndoList, changedAlongAndNotRestored } from './change-un
 import { liveSince, type LiveModel } from './device-repository'
 import { readProblems } from './device-problems'
 import { saysMoreThanItsPlan, type CadPicture } from './picture'
+import { cautionOf } from './caution-wire'
 import type { CadChangeRow, CadChangeState, CadChangeView, CadCheckView, CadDeviceView, CadModelView } from './wire'
 
 export const modelView = ({ instance, ...model }: LiveModel): CadModelView => ({
@@ -78,7 +79,7 @@ export const changeView = (change: CadChange, latestRevert?: CadChange, waiting:
   createdAt: change.createdAt.toISOString(),
   finishedAt: change.finishedAt?.toISOString() ?? null,
   reason: change.reason,
-  cautions: change.cautions,
+  cautions: change.cautions.map(cautionOf),
   leftOut: change.leftOut,
   leftOutByPerson: [...new Set(change.leftOutRows.flatMap((row) => row.guid ?? []))],
   revertible: isRevertible(change, latestRevert),

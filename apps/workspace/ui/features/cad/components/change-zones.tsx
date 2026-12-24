@@ -6,24 +6,33 @@ import { FactLine } from '@/components/ui/fact-line'
 import { useTranslations } from '@/i18n'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import type { CadOutdatedZone } from '@/lib/cad/wire'
+import { useElementWords } from '../hooks/use-element-words'
 import { decisionOf, type ChangeOnCard } from '../lib/change-decision'
 import { ShowInModel } from './show-in-model'
 
 const NAMED_ZONES = 3
+
+const AREA = 'General_Area'
 
 const saidOf = ({ number, name, elementId }: CadOutdatedZone): string =>
   [number, name].filter(Boolean).join(' ') || elementId || ''
 
 function useZoneNames(): (zones: readonly CadOutdatedZone[], unnamed: (zone: CadOutdatedZone) => string) => string {
   const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  const withArea = (zone: CadOutdatedZone, name: string): string => {
+    if (!zone.area) return name
+    const { before, after } = words.pair(zone.area.before, zone.area.after ?? zone.area.before, AREA)
+    return zone.area.after === null ? t('change.zoneAreaBefore', { name, before }) : t('change.zoneArea', { name, before, after })
+  }
   return (zones, unnamed) => {
-    const names = zones.slice(0, NAMED_ZONES).map((zone) => saidOf(zone) || unnamed(zone))
+    const names = zones.slice(0, NAMED_ZONES).map((zone) => withArea(zone, saidOf(zone) || unnamed(zone)))
     const more = zones.length - names.length
     return more > 0 ? `${names.join(', ')} ${t('change.moreConflicts', { count: more })}` : names.join(', ')
   }
 }
 
-/** The rooms that change along, by name where every one has one. */
+/** The rooms that change along, by name and area where every one has a name. */
 export function ZonesLine({
   says,
   zones,

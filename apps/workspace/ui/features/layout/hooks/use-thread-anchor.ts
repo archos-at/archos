@@ -45,6 +45,7 @@ export function useThreadAnchor(
     scrollContainerRef,
     anchorSpacerRef,
     anchoredRef,
+    anchorSettledRef,
     followRef,
     followRafRef,
     jumpedRef,
@@ -96,6 +97,7 @@ export function useThreadAnchor(
     glideRef.current?.stop()
     setShowScrollButton(false)
     anchoredRef.current = true
+    anchorSettledRef.current = false
     fitAnchorSpacer()
     const retry = performance.now() - retryAtRef.current < RETRY_ANCHOR_WINDOW_MS
     const raf = requestAnimationFrame(() => {
@@ -162,6 +164,7 @@ export function useThreadAnchor(
       turnLiveRef.current && anchorId ? rowTop(anchorId, { clearToolbar: true }) : null
     if (liveQuestion !== null) {
       anchoredRef.current = true
+      anchorSettledRef.current = false
       fitAnchorSpacer()
     }
     if (unreadDividerBeforeId) {
