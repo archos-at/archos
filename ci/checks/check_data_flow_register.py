@@ -3,22 +3,29 @@
 
 from __future__ import annotations
 
+import argparse
 import functools
 import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
+from pathlib import PurePosixPath
 
 import yaml
+from repo_files import named_files
 from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTER_DIR = REPO_ROOT / "configs" / "subprocessors"
+ENTRYPOINT = "apps/agent-host/entrypoint.py"
+SHARED = ("ci/checks/check_data_flow_register.py", "packages/brand/identity.json", ENTRYPOINT)
 
 KINDS = frozenset({"processor"})
 STATUSES = frozenset({"active", "conditional", "latent"})
@@ -331,10 +338,23 @@ def _skipped(path: Path, repo_root: Path) -> bool:
     return any(part in relative for part in SKIPPED_PARTS)
 
 
-def scan_env(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def _scanned(relative: str, repo_root: Path) -> bool:
+    parts = PurePosixPath(relative).parts
+    return (
+        parts[0] in RUNTIME_ROOTS
+        and PurePosixPath(relative).suffix in SUFFIXES
+        and not PRUNED_DIRS.intersection(parts)
+        and not _skipped(repo_root / relative, repo_root)
+    )
+
+
+def _env_sources(repo_root: Path) -> list[Path]:
+    return [repo_root / p for p in ENV_ONLY_SOURCES if (repo_root / p).is_file()]
+
+
+def scan_env(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    paths = _files(RUNTIME_ROOTS, repo_root) + [repo_root / p for p in ENV_ONLY_SOURCES if (repo_root / p).is_file()]
-    for path in paths:
+    for path in _files(RUNTIME_ROOTS, repo_root) + _env_sources(repo_root) if paths is None else paths:
         text = _text(path)
         for pattern in ENV_PATTERNS:
             for name in pattern.findall(text):
@@ -342,11 +362,16 @@ def scan_env(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
     return found
 
 
-def _legacy_reader():
-    spec = importlib.util.spec_from_file_location("agent_host_entrypoint", REPO_ROOT / "apps/agent-host/entrypoint.py")
+@functools.cache
+def _entrypoint():
+    spec = importlib.util.spec_from_file_location("agent_host_entrypoint", REPO_ROOT / ENTRYPOINT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.current_name
+    return module
+
+
+def _legacy_reader():
+    return _entrypoint().current_name
 
 
 def canonical_env(found: dict[str, set[str]]) -> dict[str, set[str]]:
@@ -357,9 +382,9 @@ def canonical_env(found: dict[str, set[str]]) -> dict[str, set[str]]:
     return merged
 
 
-def scan_hosts(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def scan_hosts(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root):
+    for path in _files(RUNTIME_ROOTS, repo_root) if paths is None else paths:
         text = _text(path)
         hosts = [*HOST.findall(text), *TEMPLATED_HOST.findall(text), *BARE_HOST.findall(text)]
         hosts += [ip for ip in IP_LITERAL.findall(text) if not PRIVATE_IP.match(ip)]
@@ -370,9 +395,9 @@ def scan_hosts(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
     return found
 
 
-def scan_model_vendors(repo_root: Path = REPO_ROOT) -> dict[str, set[str]]:
+def scan_model_vendors(repo_root: Path = REPO_ROOT, paths: Iterable[Path] | None = None) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in _files(RUNTIME_ROOTS, repo_root):
+    for path in _files(RUNTIME_ROOTS, repo_root) if paths is None else paths:
         for vendor in MODEL_DEFAULT.findall(_text(path)):
             found.setdefault(vendor, set()).add(path.relative_to(repo_root).as_posix())
     return found
@@ -456,8 +481,52 @@ def latent_config_errors(register: Register, repo_root: Path = REPO_ROOT) -> lis
     return errors
 
 
-def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
-    env, hosts = canonical_env(scan_env(repo_root)), scan_hosts(repo_root)
+def _containing(repo_root: Path, needles: set[str]) -> list[Path]:
+    if not (repo_root / ".git").exists():
+        return [*_files(RUNTIME_ROOTS, repo_root), *_env_sources(repo_root)]
+    untracked = () if "GIT_INDEX_FILE" in os.environ else ("--untracked",)
+    patterns = [arg for needle in sorted(needles) for arg in ("-e", needle)]
+    found = subprocess.run(
+        ["git", "grep", "-l", "-z", "-i", "-F", *untracked, *patterns, "--", *RUNTIME_ROOTS, *ENV_ONLY_SOURCES],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if found.returncode not in (0, 1):
+        raise RuntimeError(found.stderr)
+    return [repo_root / name for name in found.stdout.split("\0") if name]
+
+
+def _named_in(path: Path, relative: str, repo_root: Path) -> set[str]:
+    scanned = [path] if _scanned(relative, repo_root) else []
+    env_files = [path] if relative in ENV_ONLY_SOURCES else scanned
+    return set(scan_hosts(repo_root, scanned)) | set(canonical_env(scan_env(repo_root, env_files)))
+
+
+def _occurring(names: set[str], repo_root: Path) -> set[str]:
+    sought = {name.lower(): {name} for name in names}
+    for old, new in _entrypoint().RENAMED.items():
+        if new in names:
+            sought.setdefault(old.lower(), set()).add(new)
+    found: set[str] = set()
+    for path in _containing(repo_root, set(sought)) if sought else ():
+        relative = path.relative_to(repo_root).as_posix()
+        remaining = [needle for needle, wanted in sought.items() if not wanted <= found]
+        if not remaining:
+            break
+        if not (_scanned(relative, repo_root) or relative in ENV_ONLY_SOURCES):
+            continue
+        text = _text(path).lower()
+        if any(needle in text for needle in remaining):
+            found |= _named_in(path, relative, repo_root) & names
+    return found
+
+
+def flow_errors(register: Register, repo_root: Path = REPO_ROOT, named: list[str] | None = None) -> list[str]:
+    scanned = None if named is None else [repo_root / p for p in named if _scanned(p, repo_root)]
+    env_files = None if scanned is None else scanned + [repo_root / p for p in named or () if p in ENV_ONLY_SOURCES]
+    env, hosts = canonical_env(scan_env(repo_root, env_files)), scan_hosts(repo_root, scanned)
     known_env, known_hosts = registered_env(register), registered_hosts(register)
     errors = [
         f"env {name} ({', '.join(sorted(files)[:2])}) has no row"
@@ -490,7 +559,7 @@ def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
         for name in sorted(stale_packages)
     ]
     errors += latent_config_errors(register, repo_root)
-    vendors = scan_model_vendors(repo_root)
+    vendors = scan_model_vendors(repo_root, scanned)
     known_vendors = {v for row in register.rows for v in row.get("model_vendors", [])}
     known_vendors |= set((register.not_flows.get("model_vendors") or {}).keys())
     errors += [
@@ -498,15 +567,22 @@ def flow_errors(register: Register, repo_root: Path = REPO_ROOT) -> list[str]:
         for name, files in sorted(vendors.items())
         if name not in known_vendors
     ]
-    stale_hosts = set((register.not_flows.get("hosts") or {}).keys()) - set(hosts)
-    stale_env = set((register.not_flows.get("env") or {}).keys()) - set(env)
+    exempt_hosts = set((register.not_flows.get("hosts") or {}).keys())
+    exempt_env = set((register.not_flows.get("env") or {}).keys())
+    occurring = {*hosts, *env} if named is None else _occurring(exempt_hosts | exempt_env, repo_root)
+    stale_hosts, stale_env = exempt_hosts - occurring, exempt_env - occurring
     errors += [f"not-flows.yaml: {name} no longer occurs; remove it" for name in sorted(stale_hosts | stale_env)]
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Every outbound flow has a row in the data-flow register.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    named = named_files(REPO_ROOT, parser.parse_args(argv).paths, SHARED)
+    if named is not None and any(path.startswith("configs/subprocessors/") for path in named):
+        named = None
     register = load()
-    errors = register_errors(register) + flow_errors(register)
+    errors = register_errors(register) + flow_errors(register, named=named)
     for error in errors:
         print(f"data-flow register: {error}", file=sys.stderr)
     if errors:

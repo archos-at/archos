@@ -139,3 +139,14 @@ def test_a_file_split_inside_a_package_directory_is_not_a_new_hit(checker, repo)
     assert checker.main(["--rebaseline"]) == 0
     _add(repo, "packages/agent/src/agent/split/part.py", "from agent.common import x\n")
     assert checker.main([]) == 0
+
+
+def test_a_named_file_is_judged_alone_with_the_directories_it_sits_in(checker, repo):
+    _add(repo, "src/jobs.py", "LIMIT = os.environ['GRID_MAX_JOBS']\n")
+    _add(repo, "piloti_tools/notes.txt", "plain\n")
+    _add(repo, "src/clean.py", "x = 1\n")
+
+    assert checker.main(["src/clean.py"]) == 0
+    assert checker.main(["src/jobs.py"]) == 1
+    assert checker.main(["piloti_tools/notes.txt"]) == 1
+    assert checker.main(["src/clean.py", "ci/brand_names_baseline.json"]) == 1

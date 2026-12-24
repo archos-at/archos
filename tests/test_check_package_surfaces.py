@@ -153,3 +153,12 @@ def test_every_export_resolves_and_is_listed(checker, package):
     assert module.__all__ == sorted(module._LAZY)
     for name in module.__all__:
         getattr(module, name)
+
+
+def test_a_named_file_is_judged_alone_and_naming_a_package_module_judges_the_tree(checker, repo):
+    add(repo, "tests/test_x.py", "from knowledge_layer.search import ranked_search\n")
+    add(repo, "tests/test_y.py", "from knowledge_layer.search import RankedSearch\n")
+
+    assert checker.main(["tests/test_y.py"]) == 0
+    assert checker.main(["tests/test_x.py"]) == 1
+    assert checker.main(["tests/test_y.py", f"{SEARCH}/fusion.py"]) == 1

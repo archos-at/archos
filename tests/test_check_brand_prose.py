@@ -188,3 +188,24 @@ def test_the_legal_notices_may_name_the_former_name_in_one_phrase_only(checker, 
         "apps/workspace/bff/legal/content/en.ts": 1,
         "apps/workspace/ui/footer.tsx": 1,
     }
+
+
+def test_a_named_file_is_judged_alone_and_naming_the_manifest_judges_the_tree(checker, repo: Path) -> None:
+    _add(repo, "apps/workspace/ui/a.tsx", "const t = 'Piloti'\n")
+    _add(repo, "apps/workspace/ui/b.tsx", "const t = PRODUCT_NAME\n")
+
+    assert checker.main(["apps/workspace/ui/b.tsx"]) == 0
+    assert checker.main(["apps/workspace/ui/a.tsx"]) == 1
+    assert checker.main(["apps/workspace/ui/b.tsx", "ci/brand_history_manifest.txt"]) == 1
+
+
+def test_a_named_frozen_note_judges_the_translations_again(checker, repo: Path) -> None:
+    _add(repo, "releasenotes/notes/old-1.yaml", "---\nfeatures:\n  - Piloti now reads plans.\n")
+    _add(repo, "ci/brand_history_manifest.txt", "releasenotes/notes/old-1.yaml\n")
+    translation = [{"en": "Piloti now reads plans.", "de": "Piloti liest jetzt Pläne."}]
+    _add(repo, "releasenotes/translations/de.json", json.dumps(translation, ensure_ascii=False))
+    assert checker.main(["--rebaseline"]) == 0
+
+    _add(repo, "releasenotes/notes/old-1.yaml", "---\nfeatures:\n  - It now reads plans.\n")
+
+    assert checker.main(["releasenotes/notes/old-1.yaml"]) == 1

@@ -254,3 +254,20 @@ def test_the_real_tree_holds_at_its_baseline(checker, monkeypatch, capsys):
     monkeypatch.chdir(ROOT)
 
     assert checker.main([]) == 0, capsys.readouterr().err
+
+
+def test_a_named_file_is_judged_alone_and_naming_the_baseline_judges_the_tree(checker, repo):
+    add(repo, "src/giant.py", lines(700))
+    add(repo, "src/small.py", lines(10))
+    baseline(repo)
+
+    assert checker.main(["src/small.py"]) == 0
+    assert checker.main(["src/giant.py"]) == 1
+    assert checker.main(["src/small.py", "ci/size_baseline.json"]) == 1
+
+
+def test_a_script_in_the_baseline_fails_whichever_file_is_named(checker, repo):
+    add(repo, "src/small.py", lines(10))
+    baseline(repo, files={"src/old.ts": 700})
+
+    assert checker.main(["src/small.py"]) == 1

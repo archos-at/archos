@@ -3,15 +3,18 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath
 
+from repo_files import named_files
 from repo_files import repo_files
 
 ALLOWLIST = Path("ci/ast_guard_specs.txt")
+SHARED = (ALLOWLIST.as_posix(), "ci/checks/check_spec_source_reads.py")
 
 SCRIPT = re.compile(r"\.(?:[cm]?[jt]sx?)$")
 TEST_FILE = re.compile(r"\.(?:spec|test)\.[cm]?[jt]sx?$")
@@ -294,9 +297,21 @@ def parses(source: str) -> bool:
     return any(re.search(rf"""['"]{re.escape(parser)}['"]""", source) for parser in PARSERS)
 
 
-def check(root: Path) -> list[str]:
+def is_support(path: str) -> bool:
+    return in_scope(path) and not TEST_FILE.search(path)
+
+
+def read_with(root: Path, named: list[str] | None, allowed: list[str]) -> list[str]:
+    everything = tracked(root)
+    if named is None or any(is_support(path) for path in named):
+        return everything
+    listed = set(everything)
+    return sorted({*filter(is_support, everything), *(p for p in allowed if p in listed), *filter(in_scope, named)})
+
+
+def check(root: Path, named: list[str] | None = None) -> list[str]:
     allowed = load_allowlist(root / ALLOWLIST)
-    findings = {finding.path: finding for finding in find(root, tracked(root))}
+    findings = {finding.path: finding for finding in find(root, read_with(root, named, allowed))}
     problems = []
     for path, finding in sorted(findings.items()):
         if path in allowed:
@@ -320,8 +335,11 @@ def check(root: Path) -> list[str]:
     return problems
 
 
-def main() -> int:
-    problems = check(Path.cwd())
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="No spec reads source text, outside the listed AST guards.")
+    parser.add_argument("paths", nargs="*", help="Judge only these files; the whole tree when none is named.")
+    root = Path.cwd()
+    problems = check(root, named_files(root, parser.parse_args(argv).paths, SHARED))
     if problems:
         print(f"Spec source-read check FAILED ({len(problems)}):", file=sys.stderr)
         for problem in problems:

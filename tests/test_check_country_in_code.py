@@ -236,3 +236,12 @@ def test_the_token_list_names_every_territory_of_every_shipped_country_pack(toke
             assert country in listed, f"{pack_path.name}: add {country} to ci/country_tokens.json"
             assert tokens.hits(territory["name"]), f"{territory['name']} ({territory['id']}) is in no token"
             assert tokens.hits(f"'{territory['id']}'"), f"{territory['id']} is in no token"
+
+
+def test_a_named_file_is_judged_alone_and_naming_the_tokens_judges_the_tree(checker, repo):
+    _add(repo, "packages/agent/src/agent/neutral.py", "def lookup(source):\n    return source.read()\n")
+    _add(repo, "apps/workspace/bff/law/lookup.ts", "export const HOST = 'https://www.ris.bka.gv.at'\n")
+
+    assert checker.main(["packages/agent/src/agent/neutral.py"]) == 0
+    assert checker.main(["apps/workspace/bff/law/lookup.ts"]) == 1
+    assert checker.main(["packages/agent/src/agent/neutral.py", "ci/country_tokens.json"]) == 1
