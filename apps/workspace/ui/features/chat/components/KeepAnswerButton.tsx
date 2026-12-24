@@ -2,7 +2,8 @@
 
 import { useRef, useState, type JSX, type RefObject } from 'react'
 import dynamic from 'next/dynamic'
-import { Check, ChevronDown, NotebookText } from 'lucide-react'
+import { BookCheck, ChevronDown, NotebookText } from 'lucide-react'
+import { GlyphSwap } from '@/components/motion/swap'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -55,17 +56,17 @@ interface KeepAnswerButtonProps {
   keep: KeepAnswer
   projectId: string | null
   iconClassName: string
-  wordClassName: string
 }
 
 /** Keeps an answer as a page in one press; the arrow beside it leads to the pages it can be added to. */
-export function KeepAnswerButton({ keep, projectId, iconClassName, wordClassName }: KeepAnswerButtonProps): JSX.Element {
+export function KeepAnswerButton({ keep, projectId, iconClassName }: KeepAnswerButtonProps): JSX.Element {
   const t = useTranslations(chatCopy)
   const opener = useRef<HTMLButtonElement>(null)
   const { saved, busy } = keep
   const busyClass = busy && 'cursor-progress opacity-50'
   const icon = <NotebookText className="size-3.5 pointer-coarse:size-4" aria-hidden="true" />
 
+  const label = t(saved ? 'answerPage.openSaved' : 'answerPage.save')
   const picker = <PickPageForAnswer keep={keep} nearProjectId={projectId} opener={opener} />
 
   if (!keep.maySave && !saved) {
@@ -103,22 +104,17 @@ export function KeepAnswerButton({ keep, projectId, iconClassName, wordClassName
             data-attr={saved ? 'answer-page-open' : 'answer-page-save'}
             data-testid={saved ? 'answer-page-open' : 'answer-page-save'}
             type="button"
-            aria-label={saved ? undefined : t('answerPage.save')}
+            aria-label={label}
             aria-busy={busy || undefined}
             onClick={keep.saveOrOpen}
-            className={cn(saved ? wordClassName : iconClassName, busyClass)}
+            className={cn(iconClassName, busyClass)}
           >
-            {saved ? (
-              <>
-                <Check className="size-3.5" aria-hidden="true" />
-                {t('answerPage.openPage')}
-              </>
-            ) : (
-              icon
-            )}
+            <GlyphSwap name={saved ? 'open' : 'save'}>
+              {saved ? <BookCheck className="size-3.5 pointer-coarse:size-4" aria-hidden="true" /> : icon}
+            </GlyphSwap>
           </button>
         </TooltipTrigger>
-        <TooltipContent className="max-w-56">{t(saved ? 'answerPage.saved' : 'answerPage.save')}</TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       <ActionMenu
         mode="dropdown"

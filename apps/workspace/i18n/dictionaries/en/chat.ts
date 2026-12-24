@@ -342,7 +342,6 @@ export const chat = {
   answerPage: {
     save: 'Save as page',
     openSaved: 'Open saved page',
-    openPage: 'Open page',
     add: 'Add to a page …',
     more: 'More with pages',
     open: 'Open',

@@ -9,16 +9,19 @@ import { cn, twMerge } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { useSheetPull } from '@/components/ui/sheet-pull'
-import { ClosingContent, WindowOpenProvider, useWindowOpen } from '@/components/ui/closing-content'
+import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger, openerOfOverlay, returnLostFocus, type TouchFocus } from '@/components/ui/overlay-focus'
 
-const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => (
-  <WindowOpenProvider open={props.open}>
-    <DialogPrimitive.Root {...props} />
-  </WindowOpenProvider>
-)
+const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+  const open = useOpenWithin(props.open)
+  return (
+    <WindowOpenProvider open={open}>
+      <DialogPrimitive.Root {...props} open={open} />
+    </WindowOpenProvider>
+  )
+}
 
 const DialogTrigger = DialogPrimitive.Trigger
 
@@ -291,11 +294,15 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   )
 }
 
-function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+const PINNED_ON_A_DESK =
+  'sm:sticky sm:-bottom-(--window-pad,1.5rem) sm:z-[1] sm:-mx-(--window-pad,1.5rem) sm:-mt-1 sm:-mb-(--window-pad,1.5rem) ' +
+  'sm:bg-popover sm:scroll-edge-bottom sm:px-(--window-pad,1.5rem) sm:pt-3 sm:pb-(--window-pad,1.5rem)'
+
+function DialogFooter({ className, pinned = false, ...props }: React.HTMLAttributes<HTMLDivElement> & { pinned?: boolean }) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn('flex flex-col gap-2 sm:flex-row sm:justify-end', className, pinned && PINNED_ON_A_DESK)}
       {...props}
     />
   )

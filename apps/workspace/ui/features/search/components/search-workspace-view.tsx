@@ -242,7 +242,7 @@ export function SearchWorkspaceView({
         showProjects={officeWide}
         extras={{ partyRole: <PartyNameFilter state={state} onChange={onStateChange} />, cites: <CitesFilter state={state} onChange={onStateChange} /> }}
       />
-      <SearchFilterForm state={state} onChange={onStateChange} currentUserId={currentUserId} defaultOpen={filtersOpen} />
+      {response || failed ? <SearchFilterForm state={state} onChange={onStateChange} currentUserId={currentUserId} defaultOpen={filtersOpen} /> : null}
     </>
   )
 
@@ -379,7 +379,6 @@ export function SearchWorkspaceView({
               </>
             }
           />
-          <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
           {state.text.trim() ? (
             <UnderstoodChips understood={response?.understood} text={state.text} onText={(text) => onStateChange({ ...state, text })} />
           ) : null}
@@ -441,6 +440,7 @@ export function SearchWorkspaceView({
         {statusLine}
         {status && anyHits && fieldFocused && activeKey === null ? <KeysHint>{` · ${t('keys')}`}</KeysHint> : null}
       </ResultsStatus>
+      <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
       {setAsideNote.map((note) => (
         <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
           {note}

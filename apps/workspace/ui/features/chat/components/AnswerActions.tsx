@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FC } from 'react'
-import { Check, Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
+import { Copy, Info, MapPin, MoreHorizontal, Share } from 'lucide-react'
 import { toast } from 'sonner'
-import { ReceiptGlyph } from '@/components/motion/swap'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
 import { useAnswerFooter } from './agent-response/footer-context'
@@ -270,7 +270,7 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
           <CopiedAnnouncement copied={menuCopied} />
         </DropdownMenu>
       )}
-      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} wordClassName={wordButton} />}
+      {!phone && keep.offered && <KeepAnswerButton keep={keep} projectId={projectId} iconClassName={actionButton} />}
       {!phone && nativeShare && (
         <button data-attr="answer-share"
           type="button"
@@ -294,8 +294,14 @@ export const AnswerActions: FC<AnswerActionsProps> = ({
               aria-busy={asAnnotation.busy || undefined}
               className={cn(wordButton, asAnnotation.busy && 'cursor-progress opacity-50')}
             >
-              {asAnnotation.setAs !== null && <Check className="size-3.5" aria-hidden="true" />}
-              {asAnnotationLabel}
+              <ReceiptGlyph done={asAnnotation.setAs !== null} checkClassName="size-3.5">
+                <MapPin className="size-3.5" aria-hidden="true" />
+              </ReceiptGlyph>
+              <ReceiptWord
+                done={asAnnotation.setAs !== null}
+                word={t('answerActions.asAnnotation')}
+                doneWord={t('answerActions.asAnnotationIsSet', { number: asAnnotation.setAs ?? 1 })}
+              />
             </button>
           </TooltipTrigger>
           <TooltipContent className="max-w-56">{t('answerActions.asAnnotationHint')}</TooltipContent>

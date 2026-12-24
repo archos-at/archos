@@ -630,7 +630,6 @@ export const inboundMail: typeof en.inboundMail = {
       held: '{count, plural, one {{names} bleibt im E-Mail-Eingang: noch nicht ablagebereit. Öffnen Sie sie einzeln.} other {{names} bleiben im E-Mail-Eingang: noch nicht ablagebereit. Öffnen Sie sie einzeln.}}',
     },
     fileSome: '{count} ablegen',
-    start: 'Auswählen',
     selected: '{count} ausgewählt',
     clear: 'Auswahl aufheben',
     fileSuggested: 'Wie vorgeschlagen ablegen',

@@ -112,7 +112,7 @@ export function FacetOption({
   testId,
 }: {
   label: string
-  count: number
+  count: number | null
   active: boolean
   onToggle: () => void
   testId?: string

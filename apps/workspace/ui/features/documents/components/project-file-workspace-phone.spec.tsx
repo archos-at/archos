@@ -262,6 +262,27 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBeDefined())
   })
 
+  it('ends the selection from the menu entry that began it, and leaves the focus on the menu', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(phoneWorkspace())
+    const more = await screen.findByTestId('files-more')
+    const entries = (): string[] => Array.from(screen.getByRole('menu').querySelectorAll('[role^=menuitem]')).map((entry) => entry.textContent ?? '')
+    await user.click(more)
+    await screen.findByTestId('selection-start')
+    const before = entries()
+    await user.click(screen.getByTestId('selection-start'))
+
+    await user.click(more)
+    expect(await screen.findByTestId('selection-start')).toHaveTextContent('Done')
+    expect(entries().map((entry) => (entry === 'Done' ? 'Select' : entry))).toEqual(before)
+    await user.click(screen.getByTestId('selection-start'))
+    await waitFor(() => expect(screen.queryByTestId('selection-bar')).toBeNull())
+
+    await startPicking(user)
+    await user.click(screen.getByTestId('selection-done'))
+    expect(more).toHaveFocus()
+  })
+
   it('lets a reader who may only read select (to download a ZIP), but add nothing', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))

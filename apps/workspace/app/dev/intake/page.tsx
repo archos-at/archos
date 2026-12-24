@@ -37,6 +37,11 @@ const EXISTING_PROFILE: ProjectProfile = {
   assumptions: {},
 }
 
+const CONTRADICTING_PROFILE: ProjectProfile = {
+  ...EXISTING_PROFILE,
+  facts: { ...EXISTING_PROFILE.facts, work_type: fact(['new_build']), 'heat_supply@bldg1': fact('gas') },
+}
+
 export default function IntakeGalleryPage({
   searchParams,
 }: {
@@ -46,17 +51,19 @@ export default function IntakeGalleryPage({
     notFound()
   }
   const params = use(searchParams)
-  const existing = params.variant === 'existing'
+  const conflict = params.variant === 'conflict'
+  const existing = conflict || params.variant === 'existing'
 
   return (
-    <main className="bg-background min-h-screen">
+    <main className="bg-background h-dvh overflow-y-auto">
       <ProjectIntakeWizard
-        key={existing ? 'existing' : 'default'}
+        key={conflict ? 'conflict' : existing ? 'existing' : 'default'}
         projectId={existing ? 'dev-bestand' : 'dev'}
         projectName={existing ? 'Demo · Hoftrakt Lacknergasse' : 'Demo · WHA Quellenstraße'}
         mode={existing ? 'edit' : 'create'}
         initialStep={existing ? 2 : 0}
-        initialProfile={existing ? EXISTING_PROFILE : null}
+        initialProfile={conflict ? CONTRADICTING_PROFILE : existing ? EXISTING_PROFILE : null}
+        conflictCheckEnabled={conflict}
         definitionOverride={projectIntakeDefinitionV1}
       />
     </main>

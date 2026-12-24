@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
-import { SEARCH_FACET_DIMENSIONS, type FacetCount, type SearchFacetDimension, type SearchResponse } from '@/lib/search/search-wire'
+import { SEARCH_FACET_DIMENSIONS, type SearchFacetDimension, type SearchResponse } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
+import { useStandingFacets, type StandingFacet } from '../hooks/use-standing-facets'
 import { isFacetActive } from '../lib/search-facets'
 import type { SearchUrlState } from '../lib/search-url'
 import { FacetFind, FacetOption, QuietLine, RailAction, RailSection } from './search-atoms'
@@ -30,15 +31,16 @@ export interface SearchFacetRailProps {
 
 export function SearchFacetRail({ state, facets, withoutDetails = null, onToggle, showProjects, extras }: SearchFacetRailProps): JSX.Element | null {
   const t = useTranslations(searchCopy, 'facets')
-  if (!facets) return null
+  const standing = useStandingFacets(facets, state)
+  if (!standing) return null
   const dimensions = SEARCH_FACET_DIMENSIONS.filter(
-    (dimension) => (dimension !== 'project' || showProjects) && (Boolean(facets[dimension]?.length) || Boolean(extras?.[dimension]))
+    (dimension) => (dimension !== 'project' || showProjects) && (Boolean(standing[dimension]?.length) || Boolean(extras?.[dimension]))
   )
   return (
     <>
       <PresentRows>
         {dimensions.map((dimension) => (
-          <FacetGroup key={dimension} dimension={dimension} values={facets[dimension] ?? []} state={state} onToggle={onToggle} extra={extras?.[dimension]} />
+          <FacetGroup key={dimension} dimension={dimension} values={standing[dimension] ?? []} state={state} onToggle={onToggle} extra={extras?.[dimension]} />
         ))}
       </PresentRows>
       <Arrival>
@@ -57,7 +59,7 @@ function FacetGroup({
   ref,
 }: {
   dimension: SearchFacetDimension
-  values: FacetCount[]
+  values: StandingFacet[]
   state: SearchUrlState
   onToggle: (dimension: SearchFacetDimension, value: string) => void
   extra?: ReactNode
@@ -67,13 +69,13 @@ function FacetGroup({
   const labels = useSearchLabels()
   const [expanded, setExpanded] = useState(false)
   const [find, setFind] = useState('')
-  const sorted = [...values].sort((a, b) => Number(isFacetActive(state, dimension, b.value)) - Number(isFacetActive(state, dimension, a.value)) || b.count - a.count)
+  const active = (facet: StandingFacet): boolean => isFacetActive(state, dimension, facet.value)
   const needle = find.trim().toLocaleLowerCase()
   const shown = expanded
     ? needle === ''
-      ? sorted
-      : sorted.filter((facet) => isFacetActive(state, dimension, facet.value) || labels.facetValue(dimension, facet).toLocaleLowerCase().includes(needle))
-    : sorted.slice(0, FACET_PREVIEW)
+      ? values
+      : values.filter((facet) => active(facet) || labels.facetValue(dimension, facet).toLocaleLowerCase().includes(needle))
+    : values.filter((facet, index) => index < FACET_PREVIEW || active(facet))
   const title = t(dimension)
   const options = useRef<HTMLDivElement>(null)
   const order = needle === '' ? shown.map((facet) => facet.value).join('\n') : needle
@@ -99,14 +101,14 @@ function FacetGroup({
               key={facet.value}
               label={labels.facetValue(dimension, facet)}
               count={facet.count}
-              active={isFacetActive(state, dimension, facet.value)}
+              active={active(facet)}
               onToggle={() => onToggle(dimension, facet.value)}
               testId={`search-facet-${dimension}-${facet.value}`}
             />
           ))}
         </MovingRows>
       </div>
-      {sorted.length > FACET_PREVIEW && (
+      {values.length > FACET_PREVIEW && (
         <RailAction>
           <Button
             type="button"
@@ -118,7 +120,7 @@ function FacetGroup({
               setFind('')
             }}
           >
-            {expanded ? t('showFewer') : t('showAll', { count: sorted.length })}
+            {expanded ? t('showFewer') : t('showAll', { count: values.length })}
           </Button>
         </RailAction>
       )}

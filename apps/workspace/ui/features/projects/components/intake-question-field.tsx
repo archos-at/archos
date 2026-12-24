@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -42,62 +42,42 @@ export function QuestionControl({
   const t = useTranslations(projectsCopy)
   const value = answers[answerKey]
   const domId = `q-${answerKey}`
-  const header = <QuestionHeader question={question} domId={domId} />
-  const errorText = (
-    <Arrival>
-      {error ? (
-        <p id={`${domId}-error`} className="text-destructive text-sm">
-          {error}
-        </p>
-      ) : null}
-    </Arrival>
-  )
-
-  switch (question.type) {
-    case 'text':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+  const errorId = `${domId}-error`
+  const field = { id: domId, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? errorId : undefined }
+  const control = (): ReactNode => {
+    switch (question.type) {
+      case 'text':
+        return (
           <Input
-            id={domId}
+            {...field}
             type="text"
             value={typeof value === 'string' ? value : ''}
             placeholder={question.placeholder}
-            aria-invalid={error ? true : undefined}
             enterKeyHint="next"
             onChange={(e) => onSetAnswer(answerKey, e.target.value)}
             className="max-w-md"
           />
-          {errorText}
-        </div>
-      )
-    case 'textarea':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'textarea':
+        return (
           <Textarea
-            id={domId}
+            {...field}
             value={typeof value === 'string' ? value : ''}
             placeholder={question.placeholder}
             onChange={(e) => onSetAnswer(answerKey, e.target.value)}
             className="min-h-24 max-w-2xl"
           />
-          {errorText}
-        </div>
-      )
-    case 'number':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'number':
+        return (
           <div className="flex items-center gap-2">
             <Input
-              id={domId}
+              {...field}
               type="number"
               inputMode="decimal"
               placeholder={question.placeholder}
               value={typeof value === 'number' ? value : typeof value === 'string' ? value : ''}
-              aria-invalid={error ? true : undefined}
-              onChange={(e) => {
+                onChange={(e) => {
                 const raw = e.target.value
                 if (raw === '') return onSetAnswer(answerKey, '')
                 const parsed = Number(raw)
@@ -108,13 +88,9 @@ export function QuestionControl({
             {/* The unit beside the field: „1250“ alone does not say m² or m. */}
             {question.unit && <span className="text-muted-foreground text-sm">{question.unit}</span>}
           </div>
-          {errorText}
-        </div>
-      )
-    case 'number_tri':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'number_tri':
+        return (
           <NumberTriControl
             domId={domId}
             question={question}
@@ -123,13 +99,9 @@ export function QuestionControl({
             onValue={(v) => onSetAnswer(answerKey, v)}
             onMode={(m) => onSetMode(answerKey, m)}
           />
-          {errorText}
-        </div>
-      )
-    case 'yes_no_open':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'yes_no_open':
+        return (
           <Segmented
             ariaLabel={question.label}
             value={typeof value === 'string' ? value : ''}
@@ -140,13 +112,9 @@ export function QuestionControl({
             ]}
             onChange={(v) => onSetAnswer(answerKey, v)}
           />
-          {errorText}
-        </div>
-      )
-    case 'boolean':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'boolean':
+        return (
           <Segmented
             ariaLabel={question.label}
             value={value === true ? 'yes' : value === false ? 'no' : ''}
@@ -156,22 +124,17 @@ export function QuestionControl({
             ]}
             onChange={(v) => onSetAnswer(answerKey, v === 'yes')}
           />
-          {errorText}
-        </div>
-      )
-    case 'single_select':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'single_select':
+        return (
           <Select
             value={typeof value === 'string' ? value : ''}
             onValueChange={(v) => onSetAnswer(answerKey, v)}
           >
             <SelectTrigger
-              id={domId}
+              {...field}
               className="w-full max-w-md"
-              aria-invalid={error ? true : undefined}
-            >
+              >
               <SelectValue placeholder={t('intake.selectPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
@@ -182,24 +145,35 @@ export function QuestionControl({
               ))}
             </SelectContent>
           </Select>
-          {errorText}
-        </div>
-      )
-    case 'multi_select':
-      return (
-        <div className="flex flex-col gap-2">
-          {header}
+        )
+      case 'multi_select':
+        return (
           <ChipMultiSelect
             question={question}
             value={Array.isArray(value) ? value : []}
             onChange={(next) => onSetAnswer(answerKey, next)}
           />
-          {errorText}
-        </div>
-      )
-    default:
-      return null
+        )
+      default:
+        return null
+    }
   }
+
+  const asked = control()
+  if (asked === null) return null
+  return (
+    <div className="flex flex-col gap-2" data-unanswered={error ? true : undefined}>
+      <QuestionHeader question={question} domId={domId} />
+      {asked}
+      <Arrival>
+        {error ? (
+          <p id={errorId} className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+      </Arrival>
+    </div>
+  )
 }
 
 export function QuestionHeader({ question, domId }: { question: ProjectIntakeQuestion; domId: string }) {
@@ -379,7 +353,7 @@ export function ChipMultiSelect({
   onChange: (next: string[]) => void
 }) {
   return (
-    <div className="flex max-w-2xl flex-wrap gap-2">
+    <div role="group" aria-label={question.label} className="flex max-w-2xl flex-wrap gap-2">
       {(question.options ?? []).map((opt) => {
         const active = value.includes(opt.value)
         return (

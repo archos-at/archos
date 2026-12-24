@@ -3,7 +3,7 @@
 import { cn } from '@/lib/utils'
 import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import type { FileItem, FolderItem } from '../file-types'
-import { CheckSquare, FilterX, FolderOpen } from 'lucide-react'
+import { FilterX, FolderOpen } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -31,6 +31,8 @@ import { FileGrid, FOLDER_GRID, RovingGrid } from './file-grid'
 import { WAITS_FOR_THE_ORDER } from './file-list-layout'
 import { FileListView } from './file-list-view'
 import { LevelFolder } from './level-folder'
+import { ListingEndRoom } from './listing-end-room'
+import { SelectionToggle } from './selection-toggle'
 import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
@@ -315,7 +317,7 @@ export function FileBrowserPane({
 
   if (filterEmptyNotice) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState
           variant="bare"
           icon={FilterX}
@@ -344,7 +346,7 @@ export function FileBrowserPane({
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
@@ -406,20 +408,14 @@ export function FileBrowserPane({
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
               and went moved the presses beside it under the pointer (finding 19). */}
-          {selection?.onStart && !picking && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="arrives gap-1.5"
-              onClick={selection.onStart}
-              disabled={nothingToPick}
-              title={nothingToPick ? t('selection.nothingToPick') : t('selection.start')}
-              data-testid="selection-start"
-            >
-              <CheckSquare className="size-4" aria-hidden />
-              <span className={cn(folderNav.currentFolderId !== null && 'phone:sr-only')}>{t('selection.start')}</span>
-            </Button>
+          {selection?.onStart && (
+            <SelectionToggle
+              ref={selection.toggleRef}
+              selecting={picking}
+              nothingToPick={nothingToPick}
+              glyphOnPhone={folderNav.currentFolderId !== null}
+              onPress={picking ? selection.onClear : selection.onStart}
+            />
           )}
         </FolderBreadcrumbRow>
       )}
@@ -585,6 +581,7 @@ export function FileBrowserPane({
       )}
       </ActionMenu>
       {brief && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'px-4 pb-8')}>{brief}</div>}
+      {selection && <ListingEndRoom taken={picking} />}
       {folderNav && !folderNav.readOnly && (
         <NewFolderDialog
           open={createFolderIn !== undefined}

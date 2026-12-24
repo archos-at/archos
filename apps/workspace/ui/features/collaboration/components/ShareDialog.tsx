@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { AlertTriangle, MoreHorizontal, ShieldCheck, UserMinus, X } from 'lucide-react'
 
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSlideBelow } from '@/components/motion/slide-below'
 import { WhileOpen } from '@/components/ui/while-open'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -43,17 +44,17 @@ import {
   type ResourceRole,
   type ResourceVisibility,
   type ShareableResourceType,
-  type ShareCandidate,
 } from '@/lib/sharing/types'
 import { cn } from '@/lib/utils'
 import type { SharingFailure, UseSharingResult } from '../hooks/use-sharing'
 import { useShareCandidates } from '../hooks/use-sharing'
 import { conversationLink } from '../lib/share-link'
-import { canLeave, isBlocked, MAX_CANDIDATES, ROLE_OPTIONS, VISIBILITY_RANK } from '../lib/share-rules'
+import { canLeave, ROLE_OPTIONS, VISIBILITY_RANK } from '../lib/share-rules'
 import { AccessOverview } from './AccessOverview'
 import { SHARE_FIELD } from './share-dialog/share-field'
 import { ShareInviteSection } from './share-dialog/share-invite-section'
 import { ShareLink } from './share-dialog/share-link'
+import { useInviteList } from './share-dialog/use-invite-list'
 
 type PendingConfirm =
   | { kind: 'visibility'; next: ResourceVisibility }
@@ -85,7 +86,7 @@ export function ShareDialog({
 
   const { state, loading, loadError, failure, saving, refresh } = sharing
   const panel = useRef<HTMLDivElement>(null)
-  useHeightGlide(panel, state?.entries.map((entry) => `${entry.person.userId} ${entry.role}`).join())
+  const sections = useRef<HTMLDivElement>(null)
   const canManage = state?.canManage ?? false
 
   const {
@@ -95,7 +96,11 @@ export function ShareDialog({
     reload: reloadCandidates,
   } = useShareCandidates(resourceType, resourceId, open && canManage)
 
-  const [query, setQuery] = useState('')
+  const inviteList = useInviteList(open, state, candidates)
+  const peopleWithAccess = state?.entries.map((entry) => `${entry.person.userId} ${entry.role}`).join()
+  useHeightGlide(panel, `${candidatesLoading} ${peopleWithAccess}`)
+  useSlideBelow(sections)
+
   const [pending, setPending] = useState<PendingConfirm | null>(null)
   const [saved, setSaved] = useState<ResourceVisibility | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
@@ -177,25 +182,6 @@ export function ShareDialog({
       ),
     [state],
   )
-
-  const rosterUserIds = useMemo(
-    () => new Set((state?.entries ?? []).map((entry) => entry.person.userId)),
-    [state],
-  )
-
-  const filteredCandidates = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const matches = candidates.filter(
-      (candidate) =>
-        !candidate.alreadyHasAccess &&
-        !rosterUserIds.has(candidate.person.userId) &&
-        `${candidate.person.name} ${candidate.person.email ?? ''}`.toLowerCase().includes(needle),
-    )
-    const weight = (candidate: ShareCandidate): number => (isBlocked(candidate) ? 1 : 0)
-    return matches
-      .sort((a, b) => weight(a) - weight(b) || a.person.name.localeCompare(b.person.name))
-      .slice(0, MAX_CANDIDATES)
-  }, [candidates, query, rosterUserIds])
 
   if (!resourceId) return null
 
@@ -291,6 +277,11 @@ export function ShareDialog({
 
   const confirm = confirmProps()
 
+  const keepFocusInWindow = (): void =>
+    queueMicrotask(() => {
+      if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true })
+    })
+
   const renderActions = (entry: ResourceAccessEntry): ReactNode => {
     const isSelf = entry.person.userId === currentUserId
     if (!canManage || entry.reason !== 'grant' || isSelf) return null
@@ -347,7 +338,11 @@ export function ShareDialog({
           already carry `min-w-0` + `truncate`) instead of overflowing. */}
       <DialogContent
         ref={panel}
-        className="grid-cols-[minmax(0,1fr)] sm:max-w-xl"
+        className={cn(
+          'grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] phone:grid-rows-[auto_1fr_auto] sm:top-[72px] sm:max-h-[calc(100dvh-72px-1.5rem)] sm:max-w-xl sm:translate-y-0',
+          canManage &&
+            'phone:min-h-[calc(100dvh-max(1.5rem,env(safe-area-inset-top)+0.75rem))]',
+        )}
         data-testid="share-dialog"
       >
         <DialogHeader>
@@ -379,32 +374,7 @@ export function ShareDialog({
             </AlertDescription>
           </Alert>
         ) : state ? (
-          <div data-testid="share-well" className="scroll-fade-bottom -mr-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto pr-3 pb-2 max-sm:mr-0 max-sm:max-h-none max-sm:overflow-visible max-sm:pr-0">
-            {/* A refused mutation must never look like it worked. */}
-            <Arrival>
-              {failure && (
-                <Alert
-                  variant="destructive"
-                  data-testid="share-failure"
-                >
-                  <AlertTriangle className="size-4" aria-hidden />
-                  <AlertDescription>
-                    {failureMessage(failure)}
-                    {confirmPersonalShelf(failure)}
-                  </AlertDescription>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-2 top-2 size-6"
-                    aria-label={t('sharing.errors.dismiss')}
-                    onClick={sharing.dismissFailure}
-                  >
-                    <X className="size-3.5" aria-hidden />
-                  </Button>
-                </Alert>
-              )}
-            </Arrival>
-
+          <div ref={sections} data-testid="share-well" className="sm:scroll-fade-bottom -mx-3 max-h-[min(72dvh,42rem)] space-y-6 overflow-y-auto px-3 pb-2 sm:pb-6 phone:max-h-none phone:overflow-visible">
             {/* The blanket rule. Owners get the control; everyone else gets the
                 statement (rendered by the overview below). */}
             {canManage && (
@@ -447,30 +417,24 @@ export function ShareDialog({
               </section>
             )}
 
+            {canManage && (
+              <ShareInviteSection
+                list={inviteList}
+                loading={candidatesLoading}
+                error={candidatesError}
+                onRetry={reloadCandidates}
+                grant={sharing.grant}
+              />
+            )}
+
+            {link && <ShareLink url={link} />}
+
             <AccessOverview
               state={state}
               currentUserId={currentUserId}
               showVisibility={!canManage}
               renderActions={canManage ? renderActions : undefined}
             />
-
-            {link && <ShareLink url={link} />}
-
-            {canManage && (
-              <>
-                <Separator />
-                <ShareInviteSection
-                  sharing={sharing}
-                  candidates={candidates}
-                  candidatesLoading={candidatesLoading}
-                  candidatesError={candidatesError}
-                  reloadCandidates={reloadCandidates}
-                  query={query}
-                  onQueryChange={setQuery}
-                  filteredCandidates={filteredCandidates}
-                />
-              </>
-            )}
 
             {/* Taking ownership is legitimate; silent escalation is not — so it
                 routes through the same explicit confirm as every other
@@ -499,27 +463,53 @@ export function ShareDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="sm:justify-between">
-          {/* Leaving needs no ownership (SH-12). An owner may leave too — as long
-              as another owner remains; the last-owner invariant is enforced
-              server-side, so the button simply isn't offered in that case. */}
-          {state && state.myRole && currentUserId && canLeave(state, currentUserId) ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:bg-danger-subtle hover:text-destructive"
-              disabled={saving}
-              onClick={() => setPending({ kind: 'leave' })}
-              data-attr="share-leave"
-            >
-              {t('sharing.leave')}
+        <DialogFooter className="sm:flex-col">
+          {/* A refused mutation must never look like it worked. */}
+          <Arrival>
+            {failure && (
+              <Alert
+                variant="destructive"
+                data-testid="share-failure"
+              >
+                <AlertTriangle className="size-4" aria-hidden />
+                <AlertDescription>
+                  {failureMessage(failure)}
+                  {confirmPersonalShelf(failure)}
+                </AlertDescription>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-2 top-2 size-6"
+                  aria-label={t('sharing.errors.dismiss')}
+                  onClick={sharing.dismissFailure}
+                >
+                  <X className="size-3.5" aria-hidden />
+                </Button>
+              </Alert>
+            )}
+          </Arrival>
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
+            {/* Leaving needs no ownership (SH-12). An owner may leave too — as long
+                as another owner remains; the last-owner invariant is enforced
+                server-side, so the button simply isn't offered in that case. */}
+            {state && state.myRole && currentUserId && canLeave(state, currentUserId) ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:bg-danger-subtle hover:text-destructive"
+                disabled={saving}
+                onClick={() => setPending({ kind: 'leave' })}
+                data-attr="share-leave"
+              >
+                {t('sharing.leave')}
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+              {t('sharing.close')}
             </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
-            {t('sharing.close')}
-          </Button>
+          </div>
         </DialogFooter>
 
         <WhileOpen value={confirm}>
@@ -534,6 +524,7 @@ export function ShareDialog({
               confirmLabel={confirm.confirmLabel}
               cancelLabel={tCommon('actions.cancel')}
               tone="warning"
+              onCloseAutoFocus={keepFocusInWindow}
               onConfirm={async () => {
                 const ok = await confirm.onConfirm()
                 if (!ok) throw new Error('sharing mutation refused')
