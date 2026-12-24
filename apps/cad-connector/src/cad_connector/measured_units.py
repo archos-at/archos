@@ -42,7 +42,7 @@ async def with_units(instance: Instance, params: Mapping[str, Any] | None, answe
     answers a property as the text it shows, in the order the properties were asked."""
     told = with_named_units(answer)
     asked = asked_properties(params)
-    if not asked or not isinstance(told.get(VALUES_OF_ELEMENTS), list):
+    if not asked or not _answers_texts(told.get(VALUES_OF_ELEMENTS)):
         return told
     by_guid = {one.guid.upper(): one for one in (await instance.catalogue()).by_key.values()}
     shown = [by_guid.get(guid) for guid in asked]
@@ -55,6 +55,16 @@ async def with_units(instance: Instance, params: Mapping[str, Any] | None, answe
     return told
 
 
+def _is_text(item: Any) -> bool:
+    value = item.get(VALUE) if isinstance(item, Mapping) else None
+    return isinstance(value, Mapping) and isinstance(value.get("value"), str) and "type" not in value
+
+
+def _answers_texts(elements: Any) -> bool:
+    each = elements if isinstance(elements, list) else ()
+    return any(_is_text(item) for one in each if isinstance(one, Mapping) for item in one.get(VALUES) or ())
+
+
 def _texts_with_units(element: Any, symbols: Sequence[str | None]) -> Any:
     values = element.get(VALUES) if isinstance(element, Mapping) else None
     if not isinstance(values, list):
@@ -64,7 +74,4 @@ def _texts_with_units(element: Any, symbols: Sequence[str | None]) -> Any:
 
 
 def _text_with_unit(item: Any, symbol: str | None) -> Any:
-    value = item.get(VALUE) if isinstance(item, Mapping) else None
-    if symbol is None or not isinstance(value, Mapping) or not isinstance(value.get("value"), str) or "unit" in value:
-        return item
-    return {**item, VALUE: {**value, "unit": symbol}}
+    return {**item, VALUE: {**item[VALUE], "unit": symbol}} if symbol and _is_text(item) else item

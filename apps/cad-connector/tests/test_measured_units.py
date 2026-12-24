@@ -121,3 +121,15 @@ def test_an_angle_of_the_details_says_it_is_in_degrees():
     turned = shown.row(FieldChange(WALL.guid, "angle", "modify", 0.0, math.pi / 2), WALL)
     assert (turned.after, turned.unit) == (90.0, "deg")
     assert shown.row(FieldChange(WALL.guid, "height", "modify", 2.5, 3.0), WALL).unit is None
+
+
+class Unread:
+    """An office whose answer must name its units by itself."""
+
+    async def catalogue(self) -> PropertyCatalogue:
+        raise AssertionError("a typed answer needs no catalogue")
+
+
+def test_a_typed_answer_names_its_units_without_asking_archicad_again():
+    typed = {"propertyValuesForElements": [{"propertyValues": [{"propertyValue": {"type": "length", "value": 4.2}}]}]}
+    assert units_of(asyncio.run(with_units(Unread(), asked(LEVEL), typed))) == ["m"]

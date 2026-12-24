@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
+import type { FailedSteps } from './failed-steps'
 import {
   answerAsksBack,
   headerStatus,
@@ -107,15 +108,16 @@ describe('headerStatus', () => {
 })
 
 describe('headerWarning', () => {
-  const calls = { failed: 1, open: 2 }
+  const failedBy: FailedSteps = [{ verb: 'search', status: 'error' }]
+  const calls = { failedBy, open: 2 }
 
   it('puts a contradiction above a failed call and an open point', () => {
     expect(headerWarning('flagged', sinking, calls)).toEqual({ kind: 'contradicted', count: 2 })
   })
 
   it('keeps a failed call above an open point when the check found nothing', () => {
-    expect(headerWarning('done', null, calls)).toEqual({ kind: 'failed', count: 1 })
-    expect(headerWarning('done', null, { failed: 0, open: 2 })).toEqual({ kind: 'open', count: 2 })
+    expect(headerWarning('done', null, calls)).toEqual({ kind: 'failed', count: 1, failed: failedBy })
+    expect(headerWarning('done', null, { failedBy: [], open: 2 })).toEqual({ kind: 'open', count: 2 })
   })
 
   it('keeps a contradiction and a failed file beside a model change, and leaves out the calls', () => {
