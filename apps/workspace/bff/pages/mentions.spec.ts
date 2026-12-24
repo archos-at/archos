@@ -16,9 +16,9 @@ vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.f
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => undefined) }))
 vi.mock('@/lib/inbox/repository', () => ({ recipientsHoldingGroup: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
-vi.mock('./repository', () => ({ listPagesToSettle: vi.fn(), passScreening: vi.fn(), stopSettling: vi.fn() }))
+vi.mock('./repository', () => ({ listPagesToSettle: vi.fn(), listUntimedAgentEdits: vi.fn(async () => []), passScreening: vi.fn(), stopSettling: vi.fn() }))
 vi.mock('./screening', () => ({ holdsOn: vi.fn() }))
-vi.mock('./working-copy', () => ({ storedText: vi.fn(), workingCopyOf: vi.fn() }))
+vi.mock('./working-copy', () => ({ storedText: vi.fn(), readWorkingCopy: vi.fn() }))
 
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
@@ -32,7 +32,7 @@ import type { PageStanding } from './page-wire'
 import { listPagesToSettle } from './repository'
 import { holdsOn } from './screening'
 import { settleDraft, settleQuietPages } from './settle'
-import { storedText, workingCopyOf } from './working-copy'
+import { readWorkingCopy, storedText } from './working-copy'
 
 const ANNA = ':person[Anna Weber]{user="user_anna"}'
 const JAKOB = ':person[Jakob Holzer]{user="user_jakob"}'
@@ -66,7 +66,7 @@ const sweep = (standing: PageStanding, after: string) => {
   write(before, '\n')
   write(draft, after)
   vi.mocked(listPagesToSettle).mockResolvedValue([{ documentId: page.id, organizationId: page.organizationId, editedBy: by.userId }])
-  vi.mocked(workingCopyOf).mockResolvedValue({ document: page, page: null, standing, published: before, draft, fileId: fileOf(draft), contentHash: '' })
+  vi.mocked(readWorkingCopy).mockImplementation((document, read) => read({ document, page: null, standing, published: before, draft, fileId: fileOf(draft), contentHash: '' }))
   return settleQuietPages()
 }
 const items = () => vi.mocked(emitInboxItems).mock.calls.flatMap(([emissions]) => [...emissions])
@@ -166,17 +166,26 @@ describe('when a page tells them', () => {
     expect(told()).toEqual(['user_jakob'])
   })
 
-  it('waits with an agent’s edit until a person keeps it, who then is the one who mentioned them', async () => {
-    expect(await sweep('agent_edit', ANNA)).toMatchObject({ settled: 0, left: 1 })
-    expect(emitInboxItems).not.toHaveBeenCalled()
-
-    await settleDraft(page, draft, { userId: 'user_jakob', email: null })
-    expect(items()).toMatchObject([{ recipientUserId: 'user_anna', actorUserId: 'user_jakob' }])
+  it.each(['typing', 'agent_edit'] as const)('tells them once a %s page has gone quiet, in the name of who wrote or asked for it', async (standing) => {
+    expect(await sweep(standing, ANNA)).toMatchObject({ settled: 1 })
+    expect(items()).toMatchObject([{ recipientUserId: 'user_anna', actorUserId: 'user_miriam' }])
   })
 
-  it('tells them once a person’s own edit has gone quiet', async () => {
-    expect(await sweep('typing', ANNA)).toMatchObject({ settled: 1 })
-    expect(items()).toMatchObject([{ recipientUserId: 'user_anna', actorUserId: 'user_miriam' }])
+  it('leaves a draft someone keeps open, and one in review, to them', async () => {
+    for (const standing of ['draft', 'in_review'] as const) expect(await sweep(standing, ANNA)).toMatchObject({ settled: 0, left: 1 })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+  })
+
+  it('says nothing to who was named in the text a person went back to', async () => {
+    const wordsOfOld = version('old', null)
+    const restored = { ...version('restored', before.id), restoredFromVersionId: wordsOfOld.id }
+    write(wordsOfOld, `Bisher ${ANNA}.`)
+    write(before, 'Ohne Namen.')
+    write(restored, `Bisher ${ANNA}, neu ${JAKOB}.`)
+    vi.mocked(findDocumentVersion).mockImplementation(async (id) => (id === wordsOfOld.id ? wordsOfOld : before))
+    vi.mocked(promoteVersionToPublished).mockResolvedValue(promotedTo(restored))
+    await settleDraft(page, restored, by)
+    expect(told()).toEqual(['user_jakob'])
   })
 })
 

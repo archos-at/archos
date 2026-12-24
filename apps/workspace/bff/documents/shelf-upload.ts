@@ -12,7 +12,10 @@ import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
 import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
+import { answered } from './file-answers'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { bestEffort } from '@/lib/best-effort'
+import type { DocumentSubmitActor } from '@/lib/db/schema/document-versions'
 import { internalRead } from './document-reader'
 import { documentReadFamily, type DocumentStatus } from './document-status'
 import { FILING_CHOICE_METADATA_KEY, filingChoiceRecord } from './filing-choice'
@@ -51,6 +54,7 @@ export interface StoredSource {
   type: string
   size: number
   fileId: string
+  writtenBy?: DocumentSubmitActor
 }
 
 export type UploadSource = File | StoredSource
@@ -186,12 +190,12 @@ async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documen
   if (older) throw new OlderTitleBlockError(older)
 }
 
-async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput, contentHash: string): Promise<Destination> {
+async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput, contentHash: string, request: Request | undefined): Promise<Destination> {
   const { filename, folderId, onConflict } = input
   if (typeof onConflict === 'object') {
     const named = await findDocumentInOrg(onConflict.replaces, session.organizationId, internalRead('identity'))
     if (!named) throw new ReplacedDocumentGoneError(onConflict.replaces)
-    return replacing(session, named, filename, contentHash)
+    return replacing(session, named, filename, contentHash, request)
   }
   const place = namePlace(input.collectionName, folderId)
   const holder = await findLiveDocumentByFilename(session.organizationId, place, filename)
@@ -209,13 +213,21 @@ async function destinationFor(session: AuthorizedSession, input: PlaceUploadInpu
       if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', ...kept }
       throw new NameConflictError(nameConflictWith(holder, filename, folderId, await freeName()))
     case 'replace':
-      return replacing(session, holder, filename, contentHash)
+      return replacing(session, holder, filename, contentHash, request)
   }
 }
 
-async function replacing(session: AuthorizedSession, holder: LiveDocumentNameHolder, filename: string, contentHash: string): Promise<Destination> {
+async function replacing(
+  session: AuthorizedSession,
+  holder: LiveDocumentNameHolder,
+  filename: string,
+  contentHash: string,
+  request: Request | undefined,
+): Promise<Destination> {
   await assertMayReplaceHeld(session, holder, filename)
-  if (sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', documentId: holder.id, filename: holder.filename }
+  const { typedTextIntoHistory } = await import('@/lib/pages/replace-page')
+  const wasTyping = await typedTextIntoHistory(session, holder.id, request)
+  if (!wasTyping && sameBytesReadable(holder, contentHash)) return { kind: 'unchanged', documentId: holder.id, filename: holder.filename }
   return { kind: 'replace', holder }
 }
 
@@ -231,12 +243,12 @@ function storeSource(session: AuthorizedSession, shelf: DocumentShelf, file: Upl
   const housed = { ...shelfOwner(shelf, session.organizationId), conversationId: null }
   return file instanceof File
     ? storeFile(session.organizationId, housed, { body: file, contentType: storedContentType(file) })
-    : copyFile(session.organizationId, housed, { fileId: file.fileId, fileSize: file.size })
+    : answered(copyFile(session.organizationId, housed, { fileId: file.fileId, fileSize: file.size }))
 }
 
-function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored: StoredFile): Promise<Placed> {
+function placeUpload(session: AuthorizedSession, input: PlaceUploadInput, stored: StoredFile, request: Request | undefined): Promise<Placed> {
   return retryRacedUpload(async (): Promise<Placed> => {
-    const destination = await destinationFor(session, input, stored.contentHash)
+    const destination = await destinationFor(session, input, stored.contentHash, request)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
     if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, input.file, input.olderRevision)
     const superseded = destination.kind === 'replace'
@@ -377,7 +389,7 @@ export async function uploadToShelf(
   const upload = await prepareUpload(session, shelf, input)
   const ignored = upload.revisionOfIgnored ? { revisionOfIgnored: upload.revisionOfIgnored } : {}
 
-  const placed = (await skippedBeforeStoring(session, upload)) ?? (await storeAndPlace(session, shelf, upload))
+  const placed = (await skippedBeforeStoring(session, upload)) ?? (await storeAndPlace(session, shelf, upload, request))
   if (placed.kind !== 'stored') {
     const left = { documentId: placed.documentId, status: await answeredStatusOf(session, placed.documentId), filename: placed.filename }
     return placed.kind === 'unchanged'
@@ -392,7 +404,13 @@ export async function uploadToShelf(
     fileSize: stored.fileSize,
     contentHash: stored.contentHash,
     originConversationId: input.originConversationId ?? null,
+    writtenBy: upload.file instanceof File ? undefined : upload.file.writtenBy,
   })
+
+  if (placed.replaced) {
+    const { showReplacedPage } = await import('@/lib/pages/replace-page')
+    await bestEffort(`showing the new version of page ${documentId}`, () => showReplacedPage(session, documentId, request))
+  }
 
   await input.beforeDispatch?.(documentId)
   await declareDocuments(session.organizationId, [documentId], { priority: input.priority === 'bulk' ? 'bulk' : 'normal' }).catch(
@@ -444,10 +462,15 @@ async function openDraftLeftBehind(
 
 type StoredAndPlaced = LeftAlone | (Extract<Placed, { kind: 'stored' }> & { stored: StoredFile })
 
-async function storeAndPlace(session: AuthorizedSession, shelf: DocumentShelf, upload: PlaceUploadInput): Promise<StoredAndPlaced> {
+async function storeAndPlace(
+  session: AuthorizedSession,
+  shelf: DocumentShelf,
+  upload: PlaceUploadInput,
+  request: Request | undefined,
+): Promise<StoredAndPlaced> {
   const stored = await storeSource(session, shelf, upload.file)
   try {
-    const placed = await placeUpload(session, upload, stored)
+    const placed = await placeUpload(session, upload, stored, request)
     if (placed.kind === 'stored') return { ...placed, stored }
     await forgetFile(session.organizationId, stored.fileId)
     return placed

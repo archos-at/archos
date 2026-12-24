@@ -119,13 +119,15 @@ export async function fetchShelfSummary(
 
 export const documentRowPath = (documentId: string): string => `/api/documents/${encodeURIComponent(documentId)}`
 
+export type LocatedDocumentRow = DocumentWireRow & { projectId?: string | null; collectionName?: string }
+
 export async function fetchDocumentRow(
   documentId: string,
   { signal, fetcher = fetch }: { signal?: AbortSignal; fetcher?: Fetcher } = {},
-): Promise<DocumentWireRow | null> {
+): Promise<LocatedDocumentRow | null> {
   try {
     const body = await getJson(documentRowPath(documentId), signal, fetcher)
-    return isRecord(body) && isRecord(body.document) ? (body.document as DocumentWireRow) : null
+    return isRecord(body) && isRecord(body.document) ? (body.document as LocatedDocumentRow) : null
   } catch (error) {
     if (error instanceof LevelFetchError && (error.status === 403 || error.status === 404)) return null
     throw error

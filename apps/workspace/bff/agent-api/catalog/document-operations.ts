@@ -114,6 +114,7 @@ export const documentRead = mergeOperations({
   valueText: {
     text: '`text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it).',
     page: '`page` a wiki page with its links, before you edit it.',
+    'page-sources': '`page-sources` the sources a wiki page cites, and which quotes no longer stand there.',
     visual: '`visual` what the visual reading saw on the pages of a drawing or image.',
     model: '`model` the building model record behind an IFC document (question the model with bim-model-query).',
     rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
@@ -123,6 +124,7 @@ export const documentRead = mergeOperations({
   variants: {
     text: route(READ_ROUTES.text),
     page: route(READ_ROUTES.page),
+    'page-sources': route(READ_ROUTES['page-sources']),
     visual: route(READ_ROUTES.visual),
     model: route(READ_ROUTES.model),
     rooms: route(READ_ROUTES.rooms),
@@ -141,7 +143,7 @@ export const documentFind = mergeOperations({
     'match is absent); `name-match` says which names the shelf already holds, with id, size and content hash, before ' +
     'files are added; `revision-candidates` lists the documents each new file could be the next revision of (link one ' +
     'with document-revision-change; ask the person first unless it is `unambiguous`). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
-    'project the person may read, grouped by project and document. `suggest` completes one workspace-search filter ' +
+    'project the person may read, grouped by project and document, and for a file of their own shelf on that shelf too. `suggest` completes one workspace-search filter ' +
     'from the values the documents hold; `export` gives the documents a workspace-search question finds as a drawing ' +
     'register file (`format`: csv or xlsx). Search by meaning or content with workspace-search.',
   valueText: {
@@ -163,7 +165,7 @@ export const documentFind = mergeOperations({
 export const documentUpload = mergeOperations({
   name: 'document-upload',
   domain: 'documents',
-  summary: 'Make a page or take one over from Notion, upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
+  summary: 'Make a page or take one over from Notion, upload a file to a project, the office shelf or the caller’s own shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
     'Makes a page, or stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`page` a page people write on, new or taken over from Notion with the text its fetch answered (`title`, `markdown`; a JSON body, no file): ' +

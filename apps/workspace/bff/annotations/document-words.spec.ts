@@ -23,6 +23,10 @@ describe('the words a reader sees of a Markdown text', () => {
     expect(wordsOfMarkdown('::contents')).toBe('')
   })
 
+  it('has the sentence without the source behind it', () => {
+    expect(wordsOfMarkdown('Mindestens 1,20 m :cite[Plan, S. 3]{document="a.pdf" page="3"}, lichte Breite')).toBe('Mindestens 1,20 m, lichte Breite')
+  })
+
   it('keeps words that only look like a directive', () => {
     expect(wordsOfMarkdown('Hinweis:siehe Plan, 10:30 Uhr')).toBe('Hinweis:siehe Plan, 10:30 Uhr')
   })

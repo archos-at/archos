@@ -1,7 +1,6 @@
 import 'server-only'
 import { shelfRefusalText, withShelfSchema } from './shelf-word'
 
-import type { Document } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError } from '@/lib/api/errors'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
@@ -58,8 +57,6 @@ export interface BackendOperation {
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
-  /** The argument that may name one of the caller's own documents by its id. */
-  readonly ownDocumentIn?: string
 }
 
 interface FixtureTool {
@@ -87,8 +84,6 @@ interface Entry {
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
-  /** The argument that may name one of the caller's own documents by its id. */
-  readonly ownDocumentIn?: string
 }
 
 class JurisdictionRefusal extends Error {}
@@ -113,7 +108,7 @@ const ENTRIES = [
       '`|` is alternation; for example `MA 37/\\d{6}`); it needs one literal whole word or number it must contain (`MA ?37` has ' +
       'none), or a `folder`, `file_name` or `doc_class` to read in, and a pattern that backtracks is refused. A regex answer also ' +
       'lists every distinct matched string with its count, files and pages. `shelf` reads one shelf ' +
-      'only: a project id (from project-list), `office_shelf`, `personal` or `base` (the shared corpus, no `projectId` needed); omitted, every shelf the call can reach is read, the OIB corpus included (with a `projectId` the project’s documents too, without one the office shelf and the shared corpus), so pass the project id for whether something is in the ' +
+      'only: a project id (from project-list), `office_shelf`, `personal` or `base` (the shared corpus, no `projectId` needed); omitted, every shelf the call can reach is read, the OIB corpus included (with a `projectId` the project’s documents too, without one the person’s own shelf, the office shelf and the shared corpus), so pass the project id for whether something is in the ' +
       'project’s own documents; an exact or regex answer states per shelf how many documents were searched and how many matched. `context` (0 to 3, exact and regex only) adds the lines around every hit as an index. ' +
       '`document_type` (a type key such as `fire_safety_concept`) and `refers_to` (a norm, a law, a plan number or a kind of ' +
       'document) narrow to the documents the reading of each upload found to be that kind or to refer to that, inside the search. ' +
@@ -184,7 +179,7 @@ const ENTRIES = [
       'Work through the office’s documents as files under mounts, the way a coding agent works through a repository: ' +
       'list a folder, see its tree and a document’s revisions, find files by name, grep the wording inside documents, read a ' +
       'document by its path. `/project/` holds ' +
-      'the project’s documents (pass `projectId`), `/office/` the office shelf, `/chat/` the files dropped into the ' +
+      'the project’s documents (pass `projectId`), `/office/` the office shelf, `/personal/` the person’s own shelf, `/chat/` the files dropped into the ' +
       'conversation and `/law/…` the shared building-law corpus; `how: "list"` with `path: "/"` shows the mounts there are. ' +
       '`how` picks what it does. `list`: one folder (`path`), its subfolders with document counts and its files with pages, ' +
       'document type, revision mark and date; `depth` 2 to 4 returns the tree below, each folder with its summary. `shelf`, ' +
@@ -228,7 +223,7 @@ const ENTRIES = [
       'tables, tick boxes; its formulas and diagrams stand as their source. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
       'surroundings. `run_file` instead of `document`: the `stagedFileId` of a file a script-run returned (PDF, Word, Excel, ' +
-      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the conversation’s own files, the office shelf and the shared building-law corpus; a document on the person’s own shelf goes by its id. `contact_sheet: true` tiles up ' +
+      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus. `contact_sheet: true` tiles up ' +
       'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
@@ -239,7 +234,6 @@ const ENTRIES = [
     reads: 'documents',
     answersWithSources: true, answersWithRecords: true,
     countsLooks: true,
-    ownDocumentIn: 'document',
   },
   {
     name: 'ifc-measure',
@@ -284,10 +278,10 @@ const ENTRIES = [
     feature: FEATURE_FLAGS.drawingMeasure,
     statedKinds: ['pdf'],
     domain: 'documents',
-    summary: 'Read and measure a page of a project’s PDF drawing',
+    summary: 'Read and measure a page of a PDF drawing',
     description:
-      'Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the ' +
-      'file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, ' +
+      'Read and measure a page of a PDF drawing (a floor plan, a section, a site plan plotted from CAD), a project’s or one on the ' +
+      'person’s own shelf, from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, ' +
       'origin top left, as a look’s `region`: look at the page first to see where things are, then pass points as [x, y]. ' +
       '`sheet` first, once per page: size, format, whether it is a scan, each region’s scale with its state, the unit ' +
       'convention. `figures`: printed figures in `region`, filtered by `query` or `kind`. `rooms`: the room stamps as printed. ' +
@@ -308,16 +302,16 @@ const ENTRIES = [
       'value, unit, basis, scale); `data.content` holds every row of `rooms_detected` (`rooms`: `name`, `stamp`, `printedArea`, ' +
       '`points` and the `measurement` with value, low, high, provenance and `printedCheck`), `figures`, `rooms` and `count`; ' +
       '`counts` the places a count found, as regions of the page.',
-    reads: 'project',
+    reads: 'documents',
     answersWithRecords: true,
   },
   {
     name: 'dxf-measure',
     tool: 'dxf_measure',
     domain: 'documents',
-    summary: 'Measure parcels, buildings, setbacks and layers in a project’s DXF drawing',
+    summary: 'Measure parcels, buildings, setbacks and layers in a DXF drawing',
     description:
-      'Measure a project’s DXF drawing as geometry, not as a picture, above all an Austrian cadastral extract (BEV ' +
+      'Measure a DXF drawing, a project’s or one on the person’s own shelf, as geometry, not as a picture, above all an Austrian cadastral extract (BEV ' +
       'Katastralmappe). `overview` first, once per file: what the drawing is (cadastral map or not, KG, coordinate system, ' +
       'unit), how many parcels and buildings, its layers. `parcels`: every parcel as a row (KG, cadastre, area, built-up area ' +
       'and coverage, neighbours); `parcels` names some. `parcel` (with `parcel`): area, perimeter, enclosing rectangle, ' +
@@ -327,13 +321,13 @@ const ENTRIES = [
       'floor-area ratio such as 1.2) allow; pass these from the zoning plan or the building code (look them up first), the ' +
       'drawing holds none. `distance`: the shortest distance between two things in `between` (parcel numbers or `building N`). ' +
       '`texts`: labels containing `query`, with layer, position and parcel. `layers`: what each layer holds. `document` is the ' +
-      'file name as the project’s file listing shows it; empty means the document open on the canvas or the conversation’s subject; ' +
+      'file name as the file listing shows it; empty means the document open on the canvas or the conversation’s subject; ' +
       '`building_layers` names the layers of building outlines in a DXF that is not a cadastral map. Name parcels as the ' +
       'drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not legally binding: quote each answer’s accuracy ' +
       'note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. ' +
       'Quote every number as returned, never recomputed, rounded or converted. In a script-run `reads` names the file and ' +
       'what was measured; `read.status` is `error` for an undecidable answer.',
-    reads: 'project',
+    reads: 'documents',
     answersWithRecords: true,
   },
   {
@@ -433,7 +427,6 @@ function build(entry: Entry): BackendOperation {
     ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
     ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
     ...(entry.countsLooks ? { countsLooks: true as const } : {}),
-    ...(entry.ownDocumentIn ? { ownDocumentIn: entry.ownDocumentIn } : {}),
   }
 }
 
@@ -517,7 +510,7 @@ export async function callBackendOperation(
     turn?: ForwardedTurn
     traceparent?: string
     looks?: LooksSpent & { readonly period: LookPeriod }
-    document?: Pick<Document, 'collectionName'>
+    ownShelf?: boolean
     licensedText?: true
   },
 ): Promise<OperationResult> {
@@ -559,7 +552,7 @@ export async function callBackendOperation(
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
       const envelope = turn
         ? forwardedHeaders(turn.signed)
-        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind, ...(options.document ? { document: options.document } : {}) })
+        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind, ...(options.ownShelf ? { ownShelf: true } : {}) })
       if (!op.readsKnowledgeContext) return { envelope }
       const turnContext = await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
       const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''

@@ -79,11 +79,11 @@ describe('CommandPalette: the workspace search', () => {
     )
   })
 
-  it('asks once typing pauses, for three hits of each kind without facet counts, across the office', async () => {
+  it('asks once typing pauses, for three hits of each kind without facet counts, across the office and the own shelf', async () => {
     render(palette())
     typeWithoutPause('Fluchtweg GK 4')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
+    expect(asked[0]).toEqual({ query: '?scope=office_and_own', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false, filters: { currentOnly: true } } })
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(asked).toHaveLength(1)
   })
@@ -93,8 +93,19 @@ describe('CommandPalette: the workspace search', () => {
     expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro, dieses Projekt bevorzugt')
     typeWithoutPause('EP-03')
     await waitFor(() => expect(asked).toHaveLength(1))
-    expect(asked[0].query).toBe('')
+    expect(asked[0].query).toBe('?scope=office_and_own')
     expect(asked[0].body.nearProjectId).toBe(PROJECT)
+  })
+
+  it('shows a page of the own shelf as lying there, beside what the office has', async () => {
+    const [first] = SEARCH_FIXTURE_RESPONSE.sections.document!.hits
+    const own = { ...first, id: '7c1a2c3b-1111-4a2b-8c3d-000000000009', shelf: 'personal' as const, projectId: null, projectName: null, folderName: null }
+    const document = { ...SEARCH_FIXTURE_RESPONSE.sections.document!, hits: [own, first] }
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: { document } })))
+    render(palette())
+    typeWithoutPause('Fluchtweg')
+    expect(await screen.findByTestId(`palette-search-hit-document-${own.id}`)).toHaveTextContent('Meine Ablage')
+    expect(screen.getByTestId(`palette-search-hit-document-${first.id}`)).not.toHaveTextContent('Meine Ablage')
   })
 
   it('narrows to one kind of thing: files, chats or projects', async () => {

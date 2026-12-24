@@ -160,7 +160,7 @@
               }
             ],
             "default": null,
-            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
+            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
             "title": "Path"
           },
           "query": {
@@ -394,7 +394,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Browses the office's documents as files under mounts (/project/, /office/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
+      "description": "Browses the office's documents as files under mounts (/project/, /office/, /personal/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
       "inputSchema": {
         "properties": {
           "added_since": {

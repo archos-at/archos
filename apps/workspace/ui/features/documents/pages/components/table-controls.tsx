@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from '@/components/ui/menu'
 import { useTranslations } from '@/i18n'
 import { pagesCopy } from '@/i18n/namespaces/pages'
-import { ALIGNMENTS, alignColumn, cellAt, changeTable, insertRow, setWidths, type CellPlace } from '../lib/table-moves'
+import { backToText } from '../lib/still-focus'
+import { ALIGNMENTS, alignColumn, cellAt, changeTable, insertRow, moveInTable, setWidths, type CellPlace } from '../lib/table-moves'
 import { widenColumn } from '../lib/table-places'
 
 interface Spot {
@@ -18,6 +19,7 @@ interface Spot {
 
 const INSET = 4
 const ROOM = 28
+const HEIGHT = 14
 
 function currentCell(editor: Editor): HTMLElement | null {
   const place = cellAt(editor.state)
@@ -31,7 +33,7 @@ function spotOf(editor: Editor, cell: HTMLElement): Spot | null {
   if (!wrapper || !frame) return null
   const [box, shown, outer] = [cell.getBoundingClientRect(), wrapper.getBoundingClientRect(), frame.getBoundingClientRect()]
   const right = Math.min(box.right, shown.right)
-  return right - ROOM < shown.left ? null : { top: box.top - outer.top + INSET, left: right - outer.left - INSET }
+  return right - ROOM < shown.left ? null : { top: box.top - outer.top - HEIGHT / 2, left: right - outer.left - INSET }
 }
 
 function useCellSpot(editor: Editor, isInTable: boolean): Spot | null {
@@ -83,31 +85,52 @@ export function TableControls({ editor }: { editor: Editor }): JSX.Element | nul
   const run = (command: 'addColumnBefore' | 'addColumnAfter' | 'deleteRow' | 'deleteColumn' | 'deleteTable') => () => {
     editor.chain().focus()[command]().run()
   }
+  const moves = [
+    { name: 'moveUp', by: { rows: -1 }, isAtEdge: place.row === 0 },
+    { name: 'moveDown', by: { rows: 1 }, isAtEdge: place.row === place.rows - 1 },
+    { name: 'moveLeft', by: { columns: -1 }, isAtEdge: place.column === 0 },
+    { name: 'moveRight', by: { columns: 1 }, isAtEdge: place.column === place.columns - 1 },
+  ] as const
   const addRow = (row: number) => () => changeTable(editor, (tr) => insertRow(tr, place.table, row))
   return (
     <div className="absolute z-10 -translate-x-full" style={spot}>
       <Menu>
         <MenuTrigger
-          render={<Button type="button" variant="secondary" size="icon" data-attr="page-table-menu" className="touch-target size-6 pointer-coarse:size-6 pointer-coarse:min-w-6 [&_svg]:size-3.5" />}
+          render={<Button type="button" variant="secondary" size="icon" data-attr="page-table-menu" className="touch-target h-3.5 w-6 rounded-full p-0 pointer-coarse:h-3.5 pointer-coarse:min-h-3.5 pointer-coarse:w-6 pointer-coarse:min-w-6 [&_svg]:size-3" />}
           aria-label={t('table.menu')}
           title={t('table.menu')}
           data-testid="page-table-menu"
         >
           <Ellipsis aria-hidden />
         </MenuTrigger>
-        <MenuContent align="end" aria-label={t('table.menu')} finalFocus={() => editor.view.dom}>
+        <MenuContent align="end" aria-label={t('table.menu')} finalFocus={backToText(editor)}>
           <MenuItem data-attr="page-table-change" onSelect={addRow(place.row)}>{t('table.rowAbove')}</MenuItem>
           <MenuItem data-attr="page-table-change" onSelect={addRow(place.row + 1)}>{t('table.rowBelow')}</MenuItem>
           <MenuItem data-attr="page-table-change" onSelect={run('addColumnBefore')}>{t('table.columnLeft')}</MenuItem>
           <MenuItem data-attr="page-table-change" onSelect={run('addColumnAfter')}>{t('table.columnRight')}</MenuItem>
           <MenuSeparator />
-          <MenuRadioGroup value={place.align} aria-label={t('table.align')} onValueChange={(align) => changeTable(editor, (tr) => alignColumn(tr, place.table, place.column, String(align)))}>
-            {ALIGNMENTS.map((align) => (
-              <MenuRadioItem key={align} value={align} data-attr="page-table-align">
-                {t(`table.${align}`)}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
+          <MenuSub>
+            <MenuSubTrigger data-testid="page-table-align">{t('table.align')}</MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup value={place.align} aria-label={t('table.align')} onValueChange={(align) => changeTable(editor, (tr) => alignColumn(tr, place.table, place.column, String(align)))}>
+                {ALIGNMENTS.map((align) => (
+                  <MenuRadioItem key={align} value={align} closeOnSelect data-attr="page-table-align">
+                    {t(`table.${align}`)}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSub>
+            <MenuSubTrigger>{t('table.move')}</MenuSubTrigger>
+            <MenuSubContent>
+              {moves.map(({ name, by, isAtEdge }) => (
+                <MenuItem key={name} data-attr="page-table-change" disabled={isAtEdge} onSelect={() => changeTable(editor, (tr) => moveInTable(tr, place, by))}>
+                  {t(`table.${name}`)}
+                </MenuItem>
+              ))}
+            </MenuSubContent>
+          </MenuSub>
           {place.columns > 1 && (
             <MenuSub>
               <MenuSubTrigger>{t('table.width')}</MenuSubTrigger>

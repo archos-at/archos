@@ -58,6 +58,7 @@ export const documentBinRunSchema = z.object({
   restored: z.array(z.string()),
   restoreFailed: z.array(refusalSchema),
   restorableUntil: z.string().nullable(),
+  subpages: z.number().int().nonnegative().default(0),
   folders: z.object({
     binned: z.array(z.string()),
     refused: z.array(folderRefusalSchema),

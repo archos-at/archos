@@ -168,11 +168,11 @@ describe('selecting blocks', () => {
     expect(written(page)).toBe('- [ ] eins\n- [ ] zwei\n\ndrei')
   })
 
-  it('does not overwrite the blocks when a letter is typed', () => {
+  it('does not overwrite the blocks when a letter is typed, which starts a line below them', () => {
     const page = open('eins')
     press(page, 'Escape')
     if (!page.view.someProp('handleTextInput', (handle) => handle(page.view, 1, 1, 'x', () => page.state.tr))) page.commands.insertContent('x')
-    expect(written(page)).toBe('eins')
+    expect(written(page)).toBe('eins\n\nx')
   })
 })
 
@@ -263,7 +263,7 @@ describe('the keys inside a block', () => {
 })
 
 describe('the block menu', () => {
-  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickFromList: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
+  const host: BlockHost = { projectId: 'p1', template: () => '| Soll | Ist |\n| --- | --- |\n| 1 | 2 |', addSubpage: () => undefined, pickImage: () => undefined, pickFromList: () => undefined, cite: () => undefined, blocksFrom: (markdown) => pageContent(readPageSource(markdown)).content ?? [] }
   const choose = (markdown: string, id: Parameters<typeof runBlock>[0]): string => {
     const page = open(markdown)
     const end = page.state.doc.content.size - 1

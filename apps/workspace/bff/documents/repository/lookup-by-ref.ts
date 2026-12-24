@@ -138,13 +138,12 @@ export async function findTakenDocumentNameKeys(
   organizationId: string,
   place: DocumentNamePlace,
   name: string,
-  { excluding }: { excluding?: string } = {},
+  { excluding, executor = getDb() }: { excluding?: string; executor?: DbExecutor } = {},
 ): Promise<Set<string>> {
   const { stem, extension } = documentNameFamily(name)
   const family = `${nameLikePattern(stem)} %${nameLikePattern(extension)}`
-  const db = getDb()
   const rows = await withTenant({ organizationId }, () =>
-    db
+    executor
       .select({ filename: documents.filename, displayName: documents.displayName })
       .from(documents)
       .where(
@@ -165,6 +164,6 @@ export async function findTakenDocumentNameKeys(
   return keys
 }
 
-export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string, options: { excluding?: string } = {}): Promise<string> {
+export async function findFreeDocumentName(organizationId: string, place: DocumentNamePlace, name: string, options: { excluding?: string; executor?: DbExecutor } = {}): Promise<string> {
   return nextFreeDocumentName(name, await findTakenDocumentNameKeys(organizationId, place, name, options))
 }

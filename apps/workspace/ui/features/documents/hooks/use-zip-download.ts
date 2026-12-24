@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { ZIP_MAX_FILES } from '@/lib/documents/zip-archive/zip-request'
+import { ZIP_MAX_FILES, ZIP_MAX_PAGES, type ZipRefusal } from '@/lib/documents/zip-archive/zip-request'
 import type { FileShelf } from '../lib/file-shelf'
 import { downloadAsZip, zipRequestBody, type ZipTarget, type ZipToast } from '../lib/zip-download'
 
@@ -23,21 +23,20 @@ export function useZipDownload(shelf: Pick<FileShelf, 'source' | 'projectId'>): 
   const t = useTranslations(filesCopy)
   const { source, projectId } = shelf
   return useMemo(() => {
+    const refusals: Record<ZipRefusal, string> = {
+      'too-many-files': t('zipDownload.tooManyFiles', { max: ZIP_MAX_FILES }),
+      'too-many-pages': t('zipDownload.tooManyPages', { max: ZIP_MAX_PAGES }),
+      'too-large': t('zipDownload.tooLarge'),
+      'nothing-to-download': t('zipDownload.empty'),
+    }
     const run = (target: ZipTarget): void => {
       const id = `zip-download-${crypto.randomUUID()}`
       const notify: ZipToast = {
-        downloading: (filename, files) => void toast.success(t('zipDownload.downloading', { name: filename, count: files }), { id }),
-        refused: (reason) => {
-          const message =
-            reason === 'too-many-files'
-              ? t('zipDownload.tooManyFiles', { max: ZIP_MAX_FILES })
-              : reason === 'too-large'
-                ? t('zipDownload.tooLarge')
-                : reason === 'nothing-to-download'
-                  ? t('zipDownload.empty')
-                  : t('zipDownload.failed')
-          toast.error(message, { id })
-        },
+        downloading: ({ filename, files, pages }) =>
+          void (pages > 0
+            ? toast.success(t('zipDownload.drawingPages', { name: filename, count: pages }), { id })
+            : toast.success(t('zipDownload.downloading', { name: filename, count: files }), { id })),
+        refused: (reason) => void toast.error(reason === null ? t('zipDownload.failed') : refusals[reason], { id }),
       }
       toast.loading(t('zipDownload.starting'), { id })
       void downloadAsZip(zipRequestBody({ source, projectId }, target), notify)

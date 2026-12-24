@@ -70,7 +70,7 @@ import { RevisionSeriesNotice } from './revision-series-notice'
 import { UploadTray } from './upload-tray'
 import { UPLOAD_TRAY_SHEET } from './upload-tray-sheet'
 import { UploadProblemAlert } from './upload-anyway'
-import { NewPageButton } from './new-page-button'
+import { NewFolderDialog } from './new-folder-dialog'
 import { UploadFab } from './upload-fab'
 import { PaneLoadError } from './pane-load-error'
 import { FolderTreeColumn } from './folder-tree-column'
@@ -182,7 +182,7 @@ function ShelfListing({
     channel,
     compareElement,
     selectFile,
-  } = useFileWorkspacePreview({ shelf, state })
+  } = useFileWorkspacePreview({ shelf, state, copyItems })
   const { newPage: newPageInFolders, openPage } = useFileWorkspaceNewPage({ shelf, state, open: channel.open })
   const addsPages = mayWritePages(shelf)
   const newPage = addsPages && writableHere ? newPageInFolders : undefined
@@ -242,28 +242,31 @@ function ShelfListing({
   const pickFilesRef = useRef<((folderId?: string | null) => void) | null>(null)
   const uploadInto = useCallback((folderId: string) => pickFilesRef.current?.(folderId), [])
   const pickFolderRef = useRef<(() => void) | null>(null)
-  const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) =>
-    canManage && writableHere ? (
-      <ProjectUppyUpload
-        folderId={selectedFolderId}
-        onUpload={handleUpload}
-        isUploading={isUploading}
-        onSendByMail={shelf.inboundMail?.openAddress}
-        onImportMailArchive={shelf.openMailImport}
-        onImportPages={() => pageImport.choose(selectedFolderId)}
-        acceptsMailArchives={Boolean(shelf.takeMailArchives)}
-        {...props}
-      />
-    ) : undefined
+  const [namingFolder, setNamingFolder] = useState(false)
+  const takesFiles = canManage && writableHere
+  const uploader = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]>) => (
+    <ProjectUppyUpload
+      folderId={selectedFolderId}
+      onUpload={handleUpload}
+      isUploading={isUploading}
+      onSendByMail={shelf.inboundMail?.openAddress}
+      onImportMailArchive={shelf.openMailImport}
+      onImportPages={() => pageImport.choose(selectedFolderId)}
+      acceptsMailArchives={Boolean(shelf.takeMailArchives)}
+      {...props}
+    />
+  )
+  const add = (props: Partial<Parameters<typeof ProjectUppyUpload>[0]> = {}) =>
+    takesFiles || newPage
+      ? uploader({ allowFolders: true, takesFiles, newPage, onNewFolder: takesFiles && !tree.error ? () => setNamingFolder(true) : undefined, pickFilesRef, pickFolderRef, ...props })
+      : undefined
 
   const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
-  const rootTools = usePhoneRootTools({
+  const levelEntries = usePhoneRootTools({
     active: rootToolsInMenu,
-    newPage,
     onStartSelection: !selection.active && !sliceOpen && !search.semantic.active && pickable.length > 0 ? () => startSelection() : undefined,
-    onCreateFolder: canManage && writableHere ? (name) => tree.create(name, selectedFolderId ?? undefined) : undefined,
   })
 
   const controls = (
@@ -296,21 +299,16 @@ function ShelfListing({
         placeholder: t(SEARCH_PLACEHOLDER[shelf.source]),
         within: within.offered && !tree.error && (search.query.trim() !== '' || within.within === 'folder') ? <SearchWithinSwitch value={within.within} onChange={within.choose} /> : undefined,
       }}
-      newPage={newPage}
-      upload={phone ? undefined : uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef })}
+      add={phone ? undefined : add()}
       tree={tree.error || folders.length === 0 ? undefined : { shown: treeShown, onShownChange: setTreeShown }}
       moreEntries={moreEntries}
-      levelEntries={rootTools.entries}
+      levelEntries={levelEntries}
       advancedEntries={advancedEntries}
     />
   )
 
   const inSheet = shelf.source === 'office'
-  const uploadFab =
-    phone && !selection.active
-      ? (uploader({ allowFolders: true, newPage, pickFilesRef, pickFolderRef, glyphOnly: true }) ??
-        (newPage && <NewPageButton newPage={newPage} glyphOnly attr="files-new-page" />))
-      : undefined
+  const uploadFab = phone && !selection.active ? add({ glyphOnly: true }) : undefined
 
   const folderDestinations = useMemo(() => sortedFolderDestinations(folders), [folders])
   const { documentActionsAt } = access
@@ -474,7 +472,7 @@ function ShelfListing({
           </div>
         )}
 
-        {/* On a phone the Hochladen button floats over the foot of the list, so
+        {/* On a phone the Neu button floats over the foot of the list, so
             the list ends the button's height plus its 1rem offset and a 1rem gap (6rem) above the screen's edge: the last
             card is never under it. */}
         <div ref={levelScrollRef}
@@ -535,11 +533,7 @@ function ShelfListing({
               renderActions={renderDocumentActions}
               folderNav={folderNav}
               newPage={newPage}
-              uploadControl={uploader({
-                variant: 'default',
-                size: 'default',
-                label: t('workspace.uploadDocuments'),
-              })}
+              uploadControl={takesFiles ? uploader({ variant: phone ? 'secondary' : 'default', size: 'default', label: t('workspace.uploadDocuments') }) : undefined}
               brief={briefSurface.brief}
               unreadHint={briefSurface.unreadHint}
               slice={briefSurface.slice}
@@ -580,7 +574,7 @@ function ShelfListing({
         />
       )}
       {uploadFab && <UploadFab inSheet={inSheet}>{uploadFab}</UploadFab>}
-      {rootTools.dialog}
+      <NewFolderDialog open={namingFolder} onOpenChange={setNamingFolder} onCreate={(name) => tree.create(name, selectedFolderId ?? undefined)} />
       <p role="status" className="sr-only">
         {newPageInFolders.creating ? tPages('creating') : null}
       </p>

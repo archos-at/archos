@@ -14,9 +14,13 @@ import { storedPagePicture } from '@/lib/documents/page-picture'
 import { readVersionContent } from '@/lib/documents/version-content'
 import { jpegSize } from '@/lib/files/picture-size'
 import { formatCalendarDay } from '@/lib/format'
+import { citationKey, citationsIn } from '@/lib/text/page-citations'
 import { inPool } from '@/lib/utils/in-pool'
+import type { SourceOnPaper } from './paper/cited'
 import { openPointsOn, pageOnPaper, picturesOn, type NamedDocument, type OpenPoint, type PageOnPaper } from './paper/paper'
 import type { Picture } from './paper/parts'
+import { citedPlace } from './cited-place'
+import { sourcesNamed } from './cited-sources'
 import { documentsNamedIn } from './page-text'
 import type { PageRef } from './page-wire'
 import { maskedForAgent } from './screening'
@@ -100,8 +104,10 @@ async function openPointsOf(session: AuthorizedSession, projectId: string, dueOn
 async function wikiPageOnPaper(session: AuthorizedSession, { title, icon, markdown, inside }: PageText, forAgent: boolean): Promise<PageOnPaper> {
   const [t, locale] = await Promise.all([getTranslations(pagesCopy), getLocale()])
   const dueOn = (day: string): string => t('openPoints.due', { date: formatCalendarDay(day, locale) })
-  const [refs, pictures, openPoints] = await Promise.all([
+  const citations = citationsIn(markdown)
+  const [refs, sources, pictures, openPoints] = await Promise.all([
     refsFor(session, documentsNamedIn(markdown)),
+    sourcesNamed(session, citations),
     picturesFor(session, markdown, forAgent),
     inPool(openPointsOn(markdown), READS_AT_ONCE, async (projectId) => [projectId, await openPointsOf(session, projectId, dueOn)] as const),
   ])
@@ -112,6 +118,13 @@ async function wikiPageOnPaper(session: AuthorizedSession, { title, icon, markdo
     inside: inside.map(namedAs),
     named: new Map([...refs].map(([id, ref]) => [id, namedAs(ref)])),
     pictures,
+    sources: new Map(
+      citations.map((citation): [string, SourceOnPaper] => {
+        const key = citationKey(citation)
+        const { title = citation.label, publicUrl = null } = sources.get(key) ?? {}
+        return [key, { title, place: citedPlace(citation, t).join(', '), url: publicUrl }]
+      })
+    ),
     openPoints: new Map(openPoints),
     words: {
       untitled: t('untitled'),
@@ -119,6 +132,7 @@ async function wikiPageOnPaper(session: AuthorizedSession, { title, icon, markdo
       gone: t('card.gone'),
       awaited: t('awaited.missing'),
       inside: t('inside.title'),
+      sources: t('citations.heading'),
       diagram: t('blocks.diagram.name'),
       openPoints: t('openPoints.title'),
       noOpenPoints: t('openPoints.none'),

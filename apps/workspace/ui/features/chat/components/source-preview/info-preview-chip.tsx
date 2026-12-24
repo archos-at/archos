@@ -11,7 +11,7 @@ import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import type { SourceKind, SourceTint } from '@/lib/source-kinds'
-import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../CitationPeek'
+import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../citation-card'
 import { CopySourceCitationButton } from '../CopyCitation'
 import {
   CitationFace,

@@ -8,7 +8,8 @@ import { MAX_PAGE_TITLE, fitForPageTitle } from '@/lib/pages/page-limits'
 import { cn } from '@/lib/utils'
 import { takeTypedAhead } from '../lib/new-page-opening'
 import { isUntitled } from '../lib/page-place'
-import { PAGE_GUTTER } from '../lib/page-surface'
+import { isOnLastLine } from '../lib/title-lines'
+import { PAGE_GUTTER, PAGE_TITLE } from '../lib/page-surface'
 import type { CaretBeside } from '../lib/page-top'
 
 function growToText(element: HTMLTextAreaElement): void {
@@ -27,6 +28,7 @@ function typedInto(element: HTMLTextAreaElement): string {
 }
 
 const typed = (title: string): string => (isUntitled(title) ? '' : title)
+const nameOf = (words: string): string => words.replace(/\s+/g, ' ').trim()
 
 export interface PageTitleHandle {
   readonly takeBack: (rest: string) => void
@@ -56,12 +58,16 @@ export function PageTitle({
   const [value, setValue] = useState(typed(title))
   const latest = useRef(value)
   const writing = useRef(false)
+  const parted = useRef({ kept: '', rest: '' })
   const show = (next: string): void => {
     latest.current = next
     setValue(next)
   }
+  const named = useRef(title)
   useEffect(() => {
-    if (!writing.current) show(typed(title))
+    const isResting = !writing.current || nameOf(latest.current) === typed(named.current)
+    named.current = title
+    if (isResting) show(typed(title))
   }, [title])
   const startNaming = useEffectEvent(() => {
     field.current?.focus()
@@ -91,7 +97,7 @@ export function PageTitle({
     observer.observe(element)
     return () => observer.disconnect()
   }, [field])
-  const nameTyped = (): string => latest.current.replace(/\s+/g, ' ').trim()
+  const nameTyped = (): string => nameOf(latest.current)
   const finish = (): void => {
     writing.current = false
     const next = nameTyped()
@@ -107,16 +113,21 @@ export function PageTitle({
       field.current?.setSelectionRange(caret, caret)
     }
     return {
-      takeBack: (rest) => write(latest.current + rest, latest.current.length),
+      takeBack: (rest) => {
+        const { kept } = parted.current
+        const before = parted.current.rest === rest && nameOf(kept) === nameTyped() ? kept : latest.current
+        parted.current = { kept: before, rest }
+        write(before + rest, before.length)
+      },
       giveAgain: (rest) => {
-        if (!latest.current.endsWith(rest)) return
-        const kept = latest.current.slice(0, -rest.length)
+        const { kept } = parted.current
+        if (parted.current.rest !== rest || nameOf(kept + rest) !== nameTyped()) return
         show(kept)
-        if (kept.trim() !== '') void onRename(kept.trim())
+        if (nameTyped() !== '') void onRename(nameTyped())
       },
     }
   })
-  const look = 'text-foreground w-full bg-transparent text-3xl leading-tight font-medium text-balance break-words'
+  const look = cn(PAGE_TITLE, 'text-balance')
   if (!editable) return <h1 className={cn(PAGE_GUTTER, look)}>{title}</h1>
   return (
     <div className={PAGE_GUTTER} role="heading" aria-level={1}>
@@ -136,13 +147,15 @@ export function PageTitle({
         }}
         onBlur={finish}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key !== 'Enter' && event.key !== 'ArrowDown') return
+          const isMarking = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
+          const isLeaving = event.key === 'ArrowDown' && !isMarking && isOnLastLine(event.currentTarget)
+          if (event.nativeEvent.isComposing || (event.key !== 'Enter' && !isLeaving)) return
           event.preventDefault()
           const { selectionStart, selectionEnd } = event.currentTarget
           const kept = latest.current.slice(0, selectionStart)
-          if (event.key === 'ArrowDown' || kept.trim() === '') return onDone('')
+          if (isLeaving || kept.trim() === '') return onDone('')
           const carried = latest.current.slice(selectionEnd)
+          parted.current = { kept, rest: carried }
           show(kept)
           onDone(carried)
         }}

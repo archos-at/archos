@@ -27,6 +27,7 @@ import {
   documentName,
   namePattern,
   operationName,
+  SHELF_KEYS,
   placeIn,
   placeLabel,
   quoteQuery,
@@ -34,15 +35,6 @@ import {
   workParts,
 } from './work-sentence'
 import { isConnectorStep, isKnownChange, outcomeUnclear } from './workspace-operations'
-
-const SHELF_KEYS: Record<string, string> = {
-  project: 'project',
-  office: 'office',
-  office_shelf: 'office',
-  base: 'base',
-  web: 'web',
-  session: 'session',
-}
 
 const TOKEN = String.raw`(?:\d+[a-z]?(?:\.\d+[a-z]?)*\.?|[a-z](?:\.\d+)*)`
 const NAMED = String.raw`(?:(?:Art|Tab|Abb|Anh|Abs|Pkt|lit|Z)\.\s*|(?:Artikel|Tabelle|Tab|Abbildung|Anhang|Anlage|Absatz|Punkt|Ziffer|Z|Kapitel|Abschnitt)\s+)${TOKEN}`

@@ -37,6 +37,11 @@ describe('links on door answers', () => {
     })
   })
 
+  it('gives no link to a document whose place the answer does not say', () => {
+    const op = findOperation('document-revision-list')!
+    expect(withLinks(op, { params: { id: 'd1' } }, { documentId: 'd1', revisions: [] }, ORIGIN)).toEqual({ documentId: 'd1', revisions: [] })
+  })
+
   it('opens document-get’s document in the project the answer names', () => {
     expect(link('document-get', { document: { id: 'd1', projectId: 'p1' } }, { params: { id: 'd1' } })).toEqual({
       document: { id: 'd1', projectId: 'p1', url: `${ORIGIN}/app/projects/p1/files?doc=d1` },

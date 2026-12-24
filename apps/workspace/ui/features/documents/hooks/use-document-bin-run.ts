@@ -111,6 +111,7 @@ export function useDocumentBinRun(
         const date = run.restorableUntil ? formatCalendarDate(run.restorableUntil, locale) : '—'
         toast.success(t(`${copy}.binned`, { count, date }), {
           id: toastId,
+          ...(run.subpages > 0 ? { description: t('bulkDelete.subpagesAlong', { count: run.subpages }) } : {}),
           ...undoToast(t('bulkDelete.undo'), () => undo(run, mixed)),
         })
       }

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, type JSX } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { useEditorState } from '@tiptap/react'
+import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { MissingMarks, PassageThreads, type PassageSpot } from '../../components/document-view/passage-threads'
 import type { PassageMarks } from '../../hooks/use-passage-marks'
 import { isLive } from '@/lib/annotations/types'
@@ -19,11 +20,18 @@ const PIN_GAP = 2
 const HEADLINE = 28
 
 interface Spots {
+  readonly of: ReadonlyMap<string, PagePlace>
   readonly spots: ReadonlyMap<string, PassageSpot>
   readonly width: number
 }
 
-const NO_SPOTS: Spots = { spots: new Map(), width: 0 }
+/** The page keeps the words a comment was written on as its selection; the browser knows whether some are marked now. */
+const marksWordsIn = (text: HTMLElement): boolean => {
+  const selection = document.getSelection()
+  return selection !== null && !selection.isCollapsed && text.contains(selection.anchorNode)
+}
+
+const NO_SPOTS: Spots = { of: new Map(), spots: new Map(), width: 0 }
 
 interface Line {
   readonly left: number
@@ -61,7 +69,7 @@ function spotsOf(editor: Editor, places: ReadonlyMap<string, PagePlace>): Spots 
     return { id, left: start.left - left, top: start.top - top, bottom: start.bottom - top, foot: lineAt(editor, place.to, -1).bottom - top }
   })
   const feet = besideText(lines.filter(({ id }) => id !== DRAFT))
-  return { width, spots: new Map(lines.map(({ id, left: begins, foot }) => [id, { left: begins, pin: { x, y: feet.get(id) ?? 0 }, foot }])) }
+  return { of: places, width, spots: new Map(lines.map(({ id, left: begins, foot }) => [id, { left: begins, pin: { x, y: feet.get(id) ?? 0 }, foot }])) }
 }
 
 export function PageThreads({ editor, marks, linkBase }: { editor: Editor; marks: PassageMarks; linkBase: string | null }): JSX.Element {
@@ -78,7 +86,7 @@ export function PageThreads({ editor, marks, linkBase }: { editor: Editor; marks
   }, [editor, openId, passages])
 
   const { places, marks: found } = useEditorState({ editor, selector: ({ editor: current }) => placedPassages(current.state), equalityFn: Object.is })
-  const [{ spots, width }, setSpots] = useState(NO_SPOTS)
+  const [{ of: placed, spots, width }, setSpots] = useState(NO_SPOTS)
   useLayoutEffect(() => {
     if (places.size === 0) return setSpots((shown) => (shown.spots.size === 0 ? shown : NO_SPOTS))
     const place = (): void => {
@@ -92,10 +100,19 @@ export function PageThreads({ editor, marks, linkBase }: { editor: Editor; marks
 
   useEffect(() => {
     const text = editor.view.dom
+    const threadUnder = ({ target, clientX, clientY }: MouseEvent): string | null | undefined => {
+      if (draft || marksWordsIn(text) || !(target instanceof Element) || target.closest('a, button, input')) return undefined
+      const at = editor.view.posAtCoords({ left: clientX, top: clientY })
+      return at ? markAt(editor.state, at.pos) : null
+    }
+    const leaveKeyboardDown = (event: MouseEvent): void => {
+      if (!isCoarsePointer() || editor.view.hasFocus()) return
+      const id = threadUnder(event)
+      if (id && id !== selectedId) event.preventDefault()
+    }
     const open = (event: MouseEvent): void => {
-      if (draft || !editor.state.selection.empty || !(event.target instanceof Element) || event.target.closest('a, button, input')) return
-      const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
-      select(at ? markAt(editor.state, at.pos) : null)
+      const id = threadUnder(event)
+      if (id !== undefined) select(id)
     }
     const close = ({ transaction }: { transaction: Transaction }): void => {
       if (!draft && !isFromOthers(transaction)) select(null)
@@ -106,10 +123,12 @@ export function PageThreads({ editor, marks, linkBase }: { editor: Editor; marks
       event.stopPropagation()
       select(null)
     }
+    text.addEventListener('mousedown', leaveKeyboardDown, true)
     text.addEventListener('click', open)
     text.addEventListener('keydown', leave, true)
     editor.on('update', close)
     return () => {
+      text.removeEventListener('mousedown', leaveKeyboardDown, true)
       text.removeEventListener('click', open)
       text.removeEventListener('keydown', leave, true)
       editor.off('update', close)
@@ -119,7 +138,7 @@ export function PageThreads({ editor, marks, linkBase }: { editor: Editor; marks
   return (
     <>
       {found === passages && <MissingMarks marks={marks} spots={places} className={cn(PAGE_GUTTER, 'pb-4')} />}
-      <PassageThreads marks={marks} spots={spots} draftSpot={spots.get(DRAFT) ?? null} width={width} linkBase={linkBase} />
+      <PassageThreads marks={marks} spots={spots} draftSpot={spots.get(DRAFT) ?? null} isPlaced={found === passages && (places.size === 0 || placed === places)} width={width} linkBase={linkBase} />
     </>
   )
 }

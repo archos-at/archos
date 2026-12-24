@@ -47,6 +47,9 @@ function filesPath(row: Row, callProject: string | null): string | null {
 const collectionOf = (row: Row): string | null =>
   text(row.collectionName) ?? (row.shelf === PERSONAL_SHELF ? PERSONAL_SHELF_COLLECTION_PREFIX : null)
 
+const saysWhere = (row: Row, callProject: string | null): boolean =>
+  callProject !== null || 'projectId' in row || text(row.shelf) !== null || collectionOf(row) !== null
+
 function matchedPageOf(row: Row): number | null {
   const page = isRow(row.passage) ? row.passage.page : null
   return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : null
@@ -67,6 +70,7 @@ const PAGES: Readonly<Record<PageKind, Page>> = {
   document: {
     idOf: (row) => text(row.id) ?? text(row.documentId),
     path: (id, row, callProject) => {
+      if (!saysWhere(row, callProject)) return null
       const file = describeResource('document').deepLink(id, { projectId: projectOf(row, callProject), collectionName: collectionOf(row) })
       const page = matchedPageOf(row)
       return page === null ? file : `${file}&page=${page}`

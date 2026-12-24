@@ -6,6 +6,7 @@ import { documentTitle } from '@/lib/documents/display-name'
 import { internalRead } from '@/lib/documents/document-reader'
 import { fileOf } from '@/lib/documents/file-of'
 import { mayOpenDocument } from '@/lib/documents/may-open'
+import { readNewestFile } from '@/lib/documents/read-newest-file'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
@@ -16,13 +17,23 @@ import { reconcileMentions } from '@/lib/mentions/mention-text'
 import { peopleNamedIn } from './named-people'
 import { storedText } from './working-copy'
 
-export type SettledVersion = Pick<DocumentVersion, 'id' | 'documentId' | 'organizationId' | 'baseVersionId'>
+export type SettledVersion = Pick<DocumentVersion, 'id' | 'documentId' | 'organizationId' | 'baseVersionId'> & Partial<Pick<DocumentVersion, 'restoredFromVersionId'>>
 
-async function textBefore({ baseVersionId, documentId, organizationId }: SettledVersion): Promise<string> {
-  if (!baseVersionId) return ''
-  const base = await findDocumentVersion(baseVersionId, documentId, organizationId)
-  if (!base) throw new NotFoundError('The version this one was written on is gone')
-  return storedText(organizationId, fileOf(base))
+async function textsBefore({ baseVersionId, restoredFromVersionId, documentId, organizationId }: SettledVersion): Promise<string[]> {
+  const ids = [baseVersionId, restoredFromVersionId].filter((id) => id !== null && id !== undefined)
+  const versionOf = async (id: string): Promise<DocumentVersion> => {
+    const version = await findDocumentVersion(id, documentId, organizationId)
+    if (!version) throw new NotFoundError('The version this one was written on is gone')
+    return version
+  }
+  return Promise.all(
+    ids.map((id) =>
+      readNewestFile(
+        () => versionOf(id),
+        (version) => storedText(organizationId, fileOf(version)),
+      ),
+    ),
+  )
 }
 
 export async function onPageSettled(version: SettledVersion, text: string, settledBy: string): Promise<void> {
@@ -30,7 +41,7 @@ export async function onPageSettled(version: SettledVersion, text: string, settl
   await bestEffortInbox(`document.mentioned for page ${documentId}`, organizationId, async () => {
     const named = peopleNamedIn(text)
     if (named.length === 0) return
-    const added = newlyMentioned(named, peopleNamedIn(await textBefore(version)), settledBy)
+    const added = newlyMentioned(named, (await textsBefore(version)).flatMap(peopleNamedIn), settledBy)
     if (added.length === 0) return
     const page = await findDocumentInOrg(documentId, organizationId, internalRead('reloaded'))
     if (!page) return

@@ -23,12 +23,14 @@ const page = (markdown: string, more: Partial<PageOnPaper> = {}): PageOnPaper =>
   ]),
   pictures: new Map(),
   openPoints: new Map(),
+  sources: new Map(),
   words: {
     untitled: 'Unbenannt',
     file: 'Datei',
     gone: 'nicht verfügbar',
     awaited: 'Fehlt noch',
     inside: 'Seiten darin',
+    sources: 'Quellen',
     diagram: 'Diagramm',
     openPoints: 'Offene Punkte',
     noOpenPoints: 'Nichts ist offen',
@@ -167,6 +169,23 @@ describe('a page on paper', () => {
     expect(shown('```mermaid\nA --> B\n```')).toEqual(['Diagramm', 'A --> B'])
     expect(shown('```excalidraw\n{"elements":[]}\n```')).toEqual(['Diagramm'])
     expect(shown('Text', { inside: [{ title: 'Nachtrag', icon: null, isFile: false }] })).toEqual(['Text', 'Seiten darin', '\u00a0\u00a0Nachtrag'])
+  })
+
+  it('gives each source a raised number and lists them at the end, by document', () => {
+    const cite = (label: string, attributes: string): string => `:cite[${label}]{${attributes}}`
+    const guide = cite('Richtlinie, S. 5', 'document="a.pdf" page="5"')
+    const other = cite('Richtlinie, S. 7', 'document="a.pdf" page="7"')
+    const law = cite('§ 88', 'url="https://example.org/a?b=1&amp;c=2" quote="Bauwerke"')
+    const sources = new Map([
+      [JSON.stringify(['a.pdf', 5, null, null]), { title: 'Richtlinie Brandschutz', place: 'S. 5', url: 'https://example.org/richtlinie.pdf' }],
+      [JSON.stringify(['a.pdf', 7, null, null]), { title: 'Richtlinie Brandschutz', place: 'S. 7', url: 'https://example.org/richtlinie.pdf' }],
+    ])
+    const of = page(`## Breite ${guide}\n\n1,20 m ${guide}${law}, 2 m${other}.\n\n::contents`, { sources })
+    const xml = bodyOf(of)
+
+    expect(linesOf(of).slice(1)).toEqual(['Breite1', '1,20 m1, 2, 2 m3.', 'Breite', 'Quellen', 'Richtlinie Brandschutz', '1S. 5', '3S. 7', '2§ 88'])
+    expect(runWith(xml, ', 2')).toContain('<w:vertAlign w:val="superscript"/>')
+    expect(unescaped(strFromU8(partsOf(of)['word/_rels/document.xml.rels'] as Uint8Array))).toMatch(/Target="https:\/\/example\.org\/richtlinie\.pdf" TargetMode="External".*Target="https:\/\/example\.org\/a\?b=1&c=2" TargetMode="External"/)
   })
 
   it('is the same file for the same page, so it is converted once', () => {

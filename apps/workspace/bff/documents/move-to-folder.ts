@@ -10,9 +10,10 @@ import { areOfficePages } from '@/lib/office-shelf/office-pages'
 import { placeProjectDocuments } from '@/lib/projects/collection-placement'
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
 import { findProjectInOrg } from '@/lib/projects/repository'
+import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import { findDocumentForSession } from './access'
 import { declareOrLeaveToReconcile } from './declare-changed'
-import { documentDisplayName } from './display-name'
+import { documentDisplayName, storedUnder } from './display-name'
 import { nameConflictWith, ReplaceUnavailableError } from './name-conflict'
 import { WITHOUT_REPLACE, type NameConflict, type NameConflictResolution } from './name-conflict-wire'
 import { refuseUnseenHolder } from './name-holder'
@@ -22,7 +23,6 @@ import {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository'
-import { storedFileOf } from './stored-copy'
 import { LIVE_NAME_INDEX } from './unique-conflicts'
 import { documentShelf, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
@@ -187,7 +187,7 @@ async function refileRow(documentId: string, folderId: string | null, renameTo: 
     .update(documents)
     .set({
       folderId,
-      ...(renameTo === null ? {} : { filename: renameTo, displayName: null }),
+      ...(renameTo === null ? {} : storedUnder(renameTo)),
       updatedAt: new Date(),
     })
     .where(eq(documents.id, documentId))
@@ -205,10 +205,17 @@ async function replaceWithMoved(
   if (shelf.kind === 'personal') throw new ReplaceUnavailableError(document.id)
   const { assertMayBinDocument, moveDocumentToBin } = await import('@/lib/projects/document-bin')
   await assertMayBinDocument(session, document.id)
-  const { uploadToShelf } = await import('./shelf-upload')
-  const file = await storedFileOf(document, holder.filename)
-  await uploadToShelf(session, shelf, { file, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request)
-  await moveDocumentToBin(session, document.id, request)
+  const [{ uploadToShelf }, { withNewestBytes }, { bringHeldText }] = await Promise.all([
+    import('./shelf-upload'),
+    import('@/lib/pages/working-copy'),
+    import('@/lib/pages/service'),
+  ])
+  const file = { name: holder.filename, type: document.contentType ?? UNKNOWN_CONTENT_TYPE }
+  await withNewestBytes(document, (bytes) =>
+    uploadToShelf(session, shelf, { file: { ...file, ...bytes }, folderId: holder.folderId, onConflict: { replaces: holder.id } }, request),
+  )
+  await bringHeldText(session, document, holder.id, request)
+  await moveDocumentToBin(session, document.id, request, { leaveSubpages: { replacedBy: holder.id } })
   return {
     ok: true,
     document: { id: holder.id, folderId: holder.folderId, filename: holder.filename },

@@ -39,6 +39,7 @@ export const CARD_EXPORT: Record<AnswerCard['type'], ExportKind> = {
   memory_proposal: 'chrome',
   project_profile_patch: 'chrome',
   document_draft: 'chrome',
+  page: 'chrome',
   file_operation_proposal: 'chrome',
   operation_proposal: 'chrome',
   canvas_activity: 'chrome',

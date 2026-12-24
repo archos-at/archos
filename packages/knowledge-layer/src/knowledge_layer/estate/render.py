@@ -87,7 +87,7 @@ def _model_message(file: EstateFile) -> str:
 def _empty_message(file: EstateFile) -> str:
     return (
         f"{file.path} holds no readable text yet: it may still be being read, or nothing could be read from it. "
-        "Not readable here is not the same as not in the project; say it could not be read."
+        "Not readable here is not the same as not there; say it could not be read."
     )
 
 

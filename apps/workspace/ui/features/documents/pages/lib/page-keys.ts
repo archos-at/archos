@@ -1,33 +1,17 @@
 import { Extension, InputRule, type Editor } from '@tiptap/core'
 import { Fragment, type Node as PageNode } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
+import { backAcross, deleteAcross, leftAcross } from './block-edges'
 import { duplicateRun, moveRun, onSelectedRun } from './block-moves'
+import { enterCitation } from './citation-place'
 import { toggleLevel } from './page-elements'
-import { stepCell } from './table-moves'
+import { breakLineInCell, stepCell } from './table-moves'
+import { indentCode } from './text-tabs'
+import { leaveTitle } from './toggle-keys'
 
 const TOGGLE_TYPED = /^\s*>\s$/
 
 const onRun = (act: Parameters<typeof onSelectedRun>[0]) => ({ editor }: { editor: Editor }): boolean => onSelectedRun(act)(editor)
-
-function leaveSummary({ editor }: { editor: Editor }): boolean {
-  return editor.commands.command(({ tr, dispatch }) => {
-    const { $from, empty } = tr.selection
-    if (!empty || $from.parent.type.name !== 'toggleSummary') return false
-    if (!dispatch) return true
-    const rest = $from.parent.content.cut($from.parentOffset)
-    const after = $from.after()
-    const paragraph = tr.doc.type.schema.nodes.paragraph
-    if (!paragraph) return false
-    const next = tr.doc.resolve(after).nodeAfter
-    if (rest.size === 0 && next?.type === paragraph && next.content.size === 0) {
-      tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView()
-      return true
-    }
-    tr.insert(after, paragraph.create(null, rest)).delete($from.pos, $from.end())
-    tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(after, -1) + 1)).scrollIntoView()
-    return true
-  })
-}
 
 function unwrapAtStart({ editor }: { editor: Editor }): boolean {
   return editor.commands.command(({ tr, dispatch }) => {
@@ -54,10 +38,12 @@ export const PageKeys = Extension.create({
     'Mod-Shift-ArrowUp': onRun((editor, run) => moveRun(editor, run, -1)),
     'Mod-Shift-ArrowDown': onRun((editor, run) => moveRun(editor, run, 1)),
     'Mod-d': onRun(duplicateRun),
-    Tab: ({ editor }) => stepCell(editor, 1),
-    'Shift-Tab': ({ editor }) => stepCell(editor, -1),
-    Enter: leaveSummary,
-    Backspace: unwrapAtStart,
+    Tab: ({ editor }) => stepCell(editor, 1) || indentCode(editor, 1),
+    'Shift-Tab': ({ editor }) => stepCell(editor, -1) || indentCode(editor, -1),
+    Enter: ({ editor }) => enterCitation(editor) || leaveTitle({ editor }) || breakLineInCell(editor),
+    Backspace: ({ editor }) => unwrapAtStart({ editor }) || backAcross({ editor }),
+    Delete: deleteAcross,
+    ArrowLeft: leftAcross,
   }),
   addInputRules() {
     return [

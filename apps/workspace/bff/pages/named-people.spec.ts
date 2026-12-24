@@ -15,6 +15,10 @@ describe('the people a page names', () => {
     ])
   })
 
+  it('come without the sources of that line', () => {
+    expect(excerptsOf(`${ANNA} misst 1,20 m :cite[Plan, S. 3]{document="a.pdf" page="3"} nach.`)).toEqual({ user_anna: '@Anna Weber misst 1,20 m nach.' })
+  })
+
   it('are both told the same line when it names two', () => {
     const line = '@Anna Weber und @Jakob Holzer messen nach.'
     expect(excerptsOf(`${ANNA} und ${JAKOB} messen nach.`)).toEqual({ user_anna: line, user_jakob: line })

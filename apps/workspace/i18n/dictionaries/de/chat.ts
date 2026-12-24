@@ -637,6 +637,19 @@ export const chat: typeof en.chat = {
           'Ist dem Fenster ein Wintergarten oder eine verglaste Loggia vorgelagert, gilt die Anforderung für die äußere und die innere Lichteintrittsfläche (Pkt. 9.1.5); die Karte prüft nur eine davon.',
       },
     },
+    page: {
+      eyebrow: { made: 'Neue Seite', changed: 'Seite geändert' },
+      open: 'Seite öffnen',
+      untitled: 'Seite',
+      shelf: { project: 'Projekt', office_shelf: 'Bürobibliothek', personal: 'Meine Ablage' },
+      gone: 'Diese Seite gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      documentGone: 'Dieses Dokument gibt es nicht mehr, oder Sie haben keinen Zugriff darauf.',
+      unread: 'Die Seite lässt sich gerade nicht laden.',
+      retry: 'Erneut versuchen',
+      several: '{count} Seiten',
+      showAll: 'Alle {count} Seiten zeigen',
+      showFewer: 'Weniger zeigen',
+    },
     documentDraft: {
       release: {
         title: 'Beruht auf vertraulichen Unterlagen',
@@ -1312,6 +1325,7 @@ export const chat: typeof en.chat = {
       shelf: {
         project: 'im Projekt',
         office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         base: 'im Basiswissen',
         web: 'im Web',
         session: 'in diesem Chat',
@@ -1319,17 +1333,20 @@ export const chat: typeof en.chat = {
       place: {
         project: 'das Projekt',
         office: 'die Bürobibliothek',
+        personal: 'Meine Ablage',
         chat: 'die Dateien dieses Chats',
         law: 'die OIB-Richtlinien',
         estate: 'alle Ablagen',
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
           office: 'Bürobibliothek',
+          personal: 'Meine Ablage',
           chat: 'Chat',
           law: 'OIB-Richtlinien',
         },
         article: {
           office: { object: 'die', in: 'in der' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'den', in: 'im' },
           law: { object: 'die', in: 'in den' },
         },
@@ -1337,6 +1354,7 @@ export const chat: typeof en.chat = {
       placeIn: {
         project: 'im Projekt',
         office: 'in der Bürobibliothek',
+        personal: 'in Meine Ablage',
         chat: 'in den Dateien dieses Chats',
         law: 'in den OIB-Richtlinien',
         estate: 'in allen Ablagen',
@@ -1396,6 +1414,12 @@ export const chat: typeof en.chat = {
       ofConnector: {
         connectorCall: { doing: 'Verwendet {connector}', done: '{connector} verwendet', name: '{connector} verwenden' },
         connectorToolFind: { doing: 'Sucht ein Werkzeug von {connector}', done: 'Werkzeug von {connector} gesucht', name: 'Werkzeug von {connector} suchen' },
+      },
+      ofPage: {
+        pageRead: { doing: 'Liest die Seite „{title}“', done: 'Seite „{title}“ gelesen', name: 'Seite „{title}“ lesen' },
+        pageCreate: { doing: 'Legt die Seite „{title}“ an', done: 'Seite „{title}“ angelegt', name: 'Seite „{title}“ anlegen' },
+        pageEdit: { doing: 'Schreibt in die Seite „{title}“', done: 'Seite „{title}“ bearbeitet', name: 'Seite „{title}“ bearbeiten' },
+        pageDuplicate: { doing: 'Dupliziert die Seite „{title}“', done: 'Seite „{title}“ dupliziert', name: 'Seite „{title}“ duplizieren' },
       },
       operation: {
         noteSave: { doing: 'Speichert eine Notiz', done: 'Notiz gespeichert', name: 'Notiz speichern' },

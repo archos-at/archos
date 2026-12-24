@@ -1,72 +1,40 @@
-import { diffArrays } from 'diff'
+import { getSchema } from '@tiptap/core'
+import type { Node as PageNode, Schema } from '@tiptap/pm/model'
+import type { EditorState, Transaction } from '@tiptap/pm/state'
+import { FROM_OTHERS } from './edit-origin'
+import { mergedPage } from './merge/blocks'
+import { changesTo } from './merge/steps'
+import { startOf, type UnsentText } from './page-saver'
+import { PAGE_SCHEMA } from './page-schema'
+import { PageText, pageContent, readPageSource, type PageSource } from './page-source'
 
-interface Hunk {
-  readonly from: number
-  readonly to: number
-  readonly at: number
-  readonly blocks: readonly string[]
+export interface ReadPage {
+  readonly page: PageNode
+  readonly source: PageSource
 }
 
-export interface BlockEdit {
-  readonly from: number
-  readonly to: number
-  readonly blocks: readonly number[]
+export function readPage(markdown: string, schema: Schema): ReadPage {
+  const source = readPageSource(markdown)
+  return { page: schema.nodeFromJSON(pageContent(source)), source }
 }
 
-function hunksOf(base: readonly string[], next: readonly string[]): Hunk[] {
-  const hunks: Hunk[] = []
-  let inBase = 0
-  let inNext = 0
-  let open: { from: number; to: number; at: number; blocks: string[] } | null = null
-  for (const { added, removed, value, count } of diffArrays([...base], [...next])) {
-    if (!added && !removed) {
-      open = null
-      inBase += count
-      inNext += count
-      continue
-    }
-    if (!open) {
-      open = { from: inBase, to: inBase, at: inNext, blocks: [] }
-      hunks.push(open)
-    }
-    if (removed) {
-      inBase += count
-      open.to = inBase
-    } else {
-      open.blocks.push(...value)
-      inNext += count
-    }
-  }
-  return hunks
+/** What others wrote since the base, taken into the page a person has open, their caret and their undoing left alone. */
+export function theirsTakenIn(state: EditorState, base: PageNode, theirs: PageNode): Transaction | null {
+  return changesTo(state, mergedPage(base, state.doc, theirs))?.setMeta('addToHistory', false).setMeta(FROM_OTHERS, true).setMeta('preventAutolink', true) ?? null
 }
 
-const meets = (one: Hunk, other: Hunk): boolean =>
-  one.from === one.to || other.from === other.to ? one.from <= other.to && other.from <= one.to : one.from < other.to && other.from < one.to
+let schema: Schema | null = null
 
-const same = (one: readonly string[], other: readonly string[]): boolean => one.length === other.length && one.every((block, at) => block === other[at])
-
-export function editsToTake(base: readonly string[], mine: readonly string[], theirs: readonly string[]): BlockEdit[] {
-  const own = hunksOf(base, mine)
-  const placeInMine = (position: number): number =>
-    own.reduce((at, hunk) => (hunk.to <= position && !(hunk.from === position && hunk.to === position) ? at + hunk.blocks.length - (hunk.to - hunk.from) : at), position)
-
-  return hunksOf(base, theirs).flatMap((hunk): BlockEdit[] => {
-    const blocks = hunk.blocks.map((_, index) => hunk.at + index)
-    const meeting = own.filter((mineHunk) => meets(hunk, mineHunk))
-    if (meeting.length === 0) return [{ from: placeInMine(hunk.from), to: placeInMine(hunk.to), blocks }]
-    if (meeting.some((mineHunk) => same(mineHunk.blocks, hunk.blocks))) return []
-    if (blocks.length === 0) return []
-    const last = meeting[meeting.length - 1] as Hunk
-    const end = last.at + last.blocks.length
-    return [{ from: end, to: end, blocks }]
-  })
+/** The same for a page nobody has open. */
+export function mergedMarkdown(base: string, mine: string, theirs: string): string {
+  if (theirs === base || mine === theirs) return mine
+  if (mine === base) return theirs
+  schema ??= getSchema(PAGE_SCHEMA)
+  const [before, own, others] = [base, mine, theirs].map((markdown) => readPage(markdown, schema as Schema)) as [ReadPage, ReadPage, ReadPage]
+  const text = new PageText()
+  for (const { page, source } of [own, others]) text.remember(page, source)
+  return text.write(mergedPage(before.page, own.page, others.page))
 }
 
-export type BlockChange = { readonly kind: 'new'; readonly at: number } | { readonly kind: 'gone'; readonly at: number; readonly block: number }
-
-export function changesBetween(before: readonly string[], now: readonly string[]): BlockChange[] {
-  return hunksOf(before, now).flatMap((hunk): BlockChange[] => [
-    ...Array.from({ length: hunk.to - hunk.from }, (_, index) => ({ kind: 'gone' as const, at: hunk.at, block: hunk.from + index })),
-    ...hunk.blocks.map((_, index) => ({ kind: 'new' as const, at: hunk.at + index })),
-  ])
-}
+/** What was written here and not sent yet, on top of what the page says by now. */
+export const withUnsent = ({ base, markdown, sent }: UnsentText, now: string): string => mergedMarkdown(startOf(now, base.markdown, sent === null ? [] : [sent]), markdown, now)

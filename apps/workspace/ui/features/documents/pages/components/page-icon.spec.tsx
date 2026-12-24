@@ -34,6 +34,14 @@ describe('the icon of a page', () => {
     expect(onChange.mock.calls).toEqual([['🏠']])
   })
 
+  it('opens under a finger without a field that would bring the keyboard', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: query.includes('coarse'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    show(null)
+    await userEvent.click(screen.getByRole('button', { name: 'Symbol hinzufügen' }))
+    expect(document.activeElement).toBe(screen.getByTestId('page-icon-picker'))
+    matchMedia.mockRestore()
+  })
+
   it('is taken off again', async () => {
     const onChange = show('🏠')
     await userEvent.click(screen.getByRole('button', { name: 'Symbol ändern' }))

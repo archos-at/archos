@@ -1,4 +1,6 @@
 import { closesCodeFence, openingCodeFence, type CodeFence } from './code-fence'
+import { escapeInline } from './markdown-escape'
+import { withCitationsNamed } from './page-citations'
 import { BLOCK_CLOSER, BLOCK_OPENER, bracketedLabel, isLayoutDirective, leafDirectiveText, withPersonsNamed } from './page-directives'
 import {
   OUTCOME_FAIL,
@@ -178,8 +180,9 @@ interface OpenBlock {
   quoted: boolean
 }
 
-export function stripDirectives(markdown: string, options: StripOptions = {}): string {
-  if (!markdown.includes(':')) return markdown
+export function stripDirectives(written: string, options: StripOptions = {}): string {
+  if (!written.includes(':')) return written
+  const markdown = withCitationsNamed(written, ({ label }) => escapeInline(label))
   const words = options.outcomeWords ?? GERMAN_OUTCOMES
   let fence: (CodeFence & { quoted: boolean }) | null = null
   const out: string[] = []

@@ -40,6 +40,7 @@ export const connectorAccounts = pgTable(
     pendingStateHash: text('pending_state_hash'),
     pendingUntil: timestamp('pending_until', { withTimezone: true }),
     tools: jsonb('tools').$type<ConnectorTool[]>().notNull().default([]),
+    instructions: text('instructions'),
     toolsReadAt: timestamp('tools_read_at', { withTimezone: true }),
     toolsTriedAt: timestamp('tools_tried_at', { withTimezone: true }),
     settings: jsonb('settings').$type<ToolSettings>().notNull().default({}),

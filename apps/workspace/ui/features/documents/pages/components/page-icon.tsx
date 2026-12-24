@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type JSX } from 'react'
 import { createParts } from '@ui-sdk/react/primitive'
 import { NotebookText, SmilePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SearchField } from '@/components/ui/search-field'
 import { useTranslations } from '@/i18n'
@@ -105,7 +106,7 @@ export function PageIconField({ icon, editable, onChange }: { icon: string | nul
           </Button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-88 p-0" data-testid="page-icon-picker">
+      <PopoverContent align="start" className="w-88 p-0" onOpenAutoFocus={focusPanelUnderFinger} data-testid="page-icon-picker">
         <IconPicker
           chosen={icon}
           onPick={(picked) => {

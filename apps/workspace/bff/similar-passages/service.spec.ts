@@ -41,8 +41,7 @@ vi.mock('@/lib/documents/access', () => ({
   })),
 }))
 vi.mock('@/lib/projects/service', () => ({ listChatProjects: vi.fn(async () => state.reach) }))
-vi.mock('@/lib/office-shelf/repository', () => ({ findOfficeShelfDocumentsByFilenames: vi.fn(async () => []) }))
-vi.mock('@/lib/documents/repository', () => ({ findDocumentsByIds: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/repository', () => ({ findDocumentsByIds: vi.fn(async () => []), findDocumentsByFilenames: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/shelf-listing', () => ({ toListedDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/documents/semantic-search')>()
@@ -65,8 +64,7 @@ vi.mock('@/lib/documents/semantic-search', async (importOriginal) => {
 })
 
 import { ServiceUnavailableError } from '@/lib/api/errors'
-import { findOfficeShelfDocumentsByFilenames } from '@/lib/office-shelf/repository'
-import { findDocumentsByIds } from '@/lib/documents/repository'
+import { findDocumentsByFilenames, findDocumentsByIds } from '@/lib/documents/repository'
 import { toListedDocuments } from '@/lib/documents/shelf-listing'
 import type { ListedDocument } from '@/lib/documents/shelf-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, hydrateProjectHits } from '@/lib/documents/semantic-search'
@@ -187,7 +185,7 @@ describe('a failed join to the documents', () => {
 
   it('is the error state for the Bürobibliothek’s hits too', async () => {
     answering('archiv_org_1', 'musterdetail.pdf')
-    vi.mocked(findOfficeShelfDocumentsByFilenames).mockRejectedValueOnce(new Error('connection terminated'))
+    vi.mocked(findDocumentsByFilenames).mockRejectedValueOnce(new Error('connection terminated'))
 
     await expect(findSimilarPassages(session, request)).rejects.toBeInstanceOf(ServiceUnavailableError)
   })
@@ -226,7 +224,7 @@ describe('a Bürobibliothek hit that names its document by id', () => {
     const response = await findSimilarPassages(session, request)
 
     expect(findDocumentsByIds).toHaveBeenCalledWith({ kind: 'office_shelf' }, 'org_1', [SUBMISSION_ID], { reader: { kind: 'screened-only' } })
-    expect(findOfficeShelfDocumentsByFilenames).not.toHaveBeenCalled()
+    expect(findDocumentsByFilenames).not.toHaveBeenCalled()
     expect(JSON.stringify(response)).toContain(SUBMISSION_ID)
     expect(JSON.stringify(response)).not.toContain(DRAFT_ID)
   })

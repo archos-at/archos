@@ -1,9 +1,11 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as PageNode } from '@tiptap/pm/model'
 import { Selection, TextSelection } from '@tiptap/pm/state'
-import { dropRun, mayDrop, selectBlocks, type DropPlace } from './block-moves'
-import { BlockSelection, blocksInOrder, blocksOf, isList, runBetween, type BlockRun } from './block-selection'
-import type { BlockSpot, Box, SurfaceBlocks } from './block-surface'
+import { extendAt, extendToRun } from './block-keys'
+import { dropRun, isItem, mayDrop, selectBlocks, type DropPlace } from './block-moves'
+import { BlockSelection, blocksInOrder, blocksOf, caretIn, isList, runBetween, type BlockRun } from './block-selection'
+import { PAGE_CANVAS, type BlockSpot, type Box, type SurfaceBlocks } from './block-surface'
+import { isToggle, isToggleOpen } from './open-toggles'
 
 interface FoundBlock {
   readonly at: number
@@ -18,11 +20,13 @@ const EDGE = 6
 const BESIDE = 48
 const LEFT_OF_HANDLE = 56
 const LINE = 3
+const NESTED = 24
 const MARKER = 20
 
 const runOf = ({ at, node }: FoundBlock): BlockRun => ({ from: at, to: at + node.nodeSize })
 const isLayout = (node: PageNode): boolean => isList(node) || node.type.name === 'columns' || node.type.name === 'column'
 const distance = (from: number, to: number, value: number): number => Math.max(from - value, value - to, 0)
+const isOnScrollbar = (scroller: Element, x: number): boolean => x >= scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth
 const touches = (box: DOMRect, area: Box): boolean => box.height > 0 && box.left <= area.left + area.width && box.right >= area.left && box.top <= area.top + area.height && box.bottom >= area.top
 
 export function surfaceBlocks(editor: Editor, words: { readonly moved: () => string; readonly typography: string }): SurfaceBlocks {
@@ -62,11 +66,11 @@ export function surfaceBlocks(editor: Editor, words: { readonly moved: () => str
       skipped = 0
       if (isLayout(next.node)) continue
       const head = headOf(next.node, next.at)
-      const isItem = next.node.type.name === 'listItem' || next.node.type.name === 'taskItem'
-      if (isItem && found && !isList(editor.state.doc.resolve(next.at).parent)) return found
+      const isEntry = isItem(next.node)
+      if (isEntry && found && !isList(editor.state.doc.resolve(next.at).parent)) return found
       found = { ...next, head }
-      if (!head || y <= head.bottom || y >= next.box.bottom - (isItem ? 0 : EDGE)) return found
-      if (isItem && !isList(next.node.child(next.node.childCount - 1))) return found
+      if (!head || y <= head.bottom || y >= next.box.bottom - (isEntry ? 0 : EDGE)) return found
+      if (isEntry && !isList(next.node.child(next.node.childCount - 1))) return found
       skipped = 1
     }
   }
@@ -98,6 +102,16 @@ export function surfaceBlocks(editor: Editor, words: { readonly moved: () => str
 
   const horizontal = (box: DOMRect, y: number): Box => ({ left: box.left, top: y - LINE / 2, width: box.width, height: LINE })
 
+  const insideOf = ({ at, node, box }: FoundBlock, x: number, y: number): { place: DropPlace; line: Box } | null => {
+    const first = elementAt(at + 1)?.getBoundingClientRect()
+    if (!first) return null
+    if (node.type.name === 'callout' && node.childCount === 1) return y < box.bottom - EDGE ? { place: { at: at + 1, side: 'below' }, line: horizontal(first, first.bottom) } : null
+    const isClosed = isItem(node) ? node.childCount === 1 : isToggle(node) && !isToggleOpen(editor.state, at)
+    if (!isClosed || x < first.left + NESTED) return null
+    const line = horizontal(first, box.bottom)
+    return { place: { at, side: 'inside' }, line: { ...line, left: line.left + NESTED, width: line.width - NESTED } }
+  }
+
   const goalAt = (x: number, y: number): { place: DropPlace; line: Box } | null => {
     const block = blockUnder(x, y)
     const outer = block && holderBoxOf(block.at)
@@ -109,10 +123,11 @@ export function surfaceBlocks(editor: Editor, words: { readonly moved: () => str
     }
     const line = head ?? box
     if (y < line.top + line.height / 2) return { place: { at: block.at, side: 'above' }, line: horizontal(box, box.top) }
+    const inner = insideOf(block, x, y)
+    if (inner) return inner
     if (!head || y >= box.bottom - EDGE) return { place: { at: block.at, side: 'below' }, line: horizontal(box, box.bottom) }
     const second = block.at + 1 + block.node.child(0).nodeSize
-    const inner = block.node.child(1)
-    const inside = isList(inner) ? second + 1 : second
+    const inside = isList(block.node.child(1)) ? second + 1 : second
     const below = elementAt(inside)?.getBoundingClientRect()
     return below && below.height > 0 ? { place: { at: inside, side: 'above' }, line: horizontal(below, below.top) } : { place: { at: block.at, side: 'below' }, line: horizontal(box, box.bottom) }
   }
@@ -128,11 +143,13 @@ export function surfaceBlocks(editor: Editor, words: { readonly moved: () => str
 
   return {
     spotAt: (x, y) => {
-      const block = blockUnder(x, y)
+      const block = editor.isEditable ? blockUnder(x, y) : null
       return block && distance(block.box.top, block.box.bottom, y) <= HOVER_REACH ? spotOf(block) : null
     },
     isMargin: (x, y, target) => {
       if (!editor.isEditable || !(target instanceof Element) || (target !== view.dom && view.dom.contains(target)) || target.closest(CONTROLS)) return false
+      const sheet = view.dom.closest(PAGE_CANVAS)
+      if (sheet && !sheet.contains(target) && (!target.contains(sheet) || isOnScrollbar(target, x))) return false
       const { left, right, bottom } = textEdges()
       return x < left || x > right || (target === view.dom && y > bottom)
     },
@@ -187,9 +204,16 @@ export function surfaceBlocks(editor: Editor, words: { readonly moved: () => str
         cancel: () => view.dispatch(editor.state.tr.setSelection(before.resolve(editor.state.doc))),
       }
     },
-    putCaret: (x, y) => {
+    extendTo: (run) => extendToRun(editor, run),
+    putCaret: (x, y, isExtending) => {
       const { left, right, bottom } = textEdges()
-      const { doc, schema, tr } = editor.state
+      const { doc, schema, selection, tr } = editor.state
+      if (isExtending && extendAt(view, Math.min(Math.max(x, left + 1), right - 1), y)) return
+      const sheet = view.dom.closest(PAGE_CANVAS)?.getBoundingClientRect()
+      if (sheet && (x < sheet.left || x > sheet.right)) {
+        if (selection instanceof BlockSelection) view.dispatch(tr.setSelection(caretIn(doc, selection, 'end')))
+        return
+      }
       view.focus()
       if (y > bottom && editor.isEditable) {
         const last = doc.lastChild
