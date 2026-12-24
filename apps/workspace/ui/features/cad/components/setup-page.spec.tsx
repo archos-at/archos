@@ -192,9 +192,9 @@ describe('the page that leads into the CAD program', () => {
     await state('linked')
     expect(screen.getByRole('status').textContent).toContain('Archicad ist verbunden')
     noDownload()
-    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('vorher wird keine Fassung kopiert')
+    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert.')
     expect(screen.getByTestId('cad-setup-providers').textContent).toMatch(/^Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU\./)
-    expect(screen.queryByText(/wird nichts kopiert/)).toBeNull()
+    expect(screen.queryByText(/Ohne Projekt wird nichts kopiert/)).toBeNull()
     expect(onProject).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Weiter zum Projekt' }))
     expect(onProject).toHaveBeenCalledWith(PROJECT_ID)
@@ -380,6 +380,26 @@ describe('the connection in the profile', () => {
   ] as const)('says that removing it from %s also deletes the sign-in left on that computer', async (platform, removal) => {
     card([device({ platform })])
     expect((await screen.findByTestId('cad-about')).textContent).toContain(removal)
+  })
+
+  it('lands a way to the switches on their part of the page, with its heading in view', async () => {
+    const scrolled = vi.fn()
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this)
+    }
+    window.location.hash = '#cad-copying'
+    try {
+      draw(SCENES['browser-linked'], <CadConnectionCard />)
+      const heading = await screen.findByRole('heading', { name: 'Was ins Projekt kommt', level: 3 })
+      const part = heading.closest('section')
+      expect(part).toHaveAttribute('id', 'cad-copying')
+      expect(part?.firstElementChild).toBe(heading)
+      expect(scrolled).toHaveBeenCalledWith(part)
+    } finally {
+      window.location.hash = ''
+      Element.prototype.scrollIntoView = scrollIntoView
+    }
   })
 
   it('ends the connection of a computer on the second press, and shows it gone', async () => {

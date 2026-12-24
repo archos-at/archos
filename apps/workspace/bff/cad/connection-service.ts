@@ -139,7 +139,7 @@ export async function getProjectCad(session: AuthorizedSession, projectId: strin
   return projectView(session, projectId)
 }
 
-export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string, choice: LinkChoice = { shares: true }): Promise<CadProjectView> {
+export async function linkModel(session: AuthorizedSession, projectId: string, projectKey: string, choice: LinkChoice = {}): Promise<CadProjectView> {
   await requireCadProject(session, projectId, 'project:view')
   const owner = personOf(session)
   const open = (await listLiveModels(owner, new Date())).find(({ instance }) => instance.projectKey === projectKey)

@@ -330,7 +330,6 @@ export const cad = {
     selected: '{elements} selected',
     lastChat: 'Last chat: {title}',
     otherProject: 'Another project',
-    copying: 'What goes into the project',
     openInProgram: 'Open in Archicad:',
     onlyWithYou: 'Only what you confirm is changed.',
     filed: {
@@ -384,6 +383,8 @@ export const cad = {
     createNamed: 'Create project “{name}”',
     creating: 'Creating the project',
     newName: 'New project',
+    copyingAsked: 'Whether versions of “{model}” are copied into the project, {productName} asks you right after. Until then nothing goes into the project.',
+    copyingOff: 'Your office has switched off copying from Archicad. Nothing of “{model}” goes into the project.',
   },
   station: {
     failedTitle: 'The connection could not be loaded',
@@ -436,11 +437,10 @@ export const cad = {
     chooseProject: 'Choose project',
   },
   sharing: {
-    sentence:
-      'While the model is open, a changed state goes to the project’s files in {productName} as a new version: when it is opened, when it is saved and two minutes after the last change, hidden layers included. What has not changed does not come again. Only people with access to the project can see it. You can switch that off at any time in your profile.',
-    sentenceOff: 'Nothing goes to the project. You can still ask, and only what you ask for is changed. You can switch it on later in your profile.',
     asks:
-      'New: while “{model}” is open in Archicad, each new version of it can be copied to the project by itself. All members of the project can then open it.',
+      'Should “{model}” be copied into the project? Then, while it is open in Archicad, each changed version goes to the project’s files by itself, and everyone with access to the project can open it. Until you answer, nothing goes into the project.',
+    pausedThere: 'Copying “{model}” is switched off in the project. Nothing goes into the project until someone there switches it back on.',
+    pausedThereBy: '{person} switched off copying “{model}” in the project. Nothing goes into the project until someone there switches it back on.',
     share: 'Copy to the project',
     decline: 'Do not copy',
     notShared: 'Not copied to the project',
@@ -476,7 +476,6 @@ export const cad = {
     back: 'Back',
   },
   connect: {
-    models: 'Your open models',
     wrongProject: 'Wrong project?',
     wrongTitle: 'Does “{model}” not belong to “{project}”?',
     wrongBody:
@@ -570,7 +569,7 @@ export const cad = {
           text: 'The whole 3D model in the open exchange format IFC: building elements, rooms and objects with dimensions, materials and properties, also on hidden layers.',
         },
         not: { label: 'What not', text: 'The Archicad file itself, drawings, layouts, texts and dimension lines.' },
-        when: { label: 'When', text: 'By itself, while the model is open in Archicad: when it is opened, when it is saved and two minutes after the last change. What has not changed is not sent again.' },
+        when: { label: 'When', text: 'Only once the person who has the model open in Archicad has said yes to it. Then by itself, while it is open: when it is opened, when it is saved and two minutes after the last change. What has not changed is not sent again.' },
         where: { label: 'Where it is', text: 'Among the files of the project in {productName}, as one single file with its versions, kept in {place}.' },
         who: { label: 'Who sees it', text: 'Everyone who may open this file in the project. Someone without access to the project, such as your client, does not see the model, not even through a link.' },
         long: {
@@ -616,6 +615,7 @@ export const cad = {
   places: {
     doorway: '{productName} in Archicad',
     ownComputers: 'Archicad on your computers',
+    ownCopying: 'What goes into the project',
     officeRollout: 'Set up for the whole office',
     officeComputers: 'Connected computers of the office',
     officeCopies: 'What is copied from Archicad to the project',
@@ -623,7 +623,7 @@ export const cad = {
   setup: {
     lead: 'Ask, check and change, right in your open model. Only what you confirm is changed.',
     versions: 'For Archicad 25 to 30. If the computer asks for a password you do not have while installing, your IT helps.',
-    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and no version is copied before that. From then on a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
+    copies: 'Your Archicad file stays where it is. The first time, you choose its project in Archicad, and then whether versions of it are copied there. Nothing is copied before that. If you say yes, a new version goes there by itself in 3D when something has changed: when it is opened, when it is saved and two minutes after the last change. Everyone with access to the project can open it.',
     copiesOff: 'You can switch that off for each model on its own, if you may edit files in the project: in your profile under',
     copiesOffice: 'The same switches for all models of the office, plus one for the whole office, are under',
     providers: 'Your questions go to providers of artificial intelligence, also outside the EU, with the details they need from the model.',

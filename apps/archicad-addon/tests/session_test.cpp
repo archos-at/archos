@@ -267,14 +267,14 @@ void leavesNoPlaceholderInATextOrPage ()
     }
 }
 
-void saysWhereInThePaletteCopyingIsSwitchedOff ()
+void asksOnlyWhoIsConnectingAndLeavesCopyingToItsOwnQuestion ()
 {
     const std::string german = textsIn (Language::German).connectExplanation;
     const std::string english = textsIn (Language::English).connectExplanation;
-    CHECK (german.find ("jederzeit in der Palette von ") != std::string::npos);
-    CHECK (german.find ("), unter \xE2\x80\x9EWas ins Projekt kommt\xE2\x80\x9C. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
-    CHECK (english.find ("at any time in the ") != std::string::npos);
-    CHECK (english.find ("menu), under \xE2\x80\x9CWhat goes into the project\xE2\x80\x9D. If this is not your name, do not connect.") != std::string::npos);
+    CHECK (german.find ("Hochgeladen wird damit noch nichts: Ob Fassungen davon in ein Projekt kopiert werden, fragt ") != std::string::npos);
+    CHECK (german.find ("wenn Sie das Projekt gew\xC3\xA4hlt haben. Steht hier nicht Ihr Name, verbinden Sie nicht.") != std::string::npos);
+    CHECK (english.find ("Nothing is uploaded yet: whether versions of it are copied into a project, ") != std::string::npos);
+    CHECK (english.find ("once you have chosen the project. If this is not your name, do not connect.") != std::string::npos);
 }
 
 void saysTheDialogIsNotThePalette ()
@@ -283,10 +283,14 @@ void saysTheDialogIsNotThePalette ()
     CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette") == std::string::npos);
 }
 
-void saysWhenTheModelIsUploaded ()
+void agreesToNoUploadWithTheSamePress ()
 {
-    CHECK (textsIn (Language::German).connectExplanation.find ("hoch: beim \xC3\x96" "ffnen, beim Sichern und zwei Minuten nach Ihrer letzten \xC3\x84nderung.") != std::string::npos);
-    CHECK (textsIn (Language::English).connectExplanation.find ("uploads each changed state to that project\xE2\x80\x99s files: when you open it, when you save and two minutes after your last change.") != std::string::npos);
+    for (const Language language : { Language::English, Language::German }) {
+        const Texts& texts = textsIn (language);
+        for (const char* const upload : { "uploads each", "zwei Minuten", "two minutes", "l\xC3\xA4" "dt " }) {
+            CHECK (texts.connectExplanation.find (upload) == std::string::npos);
+        }
+    }
 }
 
 void showsNamesOnOneLine ()
@@ -315,9 +319,9 @@ int main ()
     forgivesOldCrashesAfterAStableRun ();
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();
-    saysWhereInThePaletteCopyingIsSwitchedOff ();
+    asksOnlyWhoIsConnectingAndLeavesCopyingToItsOwnQuestion ();
     saysTheDialogIsNotThePalette ();
-    saysWhenTheModelIsUploaded ();
+    agreesToNoUploadWithTheSamePress ();
     leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();
     return checks::report ("session");

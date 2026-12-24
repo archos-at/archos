@@ -104,7 +104,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
     const machine = await machineOf(BEN)
     await machineOf(CLEO)
     await machineOf(ELSEWHERE)
-    await connection.linkModel(BEN, projectId, KEY)
+    await connection.linkModel(BEN, projectId, KEY, { shares: true })
     await connection.createCode(ANNA)
     const { computers, notConnected } = await office.listOfficeComputers(ANNA)
     expect(notConnected).toEqual([{ id: 'user_anna', name: 'Name of user_anna' }, { id: 'user_emil', name: 'Name of user_emil' }])
@@ -118,7 +118,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
 
   it('counts a project the manager may not open instead of naming it', async () => {
     await machineOf(BEN)
-    await connection.linkModel(BEN, projectId, KEY)
+    await connection.linkModel(BEN, projectId, KEY, { shares: true })
     projectsHolding.mockResolvedValue([])
     expect(await office.listOfficeComputers(ANNA)).toMatchObject({ computers: [{ projects: [], hiddenProjects: 1 }] })
   })
@@ -157,7 +157,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
 
   it('never hands out a question or a change that was on its way', async () => {
     const stolen = await machineOf(BEN)
-    await connection.linkModel(BEN, projectId, KEY)
+    await connection.linkModel(BEN, projectId, KEY, { shares: true })
     const queued = () => execute<{ kind: string }>(BEN, sql`SELECT kind FROM cad_calls WHERE status = 'queued'`)
     const [change1] = await execute<{ id: string }>(
       BEN,
@@ -178,7 +178,7 @@ describe.skipIf(!url)('the connected computers of an office, against Postgres', 
 
   it('takes no answer to a call the computer already held', async () => {
     const stolen = await machineOf(BEN)
-    await connection.linkModel(BEN, projectId, KEY)
+    await connection.linkModel(BEN, projectId, KEY, { shares: true })
     const reading = expect(model.readModel(BEN, projectId, { view: 'overview' })).rejects.toBeTruthy()
     const { call } = await stolen.sync({ waitSeconds: 10 })
     const device = await connector.requireDevice(stolen.request)

@@ -136,7 +136,7 @@ describe('every state of the window beside the program', () => {
     window.fetch = sent as typeof fetch
     fireEvent.click(make)
     fireEvent.click(make)
-    await waitFor(() => expect(link).toHaveBeenCalledWith('made', expect.any(String)))
+    await waitFor(() => expect(link).toHaveBeenCalledWith('made', expect.any(String), undefined))
     const posts = sent.mock.calls.filter(([, init]) => init?.method === 'POST')
     expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ name: 'Lindengasse 12 Wohnbau', setup: 'self' }])
   })

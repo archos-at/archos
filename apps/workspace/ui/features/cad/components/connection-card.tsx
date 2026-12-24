@@ -21,7 +21,7 @@ import { useComputerSaid } from '../hooks/use-computer-said'
 import { useCadHost } from '../hooks/use-cad-host'
 import { useCadConnection } from '../hooks/use-cad-station'
 import { problemOf, type CadProblem } from '../lib/client'
-import { DOORWAY_PATH, INSTALLATION_PATH } from '../lib/office'
+import { DOORWAY_PATH, INSTALLATION_PATH, OWN_COPYING_ANCHOR } from '../lib/office'
 import { EndConnectionDialog, type Leaving } from './end-connection'
 import { LinkedModelRow } from './linked-model-row'
 import { HostPairing } from './pairing'
@@ -37,6 +37,7 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
   const said = useComputerSaid()
   const [leaving, setLeaving] = useState<Leaving | null>(null)
   const [refusal, setRefusal] = useState<CadProblem | null>(null)
+  const copyingArrival = useArrival<HTMLElement>(OWN_COPYING_ANCHOR)
   const devices = data?.devices ?? []
   const linked = (data?.models ?? []).filter((model) => model.linkedProjectId !== null)
   const offersHost = host.inside && host.status?.state === 'not-connected'
@@ -105,8 +106,8 @@ export function CadConnectionCard({ managesOffice = false }: { managesOffice?: b
         </section>
         )}
         {linked.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <SectionLabel as="h3">{t('connect.models')}</SectionLabel>
+          <section ref={copyingArrival} id={OWN_COPYING_ANCHOR} className="flex scroll-mt-6 flex-col gap-2">
+            <SectionLabel as="h3">{nameOf('ownCopying')}</SectionLabel>
             <ul className="flex flex-col">
               {linked.map((model) => (
                 <LinkedModelRow

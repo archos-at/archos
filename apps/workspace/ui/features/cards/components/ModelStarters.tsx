@@ -19,7 +19,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
-import { DOORWAY_PATH, copyingOfModelPath, useCopyStanding, useElementWords, useOpenModel } from '@/features/cad'
+import { CAD_PLACES } from '@/components/shell/cad-places'
+import { DOORWAY_PATH, useCopyStanding, useElementWords, useOpenModel, usePlaceName } from '@/features/cad'
 import { useLastChat } from '@/features/chat/last-chat'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents'
@@ -169,6 +170,7 @@ export function ModelStarters({
 /** The way back to what the person did last, and out of a project that is not the model's. */
 function Elsewhere(): JSX.Element {
   const t = useTranslations(cadCopy)
+  const nameOf = usePlaceName()
   const open = useOpenModel()
   const projectId = open?.projectId ?? null
   const last = useLastChat(projectId)
@@ -184,7 +186,7 @@ function Elsewhere(): JSX.Element {
       )}
       {open?.inside && open.model?.linkedProjectId && (
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground" data-attr="cad-model-copying-place">
-          <Link href={copyingOfModelPath(open.model.projectKey)}>{t('starters.copying')}</Link>
+          <Link href={CAD_PLACES.ownCopying.path}>{nameOf('ownCopying')}</Link>
         </Button>
       )}
       {open?.inside && (

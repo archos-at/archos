@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { useCadClient } from '../hooks/client-context'
 import { useModelLink } from '../hooks/use-model-link'
 import { projectNameFrom, rankProjects } from '../lib/project-match'
-import { SameModelChoice, SharingChoice, useSharingChoice } from './model-sharing'
+import { CopyingAfterLink, SameModelChoice } from './model-sharing'
 
 export interface LinkStepProps {
   model: CadModelView
@@ -47,8 +47,7 @@ export function LinkStep({
   const [failed, setFailed] = useState(false)
   const [round, setRound] = useState(0)
   const [query, setQuery] = useState('')
-  const sharing = useSharingChoice()
-  const chosen = useModelLink(model, onLinked, sharing.shares)
+  const chosen = useModelLink(model, onLinked)
   const { busy: linking, problem, linkTo } = chosen
 
   useEffect(() => {
@@ -117,7 +116,7 @@ export function LinkStep({
       <div className="flex flex-col gap-1.5">
         <h2 className="text-section text-balance [overflow-wrap:anywhere]">{t('link.title', { model: name })}</h2>
       </div>
-      {!chosen.question && <SharingChoice choice={sharing} model={model.projectName || t('connect.untitled')} />}
+      {!chosen.question && <CopyingAfterLink model={name} />}
       {problem && (
         <p role="alert" className="text-destructive text-sm">
           {t(`problems.${problem}`)}

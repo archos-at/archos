@@ -8,6 +8,7 @@ import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppShellChrome } from '@/components/shell/app-shell-chrome'
+import { PAGE_SCROLL } from '@/components/shell/page-scroll'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -126,7 +127,7 @@ export default function WorkspacePreviewPage(): JSX.Element {
           <main
             id="main-content"
             tabIndex={-1}
-            className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto max-md:pt-[var(--phone-main-top,0px)]"
+            className={`bg-background relative flex min-h-0 min-w-0 flex-1 flex-col ${PAGE_SCROLL}`}
           >
             {inProject ? <ProjectPage section={section ?? ''} place={place} /> : <NotWired />}
           </main>

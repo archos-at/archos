@@ -10,38 +10,29 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useCadClient } from '../hooks/client-context'
 import { useCopyStanding } from '../hooks/use-copy-standing'
-import { CopySwitch } from './copy-switch'
+import { useLiveResource } from '../hooks/use-live-resource'
 import { A_NEW_MODEL, NOT_SHARED, useModelLink, type ModelLink } from '../hooks/use-model-link'
 
-export interface SharingChoiceState {
-  officeCopies: boolean
-  shares: boolean
-  setShares: (shares: boolean) => void
-}
-
-/** Asked before a model is linked: its versions go to the project only on this person's yes. */
-export function useSharingChoice(): SharingChoiceState {
+export function useOfficeCopies(): boolean | null {
   const client = useCadClient()
-  const [offered, setOffered] = useState(true)
-  const [shares, setShares] = useState(true)
+  const [copies, setCopies] = useState<boolean | null>(null)
   useEffect(() => {
     const left = new AbortController()
-    client.sharingOn(left.signal).then(setOffered, () => undefined)
+    client.sharingOn(left.signal).then(setCopies, () => undefined)
     return () => left.abort()
   }, [client])
-  return { officeCopies: offered, shares: offered && shares, setShares }
+  return copies
 }
 
-export function SharingChoice({ choice, model, className }: { choice: SharingChoiceState; model: string; className?: string }): JSX.Element | null {
+/** Before a model is linked: what comes after the project, and nothing chosen for the person. */
+export function CopyingAfterLink({ model, className }: { model: string; className?: string }): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  if (!choice.officeCopies) return null
+  const copies = useOfficeCopies()
+  if (copies === null) return null
   return (
-    <div className={cn('flex flex-col gap-1', className)} data-testid="cad-sharing-choice">
-      <CopySwitch model={model} on={choice.shares} onChange={async (on) => choice.setShares(on)} />
-      <p className="text-muted-foreground text-sm text-pretty" data-testid="cad-sharing-sentence">
-        {t(choice.shares ? 'sharing.sentence' : 'sharing.sentenceOff')}
-      </p>
-    </div>
+    <p className={cn('text-muted-foreground text-sm text-pretty', className)} data-testid="cad-copying-after-link">
+      {t(copies ? 'link.copyingAsked' : 'link.copyingOff', { model })}
+    </p>
   )
 }
 
@@ -103,26 +94,43 @@ function Choice({
   )
 }
 
-/** For a model linked before its state could reach the project: nothing is sent until its person answers. */
+/** For a linked model without its person's answer: nothing is sent until they give one, and nobody is asked where the project has switched it off. */
 export function ShareOpenModel({
   model,
   onAnswered,
+  question,
   declines = true,
 }: {
   model: CadModelView
   onAnswered: () => unknown
+  question?: string
   declines?: boolean
-}): JSX.Element {
+}): JSX.Element | null {
   const t = useTranslations(cadCopy)
-  const link = useModelLink(model, onAnswered)
+  const client = useCadClient()
+  const link = useModelLink(model, onAnswered, true)
   const projectId = model.linkedProjectId
+  const { data, problem, reload } = useLiveResource(projectId, (signal) => client.models(projectId as string, signal))
+  useEffect(() => void reload(), [reload])
   if (link.question) return <SameModelChoice link={link} />
+  if (data === null && problem === null) return null
+  const copying = data?.find((one) => one.id === model.linkedModelId)?.standing.copying
+  const name = model.projectName || t('connect.untitled')
+  if (copying?.kind === 'paused') {
+    return (
+      <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]" data-testid="cad-copying-paused-there">
+        {copying.by ? t('sharing.pausedThereBy', { model: name, person: copying.by }) : t('sharing.pausedThere', { model: name })}
+      </p>
+    )
+  }
   return (
+    <>
+    {question && <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{question}</p>}
     <div className="flex flex-wrap items-center gap-2">
       <BusyButton
         type="button"
         size="sm"
-        variant={declines ? 'default' : 'secondary'}
+        variant="secondary"
         busy={link.busy !== null && link.busy !== NOT_SHARED}
         blocked={link.busy === NOT_SHARED}
         busyLabel={t('sharing.share')}
@@ -147,5 +155,6 @@ export function ShareOpenModel({
       )}
       {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
     </div>
+    </>
   )
 }

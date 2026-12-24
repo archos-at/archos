@@ -113,7 +113,7 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
         new AbortController().signal
       )
     await sync()
-    await connection.linkModel(ANNA, projectId, openKey)
+    await connection.linkModel(ANNA, projectId, openKey, { shares: true })
     let working = true
     const loop = (async () => {
       while (working) {
