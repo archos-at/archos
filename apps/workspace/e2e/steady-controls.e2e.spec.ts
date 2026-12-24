@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
 import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
+import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { openHarness, servedHarness, type Served } from './served-harness'
 
 const SETTLED_MS = 700
@@ -47,6 +48,9 @@ async function whereTheyStand(controls: Record<string, Locator>): Promise<Record
   return Object.fromEntries(await Promise.all(Object.entries(controls).map(async ([name, control]) => [name, await boxOf(control)] as const)))
 }
 
+const heldStill = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((motion) => motion.playState !== 'running' || motion.effect?.getTiming().iterations === Infinity))
+
 async function keepsInPlace(page: Page, controls: Record<string, Locator>, press: () => Promise<void>): Promise<void> {
   await page.waitForTimeout(SETTLED_MS)
   const before = await whereTheyStand(controls)
@@ -77,16 +81,22 @@ describe('what is pressed next stays where it is', () => {
     it(`the bar with Next, on ${on}, through every step of the project questions`, async () => {
       const page = await openHarness(browser, files, options, '#intake', officeApi())
       const bar = page.getByTestId('intake-bar')
-      await page.locator('form h2').first().waitFor()
-      const tops = new Set<number>()
+      const heading = page.locator('form h2')
       const next = page.locator('[data-attr=intake-next]')
-      for (let step = 0; step < 12 && (await next.count()) > 0; step += 1) {
-        tops.add((await boxOf(bar)).y)
-        await next.click()
-        await page.waitForTimeout(SETTLED_MS)
+      await heading.waitFor()
+      const walked: { step: string; at: { x: number; y: number } }[] = []
+      const arrived = async (): Promise<void> => {
+        await heldStill(page)
+        walked.push({ step: await heading.innerText(), at: await boxOf(bar) })
       }
-      tops.add((await boxOf(bar)).y)
-      expect([...tops]).toHaveLength(1)
+      await arrived()
+      while ((await next.count()) > 0) {
+        await next.click()
+        await page.waitForFunction((before) => document.querySelector<HTMLElement>('form h2')?.innerText !== before, walked.at(-1)?.step)
+        await arrived()
+      }
+      expect(new Set(walked.map(({ step }) => step)).size).toBe(projectIntakeDefinitionV1.stages.length)
+      expect(walked.map(({ at }) => at)).toEqual(walked.map(() => walked[0].at))
       await page.close()
     })
 

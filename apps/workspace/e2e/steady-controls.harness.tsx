@@ -55,6 +55,9 @@ function Intake(): ReactNode {
   )
 }
 
+const REQUIRED = { A1: 'Courtyard', A2_adr: 'Hofgasse 1', A2_country: 'at', A2_land: 'tyrol', A5: ['new_build'] }
+localStorage.setItem('intake-draft-v3-p1', JSON.stringify({ answers: REQUIRED, currentStep: 0 }))
+
 const root = document.getElementById('root')
 if (root)
   createRoot(root).render(

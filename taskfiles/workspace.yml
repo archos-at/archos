@@ -13,7 +13,7 @@ tasks:
     dir: '{{.UI}}/e2e'
     cmds:
       - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/browser/chromium.mjs
-      - bun test
+      - bun test --timeout=30000
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
