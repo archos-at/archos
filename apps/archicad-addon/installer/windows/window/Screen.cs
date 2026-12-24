@@ -37,7 +37,7 @@ namespace PanelSetup
         public static Screen Looking(Texts texts) => new Screen(texts.Looking, "", track: Track.Running);
 
         public static Screen Ready(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir, bool bringsTapir) =>
-            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? texts.FoundDemoBody : texts.FoundBody, texts.Install,
+            new Screen(string.Format(texts.Found, Name(texts, archicads)), oldTapir ? texts.FoundOldTapir : Facts.OnlyInDemoMode ? string.Format(texts.FoundDemoBody, DemoShortcut.Name(archicads[0].Version)) : texts.FoundBody, texts.Install,
                 note: WhatGoesWhere(texts, archicads, bringsTapir && !oldTapir));
 
         public static Screen Update(Texts texts, IReadOnlyList<Archicad> archicads, bool oldTapir) =>

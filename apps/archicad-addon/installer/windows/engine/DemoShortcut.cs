@@ -38,8 +38,10 @@ namespace PanelSetup
             }
         }
 
+        public static string Name(int version) => Facts.Title + " " + version + " (Demo)";
+
         private static string Place(int version) =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Facts.Title + " " + version + " (Demo).lnk");
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Name(version) + ".lnk");
 
         private static void Write(Archicad archicad)
         {

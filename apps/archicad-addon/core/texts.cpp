@@ -19,7 +19,7 @@ const Texts english = {
     "The connection to {productName} stopped several times. Open the palette again to retry.",
     "Connect Archicad",
     "Are you {person}, {organization}?",
-    "{productName} can then read the model open here, and change it only when you ask for it. If it belongs to a project in {productName}, each new version goes to the files of that project. You can switch that off at any time here in the palette, under “What goes into the project”. If this is not your name, do not connect.",
+    "{productName} can then read the model open here, and change it only when you ask for it. If it belongs to a project in {productName}, {productName} uploads each changed state to that project’s files: when you open it, when you save and two minutes after your last change. You can switch that off at any time here in the palette, under “What goes into the project”. If this is not your name, do not connect.",
     "Yes, Connect",
     "Do Not Connect",
 };
@@ -35,7 +35,7 @@ const Texts german = {
     "Die Verbindung zu {productName} wurde mehrmals beendet. Öffnen Sie die Palette erneut, um es noch einmal zu versuchen.",
     "Archicad verbinden",
     "Sind Sie {person}, {organization}?",
-    "{productName} kann dann das Modell lesen, das hier offen ist, und es nur auf Ihren Wunsch ändern. Gehört es zu einem Projekt in {productName}, kommt jede neue Fassung zu den Dateien dieses Projekts. Abschalten lässt sich das jederzeit hier in der Palette, unter „Was ins Projekt kommt“. Steht hier nicht Ihr Name, verbinden Sie nicht.",
+    "{productName} kann dann das Modell lesen, das hier offen ist, und es nur auf Ihren Wunsch ändern. Gehört es zu einem Projekt in {productName}, lädt {productName} jeden geänderten Stand zu den Dateien dieses Projekts hoch: beim Öffnen, beim Sichern und zwei Minuten nach Ihrer letzten Änderung. Abschalten lässt sich das jederzeit hier in der Palette, unter „Was ins Projekt kommt“. Steht hier nicht Ihr Name, verbinden Sie nicht.",
     "Ja, verbinden",
     "Nicht verbinden",
 };

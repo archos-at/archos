@@ -24,14 +24,14 @@ describe('WelcomeState', () => {
     expect(screen.queryByTestId('inbound-mail-waiting-line')).not.toBeInTheDocument()
   })
 
-  test('seven minutes past midnight on a computer in Vienna it is still evening, by that computer’s clock', () => {
+  test('seven minutes past midnight on a computer in Vienna it says hello, by that computer’s clock', () => {
     vi.stubEnv('TZ', 'Europe/Vienna')
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-23T23:07:00Z'))
 
     render(<WelcomeState isAuthenticated />)
 
-    expect(screen.getByRole('heading')).toHaveTextContent('Good evening, Anna.')
+    expect(screen.getByRole('heading')).toHaveTextContent('Hello, Anna.')
   })
 
   test('an open setup is offered in the browser and stays out of the way beside a drawing', () => {

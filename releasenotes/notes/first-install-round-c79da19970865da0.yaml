@@ -1,0 +1,18 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    After midnight the start page no longer wishes you a good evening: until five in the morning it says hello.
+  - >
+    An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that
+    nothing was looked up and no source is cited.
+  - >
+    Connecting Archicad now says when the model is uploaded to its project: when you open it, when you save and two
+    minutes after your last change.
+  - >
+    The first screen of a preview installer now names the start menu entry that opens Archicad with ARCHOS, and says
+    why: the preview is not registered with Graphisoft yet, so it shows only in demo mode.
+  - >
+    In a narrow chat, such as the palette in Archicad, the conversation shows its scrollbar again, so you see where
+    in a long answer you are.

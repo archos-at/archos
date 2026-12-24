@@ -2,7 +2,7 @@
 import { type FC, memo } from 'react'
 import { ArrowDown, Check, CloudOff, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
+import { THREAD_COLUMN, THREAD_GUTTER, THREAD_SCROLL } from '@/components/ui/thread-column'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useConnectionRestoring } from '@/features/chat/connection-restoring'
@@ -56,7 +56,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         <div
           ref={controller.scrollContainerRef}
           onScroll={controller.handleScroll}
-          className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain"
+          className={THREAD_SCROLL}
           style={LIST_END_RESERVE}
           role="region"
           tabIndex={0}

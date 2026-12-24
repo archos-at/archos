@@ -70,6 +70,7 @@ Copy-Item "$env:SystemRoot\System32\PING.EXE" (Join-Path $archicad 'Archicad.exe
 See 'Found Archicad 30'
 Assert ([bool] (Mentions "New in Archicad 30: $product and, for the connection, the free add-on Tapir.")) 'it names what goes into which Archicad, Tapir too'
 Assert ([bool] (Mentions "To remove: Settings*Installed apps*$product in Archicad*, Tapir goes with it.")) 'and where both are removed again'
+$namesEntry = [bool] (Mentions "start it from the new start menu entry*$([IO.Path]::GetFileNameWithoutExtension($shortcut))*in demo mode")
 
 $running = Start-Process (Join-Path $archicad 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
 Press 'Install'
@@ -93,6 +94,7 @@ Assert (Test-Path (Join-Path $panel "$product.apx")) 'it went on by itself and t
 $demo = [bool] (Says 'Open Archicad 30 in demo mode')
 Assert ($demo -or (Says 'Open Archicad 30')) 'and it offers to open Archicad'
 Assert ((Test-Path $shortcut) -eq $demo) 'only a preview has an entry for the demo mode in the start menu'
+Assert ($namesEntry -eq $demo) 'a preview names that entry on its first screen, as the start menu shows it'
 if ($demo) {
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     Assert ($link.TargetPath -eq (Join-Path $archicad 'Archicad.exe') -and $link.Arguments -eq '-DEMO') 'and it opens this Archicad like that'
