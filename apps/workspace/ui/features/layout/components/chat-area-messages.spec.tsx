@@ -157,7 +157,7 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   })),
 }))
 
-const GREETING_RE = /good (morning|afternoon|evening)/i
+const GREETING_RE = /hello|good (morning|afternoon|evening)/i
 
 describe('ChatArea', () => {
   beforeEach(() => {

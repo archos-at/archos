@@ -273,6 +273,12 @@ void saysWhereInThePaletteCopyingIsSwitchedOff ()
     CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette, under \xE2\x80\x9CWhat goes into the project\xE2\x80\x9D") != std::string::npos);
 }
 
+void saysWhenTheModelIsUploaded ()
+{
+    CHECK (textsIn (Language::German).connectExplanation.find ("hoch: beim \xC3\x96" "ffnen, beim Sichern und zwei Minuten nach Ihrer letzten \xC3\x84nderung.") != std::string::npos);
+    CHECK (textsIn (Language::English).connectExplanation.find ("uploads each changed state to that project\xE2\x80\x99s files: when you open it, when you save and two minutes after your last change.") != std::string::npos);
+}
+
 void showsNamesOnOneLine ()
 {
     CHECK_EQUAL (singleLineName ("Anna\r\nBerger"), "Anna  Berger");
@@ -300,6 +306,7 @@ int main ()
     reportsAMissingOrUnstartableConnector ();
     choosesTheLanguageOfArchicad ();
     saysWhereInThePaletteCopyingIsSwitchedOff ();
+    saysWhenTheModelIsUploaded ();
     leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();
     return checks::report ("session");
