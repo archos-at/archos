@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -18,7 +19,7 @@ TIED = """
     SELECT DISTINCT test_execution.test_name FROM test_execution
     JOIN test_execution_file_fp ON test_execution_file_fp.test_execution_id = test_execution.id
     JOIN file_fp ON file_fp.id = test_execution_file_fp.fingerprint_id
-    WHERE file_fp.filename IN ({})
+    WHERE file_fp.filename IN (SELECT value FROM json_each(?))
 """
 
 
@@ -62,7 +63,7 @@ def tests_tied_to_database(path: Path, files: set[str]) -> set[str]:
     if not names or not path.is_file():
         return set()
     with sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=60) as connection:
-        rows = connection.execute(TIED.format(",".join("?" * len(names))), names).fetchall()
+        rows = connection.execute(TIED, (json.dumps(names),)).fetchall()
     return {name.partition("::")[0] for (name,) in rows}
 
 
