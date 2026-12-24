@@ -50,6 +50,16 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
   const dailySweep = () => asPlatform(() => sweeps.sweepCollaborationRetention())
   const deleteIt = () => projects.softDeleteProjectAndEnqueue(deleted, 'user_anna', new Date(Date.now() + 86_400_000))
 
+  const untilWaitingForALock = async (sessions: number) => {
+    for (let look = 0; look < 200; look += 1) {
+      const [row] = await db.execute<{ waiting: number }>(sql`
+        select count(distinct pid)::int as waiting from pg_locks join pg_stat_activity using (pid)
+        where not granted and datname = current_database()`)
+      if (row?.waiting === sessions) return
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    throw new Error(`expected ${sessions} sessions to wait for a lock`)
+  }
   const deleteAsBeforeItemsEndedWithIt = async () => {
     await deleteIt()
     await asClara(() => db.execute(sql`update inbox_items set inert_at = null where inert_at <> ${EARLIER}::timestamptz`))
@@ -128,6 +138,22 @@ describe.skipIf(!url)('the inbox and a deleted project', () => {
         await dailySweep()
       })
     )
+    expect(await waiting()).toBe(4)
+  })
+
+  it('has everything back when its restore starts during a sweep', async () => {
+    await deleteAsBeforeItemsEndedWithIt()
+    const underWay: Promise<unknown>[] = []
+    await asPlatform(() =>
+      db.transaction(async (holding) => {
+        await holding.execute(sql`select 1 from inbox_items where organization_id = ${ORG} and group_key = 'open point' for update`)
+        underWay.push(dailySweep())
+        await untilWaitingForALock(1)
+        underWay.push(projects.restoreProjectIfPending(deleted.id, ORG))
+        await untilWaitingForALock(2)
+      })
+    )
+    await Promise.all(underWay)
     expect(await waiting()).toBe(4)
   })
 
