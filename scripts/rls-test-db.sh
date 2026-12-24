@@ -128,7 +128,7 @@ $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE grid_app OWNER grid_app_owner;"
 
 echo "==> applying the migration chain as grid_app_owner (no CREATEROLE, no BYPASSRLS)"
 cd "$UI_DIR"
-mapfile -t JOURNAL < <(node -p 'require("./migrations/meta/_journal.json").entries.map((e) => e.tag).join("\n")')
+mapfile -t JOURNAL < <(node -e 'process.stdout.write(require("./migrations/meta/_journal.json").entries.map((e) => e.tag).join("\n"))')
 # One psql session for all of them: a process per migration was most of the
 # chain's time. DISCARD ALL gives each file the fresh session it had then.
 migrate_with() {
