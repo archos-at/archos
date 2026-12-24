@@ -136,6 +136,10 @@
       border-color var(--motion-snap) var(--ease-out);
   }
 
+  [data-slot='collapsible-content'] {
+    display: flow-root;
+  }
+
   /* The theme turns in one step: with every control easing its own colours, the page went dark in patches. */
   html[data-theme-turning] :is(*, ::before, ::after) {
     transition-duration: 0s !important;

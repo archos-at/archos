@@ -62,6 +62,7 @@ const CollapsibleContent = React.forwardRef<
     <CollapsiblePrimitive.CollapsibleContent
       ref={content}
       data-slot="collapsible-content"
+      inert={!open}
       className={cn('motion-reduce:animate-none', className)}
       {...props}
     />

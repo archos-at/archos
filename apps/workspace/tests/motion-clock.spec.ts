@@ -11,7 +11,7 @@ const TOKENS = ['ui/styles/tokens.css', 'shared/brand/tokens.vars.css']
 
 const MOTION_PROPERTY = /^(?:transition|animation)(?:-|$)|^--(?:default-)?(?:animate|transition)/
 /** `0s` and the `0.01ms` that stills everything under reduced motion are no speeds. */
-const WRITTEN_TIME = /(?:^|[\s,(])(?!0(?:\.01)?m?s\b)\d*\.?\d+m?s\b/
+const WRITTEN_TIME = /(?:^|[\s,(])(?!0m?s\b|0\.01ms\b)\d*\.?\d+m?s\b/
 const WRITTEN_CURVE = /cubic-bezier\(|(?:^|[\s,])ease(?:-in|-in-out|-out)?(?=[\s,]|$)/
 
 const styleSheets = (): string[] =>
@@ -31,6 +31,7 @@ describe('the motion clock', () => {
     expect(offClock({ prop: 'animation-timing-function', value: 'cubic-bezier(0.16, 1, 0.3, 1)' })).toBe(true)
     expect(offClock({ prop: 'transition', value: 'overflow-y 0s var(--motion-base) allow-discrete' })).toBe(false)
     expect(offClock({ prop: 'transition-duration', value: '0.01ms' })).toBe(false)
+    expect(offClock({ prop: 'transition-duration', value: '0.01s' })).toBe(true)
     expect(offClock({ prop: 'animation', value: 'pulse var(--motion-ambient) var(--ease-cycle) infinite' })).toBe(false)
   })
 

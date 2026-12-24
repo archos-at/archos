@@ -85,7 +85,7 @@ export function ConnectorCallArguments({
 }): JSX.Element {
   const t = useTranslations(connectorChatCopy)
   const fieldsRef = useRef<HTMLDListElement>(null)
-  useHeightGlide(fieldsRef, [...unfolded].join())
+  useHeightGlide(fieldsRef, JSON.stringify([...unfolded]))
   if (entries.length === 0) return <p className="text-muted-foreground text-sm">{t('call.noArguments')}</p>
   return (
     <>

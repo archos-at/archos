@@ -1,40 +1,74 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onceStill } from './once-still'
 
-function rootMoving(...animations: { endTime: number; finished: Promise<unknown> }[]): HTMLElement {
+type Movement = { endTime: number; playState: AnimationPlayState; finished: Promise<unknown> }
+
+function rootMoving(...movements: Movement[]): HTMLElement {
   const root = document.createElement('div')
   root.getAnimations = () =>
-    animations.map(({ endTime, finished }) => ({ finished, effect: { getComputedTiming: () => ({ endTime }) } }) as unknown as Animation)
+    movements.map(({ endTime, playState, finished }) => ({ playState, finished, effect: { getComputedTiming: () => ({ endTime }) } }) as unknown as Animation)
   return root
 }
 
-const settled = () => new Promise((resolve) => setTimeout(resolve))
+function opening(): Movement & { end: (how?: 'interrupted') => void } {
+  const { promise, resolve, reject } = Promise.withResolvers<void>()
+  const movement = {
+    endTime: 240,
+    playState: 'running' as AnimationPlayState,
+    finished: promise,
+    end: (how?: 'interrupted') => {
+      movement.playState = how ? 'idle' : 'finished'
+      if (how) reject(new DOMException('cancelled', 'AbortError'))
+      else resolve()
+    },
+  }
+  return movement
+}
+
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
 
 describe('onceStill', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('runs at once where nothing moves, a loop included', () => {
+  it('runs in the next frame where nothing comes to an end, a loop included', async () => {
     const run = vi.fn()
-    onceStill(rootMoving({ endTime: Infinity, finished: new Promise(() => undefined) }), run)
+    onceStill(rootMoving({ endTime: Infinity, playState: 'running', finished: new Promise(() => undefined) }), run)
+    await nextFrame()
     expect(run).toHaveBeenCalledOnce()
   })
 
-  it('waits for what opens, also when it is interrupted', async () => {
+  it.each([undefined, 'interrupted'] as const)('waits for what opens (%s)', async (how) => {
     const run = vi.fn()
-    const opening = Promise.withResolvers<void>()
-    onceStill(rootMoving({ endTime: 240, finished: opening.promise }), run)
-    await settled()
+    const row = opening()
+    onceStill(rootMoving(row), run)
+    await nextFrame()
     expect(run).not.toHaveBeenCalled()
-    opening.reject(new DOMException('cancelled', 'AbortError'))
-    await settled()
+    row.end(how)
+    await nextFrame()
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it('waits on for what started to open meanwhile', async () => {
+    const run = vi.fn()
+    const [chevron, body] = [opening(), opening()]
+    onceStill(rootMoving(chevron, body), run)
+    await nextFrame()
+    chevron.end()
+    await nextFrame()
+    expect(run).not.toHaveBeenCalled()
+    body.end()
+    await nextFrame()
     expect(run).toHaveBeenCalledOnce()
   })
 
   it('leaves it once nobody wants it any more', async () => {
     const run = vi.fn()
-    const cancel = onceStill(rootMoving({ endTime: 240, finished: Promise.resolve() }), run)
+    const row = opening()
+    const cancel = onceStill(rootMoving(row), run)
+    await nextFrame()
     cancel()
-    await settled()
+    row.end()
+    await nextFrame()
     expect(run).not.toHaveBeenCalled()
   })
 })

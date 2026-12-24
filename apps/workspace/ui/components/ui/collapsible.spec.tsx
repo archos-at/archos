@@ -39,6 +39,13 @@ describe('Collapsible', () => {
     expect(body()).toHaveAttribute('data-opened')
   })
 
+  it('takes no press once it is closed, also while it still folds', async () => {
+    render(<Disclosure forceMount defaultOpen />)
+    expect(body()).not.toHaveAttribute('inert')
+    await press()
+    expect(body()).toHaveAttribute('inert')
+  })
+
   it('can fold a body that started open', () => {
     render(<Disclosure defaultOpen />)
     expect(body()).toHaveAttribute('data-opened')

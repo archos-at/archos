@@ -51,14 +51,18 @@ export function ResultsSkeleton({ rows = 6 }: { rows?: number }): JSX.Element {
   )
 }
 
-export function ResultsBody({ view, stale, children }: { view: string; stale: boolean; children: ReactNode }): JSX.Element {
+/** Whether the reader has switched the view since the page opened, which its first results do not fade in for. */
+export function useSwitchedView(view: string): boolean {
   const [shown, setShown] = useState({ view, switched: false })
   if (shown.view !== view) setShown({ view, switched: true })
+  return shown.switched
+}
+
+export function ResultsBody({ switched, stale, children }: { switched: boolean; stale: boolean; children: ReactNode }): JSX.Element {
   return (
     <div
-      key={view}
       className={cn(
-        shown.switched ? 'animate-arrive motion-reduce:animate-none' : 'arrives',
+        switched ? 'animate-arrive motion-reduce:animate-none' : 'arrives',
         'flex min-w-0 flex-col gap-6 transition-opacity duration-quick motion-reduce:transition-none',
         stale && 'opacity-60',
       )}

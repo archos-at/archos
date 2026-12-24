@@ -42,6 +42,7 @@ import {
   SearchFrame,
   SearchNote,
   SearchToolbar,
+  useSwitchedView,
 } from './search-atoms'
 import { SearchExportMenu } from './search-export-menu'
 import { SearchFacetRail } from './search-facet-rail'
@@ -112,6 +113,7 @@ export function SearchWorkspaceView({
   const [sheetOpen, setSheetOpen] = useState(filtersOpen)
   const field = useRef<HTMLInputElement | null>(null)
   const filterCount = activeFilterCount(state)
+  const switched = useSwitchedView(state.view)
   const officeWide = surface.kind === 'office'
 
   useEffect(() => {
@@ -501,7 +503,7 @@ export function SearchWorkspaceView({
           data-testid="search-empty"
         />
       ) : (
-        <ResultsBody view={state.view} stale={loading}>
+        <ResultsBody key={state.view} switched={switched} stale={loading}>
           <HitMenuProvider value={hitMenus}>
           {state.view === 'register' ? (
             <SearchRegister
