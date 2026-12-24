@@ -67,15 +67,15 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
     const applied = shared.status === 'applied'
     return (
       <section>
-        <p className="flex items-center gap-1.5">
+        <p className="flex flex-wrap items-center gap-x-1.5" data-testid="cad-group-head">
           <Icon
             className={cn('size-3.5 shrink-0', removes ? 'text-error' : 'text-muted-foreground')}
             aria-hidden
           />
-          <span className={cn('text-name min-w-0 flex-1', removes && 'text-error')}>
+          <span className={cn('text-name grow', removes && 'text-error')}>
             {t(removes ? (applied ? 'change.deleted' : 'change.deletes') : 'change.creates')}
           </span>
-          <span className="text-meta text-muted-foreground shrink-0 tabular-nums">{count}</span>
+          <span className="text-meta text-muted-foreground tabular-nums">{count}</span>
         </p>
         <Line {...shared} id={group.key} rows={rows} gone={removes && applied}>
           <Values
@@ -102,12 +102,7 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
   const steps = valueSteps(rows)
   return (
     <section>
-      <p className="flex items-baseline gap-2">
-        <span className="text-meta text-muted-foreground min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {field ? words.field(field) : t('table.modify')}
-        </span>
-        <span className="text-meta text-muted-foreground shrink-0 tabular-nums">{count}</span>
-      </p>
+      <GroupHead field={field} count={count} />
       {target !== null && (
         <p className="flex min-w-0 items-start gap-x-1.5 text-sm font-medium">
           <ArrowRight className="text-muted-foreground mt-[3px] size-3.5 shrink-0" aria-hidden />
@@ -128,6 +123,17 @@ function Group({ group, ...shared }: Shared & { group: ChangeGroup }): JSX.Eleme
   )
 }
 
+function GroupHead({ field, count }: { field: string | null; count: string }): JSX.Element {
+  const t = useTranslations(cadCopy)
+  const words = useElementWords()
+  return (
+    <p className="text-meta text-muted-foreground flex flex-wrap items-baseline gap-x-2" data-testid="cad-group-head">
+      <span className="grow [overflow-wrap:break-word]">{field ? words.field(field) : t('table.modify')}</span>
+      <span className="tabular-nums">{count}</span>
+    </p>
+  )
+}
+
 function keptOfAll(group: ChangeGroup, words: ElementWords, selection?: ChangeSelection): string {
   const all = group.rows.length
   const kept = selection ? keptRows(group.rows, selection.without).length : all
@@ -143,12 +149,7 @@ function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; co
   const more = rows.length - listed.length
   return (
     <section data-testid="cad-one-by-one">
-      <p className="flex items-baseline gap-2">
-        <span className="text-meta text-muted-foreground min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {group.field ? words.field(group.field) : t('table.modify')}
-        </span>
-        <span className="text-meta text-muted-foreground shrink-0 tabular-nums">{count}</span>
-      </p>
+      <GroupHead field={group.field} count={count} />
       <ul className="flex flex-col">
         {listed.map((row, index) => {
           const { before, after } = words.pair(row.before, row.after, row.field)

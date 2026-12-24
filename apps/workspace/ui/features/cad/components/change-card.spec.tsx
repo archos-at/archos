@@ -80,6 +80,24 @@ describe('the card of a change', () => {
     expect(readAs('cad-written-fields')).toBe('Ändert: F/T Einbautiefe (12 cm → 20 cm), Parapethöhe (20 cm → 90 cm)')
   })
 
+  it('puts a long count of elements below the field it writes, never the field one letter a line', () => {
+    const windows = Array.from({ length: 7 }, (_, index): CadChangeRow => ({
+      ...DOOR_SCENE.changes[0],
+      guid: `window-${index}`,
+      type: 'Window',
+      field: 'WindowDoor_SillHeightFromAnchor',
+      before: 0.2,
+      after: 0.9,
+    }))
+    const sills = change('previewed', { id: 'long-count', changes: windows })
+    draw(<ChangeDetails change={sills} />)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    const head = screen.getByTestId('cad-group-head')
+    expect(head.textContent).toMatch(/^Parapethöhe7 /)
+    expect(head).toHaveClass('flex-wrap')
+    for (const part of head.children) for (const squeezes of ['shrink-0', 'min-w-0', '[overflow-wrap:anywhere]']) expect(part).not.toHaveClass(squeezes)
+  })
+
   it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {
     const open = { changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS }
     draw(<ChangeBody change={change('previewed', { id: 'open', ...open })} />)
