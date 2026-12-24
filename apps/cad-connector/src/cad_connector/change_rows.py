@@ -9,6 +9,7 @@ from cad_connector.change_stages import Tried
 from cad_connector.created_elements import Creation
 from cad_connector.element_details import attributes_in, exists, read_details, row_of
 from cad_connector.element_drafts import RUNS, TEXT, FieldChange
+from cad_connector.height_references import HeightReferences, rule_of
 from cad_connector.instances import Instance
 from cad_connector.new_attributes import Made
 from cad_connector.object_settings import WRITE, ObjectSettings
@@ -58,8 +59,25 @@ async def announced_rows(instance: Instance, plan: Plan, tried: Tried) -> tuple[
         *_property_rows(plan),
     ]
     rows += _computed_rows(plan, tried, rows)
-    parts = {guid: name for guid, one in (plan.details | tried.values.details | gone).items() if (name := part_of(one))}
-    return [_with_part(one, parts) for one in rows], gone
+    details = plan.details | tried.values.details | gone
+    parts = {guid: name for guid, one in details.items() if (name := part_of(one))}
+    referenced = await _with_references(instance, rows, details)
+    return [_with_part(one, parts) for one in referenced], gone
+
+
+async def _with_references(
+    instance: Instance, rows: Sequence[AnnouncedRow], details: Mapping[str, dict]
+) -> Sequence[AnnouncedRow]:
+    if not any(rule_of(one.row.field) for one in rows):
+        return rows
+    references = await HeightReferences.reading(instance)
+    return [_referenced(one, references, details) for one in rows]
+
+
+def _referenced(one: AnnouncedRow, references: HeightReferences, details: Mapping[str, dict]) -> AnnouncedRow:
+    row = one.row
+    found = references.of(row.field, row.story, details.get(row.guid or ""))
+    return replace(one, row=row.model_copy(update={"measured_from": found})) if found else one
 
 
 def _computed_rows(plan: Plan, tried: Tried, asked: Sequence[AnnouncedRow]) -> list[AnnouncedRow]:

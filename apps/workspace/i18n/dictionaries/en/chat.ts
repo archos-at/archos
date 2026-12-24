@@ -1304,7 +1304,7 @@ export const chat = {
         looksUp: { doing: 'Looks for the property “{property}” in the model', done: 'Looked for the property “{property}” in the model', weighing: 'Going through “{property}”' },
         findsCommand: { doing: 'Looks for the command in Archicad', done: 'Looked for the command in Archicad', weighing: 'Preparing the next step in Archicad' },
         showedNothing: { doing: 'Nothing highlighted in Archicad', done: 'Nothing highlighted in Archicad' },
-        clears: { doing: 'Clears the highlight in Archicad', done: 'Highlight in Archicad cleared' },
+        clears: { doing: 'Ends the highlight in Archicad', done: 'Highlight in Archicad ended' },
         weighing: {
           openModelRead: 'Going through the model',
           openModelPreview: 'Summing up the preview',

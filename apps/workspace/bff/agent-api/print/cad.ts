@@ -9,6 +9,18 @@ import { type Column, recordsIn, table } from './table'
 const column = (label: string, of: (row: Row) => unknown, key = label): Column => ({ label, keys: [key], of })
 const plainColumn = (label: string, key = label): Column => column(label, (row) => row[key], key)
 const valueOf = (value: unknown): unknown => (isRecord(value) || Array.isArray(value) ? JSON.stringify(value) : value)
+const REFERENCES: Readonly<Record<string, string>> = {
+  projectZero: 'project zero',
+  seaLevel: 'sea level',
+  wallBase: 'the base of its wall',
+  wallTop: 'the top of its wall',
+}
+function measuredFrom(value: unknown): string | undefined {
+  if (!isRecord(value) || typeof value.point !== 'string') return undefined
+  if (value.point !== 'story') return REFERENCES[value.point]
+  return `the level of story ${String(value.story)}${typeof value.storyName === 'string' ? ` ${quotedWord(value.storyName)}` : ''}`
+}
+const MEASURED_FROM = column('measured from', (row) => measuredFrom(row.measuredFrom), 'measuredFrom')
 
 const namesOf = (value: unknown): string => (Array.isArray(value) ? value : []).map((name) => quotedWord(String(name))).join(', ')
 const listed = (label: string, names: unknown): string[] => (Array.isArray(names) && names.length > 0 ? [`${label} (${names.length}): ${namesOf(names)}`] : [])
@@ -58,9 +70,10 @@ function elements(body: Row): Layout {
     rows: recordsIn(body.rows),
     columns: [
       ...ELEMENT_COLUMNS,
-      ...properties.map(({ key, unit }) =>
-        column(isEmpty(unit) ? String(key) : `${String(key)} [${String(unit)}]`, (row) => (isRecord(row.values) ? valueOf(row.values[String(key)]) : undefined))
-      ),
+      ...properties.flatMap(({ key, unit }) => [
+        column(isEmpty(unit) ? String(key) : `${String(key)} [${String(unit)}]`, (row) => (isRecord(row.values) ? valueOf(row.values[String(key)]) : undefined)),
+        column(`${String(key)} measured from`, (row) => measuredFrom(isRecord(row.measuredFrom) ? row.measuredFrom[String(key)] : undefined)),
+      ]),
     ],
     facts: editability(properties),
     sections: groups.length > 1 ? [part(groups, GROUP_COLUMNS, `All ${String(body.total)} matched elements by what they are now`)] : [],
@@ -80,6 +93,7 @@ const CHANGE_COLUMNS = [
   column('before', (row) => valueOf(row.before)),
   column('after', (row) => valueOf(row.after)),
   plainColumn('unit'),
+  MEASURED_FROM,
 ]
 
 const isComputed = (row: Row): boolean => row.follows === true
@@ -104,6 +118,7 @@ function computedSection(rows: readonly Row[], picture: unknown): Section[] {
     column('before', (row) => valueOf(row.before)),
     column('after', (row) => valueOf(row.after)),
     plainColumn('unit'),
+    MEASURED_FROM,
   ]
   const title = `What Archicad works out along with it (${rows.length}): not asked, never counted, and never left out by itself. The card shows these values, so no caution repeats them`
   return [part(rows, columns, title)]

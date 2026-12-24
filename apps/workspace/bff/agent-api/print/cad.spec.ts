@@ -21,6 +21,7 @@ function said(layout: Printed | null): string {
 }
 
 const GUID = 'A1B2C3D4-0000-4000-8000-000000000001'
+const OTHER = 'A1B2C3D4-0000-4000-8000-000000000002'
 
 describe('the open model print', () => {
   it('says in which window the elements are shown, and how many of those found the person does not see there', () => {
@@ -111,6 +112,21 @@ describe('the open model print', () => {
     expect(text).toContain('calculated by a formula, which a new value would replace: Fire')
     expect(text).toContain('All 14 matched elements by what they are now, all with type Wall')
     expect(text).toContain('4 | AW_Lift | none | 0.2')
+  })
+
+  it('says beside each height what it is measured from', () => {
+    const sill = 'WindowDoor_SillHeightFromAnchor'
+    const row = (guid: string, from: unknown, height = 0.97) => ({ guid, type: 'Window', elementId: 'F-1', story: 0, values: { [sill]: height, General_Width: 1.2 }, measuredFrom: { [sill]: from } })
+    const columns = [{ key: sill, type: 'length', unit: 'm', editable: true }, { key: 'General_Width', type: 'length', unit: 'm', editable: false }]
+    const read = (...rows: Record<string, unknown>[]) => said(cadRead({ rows, columns, unknownColumns: [], total: rows.length }))
+    const printed = cadRead({ rows: [row(GUID, { point: 'wallBase' }), row(OTHER, { point: 'wallBase' })], columns, unknownColumns: [] })
+    const { shared } = table(printed?.rows ?? [], printed?.columns ?? [])
+    expect(shared).toContain(`${sill} measured from the base of its wall`)
+    expect(shared.join(' ')).not.toContain('General_Width measured from')
+    const unlike = read(row(GUID, { point: 'wallBase' }), row(OTHER, { point: 'story', story: 1, storyName: '1. OG' }, 0.2))
+    expect(unlike).toContain(`guid | ${sill} [m] | ${sill} measured from`)
+    expect(unlike).toContain('| 0.97 | the base of its wall')
+    expect(unlike).toContain('| 0.2 | the level of story 1 "1. OG"')
   })
 
   it('shows the options and the localized name of a property', () => {
@@ -244,6 +260,15 @@ describe('the change print', () => {
     expect(text).toContain('| 0.6 | 0.9 | m')
     expect(text).toContain('| 90 | 110 | deg')
     expect(text).toContain('| 210,0 | 240,0 | cm')
+  })
+
+  it('says what a changed height and one Archicad works out along with it are measured from', () => {
+    const sill = { guid: GUID, type: 'Window', elementId: 'F-1', story: 1, action: 'set', field: 'WindowDoor_SillHeightFromAnchor', before: 0.6, after: 0.9, unit: 'm', measuredFrom: { point: 'wallBase' } }
+    const level = { ...sill, action: 'modify', field: 'General_ElevationToProjectZero', before: 3.6, after: 3.9, follows: true, measuredFrom: { point: 'projectZero' } }
+    const text = said(cadChange({ id: GUID, title: '1 Fenster', cadProjectName: 'Haus', status: 'previewed', changes: [sill, level], outcome: null }))
+    expect(text).toContain('| before | after | unit | measured from')
+    expect(text).toContain('| 0.6 | 0.9 | m | the base of its wall')
+    expect(text).toContain('| 3.6 | 3.9 | m | project zero')
   })
 
   it('says which rooms go along with it, so that nobody asks the person to update them', () => {

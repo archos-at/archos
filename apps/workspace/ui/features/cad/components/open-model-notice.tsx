@@ -16,7 +16,7 @@ import { useOpenModel, type OpenModel } from '../hooks/open-model'
 import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
-import { ColoursInProgram } from './colours-in-program'
+import { HighlightInProgram } from './highlight-in-program'
 import { CopyingAfterLink, SameModelChoice, ShareOpenModel } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
@@ -35,7 +35,7 @@ export function OpenModelNotice(): JSX.Element {
       <AnimatePresence initial={false}>
         {painted?.linkedProjectId && (
           <HeightArrival key="highlighted" className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pb-2')}>
-            <ColoursInProgram projectId={painted.linkedProjectId} projectKey={painted.projectKey} />
+            <HighlightInProgram projectId={painted.linkedProjectId} projectKey={painted.projectKey} />
           </HeightArrival>
         )}
         {open && notice && (

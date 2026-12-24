@@ -2,6 +2,7 @@ import { render } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
+import { unbrokenWordsOf } from './table-renderers'
 
 const HEAD = ['| Variante | Fläche | Bewertung |', '|---|---|---|']
 const FIRST = '| A | 120 m² | gut |'
@@ -122,5 +123,34 @@ describe('a long word in a narrow column', () => {
     expect(table.className).toContain('hyphens-auto')
     expect(table.className).toContain('[hyphenate-limit-chars:10_4_4]')
     expect(table.closest('[lang]')?.getAttribute('lang')).toBe('de')
+  })
+})
+
+describe('a table cut into cards beside a drawing', () => {
+  const WINDOWS = ['| Element | Bibliothekselement | Brüstungshöhe |', '|---|---|---|', '| Sonnensch_001 | Fensteröffnung DACH | 0,97 m |'].join('\n')
+
+  it('gives the label column the room of its longest word, so no label breaks between two letters', () => {
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(256)
+    const style = styledWith({ '--column-widths': 'by-content', '--when-cut': 'list' })
+    const measured = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { width: (this.textContent ?? '').length * 6.5 } as DOMRect
+      })
+    const { container } = render(
+      <div lang="de">
+        <MarkdownRenderer content={WINDOWS} />
+      </div>
+    )
+    const table = container.querySelector('table')!
+    expect(table.dataset.stack).toBe('phone')
+    expect(table.style.getPropertyValue('--label-fit')).toBe(`${Math.ceil('Bibliothekselement'.length * 6.5)}px`)
+    expect(table.className).toContain('hyphens-auto')
+    expect(container.querySelectorAll('tbody span')).toHaveLength(0)
+    for (const mock of [room, style, measured]) mock.mockRestore()
+  })
+
+  it('wraps a label only between its words: at a space, and after a hyphen or a slash', () => {
+    expect(unbrokenWordsOf(['Brüstungs-/Schwellenhöhe', 'F/T nominale Höhe'])).toEqual(['Brüstungs-', '/', 'Schwellenhöhe', 'F/', 'T', 'nominale', 'Höhe'])
   })
 })

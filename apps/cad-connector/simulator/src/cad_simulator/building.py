@@ -143,6 +143,7 @@ def opening_details(owner: str, at: float, width: float, height: float, sill: fl
         "width": width,
         "height": height,
         "sillHeight": sill,
+        "verticalLink": "SillToWallBottom",
         "centerOffset": at,
         "reflected": False,
         "refSide": False,

@@ -33,7 +33,7 @@ describe('a step in the open model', () => {
   it('says how many elements it painted', () => {
     const shown = workParts(t, call({ target: 'cad-show', counts: { items: 57 } }))
     expect(shown.result.replace('\u00A0', ' ')).toBe('57 Elemente')
-    expect(settledHead(t, call({ target: 'cad-show', query: 'clear' }))).toBe('Hervorhebung in Archicad aufgehoben')
+    expect(settledHead(t, call({ target: 'cad-show', query: 'clear' }))).toBe('Hervorhebung in Archicad beendet')
   })
 
   it('does not call it a success when it painted nothing', () => {

@@ -29,6 +29,7 @@ import {
 } from './operation'
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
+import { WORKSPACE_PROVIDER } from '@/lib/brand'
 import type { OperationInput } from './dispatch'
 import { type CallRefusal, type RoutedCall, routeCall } from './variants'
 
@@ -127,7 +128,7 @@ export function featureValueRefusal(principal: AgentPrincipal, op: MergedOperati
   const runs = visibleVariants(principal, op)
   return (
     `${op.name} with ${op.discriminator} ${value} needs the ${feature} feature, which is not switched on for this ` +
-    `organization. A platform operator switches it on per organization (feature flag \`${feature}\`); tell the ` +
+    `organization. Only ${WORKSPACE_PROVIDER} switches it on per organization (feature flag \`${feature}\`); tell the ` +
     `person it is off for their office. Here ${op.name} runs ${op.discriminator}: ${runs.join(', ')}.`
   )
 }

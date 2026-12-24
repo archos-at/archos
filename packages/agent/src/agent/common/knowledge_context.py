@@ -9,6 +9,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 from typing import Any
 
+from agent.common.brand import WORKSPACE_PROVIDER
 from agent.common.edition_bindings import EditionBindings
 from agent.common.edition_bindings import parse_editions
 from agent.common.wire_values import day_of
@@ -506,7 +507,7 @@ WEB_IS_INFORMATION = (
 
 
 RELEASED_BY = (
-    "The platform operator releases a country's building law to an office; nobody in the office can, its "
+    f"Only {WORKSPACE_PROVIDER} releases a country's building law to an office; nobody in the office can, its "
     "administrators neither."
 )
 

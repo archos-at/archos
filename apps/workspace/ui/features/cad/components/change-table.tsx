@@ -256,7 +256,7 @@ function GroupLine({
   const Icon = ACTION_ICON[group.action]
   const removes = group.action === 'delete'
   const verb = t(`table.${group.action === 'set' ? 'modify' : group.action}`)
-  const name = group.field ? words.field(group.field) : verb
+  const name = group.field ? words.heading(group.field, group.rows) : verb
   return (
     <div
       role="presentation"

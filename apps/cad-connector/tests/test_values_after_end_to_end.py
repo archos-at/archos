@@ -57,6 +57,14 @@ def test_a_value_archicad_shows_twice_under_one_name_is_one_row(open_office):
     assert shown == [(3.9, 4.2)]
 
 
+def test_a_sill_height_says_what_it_is_measured_from(open_office):
+    preview = open_office.workspace.result("rehearse", raised(open_office, first(open_office, "Window", 1)))
+    measured = {one["field"]: one.get("measuredFrom") for one in preview["changes"]}
+    assert measured.pop(SILL) == {"point": "wallBase"}
+    assert measured.pop(HEAD) is None
+    assert list(measured.values()) == [{"point": "projectZero"}]
+
+
 def test_the_rehearsal_changes_nothing_and_leaves_no_undo_step(open_office):
     window, steps = first(open_office, "Window"), list(open_office.archicad.undo_steps)
     open_office.workspace.result("rehearse", raised(open_office, window))

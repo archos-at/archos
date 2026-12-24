@@ -127,6 +127,25 @@ describe('the card of a change', () => {
     for (const part of head.children) for (const squeezes of ['shrink-0', 'min-w-0', '[overflow-wrap:anywhere]']) expect(part).not.toHaveClass(squeezes)
   })
 
+  it('says beside a height what it is measured from, so two sill heights never read alike', () => {
+    const sill = (guid: string, measuredFrom: CadChangeRow['measuredFrom'], before: number): CadChangeRow => ({
+      ...DOOR_SCENE.changes[0],
+      guid,
+      type: 'Window',
+      field: 'WindowDoor_SillHeightFromAnchor',
+      before,
+      after: 0.9,
+      measuredFrom,
+    })
+    const upstairs = { point: 'story', story: 1, storyName: '1. Obergeschoss' } as const
+    const { unmount } = draw(<ChangeBody change={change('previewed', { id: 'two-sills', changes: [sill('a', { point: 'wallBase' }, 0.2), sill('b', upstairs, 0.97)] })} />)
+    expect(readAs('cad-written-fields')).toMatch(/^Ändert: Parapethöhe ab Wandunterkante bei 1 der 2 \(.+\), Parapethöhe ab Geschoss „1\. Obergeschoss“ bei 1 der 2 \(.+\)$/)
+    unmount()
+    draw(<ChangeDetails change={change('previewed', { id: 'one-anchor', changes: [sill('a', { point: 'wallBase' }, 0.2), sill('b', { point: 'wallBase' }, 0.3)] })} />)
+    fireEvent.click(document.querySelector('[data-attr="cad-change-details"]') as HTMLElement)
+    expect(screen.getByTestId('cad-group-head').textContent).toMatch(/^Parapethöhe ab Wandunterkante2 /)
+  })
+
   it('says in words what nobody could try out beforehand, and counts only what stands in the model', () => {
     const open = { changes: UNREHEARSED_ROWS, rehearsed: false, unrehearsed: UNREHEARSED_STEPS }
     draw(<ChangeBody change={change('previewed', { id: 'open', ...open })} />)
@@ -388,6 +407,6 @@ describe('the picture above an answer', () => {
     await waitFor(() => expect(own.show).toHaveBeenCalledTimes(1))
     expect(vi.mocked(own.show).mock.calls[0][1]).toMatchObject({ mode: 'highlight' })
     expect(vi.mocked(own.show).mock.calls[0][1].groups[0].guids).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Farben entfernen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hervorhebung beenden' })).toBeNull()
   })
 })

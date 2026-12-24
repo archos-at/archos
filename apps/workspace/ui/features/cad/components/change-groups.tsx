@@ -91,7 +91,7 @@ function Group({ group, among, ...shared }: Shared & { group: ChangeGroup; among
   if (rows.every(saysNothing))
     return (
       <section>
-        <p className="text-meta text-muted-foreground">{field ? words.field(field) : t('table.modify')}</p>
+        <p className="text-meta text-muted-foreground">{field ? words.heading(field, rows) : t('table.modify')}</p>
         <Line {...shared} id={group.key} rows={rows}>
           <span className="tabular-nums">{count}</span>
         </Line>
@@ -104,7 +104,7 @@ function Group({ group, among, ...shared }: Shared & { group: ChangeGroup; among
   const steps = valueSteps(rows)
   return (
     <section>
-      <GroupHead field={field} count={count} />
+      <GroupHead field={field} rows={rows} count={count} />
       {target !== null && (
         <p className="flex min-w-0 items-start gap-x-1.5 text-sm font-medium">
           <ArrowRight className="text-muted-foreground mt-[3px] size-3.5 shrink-0" aria-hidden />
@@ -125,12 +125,12 @@ function Group({ group, among, ...shared }: Shared & { group: ChangeGroup; among
   )
 }
 
-function GroupHead({ field, count }: { field: string | null; count: string }): JSX.Element {
+function GroupHead({ field, rows, count }: { field: string | null; rows: readonly CadChangeRow[]; count: string }): JSX.Element {
   const t = useTranslations(cadCopy)
   const words = useElementWords()
   return (
     <p className="text-meta text-muted-foreground flex flex-wrap items-baseline gap-x-2" data-testid="cad-group-head">
-      <span className="grow [overflow-wrap:break-word]">{field ? words.field(field) : t('table.modify')}</span>
+      <span className="grow [overflow-wrap:break-word]">{field ? words.heading(field, rows) : t('table.modify')}</span>
       <span className="tabular-nums">{count}</span>
     </p>
   )
@@ -156,7 +156,7 @@ function OneByOne({ group, count, ...shared }: Shared & { group: ChangeGroup; co
   const more = rows.length - listed.length
   return (
     <section data-testid="cad-one-by-one">
-      <GroupHead field={group.field} count={count} />
+      <GroupHead field={group.field} rows={group.rows} count={count} />
       <ul className="flex flex-col">
         {listed.map((row, index) => {
           const { before, after } = words.pair(row.before, row.after, row.field)
