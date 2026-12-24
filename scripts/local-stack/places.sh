@@ -55,7 +55,7 @@ wait_for_place() {
   local dir=$1 owner told=""
   until lock_place "$dir"; do
     owner="$(place_owner "$dir")"
-    if [ "$owner" = "$REPO_ROOT" ]; then
+    if [ -z "$owner" ] || [ "$owner" = "$REPO_ROOT" ]; then
       [ -n "$told" ] || echo "local-stack: another command (pid $(cat "$dir/lock")) works on $dir; waiting for it" >&2
       told=1
     elif [ -d "$owner" ]; then

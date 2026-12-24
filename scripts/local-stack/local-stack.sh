@@ -80,6 +80,8 @@ take_place() {
     exec bash "$0" "$command" 9>&-
   fi
   mkdir -p "$RUN_DIR" "$LOG_DIR"
+  files_env # again: the command this one waited for may have changed the file service
+  ui_env
 }
 
 # A checkout without a stack of its own must not stop or drop the one it was offered.
@@ -154,8 +156,9 @@ cmd_down() {
 
 # Only what `up` makes again. Evidence, explorations and measurements stay.
 cmd_reset() {
-  local name
-  [ -z "$LOCAL_STACK_PLACE" ] || claim_place "$LOCAL_STACK_DIR" || die "$LOCAL_STACK_DIR is the stack of $(place_owner "$LOCAL_STACK_DIR") by now; nothing dropped"
+  local name take=claim_place
+  [ -n "$LOCAL_STACK_PLACE" ] || take=wait_for_place
+  "$take" "$LOCAL_STACK_DIR" || die "$LOCAL_STACK_DIR is the stack of $(place_owner "$LOCAL_STACK_DIR") by now; nothing dropped"
   cmd_down
   for name in postgres redis files files-service qdrant-fake qdrant-provider objects logs run workos-signing-key.json flags.json files-kind checkout; do
     rm -rf "${LOCAL_STACK_DIR:?}/${name:?}"

@@ -65,7 +65,10 @@ files_env() {
 }
 
 files_build() {
-  if [ -x "$FILES_RUNS" ]; then return 0; fi
+  if [ -x "$FILES_RUNS" ]; then
+    [ -n "${FILES_BINARY:-}" ] || touch "$FILES_RUNS" # used now, so no other checkout drops it
+    return 0
+  fi
   [ -z "${FILES_BINARY:-}" ] || die "FILES_BINARY names no program: $FILES_BINARY"
   command -v cargo >/dev/null 2>&1 || die "no cargo to build the file service with. Fix: install Rust (rustup.rs), or LOCAL_STACK_FILES=fake"
   say "files: building apps/files (seven to nine minutes the first time on this machine, half a minute after a change; log $LOG_DIR/files-build.log)"
@@ -135,9 +138,9 @@ real_files_up() {
 
 files_up() {
   echo "$FILES_KIND" >"$RUN_DIR/files-kind"
-  [ "$FILES_KIND" = elsewhere ] || echo "$FILES_KIND" >"$LOCAL_STACK_DIR/files-kind"
   case "$FILES_KIND" in elsewhere) return 0 ;; fake) fake_files_up ;; real) real_files_up ;; esac
   wait_http files "http://127.0.0.1:$LOCAL_STACK_FILES_PORT/livez" 60
+  echo "$FILES_KIND" >"$LOCAL_STACK_DIR/files-kind"
 }
 
 # ── the backend ──────────────────────────────────────────────────────────────
@@ -190,5 +193,6 @@ backend_up() {
 # On a cluster a worker of its own runs them. Without one a document is stored
 # and read, and its passages and details never arrive.
 jobs_up() {
+  if [ "$LOCAL_STACK_JOBS" != true ]; then stop jobs; return; fi
   start jobs "$LOCAL_STACK_UI_DIR" "$1 $(checkout_hash "$STACK_SCRIPTS" run-jobs.mjs)" "${UI_ENV[@]}" bun run "$STACK_SCRIPTS/run-jobs.mjs"
 }

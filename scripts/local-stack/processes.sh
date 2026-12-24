@@ -84,17 +84,19 @@ stop() {
   local name=$1 pid="" limit=10 _
   # Its volumes close at once; its filer may then wait for them until it is killed.
   [ "$name" != objects ] || limit=2
-  if running "$name"; then pid="$(pid_of "$name")"; fi
-  rm -f "${RUN_DIR:?}/${name:?}.pid" "${RUN_DIR:?}/${name:?}.is"
-  [ -n "$pid" ] || return 0
+  if ! running "$name"; then forget "$name"; return 0; fi
+  pid="$(pid_of "$name")"
   kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   for _ in $(seq 1 $((limit * 10))); do
-    alive "$pid" || { say "$name stopped"; return 0; }
+    alive "$pid" || { forget "$name"; say "$name stopped"; return 0; }
     sleep 0.1
   done
   kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+  forget "$name"
   say "$name killed after $limit s"
 }
+
+forget() { rm -f "${RUN_DIR:?}/${1:?}.pid" "${RUN_DIR:?}/${1:?}.is"; }
 
 # wait_http NAME URL SECONDS: until the URL answers 2xx, or the process died.
 wait_http() {

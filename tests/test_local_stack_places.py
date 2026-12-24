@@ -87,3 +87,28 @@ def test_a_place_whose_checkout_vanished_after_it_was_chosen_is_refused_while_it
     assert _bash(claim, tmp_path).communicate(timeout=10)[0] == "refused\n"
     (place / "run" / "api.pid").unlink()
     assert _bash(claim, tmp_path).communicate(timeout=10)[0] == "mine\n"
+
+
+def test_a_reset_of_a_directory_named_by_hand_waits_for_the_command_at_work_there(tmp_path):
+    place = tmp_path / "by-hand"
+    (place / "postgres").mkdir(parents=True)
+    up = _bash(f'lock_place "{place}"; echo in; read -r', tmp_path)
+    assert up.stdout is not None and up.stdout.readline() == "in\n"
+    names_it = f'export LOCAL_STACK_DIR="{place}"; cmd_down() {{ :; }}'
+    reset = _bash(f'set -- status; {names_it}; . "{STACK}/local-stack.sh" >/dev/null; {names_it}; cmd_reset', tmp_path)
+    assert reset.stderr is not None and "waiting for it" in reset.stderr.readline()
+    assert (place / "postgres").exists()
+    up.communicate("\n", timeout=10)
+    reset.communicate(timeout=10)
+    assert not (place / "postgres").exists()
+
+
+def test_a_start_that_waited_uses_the_file_service_the_other_command_chose(tmp_path):
+    place = tmp_path / "local-stack"
+    place.mkdir()
+    (place / "files-kind").write_text("fake\n")
+    stack = f'set -- status; export LOCAL_STACK_PLACES="{place}"; . "{STACK}/local-stack.sh" >/dev/null'
+    waited = _bash(f'{stack}; echo real >"{place}/files-kind"; take_place; echo "$FILES_KIND ${{UI_ENV[*]}}"', tmp_path)
+    told, errors = waited.communicate(timeout=10)
+    assert told.startswith("real "), errors
+    assert "SEAWEED_ENDPOINT=" in told

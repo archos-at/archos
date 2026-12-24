@@ -106,6 +106,10 @@ LOCAL_STACK_FILES="${LOCAL_STACK_FILES:-auto}"
 # What cargo compiled for it, 2 GB that every checkout of this machine shares.
 LOCAL_STACK_FILES_BUILD="${LOCAL_STACK_FILES_BUILD:-${XDG_CACHE_HOME:-$HOME/.cache}/local-stack-files-build}"
 
+# `true`: `up` starts a runner that works the jobs the app queues. `false`:
+# they wait for whoever takes them, as the door benchmark does.
+LOCAL_STACK_JOBS="${LOCAL_STACK_JOBS:-true}"
+
 # `false`: the backend trusts every caller (REQUIRE_AUTH=false), as most local
 # work wants. `true`: it verifies the session's token against fake-workos.mjs
 # and refuses an authenticated call without a validly signed request context,
