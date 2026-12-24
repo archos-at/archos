@@ -26,9 +26,11 @@ export function NoResearchLine({ status, warning, readOpenWork = false }: { stat
         {t(askedBack ? 'thinking.askedBackHeadline' : readOpenWork ? 'thinking.openWorkRead' : 'thinking.noResearch')}
         {warning && JOIN + warning}
       </p>
-      <p className="text-muted-foreground pl-7 text-[13px] leading-[19px]">
-        {t(askedBack ? 'thinking.askedBackNote' : 'thinking.noResearchNote')}
-      </p>
+      {(askedBack || !readOpenWork) && (
+        <p className="text-muted-foreground pl-7 text-[13px] leading-[19px]">
+          {t(askedBack ? 'thinking.askedBackNote' : 'thinking.noResearchNote')}
+        </p>
+      )}
     </div>
   )
 }

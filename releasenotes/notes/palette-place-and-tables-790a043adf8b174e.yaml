@@ -1,0 +1,18 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    In the Archicad palette, a table of rooms or elements now stays a table
+    with its columns side by side when a long word does not fit its column,
+    and becomes a list only when the columns truly cannot fit.
+  - >
+    Ending a highlight or taking back a change now leaves you on the story you
+    went to yourself, and elements that cannot be lit up where you look are
+    named with the floor plan they are on.
+improvements:
+  - >
+    When ARCHOS recalls an earlier model change, it now says how many elements
+    that change wrote, when, and whether it was taken back since, so it is not
+    mistaken for the change at hand. It also calls the end of a highlight by
+    the words on its button.

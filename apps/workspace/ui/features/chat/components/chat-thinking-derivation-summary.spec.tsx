@@ -188,12 +188,18 @@ describe('ChatThinking', () => {
       expect(line.querySelector('.text-warning')).not.toBeNull()
     })
 
-    test('a turn that read the project’s open work says so instead of „nothing looked up“', () => {
+    test('a turn that read the project’s open work says so instead of „nothing looked up“, and claims no missing source', () => {
       const openWork = storedStep({ id: 'status:documents', kind: 'status', slot: 'documents', key: OPEN_WORK_STATUS })
       render(<ChatThinking steps={[openWork]} answerText="Offen ist die Treppe." isThinking={false} userQuestion="Was ist offen?" />)
       const line = screen.getByTestId('derivation-no-research')
       expect(line).toHaveTextContent(tEn('thinking.openWorkRead'))
       expect(line).not.toHaveTextContent(tEn('thinking.noResearch'))
+      expect(line).not.toHaveTextContent(tEn('thinking.noResearchNote'))
+    })
+
+    test('a turn that looked nothing up says it cited no source', () => {
+      render(<ChatThinking steps={[]} answerText="Eine Brandwand trennt Brandabschnitte." isThinking={false} userQuestion="Was ist eine Brandwand?" />)
+      expect(screen.getByTestId('derivation-no-research')).toHaveTextContent(tEn('thinking.noResearchNote'))
     })
 
     test('beside an approval, only a warning is worth the „without research“ line', () => {

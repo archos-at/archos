@@ -1793,7 +1793,9 @@ body {
    the table's OWN container, not the viewport.
    A table stays a table: the reader compares down a column, which a row taken
    apart into label and value cannot show. Compact type and word-wise wrapping
-   make most of them fit; a wider one scrolls sideways under a pinned first
+   make most of them fit, and a word longer than its column breaks inside it,
+   hyphenated where the browser knows how, so one compound word never decides
+   the layout; a wider one scrolls sideways under a pinned first
    column, so a row never loses its name. Only sentences in several columns
    (`data-stack`) become a list, since nobody reads a sentence sideways.
    Unlayered on purpose: the cells carry Tailwind utilities, and only an
@@ -1829,6 +1831,9 @@ body {
   }
   table:not([data-stack], [data-columns="held"]) > tbody > tr > [data-width="value"] {
     white-space: nowrap;
+  }
+  table:not([data-stack]) > tbody > tr > :not([data-width="value"], [data-width="status"]) {
+    overflow-wrap: anywhere;
   }
 
   table:not([data-stack]) > tbody > tr {
