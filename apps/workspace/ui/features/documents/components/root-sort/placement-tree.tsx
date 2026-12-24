@@ -1,7 +1,7 @@
 'use client'
 
 import type { CSSProperties, JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   ChevronRight,
@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { RootSortFolder } from '@/lib/filing/root-sort-types'
@@ -70,8 +71,11 @@ export function PlacementTreeView({
     [folders]
   )
 
+  const frame = useRef<HTMLDivElement>(null)
+  useSwapFade(frame, onlyUnsure)
+
   return (
-    <div className="border-border overflow-hidden rounded-surface border">
+    <div ref={frame} className="border-border overflow-hidden rounded-surface border">
       <ul
         aria-label={t('rootSort.review.treeLabel')}
         className="max-h-[min(60dvh,32rem)] overflow-y-auto"

@@ -501,7 +501,7 @@ export function SearchWorkspaceView({
           data-testid="search-empty"
         />
       ) : (
-        <ResultsBody key={state.view} stale={loading}>
+        <ResultsBody view={state.view} stale={loading}>
           <HitMenuProvider value={hitMenus}>
           {state.view === 'register' ? (
             <SearchRegister

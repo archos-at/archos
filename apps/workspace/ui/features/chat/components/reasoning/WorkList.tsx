@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -364,6 +365,7 @@ export const RoundCalls: FC<{
   const strays = useMemo(() => lookStepGroups(round.strayLooks), [round.strayLooks])
   const gist = useMemo(() => roundGist(round), [round])
   const foldable = folds && gist.calls > 1
+  useSwapFade(rowsRef, foldable)
   const top = !leads ? 'mt-1' : compact && !foldable ? LEADS_COMPACT : LEADS_LINE
   const others = gist.calls - (round.rows[0]?.fold?.count ?? 1)
   const linked = allRows(round).some((row) => isLinked(linking?.selection ?? null, row.callIds))

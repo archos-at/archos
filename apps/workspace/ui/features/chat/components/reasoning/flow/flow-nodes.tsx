@@ -245,7 +245,7 @@ const UncitedFoldCard: FC<{
       role="listitem"
       data-testid="uncited-fold"
       className={cn(
-        'duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:transition-none',
+        'animate-arrive duration-quick flex min-w-0 flex-col transition-opacity ease-out motion-reduce:animate-none motion-reduce:transition-none',
         slot.receded && RECEDED
       )}
     >

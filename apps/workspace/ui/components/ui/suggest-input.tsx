@@ -122,7 +122,7 @@ export function SuggestInput({
         <Listbox
           id={listId}
           aria-label={listLabel}
-          className="absolute inset-x-0 top-full z-20 mt-1 shadow-lg"
+          className="animate-in fade-in-0 slide-in-from-top-1 absolute inset-x-0 top-full z-20 mt-1 shadow-lg motion-reduce:animate-none"
           data-testid={testId ? `${testId}-options` : undefined}
         >
           {options.map((option, index) => (

@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 import { Skeleton } from '@/components/ui/skeleton'
@@ -51,10 +51,17 @@ export function ResultsSkeleton({ rows = 6 }: { rows?: number }): JSX.Element {
   )
 }
 
-export function ResultsBody({ stale, children }: { stale: boolean; children: ReactNode }): JSX.Element {
+export function ResultsBody({ view, stale, children }: { view: string; stale: boolean; children: ReactNode }): JSX.Element {
+  const [shown, setShown] = useState({ view, switched: false })
+  if (shown.view !== view) setShown({ view, switched: true })
   return (
     <div
-      className={cn('arrives flex min-w-0 flex-col gap-6 transition-opacity duration-quick motion-reduce:transition-none', stale && 'opacity-60')}
+      key={view}
+      className={cn(
+        shown.switched ? 'animate-arrive motion-reduce:animate-none' : 'arrives',
+        'flex min-w-0 flex-col gap-6 transition-opacity duration-quick motion-reduce:transition-none',
+        stale && 'opacity-60',
+      )}
       aria-busy={stale || undefined}
       data-testid="search-results"
     >

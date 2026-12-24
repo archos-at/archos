@@ -268,7 +268,7 @@ export function AddressField({
         )}
         {listed && (
           <div
-            className="bg-popover text-popover-foreground absolute inset-x-0 top-full z-20 mt-1.5 rounded-surface p-1 shadow-lg"
+            className="bg-popover text-popover-foreground animate-in fade-in-0 slide-in-from-top-1 absolute inset-x-0 top-full z-20 mt-1.5 rounded-surface p-1 shadow-lg motion-reduce:animate-none"
             data-testid="create-project-address-suggestions"
           >
             <Listbox

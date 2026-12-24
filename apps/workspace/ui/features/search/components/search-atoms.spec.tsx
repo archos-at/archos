@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 
-import { render } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n'
 import { leadUpToMatch } from '../lib/passage-window'
-import { FieldShortcut, MatchedText } from './search-atoms'
+import { FieldShortcut, MatchedText, ResultsBody } from './search-atoms'
 
 const inGerman = (ui: ReactElement) =>
   render(
@@ -51,5 +51,17 @@ describe('MatchedText', () => {
     const { container } = render(<MatchedText segments={[{ text: '02_', match: false }, { text: 'Ausführungsplanung_Plan', match: true }]} />)
     expect(container.textContent).toBe('02_Ausführungsplanung_Plan')
     expect(Array.from(container.querySelectorAll('wbr')).map((point) => point.previousSibling?.textContent)).toEqual(['_', '_'])
+  })
+})
+
+describe('ResultsBody', () => {
+  it('fades a view in only once the reader has switched to it', () => {
+    const fades = () => screen.getByTestId('search-results').classList.contains('animate-arrive')
+    const { rerender } = render(<ResultsBody view="list" stale={false}>rows</ResultsBody>)
+    expect(fades()).toBe(false)
+    rerender(<ResultsBody view="list" stale>rows</ResultsBody>)
+    expect(fades()).toBe(false)
+    rerender(<ResultsBody view="register" stale={false}>rows</ResultsBody>)
+    expect(fades()).toBe(true)
   })
 })
