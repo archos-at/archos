@@ -42,7 +42,6 @@ InstallOutcome = Literal[
     "no_archicad",
     "newer_installed",
     "bad_address",
-    "already_running",
     "no_rights",
     "file_locked",
     "disk_full",

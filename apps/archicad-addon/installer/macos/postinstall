@@ -4,6 +4,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="${3%/}"
 . "$here/settings.sh"
 . "$here/archicad.sh"
+. "$here/install_record.sh"
 umask 022
 
 # What a package's scripts unpack still belongs to the person who built it.

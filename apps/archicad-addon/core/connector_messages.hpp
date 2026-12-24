@@ -21,6 +21,7 @@ struct ConnectorStatus {
     OptionalText projectName;
     OptionalText message;
     OptionalText reason;
+    OptionalText telemetry;
     OptionalText openProject;
 };
 

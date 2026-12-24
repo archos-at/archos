@@ -7,6 +7,7 @@ main() {
     root="${here%/Library/Application Support/WorkspacePanel}"
     . "$here/settings.sh"
     . "$here/archicad.sh"
+    . "$here/install_record.sh"
     if [ ! -w "$state" ]; then
         echo "Start this with sudo." >&2
         exit 1

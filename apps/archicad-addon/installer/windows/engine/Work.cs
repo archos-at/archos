@@ -10,6 +10,13 @@ namespace PanelSetup
     {
         public static Result Run(Options options, Progress progress)
         {
+            Result result = Attempt(options, progress);
+            InstallRecord.Write(result, options);
+            return result;
+        }
+
+        private static Result Attempt(Options options, Progress progress)
+        {
             Log.Open(options.LogFile, options.Remove);
             foreach (string unknown in options.Unknown) Log.Write("Not a known switch: " + unknown);
             using (Mutex single = OnlyOne())

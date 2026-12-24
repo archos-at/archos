@@ -4,6 +4,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="${3%/}"
 . "$here/settings.sh"
 . "$here/archicad.sh"
+. "$here/install_record.sh"
 
 installed="$(installed_package_version)"
 if [ -n "$installed" ] && is_later_version "$installed" "$package_version"; then
