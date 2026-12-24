@@ -118,6 +118,16 @@ def test_test_files_naming_a_changed_input_ride_along(verify_plan, filters) -> N
     assert "EXTRA_CORE=tests/test_config.py" in verify_plan.command("task", decided)
 
 
+def test_a_config_only_a_generator_reads_runs_what_holds_the_generator(verify_plan, filters) -> None:
+    changed = ["configs/product-features.yaml"]
+    tests = {"tests/test_feature_map.py": "REPO_ROOT / 'scripts' / 'generate' / 'feature_views.py'"}
+    code = {"scripts/generate/feature_views.py": "REGISTRY = ROOT / 'configs' / 'product-features.yaml'"}
+    decided = verify_plan.plan(changed, filters, READERS, tests, code)
+    assert "be:verify:affected" in decided.tasks
+    assert decided.py_extra == ("tests/test_feature_map.py",)
+    assert "be:verify:fast" in verify_plan.plan(changed, filters, READERS, tests).tasks
+
+
 def test_each_suite_runs_the_extra_test_files_under_its_own_roots(verify_plan) -> None:
     extra = ("apps/agent-host/tests/test_a.py", "packages/ris-adapter/tests/test_b.py", "tests/test_c.py")
     assert verify_plan.by_suite(extra) == {

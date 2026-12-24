@@ -17,6 +17,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+import run_time_inputs
 from passed_tiers import available
 from passed_tiers import jobs_of
 from shared_testmon import RECORDING
@@ -27,6 +28,8 @@ UI = "apps/workspace/"
 Get = Callable[[str], Any]
 
 CACHE_PREFIX = f"testmon-{RECORDING}-"
+
+SELECTION = ("ci/pr_selection.py", "ci/run_time_inputs.py")
 
 PY_FULL = (
     "**/conftest.py",
@@ -41,11 +44,11 @@ PY_FULL = (
     ".github/actions/setup-python-env/**",
     ".github/actions/setup-workspace/**",
     ".github/actions/setup-bun/**",
-    "ci/pr_selection.py",
+    *SELECTION,
     "scripts/rls-test-db.sh",
     "scripts/rls-test-db/**",
-    "configs/**",
-    "contracts/**",
+    "contracts/cards/**",
+    "contracts/wire/**",
 )
 
 PY_TRACKED = (
@@ -79,7 +82,7 @@ UI_FULL = (
     "taskfiles/workspace.yml",
     ".github/actions/setup-bun/**",
     ".github/actions/setup-workspace/**",
-    "ci/pr_selection.py",
+    *SELECTION,
 )
 
 RLS_FULL = (
@@ -87,8 +90,6 @@ RLS_FULL = (
     UI + "backfills/**",
     UI + "bff/db/**",
     UI + "tests/test-utils/**",
-    "configs/**",
-    "contracts/**",
     "deploy/postgres/**",
     "scripts/rls-test-db.sh",
     "scripts/rls-test-db/**",
@@ -203,12 +204,13 @@ def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
 SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
 MEASURED_CHILD = "packages/agent/tests/testing/agent_testing/measured_child.py"
 MEASURES_CHILDREN = re.compile(r"\bagent_testing\.measured_child\b")
-READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b|\brepo_files\b""")
 
 
 def _tree_readers(test_files: dict[str, str]) -> set[str]:
     return {
-        file for file, text in test_files.items() if Path(file).name.startswith("test_") and READS_THE_TREE.search(text)
+        file
+        for file, text in test_files.items()
+        if run_time_inputs.is_test(file) and run_time_inputs.LISTS_THE_TREE.search(text)
     }
 
 
@@ -231,7 +233,81 @@ def _spawners(test_files: dict[str, str]) -> tuple[set[str], set[str], str | Non
     return spawners, measured - spawners, None
 
 
-def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool) -> tuple[str, list[str], str]:
+def _tests_reading(path: str, test_files: dict[str, str]) -> tuple[set[str], str]:
+    named = _readers(path, test_files) | _declarers(path, test_files)
+    for helper in sorted(name for name in named if not Path(name).name.startswith("test_")):
+        importers = _importers(helper, test_files)
+        if not importers:
+            return set(), f"{path} is read by {helper}, which no test file connects to it"
+        named = (named - {helper}) | importers
+    return named, ""
+
+
+Code = dict[str, str]
+
+
+def _read_by_the_app(path: str, code: Code | None, runs: tuple[str, ...]) -> str:
+    if code is None:
+        return f"{path} may be read at run time, and no code was searched"
+    found = run_time_inputs.run_time_readers(path, code, runs)
+    if found:
+        return f"{path} is read at run time by {min(found)}"
+    if not run_time_inputs.is_known(path, code):
+        return f"{path} is named by no code, so what reads it is unknown"
+    return ""
+
+
+def _quoted(word: str, text: str, marks: str) -> bool:
+    return any(f"{lead}{word}{end}" in text for lead in marks for end in marks)
+
+
+def _loads(script: str, text: str) -> bool:
+    module, directory = Path(script).stem, Path(script).parent.name
+    return _quoted(module, text, "\"'") and _quoted(directory, text, "\"'/")
+
+
+def _tests_of_a_tool(tool: str, test_files: dict[str, str]) -> tuple[set[str], str]:
+    named, unconnected = _tests_reading(tool, test_files)
+    loading = {file for file, text in test_files.items() if run_time_inputs.is_test(file) and _loads(tool, text)}
+    return named | loading, unconnected
+
+
+def _tests_of_an_input(path: str, test_files: dict[str, str], code: Code | None) -> tuple[set[str], str]:
+    forced = _read_by_the_app(path, code, run_time_inputs.PYTHON_RUNS)
+    if forced or code is None:
+        return set(), forced
+    found = {
+        file
+        for file, text in test_files.items()
+        if run_time_inputs.is_test(file) and run_time_inputs.may_read(text, path)
+    }
+    for tool in sorted(run_time_inputs.tools(path, code) - set(SELECTION)):
+        holding, unconnected = _tests_of_a_tool(tool, test_files)
+        if unconnected or not holding:
+            return set(), unconnected or f"{path} is read by {tool}, which no test names"
+        found |= holding
+    for lister in run_time_inputs.tree_listers(code):
+        found |= _tests_of_a_tool(lister, test_files)[0]
+    return found, ""
+
+
+def _tests_of_data(path: str, test_files: dict[str, str], code: Code | None) -> tuple[set[str], str]:
+    named, unconnected = _tests_reading(path, test_files)
+    if unconnected:
+        return set(), unconnected
+    if run_time_inputs.is_input(path):
+        found, forced = _tests_of_an_input(path, test_files, code)
+        return named | found, forced
+    if not named and path.startswith(PY_FIXTURES):
+        return set(), f"{path} is a fixture no test names"
+    if not named and _matches(path, PY_PACKAGE_SRC):
+        return set(), f"{path} is package data no test names"
+    return named, ""
+
+
+def decide_python(
+    changed: list[str], test_files: dict[str, str], recorded: bool, code: Code | None = None
+) -> tuple[str, list[str], str]:
     if not recorded:
         return "full", [], "no recorded testmon database to select from"
     forced = [path for path in changed if _matches(path, PY_FULL)]
@@ -244,16 +320,9 @@ def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool
     for path in changed:
         if path.endswith(".py"):
             continue
-        named = _readers(path, test_files) | _declarers(path, test_files)
-        for helper in sorted(name for name in named if not Path(name).name.startswith("test_")):
-            importers = _importers(helper, test_files)
-            if not importers:
-                return "full", [], f"{path} is read by {helper}, which no test file connects to it"
-            named = (named - {helper}) | importers
-        if not named and path.startswith(PY_FIXTURES):
-            return "full", [], f"{path} is a fixture no test names"
-        if not named and _matches(path, PY_PACKAGE_SRC):
-            return "full", [], f"{path} is package data no test names"
+        named, unknown = _tests_of_data(path, test_files, code)
+        if unknown:
+            return "full", [], unknown
         extra |= named
     reason = f"{len(changed)} changed files; testmon selects, plus {len(extra)} test files naming a non-Python change"
     package = [path for path in changed if _matches(path, PY_PACKAGE_SRC)]
@@ -293,10 +362,14 @@ def decide_ui(changed: list[str], disk_readers: DiskReaders) -> tuple[str, list[
     return "select", readers, reason
 
 
-def decide_rls(changed: list[str], disk_readers: DiskReaders) -> tuple[str, str]:
+def decide_rls(changed: list[str], disk_readers: DiskReaders, code: Code | None = None) -> tuple[str, str]:
     forced = [path for path in changed if _matches(path, RLS_FULL)]
     if forced:
         return "full", f"{forced[0]} decides what every suite may read"
+    for path in filter(run_time_inputs.is_input, changed):
+        read = _read_by_the_app(path, code, run_time_inputs.WORKSPACE_RUNS)
+        if read:
+            return "full", read
     mode, _, reason = decide_ui(changed, disk_readers)
     if mode == "none":
         return "full", "no workspace file to select by"
@@ -430,18 +503,21 @@ def main(argv: list[str]) -> int:
 
     workflow = (ROOT / WORKFLOW).read_text(encoding="utf-8")
 
+    references = changed_paths(argv[1], os.environ.get("TESTED", ""))
+    code = run_time_inputs.code_naming({path for paths, *_ in references for path in paths})
+
     def full_suites(candidate: Reference) -> int:
         paths, *_, commit = candidate
         redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
-        python = "py" in redefined or decide_python(paths, test_files, recorded)[0] == "full"
+        python = "py" in redefined or decide_python(paths, test_files, recorded, code)[0] == "full"
         ui = "ui" in redefined or decide_ui(paths, disk_readers)[0] == "full"
         return python + ui
 
-    chosen = cheaper(changed_paths(argv[1], os.environ.get("TESTED", "")), full_suites)
+    chosen = cheaper(references, full_suites)
     changed, since, reference, commit = chosen
-    py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
+    py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded, code)
     ui_mode, ui_specs, ui_reason = decide_ui(changed, disk_readers)
-    rls_mode, rls_reason = decide_rls(changed, disk_readers)
+    rls_mode, rls_reason = decide_rls(changed, disk_readers, code)
     redefined = rewired(_git("show", f"{commit}:{WORKFLOW}"), workflow)
     if "py" in redefined:
         py_mode, py_extra, py_reason = "full", [], "the job that runs it changed"

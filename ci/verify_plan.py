@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pr_selection  # noqa: E402 - a sibling script, loaded by path like github_api
 import python_imports  # noqa: E402
 import require_release_note  # noqa: E402
+import run_time_inputs  # noqa: E402
 import shared_testmon  # noqa: E402
 
 ROOT = pr_selection.ROOT
@@ -79,8 +80,10 @@ def tiers_for(changed: list[str], filters: dict[str, list[str]]) -> set[str]:
     }
 
 
-def _backend_tasks(changed: list[str], test_files: dict[str, str]) -> tuple[str, list[str], str]:
-    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True)
+def _backend_tasks(
+    changed: list[str], test_files: dict[str, str], code: pr_selection.Code | None
+) -> tuple[str, list[str], str]:
+    mode, extra, reason = pr_selection.decide_python(changed, test_files, recorded=True, code=code)
     if mode == "full":
         return "be:verify:fast", [], f"Python suites: whole ({reason})"
     return SELECTED, extra, f"Python suites: what testmon selects ({reason})"
@@ -100,10 +103,10 @@ def harness_tests(backend: Path = ROOT / "taskfiles" / "backend.yml") -> list[st
 
 
 def _harness_tasks(
-    changed: list[str], filters: dict[str, list[str]], test_files: dict[str, str]
+    changed: list[str], filters: dict[str, list[str]], test_files: dict[str, str], code: pr_selection.Code | None
 ) -> tuple[list[str], list[str], str]:
     machinery = [path for path in changed if not tiers_for([path], filters) & TIER_TASKS.keys()]
-    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True)
+    mode, extra, _ = pr_selection.decide_python(changed, test_files, recorded=True, code=code)
     if machinery or mode == "full":
         return [HARNESS], [], f"harness tests: all ({(machinery or changed)[0]} is in no product tier)"
     tests = harness_tests()
@@ -122,6 +125,7 @@ def plan(
     filters: dict[str, list[str]],
     disk_readers: pr_selection.DiskReaders,
     test_files: dict[str, str] | None = None,
+    code: pr_selection.Code | None = None,
 ) -> Plan:
     if not changed:
         return Plan(tasks=(), notes=("nothing changed against the base, so there is nothing to verify",))
@@ -132,7 +136,7 @@ def plan(
     py_extra: list[str] = []
     harness: list[str] = []
     if "backend" in hit:
-        backend, py_extra, note = _backend_tasks(changed, test_files or {})
+        backend, py_extra, note = _backend_tasks(changed, test_files or {}, code)
         tasks[tasks.index("be:verify:fast")] = backend
         notes.append(note)
     if "workspace" in hit:
@@ -140,7 +144,7 @@ def plan(
         tasks += ui
         notes.append(note)
     if "backend" not in hit:
-        reached, harness, note = _harness_tasks(changed, filters, test_files or {})
+        reached, harness, note = _harness_tasks(changed, filters, test_files or {}, code)
         tasks += reached
         notes.append(note)
     notes += [f"not in verify, and this change touches it: {ALSO_RUN[tier]}" for tier in ALSO_RUN if tier in hit]
@@ -247,7 +251,13 @@ def decide(args: argparse.Namespace, testmon: Path) -> Plan:
     changed = changed_paths(args.base)
     if merge_base is None or changed is None:
         return full_plan(f"no merge base with {args.base} (git fetch origin develop, or pass --base)")
-    decided = plan(changed, load_filters(), pr_selection._disk_readers(), pr_selection._python_test_files())
+    decided = plan(
+        changed,
+        load_filters(),
+        pr_selection._disk_readers(),
+        pr_selection._python_test_files(),
+        run_time_inputs.code_naming(changed),
+    )
     return with_import_time(dataclasses.replace(decided, merge_base=merge_base), changed, merge_base, testmon)
 
 
