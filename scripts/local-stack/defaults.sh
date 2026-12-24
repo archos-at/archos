@@ -29,6 +29,26 @@ LOCAL_STACK_CHAT_PORT="${LOCAL_STACK_CHAT_PORT:-8001}" # backend, PROCESS_ROLE=c
 LOCAL_STACK_LLM_PORT="${LOCAL_STACK_LLM_PORT:-4011}"   # fake-llm.mjs, with LOCAL_STACK_LLM=fake
 LOCAL_STACK_FILES_PORT="${LOCAL_STACK_FILES_PORT:-8700}" # fake-files.mjs, unless FILES_URL names a file service
 LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-3311}" # `previews`: next dev alone, for /dev/* and captures
+LOCAL_STACK_JOBS_PORT="${LOCAL_STACK_JOBS_PORT:-3002}"               # the job worker's /api/healthz, with LOCAL_STACK_JOBS=true
+LOCAL_STACK_ENGINE_PORT="${LOCAL_STACK_ENGINE_PORT:-57077}"         # the engine's gRPC, which the UI and the worker dial
+LOCAL_STACK_ENGINE_API_PORT="${LOCAL_STACK_ENGINE_API_PORT:-58888}" # the engine's REST API and dashboard
+
+# `true`: background jobs run as in production. The engine (Hatchet's
+# hatchet-lite and its own Postgres, the pair ci/hatchet_engine.sh and
+# deploy/compose's `hatchet` profile run) starts in containers, and the job
+# worker of the `bff-jobs` pod (`node workers/jobs/index.js` on the bundle
+# `bun run build:jobs` writes) takes the runs the UI triggers: an uploaded IFC
+# is read, and the scheduled sweeps run on their schedule. `false`: neither, as
+# before; a job then waits in `bff_job_queue`, and `sweep <name>` runs a sweep by
+# hand. The engine is thrown away on `down`: a run it held is dispatched again
+# from its queued row by the worker's sweep.
+LOCAL_STACK_JOBS="${LOCAL_STACK_JOBS:-false}"
+# The engine's images: ci/hatchet_engine.sh's pair, hatchet-lite at the tag
+# Kubernetes runs (tests/test_ci_workflows.py holds the pins together).
+LOCAL_STACK_ENGINE_IMAGE="ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.114.2"
+LOCAL_STACK_ENGINE_DB_IMAGE="docker.io/library/postgres:16-alpine"
+# What runs them: podman where it is installed, else docker.
+LOCAL_STACK_CONTAINERS="${LOCAL_STACK_CONTAINERS:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}"
 
 # Free disk `previews` and `up` insist on before starting next dev. Turbopack's
 # dev cache under .next/ grows by hundreds of MB; on a full disk it panics with

@@ -25,6 +25,11 @@ and `up` again to rebuild. `next dev` compiles each page on its first visit
 and reloads it on every edit, which is what you want while iterating and what
 breaks an exploration, so `task local:explore` refuses it.
 
+Background jobs run only with `LOCAL_STACK_JOBS=true task local:up`: it starts
+the job engine in two containers (podman or docker) and the BFF's job worker.
+Without it an uploaded IFC model stays at reading, and the scheduled sweeps run
+only by hand (`task local:sweep`).
+
 A fresh office has no projects, no notes, no chats. Every journey starts from
 that and creates what it needs. For a clean slate, `task local:down`, then
 start with a new `LOCAL_STACK_DIR`; never delete a directory holding evidence.

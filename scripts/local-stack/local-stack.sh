@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The workspace, its BFF and the agent backend, running locally with a real
-# signed-in session and no Docker and no WorkOS account.
+# signed-in session and no WorkOS account; containers only for LOCAL_STACK_JOBS.
 #
 #   local-stack.sh up               start everything, migrate the database, wait until healthy
 #   local-stack.sh down             stop everything this stack started
@@ -11,7 +11,7 @@
 #   local-stack.sh psql [args]      psql on the app database, as the superuser
 #   local-stack.sh ui-env <cmd>     run a command in the UI's directory with the UI's settings
 #   local-stack.sh copy-ui <dir>    a copy of the UI to run a second stack from (see LOCAL_STACK_UI_DIR)
-#   local-stack.sh sweep <name>     run one scheduled sweep now, as the worker would (no worker runs here)
+#   local-stack.sh sweep <name>     run one scheduled sweep now, as the worker would (which runs only with LOCAL_STACK_JOBS)
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
 #   local-stack.sh smoke-ask        the chat path: anna asks in a project as the office MCP does, and it must answer
 #   local-stack.sh explore <path>   Bombadil explores from <path> as anna and checks bombadil/spec.ts (explore.sh)
@@ -21,7 +21,8 @@
 # Postgres 16 (server binaries), Redis, the UI (`next dev` behind server.js) and
 # the backend in its two roles (`api`, `chat`), plus fake-workos.mjs and
 # fake-files.mjs, test doubles of the WorkOS API and of the file service
-# (apps/files; FILES_URL names a real one). Settings and ports: defaults.sh.
+# (apps/files; FILES_URL names a real one). LOCAL_STACK_JOBS=true adds the job
+# engine (two containers) and the BFF's job worker. Settings and ports: defaults.sh.
 set -euo pipefail
 
 # shellcheck source-path=SCRIPTDIR source=defaults.sh
@@ -91,11 +92,12 @@ stop() {
   say "$name killed after 10 s"
 }
 
-# wait_http NAME URL SECONDS: until the URL answers 2xx, or the process died.
-wait_http() {
-  local name=$1 url=$2 limit=$3 _
+# wait_until NAME SECONDS WHAT CMD...: until CMD succeeds, or the process died.
+wait_until() {
+  local name=$1 limit=$2 what=$3 _
+  shift 3
   for _ in $(seq 1 "$limit"); do
-    if curl -fsS -o /dev/null --max-time 5 "$url" 2>/dev/null; then return 0; fi
+    if "$@" >/dev/null 2>&1; then return 0; fi
     if [ -n "$(pid_of "$name")" ] && ! running "$name"; then
       tail -n 30 "$LOG_DIR/$name.log" >&2 || true
       die "$name exited while starting; its log is above ($LOG_DIR/$name.log)"
@@ -103,8 +105,11 @@ wait_http() {
     sleep 1
   done
   tail -n 30 "$LOG_DIR/$name.log" >&2 || true
-  die "$name did not answer $url within $limit s ($LOG_DIR/$name.log)"
+  die "$name did not $what within $limit s ($LOG_DIR/$name.log)"
 }
+
+# wait_http NAME URL SECONDS: until the URL answers 2xx, or the process died.
+wait_http() { wait_until "$1" "$3" "answer $2" curl -fsS -o /dev/null --max-time 5 "$2"; }
 
 # ── postgres ─────────────────────────────────────────────────────────────────
 
@@ -202,6 +207,127 @@ files_up() {
   wait_http files "http://127.0.0.1:$LOCAL_STACK_FILES_PORT/livez" 30
 }
 
+# ── background jobs (LOCAL_STACK_JOBS=true) ──────────────────────────────────
+
+ENGINE_TENANT_ID="707d0855-80ab-4e1f-a156-f1c4546cbf52" # the tenant `hatchet-admin quickstart` seeds
+# Named by the stack's directory: two stacks on one machine keep two engines.
+STACK_ID="local-stack-$(printf %s "$LOCAL_STACK_DIR" | cksum | cut -d ' ' -f 1)"
+ENGINE_CONTAINER="$STACK_ID-engine"
+ENGINE_DB_CONTAINER="$STACK_ID-engine-db"
+ENGINE_URL="http://127.0.0.1:$LOCAL_STACK_ENGINE_API_PORT"
+ENGINE_TOKEN="$RUN_DIR/engine.token"
+CONTAINERS=$LOCAL_STACK_CONTAINERS
+ENGINE_FRESH=false
+
+case "$LOCAL_STACK_JOBS" in
+  true | false) ;;
+  *) die "LOCAL_STACK_JOBS is '$LOCAL_STACK_JOBS'; it takes true or false" ;;
+esac
+jobs_on() { [ "$LOCAL_STACK_JOBS" = true ]; }
+
+image_present() {
+  "$CONTAINERS" image inspect "$1" >/dev/null 2>&1 && return 0
+  say "engine: pulling $1"
+  "$CONTAINERS" pull "$1" >>"$LOG_DIR/engine.log" 2>&1 || die "pulling $1 failed ($LOG_DIR/engine.log)"
+}
+
+engine_containers_rm() {
+  local container
+  for container in "$ENGINE_CONTAINER" "$ENGINE_DB_CONTAINER"; do
+    "$CONTAINERS" kill "$container" >/dev/null 2>&1 || true
+    "$CONTAINERS" rm -f "$container" >/dev/null 2>&1 || true
+  done
+  "$CONTAINERS" network rm "$STACK_ID" >/dev/null 2>&1 || true
+}
+
+# Each container runs in the foreground under `start`: its log, pid file and
+# `stop` work as for every other process. Every engine starts on an empty database.
+engine_up() {
+  command -v "$CONTAINERS" >/dev/null 2>&1 ||
+    die "LOCAL_STACK_JOBS=true runs the engine in containers, and there is no $CONTAINERS. Fix: install it, or name another in LOCAL_STACK_CONTAINERS"
+  if running engine; then
+    say "engine already running (pid $(pid_of engine))"
+    return 0
+  fi
+  ENGINE_FRESH=true
+  rm -f "$ENGINE_TOKEN"
+  stop engine-db
+  engine_containers_rm
+  image_present "$LOCAL_STACK_ENGINE_DB_IMAGE"
+  image_present "$LOCAL_STACK_ENGINE_IMAGE"
+  "$CONTAINERS" network create "$STACK_ID" >/dev/null
+  start engine-db "$LOCAL_STACK_DIR" "$CONTAINERS" run --rm --name "$ENGINE_DB_CONTAINER" --network "$STACK_ID" \
+    -e POSTGRES_USER=hatchet -e POSTGRES_PASSWORD=hatchet -e POSTGRES_DB=hatchet \
+    "$LOCAL_STACK_ENGINE_DB_IMAGE" postgres -c max_connections=200
+  # Over TCP: the image's first-boot server takes only socket connections, and then restarts.
+  wait_until engine-db 60 "accept connections" \
+    "$CONTAINERS" exec "$ENGINE_DB_CONTAINER" pg_isready -q -h 127.0.0.1 -d hatchet -U hatchet
+  # ci/hatchet_engine.sh's environment, with the stack's two published ports in
+  # the addresses the token names. Inside the container the engine keeps 8888 and 7077.
+  start engine "$LOCAL_STACK_DIR" "$CONTAINERS" run --rm --name "$ENGINE_CONTAINER" --network "$STACK_ID" \
+    -p "127.0.0.1:$LOCAL_STACK_ENGINE_API_PORT:8888" -p "127.0.0.1:$LOCAL_STACK_ENGINE_PORT:7077" \
+    -e DATABASE_URL="postgresql://hatchet:hatchet@$ENGINE_DB_CONTAINER:5432/hatchet?sslmode=disable" \
+    -e SERVER_AUTH_COOKIE_DOMAIN=localhost -e SERVER_AUTH_COOKIE_INSECURE=t -e SERVER_AUTH_SET_EMAIL_VERIFIED=t \
+    -e SERVER_GRPC_BIND_ADDRESS=0.0.0.0 -e SERVER_GRPC_INSECURE=t -e SERVER_GRPC_PORT=7077 \
+    -e SERVER_GRPC_BROADCAST_ADDRESS="127.0.0.1:$LOCAL_STACK_ENGINE_PORT" -e SERVER_URL="$ENGINE_URL" \
+    -e SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS=127.0.0.1:7077 \
+    "$LOCAL_STACK_ENGINE_IMAGE"
+}
+
+# Ready once its API answers /api/ready (ci/hatchet_engine.sh says why that is
+# enough), then a token for the UI and the worker, kept in the run directory.
+engine_ready() {
+  wait_until engine 180 "report ready on $ENGINE_URL/api/ready" curl -fsS -o /dev/null --max-time 5 "$ENGINE_URL/api/ready"
+  [ -s "$ENGINE_TOKEN" ] && return 0
+  local output token
+  output="$("$CONTAINERS" exec "$ENGINE_CONTAINER" ./hatchet-admin token create \
+    --config ./config --tenant-id "$ENGINE_TENANT_ID" --name local-stack 2>&1 || true)"
+  token="$(grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' <<<"$output" | tail -1 || true)"
+  if [ -z "$token" ]; then
+    printf '%s\n' "$output" >&2
+    die "hatchet-admin token create printed no token; its output is above"
+  fi
+  (umask 077 && printf '%s\n' "$token" >"$ENGINE_TOKEN")
+  say "engine ready on 127.0.0.1:$LOCAL_STACK_ENGINE_PORT (dashboard $ENGINE_URL, log $LOG_DIR/engine.log)"
+}
+
+# The engine's address and token, as hatchetEnv() gives the frontend and bff-jobs pods.
+jobs_env() {
+  jobs_on && [ -s "$ENGINE_TOKEN" ] || return 0
+  echo "HATCHET_CLIENT_TOKEN=$(cat "$ENGINE_TOKEN")" "HATCHET_CLIENT_HOST_PORT=127.0.0.1:$LOCAL_STACK_ENGINE_PORT" \
+    "HATCHET_CLIENT_SERVER_URL=$ENGINE_URL" "HATCHET_CLIENT_API_URL=$ENGINE_URL" HATCHET_CLIENT_TLS_STRATEGY=none
+}
+
+# What the UI held when it started, for `ui_jobs_match_running`.
+engine_held() {
+  if jobs_on && running engine; then echo "engine $(pid_of engine)"; elif jobs_on; then echo "a new engine"; else echo none; fi
+}
+
+# The `bff-jobs` pod: `node workers/jobs/index.js` on the bundle its image is
+# built with, built again on each start. A short drain, inside `stop`'s 10 s.
+worker_up() {
+  local engine_env
+  read -r -a engine_env <<<"$(jobs_env)"
+  claim_port jobs "$LOCAL_STACK_JOBS_PORT"
+  if [ "$ENGINE_FRESH" = true ]; then stop jobs; fi
+  if ! running jobs; then
+    say "jobs: bun run build:jobs (the worker's bundle, log $LOG_DIR/jobs.log)"
+    (cd "$LOCAL_STACK_UI_DIR" && bun run build:jobs) >>"$LOG_DIR/jobs.log" 2>&1 </dev/null ||
+      die "building the worker's bundle failed; its log is $LOG_DIR/jobs.log"
+  fi
+  start jobs "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" "${engine_env[@]}" PORT="$LOCAL_STACK_JOBS_PORT" BFF_JOBS_DRAIN_SECONDS=5 \
+    node workers/jobs/index.js
+}
+
+engine_down() {
+  local started
+  started="$(pid_of engine)$(pid_of engine-db)"
+  stop engine
+  stop engine-db
+  rm -f "$ENGINE_TOKEN"
+  if { [ -n "$started" ] || jobs_on; } && command -v "$CONTAINERS" >/dev/null 2>&1; then engine_containers_rm; fi
+}
+
 # The provider the backend's model clients call: OpenRouter, or fake-llm.mjs.
 backend_llm_env() {
   if [ "$LOCAL_STACK_LLM" = fake ]; then
@@ -283,15 +409,18 @@ ui_up() {
     *) die "LOCAL_STACK_UI_MODE is '$LOCAL_STACK_UI_MODE'; it takes dev or production" ;;
   esac
   echo dev >"$RUN_DIR/ui-mode"
+  local engine_env
+  read -r -a engine_env <<<"$(jobs_env)"
   if ! running next; then
     next_lock_free
     fresh_dev_build
     if [ -z "$ASSETS_PID" ]; then stage_ui_assets; fi
     wait "$ASSETS_PID" || die "staging the UI's assets failed; its log is $LOG_DIR/next.log"
   fi
-  start next "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" node node_modules/next/dist/bin/next dev --turbopack \
+  start next "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" "${engine_env[@]}" node node_modules/next/dist/bin/next dev --turbopack \
     -H 127.0.0.1 -p "$LOCAL_STACK_NEXT_PORT"
-  start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
+  running gateway || engine_held >"$RUN_DIR/ui-jobs"
+  start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" "${engine_env[@]}" PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     NEXT_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_NEXT_PORT" node server.js
 }
 
@@ -302,6 +431,13 @@ compile_first_turn() {
   for route in mcp agent-asks internal/turn-context; do
     curl -s -o /dev/null --max-time 60 "http://127.0.0.1:$LOCAL_STACK_NEXT_PORT/api/$route" >/dev/null 2>&1 </dev/null &
   done
+}
+
+# The UI reads the engine's token as it starts: a running one keeps the engine it started with, or none.
+ui_jobs_match_running() {
+  running gateway || return 0
+  [ "$(cat "$RUN_DIR/ui-jobs" 2>/dev/null || echo none)" = "$(engine_held)" ] ||
+    die "the running UI was started with another engine than this up has, or with none. Fix: task local:down, then LOCAL_STACK_JOBS=$LOCAL_STACK_JOBS task local:up"
 }
 
 ui_mode_matches_running() {
@@ -325,7 +461,10 @@ ui_up_production() {
   fi
   echo production >"$RUN_DIR/ui-mode"
   running gateway || echo "${LOCAL_STACK_FLAGS:-}" >"$RUN_DIR/flags"
-  start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" NODE_ENV=production LOCAL_STACK_UI_MODE=production \
+  running gateway || engine_held >"$RUN_DIR/ui-jobs"
+  local engine_env
+  read -r -a engine_env <<<"$(jobs_env)"
+  start gateway "$LOCAL_STACK_UI_DIR" "${UI_ENV[@]}" "${engine_env[@]}" NODE_ENV=production LOCAL_STACK_UI_MODE=production \
     PORT="$LOCAL_STACK_UI_PORT" HOSTNAME=127.0.0.1 \
     node server.js
 }
@@ -389,6 +528,7 @@ cmd_previews() {
 
 cmd_up() {
   ui_mode_matches_running
+  ui_jobs_match_running
   [ -x "$REPO_ROOT/.venv/bin/nat" ] || die "no backend venv; run \`task setup\` first"
   ui_preflight
   mkdir -p "$RUN_DIR" "$LOG_DIR"
@@ -402,6 +542,11 @@ cmd_up() {
   claim_port chat "$LOCAL_STACK_CHAT_PORT"
   claim_port next "$LOCAL_STACK_NEXT_PORT"
   claim_port gateway "$LOCAL_STACK_UI_PORT"
+  if jobs_on; then
+    claim_port engine "$LOCAL_STACK_ENGINE_PORT"
+    claim_port engine "$LOCAL_STACK_ENGINE_API_PORT"
+    claim_port jobs "$LOCAL_STACK_JOBS_PORT"
+  fi
   running next || next_lock_free
   local started=$SECONDS
   postgres_up
@@ -411,6 +556,7 @@ cmd_up() {
   wait_http workos "$WORKOS_URL/sso/jwks/$LOCAL_STACK_CLIENT_ID" 30
   llm_up
   files_up
+  if jobs_on; then engine_up; fi
   # The UI writes the platform model defaults on its first boot, and only when
   # it can read the backend's config then: the backend comes first. Started
   # together on a fresh directory, both roles create the checkpoint tables in the
@@ -420,11 +566,22 @@ cmd_up() {
   backend_up api "$LOCAL_STACK_API_PORT"
   wait_http api "http://127.0.0.1:$LOCAL_STACK_API_PORT/health" 240
   backend_up chat "$LOCAL_STACK_CHAT_PORT"
+  # The UI and the worker read the engine's token as they start.
+  if jobs_on; then
+    engine_ready
+    worker_up
+  fi
   ui_up
   wait_http gateway "http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/health" 300
   if [ "$LOCAL_STACK_UI_MODE" = dev ]; then compile_first_turn; fi
   wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
+  if jobs_on; then wait_http jobs "http://127.0.0.1:$LOCAL_STACK_JOBS_PORT/api/healthz" 120; fi
   say "up in $((SECONDS - started)) s. Open $UI_URL with a session cookie: $0 session anna"
+  if jobs_on; then
+    say "jobs: the worker takes the engine's runs (log $LOG_DIR/jobs.log, the engine's dashboard $ENGINE_URL)"
+  else
+    say "no job worker: jobs wait in bff_job_queue, and an uploaded IFC stays at reading (LOCAL_STACK_JOBS=true starts the engine and the worker)"
+  fi
   if [ "$LOCAL_STACK_LLM" = fake ]; then
     say "the backend calls fake-llm.mjs: every chat turn answers one fixed text"
   elif [ -z "${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}" ]; then
@@ -434,8 +591,9 @@ cmd_up() {
 
 cmd_down() {
   local name
-  for name in previews gateway next chat api files llm workos redis; do stop "$name"; done
-  rm -f "$RUN_DIR/ui-mode"
+  for name in previews gateway next jobs chat api files llm workos redis; do stop "$name"; done
+  engine_down
+  rm -f "$RUN_DIR/ui-mode" "$RUN_DIR/ui-jobs"
   if [ -x "$PGBIN/pg_ctl" ] && pg_running; then
     as_pg "'$PGBIN/pg_ctl' -D '$PG_DATA' -m fast -w stop" >/dev/null
     say "postgres stopped"
@@ -447,15 +605,16 @@ cmd_status() {
   printf '%-9s %-6s %-8s %s\n' component port state pid
   if pg_running; then state=up; else state=down; fi
   printf '%-9s %-6s %-8s %s\n' postgres "$LOCAL_STACK_PG_PORT" "$state" "$(head -1 "$PG_DATA/postmaster.pid" 2>/dev/null || true)"
-  for name in redis workos llm files api chat next gateway previews; do
+  for name in redis workos llm files engine-db engine api chat jobs next gateway previews; do
     case $name in
       previews) port=$LOCAL_STACK_PREVIEW_PORT ;;
       redis) port=$LOCAL_STACK_REDIS_PORT ;; workos) port=$LOCAL_STACK_WORKOS_PORT ;; llm) port=$LOCAL_STACK_LLM_PORT ;;
       files) port=$LOCAL_STACK_FILES_PORT ;;
+      engine-db) port=- ;; engine) port=$LOCAL_STACK_ENGINE_PORT ;; jobs) port=$LOCAL_STACK_JOBS_PORT ;;
       api) port=$LOCAL_STACK_API_PORT ;; chat) port=$LOCAL_STACK_CHAT_PORT ;;
       next) port=$LOCAL_STACK_NEXT_PORT ;; gateway) port=$LOCAL_STACK_UI_PORT ;;
     esac
-    if running "$name"; then state=up; elif port_taken "$port"; then state=foreign; else state=down; fi
+    if running "$name"; then state=up; elif [ "$port" != - ] && port_taken "$port"; then state=foreign; else state=down; fi
     printf '%-9s %-6s %-8s %s\n' "$name" "$port" "$state" "$(pid_of "$name")"
   done
   printf '\ndata %s\nlogs %s\nopen %s\n' "$LOCAL_STACK_DIR" "$LOG_DIR" "$UI_URL"
@@ -504,7 +663,15 @@ cmd_copy_ui() {
 }
 
 cmd_sweep() {
-  cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" bun run "$STACK_SCRIPTS/run-sweep.mjs" "$@"
+  local engine_env
+  read -r -a engine_env <<<"$(jobs_env)"
+  cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "${engine_env[@]}" bun run "$STACK_SCRIPTS/run-sweep.mjs" "$@"
+}
+
+cmd_ui_env() {
+  local engine_env
+  read -r -a engine_env <<<"$(jobs_env)"
+  cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "${engine_env[@]}" "$@"
 }
 
 cmd_smoke() {
@@ -553,7 +720,7 @@ case "$command" in
   zdr) cmd_zdr "$@" ;;
   model) cmd_model "$@" ;;
   psql) exec "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app "$@" ;;
-  ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
+  ui-env) cmd_ui_env "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   sweep) cmd_sweep "$@" ;;
   smoke) cmd_smoke ;;
