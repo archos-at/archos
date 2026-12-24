@@ -376,7 +376,7 @@ describe('an inline citation marker', () => {
       expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '')
     })
 
-    test('a file of another project is looked up in that project, and opens', async () => {
+    test('a file of another project is looked up in that project, opens, and links to its files', async () => {
       chatStore.projectId = 'p-42'
       const id = '3f2b8c1e-6f0a-4a57-9a51-0c7c5f0f7a11'
       fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -395,6 +395,7 @@ describe('an inline citation marker', () => {
       const peek = await screen.findByRole('dialog')
 
       expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(within(peek).getByRole('link', { name: 'Open in project files' })).toHaveAttribute('href', '/app/projects/p-7/files')
     })
 
     test('a document a person replaced says so in the peek and names the current revision', async () => {

@@ -12,9 +12,8 @@ import type { RevisionRef } from '@/lib/documents/revision-links'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { passageInWords } from '@/lib/documents/passage-in-words'
 import { isTextFileName } from '@/lib/documents/text-file-name'
-import { refPage, type CitationRef } from '../lib/citations'
+import { refPage, type CitationRef, type CitedDocument } from '../lib/citations'
 import { isPrecedent } from '../lib/precedent'
-import type { Shelf } from '@/lib/source-kinds'
 import { useCitedVersion, type CitedVersionState } from '../hooks/use-cited-version'
 import { useOpenCurrentRevision } from '../hooks/use-open-current-revision'
 import { useChatStore } from '../store'
@@ -22,6 +21,7 @@ import { CopySourceCitationButton } from './CopyCitation'
 import { CopyCitationLinkButton } from './CopyCitationLink'
 import { CitationPageThumbnail } from './CitationPageThumbnail'
 import { CitationTitle } from './CitationTitle'
+import { documentProjectId } from './source-preview/citation-label'
 import {
   CitationCard,
   CitationOpenButton,
@@ -70,9 +70,10 @@ const BindingStatusChip: FC<{ status?: string }> = ({ status }) => {
   )
 }
 
-const DocumentHomeLink: FC<{ shelf?: Shelf }> = ({ shelf }) => {
+const DocumentHomeLink: FC<{ document: CitedDocument }> = ({ document }) => {
   const t = useTranslations(chatCopy)
-  const projectId = useChatStore((s) => s.projectId)
+  const projectId = documentProjectId(document, useChatStore((s) => s.projectId))
+  const { shelf } = document
 
   const target =
     shelf === 'project' && projectId
@@ -276,7 +277,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
             <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
           )}
           {url && <ExternalSourceLink url={url} tint={tint} label={doc.line?.site_name} />}
-          <DocumentHomeLink shelf={doc.shelf} />
+          <DocumentHomeLink document={doc} />
         </>
       }
       tools={
