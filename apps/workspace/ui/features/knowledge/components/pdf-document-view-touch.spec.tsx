@@ -28,6 +28,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const laidOut = () => waitFor(() => expect(document.querySelector('[data-page][data-page-width-pt]')).not.toBeNull())
+
 describe('PdfDocumentView touch gestures', () => {
   const fingers = (...points: Array<[number, number]>) =>
     points.map(([clientX, clientY], identifier) => ({ identifier, clientX, clientY }))
@@ -35,7 +37,7 @@ describe('PdfDocumentView touch gestures', () => {
   it('shows a pinch as a transform while the fingers move, and lays the zoom out once, on release', async () => {
     state.pages = [{ items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
+    await laidOut()
     const frame = screen.getByTestId('pdf-scroll')
     const content = frame.querySelector<HTMLElement>('[data-page]')!.parentElement!
 
@@ -53,7 +55,7 @@ describe('PdfDocumentView touch gestures', () => {
   it('does not read a pinch whose fingers landed one after the other as a two-finger tap', async () => {
     state.pages = [{ items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
+    await laidOut()
     const frame = screen.getByTestId('pdf-scroll')
     fireEvent.touchStart(frame, { touches: fingers([100, 100]) })
     fireEvent.touchStart(frame, { touches: fingers([100, 100], [200, 100]) })
@@ -68,7 +70,7 @@ describe('PdfDocumentView touch gestures', () => {
   it('zooms in one step on a double tap, and back to the fit from the ceiling', async () => {
     state.pages = [{ items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
+    await laidOut()
     const frame = screen.getByTestId('pdf-scroll')
     const page = frame.querySelector<HTMLElement>('[data-page]')!
     const tap = () => {
@@ -105,7 +107,7 @@ describe('PdfDocumentView touch gestures', () => {
   it('follows a trackpad pinch, which the browser sends as a wheel with Ctrl set and no key held', async () => {
     state.pages = [{ items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
+    await laidOut()
     const frame = screen.getByTestId('pdf-scroll')
     const doubling = -100 * Math.log(2)
     for (let step = 0; step < 20; step += 1) {
@@ -117,7 +119,7 @@ describe('PdfDocumentView touch gestures', () => {
   it('zooms a Ctrl + mouse wheel notch by its own rate, not by the pinch rule', async () => {
     state.pages = [{ items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
+    await laidOut()
     const frame = screen.getByTestId('pdf-scroll')
     fireEvent.keyDown(window, { key: 'Control', ctrlKey: true })
     fireEvent.wheel(frame, { ctrlKey: true, deltaY: -4, clientX: 120, clientY: 140 })

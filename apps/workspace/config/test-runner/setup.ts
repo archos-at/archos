@@ -1,15 +1,13 @@
-import crypto from 'crypto'
 import { createElement } from 'react'
-import { beforeAll, beforeEach, afterEach, afterAll, expect, vi } from 'vitest'
+import { beforeAll, beforeEach, afterEach, expect, vi } from 'vitest'
 import { matchBrowserEvents } from './browser-parity'
 import { endCase, startCase } from './case-reset'
 import { runClockAhead } from './clock-ahead'
 import { refuseNetwork } from './network-guard'
+import { closeThePageWhileItsGlobalsStand } from './page-close'
 import { resetHoverPopovers } from '../../ui/hooks/use-hover-popover'
 import { draftsLeftOpen } from '../../ui/features/documents/lib/drafts-left-open'
 
-// specs). A `@vitest-environment node` spec renders nothing for a DOM matcher
-// DOM setup costs ~0.17 s per file (measured 2026-10-22 on empty specs).
 const hasDom = typeof document !== 'undefined'
 if (hasDom) {
   matchBrowserEvents()
@@ -128,8 +126,6 @@ if (hasDom) {
   })
 }
 
-vi.mock('external-svg-loader', () => ({}))
-
 const createSvgIcon = (props: Record<string, unknown>, testId: string) => {
   const {
     className,
@@ -164,142 +160,11 @@ vi.mock('@nv-brand-assets/react-marketing-icons', () => ({
     createSvgIcon(props, 'mock-nvidia-marketing-icon'),
 }))
 
-// @ts-expect-error - Setting NODE_ENV for tests
-process.env.NODE_ENV = 'test'
-
-if (!globalThis.crypto?.subtle) {
-  Object.defineProperty(globalThis, 'crypto', { value: crypto.webcrypto, configurable: true })
-}
-
-function createStorageMock() {
-  let storage: Record<string, string> = {}
-
-  return {
-    clear: () => (storage = {}),
-    getItem: (key: string) => (key in storage ? storage[key] : null),
-    getAll: () => storage,
-    key: (index: number) => Object.keys(storage)[index] ?? null,
-    get length() {
-      return Object.keys(storage).length
-    },
-    removeItem: (key: string) => {
-      delete storage[key]
-    },
-    setItem: (key: string, value: string) => {
-      storage[key] = String(value)
-    },
-  }
-}
-
-const localStorageMock = createStorageMock()
-const sessionStorageMock = createStorageMock()
-
-class ResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class IntersectionObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class MutationObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return []
-  }
-}
-
-Object.defineProperty(global, 'localStorage', { value: localStorageMock, configurable: true })
-Object.defineProperty(global, 'sessionStorage', { value: sessionStorageMock, configurable: true })
-global.ResizeObserver = ResizeObserver
-
-if (typeof globalThis.localStorage?.removeItem !== 'function') {
-  const mem: Record<string, string> = {}
-  Object.defineProperty(globalThis, 'localStorage', {
-    value: {
-      getItem: (key: string) => (key in mem ? mem[key] : null),
-      setItem: (key: string, value: string) => {
-        mem[key] = value
-      },
-      removeItem: (key: string) => {
-        delete mem[key]
-      },
-      clear: () => {
-        for (const k of Object.keys(mem)) delete mem[k]
-      },
-      key: (index: number) => Object.keys(mem)[index] ?? null,
-      get length() {
-        return Object.keys(mem).length
-      },
-    } as Storage,
-    configurable: true,
-  })
-}
-// @ts-expect-error - Partial mock
-global.IntersectionObserver = IntersectionObserver
-global.MutationObserver = MutationObserver as unknown as typeof globalThis.MutationObserver
-
-const originalDateToLocaleString = Date.prototype.toLocaleString
-const originalDateToLocaleDateString = Date.prototype.toLocaleDateString
-const originalDateToLocaleTimeString = Date.prototype.toLocaleTimeString
-const originalNumberToLocaleString = Number.prototype.toLocaleString
-
-function toEffectiveLocales(locales?: string | string[] | undefined) {
-  if (!locales) return 'en-US'
-  if (Array.isArray(locales) && locales.length === 0) return 'en-US'
-  return locales
-}
-
-Date.prototype.toLocaleString = function (
-  locales?: string | string[] | undefined,
-  options?: Intl.DateTimeFormatOptions | undefined,
-) {
-  return originalDateToLocaleString.call(this, toEffectiveLocales(locales), options)
-}
-
-Date.prototype.toLocaleDateString = function (
-  locales?: string | string[] | undefined,
-  options?: Intl.DateTimeFormatOptions | undefined,
-) {
-  return originalDateToLocaleDateString.call(
-    this,
-    toEffectiveLocales(locales),
-    options,
-  )
-}
-
-Date.prototype.toLocaleTimeString = function (
-  locales?: string | string[] | undefined,
-  options?: Intl.DateTimeFormatOptions | undefined,
-) {
-  return originalDateToLocaleTimeString.call(
-    this,
-    toEffectiveLocales(locales),
-    options,
-  )
-}
-
-Number.prototype.toLocaleString = function (
-  locales?: string | string[] | undefined,
-  options?: Intl.NumberFormatOptions | undefined,
-) {
-  return originalNumberToLocaleString.call(this, toEffectiveLocales(locales), options)
-}
-
 refuseNetwork()
+closeThePageWhileItsGlobalsStand()
 runClockAhead(Number(process.env.SPEC_CLOCK_AHEAD_DAYS ?? 0), expect.getState().testPath)
 
-beforeAll(() => {
-  refuseNetwork()
-  localStorageMock.clear()
-  sessionStorageMock.clear()
-})
+beforeAll(refuseNetwork)
 
 beforeEach(startCase)
 
@@ -307,9 +172,4 @@ afterEach(() => {
   endCase()
   resetHoverPopovers()
   draftsLeftOpen.clear()
-})
-
-afterAll(async () => {
-  vi.unstubAllEnvs()
-  await (globalThis as { happyDOM?: { abort(): Promise<void> } }).happyDOM?.abort()
 })
