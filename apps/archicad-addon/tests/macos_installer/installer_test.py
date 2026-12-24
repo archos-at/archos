@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,10 @@ OWN_CONFIG = {"repositories": [{"displayName": "Büro"}], "localFolders": [], "o
 
 def files_in(folder: Path) -> dict[str, bytes]:
     return {str(one.relative_to(folder)): one.read_bytes() for one in folder.rglob("*") if one.is_file()}
+
+
+def version_in_name(package: Path) -> str:
+    return re.fullmatch(r".*-(\d+(?:\.\d+)+)\.pkg", package.name).group(1)
 
 
 class Scenario:
@@ -94,6 +99,10 @@ class Scenario:
     def stored_address(self) -> str:
         return json.loads((self.panel / "installation.json").read_text())["workspaceUrl"]
 
+    def setting(self, name: str) -> str:
+        lines = (self.support / "settings.sh").read_text(encoding="utf-8").splitlines()
+        return next(line.split("=", 1)[1] for line in lines if line.startswith(f"{name}="))
+
     def update(self) -> None:
         self.machine.remove(self.address)
         changed = self.tapir(self.second, 29) / "Contents" / "MacOS" / "TapirAddOn_AC29_Mac"
@@ -159,6 +168,7 @@ class ScriptedScenario(Scenario):
         self.foreign_tapir()
         self.waiting()
         self.tapir_of_a_person()
+        self.later_build()
 
     def removal(self) -> None:
         super().removal()
@@ -194,9 +204,36 @@ class ScriptedScenario(Scenario):
         self.check(not self.tapir(self.third, 30).exists(), "and adds no second Tapir")
         self.check(f"{name}.bundle\n" in self.machine.log and str(own) in self.machine.log, "and says which one stays")
 
+    def later_build(self) -> None:
+        this = self.setting("package_version")
+        later = f"{this.rsplit('.', 1)[0]}.1"
+        self.check(self.machine.install(self.machine.later) == 0, "a later build of the release installs over this one")
+        self.check(self.setting("package_version") == later, "and is the version installed")
+        asked = self.machine.tools / "osascript.log"
+        asked.unlink(missing_ok=True)
+        self.check(self.machine.install() != 0, "this earlier build over it changes nothing for a person at the screen")
+        self.check(self.setting("package_version") == later, "so the later one stays")
+        self.check("schon eine neuere Version" in asked.read_text(), "and says in German that a newer one is installed")
+        self.check(self.machine.install(COMMAND_LINE_INSTALL="1") == 0, "from the command line it installs as asked")
+        self.check(self.setting("package_version") == this, "and is the version installed then")
+        self.check(self.machine.install() == 0, "the same build again installs at the screen")
+
 
 class RealScenario(Scenario):
     config = Path.home() / "Documents" / "Tapir" / "config.json"
+
+    def installation(self) -> None:
+        older, newer = version_in_name(self.machine.older), version_in_name(self.machine.package)
+        self.check(self.machine.install(self.machine.older) == 0, f"an older build of this release, {older}, installs")
+        self.check(self.receipt() == self.setting("package_version") == older, "and the Mac's receipt names it")
+        super().installation()
+        self.check(self.receipt() == self.setting("package_version") == newer, f"the newer build {newer} replaces it")
+
+    def receipt(self) -> str:
+        said = subprocess.run(
+            ["pkgutil", "--pkg-info", self.setting("package_id")], check=True, capture_output=True, text=True
+        )
+        return re.search(r"^version: (.+)$", said.stdout, re.MULTILINE).group(1)
 
     def run(self, with_connector: bool) -> None:
         for taken in (self.archicads, self.support, self.config):
@@ -216,6 +253,8 @@ class RealScenario(Scenario):
             connector = self.panel / "cad-connector" / "cad-connector"
             subprocess.run([sys.executable, FOLDER / "tools" / "check_connector.py", connector], check=True)
             self.check(True, "the installed connector starts and stops as the add-on does it")
+            reported = subprocess.run([connector, "--version"], check=True, capture_output=True, text=True).stdout
+            self.check(reported.strip() == self.setting("package_version"), "and reports the version of its package")
         self.update()
         self.removal()
         self.check(self.settings() == OWN_CONFIG, "and Tapir's online checks are as before")
@@ -242,12 +281,14 @@ class RealScenario(Scenario):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Installs, updates and removes beside a stand-in Archicad.")
     parser.add_argument("--package", type=Path, help="the finished package, for this Mac instead of a stand-in disk")
+    parser.add_argument("--older-package", type=Path, help="an older build of the same release, installed first")
     parser.add_argument("--tapir", type=Path)
     parser.add_argument("--with-connector", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         if args.package:
-            RealScenario(RealMachine(Path(folder), args.package, args.tapir)).run(args.with_connector)
+            machine = RealMachine(Path(folder), args.package, args.older_package, args.tapir)
+            RealScenario(machine).run(args.with_connector)
         else:
             ScriptedScenario(ScriptedMachine(Path(folder))).run()
     print("installer: passed")

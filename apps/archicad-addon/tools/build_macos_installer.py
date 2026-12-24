@@ -6,6 +6,9 @@ import subprocess
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from build_version import add_build_argument
+from build_version import version_of_build
+
 FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 SOURCES = FOLDER / "installer" / "macos"
@@ -71,10 +74,8 @@ def write_pages(target: Path, name: str, title: str, registered: bool) -> None:
         shutil.copy(picture, target)
 
 
-def build(
-    stage_folder: Path, target: Path, title: str, settings: dict[str, str], version: str, sign: str | None
-) -> None:
-    identifier = settings["package_id"]
+def build(stage_folder: Path, target: Path, title: str, settings: dict[str, str], sign: str | None) -> None:
+    identifier, version = settings["package_id"], settings["package_version"]
     component = stage_folder / "component.pkg"
     distribution = stage_folder / "distribution.xml"
     distribution.write_text(
@@ -100,10 +101,12 @@ def main() -> None:
     parser.add_argument("--registered", action="store_true", help="the add-on carries an id registered with Graphisoft")
     parser.add_argument("--signing-identity", help="a Developer ID Installer certificate in the keychain")
     parser.add_argument("--stage-only", action="store_true")
+    add_build_argument(parser)
     args = parser.parse_args()
 
     pins = json.loads((FOLDER / "addon.json").read_text(encoding="utf-8"))
     identity = json.loads(IDENTITY.read_text(encoding="utf-8"))
+    version = version_of_build(pins["version"], args.build)
     archicads = sorted(pins["devkits"], key=int)
     marks = [] if args.registered else ["development"]
     marks += [] if args.connector else ["without-connector"]
@@ -111,6 +114,7 @@ def main() -> None:
     settings = {
         "product_name": identity["name"],
         "package_id": ".".join([*reversed(identity["domain"].split(".")), "workspace-panel"]),
+        "package_version": version,
         "tapir_major": pins["tapir"]["version"].split(".")[0],
         "first_archicad": archicads[0],
         "last_archicad": archicads[-1],
@@ -121,9 +125,9 @@ def main() -> None:
         return
     title = f"{identity['name']} in Archicad"
     write_pages(folder / "resources", identity["name"], title, args.registered)
-    target = args.out / "-".join(marks) / f"{identity['name']}-in-Archicad-{pins['version']}.pkg"
+    target = args.out / "-".join(marks) / f"{identity['name']}-in-Archicad-{version}.pkg"
     target.parent.mkdir(parents=True, exist_ok=True)
-    build(folder, target, title, settings, pins["version"], args.signing_identity)
+    build(folder, target, title, settings, args.signing_identity)
 
 
 if __name__ == "__main__":

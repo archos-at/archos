@@ -28,6 +28,7 @@ defaults:
 env:
   DEVELOPER_ID: ${{ vars.GRAPHISOFT_DEVELOPER_ID }}
   LOCAL_ID: ${{ vars.GRAPHISOFT_ADDON_ID }}
+  BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:
   core:
@@ -193,7 +194,7 @@ jobs:
         if: steps.spec.outputs.found == 'true'
         env:
           SPEC: ${{ steps.spec.outputs.path }}
-        run: uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector $env:SPEC
+        run: uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector $env:SPEC '--' --build $env:BUILD_NUMBER
       - name: Start and stop it as the add-on does
         if: steps.spec.outputs.found == 'true'
         run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector.exe
@@ -261,25 +262,29 @@ jobs:
         env:
           SIGNING_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
         run: |
-          $arguments = @('--panels', 'build/panels', '--tapir', 'build/tapir', '--out', 'build/installer')
-          $arguments += '--pictures'
-          if ($env:CONNECTOR_BUILT -eq 'true') { $arguments += @('--connector', 'build/connector/cad-connector') }
-          if ($env:DEVELOPER_ID -and $env:LOCAL_ID) { $arguments += '--registered' }
+          $contents = @('--panels', 'build/panels', '--tapir', 'build/tapir')
+          if ($env:CONNECTOR_BUILT -eq 'true') { $contents += @('--connector', 'build/connector/cad-connector') }
+          if ($env:DEVELOPER_ID -and $env:LOCAL_ID) { $contents += '--registered' }
+          $arguments = $contents + @('--out', 'build/installer', '--build', $env:BUILD_NUMBER, '--pictures')
           if ($env:SIGNING_THUMBPRINT) { $arguments += @('--sign-with', 'tools/sign.ps1') }
           python tools/build_installer.py @arguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Remove-Item -Recurse build/installer/stage
+          python tools/build_installer.py @contents --out build/older --build ([int] $env:BUILD_NUMBER - 1)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item -Recurse build/installer/stage, build/older/stage
           Move-Item build/installer/pictures.exe build
           Get-ChildItem build/installer -Recurse -Filter *.exe | Get-FileHash | Format-List
       - name: Install, update and remove it silently beside a stand-in Archicad
         run: |
           $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
-          ./tests/windows_installer/silent_test.ps1 -Setup $setup -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
+          $older = (Get-ChildItem build/older -Recurse -Filter *.exe).FullName
+          ./tests/windows_installer/silent_test.ps1 -Setup $setup -Older $older -Tapir build/tapir -WithConnector:($env:CONNECTOR_BUILT -eq 'true')
       - name: Install and remove it through its window
         if: ${{ !cancelled() }}
         run: |
           $setup = (Get-ChildItem build/installer -Recurse -Filter *.exe).FullName
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Pictures build/pictures/seen
+          $older = (Get-ChildItem build/older -Recurse -Filter *.exe).FullName
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/windows_installer/window_test.ps1 -Setup $setup -Older $older -Pictures build/pictures/seen
       - name: Draw every screen
         if: ${{ !cancelled() }}
         run: Start-Process build/pictures.exe -ArgumentList build/pictures/drawn -Wait
@@ -321,7 +326,7 @@ jobs:
           enable-cache: false
       - name: Freeze the connector
         run: |
-          uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector packaging/cad-connector.spec
+          uv run --locked --no-default-groups --group package pyinstaller --noconfirm --distpath ../archicad-addon/build/connector packaging/cad-connector.spec -- --build "$BUILD_NUMBER"
           test "$(lipo -archs ../archicad-addon/build/connector/cad-connector/cad-connector)" = "$PROCESSOR"
       - name: Start and stop it as the add-on does
         run: uv run --no-project python ../archicad-addon/tools/check_connector.py ../archicad-addon/build/connector/cad-connector/cad-connector
@@ -403,8 +408,10 @@ jobs:
         env:
           INSTALLER_IDENTITY: ${{ steps.signing.outputs.Installer }}
         run: |
-          arguments=(--panels build/panels --tapir build/tapir --connector build/connector --out build/installer)
-          if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then arguments+=(--registered); fi
+          contents=(--panels build/panels --tapir build/tapir --connector build/connector)
+          if [ -n "$DEVELOPER_ID" ] && [ -n "$LOCAL_ID" ]; then contents+=(--registered); fi
+          python tools/build_macos_installer.py "${contents[@]}" --out build/older --build "$((BUILD_NUMBER - 1))"
+          arguments=("${contents[@]}" --out build/installer --build "$BUILD_NUMBER")
           if [ -n "$INSTALLER_IDENTITY" ]; then arguments+=(--signing-identity "$INSTALLER_IDENTITY"); fi
           python tools/build_macos_installer.py "${arguments[@]}"
           package=$(find build/installer -name '*-in-Archicad-*.pkg')
@@ -427,6 +434,12 @@ jobs:
           name: macos-installer
           path: apps/archicad-addon/build/installer/**/*-in-Archicad-*.pkg
           retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installer-older
+          path: apps/archicad-addon/build/older/**/*-in-Archicad-*.pkg
+          retention-days: 1
           if-no-files-found: error
       - name: Take a picture of its first page
         continue-on-error: true
@@ -466,7 +479,13 @@ jobs:
         with:
           name: macos-installer
           path: apps/archicad-addon/build/installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-installer-older
+          path: apps/archicad-addon/build/older
       - name: Fetch the pinned Tapir add-ons
         run: python tools/fetch.py tapir 25 26 27 28 29 30 --out build/tapir
       - name: Install, update and remove it beside a stand-in Archicad
-        run: python tests/macos_installer/installer_test.py --package "$(find build/installer -name '*.pkg')" --tapir build/tapir --with-connector
+        run: |
+          packages=(--package "$(find build/installer -name '*.pkg')" --older-package "$(find build/older -name '*.pkg')")
+          python tests/macos_installer/installer_test.py "${packages[@]}" --tapir build/tapir --with-connector

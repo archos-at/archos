@@ -5,17 +5,20 @@ import subprocess
 import zipfile
 from pathlib import Path
 
+from build_version import add_build_argument
+from build_version import version_of_build
+
 FOLDER = Path(__file__).resolve().parent.parent
 IDENTITY = FOLDER.parent.parent / "packages" / "brand" / "identity.json"
 PROJECT = FOLDER / "installer" / "windows" / "Setup.csproj"
 
 
-def facts(pins: dict, archicads: list[str], marks: list[str], registered: bool) -> str:
+def facts(pins: dict, version: str, archicads: list[str], marks: list[str], registered: bool) -> str:
     name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
     texts = {
         "ProductName": name,
         "Title": f"{name} in Archicad",
-        "Version": pins["version"],
+        "Version": version,
         "Mark": f" ({', '.join(marks)})" if marks else "",
         "DefaultWorkspace": pins["defaultWorkspaceUrl"],
     }
@@ -89,9 +92,11 @@ def main() -> None:
     parser.add_argument("--registered", action="store_true", help="the add-on carries an id registered with Graphisoft")
     parser.add_argument("--sign-with", type=Path, help="a PowerShell script that signs the file it is given")
     parser.add_argument("--pictures", action="store_true", help="also build a program that draws every screen")
+    add_build_argument(parser)
     args = parser.parse_args()
 
     pins = json.loads((FOLDER / "addon.json").read_text(encoding="utf-8"))
+    version = version_of_build(pins["version"], args.build)
     archicads = sorted(pins["devkits"], key=int)
     marks = [] if args.registered else ["development"]
     marks += [] if args.connector else ["without-connector"]
@@ -100,17 +105,17 @@ def main() -> None:
     stage = (args.out / "stage").resolve()
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
-    (stage / "Facts.g.cs").write_text(facts(pins, archicads, marks, args.registered), encoding="utf-8")
+    (stage / "Facts.g.cs").write_text(facts(pins, version, archicads, marks, args.registered), encoding="utf-8")
 
-    remover = compile_program(stage, pins["version"], "remover")
+    remover = compile_program(stage, version, "remover")
     sign(signing, remover)
     payload = stage / "payload.zip"
     pack(payload, archicads, args.panels, args.tapir, args.connector, remover)
-    program = compile_program(stage, pins["version"], "full", Payload=payload)
+    program = compile_program(stage, version, "full", Payload=payload)
     if args.pictures:
-        shutil.copy(compile_program(stage, pins["version"], "pictures", Pictures="true"), args.out / "pictures.exe")
+        shutil.copy(compile_program(stage, version, "pictures", Pictures="true"), args.out / "pictures.exe")
     name = json.loads(IDENTITY.read_text(encoding="utf-8"))["name"]
-    target = args.out / "-".join(file_marks) / f"{name}-in-Archicad-{pins['version']}.exe"
+    target = args.out / "-".join(file_marks) / f"{name}-in-Archicad-{version}.exe"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(program, target)
     sign(signing, target)

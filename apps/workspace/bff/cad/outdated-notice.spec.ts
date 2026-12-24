@@ -58,6 +58,11 @@ describe('telling the office of a computer that runs an older version', () => {
     expect(emit).toHaveBeenCalledTimes(1)
   })
 
+  it('tells of a computer that runs an older build of the release on offer, and names the build', async () => {
+    expect(await tellOfOutdatedComputer(DEVICE, '1.4.0.56', offering('https://files.example.test/setup-1.4.0.57.exe'))).toBe(2)
+    expect(emit.mock.calls[0][0][0]).toMatchObject({ anchorId: 'dev_7:1.4.0.57', payload: { related: '1.4.0.57' } })
+  })
+
   it('tells again, as a new matter, when a newer version still comes out', async () => {
     await tellOfOutdatedComputer(DEVICE, '1.3.2', offering('https://files.example.test/setup-1.5.0.exe'))
     expect(emit.mock.calls[0][0][0]).toMatchObject({ anchorId: 'dev_7:1.5.0', payload: { related: '1.5.0' } })
@@ -66,6 +71,7 @@ describe('telling the office of a computer that runs an older version', () => {
   it.each([
     ['runs the version on offer', '1.4.0', OFFER],
     ['runs a newer one than is on offer', '1.4.1', OFFER],
+    ['runs the build on offer', '1.4.0.57', offering('https://files.example.test/setup-1.4.0.57.exe')],
     ['has no file on offer for its system', '1.3.2', offering()],
   ])('asks nobody and tells nobody when the computer %s', async (_case, runs, env) => {
     expect(await tellOfOutdatedComputer(DEVICE, runs, env)).toBe(0)

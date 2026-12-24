@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)] [string] $Setup,
+    [Parameter(Mandatory)] [string] $Older,
     [Parameter(Mandatory)] [string] $Pictures
 )
 
@@ -12,6 +13,7 @@ $archicad = Join-Path $graphisoft 'Archicad 30'
 $panel = Join-Path $archicad 'Add-Ons\WorkspacePanel'
 $remover = Join-Path $env:ProgramFiles "$product in Archicad\remove.exe"
 $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$product in Archicad 30 (Demo).lnk"
+$uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{5C0F6B0E-92B7-4B52-8E0F-3A9D1B7E4C26}_is1'
 New-Item -ItemType Directory -Force $Pictures | Out-Null
 $script:step = 0
 
@@ -59,6 +61,9 @@ function See([string] $Text, [int] $Seconds = 30) {
 function Press([string] $Button) {
     (Says $Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
+
+function VersionOf([string] $Program) { [regex]::Match((Split-Path $Program -Leaf), '(?<=-)\d+(\.\d+)+(?=\.exe$)').Value }
+function InstalledVersion { (Get-ItemProperty $uninstallKey).DisplayVersion }
 
 Start-Process $Setup
 See 'Where is your Archicad?'
@@ -116,6 +121,24 @@ else {
 }
 Press 'Close'
 Start-Sleep 1
+
+Start-Process $Older
+See "$product is up to date"
+Assert ([bool] (Mentions 'A newer version is already installed here.')) 'an older build of this release says a newer one is installed'
+Press 'Close'
+Start-Sleep 1
+Assert ((InstalledVersion) -eq (VersionOf $Setup)) 'and leaves the newer one in place'
+
+Assert ((Start-Process $Older -ArgumentList '/VERYSILENT' -Wait -PassThru).ExitCode -eq 0) 'installed silently, the older build takes its place'
+Assert ((InstalledVersion) -eq (VersionOf $Older)) 'and is the version in the list of installed apps'
+Start-Process $Setup
+See 'Found Archicad 30'
+Assert ([bool] (Mentions "$product will be brought up to date.")) 'the newer build over it offers the update'
+Press 'Update'
+See 'Done' 60
+Press 'Close'
+Start-Sleep 1
+Assert ((InstalledVersion) -eq (VersionOf $Setup)) 'and puts the newer build in place'
 
 function SignedIn { (cmdkey.exe /list:cad-connector | Out-String) -match 'office\.example\.com' }
 $connector = Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')

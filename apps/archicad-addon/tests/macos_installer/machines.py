@@ -30,6 +30,7 @@ class ScriptedMachine:
 
     def __init__(self, scratch: Path):
         self.root, self.tools, self.built = scratch / "disk", scratch / "tools", scratch / "built"
+        self.later = scratch / "later"
         self.tapir, self.log = scratch / "tapir", ""
         self.root.mkdir()
         self.tools.mkdir()
@@ -47,9 +48,10 @@ class ScriptedMachine:
                     archive.writestr(name, contents)
         for processor in ("arm64", "x86_64"):
             write_all(scratch / "connector" / processor, {"cad-connector/cad-connector": processor.encode()})
-        build = [sys.executable, FOLDER / "tools" / "build_macos_installer.py", "--stage-only", "--out", self.built]
+        build = [sys.executable, FOLDER / "tools" / "build_macos_installer.py", "--stage-only"]
         inputs = ["--panels", scratch / "panels", "--tapir", self.tapir, "--connector", scratch / "connector"]
-        subprocess.run([*build, *inputs], check=True)
+        subprocess.run([*build, "--out", self.built, *inputs], check=True)
+        subprocess.run([*build, "--out", self.later, "--build", "1", *inputs], check=True)
 
     def _run(self, *command: str | Path, **more: str) -> int:
         env = {"PATH": f"{self.tools}:{os.environ['PATH']}", "LANG": "C", **more}
@@ -59,11 +61,12 @@ class ScriptedMachine:
         self.log += ended.stdout
         return ended.returncode
 
-    def install(self, **more: str) -> int:
-        scripts = self.built / "stage" / "scripts"
+    def install(self, built: Path | None = None, **more: str) -> int:
+        stage = (built or self.built) / "stage"
+        scripts = stage / "scripts"
         if code := self._run(scripts / "preinstall", "x.pkg", "/", self.root, **more):
             return code
-        shutil.copytree(self.built / "stage" / "payload", self.root / SUPPORT, dirs_exist_ok=True)
+        shutil.copytree(stage / "payload", self.root / SUPPORT, dirs_exist_ok=True)
         return self._run(scripts / "postinstall", "x.pkg", "/", self.root, **more)
 
     def install_unattended(self) -> int:
@@ -94,8 +97,8 @@ class RealMachine:
 
     root = Path("/")
 
-    def __init__(self, scratch: Path, package: Path, tapir: Path):
-        self.package, self.tapir, self.scratch, self.log = package, tapir, scratch, ""
+    def __init__(self, scratch: Path, package: Path, older: Path, tapir: Path):
+        self.package, self.older, self.tapir, self.scratch, self.log = package, older, tapir, scratch, ""
         self.running: subprocess.Popen | None = None
 
     def _run(self, *command: str | Path) -> int:
@@ -105,8 +108,8 @@ class RealMachine:
         self.log += ended.stdout
         return ended.returncode
 
-    def install(self) -> int:
-        code = self._run("installer", "-verboseR", "-pkg", self.package, "-target", "/")
+    def install(self, package: Path | None = None) -> int:
+        code = self._run("installer", "-verboseR", "-pkg", package or self.package, "-target", "/")
         self._run("tail", "-n", "80", "/var/log/install.log")
         return code
 

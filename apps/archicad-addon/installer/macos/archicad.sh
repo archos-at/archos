@@ -187,6 +187,23 @@ is_unattended() {
     [ -n "${COMMAND_LINE_INSTALL:-}" ] || ! person_at_the_screen > /dev/null
 }
 
+# Prints nothing before the first installation.
+installed_package_version() {
+    sed -n 's/^package_version=//p' "$state/settings.sh" 2> /dev/null || true
+}
+
+# Arguments: two versions of dotted numbers. Succeeds when the first is the later one; a missing part counts as 0.
+is_later_version() {
+    local index first second
+    IFS=. read -r -a first <<< "$1"
+    IFS=. read -r -a second <<< "$2"
+    for ((index = 0; index < ${#first[@]} || index < ${#second[@]}; index++)); do
+        if [ "${first[index]:-0}" -gt "${second[index]:-0}" ]; then return 0; fi
+        if [ "${first[index]:-0}" -lt "${second[index]:-0}" ]; then return 1; fi
+    done
+    return 1
+}
+
 # Arguments: the person, the text in English and in German.
 in_language_of() {
     case "$(as_person "$1" defaults read -g AppleLanguages | tr -d '[:space:]("')" in

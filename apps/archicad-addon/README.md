@@ -15,7 +15,7 @@ the installer puts beside it unmodified.
 | `platform/` | `platform.hpp` is all the rest needs from the operating system; `windows/` and `macos/` implement it, `posix/` is the part of macOS that is also tested on Linux |
 | `palette/` | The only code that uses the Archicad API |
 | `installer/` | `windows/` is the Windows installer, one C#/WPF program on the .NET Framework every Windows 10 and 11 has; `macos/` holds the scripts and pages of the macOS package |
-| `addon.json` | Version, default workspace address, and the pinned RapidJSON, DevKits and Tapir release |
+| `addon.json` | Release, default workspace address, and the pinned RapidJSON, DevKits and Tapir release. A build's version is the release and its `--build` number, the CI run's or 0 for one of your own, so a later build counts as newer to both installers and to the workspace; the add-on itself carries the release |
 
 ## Build and test
 
@@ -37,9 +37,9 @@ for Intel only, as its DevKit is; the others hold both processors. The core is C
 | Secrets `WINDOWS_SIGNING_PFX_BASE64`, `WINDOWS_SIGNING_PFX_PASSWORD` | Nothing is signed, and the installer lies in a folder named `unsigned`. Keep that folder in the download's address: the workspace reads from it that Windows will warn, and stops saying so once the address has no such folder. A certificate kept in a cloud service needs another `tools/sign.ps1` |
 | Secrets `MACOS_SIGNING_P12_BASE64` (a Developer ID Application and a Developer ID Installer certificate), `MACOS_SIGNING_P12_PASSWORD`, and the App Store Connect key `MACOS_NOTARY_KEY_BASE64`, `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` | The macOS package is neither signed nor notarized and lies in a folder named `unsigned`, as on Windows. macOS then opens it only after it is allowed in the system settings |
 
-The workspace offers a file by its address, in `CAD_INSTALLER_WINDOWS_URL` and `CAD_INSTALLER_MACOS_URL`. Add the
-file's checksum to it as `#sha256=…` (`sha256sum <file>`), and the text for an office's IT shows it with the command to
-compare.
+The workspace offers a file by its address, in `CAD_INSTALLER_WINDOWS_URL` and `CAD_INSTALLER_MACOS_URL`, and reads
+the version on offer from the file's name, so keep the name the build gives it. Add the file's checksum to it as
+`#sha256=…` (`sha256sum <file>`), and the text for an office's IT shows it with the command to compare.
 
 ## Installing silently on Windows
 

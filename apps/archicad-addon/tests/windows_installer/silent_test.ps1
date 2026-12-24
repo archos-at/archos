@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)] [string] $Setup,
+    [Parameter(Mandatory)] [string] $Older,
     [Parameter(Mandatory)] [string] $Tapir,
     [switch] $WithConnector
 )
@@ -20,10 +21,13 @@ function Assert([bool] $Condition, [string] $What) {
     Write-Host "ok: $What"
 }
 
-function Install([string[]] $More = @()) {
+function Install([string[]] $More = @(), [string] $Program = $Setup) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $More
-    (Start-Process $Setup -ArgumentList $arguments -Wait -PassThru).ExitCode
+    (Start-Process $Program -ArgumentList $arguments -Wait -PassThru).ExitCode
 }
+
+function VersionOf([string] $Program) { [regex]::Match((Split-Path $Program -Leaf), '(?<=-)\d+(\.\d+)+(?=\.exe$)').Value }
+function InstalledVersion { (Get-ItemProperty $uninstallKey).DisplayVersion }
 
 function Uninstall {
     $program = (Get-ItemProperty $uninstallKey).UninstallString.Split('"')[1]
@@ -77,13 +81,25 @@ Set-Content (Join-Path $program 'unins000.exe') 'the uninstaller of the setup be
 
 New-Item -ItemType Directory -Force (Split-Path $config) | Out-Null
 [IO.File]::WriteAllText($config, '{"repositories":[{"displayName":"Büro"}],"localFolders":[],"onlineChecks":"daily"}')
+$built, $before = (VersionOf $Setup), (VersionOf $Older)
+$sameRelease = ([Version] $before).ToString(3) -eq ([Version] $built).ToString(3)
+Assert ($sameRelease -and [Version] $before -lt [Version] $built) "the older build $before is an earlier one of the release of $built"
+Assert ((Install '/WORKSPACE=https://office.example.com' -Program $Older) -eq 0) 'the older build installs silently'
+Assert ((InstalledVersion) -eq $before) 'and is in the list of installed apps by its version'
 Assert ((Install '/WORKSPACE=https://office.example.com') -eq 0) 'a silent installation ends with 0'
+Assert ((InstalledVersion) -eq $built) 'the newer build takes the place of the older one in the list of installed apps'
+Assert ((Get-Item (Join-Path $program 'remove.exe')).VersionInfo.FileVersion -eq $built) 'and puts its own remover in place'
+Assert ((Get-Content $log -TotalCount 1) -match "in Archicad $([regex]::Escape($built))[ ,]") 'and names itself in its log'
 Assert (Test-Path (Join-Path $panel "$product.apx")) 'the add-on for 27 is in its Add-Ons folder'
 Assert (Test-Path (Join-Path $second "WorkspacePanel\$product.apx")) 'a renamed Add-Ons folder is found'
 Assert (Test-Path (Join-Path $third "WorkspacePanel\$product.apx")) 'a translated Add-Ons folder is found'
 Assert ((Sha $tapir27) -eq (Sha (OwnTapir 27))) 'Tapir for 27 is byte-identical to the release'
 Assert ((Sha (Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx')) -eq (Sha (OwnTapir 29))) 'Tapir for 29 is byte-identical to the release'
-if ($WithConnector) { Assert (Test-Path (Join-Path $panel 'cad-connector\cad-connector.exe')) 'the connector is beside the add-on' }
+if ($WithConnector) {
+    $connector = Join-Path $panel 'cad-connector\cad-connector.exe'
+    Assert (Test-Path $connector) 'the connector is beside the add-on'
+    Assert ((& $connector --version) -eq $built) 'and reports the version of the build that brought it'
+}
 $workspace = (Get-Content (Join-Path $panel 'installation.json') -Raw | ConvertFrom-Json).workspaceUrl
 Assert ($workspace -eq 'https://office.example.com') 'the workspace address is stored'
 Assert (-not (Test-Path (Join-Path $program 'unins000.exe'))) 'the uninstaller of the setup before this one is replaced'
