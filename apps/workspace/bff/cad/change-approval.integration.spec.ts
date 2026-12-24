@@ -786,10 +786,14 @@ describe.skipIf(!url)('deciding a change to the open model, against Postgres', (
     it('stands among the decisions of the project as taken back', async () => {
       await open()
       const view = await applied(fire([W1]))
-      const decided = async () => (await asRequest(ANNA, () => decisions.listRecentDecidedProposals(projectId, ORG, 1))).map(({ takenBack }) => takenBack)
-      expect(await decided()).toEqual([false])
+      const decided = async () =>
+        (await asRequest(ANNA, () => decisions.listRecentDecidedProposals(projectId, ORG, 1))).map(({ modelChange }) => ({
+          elements: modelChange?.elements,
+          takenBack: modelChange?.takenBackAt instanceof Date,
+        }))
+      expect(await decided()).toEqual([{ elements: 1, takenBack: false }])
       await revert(view.id)
-      expect(await decided()).toEqual([true])
+      expect(await decided()).toEqual([{ elements: 1, takenBack: true }])
     })
 
     describe('by the undo of the program itself', () => {

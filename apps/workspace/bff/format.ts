@@ -267,6 +267,9 @@ export const calendarDayIn = (timeZone: string, date: Date = new Date()): string
 
 export const officeDay = (date: Date = new Date()): string => calendarDayIn(OFFICE_TIME_ZONE, date)
 
+export const minuteIn = (timeZone: string, date: Date): string =>
+  `${calendarDayIn(timeZone, date)} ${new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(date)}`
+
 export const addCalendarDays = (day: string, days: number): string => {
   const at = new Date(`${day}T00:00:00Z`)
   at.setUTCDate(at.getUTCDate() + days)
