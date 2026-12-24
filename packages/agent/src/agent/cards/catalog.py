@@ -189,7 +189,9 @@ def render_card_index(*, include_model_backed: bool = True, exclude: frozenset[s
         doc = card_description(card_cls).strip().split("\n")[0]
         lines.append(f'  - "{type_value}": {doc}')
 
-    return "Card types:\n" + "\n".join(lines) + _interactive_note()
+    filed_by_the_agent = render_card_details(sorted((INTERACTIVE_CARD_TYPES & model_facing_card_types()) - withheld))
+    shapes = f"\n\nTheir shape:\n{filed_by_the_agent}" if filed_by_the_agent else ""
+    return "Card types:\n" + "\n".join(lines) + _interactive_note() + shapes
 
 
 def card_index_entries(

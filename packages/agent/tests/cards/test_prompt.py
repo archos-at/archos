@@ -25,6 +25,11 @@ class TestCatalogSharedAcrossSurfaces:
             assert f'"{card_type}"' not in prompt, card_type
             assert f"  {card_type}:" not in prompt, card_type
 
+    def test_a_card_that_asks_to_confirm_and_no_tool_files_comes_with_its_shape(self):
+        index = render_card_index()
+        assert "title*: string, rationale*: string, patch*: [ProjectProfilePatchOperation]" in index
+        assert '"type": "project_profile_patch"' in index
+
     def test_the_withheld_set_is_real(self):
         from agent.cards.models import AnswerCard
 
