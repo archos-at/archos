@@ -22,11 +22,6 @@ const THE_INTAKE: Record<string, string> = {
 }
 
 const NOT_THE_INTAKE: Record<string, string> = {
-  'bff/cross-project/service.ts#oib_edition':
-    'The closing debrief suggests the edition of the technical guidelines a project was planned under, and the person confirms it; cross-project, the references and the debrief read it. The intake does not ask for it.',
-  'ui/features/projects/components/closing-debrief.tsx#oib_edition': 'The same fact, shown in the closing debrief.',
-  'ui/features/project-intake/lib/display.ts#oib_edition': 'The same fact, shown where the person confirms it.',
-  'app/dev/_fixtures/project-intake.ts#oib_edition': 'The same fact, in the preview of the step where the person confirms it.',
   'bff/bim/query-schema.ts#main_use':
     "The model rules' mainUse parameter keeps the tokens of the retired main_use fact and normalizes a German token with its table; it reads no profile.",
   'bff/documents/dossier.ts#escape_level': "A document's fact, which profile-contradictions compares with escape_level_m.",

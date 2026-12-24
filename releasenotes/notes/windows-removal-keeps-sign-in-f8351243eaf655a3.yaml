@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-24
+fixes:
+  - >
+    Removing ARCHOS in Archicad on Windows signs you out only once the removal goes ahead. If you close the window
+    while Archicad is still open, decline the question of Windows, or a file is held, you stay signed in.

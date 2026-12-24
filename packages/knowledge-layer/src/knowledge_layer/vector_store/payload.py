@@ -13,6 +13,7 @@ from typing import Any
 from agent.knowledge.base import reading_order
 from agent.knowledge.document_classification import canonical_doc_class
 from agent.knowledge.document_classification import qdrant_doc_class
+from knowledge_layer.searched_text import searched_text
 
 from .legacy_names import LEGACY_DOCUMENT_ID_FIELD
 from .prefilter import FOLDER_FIELD
@@ -249,7 +250,7 @@ def build_payload(scope: str, record: ChunkRecord, enrichment: Mapping[str, Any]
     typed[FOLDER_FIELD] = folder_ancestors(typed.get("folder_path"))
     typed[SCOPE_FIELD] = scope
     typed[TEXT_FIELD] = record.text or ""
-    typed[TEXT_STEM_FIELD] = typed[TEXT_FIELD]
+    typed[TEXT_STEM_FIELD] = searched_text(typed[TEXT_FIELD])
     typed[CHUNK_ID_FIELD] = str(record.chunk_id)
     typed[READING_ORDER_FIELD] = reading_order(typed.get("page_label"))
     if record.ordinal is not None:

@@ -377,7 +377,7 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
   it('lifts projects like the current one by its fingerprint and the one set of similarity weights', async () => {
     const current = project(7, {
       profile: {
-        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, construction_method: { value: ['timber'], source: 'user_confirmed' } },
+        facts: { federal_state: { value: 'vienna', source: 'user_confirmed' }, 'construction_method@bldg1': { value: ['timber'], source: 'user_confirmed' } },
         goals: {},
         unknowns: [],
         assumptions: {},

@@ -18,6 +18,8 @@ from qdrant_client import models
 from qdrant_client.http.exceptions import ResponseHandlingException
 from qdrant_client.http.exceptions import UnexpectedResponse
 
+from knowledge_layer.searched_text import searched_text
+
 from .config import REQUEST_TIMEOUT_SECONDS
 from .config import qdrant_api_key
 from .config import qdrant_url
@@ -246,7 +248,7 @@ class QdrantStore:
     ) -> models.PointStruct:
         vector: dict[str, Any] = {DENSE: [float(value) for value in record.embedding]}
         if (record.text or "").strip():
-            vector[LEXICAL] = bm25(record.text, length)
+            vector[LEXICAL] = bm25(searched_text(record.text), length)
         return models.PointStruct(
             id=point_id(record.chunk_id), vector=vector, payload=build_payload(scope, record, enrichment)
         )

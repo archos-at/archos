@@ -128,8 +128,7 @@ namespace PanelSetup
         private async Task Work()
         {
             window.Show(Worker.IsAdministrator ? Screen.Working(texts, options.Remove, 0) : Screen.Asking(texts));
-            if (options.Remove) await Task.Run(() => OwnConnection.End(archicads));
-            Result result = await Worker.Run(options.WithTapirRenewed(), line => window.Dispatcher.Invoke(() => Heard(line)));
+            Result result = await Worker.Run(options.WithTapirRenewed(), line => window.Dispatcher.Invoke(() => Heard(line)), () => OwnConnection.End(archicads));
             ExitCode = result.ExitCode(options.Remove);
             if (closed) return;
             next = () => Task.CompletedTask;
