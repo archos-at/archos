@@ -78,7 +78,7 @@ beforeEach(() => {
     }),
     http.get('/api/documents/:id/page', () => HttpResponse.json({ page: createdPage({ id }) })),
     http.post('/api/documents/:id/bin', ({ params }) => {
-      written.binned = params.id
+      if (params.id === id) written.binned = params.id
       return HttpResponse.json({ documentId: params.id, binEntryId: 'b-1', purgeAfter: '2027-01-23T09:00:00.000Z' })
     }),
   )
