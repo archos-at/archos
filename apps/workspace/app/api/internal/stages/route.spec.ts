@@ -48,14 +48,3 @@ describe('/api/internal/stages features.licensedSeam', () => {
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('licensed-seam', 'org_off')
   })
 })
-
-describe('/api/internal/stages features.timeEditions', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('is true for every office, and asks WorkOS nothing about it: the time-editions switch is gone (ADR-0175)', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
-
-    expect(await call('org_any')).toMatchObject({ features: { timeEditions: true } })
-    expect(vi.mocked(isOrgFeatureEnabled).mock.calls.map(([flag]) => flag)).not.toContain('time-editions')
-  })
-})

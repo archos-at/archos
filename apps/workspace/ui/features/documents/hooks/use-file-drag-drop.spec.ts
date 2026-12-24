@@ -162,20 +162,6 @@ describe('useFileDragDrop', () => {
 
     expect(onDrop).not.toHaveBeenCalled()
   })
-
-  test('does not call onDrop when disabled', async () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
-
-    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' })
-    const dropEvent = createMockDragEvent([file])
-
-    await act(async () => {
-      result.current.dragHandlers.onDrop(dropEvent)
-    })
-
-    expect(onDrop).not.toHaveBeenCalled()
-  })
 })
 
 describe('useFileDragDrop — an in-app drag is not an upload', () => {

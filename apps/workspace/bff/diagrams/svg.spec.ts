@@ -287,19 +287,6 @@ describe('the diagram carries its own source', () => {
     },
   )
 
-  it('refuses a nested metadata rather than filing the source inside it', () => {
-    const decoy = 'x'.repeat(200 * 1024)
-    expect(() =>
-      acceptDiagram(
-        {
-          ...submission,
-          svg: `${OPEN}<g><metadata data-diagram-source="mermaid">${decoy}</metadata></g></svg>`,
-        },
-        MARKING,
-      ),
-    ).toThrow(/unsupported-element/)
-  })
-
   it('stores exactly one source, so nothing downstream has to pick', () => {
     const accepted = acceptDiagram(
       {

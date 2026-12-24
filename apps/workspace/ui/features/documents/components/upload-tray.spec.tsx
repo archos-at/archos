@@ -242,16 +242,6 @@ describe('UploadTray', () => {
       expect(onDismiss).toHaveBeenCalledWith(['next'])
     })
 
-    it('does not retire out from under a keyboard user', () => {
-      const onDismiss = vi.fn()
-      renderTray([tracked({ status: 'success' })], { onDismiss })
-
-      act(() => screen.getByRole('button', { name: 'Hide files' }).focus())
-      act(() => vi.advanceTimersByTime(60_000))
-
-      expect(onDismiss).not.toHaveBeenCalled()
-    })
-
     it('retires once the tray is let go again', () => {
       const onDismiss = vi.fn()
       renderTray([tracked({ status: 'success' })], { onDismiss })

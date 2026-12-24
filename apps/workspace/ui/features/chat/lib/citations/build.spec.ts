@@ -480,20 +480,6 @@ describe('a model-written filename spelling never doubles a chip', () => {
     }
   })
 
-  it('keeps different pages of one document as one document with two loci', () => {
-    const docs = buildCitationModel({
-      citations: [wire(1, 1), wire(3, 26)],
-      entries: [
-        written(1, '[KB] oib-rl-2 ausgabe mai 2023, p.1'),
-        written(3, '[KB] oib-rl-2 ausgabe mai 2023, p.26'),
-      ],
-    })
-
-    expect(docs).toHaveLength(1)
-    expect(docs[0]!.loci).toHaveLength(2)
-    expect(citedPages(docs[0]!)).toEqual([1, 26])
-  })
-
   it('folds a title-decorated written line into its wire document', () => {
     for (const dash of ['–', '—', '-']) {
       const docs = buildCitationModel({

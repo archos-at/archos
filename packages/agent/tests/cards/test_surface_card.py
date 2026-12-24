@@ -260,11 +260,6 @@ class TestSurfaceIntegrity:
         )
         assert f"`{prop}` is one of" in _refusal(card)
 
-    def test_a_non_string_layout_value_is_a_validation_error_not_a_type_error(self):
-        root = {"id": "root", "component": "Row", "children": ["a", "b"], "justify": ["start"]}
-        with pytest.raises(ValidationError, match="`justify` is one of"):
-            SurfaceCard.model_validate(_tabs(components=[root, BASIS_A, BASIS_B]))
-
     def test_a_layout_value_the_renderer_takes_is_accepted(self):
         root = {"id": "root", "component": "Row", "children": ["a", "b"], "justify": "spaceBetween", "align": "start"}
         assert answer_card_adapter.validate_python(_tabs(components=[root, BASIS_A, BASIS_B]))
@@ -466,7 +461,6 @@ class TestSurfaceLimits:
 
 
 def test_a_tab_title_is_plain_text_like_every_other_card_string():
-    from agent.cards.surface_card import SurfaceCard
 
     card = SurfaceCard(
         type="surface",

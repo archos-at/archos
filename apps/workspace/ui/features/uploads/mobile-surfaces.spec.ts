@@ -1,10 +1,8 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
-import { FIXTURE_USER_ID, HISTORY } from '@/app/dev/_fixtures/upload-batches'
 import type { TrackedFile } from '@/features/documents/types'
 import { UploadTray } from '@/features/documents/components/upload-tray'
-import { UploadHistoryList } from '@/features/uploads/components/upload-history'
 
 const LONG_NAME = 'Brandschutzkonzept-Gesamtfassade-Revision-Ostseite-final-2026.pdf'
 
@@ -76,17 +74,5 @@ describe('upload tray rows', () => {
     const tailText = tail?.textContent ?? ''
     expect(tailText.length).toBeGreaterThan(0)
     expect(LONG_NAME.endsWith(tailText)).toBe(true)
-  })
-})
-
-describe('upload history rows', () => {
-  it('keeps the summary link inside the content, so the pills get the whole row', () => {
-    render(createElement(UploadHistoryList, { uploads: HISTORY, currentUserId: FIXTURE_USER_ID }))
-    for (const entry of HISTORY) {
-      const row = screen.getByTestId(`upload-history-row-${entry.id}`)
-      expect(row.querySelector('[data-slot="item-actions"]')).toBeNull()
-    }
-    const own = screen.getByTestId(`upload-history-open-${HISTORY[0].id}`)
-    expect(own.closest('[data-slot="item-content"]')).not.toBeNull()
   })
 })

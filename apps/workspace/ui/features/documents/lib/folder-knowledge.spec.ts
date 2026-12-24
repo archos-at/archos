@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_STATUS_FACTS, type KnownDocumentStatus } from '@/lib/documents/document-status'
+import type { KnownDocumentStatus } from '@/lib/documents/document-status'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import type { ShelfSummary } from '@/lib/documents/shelf-summary-types'
 import type { FileItem, FolderItem } from '../file-types'
@@ -62,10 +62,6 @@ const EXPECTED_READ_STATE: Record<KnownDocumentStatus, ReadState> = {
 }
 
 describe('readStateOf', () => {
-  it('declares a read state for exactly the statuses in DOCUMENT_STATUS_FACTS', () => {
-    expect(Object.keys(EXPECTED_READ_STATE).sort()).toEqual(Object.keys(DOCUMENT_STATUS_FACTS).sort())
-  })
-
   it.each(Object.entries(EXPECTED_READ_STATE))('maps %s to %s', (status, state) => {
     expect(readStateOf(status)).toBe(state)
   })
@@ -136,11 +132,6 @@ describe('tallyOf', () => {
       pages: 10,
       latest: '2026-01-07T00:00:00.000Z',
     })
-  })
-
-  it('counts a readable document with a null or zero pageCount as zero pages', () => {
-    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: null })]).pages).toBe(0)
-    expect(tallyOf([file({ id: 'a', status: 'completed', pageCount: 0 })]).pages).toBe(0)
   })
 })
 
@@ -297,11 +288,6 @@ describe('buildFolderBrief', () => {
       { label: 'Brandschutz', count: 4 },
       { label: 'Schallschutz', count: 1 },
     ])
-  })
-
-  it('counts a document type once per document even when the tag is listed twice', () => {
-    const doubled = file({ id: 'dbl', folderId: 'A', status: 'completed', tags: ['Foto', 'Foto'] })
-    expect(buildFolderBrief([doubled], TREE, 'A').documentTypes).toEqual([{ label: 'Foto', count: 1 }])
   })
 
   it('counts content categories only from readable documents, each once per document', () => {

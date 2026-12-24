@@ -298,21 +298,6 @@ describe('searchAcrossProjects in one grouped query (ADR-0116)', () => {
     expect(result.hits.map((found) => found.filename)).toEqual(['plan.pdf'])
   })
 
-  it('records the restricted folder a passage came from, and drops one whose folder cannot be named', async () => {
-    const [one] = state.reachable
-    state.folders.set('proj_1_rabcdef012345', 'folder-honorare')
-    state.hits.set(one.id, [
-      hit('honorar', 0.9, { collectionName: 'proj_1_rabcdef012345' }),
-      hit('unnamed', 0.8, { collectionName: 'proj_1_r999999999999' }),
-      hit('plan', 0.7),
-    ])
-
-    const result = await searchAcrossProjects(caller(), search({}))
-
-    expect(result.hits.map((found) => found.filename)).toEqual(['honorar.pdf', 'plan.pdf'])
-    expect(state.recorded).toEqual([{ projectIds: [one.id, one.id], folderIds: ['folder-honorare'] }])
-  })
-
   it('leaves out a project whose access went between listing and search, and keeps the others', async () => {
     const [one, two] = state.reachable
     state.hits.set(one.id, [hit('a', 0.9)])

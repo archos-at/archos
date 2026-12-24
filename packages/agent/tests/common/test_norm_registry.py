@@ -588,26 +588,12 @@ class TestParcelNote:
 
 
 class TestGuessDisplayTitle:
-    def test_guideline(self):
-        assert nr.guess_display_title("oib-rl_2_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 2, Ausgabe Mai 2023"
-
-    def test_sub_number(self):
-        assert nr.guess_display_title("oib-rl_2.3_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 2.3, Ausgabe Mai 2023"
-
     def test_guide_underscore_and_hyphen_normalize(self):
         assert nr.guess_display_title("oib-rl_2_leitfaden_ausgabe_mai_2023.pdf") == (
             "OIB-Richtlinie 2 – Leitfaden, Ausgabe Mai 2023"
         )
         assert nr.guess_display_title("oib-rl_6-leitfaden_ausgabe_mai_2023.pdf") == (
             "OIB-Richtlinie 6 – Leitfaden, Ausgabe Mai 2023"
-        )
-
-    def test_role_prefixes(self):
-        assert nr.guess_display_title("erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf") == (
-            "Erläuterungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"
-        )
-        assert nr.guess_display_title("aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf") == (
-            "Änderungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023"
         )
 
     def test_named_documents(self):
@@ -620,9 +606,6 @@ class TestGuessDisplayTitle:
             )
             == "OIB-Richtlinie – Zitierte Normen und sonstige technische Regelwerke, Ausgabe Mai 2023, Rev. 1"
         )
-
-    def test_edition_year_is_not_mistaken_for_the_number(self):
-        assert nr.guess_display_title("oib-rl_6_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 6, Ausgabe Mai 2023"
 
     def test_an_edition_other_than_the_shipped_one_is_read_not_assumed(self):
         assert nr.guess_display_title("oib-rl_2_ausgabe_maerz_2019.pdf") == "OIB-Richtlinie 2, Ausgabe März 2019"

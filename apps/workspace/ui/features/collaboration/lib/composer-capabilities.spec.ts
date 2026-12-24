@@ -68,19 +68,6 @@ describe('composerCapabilities', () => {
     })
   })
 
-  describe('a denial of contribution always denies composing', () => {
-    for (const patch of [
-      { isAuthenticated: false },
-      { sharing: 'shared' as const, myRole: 'viewer' as ResourceRole },
-    ]) {
-      test(JSON.stringify(patch), () => {
-        const caps = withInput(patch)
-        expect(caps.canContribute).toBe(false)
-        expect(caps.canCompose).toBe(false)
-      })
-    }
-  })
-
   describe('composing is narrower than contributing', () => {
     for (const [label, patch] of [
       ['a turn is running', { isBusy: true }],

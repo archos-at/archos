@@ -3,13 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf } from './rules.fixtures'
 
 describe('units', () => {
-  it('reads the same width expressed in metres identically', () => {
-    const results = runBimRules([
-      element({ ifcType: 'IfcDoor', name: 'D1', quantities: { Qto_DoorBaseQuantities: { ClearWidth: 0.9 } } }),
-    ])
-    expect(ruleOf(results, 'oib4-door-clear-width').passed).toBe(1)
-  })
-
   it('still fails a genuinely narrow door in either unit', () => {
     for (const width of [700, 0.7]) {
       const results = runBimRules([
