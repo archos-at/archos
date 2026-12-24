@@ -46,9 +46,17 @@ describe('the way from the menu of the CAD program to what it installed and how 
     expect(JSON.parse(read('contracts/cad-addon-pipe.json')).places.installation).toBe(CAD_PLACES.ownInstallation.path)
   })
 
+  it('gives each menu item a resource of its own under the one title, since the CAD program shows a second item as a submenu', () => {
+    const menus = read('apps/archicad-addon/palette/resources/addon.grc').split("'STR#' ").filter((block) => block.includes('"Menu" {'))
+    expect(menus.length).toBeGreaterThan(1)
+    for (const menu of menus) {
+      expect(menu.split('\n}')[0].match(/\/\* \[ *\d+\] \*\//g)).toHaveLength(1)
+    }
+  })
+
   it.each([
-    ['MENU_GERMAN', 'de'],
-    ['MENU_ENGLISH', 'en'],
+    ['INSTALLATION_MENU_GERMAN', 'de'],
+    ['INSTALLATION_MENU_ENGLISH', 'en'],
   ] as const)('is called in %s by the name of that place', (menu, locale) => {
     const items = read('apps/archicad-addon/palette/resources/addon.grc').split(`'STR#' ${menu} `)[1].split('\n}')[0].toLowerCase()
     expect(items).toContain(`"${dictionaries[locale].cad.places.ownInstallation.toLowerCase()}^`)

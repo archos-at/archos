@@ -39,9 +39,14 @@ short menuIn (Language language)
     return language == Language::German ? MENU_GERMAN : MENU_ENGLISH;
 }
 
+short installationMenuIn (Language language)
+{
+    return language == Language::German ? INSTALLATION_MENU_GERMAN : INSTALLATION_MENU_ENGLISH;
+}
+
 GSErrCode answerMenu (const API_MenuParams* params)
 {
-    if (params->menuItemRef.itemIndex == MENU_INSTALLATION) {
+    if (params->menuItemRef.menuResID == INSTALLATION_MENU_GERMAN || params->menuItemRef.menuResID == INSTALLATION_MENU_ENGLISH) {
         WorkspacePalette::openAt (WorkspacePlace::Installation);
     } else {
         WorkspacePalette::toggle ();
@@ -106,7 +111,12 @@ API_AddonType CheckEnvironment (API_EnvirParams* environment)
 
 GSErrCode RegisterInterface ()
 {
-    return registerMenu (menuIn (archicadLanguage ()));
+    const Language language = archicadLanguage ();
+    GSErrCode error = registerMenu (menuIn (language));
+    if (error == NoError) {
+        error = registerMenu (installationMenuIn (language));
+    }
+    return error;
 }
 
 GSErrCode Initialize ()
@@ -126,6 +136,9 @@ GSErrCode Initialize ()
     WorkspacePalette::useContext (*addOn->palette);
 
     GSErrCode error = installMenuHandler (menuIn (language), answerMenu);
+    if (error == NoError) {
+        error = installMenuHandler (installationMenuIn (language), answerMenu);
+    }
     if (error == NoError) {
         error = WorkspacePalette::registerWithArchicad ();
     }
