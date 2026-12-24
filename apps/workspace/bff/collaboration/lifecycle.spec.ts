@@ -127,15 +127,14 @@ vi.mock('@/lib/inbox/repository', () => ({
   upsertInboxItems: vi.fn(),
 }))
 
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
   findProjectWorkosResourceId: vi.fn(),
   insertProject: vi.fn(),
   listProjectsInOrg: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/lib/sharing/directory', async (importActual) => ({

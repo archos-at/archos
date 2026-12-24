@@ -10,14 +10,13 @@ vi.mock('@/lib/workos/client', () => ({
 const page = (views: boolean) => ({ autoPagination: async () => (views ? [{ slug: 'project:view' }] : []) })
 
 const listProjectsInOrg = vi.fn()
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('./repository', () => ({
   listProjectsInOrg: (...args: unknown[]) => listProjectsInOrg(...args),
   findProjectInOrg: vi.fn(),
   insertProject: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn(),
 }))
 
 const countDocumentsByProject = vi.fn()

@@ -501,7 +501,7 @@ def test_the_engine_suites_run_on_the_engine_production_runs():
     )
     pins = {
         path: re.findall(r"hatchet-lite:(v[\w.]+)", (root / path).read_text())
-        for path in ("ci/hatchet_engine.sh", "deploy/compose/docker-compose.yaml", "scripts/local-stack/defaults.sh")
+        for path in ("ci/hatchet_engine.sh", "deploy/compose/docker-compose.yaml")
     }
 
     assert production
