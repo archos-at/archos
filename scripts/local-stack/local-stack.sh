@@ -227,14 +227,17 @@ cmd_sample() {
     "$REPO_ROOT/.venv/bin/python" "$STACK_SCRIPTS/sample-office.py"
 }
 
+# cmd_check [usual|all]: only the half of these flags.
 cmd_check() {
+  local flags=${1:-}
+  case "$flags" in "" | usual | all) ;; *) die "check takes usual or all, not '$flags'" ;; esac
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] || die "check needs the production UI: next dev compiles each page on its first visit. Fix: task local:up"
   local model=provider sample
   sample="$(bash "$STACK_SCRIPTS/local-stack.sh" sample)"
   ! running llm || model=fake
   env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_UI_DIR="$LOCAL_STACK_UI_DIR" LOCAL_STACK_LLM="$model" LOCAL_STACK_CHECK_DIR="$LOCAL_STACK_DIR/check" LOCAL_STACK_SAMPLE_PROJECT="$sample" \
-    LOCAL_STACK_FILES_KIND="$(cat "$RUN_DIR/files-kind")" node "$STACK_SCRIPTS/check.cjs"
-  cmd_smoke_ask
+    LOCAL_STACK_FILES_KIND="$(cat "$RUN_DIR/files-kind")" node "$STACK_SCRIPTS/check.cjs" "$flags"
+  [ "$flags" = usual ] || cmd_smoke_ask # another agent may ask only with a flag few offices have
 }
 
 cmd_smoke() {
@@ -296,7 +299,7 @@ case "$command" in
   ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   sweep) cmd_sweep "$@" ;;
-  check) with_flags default cmd_check ;;
+  check) with_flags default cmd_check "$@" ;;
   smoke) cmd_smoke ;;
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;

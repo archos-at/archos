@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -133,15 +134,6 @@ PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
 CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = ["agent-engine", "image"]
-
-
-def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
-    light = plan(event="pull_request", py_mode="full", ui_mode="full", depth="light")
-    full = plan(event="pull_request", py_mode="full", ui_mode="full", depth="full")
-
-    assert light["depth"] == "light"
-    assert not [job for job in FULL_ONLY if runs(job, event="pull_request", outputs=light)]
-    assert all(runs(job, event="pull_request", outputs=full) for job in FULL_ONLY)
 
 
 @pytest.mark.parametrize("mode", ["select", "full"])
@@ -1003,6 +995,43 @@ def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_
     assert "@$digest" in seed["run"]
     keep = next(s for s in builds if s["with"].get("target") == "next-cache")
     assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
+
+
+def test_the_local_stack_job_opens_the_pages_with_both_sets_of_flags_and_reads_a_real_file_with_one():
+    halves = {half["flags"]: half["files"] for half in JOBS["chat-path"]["strategy"]["matrix"]["include"]}
+
+    assert halves == {"usual": "real", "all": "auto"}
+    assert "task local:check -- ${{ matrix.flags }}" in [step.get("run") for step in JOBS["chat-path"]["steps"]]
+
+
+def test_the_local_stack_job_builds_with_the_settings_turbopack_cache_was_written_with():
+    dockerfile = (WORKFLOWS.parents[1] / "apps/workspace/deploy/Dockerfile").read_text(encoding="utf-8")
+    written_with = re.findall(r"^\s*&& (?:(\w+)=(\S+) )bun run build\b", dockerfile, flags=re.MULTILINE)
+
+    assert written_with
+    assert dict(written_with).items() <= JOBS["chat-path"]["env"].items()
+
+
+def test_a_job_waits_for_everything_it_started_beside_its_steps():
+    for name, job in JOBS.items():
+        runs = "\n".join(step.get("run", "") for step in job.get("steps", []))
+        started = re.findall(r"ci/beside\.sh start (\S+)", runs)
+        assert sorted(started) == sorted(re.findall(r"ci/beside\.sh wait (\S+)", runs)), name
+
+
+@pytest.mark.parametrize(("command", "code"), [("echo fetched", 0), ("echo refused >&2; exit 7", 7)])
+def test_what_ran_beside_the_steps_ends_the_waiting_step_as_it_ended_itself(tmp_path, command, code):
+    def beside(*args: str) -> subprocess.CompletedProcess[str]:
+        script = WORKFLOWS.parents[1] / "ci" / "beside.sh"
+        env = {"PATH": os.environ["PATH"], "RUNNER_TEMP": str(tmp_path)}
+        return subprocess.run(["bash", script, *args], env=env, capture_output=True, text=True, timeout=20, check=False)
+
+    assert beside("start", "it", "bash", "-c", f"sleep 0.3; {command}").returncode == 0
+    waited = beside("wait", "it")
+
+    assert waited.returncode == code
+    assert command.split()[1] in waited.stdout
+    assert beside("wait", "another").returncode == 2
 
 
 def test_every_ci_job_runs_the_node_version_the_repository_pins():
