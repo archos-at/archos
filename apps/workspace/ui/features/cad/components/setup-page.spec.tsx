@@ -119,6 +119,8 @@ describe('the page that leads into the CAD program', () => {
     const card = 'Archicad auf Ihren Rechnern'
     expect(copies.textContent).toMatch(/beim Öffnen, beim Sichern und zwei Minuten nach der letzten Änderung\. Alle mit Zugang zum Projekt können sie öffnen\. .*in Ihrem Profil unter /)
     expect(copies.textContent).toContain(`in Ihrem Profil unter ${card}.`)
+    expect(copies.textContent).toContain('für jedes Modell einzeln, wenn Sie im Projekt Dateien bearbeiten dürfen')
+    expect(within(copies).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     expect(within(copies).getByRole('link', { name: card }).getAttribute('href')).toBe('/app/profile#cad-connection')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${PRODUCT_NAME} in Archicad`)
     const providers = screen.getByTestId('cad-setup-providers')
@@ -190,9 +192,9 @@ describe('the page that leads into the CAD program', () => {
     await state('linked')
     expect(screen.getByRole('status').textContent).toContain('Archicad ist verbunden')
     noDownload()
-    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('vorher wird keine Fassung kopiert')
+    expect(screen.getByTestId('cad-setup-copies').textContent).toContain('das Projekt dazu und danach, ob Fassungen davon dorthin kopiert werden. Vorher wird nichts kopiert.')
     expect(screen.getByTestId('cad-setup-providers').textContent).toMatch(/^Ihre Fragen gehen mit den nötigen Angaben aus dem Modell an Anbieter künstlicher Intelligenz, auch außerhalb der EU\./)
-    expect(screen.queryByText(/wird nichts kopiert/)).toBeNull()
+    expect(screen.queryByText(/Ohne Projekt wird nichts kopiert/)).toBeNull()
     expect(onProject).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Weiter zum Projekt' }))
     expect(onProject).toHaveBeenCalledWith(PROJECT_ID)
@@ -378,6 +380,26 @@ describe('the connection in the profile', () => {
   ] as const)('says that removing it from %s also deletes the sign-in left on that computer', async (platform, removal) => {
     card([device({ platform })])
     expect((await screen.findByTestId('cad-about')).textContent).toContain(removal)
+  })
+
+  it('lands a way to the switches on their part of the page, with its heading in view', async () => {
+    const scrolled = vi.fn()
+    const scrollIntoView = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this)
+    }
+    window.location.hash = '#cad-copying'
+    try {
+      draw(SCENES['browser-linked'], <CadConnectionCard />)
+      const heading = await screen.findByRole('heading', { name: 'Was ins Projekt kommt', level: 3 })
+      const part = heading.closest('section')
+      expect(part).toHaveAttribute('id', 'cad-copying')
+      expect(part?.firstElementChild).toBe(heading)
+      expect(scrolled).toHaveBeenCalledWith(part)
+    } finally {
+      window.location.hash = ''
+      Element.prototype.scrollIntoView = scrollIntoView
+    }
   })
 
   it('ends the connection of a computer on the second press, and shows it gone', async () => {

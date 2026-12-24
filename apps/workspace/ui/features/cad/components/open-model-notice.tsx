@@ -17,7 +17,7 @@ import { useModelLink } from '../hooks/use-model-link'
 import { DOORWAY_PATH } from '../lib/office'
 import type { Notice } from '../lib/station'
 import { HighlightInProgram } from './highlight-in-program'
-import { SameModelChoice, ShareOpenModel, SharingChoice, useSharingChoice } from './model-sharing'
+import { CopyingAfterLink, SameModelChoice, ShareOpenModel } from './model-sharing'
 import { StationAction } from './station-action'
 import { ICON_OF } from './station-picture'
 import { useStationSentence } from './station-states'
@@ -54,7 +54,7 @@ function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Elemen
   const Icon = ICON_OF[notice.kind]
   const nameOf = (model: CadModelView): string => model.projectName || t('connect.untitled')
 
-  const [sentence, action] = ((): [string, JSX.Element | null] => {
+  const [sentence, action] = ((): [string | null, JSX.Element | null] => {
     switch (notice.kind) {
       case 'closed':
         return [t('notice.closed'), null]
@@ -84,10 +84,7 @@ function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Elemen
           ),
         ]
       case 'unshared':
-        return [
-          t('sharing.asks', { model: nameOf(notice.model) }),
-          <ShareOpenModel key="go" model={notice.model} onAnswered={open.reload} />,
-        ]
+        return [null, <ShareOpenModel key="go" model={notice.model} onAnswered={open.reload} question={t('sharing.asks', { model: nameOf(notice.model) })} />]
       default:
         return [
           say(notice),
@@ -108,7 +105,7 @@ function Line({ open, notice }: { open: OpenModel; notice: Notice }): JSX.Elemen
         <Icon className="text-warning size-5 shrink-0" aria-hidden />
       )}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{sentence}</p>
+        {sentence !== null && <p className="min-w-40 flex-1 text-pretty [overflow-wrap:anywhere]">{sentence}</p>}
         {action}
       </div>
     </div>
@@ -133,8 +130,7 @@ function LinkHere({
   onLinked: () => Promise<void>
 }): JSX.Element {
   const t = useTranslations(cadCopy)
-  const sharing = useSharingChoice()
-  const link = useModelLink(model, onLinked, sharing.shares)
+  const link = useModelLink(model, onLinked)
   return (
     <>
       {link.question ? (
@@ -151,7 +147,7 @@ function LinkHere({
           {t('notice.linkHere')}
         </BusyButton>
       )}
-      {!link.question && <SharingChoice choice={sharing} model={model.projectName || t('connect.untitled')} className="w-full" />}
+      {!link.question && <CopyingAfterLink model={model.projectName || t('connect.untitled')} className="w-full" />}
       {link.problem && <p className="text-destructive w-full text-sm">{t(`problems.${link.problem}`)}</p>}
     </>
   )

@@ -108,12 +108,12 @@ describe('what the office sends its IT', () => {
     expect(more).toEqual([])
     expect(computer).toContain('Die Archicad-Datei bleibt hier.')
     expect(workspace).toMatch(/in Wien.*wird jede neue Fassung von selbst in 3D hierher kopiert.*Ohne Projekt wird nichts kopiert/)
-    expect(provider).toMatch(/auch außerhalb der EU.*Erfüllt: Die Anbieter speichern keine Fragen, Dokumente oder Antworten Ihres Büros/)
+    expect(provider).toMatch(/auch außerhalb der EU.*Die KI-Anbieter behalten nichts von Ihrem Büro\. Fragen, Dokumente und Antworten werden dort nicht gespeichert/)
     cleanup()
     keeping = { kind: 'allowed' }
     card(WINDOWS)
-    expect(all()).toContain('Nicht erfüllt: Ihr Büro erlaubt den Anbietern, Fragen, Dokumente und Antworten zu speichern')
-    expect(all()).not.toContain('Erfüllt:')
+    expect(all()).toContain('Die KI-Anbieter dürfen behalten, was Ihr Büro ihnen schickt')
+    expect(all()).not.toContain('behalten nichts')
   })
 
   it('says in its one status line, as the AI settings do, that it cannot be checked for every model and that nothing is kept', () => {
@@ -121,19 +121,19 @@ describe('what the office sends its IT', () => {
     card(WINDOWS)
     const provider = within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
     expect(provider).toContain(organizationCopy.messages.de.models.keeping.modelsUnchecked)
-    expect(provider).not.toMatch(/Erfüllt|So ist Ihr Büro eingestellt/)
+    expect(provider).not.toMatch(/bei jedem Modell, das Ihr Büro nutzt|So hat es Ihr Büro eingestellt/)
   })
 
   it('names the models whose questions are refused because no provider of theirs keeps nothing', () => {
     keeping = { kind: 'refused', count: 2, models: ['Jev 1', 'Kor 2'] }
     card(WINDOWS)
-    expect(all()).toMatch(/Bild der Ansicht\..*Nicht für jedes Modell erfüllt: Jev 1 und Kor 2 gibt es bei keinem Anbieter, der nichts speichert\. Fragen, die über diese Modelle laufen, werden abgelehnt/)
+    expect(all()).toMatch(/Bild der Ansicht\..*Deshalb sind Jev 1 und Kor 2 gesperrt: Diese Modelle gibt es nur bei Anbietern, die Daten behalten können\. Fragen dafür werden abgelehnt/)
   })
 
   it('names in plain words the companies whose models this office uses, and the country each is from', () => {
     const provider = () => within(screen.getByTestId('cad-rollout-where')).getAllByRole('listitem')[2].textContent ?? ''
     card(WINDOWS)
-    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.Erfüllt:/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Ihr Büro nutzt derzeit KI-Modelle von Anthropic \(Vereinigte Staaten\) und Mistral AI \(Frankreich\), über OpenRouter\.Die KI-Anbieter behalten nichts/)
     cleanup()
     models = { makers: [{ company: 'Lab', seatCountryId: null }], modelsWithoutMaker: ['Jev 1.13'], throughPlatformProvider: false }
     card(WINDOWS)
@@ -142,7 +142,7 @@ describe('what the office sends its IT', () => {
     models = null
     card(WINDOWS)
     expect(provider()).not.toMatch(/KI-Modelle|OpenRouter/)
-    expect(provider()).toMatch(/Bild der Ansicht\.Erfüllt:/)
+    expect(provider()).toMatch(/Bild der Ansicht\.Die KI-Anbieter behalten nichts/)
   })
 
   it('says who does what, and how to stop it again', () => {
@@ -167,9 +167,11 @@ describe('what the office sends its IT', () => {
     expect(letter.searchParams.get('body')).toContain('Bitte schicken Sie uns dafür den Auftragsverarbeitungsvertrag')
   })
 
-  it('names what else is installed, by whom it is made, and that it runs as published', () => {
+  it('names what else is installed, by whom it is made, that it runs as published, and that nothing goes to its maker', () => {
     card(WINDOWS)
-    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad, die die Firma Enzyme APD entwickelt\. Ihr Quelltext ist öffentlich, und .* nutzt sie unverändert/)
+    expect(all()).toMatch(/„Tapir“, eine kostenlose Erweiterung für Archicad von der Firma Enzyme APD\. Der Quelltext von Tapir ist öffentlich, und .* nutzt Tapir unverändert/)
+    expect(all()).toContain('An Enzyme APD geht nichts: Von sich aus fragt Tapir höchstens bei GitHub nach einer neuen Version, ohne Angaben aus Ihren Modellen.')
+    expect(text()).toContain('An Enzyme APD geht nichts')
   })
 
   it('answers both presses', async () => {
@@ -181,6 +183,17 @@ describe('what the office sends its IT', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Text kopieren' }))
     await screen.findByText(/^Kopiert\./)
     expect(written).toHaveBeenCalledWith(text())
+  })
+
+  it('lets the text be read right where it is copied, before the press that copies it', () => {
+    card(WINDOWS)
+    const step = (screen.getByText(/^Diesen fertigen Text an Ihre IT schicken/).closest('li') ?? document.body) as HTMLElement
+    const read = within(step).getByRole('button', { name: 'Text zuerst lesen' })
+    const copy = within(step).getByRole('button', { name: 'Text kopieren' })
+    expect(read.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(read)
+    const written = within(step).getByTestId('cad-rollout-text')
+    expect(written.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('opens and selects the text where the browser refuses to copy', async () => {
@@ -201,6 +214,7 @@ describe('the decision whether models are copied', () => {
     const at = (found: (step: HTMLElement) => boolean) => steps().findIndex(found)
     expect(at((step) => step.contains(decision))).toBeLessThan(at((step) => (step.textContent ?? '').includes('Diesen fertigen Text')))
     expect(decision).toHaveTextContent('Derzeit eingeschaltet')
+    expect(decision).toHaveTextContent('Entscheiden Sie, ob Modelle aus Archicad in Ihre Projekte kopiert werden.')
     expect(within(decision).getByRole('link', { name: 'Was aus Archicad ins Projekt kopiert wird' })).toHaveAttribute('href', '/app/organization/cad#office-copies')
     fireEvent.click(within(decision).getByRole('switch', { name: 'Modelle ins Projekt kopieren' }))
     await waitFor(() => expect(decision).toHaveTextContent('Derzeit ausgeschaltet'))

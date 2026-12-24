@@ -1,0 +1,13 @@
+---
+# area: administration
+# date: 2026-12-24
+improvements:
+  - >
+    The office's Archicad page and the AI settings now open the provider line with what it means for your office, such as „Die KI-Anbieter behalten nichts von Ihrem Büro“.
+    The page also says how long copied versions stay and that they stay in the project when someone leaves.
+  - >
+    Ending a computer's connection now says what stops, what stays (the person keeps working in the browser) and what to do afterwards, in that order.
+    The text for your IT can be read right where it is copied.
+  - >
+    The switch that stops copying a single model now names the place where the same switch also appears, in the profile and on the office page.
+    The add-on Tapir is now described with what it contacts: nothing goes to its maker.

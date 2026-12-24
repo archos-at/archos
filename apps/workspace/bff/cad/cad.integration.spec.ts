@@ -190,9 +190,21 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     expect(await standing()).toBe(false)
   })
 
+  it('leaves copying unanswered when the person has not said, and keeps their answer once they have', async () => {
+    await machineOf(ANNA)
+    const shares = async () => (await connection.getConnection(ANNA)).models[0].shares
+    await connection.linkModel(ANNA, projectId, KEY)
+    expect(await shares()).toBeNull()
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
+    expect(await shares()).toBe(true)
+    await connection.linkModel(ANNA, projectId, KEY)
+    expect(await shares()).toBe(true)
+    await connection.unlinkModel(ANNA, projectId, KEY)
+  })
+
   it('offers a model for linking again once its project is closed to the person', async () => {
     await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     expect((await connection.getConnection(ANNA)).models[0].linkedProjectId).toBe(projectId)
     projectsHolding.mockResolvedValueOnce([])
     expect((await connection.getConnection(ANNA)).models[0]).toMatchObject({ linkedProjectId: null, linkedProjectName: null })
@@ -210,7 +222,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   it('reads the linked model through the machine, and leaves no copy behind', async () => {
     const machine = await machineOf(ANNA)
     await expect(model.readModel(ANNA, projectId, { view: 'overview' })).rejects.toMatchObject({ status: 409, details: { reason: 'other_model' } })
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const [answer, call] = await Promise.all([
       model.readModel(ANNA, projectId, { view: 'overview' }),
       machine.work(() => completed({ projectName: 'Haus', stories: [], elementCounts: { Door: 1 } })),
@@ -223,7 +235,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   it('gives a call to the machine it was asked of, never to another person’s', async () => {
     const anna = await machineOf(ANNA)
     const ben = await machineOf(BEN)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const reading = model.readModel(ANNA, projectId, { view: 'overview' })
     const { call } = await anna.sync({ waitSeconds: 10 })
     expect((await ben.sync()).call).toBeNull()
@@ -234,7 +246,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('previews a change, applies it once, and keeps what the machine read back', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     expect(preview).toMatchObject({ status: 'previewed', changes: [{ after: 'EI2 30-C' }] })
 
@@ -251,7 +263,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('says a drifted change was refused and wrote nothing', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const [settled] = await Promise.all([
       changing.applyChange(ANNA, projectId, preview.id),
@@ -264,7 +276,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('calls an apply unknown when the machine lost it, and never sends it again', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const applying = changing.applyChange(ANNA, projectId, preview.id)
     const { call } = await machine.sync({ waitSeconds: 10 })
@@ -276,7 +288,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('hands out one call at a time when a script asks all its questions at once', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const asked = Array.from({ length: 50 }, () => model.readModel(ANNA, projectId, { view: 'overview' }))
     const waiting = async () => (await execute<{ n: number }>(ANNA, sql`SELECT count(*)::int AS n FROM cad_calls WHERE status = 'queued'`))[0].n
     await vi.waitFor(async () => expect(await waiting()).toBe(50))
@@ -290,7 +302,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('hands a call back when the machine hung up before it could read it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const reading = model.readModel(ANNA, projectId, { view: 'overview' })
     const { call } = await machine.sync({ waitSeconds: 10 })
     await calls.returnUndelivered(await connector.requireDevice(machine.request), call?.id ?? '')
@@ -301,7 +313,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('reads the model while an exported file is still on its way', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const checking = expect(exports.exportModel(ANNA, projectId, 'check', {}, new Request('https://office.test'))).rejects.toMatchObject({ status: 503 })
     const exported = (await machine.sync({ waitSeconds: 10 })).call
     await execute(ANNA, sql`UPDATE cad_calls SET started_at = now() - interval '5 minutes'`)
@@ -317,7 +329,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('gives an open long poll the call for a project that was opened after the poll began', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     await machine.sync({ busy: true, instances: [] })
     const polling = machine.sync({ waitSeconds: 10, instances: [] })
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -331,7 +343,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('leaves a change open for another try when its machine is cut off before it took it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const applying = expect(changing.applyChange(ANNA, projectId, preview.id)).rejects.toMatchObject({ status: 503, details: { changed: 'none' } })
     await vi.waitFor(async () => expect(await execute(ANNA, sql`SELECT id FROM cad_calls`)).toHaveLength(1))
@@ -343,7 +355,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('files an exported model as the person, and says so when asked later', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const request = new Request('https://office.test')
     const filing = exports.exportModel(ANNA, projectId, 'file', {}, request)
     const { call } = await machine.sync({ waitSeconds: 10 })
@@ -358,7 +370,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('does not call an export done when no file came with it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const filing = exports.exportModel(ANNA, projectId, 'file', {}, new Request('https://office.test'))
     const failing = expect(filing).rejects.toMatchObject({ status: 503 })
     await machine.work(() => completed({ bytes: 10, sha256: BASIS }))
@@ -371,7 +383,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('says while a change is written what the program waits for, and tells the person’s other windows', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const applying = changing.applyChange(ANNA, projectId, preview.id)
     const { call } = await machine.sync({ waitSeconds: 10 })
@@ -394,7 +406,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('says that nothing is heard of the program any more while a change is written', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const applying = changing.applyChange(ANNA, projectId, preview.id)
     const { call } = await machine.sync({ waitSeconds: 10 })
@@ -408,7 +420,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('calls an apply unknown by itself when its machine never comes back', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const preview = await previewed(machine)
     const applying = changing.applyChange(ANNA, projectId, preview.id)
     expect((await machine.sync({ waitSeconds: 10 })).call?.kind).toBe('apply')
@@ -423,7 +435,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
   it('leaves no change applying when a machine is cut off while its change is accepted', async () => {
     for (let round = 0; round < 8; round += 1) {
       const machine = await machineOf(ANNA)
-      await connection.linkModel(ANNA, projectId, KEY)
+      await connection.linkModel(ANNA, projectId, KEY, { shares: true })
       const preview = await previewed(machine)
       const { devices } = await connection.getConnection(ANNA)
       await Promise.allSettled([changing.applyChange(ANNA, projectId, preview.id), connection.disconnectDevice(ANNA, devices[0].id)])
@@ -433,7 +445,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('takes no late answer to a question whose asker is gone', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const leaving = new AbortController()
     const reading = expect(model.readModel(ANNA, projectId, { view: 'overview' }, leaving.signal)).rejects.toBeTruthy()
     const { call } = await machine.sync({ waitSeconds: 10 })
@@ -445,7 +457,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('keeps the row of an exported model until its file is deleted, even without its machine', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const filing = expect(exports.exportModel(ANNA, projectId, 'file', {}, new Request('https://office.test'))).rejects.toBeTruthy()
     const { call } = await machine.sync({ waitSeconds: 10 })
     const fileId = randomUUID()
@@ -462,7 +474,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('forgets the exported model whatever came of it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const checking = expect(exports.exportModel(ANNA, projectId, 'check', {}, new Request('https://office.test'))).rejects.toMatchObject({ status: 503 })
     const { call } = await machine.sync({ waitSeconds: 10 })
     const fileId = randomUUID()
@@ -474,7 +486,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('keeps what an answer showed: its person can end it, show it again, and nobody else sees it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const answerId = randomUUID()
     const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
     const shown = () => showing.getShown(ANNA, projectId, answerId)
@@ -509,7 +521,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('moves the person’s view for an agent only when it asks for zoom, and only on a connector that reads it', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
     const byAgent = (asked: Parameters<typeof showing.showInModel>[2]) =>
       runAsActingSession(ANNA, () => showing.showInModel(ANNA, projectId, asked), 'agent', { turn: { conversationId: 'c', answerMessageId: randomUUID(), focus: null, kind: null } })
@@ -532,7 +544,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('keeps an answer whose elements wait on another story as one to show, not one to end', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const answerId = randomUUID()
     const groups = [{ color: '#d92d20', guids: [DOOR], ifcGlobalIds: [] }]
     await Promise.all([
@@ -546,7 +558,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('ends the highlight of an earlier answer once the agent opens another view, and never its own', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const [first, second] = [randomUUID(), randomUUID()]
     const during = <Result>(answerMessageId: string, act: () => Promise<Result>) =>
       runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null, kind: null } })
@@ -571,7 +583,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
 
   it('keeps the elements an agent read for its answer to show from it, and never over what the answer showed itself', async () => {
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const [read, showed] = [randomUUID(), randomUUID()]
     const during = <Result>(answerMessageId: string, act: () => Promise<Result>) =>
       runAsActingSession(ANNA, act, 'agent', { turn: { conversationId: 'c', answerMessageId, focus: null, kind: null } })
@@ -597,7 +609,7 @@ describe.skipIf(!url)('a CAD program connected to the workspace, against Postgre
     const { requireProjectAccess } = await import('@/lib/authz/projects')
     vi.mocked(requireProjectAccess).mockClear()
     const machine = await machineOf(ANNA)
-    await connection.linkModel(ANNA, projectId, KEY)
+    await connection.linkModel(ANNA, projectId, KEY, { shares: true })
     const groups = [{ color: '#d92d20', guids: [], ifcGlobalIds: ['2O2Fr$t4X7Zf8NOew3AAAA'] }]
     const [told, call] = await Promise.all([
       showing.showInModel(ANNA, projectId, { projectKey: KEY, mode: 'highlight', groups, zoom: true, window: '3d' }),

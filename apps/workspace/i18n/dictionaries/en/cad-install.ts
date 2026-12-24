@@ -75,7 +75,7 @@ export const cadInstall = {
         body: 'Hello,\n\nwe would like to use {productName} in Archicad in our office. Please send us the data processing agreement for it (Art. 28 GDPR).\n\nOffice:\nContact person:\n\nKind regards\n',
       },
       providers: 'All service providers involved',
-      copying: 'Decide whether models from Archicad are copied into their projects. This holds for the whole office.',
+      copying: 'Decide whether models from Archicad are copied into your projects. This holds for the whole office.',
       copyingNow: { on: 'Now switched on', off: 'Now switched off' },
       people: 'Invite whoever has no account yet.',
       invite: 'Invite people',
@@ -86,7 +86,7 @@ export const cadInstall = {
     its: {
       title: 'What your IT does',
       install: 'Install the file once on every computer with Archicad 25 to 30. This takes administrator rights, and Archicad has to be closed. It takes a few minutes per computer.',
-      tapir: '“Tapir” is installed with it, a free extension for Archicad made by the company Enzyme APD. Its source code is public, and {productName} uses it unchanged to talk to Archicad.',
+      tapir: '“Tapir” is installed with it, a free extension for Archicad made by the company Enzyme APD. Tapir’s source code is public, and {productName} uses Tapir unchanged to talk to Archicad. Nothing goes to Enzyme APD: on its own, Tapir at most asks GitHub whether there is a new version, without anything from your models.',
       start: 'Done. The next time Archicad starts, each person signs in once with their own account.',
     },
     stop: {

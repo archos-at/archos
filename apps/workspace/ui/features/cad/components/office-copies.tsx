@@ -23,7 +23,7 @@ export interface OfficeCopiesCardProps {
   client?: OfficeCadClient
 }
 
-const FACTS = ['what', 'not', 'when', 'where', 'who', 'long'] as const
+const FACTS = ['what', 'not', 'when', 'where', 'who', 'long', 'leaving'] as const
 
 /** What leaves the office's models: said in full, switched off here, and deleted model by model. */
 export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: OfficeCopiesCardProps): JSX.Element {
@@ -56,7 +56,7 @@ export function OfficeCopiesCard({ storedIn, client = HTTP_OFFICE_CAD_CLIENT }: 
           <Field orientation="horizontal">
             <div className="flex flex-col gap-1">
               <FieldLabel htmlFor="org-model-sharing">{t('office.copies.switch')}</FieldLabel>
-              <FieldDescription>{t('office.copies.switchHint')}</FieldDescription>
+              <FieldDescription>{t('office.copies.switchHint', { switch: t('sharing.switch'), place: nameOf('ownComputers') })}</FieldDescription>
             </div>
             <OfficeCopyingSwitch id="org-model-sharing" />
           </Field>

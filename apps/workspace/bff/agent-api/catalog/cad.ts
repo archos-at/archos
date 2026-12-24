@@ -227,8 +227,8 @@ export const cadOperations = [
     summary: 'Say which Archicad model belongs to this project',
     description:
       'Remembers, for this person, that the open model with `projectKey` is this project. `view: status` lists models not linked yet. ' +
-      'From then on its state reaches the project by itself and every project member can see it: say so. When the project already has ' +
-      'models, ask whether it is one of them and name it in `sameModelAs`. A model with `shares: null` was linked before sharing existed: ' +
+      'Its state reaches the project, where every project member can see it, only after the person says yes in `shares`: ask them, and leave `shares` out until they answer. ' +
+      'When the project already has models, ask whether it is one of them and name it in `sameModelAs`. A model with `shares: null` has no answer yet: ' +
       'ask the person, then link it again with their answer in `shares`.',
     method: 'PUT',
     path: '/api/projects/[id]/cad/link',

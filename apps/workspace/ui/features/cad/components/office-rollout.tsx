@@ -69,7 +69,18 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
         </Step>
         <Step number={4}>
           {t('install.office.mine.send')}
-          <Button type="button" size="sm" className="mt-2 flex" onClick={() => void copy()} data-attr="cad-rollout-copy">
+          <div className="mt-1">
+            <MoreInPlace label={t('install.office.read')} open={reads} onOpenChange={setReads} data-attr="cad-rollout-read">
+              <pre
+                ref={copied === 'refused' ? markWhole : undefined}
+                className="bg-desk rounded-surface text-meta p-3 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]"
+                data-testid="cad-rollout-text"
+              >
+                {reads && written()}
+              </pre>
+            </MoreInPlace>
+          </div>
+          <Button type="button" size="sm" className="mt-1 flex" onClick={() => void copy()} data-attr="cad-rollout-copy">
             {copied === 'yes' ? <Check aria-hidden /> : <Copy aria-hidden />}
             {t('install.office.copy')}
           </Button>
@@ -86,15 +97,6 @@ function MyPart({ installers }: { installers: readonly CadInstaller[] }): JSX.El
           </span>
         </Step>
       </ol>
-      <MoreInPlace label={t('install.office.read')} open={reads} onOpenChange={setReads} data-attr="cad-rollout-read">
-        <pre
-          ref={copied === 'refused' ? markWhole : undefined}
-          className="bg-desk rounded-surface text-meta p-3 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]"
-          data-testid="cad-rollout-text"
-        >
-          {reads && written()}
-        </pre>
-      </MoreInPlace>
     </OfficeQuestion>
   )
 }

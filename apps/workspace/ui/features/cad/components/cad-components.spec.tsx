@@ -600,7 +600,7 @@ describe('the doorway', () => {
     expect(onProject).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: /Wohnbau Lindengasse/ }))
     await waitFor(() => expect(onProject).toHaveBeenCalledWith('p7'))
-    expect(link).toHaveBeenCalledWith('p7', 'k')
+    expect(link).toHaveBeenCalledWith('p7', 'k', undefined)
   })
 
   it('makes the project after the name of the model, once, even when linking needs a second press', async () => {
@@ -623,7 +623,7 @@ describe('the doorway', () => {
     fireEvent.click(make)
     await waitFor(() => expect(link).toHaveBeenCalledTimes(2))
     expect(createProject).toHaveBeenCalledExactlyOnceWith('Lindengasse 12 Wohnbau')
-    expect(link).toHaveBeenLastCalledWith('p9', 'k')
+    expect(link).toHaveBeenLastCalledWith('p9', 'k', undefined)
   })
 })
 

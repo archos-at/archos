@@ -34,15 +34,18 @@ describe('the computers of the office', () => {
     expect(stolen).toHaveTextContent('Zuletzt offen: Wohnbau Lindengasse, 1 Projekt, das Sie nicht öffnen dürfen')
   })
 
-  it('says what ending stops and what it leaves open, and ends only on the second press', async () => {
+  it('says what ending stops, what stays and what to do afterwards, in that order, and ends only on the second press', async () => {
     const office = client()
     draw(<OfficeComputersCard seesAll client={office} />)
     fireEvent.click(await screen.findByRole('button', { name: /Lenovo ThinkPad X1 Carbon, Jonas Weiß/ }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Lenovo ThinkPad X1 Carbon · Windows · Rechnername „NB-0417“, Jonas Weiß')
     expect(dialog).toHaveTextContent('Eine bestätigte Änderung, mit der Archicad dort noch nicht begonnen hat, unterbleibt.')
-    expect(dialog).toHaveTextContent('Wer danach an diesem Rechner arbeitet, verbindet ihn mit dem eigenen Zugang neu, auch Jonas Weiß selbst.')
-    expect(dialog).toHaveTextContent('Hat sie das Büro verlassen, nehmen Sie ihr den Zugang zum Büro, dann gilt auch diese nicht mehr')
+    expect(dialog.textContent).toMatch(
+      /Das hört sofort auf.*Das bleibtJonas Weiß bleibt im Büro und arbeitet im Browser weiter wie bisher\.Die Archicad-Dateien auf dem Rechner und die Fassungen, die schon im Projekt liegen\..*Danach/
+    )
+    expect(dialog).toHaveTextContent(/Wer an diesem Rechner wieder mit .+ arbeiten will, meldet sich dort in Archicad neu an\. Das kann auch Jonas Weiß\./)
+    expect(dialog).toHaveTextContent('Hat Jonas Weiß das Büro verlassen, entfernen Sie den Zugang zum Büro. Dann gilt auch die Anmeldung im Browser nicht mehr')
     expect(within(dialog).getByRole('link', { name: 'Personen & Zugriff' })).toHaveAttribute('href', '/app/organization/access')
     expect(office.endComputer).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Verbindung beenden' }))
@@ -111,6 +114,22 @@ describe('what is copied from the models', () => {
     expect(screen.getByText(/2 weitere Modelle liegen dort, wo Sie nicht hineinsehen dürfen/)).toBeInTheDocument()
   })
 
+  it('says how long versions stay, what ends them, and that they stay when a person leaves', async () => {
+    draw(card(client()))
+    await screen.findAllByTestId('office-copied-model')
+    expect(screen.getByText(/^Von selbst gelöscht werden nur Zwischenstände: .* Diese bleiben, bis jemand sie löscht oder das Projekt gelöscht wird\./)).toBeInTheDocument()
+    expect(screen.getByText('Wenn jemand geht')).toBeInTheDocument()
+    expect(screen.getByText(/^Die Fassungen bleiben im Projekt, auch die von den Rechnern dieser Person\./)).toBeInTheDocument()
+  })
+
+  it('says the office switch holds for every model, and names the same switch of each model in the profile', async () => {
+    draw(card(client()))
+    await screen.findAllByTestId('office-copied-model')
+    expect(screen.getByTestId('model-sharing')).toHaveTextContent(
+      'Ein einzelnes Modell schalten Sie unten bei seinem Projekt ab, mit „Ins Projekt kopieren“. Denselben Schalter je Modell hat jede Person im Profil unter „Archicad auf Ihren Rechnern“'
+    )
+  })
+
   it('shows a model in two projects once, the projects beneath it, and says where new versions go', async () => {
     const inBoth = [officeModels[0], { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' }, standing: { ...officeModels[0].standing, copying: { kind: 'not-sent' as const } } }]
     draw(card(client({ models: () => Promise.resolve({ models: inBoth, hidden: 0 }) })))
@@ -121,7 +140,7 @@ describe('what is copied from the models', () => {
     expect(sent).toHaveTextContent('Projekt Wohnbau Lindengasse')
     expect(left).toHaveTextContent('Projekt BIM-Referenzmodell')
     expect(model).toHaveTextContent('in 2 Projekten')
-    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent('Neue Fassungen bekommt nur das Projekt Wohnbau Lindengasse, denn nur dorthin schickt Archicad die Datei. Die älteren Fassungen im anderen Projekt bleiben erhalten.')
+    expect(within(model).getByTestId('office-copied-where-new')).toHaveTextContent('Nur das Projekt „Wohnbau Lindengasse“ bekommt neue Fassungen. Archicad schickt die Datei nur dorthin. Im anderen Projekt bleiben die älteren Fassungen.')
     expect(within(sent).getByRole('switch', { name: '„Lindengasse 12, Einreichung“ ins Projekt „Wohnbau Lindengasse“ kopieren' })).toBeInTheDocument()
     expect(within(left).queryByRole('switch')).toBeNull()
     expect(left).toHaveTextContent('Kein Rechner schickt die Datei aus Archicad in dieses Projekt.')
@@ -130,7 +149,7 @@ describe('what is copied from the models', () => {
   it('names every project new versions go to, and says so where they go to none', async () => {
     const elsewhere = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' } }
     draw(card(client({ models: () => Promise.resolve({ models: [officeModels[0], elsewhere], hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Neue Fassungen bekommen die Projekte Wohnbau Lindengasse und BIM-Referenzmodell: Jeder Rechner schickt die Datei in das Projekt, mit dem er sie verknüpft hat.')
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Die Projekte „Wohnbau Lindengasse“ und „BIM-Referenzmodell“ bekommen neue Fassungen. Jeder Rechner schickt die Datei in das Projekt, mit dem er sie verknüpft hat.')
     expect(screen.getAllByRole('switch', { name: /ins Projekt „.+“ kopieren/ })).toHaveLength(2)
     cleanup()
     const nowhere = [officeModels[0], elsewhere].map((place) => ({ ...place, standing: { ...place.standing, copying: { kind: 'not-sent' as const } } }))
@@ -143,7 +162,7 @@ describe('what is copied from the models', () => {
     const paused = { ...officeModels[0], standing: { ...officeModels[0].standing, copying: { kind: 'paused' as const, since: '2026-12-20T08:00:00Z', by: null } } }
     const left = { ...officeModels[0], id: 'other', project: { id: 'p-2', name: 'BIM-Referenzmodell' }, standing: { ...officeModels[0].standing, copying: { kind: 'not-sent' as const } } }
     draw(card(client({ models: () => Promise.resolve({ models: [paused, left], hidden: 0 }) })))
-    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Gerade bekommt keines dieser Projekte neue Fassungen: Im Projekt Wohnbau Lindengasse ist das Kopieren ausgeschaltet. Die Fassungen, die schon da sind, bleiben erhalten.')
+    expect(await screen.findByTestId('office-copied-where-new')).toHaveTextContent('Gerade bekommt keines dieser Projekte neue Fassungen: Im Projekt „Wohnbau Lindengasse“ ist das Kopieren ausgeschaltet. Die Fassungen, die schon da sind, bleiben erhalten.')
   })
 
   it('switches the office and one model', async () => {
