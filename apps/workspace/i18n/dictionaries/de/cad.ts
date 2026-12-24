@@ -456,7 +456,7 @@ export const cad: typeof en.cad = {
   },
   notice: {
     closed: 'Das Modell ist in Archicad nicht mehr offen. Fragen geht weiter, zum Ändern bitte wieder öffnen.',
-    notConnected: 'Archicad ist noch nicht verbunden.',
+    notConnected: 'Archicad ist nicht verbunden.',
     connect: 'Verbinden',
     elsewhere: '„{model}“ ist mit dem Projekt „{project}“ verknüpft.',
     goThere: 'Dorthin wechseln',

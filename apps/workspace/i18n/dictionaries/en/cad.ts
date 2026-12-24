@@ -442,7 +442,7 @@ export const cad = {
   },
   notice: {
     closed: 'The model is no longer open in Archicad. You can keep asking; open it again to change it.',
-    notConnected: 'Archicad is not connected yet.',
+    notConnected: 'Archicad is not connected.',
     connect: 'Connect',
     elsewhere: '“{model}” is linked to the project “{project}”.',
     goThere: 'Go there',
