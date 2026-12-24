@@ -11,7 +11,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { useSheetPull } from '@/components/ui/sheet-pull'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
-import { focusPanelUnderFinger, type TouchFocus } from '@/components/ui/overlay-focus'
+import { focusPanelUnderFinger, openerOfOverlay, returnLostFocus, type TouchFocus } from '@/components/ui/overlay-focus'
 
 const Dialog = DialogPrimitive.Root
 
@@ -183,11 +183,13 @@ const DialogContent = React.forwardRef<
       instant = false,
       touchFocus,
       onOpenAutoFocus,
+      onCloseAutoFocus,
       ...props
     },
     ref
   ) => {
     const t = useTranslations(commonCopy)
+    const opener = React.useRef<HTMLElement | null>(null)
     const closeName = closeLabel ?? t('actions.close')
     const closeRef = React.useRef<HTMLButtonElement>(null)
     const dismiss = React.useCallback(() => closeRef.current?.click(), [])
@@ -212,8 +214,13 @@ const DialogContent = React.forwardRef<
           data-mobile-presentation={presentation}
           data-instant={instant || undefined}
           onOpenAutoFocus={(event) => {
+            opener.current = openerOfOverlay()
             onOpenAutoFocus?.(event)
             focusPanelUnderFinger(event, touchFocus)
+          }}
+          onCloseAutoFocus={(event) => {
+            onCloseAutoFocus?.(event)
+            if (!event.defaultPrevented) returnLostFocus(opener.current)
           }}
           className={cn(
             'bg-popover text-popover-foreground fixed left-[50%] top-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-1 gap-4 overflow-y-auto overscroll-contain rounded-overlay p-6 shadow-lg sm:max-w-lg',

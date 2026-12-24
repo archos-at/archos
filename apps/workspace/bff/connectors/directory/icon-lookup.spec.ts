@@ -14,7 +14,10 @@ const save = vi.fn(async ({ id }: EntryAtDomain, icon: ConnectorIcon | null) => 
 
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: (_: string, run: () => unknown) => run() }))
 vi.mock('../outbound', () => ({ openOutbound: () => ({ fetch: async () => new Response(), close: async () => undefined }) }))
-vi.mock('../icon', () => ({ findIcon: (url: string) => new Promise((answer) => answers.set(url, answer)) }))
+vi.mock('../icon', async (original) => ({
+  ...(await original<typeof import('../icon')>()),
+  findIcon: (url: string) => new Promise((answer) => answers.set(url, answer)),
+}))
 vi.mock('./repository', () => ({
   saveDirectoryIcon: (entry: EntryAtDomain, icon: ConnectorIcon | null) => save(entry, icon),
   selectDirectoryIcon: async (id: string) => {

@@ -212,6 +212,36 @@ describe('a question while a connector is being switched off', () => {
     expect(switchChatConnector).toHaveBeenCalledWith(CONVERSATION, { connectorId: 'drive', on: false })
   })
 
+  it('is no turn the server could be asked for before it has gone out', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    expect(socket().options.openTurns()).toEqual([])
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(sentOf('user_message')).toHaveLength(1))
+    const turnId = sentOf('user_message')[0]!.message_id as string
+    deliver(retarget(answered.slice(0, 1), CONVERSATION, turnId))
+    expect(socket().options.openTurns()).toEqual([expect.objectContaining({ turnId })])
+  })
+
+  it('goes out over the same connection when the person looks at another chat meanwhile', async () => {
+    const { result } = open(conversationOf(CONVERSATION))
+    let store!: (state: { connectors: [] }) => void
+    switchChatConnector.mockReturnValueOnce(new Promise((resolve) => (store = resolve)))
+    void chooseConnector(CONVERSATION, 'drive', false)
+    act(() => void result.current.sendMessage('Was liegt im Ordner?'))
+    const first = socket()
+    const other = conversationOf('00000000-0000-4000-8000-0000000000aa')
+    act(() => useChatStore.setState(({ conversations }) => ({ conversations: [...conversations, other], currentConversation: other })))
+    expect(first.close).not.toHaveBeenCalled()
+
+    await act(async () => store({ connectors: [] }))
+    await waitFor(() => expect(first.sent).toContainEqual(expect.objectContaining({ type: 'user_message', text: 'Was liegt im Ordner?' })))
+  })
+
   it('does not go out when the switch could not be stored: the turn ends and the chat says why', async () => {
     const { result } = open(conversationOf(CONVERSATION))
     switchChatConnector.mockRejectedValue(new Error('down'))

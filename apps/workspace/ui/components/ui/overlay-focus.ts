@@ -15,3 +15,18 @@ export function focusPanelUnderFinger(event: Event, touchFocus: TouchFocus = 'pa
   const panel = event.currentTarget
   if (panel instanceof HTMLElement) panel.focus()
 }
+
+const TYPING = 'input, textarea, [contenteditable="true"]'
+
+/** What has the focus as an overlay opens. An entry of a menu goes with its menu, so there it is the button of the menu. */
+export function openerOfOverlay(focused: Element | null = document.activeElement): HTMLElement | null {
+  const menu = focused?.closest('[role="menu"]')
+  if (menu) return openerOfOverlay(document.getElementById(menu.getAttribute('aria-labelledby') ?? ''))
+  return focused instanceof HTMLElement ? focused : null
+}
+
+export function returnLostFocus(opener: HTMLElement | null): void {
+  const lost = document.activeElement === null || document.activeElement === document.body
+  if (!lost || !opener?.isConnected || (isCoarsePointer() && opener.matches(TYPING))) return
+  opener.focus({ preventScroll: true })
+}

@@ -9,11 +9,11 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { pageForReader } from '@/lib/documents/text-file-name'
 import {
-  autoPreference,
   setViewerActionsAuto,
   showViewerAction,
   undoViewerAction,
   useViewerActionStore,
+  useViewerActionsAuto,
   viewerActionsOf,
   type ViewerActionEntry,
   type ViewerActionName,
@@ -103,7 +103,7 @@ const Row: FC<{ entry: ViewerActionEntry }> = ({ entry }) => {
 export const ViewerActionsSwitch: FC<{ className?: string }> = ({ className }) => {
   const t = useTranslations(chatCopy)
   const switchId = useId()
-  const auto = useViewerActionStore(autoPreference)
+  const auto = useViewerActionsAuto()
   return (
     <div className={className ?? 'flex items-center gap-2 text-[11px] text-muted-foreground'}>
       <Switch id={switchId} checked={auto} onCheckedChange={setViewerActionsAuto} aria-describedby={`${switchId}-hint`} />

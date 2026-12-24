@@ -55,6 +55,7 @@ export const connectorDirectoryReading = pgTable('connector_directory_reading', 
   passStartedAt: timestamp('pass_started_at', { withTimezone: true }),
   passFinishedAt: timestamp('pass_finished_at', { withTimezone: true }),
   changesReadUntil: timestamp('changes_read_until', { withTimezone: true }),
+  listingRules: smallint('listing_rules'),
   rankingTriedAt: timestamp('ranking_tried_at', { withTimezone: true }),
   rankingReadAt: timestamp('ranking_read_at', { withTimezone: true }),
 })

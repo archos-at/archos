@@ -1,5 +1,5 @@
 import 'server-only'
-import { SdkHttpError } from '@modelcontextprotocol/client'
+import { IssuerMismatchError, SdkHttpError } from '@modelcontextprotocol/client'
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { ApiError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEvent, type AuditMetadata } from '@/lib/audit/service'
@@ -9,17 +9,15 @@ import { BaseUrlRefused } from '@/lib/llm-credentials/base-url'
 import { memberConnectorsAllowed } from '@/lib/organizations/member-connectors'
 import { accessFor, expired } from './access'
 import { saveTools } from './accounts'
-import { ConnectorAddressError, ConnectorSignInError, ConnectorUnreachableError, foundIn } from './errors'
+import { ConnectorAddressError, ConnectorIssuerError, ConnectorSignInError, ConnectorUnreachableError, foundIn } from './errors'
 import { requireConnectors } from './feature'
-import { findIcon, type ServerIdentity } from './icon'
+import { findIcon, iconIsFresh, type ServerIdentity } from './icon'
 import { openOutbound, type Outbound } from './outbound'
 import { iconPathOf, isPaused, saveIcon, selectConnections, type Connection, type Person } from './repository'
 import { SignInNeeded, readTools, type ServerReading } from './server'
 import { settingOf } from './tool-settings'
 import type { ConnectorTool } from './vocabulary'
 import type { ConnectorView } from './wire'
-
-const ICON_FRESH_MS = 30 * 24 * 60 * 60 * 1000
 
 export const personOf = (session: AuthorizedSession): Person => ({ organizationId: session.organizationId, userId: session.userId })
 
@@ -28,8 +26,7 @@ export const mayServeOffice = (session: AuthorizedSession): boolean => hasPermis
 export const hostOf = (url: string): string => new URL(url).host
 
 function addressWithoutKey(url: string, manages: boolean): string {
-  const { origin, pathname, search } = new URL(url)
-  return search && (!manages || actingReaderIsAgent()) ? `${origin}${pathname}` : url
+  return manages && !actingReaderIsAgent() ? url : new URL(url).origin
 }
 
 export function viewOf(session: AuthorizedSession, connection: Connection, membersMayAdd: boolean): ConnectorView {
@@ -62,7 +59,7 @@ export function viewOf(session: AuthorizedSession, connection: Connection, membe
 export async function requireConnection(session: AuthorizedSession, id: string): Promise<Connection> {
   requireConnectors(session)
   const [connection] = await selectConnections(personOf(session), id)
-  if (!connection) throw new NotFoundError('Connector not found')
+  if (!connection) throw new NotFoundError('Connector not found', { reason: 'connector-gone' })
   return connection
 }
 
@@ -79,6 +76,7 @@ export const viewNow = async (session: AuthorizedSession, id: string): Promise<C
 
 type ConnectorAuditAction =
   | 'connector.added'
+  | 'connector.sign_in_way_changed'
   | 'connector.removed'
   | 'connector.signed_in'
   | 'connector.signed_out'
@@ -112,6 +110,7 @@ export async function reaching<T>(person: Person, connection: Connection, run: (
     if (foundIn(error, SignInNeeded) || foundIn(error, SdkHttpError)?.status === 401) throw await expired(person, connection)
     const refused = foundIn(error, BaseUrlRefused)
     if (refused) throw new ConnectorAddressError(refused.message)
+    if (foundIn(error, IssuerMismatchError)) throw new ConnectorIssuerError(connection.connector.name)
     console.warn(`[connectors] ${hostOf(connection.connector.url)} failed: ${error instanceof Error ? error.name : 'unknown'}`)
     throw new ConnectorUnreachableError(connection.connector.name)
   } finally {
@@ -120,7 +119,7 @@ export async function reaching<T>(person: Person, connection: Connection, run: (
 }
 
 export async function keepIcon(person: Person, { connector, icon }: Pick<Connection, 'connector' | 'icon'>, server: ServerIdentity, outbound: Outbound): Promise<void> {
-  const fresh = icon !== null && Date.now() - icon.lookedAt.getTime() < ICON_FRESH_MS
+  const fresh = icon !== null && iconIsFresh(icon.lookedAt, icon.version !== null)
   if (fresh && (icon.namedByServer || !server.icons?.length)) return
   try {
     await saveIcon(person, connector.id, await findIcon(connector.url, server, outbound))

@@ -104,6 +104,30 @@ describe('connectors in the attach menu', () => {
     expect(await within(menu).findByRole('menuitemcheckbox', { name: 'Google Drive' })).toHaveAttribute('aria-checked', 'false')
   })
 
+  test('a choice made while the menu reads the chat again is not undone by that read', async () => {
+    const list = Promise.withResolvers<void>()
+    let reads = 0
+    serveChat()
+    server.use(
+      http.get('/api/connectors', async () => {
+        reads += 1
+        if (reads > 1) await list.promise
+        return HttpResponse.json({ connectors: [connector(DRIVE, 'Google Drive')], mayAddOwn: true, mayAddForOffice: false })
+      })
+    )
+    const { user } = await openConnectors('c-1')
+    await screen.findByRole('menuitemcheckbox', { name: 'Google Drive' })
+    await user.keyboard('{ArrowLeft}{ArrowRight}')
+    await waitFor(() => expect(reads).toBe(2))
+    const drive = await screen.findByRole('menuitemcheckbox', { name: 'Google Drive' })
+    await user.click(drive)
+    await waitFor(() => expect(switched).toHaveLength(1))
+    list.resolve()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(drive).toHaveAttribute('aria-checked', 'false')
+  })
+
   test('before the chat exists the choice stays here and nothing is sent', async () => {
     serveConnectors([connector(DRIVE, 'Google Drive')])
     const { user, menu } = await openConnectors(null)

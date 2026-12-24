@@ -38,7 +38,7 @@ import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
 import { focusShelfOf } from '../composer-types'
-import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
+import { createTurnDriver, notAskedYet, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
 import { createDriverPool, type DriverPool } from '../lib/turn-driver-pool'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import {
@@ -387,6 +387,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
       const subjectName = subject?.filename?.trim() || subject?.title?.trim() || undefined
       const effort = reasoningEffort ?? useEffortStore.getState().levelForSend(conversationId)
       const posthogSessionId = getPosthogSessionId()
+      notAskedYet.add(messageId)
       useChatStore.getState().beginTurn(conversationId, messageId, effort)
       capturePosthog('chat_message_sent', {
         has_attachments: sendMetadataOf(conversationId).messageFiles.length > 0,

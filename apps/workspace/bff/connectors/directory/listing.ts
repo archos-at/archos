@@ -1,16 +1,18 @@
-import { getDomain, getDomainWithoutSuffix } from 'tldts'
+import { getDomain, getHostname } from 'tldts'
 import { z } from 'zod'
 import { BaseUrlRefused } from '@/lib/llm-credentials/base-url'
 import { singleLine, truncateGraphemes } from '@/lib/text/graphemes'
 import { connectorAddress } from '../address'
 import type { ConnectorSignIn } from '../vocabulary'
 import { MAX_CONNECTOR_NAME, MAX_CONNECTOR_URL } from '../wire'
+import { inOneWord, nameOfDomain, PUBLIC_SUFFIXES } from './words'
+
+export const LISTING_RULES_VERSION = 1
 
 const MAX_ID = 200
 const MAX_DESCRIPTION = 300
 const MAX_ICONS = 6
 const REMOTE_TYPE = 'streamable-http'
-const PUBLIC_SUFFIXES = { allowPrivateDomains: true }
 
 const headerSchema = z.object({
   name: z.string(),
@@ -70,78 +72,87 @@ function signInOf({ headers = [] }: Remote): ConnectorSignIn | null {
 
 interface Address {
   readonly url: string
+  readonly hostname: string
   readonly domain: string
   readonly signIn: ConnectorSignIn | null
 }
 
 function addressesOf(remote: Remote): Address[] {
-  if (remote.type !== REMOTE_TYPE || remote.url.includes('{') || remote.url.length > MAX_CONNECTOR_URL) return []
+  if (remote.type !== REMOTE_TYPE || remote.url.includes('{')) return []
   try {
     const url = connectorAddress(remote.url)
     const domain = getDomain(url, PUBLIC_SUFFIXES)
-    return domain ? [{ url, domain, signIn: signInOf(remote) }] : []
+    return domain && url.length <= MAX_CONNECTOR_URL ? [{ url, hostname: new URL(url).hostname, domain, signIn: signInOf(remote) }] : []
   } catch (error) {
     if (error instanceof BaseUrlRefused) return []
     throw error
   }
 }
 
-const provenDomain = (id: string): string | null =>
-  getDomain(id.toLowerCase().slice(0, id.indexOf('/')).split('.').toReversed().join('.'), PUBLIC_SUFFIXES)
-
 const RESERVED_FOR_EXAMPLES = new Set(['example.com', 'example.net', 'example.org'])
 const OWN_HOSTS = ['', 'www.', 'mcp.', 'api.', 'app.']
 const PROTOCOL_PATH = /^\/(?:(?:mcp|sse)(?:-[a-z]+)?\/?)?$/
 
-function isPlain({ url, domain }: Address): boolean {
-  const { hostname, pathname } = new URL(url)
-  const isItsOwn = OWN_HOSTS.some((below) => hostname === `${below}${domain}`)
-  return isItsOwn && url === `https://${hostname}${pathname}` && PROTOCOL_PATH.test(pathname) && !RESERVED_FOR_EXAMPLES.has(domain)
+const isOwnHost = (hostname: string, domain: string): boolean => OWN_HOSTS.some((below) => hostname === `${below}${domain}`)
+
+const isWithin = (hostname: string, host: string): boolean => hostname === host || hostname.endsWith(`.${host}`)
+
+function isPlain({ url, hostname, domain }: Address): boolean {
+  const { pathname } = new URL(url)
+  return isOwnHost(hostname, domain) && url === `https://${hostname}${pathname}` && PROTOCOL_PATH.test(pathname) && !RESERVED_FOR_EXAMPLES.has(domain)
+}
+
+interface Publisher {
+  readonly provenHost: string
+  readonly speaksFor: string
+}
+
+function publisherOf(id: string): Publisher | null {
+  const provenHost = id.toLowerCase().slice(0, id.indexOf('/')).split('.').toReversed().join('.')
+  const domain = getDomain(provenHost, PUBLIC_SUFFIXES)
+  return domain ? { provenHost, speaksFor: isOwnHost(provenHost, domain) ? domain : provenHost } : null
 }
 
 const LONGEST = String(MAX_CONNECTOR_URL).length
 
-/** Sorts the entries of one domain, the one to show first: a proven publisher's, then the address most likely to be the service's own. */
-export function orderInDomain({ publisherProven, id, url }: Pick<Listing, 'publisherProven' | 'id' | 'url'>): string {
-  if (publisherProven) return `0${id}`
+/** Sorts the entries of one domain, the one to show first: its owner's, another proven publisher's, then the address most likely to be the service's own. */
+export function orderInDomain({ publisherProven, id, domain, url }: Pick<Listing, 'publisherProven' | 'id' | 'domain' | 'url'>): string {
+  if (publisherProven) return `0${publisherOf(id)?.provenHost === domain ? 0 : 1}${id}`
   const isNamedForIt = url.startsWith('https://mcp.')
   return `1${isNamedForIt ? 0 : 1}${String(url.length).padStart(LONGEST, '0')}${url} ${id}`
 }
-
-const labelOf = (domain: string): string => getDomainWithoutSuffix(domain, PUBLIC_SUFFIXES) ?? domain
 
 const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
 
 const SAYS_NOTHING = new Set(['mcp', 'server'])
 
-function titleFrom(id: string, domain: string, label: string): string {
-  const own = new Set([label, ...domain.split(/[-.]/)])
+function titleFrom(id: string, domain: string): string {
+  const own = new Set(domain.split(/[-.]/))
   const which = id.slice(id.indexOf('/') + 1).toLowerCase().split(/[-._]/)
   const telling = which.filter((word) => !SAYS_NOTHING.has(word) && !own.has(word))
-  return [...label.split('-'), ...telling].filter(Boolean).map(capitalized).join(' ')
+  return [...nameOfDomain(domain).split(/[-.]/), ...telling].filter(Boolean).map(capitalized).join(' ')
 }
 
-function ownListing(id: string, server: z.infer<typeof serverSchema>, { url, domain }: Address, signIn: ConnectorSignIn): Listing {
+function ownListing(id: string, server: z.infer<typeof serverSchema>, domain: string, url: string, signIn: ConnectorSignIn): Listing {
   const { title = '', description = '', websiteUrl, icons = [] } = server
-  const label = labelOf(domain)
   return {
     id,
     publisherProven: true,
-    title: truncateGraphemes(singleLine(title) || titleFrom(id, domain, label), MAX_CONNECTOR_NAME, '…'),
+    title: truncateGraphemes(singleLine(title) || titleFrom(id, domain), MAX_CONNECTOR_NAME, '…'),
     description: truncateGraphemes(singleLine(description), MAX_DESCRIPTION, '…'),
     domain,
-    label,
+    label: inOneWord(nameOfDomain(domain)),
     url,
     signIn,
-    websiteUrl: websiteUrl && getDomain(websiteUrl, PUBLIC_SUFFIXES) === domain ? websiteUrl : null,
+    websiteUrl: websiteUrl && isWithin(getHostname(websiteUrl) ?? '', domain) ? websiteUrl : null,
     icons: icons.slice(0, MAX_ICONS),
   }
 }
 
 /** Somebody listed a service that is not provably theirs. Nothing they wrote about it is kept: the domain speaks for itself. */
 function strangersListing(id: string, { url, domain }: Address): Listing {
-  const label = labelOf(domain)
-  return { id, publisherProven: false, title: capitalized(label), description: '', domain, label, url, signIn: 'automatic', websiteUrl: null, icons: [] }
+  const name = nameOfDomain(domain)
+  return { id, publisherProven: false, title: capitalized(name), description: '', domain, label: inOneWord(name), url, signIn: 'automatic', websiteUrl: null, icons: [] }
 }
 
 export function changeOf(record: unknown): RegistryChange | null {
@@ -152,12 +163,16 @@ export function changeOf(record: unknown): RegistryChange | null {
   const id = read.data.server.name
   const server = serverSchema.safeParse(read.data.server)
   if (status !== 'active' || !server.success) return { id, listing: null }
-  const proven = provenDomain(id)
+  const publisher = publisherOf(id)
   const addresses = server.data.remotes.flatMap(addressesOf)
+  const elsewhere: Listing[] = []
   for (const address of addresses) {
-    if (address.domain === proven && address.signIn) return { id, listing: ownListing(id, server.data, address, address.signIn) }
+    if (address.signIn === null) continue
+    if (publisher && isWithin(address.hostname, publisher.speaksFor)) {
+      return { id, listing: ownListing(id, server.data, publisher.speaksFor, address.url, address.signIn) }
+    }
+    if (isPlain(address)) elsewhere.push(strangersListing(id, address))
   }
-  const elsewhere = addresses.filter((address) => address.domain !== proven && isPlain(address)).map((address) => strangersListing(id, address))
   const [first = null] = elsewhere.toSorted((a, b) => (orderInDomain(a) < orderInDomain(b) ? -1 : 1))
   return { id, listing: first }
 }

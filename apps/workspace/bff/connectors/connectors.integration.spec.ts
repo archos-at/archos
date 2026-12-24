@@ -1,10 +1,12 @@
 /**
  * @vitest-environment node
  */
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { SERVICE_URL, outsideService, type OutsideService } from './outside-service.fixtures'
+import { SERVICE_URL, json, outsideService, type OutsideService } from './outside-service.fixtures'
+import { connectorCallbackQuery } from './wire'
 
 const recordAuditEvent = vi.fn(async (_event: { action: string; metadata?: Record<string, unknown> }) => undefined)
 vi.mock('@/lib/audit/service', async (original) => ({
@@ -71,6 +73,9 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const outcome = await as(session, () => connectors.finishConnectorSignIn(session, service.approve(signInUrl ?? ''), REQUEST))
     expect(outcome).toEqual({ connectorId: id, problem: null })
   }
+
+  const comeBack = (session: AuthorizedSession, answer: Record<string, string>) =>
+    as(session, () => connectors.finishConnectorSignIn(session, connectorCallbackQuery.parse(answer), REQUEST))
 
   async function chatOf(session: AuthorizedSession): Promise<string> {
     chats += 1
@@ -188,6 +193,71 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect((await call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).text).toBe('Einreichplan.pdf')
   })
 
+  it('still takes a yes after a no, and tells a repeated no the same', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const yes = service.approve(signInUrl ?? '')
+    const no = { state: yes.state, error: 'access_denied', iss: yes.iss }
+    expect(await comeBack(asker, no)).toEqual({ connectorId: id, problem: 'declined' })
+    expect(await comeBack(asker, no)).toEqual({ connectorId: id, problem: 'declined' })
+    expect(await comeBack(colleague, no)).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await comeBack(asker, yes)).toEqual({ connectorId: id, problem: null })
+  })
+
+  it('does not blame the person for an error of the service, and logs its code only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const { state } = service.approve(signInUrl ?? '')
+    const answer = { state, error: 'server_error', error_description: 'asker@office.example is unknown' }
+    expect(await comeBack(asker, answer)).toEqual({ connectorId: id, problem: 'failed' })
+    expect(warn.mock.calls).toEqual([['[connectors] service.example ended a sign-in: server_error']])
+    warn.mockRestore()
+  })
+
+  it.each([
+    ['signs out', () => connectors.signOutOfConnector],
+    ['removes the connector', () => connectors.removeConnector],
+  ])('keeps no sign-in that arrives after the person %s, and gives it back to the service', async (_what, ending) => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    service.during('authorization_code', () => as(asker, async () => void (await ending()(asker, id, REQUEST))))
+    expect(await comeBack(asker, service.approve(signInUrl ?? ''))).toEqual({ connectorId: id, problem: 'failed' })
+    expect(service.revoked).toHaveLength(1)
+    const [account] = await as(asker, () => db.execute(sql`select status, sealed_sign_in from connector_accounts`))
+    expect(account ?? { status: 'signed_out', sealed_sign_in: null }).toEqual({ status: 'signed_out', sealed_sign_in: null })
+  })
+
+  it('says that a service has no sign-in page and wants a key, for a person and for the office', async () => {
+    service = outsideService({ signIn: false, key: 'secret-key' })
+    for (const { id } of [await add(asker), await add(admin, { forOffice: true })]) {
+      expect(await begin(asker, id)).toMatchObject({ needs: 'key', signInUrl: null, connector: { status: 'signed_out' } })
+    }
+  })
+
+  it('says that the sign-in page names itself differently, before the person goes there and after', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+    const answer = { ...service.approve(signInUrl ?? ''), iss: 'https://other.example' }
+    expect(await comeBack(asker, answer)).toEqual({ connectorId: id, problem: 'issuer-mismatch' })
+    service.describeSignInDifferently({ issuer: 'https://other.example' })
+    await expect(begin(asker, id)).rejects.toMatchObject({ details: { reason: 'connector-issuer-mismatch' } })
+  })
+
+  it('says that the service refused the registered app', async () => {
+    const { id } = await add(asker, { clientId: 'office-app', clientSecret: 'mistyped' })
+    const { signInUrl } = await begin(asker, id)
+    service.answerFromNowOn('/token', () => json({ error: 'invalid_client' }, 401))
+    expect(await comeBack(asker, service.approve(signInUrl ?? ''))).toEqual({ connectorId: id, problem: 'app-refused' })
+  })
+
+  it('takes a key the service answers with 403 for a refused one', async () => {
+    service = outsideService({ signIn: false, key: 'secret-key' })
+    const { id } = await add(asker, { signIn: 'key' })
+    service.answerFromNowOn('/mcp', () => json({ error: 'forbidden' }, 403))
+    await expect(begin(asker, id, 'wrong')).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+  })
+
   it('takes a key where the service wants one', async () => {
     service = outsideService({ signIn: false, key: 'secret-key' })
     const { id } = await add(asker, { signIn: 'key' })
@@ -259,7 +329,9 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const { id } = await add(asker)
     await signIn(asker, id)
     const chat = await chatOf(asker)
-    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400 })
+    await expect(call(asker, chat, id, 'share_file', { file: 'a' })).rejects.toMatchObject({ status: 400, details: { reason: 'connector-misfit' } })
+    await expect(call(asker, chat, id, 'print_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-tool-gone' } })
+    await expect(call(asker, chat, randomUUID(), 'share_file', {})).rejects.toMatchObject({ status: 404, details: { reason: 'connector-gone' } })
     await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['delete_file'], setting: 'blocked' }, REQUEST))
     await expect(call(asker, chat, id, 'delete_file', { file: 'a' })).rejects.toMatchObject({ status: 403 })
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
@@ -368,7 +440,21 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     const chat = await chatOf(asker)
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, { query: 'share a file with somebody', limit: 1 }))
     expect(found.tools.map(({ tool }) => tool)).toEqual(['share_file'])
-    expect(found.more).toBe(3)
+    expect(found.others).toEqual([{ id, connector: 'Files', tools: ['search_files', 'delete_file', 'fails'] }])
+  })
+
+  it('answers names with those tools alone, and names every tool where the query singles none out', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const chat = await chatOf(asker)
+    const find = async (query?: string) => {
+      const { tools, others } = await inChat(asker, chat, () => connectors.findConnectorTools(asker, { query, limit: 2 }))
+      return [tools.map(({ tool }) => tool), others.flatMap((other) => other.tools)]
+    }
+    const all = ['search_files', 'share_file', 'delete_file', 'fails']
+    expect(await find('delete_file, search_files')).toEqual([['search_files', 'delete_file'], ['share_file', 'fails']])
+    expect(await find('delete_file list_workspaces')).toEqual([['delete_file', 'search_files'], ['share_file', 'fails']])
+    for (const nothingSingledOut of [undefined, 'zebra crossing']) expect(await find(nothingSingledOut)).toEqual([[], all])
   })
 
   it('renews the sign-in once when several calls find it run out', async () => {
@@ -398,7 +484,25 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     await expect(call(asker, chat, id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
     expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
     const found = await inChat(asker, chat, () => connectors.findConnectorTools(asker, {}))
-    expect(found).toEqual({ instructions: [], tools: [], more: 0, unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+    expect(found).toEqual({ instructions: [], tools: [], others: [], unavailable: [{ connector: 'Files', why: 'signed-out' }] })
+  })
+
+  it('asks for a new sign-in where the service calls this one dead in words of its own', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.answerFromNowOn('/token', () => json({ error: 'bad_refresh_token' }))
+    await expect(call(asker, await chatOf(asker), id, 'search_files', { query: 'x' })).rejects.toMatchObject({ code: 'CONNECTOR_SIGNED_OUT' })
+    expect((await as(asker, () => connectors.getConnector(asker, id))).status).toBe('expired')
+  })
+
+  it('goes on with a newer sign-in that came in during a renewal, and hands the renewed one back', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    service.forgetAccess()
+    service.during('refresh_token', () => signIn(asker, id))
+    expect((await as(asker, () => connectors.refreshConnectorTools(asker, id))).status).toBe('signed_in')
+    expect(service.revoked).toHaveLength(1)
   })
 
   it('hands the agent what the service says about its tools, only beside tools of that service', async () => {
@@ -458,6 +562,19 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect([Buffer.from(image).toString(), type]).toEqual([svg, 'image/svg+xml'])
     await expect(as(colleague, () => connectors.getConnectorIcon(colleague, added.id))).rejects.toMatchObject({ status: 404 })
     expect([...(await as(colleague, () => db.execute(sql`select connector_id from connector_icons`)))]).toEqual([])
+  })
+
+  it('looks again for a picture that was not there when the connector was added', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    const lookedAt = async () => (await as(asker, () => db.execute(sql`select looked_at from connector_icons where connector_id = ${id}`)))[0]?.looked_at
+    const first = await lookedAt()
+    await refresh(id)
+    expect(await lookedAt()).toEqual(first)
+    await as(asker, () => db.execute(sql`update connector_icons set looked_at = now() - interval '61 minutes' where connector_id = ${id}`))
+    const anHourOld = await lookedAt()
+    await refresh(id)
+    expect(await lookedAt()).not.toEqual(anHourOld)
   })
 
   const refresh = (id: string) => as(asker, () => connectors.refreshConnectorTools(asker, id))
@@ -537,13 +654,49 @@ describe.skipIf(!url)('connectors against live Postgres', () => {
     expect(service.requests).toHaveLength(asked)
   })
 
-  it('shows the part of an address that may hold a key to nobody but who manages the connector', async () => {
-    const address = `${SERVICE_URL}?key=secret`
+  it.each([`${SERVICE_URL}?key=secret`, `${SERVICE_URL}/secret`])('shows an address that may hold a key to nobody but who manages the connector: %s', async (address) => {
     const { id, url: seen } = await add(admin, { forOffice: true, url: address })
     expect(seen).toBe(address)
-    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe(SERVICE_URL)
+    expect((await as(asker, () => connectors.getConnector(asker, id))).url).toBe('https://service.example')
     const toAgent = await as(admin, () => runAsActingSession(admin, () => connectors.getConnector(admin, id), 'agent'))
-    expect(toAgent.url).toBe(SERVICE_URL)
+    expect(toAgent.url).toBe('https://service.example')
+  })
+
+  it('takes a registered app for the address a person already has, and keeps what they set there', async () => {
+    const { id } = await add(asker)
+    await signIn(asker, id)
+    await as(asker, () => connectors.changeToolSetting(asker, id, { tools: ['share_file'], setting: 'blocked' }, REQUEST))
+
+    const again = await add(asker, { name: 'Office files', clientId: 'app-1', clientSecret: 'app-secret' })
+    expect(again).toMatchObject({ id, name: 'Office files', status: 'signed_out' })
+    expect(again.tools.find(({ name }) => name === 'share_file')?.setting).toBe('blocked')
+    expect(service.revoked).toHaveLength(1)
+    const { signInUrl } = await begin(asker, id)
+    expect(new URL(signInUrl ?? '').searchParams.get('client_id')).toBe('app-1')
+    await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_in' })
+    expect(JSON.stringify(recordAuditEvent.mock.calls)).not.toContain('app-secret')
+  })
+
+  it('takes a key in place of a sign-in page there, and lets no sign-in from before finish', async () => {
+    const { id } = await add(asker)
+    const { signInUrl } = await begin(asker, id)
+
+    expect(await add(asker, { signIn: 'key' })).toMatchObject({ id, signIn: 'key', status: 'signed_out' })
+    const late = await as(asker, () => connectors.finishConnectorSignIn(asker, service.approve(signInUrl ?? ''), REQUEST))
+    expect(late).toEqual({ connectorId: null, problem: 'lapsed' })
+    expect(await as(asker, () => connectors.getConnector(asker, id))).toMatchObject({ status: 'signed_out' })
+  })
+
+  it('takes another way to sign in only for the person’s own connector', async () => {
+    const office = await add(admin, { forOffice: true })
+    const theirs = await add(colleague)
+    const own = await add(asker, { clientId: 'app-1' })
+
+    expect([office.id, theirs.id]).not.toContain(own.id)
+    expect(new URL((await begin(colleague, theirs.id)).signInUrl ?? '').searchParams.get('client_id')).not.toBe('app-1')
+    await expect(add(admin, { forOffice: true, clientId: 'app-2' })).rejects.toMatchObject({ status: 409 })
+    await expect(add(asker)).rejects.toMatchObject({ status: 409 })
   })
 
   it('refuses the same address twice and an address inside our network', async () => {

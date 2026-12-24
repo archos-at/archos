@@ -59,11 +59,17 @@ export const connectors: typeof en.connectors = {
     failed: 'Die Anmeldung bei {name} hat nicht geklappt. Versuchen Sie es noch einmal.',
     unreachable: '{name} antwortet nicht. Versuchen Sie es später noch einmal.',
     unread: 'Sie sind bei {name} angemeldet, aber die Liste der Werkzeuge ist nicht angekommen. Laden Sie sie noch einmal.',
+    'issuer-mismatch': 'Die Anmeldeseite von {name} nennt eine andere Adresse als der Dienst. {productName} verwendet sie nicht.',
     'key-refused': '{name} nimmt diesen Schlüssel nicht an.',
+    'app-refused':
+      '{name} nimmt die registrierte App nicht an. Die Administration Ihres Büros muss den Konnektor mit der richtigen Client-ID und dem richtigen Secret neu hinzufügen.',
     'registered-app':
       '{name} nimmt nur eine registrierte App an. Die Administration Ihres Büros muss den Konnektor mit einer Client-ID neu hinzufügen.',
+    key: '{name} hat keine Anmeldeseite, sondern nimmt einen API-Schlüssel. Die Administration Ihres Büros muss den Konnektor neu hinzufügen und dabei „Mit einem API-Schlüssel“ wählen.',
   },
   errors: {
+    signIn: 'Die Anmeldung hat nicht geklappt. Versuchen Sie es noch einmal.',
+    gone: '{name} wurde inzwischen entfernt.',
     disconnect: 'Die Abmeldung hat nicht geklappt. Versuchen Sie es noch einmal.',
     refresh: 'Die Werkzeuge konnten nicht neu geladen werden. Versuchen Sie es noch einmal.',
     remove: 'Der Konnektor konnte nicht entfernt werden. Versuchen Sie es noch einmal.',
@@ -72,7 +78,8 @@ export const connectors: typeof en.connectors = {
   removeConfirm: {
     title: '{name} entfernen?',
     mine: 'Ihre Anmeldung und Ihre Einstellungen dafür werden gelöscht.',
-    office: 'Der Konnektor verschwindet für alle im Büro. Alle Anmeldungen und Einstellungen dafür werden gelöscht.',
+    office:
+      'Der Konnektor verschwindet für alle im Büro. Alle Anmeldungen und Einstellungen dafür werden gelöscht. Beim Dienst selbst bleibt der Zugang jeder Person bestehen, bis sie ihn dort beendet.',
     confirm: 'Entfernen',
     cancel: 'Abbrechen',
   },
@@ -104,9 +111,9 @@ export const connectors: typeof en.connectors = {
     blocked: 'Gesperrt',
     mixed: 'Gemischt',
     label: '{setting}: Einstellung für {tool}',
-    groupLabel: '{setting}: Einstellung für alle {group}',
+    groupLabel: '{setting}: Einstellung für die Gruppe „{group}“',
     hint: {
-      allow: 'Läuft, ohne Sie zu fragen.',
+      allow: 'Läuft, ohne Sie zu fragen. Nur ein Chat, der vertrauliche Unterlagen gelesen hat, fragt trotzdem.',
       approval: 'Fragt Sie vor jeder Verwendung.',
       ask: 'Fragt Sie jedes Mal, auch wo {productName} sonst ohne Nachfrage arbeiten darf.',
       blocked: '{productName} kann es nicht verwenden.',
@@ -172,7 +179,9 @@ export const connectors: typeof en.connectors = {
     urlInvalid: 'Geben Sie eine vollständige Adresse ein, die mit https:// beginnt.',
     urlRefused: 'Diese Adresse lässt sich nicht verwenden. Sie muss mit https:// beginnen und im Internet erreichbar sein.',
     unreachable: 'Unter dieser Adresse antwortet kein MCP-Server.',
+    issuerMismatch: 'Die Anmeldeseite dieses Dienstes nennt eine andere Adresse als der Dienst. {productName} verwendet sie nicht.',
     exists: 'Es gibt schon einen Konnektor mit dieser Adresse.',
+    limit: 'Mehr Konnektoren sind nicht möglich. Entfernen Sie zuerst einen, den Sie nicht mehr brauchen.',
     advanced: 'Erweitert',
     signIn: 'So meldet der Dienst Personen an',
     automatic: 'Auf seiner eigenen Seite',
@@ -186,6 +195,7 @@ export const connectors: typeof en.connectors = {
     clientId: 'Client-ID',
     clientSecret: 'Client-Secret (optional)',
     needsApp: 'Dieser Dienst nimmt nur eine registrierte App an. Registrieren Sie dort eine und geben Sie hier ihre Client-ID ein.',
+    needsKey: 'Dieser Dienst hat keine Anmeldeseite, sondern nimmt einen API-Schlüssel.',
     appRefused: 'Der Dienst nimmt diese registrierte App nicht an. Prüfen Sie Client-ID und Secret.',
     responsibleMine:
       'Das ist mein eigener Konnektor. Ich bin für ihn verantwortlich und für alles, was ich dorthin sende. {productName} hat ihn nicht geprüft.',

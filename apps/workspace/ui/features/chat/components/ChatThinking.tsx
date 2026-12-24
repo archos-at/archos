@@ -42,6 +42,7 @@ import { SubagentGroups } from './reasoning/SubagentGroups'
 import { TodoList } from './reasoning/TodoList'
 import { derivationOverview } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
+import { isConnectorStep } from '../lib/workspace-operations'
 import { answerSourceAnchorPrefix } from '../lib/citations'
 import { CitationScope } from './CitationScope'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
@@ -334,6 +335,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     todos.length === 0 &&
     !showTechnicalSteps
   ) {
+    if (besidePrompt && overview.single.action.proposed && isConnectorStep(overview.single.action)) return null
     return citationScope(<SingleStepLine step={overview.single} card={sourceCards[0]} />, 'single')
   }
 

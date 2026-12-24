@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, type ElementType, type JSX, type ReactNode } from 'react'
-import { AlertTriangle, ExternalLink } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -29,6 +29,11 @@ function WhereItGoes({ read }: { read: ConnectorToolRead }): JSX.Element {
       {(tool === null || tool.overwrites) && (
         <FactLine icon={AlertTriangle} tone="warning" className="card-caption" testId="connector-call-warning">
           {t(tool ? 'call.overwrites' : 'call.unchecked')}
+        </FactLine>
+      )}
+      {tool?.setting === 'allow' && (
+        <FactLine icon={Info} className="card-caption" testId="connector-call-asks-anyway">
+          {t('call.asksAnyway')}
         </FactLine>
       )}
     </div>
@@ -75,7 +80,11 @@ export function AllowAlways({ call, onAllow }: { call: ConnectorCallDecision; on
 
 export function ConnectorCallFailure({ results }: { results: readonly ProposedChangeResult[] | null }): JSX.Element {
   const t = useTranslations(connectorChatCopy)
-  return <FailureReasons results={withFailuresWorded(results, (failure) => t(`call.failure.${failure}`))} />
+  const worded = withFailuresWorded(results, (failure, said) => {
+    const what = t(`call.failure.${failure}`)
+    return said ? `${what} ${t('call.said', { said })}` : what
+  })
+  return <FailureReasons results={worded} />
 }
 
 export function ConnectorCallAnswers({ results }: { results: readonly ProposedChangeResult[] | null }): JSX.Element {

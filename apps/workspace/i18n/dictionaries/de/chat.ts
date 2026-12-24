@@ -1546,7 +1546,7 @@ export const chat: typeof en.chat = {
         connectorDirectorySearch: { doing: 'Sucht Dienste zum Verbinden', done: 'Dienste zum Verbinden gesucht', name: 'Dienste zum Verbinden suchen' },
         connectorsRead: { doing: 'Liest die Konnektoren', done: 'Konnektoren gelesen', name: 'Konnektoren lesen' },
         connectorRemove: { doing: 'Entfernt einen Konnektor', done: 'Konnektor entfernt', name: 'Konnektor entfernen' },
-        connectorSignOut: { doing: 'Meldet bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
+        connectorSignOut: { doing: 'Meldet Sie bei einem Konnektor ab', done: 'Bei einem Konnektor abgemeldet', name: 'Bei einem Konnektor abmelden' },
         connectorToolFind: { doing: 'Sucht ein Werkzeug in den Konnektoren', done: 'Werkzeug in den Konnektoren gesucht', name: 'Werkzeug in den Konnektoren suchen' },
         connectorToolsRefresh: { doing: 'Liest die Werkzeuge eines Konnektors neu', done: 'Werkzeuge eines Konnektors neu gelesen', name: 'Werkzeuge eines Konnektors neu lesen' },
         savedSearchesRead: { doing: 'Liest die gespeicherten Suchen', done: 'Gespeicherte Suchen gelesen', name: 'Gespeicherte Suchen lesen' },

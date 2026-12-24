@@ -194,8 +194,9 @@ export const preferenceGet = mergeOperations({
       'and what each tool may do; `connector` one of them by `id`; `connector-chat` which of them one chat (`id`, a ' +
       'conversation id) may use. The person adds one, signs in and changes these in the Connectors window themselves.',
     'connector-tools':
-      '`connector-tools` finds a tool of the connectors this chat may use, ranked by `query` in a few plain words, with the ' +
-      '`inputSchema` its call has to fit. Run it with preference-change `act: connector-call`.',
+      '`connector-tools` finds a tool of the connectors this chat may use, by `query` in a few plain words or by the names of ' +
+      'the tools, with the `inputSchema` its call has to fit; without `query` it names them all. Run it with ' +
+      'preference-change `act: connector-call`.',
     'connector-directory':
       '`connector-directory` searches the public services the person could still connect to, by `query`, or lists the best ' +
       'known. The person adds one themselves on the Connectors page.',

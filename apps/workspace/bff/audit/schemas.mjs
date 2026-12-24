@@ -152,6 +152,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'connector' }],
     metadata: { host: 'string', forOffice: 'string' },
   },
+  'connector.sign_in_way_changed': {
+    targets: [{ type: 'connector' }],
+    metadata: { host: 'string' },
+  },
   'connector.removed': {
     targets: [{ type: 'connector' }],
     metadata: { host: 'string', forOffice: 'string' },

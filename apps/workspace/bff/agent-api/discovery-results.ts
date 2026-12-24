@@ -17,7 +17,7 @@ import {
   isRedirectBody,
 } from './dispatch'
 import { refusalResult } from './door-problem'
-import { EVIDENCE_KEY, evidenceOf } from './evidence-record'
+import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
@@ -109,7 +109,11 @@ export function fromOperationResult(
   const body = withLinks(op, input, result.body, origin)
   const asked = { call: callOfRoute(op.name, input), page }
   const outside = op.outsideAnswer?.(result.body)
-  if (outside) return said(printOutsideAnswer(asked, outside, input.idempotencyKey !== undefined), result.body)
+  if (outside) {
+    const printed = printOutsideAnswer(asked, outside, input.idempotencyKey !== undefined)
+    const answered = said(printed, result.body)
+    return outside.failed ? answered : withRecords(answered, { [EVIDENCE_KEY]: printed.slice(0, MAX_EVIDENCE_CHARS) })
+  }
   const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
   const answer = said(text, body)
   const evidence = evidenceOf(result.body)
